@@ -326,19 +326,11 @@ StepKey ComputeKey(Ctx& c, const Expanded& x, const ToolchainInfo& kTc, std::set
         sVendor = "-";
         if (DirExists(x.sDllDir))
         {
-            KeyPairs kDlls;
-            const std::vector<std::string> kNames = DllFiles(x.sDllDir);
-            for (size_t i = 0; i < kNames.size(); ++i)
-            {
-                std::string sHash;
-                if (!FileSha(JoinPath(x.sDllDir, kNames[i]), sHash))
-                {
-                    sHash = "-";
-                }
-                kDlls.push_back(std::make_pair(kNames[i], sHash));
-            }
-            sDlls = kDlls.empty() ? std::string("none") : KeyMap(kDlls);
-            sVendor = KeyMap(VendorDllHashes(x.sDllDir, SystemDllDir(x.sPlatform), x.sPlatform));
+            sDlls = DllKeyHashes(x.sDllDir, DllFiles(x.sDllDir));
+            KeyPairs kVendor = VendorDllHashes(x.sDllDir, SystemDllDir(x.sPlatform), x.sPlatform);
+            const KeyPairs kSwap = VendorSwapHashes(s.sGroup, x.sPlatform, c.pHooks->pVendorX64());
+            kVendor.insert(kVendor.end(), kSwap.begin(), kSwap.end());
+            sVendor = KeyMap(kVendor);
         }
     }
     std::string sAsan = "none";
@@ -614,7 +606,7 @@ long RunDirect(Ctx& c, const Expanded& x, const std::string& sWork, const KeyPai
     if (!kMissing.empty())
     {
         const std::string sSys = SystemDllDir(x.sPlatform);
-        const std::string sArch = x.sPlatform == "x64" ? "x64" : "x86";
+        const std::string sArch = x.sPlatform == "Win64" ? "x64" : "x86";
         Emit(c, sOutput, "Preflight failed: missing from " + sSys.substr(sSys.find_last_of('\\') + 1) + ": " +
                              JoinText(kMissing, ", ") + ". Install the DirectX June 2010 redist, the VC++ 2015-2022 " +
                              sArch + " redistributable and the VS2013 " + sArch + " runtime.");
@@ -757,7 +749,7 @@ long RunBuild(Ctx& c, const Expanded& x, const std::string& sWork)
         std::vector<std::string> kArgs;
         kArgs.push_back(Rooted(c, ExpandText(s.kProjects[p], kVars)));
         kArgs.push_back("/p:Configuration=" + s.sConfig);
-        kArgs.push_back("/p:Platform=" + (s.sProjectPlatform.empty() ? x.sPlatform : s.sProjectPlatform));
+        kArgs.push_back("/p:Platform=" + (s.sProjectPlatform.empty() ? MsBuildPlatform(x.sPlatform) : s.sProjectPlatform));
         for (size_t i = 0; i < s.kProperties.size(); ++i)
         {
             kArgs.push_back("/p:" + ExpandText(s.kProperties[i], kVars));
@@ -1032,6 +1024,7 @@ GateHooks MachineHooks()
     h.pSteam = SteamRunning;
     h.pOverlay = SteamOverlayState;
     h.pGameData = MachineGameData;
+    h.pVendorX64 = VendorX64Dir;
     h.pMSBuild = MachineMSBuild;
     h.pMissing = MachineMissing;
     h.pWer = WerWarnings;
@@ -1070,17 +1063,22 @@ bool NormalisePlatforms(const std::vector<std::string>& kIn, std::vector<std::st
         {
             kOut.push_back("Win32");
         }
-        else if (EqualNoCase(kRaw[i], "x64"))
+        else if (EqualNoCase(kRaw[i], "Win64"))
         {
-            kOut.push_back("x64");
+            kOut.push_back("Win64");
         }
     }
     if (kOut.empty() || kOut.size() != kRaw.size())
     {
-        sError = "gate: -Platform takes Win32 and x64, not '" + JoinText(kRaw, ",") + "'";
+        sError = "gate: -Platform takes Win32 and Win64, not '" + JoinText(kRaw, ",") + "'";
         return false;
     }
     return true;
+}
+
+std::string MsBuildPlatform(const std::string& sPlatform)
+{
+    return sPlatform == "Win64" ? std::string("x64") : sPlatform;
 }
 
 bool NormaliseTier(const std::string& sIn, std::string& sOut)

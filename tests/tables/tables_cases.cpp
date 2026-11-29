@@ -213,7 +213,7 @@ Tables::CompareInput CompareFor(const std::string& sTables, const std::map<std::
     Tables::CompareInput k;
     k.sPlatform = RunnerPlatform();
     k.sBaseX86 = RepoRoot() + "\\tests\\baseline\\v143";
-    k.sBaseX64 = RepoRoot() + "\\tests\\baseline\\v143-x64";
+    k.sBaseX64 = RepoRoot() + "\\tests\\baseline\\v143-Win64";
     k.sTables = sTables;
     const std::map<std::string, std::string> kCopy = kBuilt;
     k.fnRead = [sTables, kCopy](const std::string& sPath) {
@@ -313,7 +313,7 @@ bool AllLabels(std::vector<std::string>& kParams, std::string& sError)
             kParams.push_back(Label(kEntries[i]));
             if (kEntries[i].pcPair && *kEntries[i].pcPair)
             {
-                kParams.push_back("heap-caps-x64");
+                kParams.push_back("heap-caps-Win64");
             }
         }
     }
@@ -354,7 +354,7 @@ bool FindEntry(Tables::ReaderKind eKind, const std::string& sLabel, Tables::Read
     const std::vector<Tables::Reader> kEntries = Tables::SelectReaders(eKind, RunnerPlatform());
     for (size_t i = 0; i < kEntries.size(); ++i)
     {
-        if (Label(kEntries[i]) == sLabel || (sLabel == "heap-caps-x64" && kEntries[i].pcPair && *kEntries[i].pcPair))
+        if (Label(kEntries[i]) == sLabel || (sLabel == "heap-caps-Win64" && kEntries[i].pcPair && *kEntries[i].pcPair))
         {
             kOut = kEntries[i];
             return true;
@@ -455,13 +455,13 @@ COMPLEX_TEST_CASE_NAMED(FTablesAllTest, "Tables::All", "[EngineFilter][All][Afte
         RequireBuilt("tables", kBuild);
         kBuilt = BuiltTexts(kBuild);
     }
-    const bool bShared = sLabel == "mem-peaks-x64" || sLabel == "heap-caps-x64";
+    const bool bShared = sLabel == "mem-peaks-Win64" || sLabel == "heap-caps-Win64";
     if (!bShared)
     {
         WriteIncoming(sTables, kEntry.pcFile, kBuilt);
     }
     const Tables::CompareInput kIn = CompareFor(sTables, kBuilt);
-    CheckVerdict(sLabel == "heap-caps-x64" ? Tables::CompareHeapCaps(kEntry, kIn) : Tables::CompareEntry(kEntry, kIn));
+    CheckVerdict(sLabel == "heap-caps-Win64" ? Tables::CompareHeapCaps(kEntry, kIn) : Tables::CompareEntry(kEntry, kIn));
 }
 
 COMPLEX_TEST_CASE_NAMED(FTablesCollectTest, "Tables::Collect", "[EngineFilter][Capture][AfterAll]", CollectLabels)
@@ -570,7 +570,7 @@ TEST_CASE_NAMED(FBaselineVerifyTest1, "Baseline::Verify::v143", "[EngineFilter][
     VerifyBaseline("v143");
 }
 
-TEST_CASE_NAMED(FBaselineVerifyTest2, "Baseline::Verify::v143-x64", "[EngineFilter][Verify][OnRequest]")
+TEST_CASE_NAMED(FBaselineVerifyTest2, "Baseline::Verify::v143-Win64", "[EngineFilter][Verify][OnRequest]")
 {
-    VerifyBaseline("v143-x64");
+    VerifyBaseline("v143-Win64");
 }

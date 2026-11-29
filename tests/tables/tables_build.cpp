@@ -1201,16 +1201,35 @@ bool MapInitializers(const std::string& sMap, MapTables& kTables, std::string& s
     }
     const unsigned long long ullLo = kSec["XCA"].first;
     const unsigned long long ullHi = kSec["XCZ"].first + kSec["XCZ"].second;
-    const std::regex kRx("^\\s*([0-9a-fA-F]{4}):([0-9a-fA-F]{8})\\s+(\\S+)\\s+[0-9a-fA-F]{8}\\s+(?:f\\s+)?(?:i\\s+)?(\\S.*?)\\s*$");
+    const std::regex kRx("^\\s*([0-9a-fA-F]{4}):([0-9a-fA-F]{8})\\s+(\\S+)\\s+([0-9a-fA-F]{8}(?:[0-9a-fA-F]{8})?)\\s+(?:f\\s+)?(?:i\\s+)?"
+                         "(\\S.*?)\\s*$");
     kTables.kInRange.clear();
     kTables.kDiscarded.clear();
     kTables.kDi.clear();
+    const std::regex kRowRx("^\\s*[0-9a-fA-F]{4}:");
+    kTables.uPointerSize = 0;
     for (size_t i = uStart; i < kLines.size(); ++i)
     {
         std::smatch m;
         if (!std::regex_search(kLines[i], m, kRx))
         {
+            if (std::regex_search(kLines[i], kRowRx))
+            {
+                sWhy = "map line " + std::to_string(i + 1) + " is not a symbol row: " + kLines[i];
+                return false;
+            }
             continue;
+        }
+        const unsigned int uWidth = (unsigned int)m[4].length() / 2;
+        if (kTables.uPointerSize == 0)
+        {
+            kTables.uPointerSize = uWidth;
+        }
+        else if (kTables.uPointerSize != uWidth)
+        {
+            sWhy = "map line " + std::to_string(i + 1) + " has " + std::to_string(m[4].length()) +
+                   " Rva+Base digits, the map started with " + std::to_string(kTables.uPointerSize * 2);
+            return false;
         }
         const std::string sSecNo = m[1].str();
         const std::string sSym = m[3].str();
@@ -1233,7 +1252,7 @@ bool MapInitializers(const std::string& sMap, MapTables& kTables, std::string& s
         r.iSec = (int)ullSec;
         r.ullOffset = ullOff;
         r.sSymbol = sSym;
-        r.sObj = m[4].str();
+        r.sObj = m[5].str();
         r.uLine = i;
         if (bIn)
         {
@@ -1288,7 +1307,7 @@ std::vector<std::string> FormatMapRows(const std::vector<MapRow>& kRows, const s
 
 std::string MapInfoLine(const MapTables& kTables, size_t uDemangled)
 {
-    return "INFO: map XCU entries=" + std::to_string(RoundHalfEven(kTables.ullXcuSize, 4)) +
+    return "INFO: map XCU entries=" + std::to_string(RoundHalfEven(kTables.ullXcuSize, kTables.uPointerSize)) +
            " initializers=" + std::to_string(kTables.kInRange.size()) +
            " discarded=" + std::to_string(kTables.kDiscarded.size()) + " di=" + std::to_string(kTables.kDi.size()) +
            " demangled=" + std::to_string(uDemangled);

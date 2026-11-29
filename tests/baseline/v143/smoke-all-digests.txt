@@ -13,6 +13,7 @@ crash-applymodesmall	Sim digest turns=1500 time=50.000 rand=234993775/2651921600
 crash-applypresentfail	Sim digest turns=1500 time=50.000 rand=234993775/2651921600 snd=49.923 state=0x65CD7716	geo1c_con	 309s	L=Rep	28u@14P	 41r	 0p	W=CIS	28u@11 	 88r	 0p
 crash-applytargetfail	Sim digest turns=1500 time=50.000 rand=234993775/2651921600 snd=49.923 state=0x65CD7716	geo1c_con	 309s	L=Rep	28u@14P	 41r	 0p	W=CIS	28u@11 	 88r	 0p
 crash-arenaoom	none	none
+crash-buildheapfail	none	none
 crash-capexhaust	none	none
 crash-check	none	none
 crash-debugbreak	none	none

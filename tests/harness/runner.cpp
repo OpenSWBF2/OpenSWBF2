@@ -579,7 +579,7 @@ typedef NTSTATUS(NTAPI* QuerySystemFn)(SYSTEM_INFORMATION_CLASS, PVOID, ULONG, P
 struct ProgressView
 {
     HANDLE hMap;
-    volatile LONG* plBlock;
+    pcProgress::Block* pBlock;
 };
 
 void OpenProgress(DWORD uPid, ProgressView& kView)
@@ -591,28 +591,28 @@ void OpenProgress(DWORD uPid, ProgressView& kView)
     {
         return;
     }
-    void* pView = MapViewOfFile(hMap, FILE_MAP_READ | FILE_MAP_WRITE, 0, 0, 12);
+    void* pView = MapViewOfFile(hMap, FILE_MAP_READ | FILE_MAP_WRITE, 0, 0, sizeof(pcProgress::Block));
     if (!pView)
     {
         CloseHandle(hMap);
         return;
     }
     kView.hMap = hMap;
-    kView.plBlock = (volatile LONG*)pView;
+    kView.pBlock = (pcProgress::Block*)pView;
 }
 
 void CloseProgress(ProgressView& kView)
 {
-    if (kView.plBlock)
+    if (kView.pBlock)
     {
-        UnmapViewOfFile((void*)kView.plBlock);
+        UnmapViewOfFile((void*)kView.pBlock);
     }
     if (kView.hMap)
     {
         CloseHandle(kView.hMap);
     }
     kView.hMap = 0;
-    kView.plBlock = 0;
+    kView.pBlock = 0;
 }
 
 double FileTimeMs(const LARGE_INTEGER& k)
@@ -940,9 +940,9 @@ bool ParseOptions(int argc, char** argv, RunnerOptions& k, std::string& sError)
         sError = "--out is required";
         return false;
     }
-    if (k.sPlatform != "Win32" && k.sPlatform != "x64")
+    if (k.sPlatform != "Win32" && k.sPlatform != "Win64")
     {
-        sError = "--platform must be Win32 or x64";
+        sError = "--platform must be Win32 or Win64";
         return false;
     }
     if (k.sConfig != "Debug" && k.sConfig != "Release" && k.sConfig != "Test" && k.sConfig != "Asan")
@@ -1016,6 +1016,11 @@ bool RunChild(const std::string& sCmdLine, const std::string& sOutFile, const st
     kResult.bHasProgress = false;
     kResult.uTurns = 0;
     kResult.uSteps = 0;
+    kResult.uSimTurns = 0;
+    kResult.uMissionTurns = 0;
+    kResult.bNoVictory = false;
+    kResult.uFrames = 0;
+    kResult.uArenaPage = 0;
     SECURITY_ATTRIBUTES sa;
     memset(&sa, 0, sizeof(sa));
     sa.nLength = sizeof(sa);
@@ -1090,9 +1095,9 @@ bool RunChild(const std::string& sCmdLine, const std::string& sOutFile, const st
     bool bFlagged = false;
     const double fStart = NowMs();
     double fLast = 0.0;
-    while (WaitForSingleObject(pi.hProcess, kView.plBlock ? 1000 : 10) == WAIT_TIMEOUT)
+    while (WaitForSingleObject(pi.hProcess, kView.pBlock ? 1000 : 10) == WAIT_TIMEOUT)
     {
-        if (!kView.plBlock)
+        if (!kView.pBlock)
         {
             OpenProgress(pi.dwProcessId, kView);
             if (NowMs() - fStart - fLast < 1000.0)
@@ -1101,11 +1106,11 @@ bool RunChild(const std::string& sCmdLine, const std::string& sOutFile, const st
             }
         }
         StallSample kSample = NewStallSample();
-        if (kView.plBlock)
+        if (kView.pBlock)
         {
             kSample.bHasProgress = true;
-            kSample.uTurns = (unsigned int)kView.plBlock[0];
-            kSample.uSteps = (unsigned int)kView.plBlock[1];
+            kSample.uTurns = (unsigned int)kView.pBlock->lTurns;
+            kSample.uSteps = (unsigned int)kView.pBlock->lSteps;
         }
         SampleThreads(pi.dwProcessId, uMainTid, pi.hProcess, kBuf, kSample);
         const double fNow = NowMs() - fStart;
@@ -1122,9 +1127,9 @@ bool RunChild(const std::string& sCmdLine, const std::string& sOutFile, const st
             kResult.bKilled = true;
             break;
         }
-        if (kState.bStalled && !bFlagged && kView.plBlock)
+        if (kState.bStalled && !bFlagged && kView.pBlock)
         {
-            InterlockedExchange(&kView.plBlock[2], 1);
+            InterlockedExchange(&kView.pBlock->lStall, 1);
             bFlagged = true;
         }
     }
@@ -1133,11 +1138,16 @@ bool RunChild(const std::string& sCmdLine, const std::string& sOutFile, const st
     GetExitCodeProcess(pi.hProcess, &uCode);
     kResult.uCode = uCode;
     kResult.bStalled = kState.bStalled;
-    if (kView.plBlock)
+    if (kView.pBlock)
     {
         kResult.bHasProgress = true;
-        kResult.uTurns = (unsigned int)kView.plBlock[0];
-        kResult.uSteps = (unsigned int)kView.plBlock[1];
+        kResult.uTurns = (unsigned int)kView.pBlock->lTurns;
+        kResult.uSteps = (unsigned int)kView.pBlock->lSteps;
+        kResult.uSimTurns = (unsigned int)kView.pBlock->lSimTurns;
+        kResult.uMissionTurns = (unsigned int)kView.pBlock->lMissionTurns;
+        kResult.bNoVictory = kView.pBlock->lNoVictory != 0;
+        kResult.uFrames = (unsigned int)kView.pBlock->lFrames;
+        kResult.uArenaPage = (unsigned int)kView.pBlock->lArenaPage;
     }
     CloseProgress(kView);
     CloseHandle(pi.hThread);

@@ -131,6 +131,16 @@ BinaryRow MiCrtHookCheck(const std::string& sMap, const std::string& sPlatform, 
 BinaryRow RiderLinkMapCheck(const std::string& sMap, const std::string& sConfig, std::string& sError);
 std::string PeAslr(const std::string& sBytes);
 
+struct ScannedBinary
+{
+    std::string sName;
+    std::string sBytes;
+    bool bAnyDrivePath;
+};
+
+BinaryRow NoCheckoutPathCheck(const std::vector<ScannedBinary>& kBinaries, const std::string& sRoot,
+                              unsigned int uAnsiCodePage = 0);
+
 BinaryRow FFmpegLicenceCheck(const std::string& sConfig, const std::string& sComponents, const std::string& sNotice,
                              const std::string& sChanges, std::string& sError);
 BinaryRow FFmpegFlagCheck(const FlagMap& kFlags, const std::string& sConfig, const std::string& sPlatform,

@@ -208,7 +208,7 @@ TEST_CASE_NAMED(FRiderLinkTest3, "Unit::RiderLink::hello parser accepts only ver
     CHECK(ParseText(std::string("HELLOX 1 ") + kToken, sToken, uVersion) == MsgUnknown);
     CHECK(ParseText(std::string("\xff\0", 2), sToken, uVersion) == MsgUnknown);
     CHECK(ParseText("", sToken, uVersion) == MsgEmpty);
-    CHECK(std::string(PlatformWord()) == (sizeof(void*) == 8 ? "x64" : "Win32"));
+    CHECK(std::string(PlatformWord()) == (sizeof(void*) == 8 ? "Win64" : "Win32"));
     const std::string sConfig = ConfigWord();
     CHECK((sConfig == "Debug" || sConfig == "Test" || sConfig == "Asan"));
 }

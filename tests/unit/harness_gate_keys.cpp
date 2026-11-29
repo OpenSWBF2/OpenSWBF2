@@ -7,6 +7,7 @@
 #include "harness/tags.h"
 
 #include "gate/gate_keys.h"
+#include "gate/gate_machine.h"
 #include "gate/gate_readlist.h"
 
 using namespace Gate;
@@ -168,26 +169,26 @@ void SetHeader(KeyInput& k, const char* pcName, const std::string& sValue)
     }
 }
 
-const char* const kRoot = "C:\\Dev\\OpenSWBF2";
+const char* const kRoot = "C:\\Repo\\Checkout";
 
-const char* const kReadTlogText = "^C:\\DEV\\OPENSWBF2\\TESTS\\UNIT\\MOVIE_CORPUS.CPP\r\n"
-                                  "C:\\DEV\\OPENSWBF2\\TESTS\\UNIT\\MOVIE_CORPUS.CPP\r\n"
-                                  "C:\\DEV\\OPENSWBF2\\SRC\\COMMON\\SHARED.H\r\n"
-                                  "C:\\DEV\\OPENSWBF2\\TESTS\\HARNESS\\RUNNER.H\r\n"
+const char* const kReadTlogText = "^C:\\REPO\\CHECKOUT\\TESTS\\UNIT\\MOVIE_CORPUS.CPP\r\n"
+                                  "C:\\REPO\\CHECKOUT\\TESTS\\UNIT\\MOVIE_CORPUS.CPP\r\n"
+                                  "C:\\REPO\\CHECKOUT\\SRC\\COMMON\\SHARED.H\r\n"
+                                  "C:\\REPO\\CHECKOUT\\TESTS\\HARNESS\\RUNNER.H\r\n"
                                   "C:\\OUTSIDE\\SDK.H\r\n"
-                                  "^C:\\DEV\\OPENSWBF2\\TESTS\\UNIT\\OTHER.CPP\r\n"
-                                  "C:\\DEV\\OPENSWBF2\\SRC\\COMMON\\UNRELATED.H\r\n"
-                                  "^C:\\DEV\\OPENSWBF2\\TESTS\\HARNESS\\RUNNER.CPP\r\n"
-                                  "C:\\DEV\\OPENSWBF2\\TESTS\\HARNESS\\REPORT.H\r\n";
+                                  "^C:\\REPO\\CHECKOUT\\TESTS\\UNIT\\OTHER.CPP\r\n"
+                                  "C:\\REPO\\CHECKOUT\\SRC\\COMMON\\UNRELATED.H\r\n"
+                                  "^C:\\REPO\\CHECKOUT\\TESTS\\HARNESS\\RUNNER.CPP\r\n"
+                                  "C:\\REPO\\CHECKOUT\\TESTS\\HARNESS\\REPORT.H\r\n";
 
 const char* const kCommandTlogText =
-    "^C:\\DEV\\OPENSWBF2\\TESTS\\UNIT\\MOVIE_CORPUS.CPP\r\n"
-    "/c /IC:\\DEV\\OPENSWBF2\\TESTS\\..\\SRC /Od /D OPENSWBF2_TEST /Zc:alignedNew-  "
-    "C:\\DEV\\OPENSWBF2\\TESTS\\UNIT\\MOVIE_CORPUS.CPP\r\n"
-    "^C:\\DEV\\OPENSWBF2\\TESTS\\UNIT\\OTHER.CPP\r\n"
-    "/c /Od C:\\DEV\\OPENSWBF2\\TESTS\\UNIT\\OTHER.CPP\r\n"
-    "^C:\\DEV\\OPENSWBF2\\TESTS\\HARNESS\\RUNNER.CPP\r\n"
-    "/c /Od C:\\DEV\\OPENSWBF2\\TESTS\\HARNESS\\RUNNER.CPP\r\n";
+    "^C:\\REPO\\CHECKOUT\\TESTS\\UNIT\\MOVIE_CORPUS.CPP\r\n"
+    "/c /IC:\\REPO\\CHECKOUT\\TESTS\\..\\SRC /Od /D OPENSWBF2_TEST /Zc:alignedNew-  "
+    "C:\\REPO\\CHECKOUT\\TESTS\\UNIT\\MOVIE_CORPUS.CPP\r\n"
+    "^C:\\REPO\\CHECKOUT\\TESTS\\UNIT\\OTHER.CPP\r\n"
+    "/c /Od C:\\REPO\\CHECKOUT\\TESTS\\UNIT\\OTHER.CPP\r\n"
+    "^C:\\REPO\\CHECKOUT\\TESTS\\HARNESS\\RUNNER.CPP\r\n"
+    "/c /Od C:\\REPO\\CHECKOUT\\TESTS\\HARNESS\\RUNNER.CPP\r\n";
 
 std::map<std::string, std::string> FixtureTree()
 {
@@ -380,8 +381,8 @@ TEST_CASE_NAMED(FGateKeysTest4, "Unit::Gate::a changed compile command line chan
     CHECK(MakeStepKey(kKeyIn).sRunKey != sBase);
 
     std::string sOtherRoot = kCommandTlogText;
-    for (size_t uAt = sOtherRoot.find("C:\\DEV\\OPENSWBF2"); uAt != std::string::npos;
-         uAt = sOtherRoot.find("C:\\DEV\\OPENSWBF2", uAt + 1))
+    for (size_t uAt = sOtherRoot.find("C:\\REPO\\CHECKOUT"); uAt != std::string::npos;
+         uAt = sOtherRoot.find("C:\\REPO\\CHECKOUT", uAt + 1))
     {
         sOtherRoot.replace(uAt, 16, "D:\\WORK\\CHECKOUT2");
     }
@@ -390,7 +391,7 @@ TEST_CASE_NAMED(FGateKeysTest4, "Unit::Gate::a changed compile command line chan
     CHECK(kOtherCommands == kCommands);
 
     std::string sMissing = kCommandTlogText;
-    sMissing.erase(sMissing.find("^C:\\DEV\\OPENSWBF2\\TESTS\\HARNESS\\RUNNER.CPP"));
+    sMissing.erase(sMissing.find("^C:\\REPO\\CHECKOUT\\TESTS\\HARNESS\\RUNNER.CPP"));
     std::map<std::string, std::string> kMissingCommands;
     ParseCommandTlog(sMissing, kRoot, kMissingCommands);
     kIn.pCommands = &kMissingCommands;
@@ -510,7 +511,7 @@ TEST_CASE_NAMED(FGateKeysTest7, "Unit::Gate::records the script wrote are read a
                               "951391b140f90e833144ec351121ada5ff2a13bc\taf34d34def5e2680d7df0f7625fba41e24bb32ad\t"
                               "2026-11-25T12:46:27";
     const std::string sRow2 = "all-Release-short\t14dd144c2034248a2cbace5dd729437f850540f86dbf6ca2ccbf51aa2b1e4c2a\t"
-                              "7035c77d381adb6652e94ab36526faa0403d105407fda2f820939063f0e21c4b\tx64\tRelease\t"
+                              "7035c77d381adb6652e94ab36526faa0403d105407fda2f820939063f0e21c4b\tWin64\tRelease\t"
                               "b5b912b32c59fe22862fb70fe29a4166b6c11e8e4ebadb10c7d8030bf0bf7ff0\tPASS\t155\t"
                               "951391b140f90e833144ec351121ada5ff2a13bc\taf34d34def5e2680d7df0f7625fba41e24bb32ad\t"
                               "2026-11-25T12:47:45";
@@ -531,7 +532,7 @@ TEST_CASE_NAMED(FGateKeysTest7, "Unit::Gate::records the script wrote are read a
         MergeKeyedRecords(sOld, kColumns, kKeys, std::vector<std::string>(1, sNew), std::vector<std::string>());
     CHECK(sMerged == sHeader + "\r\n" + sRow1 + "\r\n" + sRow2 + "\r\n" + sNew + "\r\n");
     const std::string sDropped = MergeKeyedRecords(sOld, kColumns, kKeys, std::vector<std::string>(),
-                                                   std::vector<std::string>(1, "all-Release-short\tx64\tRelease"));
+                                                   std::vector<std::string>(1, "all-Release-short\tWin64\tRelease"));
     CHECK(sDropped == sHeader + "\r\n" + sRow1 + "\r\n");
 
     StepKey kKey;
@@ -543,14 +544,14 @@ TEST_CASE_NAMED(FGateKeysTest7, "Unit::Gate::records the script wrote are read a
     CHECK_FALSE(RecordMatches(&kRow, kKey));
     CHECK_FALSE(RecordMatches(0, kKey));
 
-    const RecordRow& kRowX64 = kRecords.find("all-Release-short\tx64\tRelease")->second;
-    StepKey kX64RunKey;
-    kX64RunKey.bValid = true;
-    kX64RunKey.sPlatform = "Win32";
-    kX64RunKey.sRunKey = "14dd144c2034248a2cbace5dd729437f850540f86dbf6ca2ccbf51aa2b1e4c2a";
-    CHECK_FALSE(RecordMatches(&kRowX64, kX64RunKey));
-    kX64RunKey.sPlatform = "x64";
-    CHECK(RecordMatches(&kRowX64, kX64RunKey));
+    const RecordRow& kRowWin64 = kRecords.find("all-Release-short\tWin64\tRelease")->second;
+    StepKey kWin64RunKey;
+    kWin64RunKey.bValid = true;
+    kWin64RunKey.sPlatform = "Win32";
+    kWin64RunKey.sRunKey = "14dd144c2034248a2cbace5dd729437f850540f86dbf6ca2ccbf51aa2b1e4c2a";
+    CHECK_FALSE(RecordMatches(&kRowWin64, kWin64RunKey));
+    kWin64RunKey.sPlatform = "Win64";
+    CHECK(RecordMatches(&kRowWin64, kWin64RunKey));
     CHECK(kRecords.find("all-Release-short\tWin32\tRelease")->second.find("Platform")->second == "Win32");
     CHECK(FormatRecord(kRecords.find("all-Release-short\tWin32\tRelease")->second, kColumns) == sRow1);
 
@@ -600,7 +601,7 @@ TEST_CASE_NAMED(FGateKeysTest8, "Unit::Gate::read list check", "[EngineFilter]")
 
     SUBCASE("an unlisted tracked path fails")
     {
-        kIn.sReadsText = "C:\\Dev\\OpenSWBF2\\src\\common\\shared.h\r\nC:\\Dev\\OpenSWBF2\\src\\common\\shared.h\r\n";
+        kIn.sReadsText = "C:\\Repo\\Checkout\\src\\common\\shared.h\r\nC:\\Repo\\Checkout\\src\\common\\shared.h\r\n";
         const std::vector<std::string> kFails = ReadCheck(kIn);
         REQUIRE(kFails.size() == 1);
         CHECK(kFails[0] == "harness: standard-Release read src\\common\\shared.h, which is not in its Reads");
@@ -608,22 +609,22 @@ TEST_CASE_NAMED(FGateKeysTest8, "Unit::Gate::read list check", "[EngineFilter]")
     SUBCASE("a listed path passes")
     {
         kIn.kReads.push_back("src\\common\\");
-        kIn.sReadsText = "c:/dev/openswbf2/SRC/Common/Shared.h\r\n";
+        kIn.sReadsText = "c:/repo/checkout/SRC/Common/Shared.h\r\n";
         CHECK(ReadCheck(kIn).empty());
     }
     SUBCASE("a path in the Sources closure passes")
     {
-        kIn.sReadsText = "C:\\Dev\\OpenSWBF2\\tests\\harness\\runner.h\r\n";
+        kIn.sReadsText = "C:\\Repo\\Checkout\\tests\\harness\\runner.h\r\n";
         CHECK(ReadCheck(kIn).empty());
     }
     SUBCASE("a path that names no tracked file is ignored")
     {
-        kIn.sReadsText = "C:\\Dev\\OpenSWBF2\\bin\\Win32\\Release\\BattlefrontII.exe\r\nD:\\elsewhere\\x.txt\r\n";
+        kIn.sReadsText = "C:\\Repo\\Checkout\\bin\\Win32\\Release\\BattlefrontII.exe\r\nD:\\elsewhere\\x.txt\r\n";
         CHECK(ReadCheck(kIn).empty());
     }
     SUBCASE("an exclude argument's file counts as read")
     {
-        kIn.kArgs.push_back("--exclude=C:\\Dev\\OpenSWBF2\\tests\\excluded.tsv");
+        kIn.kArgs.push_back("--exclude=C:\\Repo\\Checkout\\tests\\excluded.tsv");
         const std::vector<std::string> kFails = ReadCheck(kIn);
         REQUIRE(kFails.size() == 1);
         CHECK(kFails[0] == "harness: standard-Release read tests\\excluded.tsv, which is not in its Reads");
@@ -639,15 +640,173 @@ TEST_CASE_NAMED(FGateKeysTest9, "Unit::Gate::a read is noted only when the varia
     const std::string sDir = TempDir("gatereads");
     const std::string sList = JoinPath(sDir, "reads.txt");
     SetEnvironmentVariableW(L"OPENSWBF2_READS", NULL);
-    ReadListNote("C:\\Dev\\OpenSWBF2\\tests\\excluded.tsv");
+    ReadListNote("C:\\Repo\\Checkout\\tests\\excluded.tsv");
     CHECK_FALSE(FileExists(sList));
     SetEnvironmentVariableW(L"OPENSWBF2_READS", Utf8ToWide(sList).c_str());
-    ReadListNote("C:\\Dev\\OpenSWBF2\\tests\\excluded.tsv");
-    ReadListNote("C:\\Dev\\OpenSWBF2\\tests\\smoke\\a.txt");
+    ReadListNote("C:\\Repo\\Checkout\\tests\\excluded.tsv");
+    ReadListNote("C:\\Repo\\Checkout\\tests\\smoke\\a.txt");
     std::string sText;
     CHECK(ReadTextFile(sList, sText));
-    CHECK(sText == "C:\\Dev\\OpenSWBF2\\tests\\excluded.tsv\r\nC:\\Dev\\OpenSWBF2\\tests\\smoke\\a.txt\r\n");
+    CHECK(sText == "C:\\Repo\\Checkout\\tests\\excluded.tsv\r\nC:\\Repo\\Checkout\\tests\\smoke\\a.txt\r\n");
     SetEnvironmentVariableW(L"OPENSWBF2_READS", uOld > 0 && uOld < MAX_PATH * 4 ? acOld : NULL);
     DeleteFileW(Utf8ToWide(sList).c_str());
+    RemoveDirectoryW(Utf8ToWide(sDir).c_str());
+}
+
+TEST_CASE_NAMED(FGateKeysTest10, "Unit::Gate::two builds of the same DLL give the same dlls key line", "[EngineFilter]")
+{
+    const std::string sFirst = TempDir("gatedll1");
+    const std::string sSecond = TempDir("gatedll2");
+    std::vector<unsigned char> kBuild = MakePe(false);
+    std::vector<unsigned char> kRebuild = kBuild;
+    Put32(kRebuild, 0x88, 0x6B0A7E3E);
+    Put32(kRebuild, 0x80 + 24 + 64, 0x0009F00D);
+    Put32(kRebuild, 0x204, 0x6B0A7E3E);
+    for (size_t i = 0x304; i < 0x318; ++i)
+    {
+        kRebuild[i] = (unsigned char)(0xA0 + i);
+    }
+    std::vector<std::string> kRel;
+    kRel.push_back("openswbf2-ffmpeg.dll");
+    kRel.push_back("notpe.dll");
+    REQUIRE(WriteTextFile(JoinPath(sFirst, kRel[0]), std::string(kBuild.begin(), kBuild.end())));
+    REQUIRE(WriteTextFile(JoinPath(sSecond, kRel[0]), std::string(kRebuild.begin(), kRebuild.end())));
+    REQUIRE(WriteTextFile(JoinPath(sFirst, kRel[1]), "text"));
+    REQUIRE(WriteTextFile(JoinPath(sSecond, kRel[1]), "text"));
+    std::string sRawFirst;
+    std::string sRawSecond;
+    REQUIRE(FileSha(JoinPath(sFirst, kRel[0]), sRawFirst));
+    REQUIRE(FileSha(JoinPath(sSecond, kRel[0]), sRawSecond));
+    CHECK(sRawFirst != sRawSecond);
+    const std::string sLine = DllKeyHashes(sFirst, kRel);
+    CHECK(sLine == DllKeyHashes(sSecond, kRel));
+    std::string sRawText;
+    REQUIRE(FileSha(JoinPath(sFirst, kRel[1]), sRawText));
+    CHECK(sLine.find("notpe.dll=" + sRawText) != std::string::npos);
+    CHECK(sLine.find("openswbf2-ffmpeg.dll=" + sRawFirst) == std::string::npos);
+    std::vector<unsigned char> kChanged = kRebuild;
+    kChanged[0x3F0] ^= 0xFF;
+    REQUIRE(WriteTextFile(JoinPath(sSecond, kRel[0]), std::string(kChanged.begin(), kChanged.end())));
+    CHECK(DllKeyHashes(sSecond, kRel) != sLine);
+    REQUIRE(WriteTextFile(JoinPath(sFirst, kRel[1]), "other"));
+    CHECK(DllKeyHashes(sFirst, kRel) != sLine);
+    CHECK(DllKeyHashes(sFirst, std::vector<std::string>(1, "absent.dll")) == "absent.dll=-");
+    CHECK(DllKeyHashes(sFirst, std::vector<std::string>()) == "none");
+    RemoveFiles(sFirst, kRel);
+    RemoveFiles(sSecond, kRel);
+    RemoveDirectoryW(Utf8ToWide(sFirst).c_str());
+    RemoveDirectoryW(Utf8ToWide(sSecond).c_str());
+}
+
+namespace
+{
+
+StepKey RootedKey(const std::string& sRoot, const std::vector<unsigned char>& kExe,
+                  const std::vector<unsigned char>& kDll)
+{
+    const std::string sDir = JoinPath(sRoot, "bin\\Win32\\Release");
+    REQUIRE(MakeDirs(sDir));
+    REQUIRE(WriteTextFile(JoinPath(sDir, "BattlefrontII.exe"), std::string(kExe.begin(), kExe.end())));
+    REQUIRE(WriteTextFile(JoinPath(sDir, "openswbf2-ffmpeg.dll"), std::string(kDll.begin(), kDll.end())));
+    std::string sExeHash;
+    std::string sError;
+    REQUIRE_MESSAGE(PeNormalisedSha(JoinPath(sDir, "BattlefrontII.exe"), sExeHash, sError), sError);
+    KeyPairs kExePairs;
+    kExePairs.push_back(std::make_pair(std::string("bin\\Win32\\Release\\BattlefrontII.exe"), sExeHash));
+    const std::string sUpper = UpperText(sRoot);
+    const std::string sTlog = "^" + sUpper + "\\SRC\\A.CPP\r\n/c /I" + sUpper +
+                              "\\SRC /Z7 /FC /experimental:deterministic \"/pathmap:" + sRoot + "\\=.\\\\\" " + sUpper +
+                              "\\SRC\\A.CPP\r\n";
+    std::map<std::string, std::string> kCommands;
+    ParseCommandTlog(sTlog, sRoot, kCommands);
+    REQUIRE(kCommands.size() == 1);
+    KeyInput k = PinnedInput();
+    SetHeader(k, "config", "Release");
+    SetHeader(k, "asanrt", "none");
+    SetHeader(k, "exe", KeyMap(kExePairs));
+    SetHeader(k, "dlls", DllKeyHashes(sDir, std::vector<std::string>(1, "openswbf2-ffmpeg.dll")));
+    k.kFiles["cmd:" + kCommands.begin()->first] = kCommands.begin()->second;
+    return MakeStepKey(k);
+}
+
+void RemoveRoot(const std::string& sRoot)
+{
+    const std::string sDir = JoinPath(sRoot, "bin\\Win32\\Release");
+    std::vector<std::string> kRel;
+    kRel.push_back("BattlefrontII.exe");
+    kRel.push_back("openswbf2-ffmpeg.dll");
+    RemoveFiles(sDir, kRel);
+    RemoveDirectoryW(Utf8ToWide(sDir).c_str());
+    RemoveDirectoryW(Utf8ToWide(JoinPath(sRoot, "bin\\Win32")).c_str());
+    RemoveDirectoryW(Utf8ToWide(JoinPath(sRoot, "bin")).c_str());
+    RemoveDirectoryW(Utf8ToWide(sRoot).c_str());
+}
+
+}
+
+TEST_CASE_NAMED(FGateKeysTest11, "Unit::Gate::two roots with the same binaries give the same key", "[EngineFilter]")
+{
+    const std::string sShort = TempDir("root1");
+    const std::string sLong = TempDir("second-checkout-root");
+    const std::string sSpaced = TempDir("third checkout root");
+    REQUIRE(sShort.size() != sLong.size());
+    const std::vector<unsigned char> kExe = MakePe(false);
+    std::vector<unsigned char> kRebuilt = kExe;
+    Put32(kRebuilt, 0x88, 0x6B0A7E3E);
+    Put32(kRebuilt, 0x204, 0x6B0A7E3E);
+    for (size_t i = 0x304; i < 0x318; ++i)
+    {
+        kRebuilt[i] = (unsigned char)(0xA0 + i);
+    }
+    const std::vector<unsigned char> kDll = MakePe(true);
+    const StepKey kFirst = RootedKey(sShort, kExe, kDll);
+    const StepKey kSecond = RootedKey(sLong, kRebuilt, kDll);
+    CHECK(kFirst.bValid);
+    CHECK(kFirst.sRunText == kSecond.sRunText);
+    CHECK(kFirst.sRunKey == kSecond.sRunKey);
+    const StepKey kThird = RootedKey(sSpaced, kExe, kDll);
+    CHECK(kFirst.sRunText == kThird.sRunText);
+    CHECK(kFirst.sRunKey == kThird.sRunKey);
+    CHECK(kFirst.sRunText.find("cmd:src\\a.cpp\t") != std::string::npos);
+    std::vector<unsigned char> kChanged = kRebuilt;
+    kChanged[0x3F0] ^= 0xFF;
+    const StepKey kCode = RootedKey(sLong, kChanged, kDll);
+    CHECK(kCode.sRunKey != kFirst.sRunKey);
+    CHECK(CommandRootToken("\"/pathmap:" + sLong + "\\=.\\\\\"", sLong) ==
+          CommandRootToken("\"/pathmap:" + sShort + "\\=.\\\\\"", sShort));
+    CHECK(CommandRootToken("\"/pathmap:" + sSpaced + "\\=.\\\\\"", sSpaced) ==
+          CommandRootToken("\"/pathmap:" + sShort + "\\=.\\\\\"", sShort));
+    RemoveRoot(sShort);
+    RemoveRoot(sSpaced);
+    RemoveRoot(sLong);
+}
+
+TEST_CASE_NAMED(FGateKeysTest12, "Unit::Gate::the Win32 vendor step keys the x64 DLL its wrong-bitness case reads", "[EngineFilter]")
+{
+    const std::string sDir = TempDir("vendorx64");
+    const std::string sName = "steam_api64.dll";
+    CHECK(VendorSwapHashes("Standard", "Win32", sDir).empty());
+    CHECK(VendorSwapHashes("Vendor", "Win64", sDir).empty());
+    const std::string sMissing = KeyMap(VendorSwapHashes("Vendor", "Win32", sDir));
+    CHECK(sMissing == "SWBF2_VENDOR_X64\\steam_api64.dll=-");
+    CHECK(KeyMap(VendorSwapHashes("Vendor", "Win32", std::string())) == sMissing);
+    REQUIRE(WriteTextFile(JoinPath(sDir, sName), "first"));
+    std::string sRaw;
+    REQUIRE(FileSha(JoinPath(sDir, sName), sRaw));
+    const std::string sFirst = KeyMap(VendorSwapHashes("Vendor", "Win32", sDir));
+    CHECK(sFirst == "SWBF2_VENDOR_X64\\steam_api64.dll=" + sRaw);
+    REQUIRE(WriteTextFile(JoinPath(sDir, sName), "second"));
+    CHECK(KeyMap(VendorSwapHashes("Vendor", "Win32", sDir)) != sFirst);
+    KeyInput kUnset = PinnedInput();
+    SetHeader(kUnset, "vendor", "steam_api.dll=aa;" + sMissing);
+    const StepKey kNoRecord = MakeStepKey(kUnset);
+    CHECK_FALSE(kNoRecord.bValid);
+    CHECK(JoinText(InvalidKeyFields(kNoRecord), ",") == "vendor");
+    KeyInput kSet = PinnedInput();
+    SetHeader(kSet, "vendor", "steam_api.dll=aa;" + sFirst);
+    const StepKey kRecord = MakeStepKey(kSet);
+    CHECK(kRecord.bValid);
+    CHECK(kRecord.sRunKey != kNoRecord.sRunKey);
+    RemoveFiles(sDir, std::vector<std::string>(1, sName));
     RemoveDirectoryW(Utf8ToWide(sDir).c_str());
 }

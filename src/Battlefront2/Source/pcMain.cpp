@@ -30,6 +30,7 @@
 #include "Steam/gfVendor.h"
 #include "CommandLine.h"
 #include "pcCrash.h"
+#include "Battlefront2/Platform/Pc/pcProgress.h"
 #include "RiderLink.h"
 #include "GameLoop.h"
 #include "GameMemory.h"
@@ -496,6 +497,7 @@ int __stdcall GameWinMain(HINSTANCE hInstance, HINSTANCE, char* lpCmdLine, int)
     ParseAutoNetCommandLine(lpCmdLine);
 
     ParseCommandLine(0, lpCmdLine);
+    pcProgress::NoVictory(gNoVictory);
     DisplayCfg::Init();
     PcWindow::InitDpi(DisplayCfg::gDisplay.bNoDpi);
 
@@ -549,6 +551,7 @@ int __stdcall GameWinMain(HINSTANCE hInstance, HINSTANCE, char* lpCmdLine, int)
         uintptr_t uArena = 0;
         size_t uArenaSize = 0;
         RedMiFirstArena(&uArena, &uArenaSize);
+        pcProgress::Arena((const void*)uArena);
         LOG(LogCore, Inform,
             "Address space arena=0x%08IX arena_end=0x%08IX laa=%d steam=%d steam_api=0x%08IX "
             "Galaxy=0x%08IX GalaxyPeer=0x%08IX ffmpeg=0x%08IX",

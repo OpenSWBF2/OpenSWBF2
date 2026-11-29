@@ -34,6 +34,11 @@
       <Platform>x64</Platform>
     </ProjectConfiguration>
   </ItemGroup>
+  <Import Project="$(MSBuildThisFileDirectory)OpenSWBF2.Paths.props" />
+  <PropertyGroup>
+    <OpenSWBF2PlatformDir>$(Platform)</OpenSWBF2PlatformDir>
+    <OpenSWBF2PlatformDir Condition="'$(Platform)'=='x64'">Win64</OpenSWBF2PlatformDir>
+  </PropertyGroup>
   <PropertyGroup Condition="'$(Platform)'=='Win32'">
     <LibraryPath>$(VC_LibraryPath_x86);$(WindowsSDK_LibraryPath_x86);$(DXSDK_DIR)Lib\x86</LibraryPath>
   </PropertyGroup>

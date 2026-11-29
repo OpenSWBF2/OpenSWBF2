@@ -63,10 +63,10 @@ CaptureVerdict CaptureCommitPreflight(const CapturePreflight& kIn)
 {
     CaptureVerdict k;
     k.iExit = 0;
-    if (!InSet(kIn.sPlatform, "Win32", "x64"))
+    if (!InSet(kIn.sPlatform, "Win32", "Win64"))
     {
         k.iExit = 1;
-        k.kLines.push_back("[FAIL] capture-commit - -Platform " + kIn.sPlatform + " does not belong to the set Win32,x64");
+        k.kLines.push_back("[FAIL] capture-commit - -Platform " + kIn.sPlatform + " does not belong to the set Win32,Win64");
         return k;
     }
     if (!InSet(kIn.sSteamState, "Running", "Closed"))
@@ -121,11 +121,11 @@ CaptureVerdict CaptureCommitPreflight(const CapturePreflight& kIn)
                            kIn.sSteamRunning);
         return k;
     }
-    if (kIn.bHog != (kIn.sPlatform == "x64"))
+    if (kIn.bHog != (kIn.sPlatform == "Win64"))
     {
         k.iExit = 2;
-        k.kLines.push_back("[FAIL] capture-commit - Game::Standard::commit-flat runs under -hogaddrspace on x64 only; "
-                           "pass -HogAddrSpace exactly with -Platform x64");
+        k.kLines.push_back("[FAIL] capture-commit - Game::Standard::commit-flat runs under -hogaddrspace on Win64 only; "
+                           "pass -HogAddrSpace exactly with -Platform Win64");
         return k;
     }
     return k;

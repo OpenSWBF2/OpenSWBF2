@@ -7,9 +7,9 @@ namespace Hardening
 
 const char* const kAllowSectionNames[] = {
     "ImportStaticAllow Win32",
-    "ImportStaticAllow x64",
+    "ImportStaticAllow Win64",
     "ImportDelayAllow Win32",
-    "ImportDelayAllow x64",
+    "ImportDelayAllow Win64",
     "MiDefines Debug",
     "MiDefines Release",
     "MiDefines Test",

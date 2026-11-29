@@ -1,13 +1,18 @@
 #include "third_party/doctest/doctest.h"
 #include "harness/tags.h"
 
+#include <windows.h>
+
 #include <algorithm>
 #include <string>
 #include <vector>
 
+#include "gate/gate_ini.h"
 #include "gate/gate_keys.h"
 #include "hardening/hardening_allow.h"
 #include "hardening/hardening_binary.h"
+#include "harness/runner.h"
+#include "testutil.h"
 
 namespace
 {
@@ -235,18 +240,37 @@ TEST_CASE_NAMED(FHardeningBinaryTest1, "Unit::Hardening::dynamicbase nxcompat la
         {"hardening non-LAA header fails laa", "Win32",
          Replace(kGoodHdr, "Application can handle large (>2GB) addresses", "Something else"), kGoodCfg, 736, 0, 736,
          {"dynamicbase", "nxcompat", "reloc", "safeseh", "gs", "sdl"}, {"laa"}},
-        {"x64 good text passes all", "x64", kX64Hdr, kX64Cfg, 736, 0, 736,
+        {"x64 good text passes all", "Win64", kX64Hdr, kX64Cfg, 736, 0, 736,
          {"laa", "dynamicbase", "nxcompat", "reloc", "safeseh", "gs", "sdl"}, {}},
-        {"x64 without high entropy va fails safeseh", "x64",
+        {"x64 without high entropy va fails safeseh", "Win64",
          Replace(kX64Hdr, "                   High Entropy Virtual Addresses\n", ""), kX64Cfg, 736, 0, 736,
          {"laa", "dynamicbase", "nxcompat", "reloc", "gs", "sdl"}, {"safeseh"}},
-        {"x64 empty exception directory fails safeseh", "x64",
+        {"x64 empty exception directory fails safeseh", "Win64",
          Replace(kX64Hdr, "2418000 [   3F048] RVA [size] of Exception", "      0 [       0] RVA [size] of Exception"),
          kX64Cfg, 736, 0, 736, {"laa", "dynamicbase", "nxcompat", "reloc", "gs", "sdl"}, {"safeseh"}},
-        {"x64 without .pdata fails safeseh", "x64", Replace(kX64Hdr, "  .pdata name\n", ""), kX64Cfg, 736, 0, 736,
+        {"x64 without .pdata fails safeseh", "Win64", Replace(kX64Hdr, "  .pdata name\n", ""), kX64Cfg, 736, 0, 736,
          {"laa", "dynamicbase", "nxcompat", "reloc", "gs", "sdl"}, {"safeseh"}},
         {"x64 text judged as Win32 fails safeseh", "Win32", kX64Hdr, kX64Cfg, 736, 0, 736,
          {"laa", "dynamicbase", "nxcompat", "reloc", "gs", "sdl"}, {"safeseh"}},
+        {"x64 without dynamic base fails dynamicbase", "Win64",
+         Replace(kX64Hdr, "                   Dynamic base\n", ""), kX64Cfg, 736, 0, 736,
+         {"laa", "nxcompat", "reloc", "safeseh", "gs", "sdl"}, {"dynamicbase"}},
+        {"x64 without nx compatible fails nxcompat", "Win64",
+         Replace(kX64Hdr, "                   NX compatible\n", ""), kX64Cfg, 736, 0, 736,
+         {"laa", "dynamicbase", "reloc", "safeseh", "gs", "sdl"}, {"nxcompat"}},
+        {"x64 non-LAA header fails laa", "Win64",
+         Replace(kX64Hdr, "                   Application can handle large (>2GB) addresses\n", ""), kX64Cfg, 736, 0,
+         736, {"dynamicbase", "nxcompat", "reloc", "safeseh", "gs", "sdl"}, {"laa"}},
+        {"x64 without .reloc fails reloc", "Win64", Replace(kX64Hdr, "  .reloc name\n", ""), kX64Cfg, 736, 0, 736,
+         {"laa", "dynamicbase", "nxcompat", "safeseh", "gs", "sdl"}, {"reloc"}},
+        {"x64 empty relocation directory fails reloc", "Win64",
+         Replace(kX64Hdr, "245A000 [    A340] RVA [size] of Base", "      0 [       0] RVA [size] of Base"), kX64Cfg, 736,
+         0, 736, {"laa", "dynamicbase", "nxcompat", "safeseh", "gs", "sdl"}, {"reloc"}},
+        {"x64 missing security cookie fails gs", "Win64", kX64Hdr,
+         Replace(kX64Cfg, "    00000001405D8740 Security Cookie\n", ""), 736, 0, 736,
+         {"laa", "dynamicbase", "nxcompat", "reloc", "safeseh", "sdl"}, {"gs"}},
+        {"x64 /GS- entries fail gs", "Win64", kX64Hdr, kX64Cfg, 736, 3, 736,
+         {"laa", "dynamicbase", "nxcompat", "reloc", "safeseh", "sdl"}, {"gs"}},
     };
     for (size_t s = 0; s < sizeof(akScenarios) / sizeof(akScenarios[0]); ++s)
     {
@@ -270,14 +294,40 @@ TEST_CASE_NAMED(FHardeningBinaryTest1, "Unit::Hardening::dynamicbase nxcompat la
     CHECK(Find(kGood, "gs")->sDetail == "cl entries=736 /GS-=0 security-cookie=0x0085C930");
     CHECK(Find(kGood, "reloc")->sDetail == ".reloc=True reloc-dir-size=232760 stripped=False");
     CHECK(Find(kGood, "safeseh")->sDetail == "Safe Exception Handler Count=1999");
-    const std::vector<BinaryRow> kX64 = Hardening::HardeningChecks(kX64Hdr, kX64Cfg, "x64", 736, 0, 736, sError);
+    const std::vector<BinaryRow> kX64 = Hardening::HardeningChecks(kX64Hdr, kX64Cfg, "Win64", 736, 0, 736, sError);
     REQUIRE_MESSAGE(sError.empty(), sError);
     CHECK(Find(kX64, "safeseh")->sDetail == "x64: high-entropy-va=True exception-dir-size=258120 .pdata=True");
     CHECK(Find(kX64, "gs")->sDetail == "cl entries=736 /GS-=0 security-cookie=0x1405D8740");
     CHECK(Find(kX64, "reloc")->sDetail == ".reloc=True reloc-dir-size=41792 stripped=False");
     const std::vector<BinaryRow> kNoHeva = Hardening::HardeningChecks(
-        Replace(kX64Hdr, "                   High Entropy Virtual Addresses\n", ""), kX64Cfg, "x64", 736, 0, 736, sError);
+        Replace(kX64Hdr, "                   High Entropy Virtual Addresses\n", ""), kX64Cfg, "Win64", 736, 0, 736, sError);
     CHECK(Find(kNoHeva, "safeseh")->sDetail == "x64: high-entropy-va=False exception-dir-size=258120 .pdata=True");
+    const std::vector<BinaryRow> kOld = Hardening::HardeningChecks(kOldHdr, kGoodCfg, "Win32", 736, 0, 736, sError);
+    const std::vector<BinaryRow> kNoDyn = Hardening::HardeningChecks(
+        Replace(kX64Hdr, "                   Dynamic base\n", ""), kX64Cfg, "Win64", 736, 0, 736, sError);
+    CHECK(Find(kNoDyn, "dynamicbase")->sDetail == Find(kOld, "dynamicbase")->sDetail);
+    CHECK(Find(kNoDyn, "dynamicbase")->sDetail == "Dynamic base flag missing");
+    const std::vector<BinaryRow> kNoNx = Hardening::HardeningChecks(
+        Replace(kX64Hdr, "                   NX compatible\n", ""), kX64Cfg, "Win64", 736, 0, 736, sError);
+    CHECK(Find(kNoNx, "nxcompat")->sDetail == "NX compatible flag missing");
+    CHECK(Find(kNoNx, "nxcompat")->sDetail == Find(kGood, "nxcompat")->sDetail);
+    const std::vector<BinaryRow> kNoLaa = Hardening::HardeningChecks(
+        Replace(kX64Hdr, "                   Application can handle large (>2GB) addresses\n", ""), kX64Cfg, "Win64", 736, 0,
+        736, sError);
+    CHECK(Find(kNoLaa, "laa")->sDetail == Find(kOld, "laa")->sDetail);
+    const std::vector<BinaryRow> kNoReloc =
+        Hardening::HardeningChecks(Replace(kX64Hdr, "  .reloc name\n", ""), kX64Cfg, "Win64", 736, 0, 736, sError);
+    CHECK(Find(kNoReloc, "reloc")->sDetail == ".reloc=False reloc-dir-size=41792 stripped=False");
+    const std::vector<BinaryRow> kZeroReloc = Hardening::HardeningChecks(
+        Replace(kX64Hdr, "245A000 [    A340] RVA [size] of Base", "      0 [       0] RVA [size] of Base"), kX64Cfg,
+        "Win64", 736, 0, 736, sError);
+    CHECK(Find(kZeroReloc, "reloc")->sDetail == ".reloc=True reloc-dir-size=0 stripped=False");
+    const std::vector<BinaryRow> kNoCookie = Hardening::HardeningChecks(
+        kX64Hdr, Replace(kX64Cfg, "    00000001405D8740 Security Cookie\n", ""), "Win64", 736, 0, 736, sError);
+    CHECK(Find(kNoCookie, "gs")->sDetail == "cl entries=736 /GS-=0 security-cookie=0x00000000");
+    const std::vector<BinaryRow> kGsMinus = Hardening::HardeningChecks(kX64Hdr, kX64Cfg, "Win64", 736, 3, 736, sError);
+    CHECK(Find(kGsMinus, "gs")->sDetail == "cl entries=736 /GS-=3 security-cookie=0x1405D8740");
+    REQUIRE_MESSAGE(sError.empty(), sError);
 }
 
 TEST_CASE_NAMED(FHardeningBinaryTest27, "Unit::Hardening::guard-cf cetcompat", "[EngineFilter]")
@@ -322,9 +372,10 @@ TEST_CASE_NAMED(FHardeningBinaryTest27, "Unit::Hardening::guard-cf cetcompat", "
     CHECK(Find(kWin32, "guard-cf")->sDetail == "want=off control-flow-guard=False fid-table=False function-count=0");
     CHECK(Find(kWin32, "cetcompat")->sDetail == "want=off cet-compatible=False");
     const std::vector<std::string> kWin32Names = Hardening::BinaryRowNames("Win32");
-    const std::vector<std::string> kX64Names = Hardening::BinaryRowNames("x64");
+    const std::vector<std::string> kX64Names = Hardening::BinaryRowNames("Win64");
     CHECK(kWin32Names.size() == 28);
     CHECK(kX64Names.size() == 35);
+    CHECK(std::count(kX64Names.begin(), kX64Names.end(), "aslr-pe-tests") == 0);
     CHECK(std::count(kWin32Names.begin(), kWin32Names.end(), "guard-cf") == 1);
     CHECK(std::count(kWin32Names.begin(), kWin32Names.end(), "cetcompat") == 1);
     CHECK(std::count(kX64Names.begin(), kX64Names.end(), "guard-cf") == 1);
@@ -393,7 +444,9 @@ TEST_CASE_NAMED(FHardeningBinaryTest3, "Unit::Hardening::UTF-16 tlog flag counts
 {
     Hardening::MemoryFiles kFiles;
     kFiles.Add(std::string(kFx) + "\\tlog\\CL.command.1.tlog",
-               Utf16({"^C:\\X\\A.CPP", "/c /IC:\\X\\GL\\INC /Zc:alignedNew- /Zc:inline- /sdl /GS C:\\X\\A.CPP",
+               Utf16({"^C:\\X\\A.CPP",
+                      "/c /IC:\\X\\GL\\INC /Zc:alignedNew- /Zc:inline- /sdl /GS /experimental:deterministic "
+                      "\"/pathmap:C:\\X\\=.\\\\\" C:\\X\\A.CPP",
                       "^C:\\X\\B.CPP",
                       "/c /IC:\\X\\GL\\INC /Zc:alignedNew- /Zc:inline /sdl /GS /Fo\"C:\\X\\GL\\B.OBJ\" C:\\X\\B.CPP"}));
     const ClCounts k = TlogCounts(kFiles, {std::string(kFx) + "\\tlog"});
@@ -535,19 +588,19 @@ TEST_CASE_NAMED(FHardeningBinaryTest6, "Unit::Hardening::x64-truncation", "[Engi
         std::vector<std::string> kLuac;
     };
     const Scenario akScenarios[] = {
-        {"x64-truncation passes plain and quoted /we on every line", "x64", {"^C:\\X\\A.CPP", sWeGood}, true, 1, 0,
+        {"x64-truncation passes plain and quoted /we on every line", "Win64", {"^C:\\X\\A.CPP", sWeGood}, true, 1, 0,
          kWeLuac},
-        {"x64-truncation fails a line without /we4477 and names it", "x64",
+        {"x64-truncation fails a line without /we4477 and names it", "Win64",
          {"^C:\\X\\A.CPP", sWeGood, "^C:\\X\\B.CPP", Replace(Replace(sWeGood, " /we4477", ""), "A.CPP", "B.CPP")}, true,
          0, "first missing C:\\X\\B.CPP", kWeLuac},
-        {"x64-truncation fails a /we44770 lookalike", "x64", {"^C:\\X\\A.CPP", Replace(sWeGood, "/we4477", "/we44770")},
+        {"x64-truncation fails a /we44770 lookalike", "Win64", {"^C:\\X\\A.CPP", Replace(sWeGood, "/we4477", "/we44770")},
          true, 0, "first missing C:\\X\\A.CPP", kWeLuac},
-        {"x64-truncation fails without a tests tlog", "x64", {"^C:\\X\\A.CPP", sWeGood}, false, 0, "tests cl entries=0",
+        {"x64-truncation fails without a tests tlog", "Win64", {"^C:\\X\\A.CPP", sWeGood}, false, 0, "tests cl entries=0",
          kWeLuac},
-        {"x64-truncation fails a LuaCompiler line without /we4302 and names it", "x64", {"^C:\\X\\A.CPP", sWeGood}, true, 0,
+        {"x64-truncation fails a LuaCompiler line without /we4302 and names it", "Win64", {"^C:\\X\\A.CPP", sWeGood}, true, 0,
          "luac cl entries=1 /we4311=1 /we4312=1 /we4302=0 /we4477=1 all four=0 first missing C:\\X\\L.CPP",
          {"^C:\\X\\L.CPP", Replace(Replace(sWeGood, " /we4302", ""), "A.CPP", "L.CPP")}},
-        {"x64-truncation fails without a LuaCompiler tlog", "x64", {"^C:\\X\\A.CPP", sWeGood}, true, 0,
+        {"x64-truncation fails without a LuaCompiler tlog", "Win64", {"^C:\\X\\A.CPP", sWeGood}, true, 0,
          "luac cl entries=0", {}},
         {"x64-truncation is not emitted on Win32", "Win32", {"^C:\\X\\A.CPP", sWeGood}, true, -1, 0, {}},
     };
@@ -635,7 +688,7 @@ TEST_CASE_NAMED(FHardeningBinaryTest7, "Unit::Hardening::x64-objects", "[EngineF
         {"x64-objects fails a unit with no object and names it", {"One"}, {"One", "Two"}, false, "TWO.OBJ not built"},
         {"x64-objects fails a stale object the link did not read", {"One", "Two"}, {"One"}, false, "TWO.OBJ not linked"},
     };
-    const std::string sInt = ObjDir("x64");
+    const std::string sInt = ObjDir("Win64");
     for (size_t s = 0; s < sizeof(akScenarios) / sizeof(akScenarios[0]); ++s)
     {
         const Scenario& k = akScenarios[s];
@@ -656,8 +709,8 @@ TEST_CASE_NAMED(FHardeningBinaryTest7, "Unit::Hardening::x64-objects", "[EngineF
             kLinked.push_back(k.kLinked[i] == "One" ? sOne : sTwo);
         }
         kLinked.push_back(sInt + "\\BATTLEFRONTII.RES");
-        AddLink(kFiles, "x64", kLinked);
-        const BinaryRow kRow = Objects(kFiles, "x64");
+        AddLink(kFiles, "Win64", kLinked);
+        const BinaryRow kRow = Objects(kFiles, "Win64");
         CHECK_MESSAGE((kRow.eStatus == Hardening::kRowPass) == k.bOk, kRow.sDetail);
         CHECK_MESSAGE(kRow.sDetail.compare(0, 8, "units=2 ") == 0, kRow.sDetail);
         if (k.pcDetail)
@@ -680,11 +733,11 @@ TEST_CASE_NAMED(FHardeningBinaryTest8, "Unit::Hardening::x64-objects masm", "[En
         const char* pcDetail;
     };
     const Scenario akScenarios[] = {
-        {"x64-objects counts an x64 MASM item that is built and linked", "x64", {"One", "Fast"}, {"One", "Fast"}, true,
+        {"x64-objects counts an x64 MASM item that is built and linked", "Win64", {"One", "Fast"}, {"One", "Fast"}, true,
          "masm=1", 0},
-        {"x64-objects fails an x64 MASM object the link did not read", "x64", {"One", "Fast"}, {"One"}, false, "masm=1",
+        {"x64-objects fails an x64 MASM object the link did not read", "Win64", {"One", "Fast"}, {"One"}, false, "masm=1",
          "FAST.OBJ not linked"},
-        {"x64-objects fails an x64 MASM item with no object", "x64", {"One"}, {"One"}, false, "masm=1",
+        {"x64-objects fails an x64 MASM item with no object", "Win64", {"One"}, {"One"}, false, "masm=1",
          "FAST.OBJ not built"},
         {"x64-objects skips an x64 MASM item on Win32", "Win32", {"One"}, {"One"}, true, "masm=0", 0},
     };
@@ -730,7 +783,7 @@ TEST_CASE_NAMED(FHardeningBinaryTest9, "Unit::Hardening::x64-objects conditions"
                                              "    <ClCompile Include=\"Wide.cpp\" />", "  </ItemGroup>"};
     Hardening::MemoryFiles kFiles;
     kFiles.Add(std::string(kFx) + "\\BattlefrontII.vcxproj", Project(kItems));
-    const char* const apcPlatforms[] = {"x64", "Win32"};
+    const char* const apcPlatforms[] = {"Win64", "Win32"};
     const std::vector<std::string> akObjs[] = {{"All", "Wide"}, {"All", "Win"}};
     for (size_t p = 0; p < 2; ++p)
     {
@@ -750,10 +803,10 @@ TEST_CASE_NAMED(FHardeningBinaryTest9, "Unit::Hardening::x64-objects conditions"
     kPlain[2] = "    <ClCompile Include=\"Win.cpp\" />";
     kPlain[4] = "  <ItemGroup>";
     kMutant.Add(std::string(kFx) + "\\BattlefrontII.vcxproj", Project(kPlain));
-    const BinaryRow kMut = Objects(kMutant, "x64");
+    const BinaryRow kMut = Objects(kMutant, "Win64");
     CHECK_MESSAGE(kMut.eStatus == Hardening::kRowFail, kMut.sDetail);
     CHECK_MESSAGE(HasTextNoCase(kMut.sDetail, "\\Win.obj not built"),
-                  "a project without Conditions did not report Win.obj missing on x64: " << kMut.sDetail);
+                  "a project without Conditions did not report Win.obj missing on Win64: " << kMut.sDetail);
     struct Cond
     {
         const char* pcCondition;
@@ -762,8 +815,8 @@ TEST_CASE_NAMED(FHardeningBinaryTest9, "Unit::Hardening::x64-objects conditions"
         bool bWant;
     };
     const Cond akConds[] = {
-        {"'$(Platform)'=='x64' and '$(Configuration)'=='Release'", "x64", "Release", true},
-        {"'$(Platform)'=='x64' and '$(Configuration)'=='Release'", "x64", "Test", false},
+        {"'$(Platform)'=='x64' and '$(Configuration)'=='Release'", "Win64", "Release", true},
+        {"'$(Platform)'=='x64' and '$(Configuration)'=='Release'", "Win64", "Test", false},
         {"'$(Configuration)'=='Test'", "Win32", "Test", true},
         {"", "Win32", "Test", true},
     };
@@ -783,7 +836,7 @@ TEST_CASE_NAMED(FHardeningBinaryTest9, "Unit::Hardening::x64-objects conditions"
     {
         bool bOk = true;
         std::string sError;
-        CHECK_MESSAGE(!Hardening::MsBuildCondition(apcBad[i], "x64", "Test", bOk, sError), apcBad[i]);
+        CHECK_MESSAGE(!Hardening::MsBuildCondition(apcBad[i], "Win64", "Test", bOk, sError), apcBad[i]);
         CHECK(sError == std::string("unsupported MSBuild condition: ") + apcBad[i]);
     }
 }
@@ -822,10 +875,10 @@ TEST_CASE_NAMED(FHardeningBinaryTest10, "Unit::Hardening::mimalloc-crt-hooks", "
         {"XLY symbol from another object", "Win32", Replace(sGood, "0085457c     static.obj", "0085457c     other.obj"),
          false},
         {"no map", "Win32", "", false},
-        {"x64 good map", "x64", sX64Good, true},
-        {"x86 map judged as x64", "x64", sGood, false},
-        {"x64 map with x86 names", "x64", Replace(sX64Good, "_mi_", "__mi_"), false},
-        {"x64 map with 8-digit Rva+Base", "x64", Replace(sX64Good, "00000001404ccac8", "404ccac8"), false},
+        {"x64 good map", "Win64", sX64Good, true},
+        {"x86 map judged as x64", "Win64", sGood, false},
+        {"x64 map with x86 names", "Win64", Replace(sX64Good, "_mi_", "__mi_"), false},
+        {"x64 map with 8-digit Rva+Base", "Win64", Replace(sX64Good, "00000001404ccac8", "404ccac8"), false},
         {"x64 map judged as Win32", "Win32", sX64Good, false},
     };
     for (size_t s = 0; s < sizeof(akScenarios) / sizeof(akScenarios[0]); ++s)
@@ -838,9 +891,9 @@ TEST_CASE_NAMED(FHardeningBinaryTest10, "Unit::Hardening::mimalloc-crt-hooks", "
         CHECK_MESSAGE((kRow.eStatus == Hardening::kRowPass) == akScenarios[s].bOk, kRow.sDetail);
     }
     std::string sError;
-    CHECK(Hardening::MiCrtHookCheck(sGood, "x64", sError).sDetail ==
+    CHECK(Hardening::MiCrtHookCheck(sGood, "Win64", sError).sDetail ==
           "_mi_crt_callback_init missing; _mi_tls_callback_pre missing; _mi_tls_callback_post missing");
-    CHECK(Hardening::MiCrtHookCheck(Replace(sX64Good, "00000001404ccac8", "404ccac8"), "x64", sError).sDetail ==
+    CHECK(Hardening::MiCrtHookCheck(Replace(sX64Good, "00000001404ccac8", "404ccac8"), "Win64", sError).sDetail ==
           "_mi_crt_callback_init missing");
 }
 
@@ -889,7 +942,7 @@ TEST_CASE_NAMED(FHardeningBinaryTest11, "Unit::Hardening::riderlink-map", "[Engi
 TEST_CASE_NAMED(FHardeningBinaryTest12, "Unit::Hardening::import-modules", "[EngineFilter]")
 {
     const std::string sBad = kImpGood + "\n    bcrypt.dll\n                   0 BCryptGenRandom\n";
-    const char* const apcPlatforms[] = {"Win32", "x64"};
+    const char* const apcPlatforms[] = {"Win32", "Win64"};
     for (size_t p = 0; p < 2; ++p)
     {
         CAPTURE(apcPlatforms[p]);
@@ -916,9 +969,9 @@ TEST_CASE_NAMED(FHardeningBinaryTest13, "Unit::Hardening::d3dx-imports", "[Engin
     const std::string sExtra = Replace(sGood, "7 D3DXCheckTextureRequirements\n",
                                        "7 D3DXCheckTextureRequirements\n                          C1 D3DXMatrixRotationAxis\n");
     const std::string sMissing = Replace(sGood, "                          B7 D3DXLoadSurfaceFromSurface\n", "");
-    const std::vector<BinaryRow> kGood = Imports(sGood, "x64");
-    const std::vector<BinaryRow> kExtra = Imports(sExtra, "x64");
-    const std::vector<BinaryRow> kMissing = Imports(sMissing, "x64");
+    const std::vector<BinaryRow> kGood = Imports(sGood, "Win64");
+    const std::vector<BinaryRow> kExtra = Imports(sExtra, "Win64");
+    const std::vector<BinaryRow> kMissing = Imports(sMissing, "Win64");
     REQUIRE(Find(kGood, "d3dx-imports") != nullptr);
     CHECK_MESSAGE(Passes(kGood, "d3dx-imports"), Find(kGood, "d3dx-imports")->sDetail);
     CHECK(!Passes(kExtra, "d3dx-imports"));
@@ -939,9 +992,9 @@ TEST_CASE_NAMED(FHardeningBinaryTest14, "Unit::Hardening::crt-float-imports", "[
     const std::string sBad = Replace(sGood, "                          9D sin\n",
                                      "                          9D sin\n                          A0 sinf\n            "
                                      "              60 atan2f\n");
-    const std::vector<BinaryRow> kGood = Imports(sGood, "x64");
-    const std::vector<BinaryRow> kBad = Imports(sBad, "x64");
-    const std::vector<BinaryRow> kNone = Imports(kImpGood, "x64");
+    const std::vector<BinaryRow> kGood = Imports(sGood, "Win64");
+    const std::vector<BinaryRow> kBad = Imports(sBad, "Win64");
+    const std::vector<BinaryRow> kNone = Imports(kImpGood, "Win64");
     REQUIRE(Find(kGood, "crt-float-imports") != nullptr);
     CHECK_MESSAGE(Passes(kGood, "crt-float-imports"), Find(kGood, "crt-float-imports")->sDetail);
     CHECK(!Passes(kBad, "crt-float-imports"));
@@ -984,7 +1037,7 @@ TEST_CASE_NAMED(FHardeningBinaryTest15, "Unit::Hardening::crt-trig-route", "[Eng
 TEST_CASE_NAMED(FHardeningBinaryTest16, "Unit::Hardening::import-delay-modules", "[EngineFilter]")
 {
     const Hardening::AllowFile kAllow = RealAllow();
-    const char* const apcPlatforms[] = {"Win32", "x64"};
+    const char* const apcPlatforms[] = {"Win32", "Win64"};
     for (size_t p = 0; p < 2; ++p)
     {
         CAPTURE(apcPlatforms[p]);
@@ -1010,7 +1063,7 @@ TEST_CASE_NAMED(FHardeningBinaryTest17, "Unit::Hardening::import-modules lists a
 {
     const std::string sVc1 = kImpGood + "\n    VCRUNTIME140_1.dll\n                   0 __CxxFrameHandler4\n";
     const std::vector<BinaryRow> kWin32 = Imports(sVc1, "Win32");
-    const std::vector<BinaryRow> kX64 = Imports(sVc1, "x64");
+    const std::vector<BinaryRow> kX64 = Imports(sVc1, "Win64");
     CHECK(Passes(kX64, "import-modules"));
     CHECK(!Passes(kWin32, "import-modules"));
     CHECK(HasText(Find(kWin32, "import-modules")->sDetail, "vcruntime140_1.dll"));
@@ -1018,7 +1071,7 @@ TEST_CASE_NAMED(FHardeningBinaryTest17, "Unit::Hardening::import-modules lists a
 
 TEST_CASE_NAMED(FHardeningBinaryTest18, "Unit::Hardening::import-modules fails binkw64 on x64", "[EngineFilter]")
 {
-    const std::vector<BinaryRow> kRows = Imports(kImpGood + "\n    binkw64.dll\n                   0 BinkOpen\n", "x64");
+    const std::vector<BinaryRow> kRows = Imports(kImpGood + "\n    binkw64.dll\n                   0 BinkOpen\n", "Win64");
     CHECK(!Passes(kRows, "import-modules"));
     CHECK(HasText(Find(kRows, "import-modules")->sDetail, "binkw64.dll"));
 }
@@ -1314,12 +1367,12 @@ TEST_CASE_NAMED(FHardeningBinaryTest25, "Unit::Hardening::msbuild conditions and
 {
     bool bOk = false;
     std::string sError;
-    REQUIRE(Hardening::MsBuildCondition("  '$(Platform)'=='X64'  AND  '$(Configuration)'=='test' ", "x64", "Test", bOk,
+    REQUIRE(Hardening::MsBuildCondition("  '$(Platform)'=='X64'  AND  '$(Configuration)'=='test' ", "Win64", "Test", bOk,
                                         sError));
     CHECK(bOk);
-    REQUIRE(Hardening::MsBuildCondition("'$(Platform)' == 'Win32'", "x64", "Test", bOk, sError));
+    REQUIRE(Hardening::MsBuildCondition("'$(Platform)' == 'Win32'", "Win64", "Test", bOk, sError));
     CHECK(!bOk);
-    CHECK(!Hardening::MsBuildCondition("'$(platform)'=='x64'", "x64", "Test", bOk, sError));
+    CHECK(!Hardening::MsBuildCondition("'$(platform)'=='x64'", "Win64", "Test", bOk, sError));
     CHECK(sError == "unsupported MSBuild condition: '$(platform)'=='x64'");
     Hardening::MemoryFiles kFiles;
     kFiles.Add(std::string(kFx) + "\\BattlefrontII.vcxproj",
@@ -1347,11 +1400,11 @@ TEST_CASE_NAMED(FHardeningBinaryTest25, "Unit::Hardening::msbuild conditions and
     CHECK(kProjects[1].sIntDir == "C:\\fx\\obj\\Win32\\Test\\lib\\A");
     CHECK(kProjects[1].sTlogDir == "C:\\fx\\obj\\Win32\\Test\\lib\\A\\A.tlog");
     CHECK(kProjects[2].sName == "D");
-    REQUIRE_MESSAGE(Hardening::GameProjects(kFiles, kFx, "x64", "Release", kProjects, sError), sError);
+    REQUIRE_MESSAGE(Hardening::GameProjects(kFiles, kFx, "Win64", "Release", kProjects, sError), sError);
     REQUIRE(kProjects.size() == 3);
     CHECK(kProjects[1].sName == "A");
     CHECK(kProjects[2].sName == "C");
-    CHECK(kProjects[2].sTlogDir == "C:\\fx\\obj\\x64\\Release\\lib\\C\\C.tlog");
+    CHECK(kProjects[2].sTlogDir == "C:\\fx\\obj\\Win64\\Release\\lib\\C\\C.tlog");
 }
 
 TEST_CASE_NAMED(FHardeningBinaryTest26, "Unit::Hardening::ffmpeg rows", "[EngineFilter]")
@@ -1369,7 +1422,8 @@ TEST_CASE_NAMED(FHardeningBinaryTest26, "Unit::Hardening::ffmpeg rows", "[Engine
     CHECK(Hardening::FFmpegLicenceCheck(sConfig, sComponents, "", sChanges, sError).sDetail ==
           "notice: NOTICE.txt does not name https://github.com/OpenSWBF2/OpenSWBF2 under src/FFmpegFL");
     CHECK(Hardening::FFmpegLicenceCheck("", sComponents, sNotice, "", sError).sDetail == "config.h missing or empty");
-    const std::string sLine = "/c /O2 /sdl /GS /Gy /wd4146 C:\\X\\SRC\\FFMPEGFL\\LIBAVCODEC\\UTILS.C";
+    const std::string sLine = "/c /O2 /sdl /GS /Gy /wd4146 /experimental:deterministic "
+                              "\"/pathmap:C:\\X\\=.\\\\\" C:\\X\\SRC\\FFMPEGFL\\LIBAVCODEC\\UTILS.C";
     Hardening::FlagMap kFlags;
     Hardening::ReadClFlags("^C:\\X\\SRC\\FFMPEGFL\\LIBAVCODEC\\UTILS.C\r\n" + sLine + "\r\n", kFlags);
     const char* const apcWd4703[] = {"LIBAVUTIL\\ENCRYPTION_INFO.C", "LIBAVFORMAT\\URL.C", "LIBAVFORMAT\\AV1.C",
@@ -1386,7 +1440,7 @@ TEST_CASE_NAMED(FHardeningBinaryTest26, "Unit::Hardening::ffmpeg rows", "[Engine
     const Hardening::BinaryRow kDebugRow = Hardening::FFmpegFlagCheck(kFlags, "Debug", "Win32", sError);
     CHECK(kDebugRow.eStatus == Hardening::kRowFail);
     CHECK(HasText(kDebugRow.sDetail, "libavcodec\\utils.c has '/O2' want /Od"));
-    const Hardening::BinaryRow kX64Row = Hardening::FFmpegFlagCheck(kFlags, "Release", "x64", sError);
+    const Hardening::BinaryRow kX64Row = Hardening::FFmpegFlagCheck(kFlags, "Release", "Win64", sError);
     CHECK(HasText(kX64Row.sDetail, "lacks /we4311"));
     CHECK(HasText(kX64Row.sDetail, "(+"));
     const std::string sDllHdr = "                   DLL\n                   Dynamic base\n                   NX "
@@ -1395,27 +1449,27 @@ TEST_CASE_NAMED(FHardeningBinaryTest26, "Unit::Hardening::ffmpeg rows", "[Engine
     CHECK(Hardening::FFmpegDllCheck(sDllHdr, sDllCfg, "Win32", false, false, sError).eStatus == Hardening::kRowPass);
     CHECK(Hardening::FFmpegDllCheck(sDllHdr, "            1009E080 Security Cookie\n", "Win32", false, false, sError)
               .sDetail == "Safe Exception Handler Count=0");
-    const Hardening::BinaryRow kX64Dll = Hardening::FFmpegDllCheck(kX64DllHdr, kX64DllCfg, "x64", false, false, sError);
+    const Hardening::BinaryRow kX64Dll = Hardening::FFmpegDllCheck(kX64DllHdr, kX64DllCfg, "Win64", false, false, sError);
     CHECK_MESSAGE(kX64Dll.eStatus == Hardening::kRowPass, kX64Dll.sDetail);
     const Hardening::BinaryRow kX64NoHeva =
         Hardening::FFmpegDllCheck(Replace(kX64DllHdr, "                   High Entropy Virtual Addresses\n", ""),
-                                  kX64DllCfg, "x64", false, false, sError);
+                                  kX64DllCfg, "Win64", false, false, sError);
     CHECK(kX64NoHeva.eStatus == Hardening::kRowFail);
     CHECK(kX64NoHeva.sDetail == "x64: high-entropy-va=False exception-dir-size=18300 .pdata=True");
-    CHECK(Hardening::FFmpegDllCheck(sDllHdr, "            1009E080 Security Cookie\n", "x64", false, false, sError)
+    CHECK(Hardening::FFmpegDllCheck(sDllHdr, "            1009E080 Security Cookie\n", "Win64", false, false, sError)
               .sDetail == "x64: high-entropy-va=False exception-dir-size=0 .pdata=False");
-    CHECK(Hardening::FFmpegDllCheck(Replace(kX64DllHdr, "  .pdata name\n", ""), kX64DllCfg, "x64", false, false, sError)
+    CHECK(Hardening::FFmpegDllCheck(Replace(kX64DllHdr, "  .pdata name\n", ""), kX64DllCfg, "Win64", false, false, sError)
               .eStatus == Hardening::kRowFail);
     const Hardening::BinaryRow kX64DllOn =
-        Hardening::FFmpegDllCheck(kX64DllHdrOn, kX64DllCfgOn, "x64", true, true, sError);
+        Hardening::FFmpegDllCheck(kX64DllHdrOn, kX64DllCfgOn, "Win64", true, true, sError);
     CHECK_MESSAGE(kX64DllOn.eStatus == Hardening::kRowPass, kX64DllOn.sDetail);
     const Hardening::BinaryRow kX64DllBaseWantOn =
-        Hardening::FFmpegDllCheck(kX64DllHdr, kX64DllCfgBase, "x64", true, true, sError);
+        Hardening::FFmpegDllCheck(kX64DllHdr, kX64DllCfgBase, "Win64", true, true, sError);
     CHECK(kX64DllBaseWantOn.eStatus == Hardening::kRowFail);
     CHECK(kX64DllBaseWantOn.sDetail == "guard-cf: want=on control-flow-guard=False fid-table=False function-count=0; "
                                        "cetcompat: want=on cet-compatible=False");
     const Hardening::BinaryRow kX64DllOnWantOff =
-        Hardening::FFmpegDllCheck(kX64DllHdrOn, kX64DllCfgOn, "x64", false, false, sError);
+        Hardening::FFmpegDllCheck(kX64DllHdrOn, kX64DllCfgOn, "Win64", false, false, sError);
     CHECK(kX64DllOnWantOff.eStatus == Hardening::kRowFail);
     CHECK(kX64DllOnWantOff.sDetail == "guard-cf: want=off control-flow-guard=True fid-table=True function-count=483; "
                                       "cetcompat: want=off cet-compatible=True");
@@ -1445,4 +1499,198 @@ TEST_CASE_NAMED(FHardeningBinaryTest26, "Unit::Hardening::ffmpeg rows", "[Engine
                                      "Win32", kHeap, sError));
     CHECK(Gate::JoinText(kHeap, " ") == "free malloc");
     REQUIRE_MESSAGE(sError.empty(), sError);
+}
+
+namespace
+{
+
+std::string Wide(const std::string& sText)
+{
+    std::string sOut;
+    for (size_t i = 0; i < sText.size(); ++i)
+    {
+        sOut += sText[i];
+        sOut += '\0';
+    }
+    return sOut;
+}
+
+std::string Wide16(const std::string& sUtf8)
+{
+    const std::wstring sWide = Gate::Utf8ToWide(sUtf8);
+    std::string sOut;
+    for (size_t i = 0; i < sWide.size(); ++i)
+    {
+        sOut += static_cast<char>(sWide[i] & 0xFF);
+        sOut += static_cast<char>((sWide[i] >> 8) & 0xFF);
+    }
+    return sOut;
+}
+
+std::string Blob(const std::string& sInside)
+{
+    return std::string("MZ\x90\x00\x03\x00", 6) + sInside + std::string("\x00\xFF\x01", 3);
+}
+
+Hardening::ScannedBinary Bin(const char* pcName, const std::string& sBytes, bool bAny)
+{
+    Hardening::ScannedBinary k;
+    k.sName = pcName;
+    k.sBytes = sBytes;
+    k.bAnyDrivePath = bAny;
+    return k;
+}
+
+BinaryRow PathRow(const Hardening::ScannedBinary& kBin, const char* pcRoot = "D:\\Work\\Tree")
+{
+    return Hardening::NoCheckoutPathCheck(std::vector<Hardening::ScannedBinary>(1, kBin), pcRoot);
+}
+
+}
+
+TEST_CASE_NAMED(FHardeningBinaryTest28, "Unit::Hardening::no-checkout-path bytes", "[EngineFilter]")
+{
+    const char* const pcGame = "bin\\Win32\\Release\\BattlefrontII.exe";
+    const char* const pcTests = "bin\\Tests\\Win32\\Release\\OpenSWBF2Tests.exe";
+    const std::string sBack = "X:\\some\\checkout\\src\\file.cpp";
+    const std::string sFwd = "x:/some/checkout/src/file.cpp";
+    const BinaryRow kBackAscii = PathRow(Bin(pcGame, Blob(sBack), true));
+    CHECK(kBackAscii.eStatus == Hardening::kRowFail);
+    CHECK(kBackAscii.sDetail == "1 path(s): bin\\Win32\\Release\\BattlefrontII.exe+0x6 ascii " + sBack);
+    CHECK(PathRow(Bin(pcGame, Blob(sFwd), true)).eStatus == Hardening::kRowFail);
+    const BinaryRow kBackWide = PathRow(Bin(pcGame, Blob(Wide(sBack)), true));
+    CHECK(kBackWide.eStatus == Hardening::kRowFail);
+    CHECK(kBackWide.sDetail == "1 path(s): bin\\Win32\\Release\\BattlefrontII.exe+0x6 utf16 " + sBack);
+    CHECK(PathRow(Bin(pcGame, Blob(Wide(sFwd)), true)).eStatus == Hardening::kRowFail);
+
+    std::string sClean = Blob(".\\src\\Battlefront2\\Source\\NetGame.cpp");
+    sClean += Blob(".\\src\\RedEngineFL/Memory/RedScriptLimits.h");
+    sClean += Blob("X:\\:`:d:h:l:p:t:x:|:");
+    sClean += Blob("o:/;V;");
+    sClean += Blob("https://streams.videolan.org/upload/");
+    sClean += Blob("https://github.com/OpenSWBF2/OpenSWBF2 under src/FFmpegFL");
+    sClean += Blob(Wide(".\\src\\mimalloc/include/mimalloc.h"));
+    const BinaryRow kClean = PathRow(Bin(pcGame, sClean, true));
+    CHECK(kClean.eStatus == Hardening::kRowPass);
+    CHECK(kClean.sDetail == "scanned bin\\Win32\\Release\\BattlefrontII.exe");
+
+    const std::string sFixtures = Blob("C:\\X\\A.CPP") + Blob("C:\\Repo\\Checkout\\tests\\excluded.tsv") +
+                                  Blob(Wide("C:\\game\\BattlefrontII.exe"));
+    CHECK(PathRow(Bin(pcTests, sFixtures, false)).eStatus == Hardening::kRowPass);
+    CHECK(PathRow(Bin(pcGame, sFixtures, true)).eStatus == Hardening::kRowFail);
+    const char* const apcRootForms[] = {"D:\\Work\\Tree\\tests\\unit\\a.cpp", "d:/work/TREE/src/x.h",
+                                        "D:\\\\Work\\\\Tree\\\\src\\\\x.h", "D:\\Work\\Tree"};
+    for (size_t i = 0; i < 4; ++i)
+    {
+        CAPTURE(apcRootForms[i]);
+        CHECK(PathRow(Bin(pcTests, Blob(apcRootForms[i]), false)).eStatus == Hardening::kRowFail);
+        CHECK(PathRow(Bin(pcTests, Blob(Wide(apcRootForms[i])), false)).eStatus == Hardening::kRowFail);
+        CHECK(PathRow(Bin(pcTests, Blob(apcRootForms[i]), false), "d:/work/tree/").eStatus == Hardening::kRowFail);
+    }
+    CHECK(PathRow(Bin(pcTests, Blob("D:\\Work\\Tree-evidence\\x.txt"), false)).eStatus == Hardening::kRowPass);
+    const std::string sOtherCheckout = std::string("E:\\ci\\_work\\") + "OpenSWBF2" + "\\OpenSWBF2\\src\\x.cpp";
+    const BinaryRow kOther = PathRow(Bin(pcTests, Blob(sOtherCheckout), false));
+    CHECK(kOther.eStatus == Hardening::kRowFail);
+    CHECK(kOther.sDetail.find("OpenSWBF2Tests.exe+0x6 ascii E:\\ci\\_work") != std::string::npos);
+
+    std::vector<Hardening::ScannedBinary> kTwo;
+    kTwo.push_back(Bin(pcGame, Blob("nothing"), true));
+    kTwo.push_back(Bin(pcTests, Blob("C:\\X\\B.CPP"), false));
+    const BinaryRow kBoth = Hardening::NoCheckoutPathCheck(kTwo, "D:\\Work\\Tree\\");
+    CHECK(kBoth.eStatus == Hardening::kRowPass);
+    CHECK(kBoth.sDetail ==
+          "scanned bin\\Win32\\Release\\BattlefrontII.exe bin\\Tests\\Win32\\Release\\OpenSWBF2Tests.exe");
+}
+
+TEST_CASE_NAMED(FHardeningBinaryTest29, "Unit::Hardening::no-checkout-path finds a root of any spelling", "[EngineFilter]")
+{
+    const char* const pcTests = "bin\\Tests\\Win32\\Release\\OpenSWBF2Tests.exe";
+    const std::string sCafe = std::string("D:\\Caf") + "\xC3\xA9" + "\\Tree";
+    const std::string asRoots[] = {"D:\\(work)\\#src\\Tree", "C:\\[dev]\\x y", "E:\\a&b\\100%\\Tree", sCafe,
+                                   "\\\\srv\\share\\Tree"};
+    for (size_t r = 0; r < sizeof(asRoots) / sizeof(asRoots[0]); ++r)
+    {
+        const std::string& sRoot = asRoots[r];
+        CAPTURE(sRoot);
+        std::string sFwd = sRoot;
+        std::replace(sFwd.begin(), sFwd.end(), '\\', '/');
+        std::string sDoubled;
+        std::string sFlipped;
+        for (size_t i = 0; i < sRoot.size(); ++i)
+        {
+            const char c = sRoot[i];
+            sDoubled += c == '\\' ? std::string("\\\\") : std::string(1, c);
+            sFlipped += c >= 'a' && c <= 'z' ? static_cast<char>(c - 32)
+                                             : c >= 'A' && c <= 'Z' ? static_cast<char>(c + 32) : c;
+        }
+        const std::string asInside[] = {sRoot + "\\src\\a.cpp", sFwd + "/src/a.h", sDoubled + "\\\\src\\\\a.cpp",
+                                        sFlipped + "\\SRC\\A.CPP", sRoot};
+        for (size_t i = 0; i < sizeof(asInside) / sizeof(asInside[0]); ++i)
+        {
+            CAPTURE(asInside[i]);
+            const BinaryRow kNarrow = PathRow(Bin(pcTests, Blob(asInside[i]), false), sRoot.c_str());
+            CHECK(kNarrow.eStatus == Hardening::kRowFail);
+            CHECK(kNarrow.sDetail.find("OpenSWBF2Tests.exe+0x6 ascii ") != std::string::npos);
+            const BinaryRow kWide = PathRow(Bin(pcTests, Blob(Wide16(asInside[i])), false), sRoot.c_str());
+            CHECK(kWide.eStatus == Hardening::kRowFail);
+            CHECK(kWide.sDetail.find("OpenSWBF2Tests.exe+0x6 utf16 ") != std::string::npos);
+            CHECK(PathRow(Bin(pcTests, Blob(asInside[i]), false), (sFwd + "/").c_str()).eStatus == Hardening::kRowFail);
+        }
+        const std::string asOutside[] = {sRoot + "-evidence\\x.txt", sRoot + " copy\\x.txt", sRoot + "x\\a.cpp",
+                                         ".\\src\\a.cpp"};
+        for (size_t i = 0; i < sizeof(asOutside) / sizeof(asOutside[0]); ++i)
+        {
+            CAPTURE(asOutside[i]);
+            CHECK(PathRow(Bin(pcTests, Blob(asOutside[i]), false), sRoot.c_str()).eStatus == Hardening::kRowPass);
+            CHECK(PathRow(Bin(pcTests, Blob(Wide16(asOutside[i])), false), sRoot.c_str()).eStatus ==
+                  Hardening::kRowPass);
+        }
+    }
+    const std::string sCafeAnsi = std::string("D:\\Caf") + "\xE9" + "\\Tree";
+    const std::vector<Hardening::ScannedBinary> kAnsi(1, Bin(pcTests, Blob(sCafeAnsi + "\\src\\a.cpp"), false));
+    CHECK(Hardening::NoCheckoutPathCheck(kAnsi, sCafe, 1252).eStatus == Hardening::kRowFail);
+    CHECK(Hardening::NoCheckoutPathCheck(kAnsi, sCafeAnsi, 1252).eStatus == Hardening::kRowFail);
+    const std::vector<Hardening::ScannedBinary> kUtf8(1, Bin(pcTests, Blob(sCafe + "\\src\\a.cpp"), false));
+    CHECK(Hardening::NoCheckoutPathCheck(kUtf8, sCafeAnsi, 1252).eStatus == Hardening::kRowFail);
+    CHECK(PathRow(Bin(pcTests, Blob("\\srv\\share\\Tree\\src\\a.cpp"), false), "\\\\srv\\share\\Tree").eStatus ==
+          Hardening::kRowPass);
+}
+
+TEST_CASE_NAMED(FHardeningBinaryTest30, "Unit::Hardening::the tests exes this step keys have ASLR and no checkout path", "[EngineFilter]")
+{
+    const std::string sRoot = RepoRoot();
+    char acSelf[MAX_PATH];
+    const DWORD uSelf = GetModuleFileNameA(0, acSelf, sizeof(acSelf));
+    const bool bSelf = uSelf > 0 && uSelf < sizeof(acSelf);
+    REQUIRE(bSelf);
+    std::vector<std::string> kExes(1, std::string(acSelf, uSelf));
+    std::string sSteps;
+    REQUIRE(ReadRepoText("tests\\gate\\steps.ini", sSteps));
+    Gate::StepTable kTable;
+    std::vector<std::string> kProblems;
+    Gate::ParseSteps(sSteps, kTable, kProblems);
+    const Gate::Step* pStep = Gate::FindStep(kTable, "t1-" + RunnerConfig());
+    if (pStep)
+    {
+        const Gate::ExpandVars kVars =
+            Gate::GateVars(sRoot, RunnerPlatform(), std::string(), std::string(), std::string(), std::string());
+        for (size_t i = 0; i < pStep->kHashes.size(); ++i)
+        {
+            const std::string sPath = Gate::JoinPath(sRoot, Gate::ExpandText(pStep->kHashes[i], kVars));
+            if (sPath.find("OpenSWBF2Tests.exe") != std::string::npos && !Gate::EqualNoCase(sPath, kExes[0]))
+            {
+                kExes.push_back(sPath);
+            }
+        }
+    }
+    for (size_t i = 0; i < kExes.size(); ++i)
+    {
+        CAPTURE(kExes[i]);
+        std::vector<unsigned char> kBytes;
+        REQUIRE(Gate::ReadFileBytes(kExes[i], kBytes));
+        const std::string sBytes(kBytes.begin(), kBytes.end());
+        CHECK(Hardening::PeAslr(sBytes.substr(0, 4096)) == "");
+        const BinaryRow kRow = PathRow(Bin(kExes[i].c_str(), sBytes, false), sRoot.c_str());
+        CHECK_MESSAGE(kRow.eStatus == Hardening::kRowPass, kRow.sDetail);
+    }
 }

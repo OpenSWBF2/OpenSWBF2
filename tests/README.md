@@ -4,9 +4,10 @@ Tests are C++ and are declared the way Unreal Engine declares them. One exe, `Op
 
 ## Requirements
 
-- VS2022 with the x86 C++ tools, Windows SDK 10.0.26100.0 and DirectX SDK June 2010. The gate finds them with `vswhere`.
-- For Win32, `vcruntime140.dll` and `msvcp140.dll` in `C:\Windows\SysWOW64`; for x64, `vcruntime140.dll`, `msvcp140.dll` and `vcruntime140_1.dll` in `C:\Windows\System32`. The tests exe also needs `d3dx9_43.dll`. Win32 game runs that expect Galaxy also need `msvcr120.dll` and `msvcp120.dll`.
+- VS2022 with the v143 x64/x86 C++ build tools on 64-bit Windows, Windows SDK 10.0.26100.0 and DirectX SDK June 2010. The gate finds them with `vswhere`.
+- For Win32, `vcruntime140.dll` and `msvcp140.dll` in `C:\Windows\SysWOW64`; for Win64, `vcruntime140.dll`, `msvcp140.dll` and `vcruntime140_1.dll` in `C:\Windows\System32`. The tests exe also needs `d3dx9_43.dll`. Win32 game runs that expect Galaxy also need `msvcr120.dll` and `msvcp120.dll`.
 - Game-run tests need the retail GameData (`SWBF2_GAMEDATA` or the Steam install). Without it they skip.
+- The Win64 vendor tests need the x64 vendor DLLs in the folder named by `SWBF2_VENDOR_X64`, as the root `README.md` says. Without it they skip, and the gate keeps no record of a step that reads the folder.
 - Import `tools\wer-localdumps.reg` once as administrator so a `/GS` fast-fail still leaves a dump. Run `tests\gate.cmd firewall` once from an elevated prompt so game runs can use the local network.
 - The `rider-link` gate step needs Rider 2026.1, a JDK 21 and one online Gradle run, as `tools\rider-link\README.md` says.
 
@@ -68,31 +69,33 @@ A gate step writes `results.txt`, `run-params.txt` and the runner's `index.json`
 
 ## Baselines
 
-`tests\baseline\v143\` holds the pinned tables the game runs compare against, and `tests\baseline\v143-x64\` holds the x64 ones. `MANIFEST.md` in each folder lists the hash of every file, and `CAUSES.md` has one line per pinned row with its cause. A pinned value changes only with a cause line and the user's approval. `tests\smoke\digest-expected.txt` holds the turn-1500 digest of each digest test.
+`tests\baseline\v143\` holds the pinned tables the game runs compare against, and `tests\baseline\v143-Win64\` holds the Win64 ones. `MANIFEST.md` in each folder lists the hash of every file, and `CAUSES.md` has one line per pinned row with its cause. A pinned value changes only with a cause line and the user's approval. `tests\smoke\digest-expected.txt` holds the turn-1500 digest of each digest test.
 
 ## Gate
 
-    tests\gate.cmd -Tier plan|phase|milestone [-Platform Win32,x64] [-Step <names>] [-Resume] [-ListOrder]
-    tests\gate.cmd clean [-Platform Win32,x64] [-Config Debug,Release,Test,Asan]
-    tests\gate.cmd firewall [--list]
+    tests\gate.cmd -Tier plan|phase|milestone [-Platform Win32,Win64] [-Step <names>] [-Resume] [-ListOrder]
+    tests\gate.cmd clean [-Platform Win32,Win64] [-Config Debug,Release,Test,Asan]
+    tests\gate.cmd firewall [-List] [-Root <a,b>]
 
 `-Platform` defaults to `Win32`.
 
 | Tier | When | Platforms |
 |------|------|-----------|
-| `plan` | each plan runs the steps it names with `-Step` | the named Win32 steps, plus the x64 `build-Test` |
-| `phase` | once, when a phase closes: every build, hardening, unit tests, the game-run groups and Asan | Win32 and x64 |
-| `milestone` | before a release: the phase steps plus the long All run, Perturb, Soak, the captures and `laa-compare` | Win32 and x64 |
+| `plan` | each plan runs the steps it names with `-Step` | the named Win32 steps, plus the Win64 `build-Test` |
+| `phase` | once, when a phase closes: every build, hardening, unit tests, the game-run groups and Asan | Win32 and Win64 |
+| `milestone` | before a release: the phase steps plus the long All run, Perturb, Soak, the captures and `laa-compare` | Win32 and Win64 |
 
 `tests\gate.cmd` finds Visual Studio, builds `bin\Tools\OpenSWBF2Gate.exe` from `tests\gate\OpenSWBF2Gate.vcxproj` and runs it. The steps are in `tests\gate\steps.ini`. A step's key holds the binaries it lists in `Hashes`, the test sources it lists in `Sources` with their include closure from the compiler's tlog, and the repo files it lists in `Reads`; a step that reads a repo file outside `Reads` fails. A step runs only when no passing record has the same key. The records are in `steps.tsv` and `ledger.tsv` in the evidence root (`OPENSWBF2_EVIDENCE_DIR`, default `%LOCALAPPDATA%\OpenSWBF2\evidence`), with the archived output of each step. The gate keeps the three newest folders under `artifacts\gate`. Before any step it checks that Steam is running with the overlay off for app 6060, the firewall rules, the WER key, free memory and disk space.
 
-`clean` removes `bin\<Platform>\Release` and `bin\Tests\<Platform>\Debug`, or `bin\<Platform>\<Config>` and `bin\Tests\<Platform>\<Config>` with `-Config`, then every junction under `artifacts`. `firewall --list` prints the inbound rules it would add and the stale ones it would remove; `firewall` applies them and needs an elevated prompt.
+`clean` removes `bin\<Platform>\Release` and `bin\Tests\<Platform>\Debug`, or `bin\<Platform>\<Config>` and `bin\Tests\<Platform>\<Config>` with `-Config`, then every junction under `artifacts`. `firewall -List` prints the inbound rules it would add and the stale ones it would remove; `firewall` applies them and needs an elevated prompt. `-Root` names the checkouts to plan for, the current one by default.
+
+Twice cases run in parallel inside their group, and the group runs alone because gate steps run one at a time.
 
 The `Unit::Gate::*` tests test the gate.
 
 ## Hardening
 
-Each hardening row is a test of the same name. `Hardening::Source::*` checks source patterns, project files and vendor pins once, in the `hardening-source` step. `Hardening::Binary::*` and `Hardening::FFmpeg::*` check each build's exe and DLL flags, imports, compiler flags and map, in the `hardening-binary-<Config>` steps; `Hardening::Binary::d3dx9-staged` checks the staged `d3dx9_43.dll` after the `vendor-Release` runs. Every Win32 binary row also runs on x64 under the same name, with an x64 form where the x86 check does not exist, and x64 adds rows of its own. The allow-lists are in `tests\hardening\allow.txt`, one entry per allowed site, with the reason in the entry. The `Unit::Hardening::*` tests check the rows on fixture text.
+Each hardening row is a test of the same name. `Hardening::Source::*` checks source patterns, project files and vendor pins once, in the `hardening-source` step. `Hardening::Binary::*` and `Hardening::FFmpeg::*` check each build's exe and DLL flags, imports, compiler flags and map, in the `hardening-binary-<Config>` steps; `Hardening::Binary::d3dx9-staged` checks the staged `d3dx9_43.dll` after the `vendor-Release` runs. Every Win32 binary row also runs on Win64 under the same name, with an x64 form where the x86 check does not exist, and Win64 adds rows of its own. The allow-lists are in `tests\hardening\allow.txt`, one entry per allowed site, with the reason in the entry. The `Unit::Hardening::*` tests check the rows on fixture text, and one of them checks the tests exes its `t1-*` step keys for ASLR and for a checkout path.
 
 ## Staged output
 
@@ -100,11 +103,11 @@ Each hardening row is a test of the same name. `Hardening::Source::*` checks sou
 
 ## Tools
 
-- The `Tables::*` tests build the tables of an All, Twice, capture or map run and compare them with the pinned ones; `--data=<run folder>` re-judges an archived run. `Baseline::Verify::v143` and `v143-x64` check a baseline folder against its manifest.
+- The `Tables::*` tests build the tables of an All, Twice, capture or map run and compare them with the pinned ones; `--data=<run folder>` re-judges an archived run. `Baseline::Verify::v143` and `v143-Win64` check a baseline folder against its manifest.
 - `OpenSWBF2Tests.exe --repin --run=<run folder> --table=<name> --key=<a,b>` copies named rows from a run into a pinned table when the run's exe is the current exe and `CAUSES.md` has a line for each row.
-- `OpenSWBF2Tests.exe --capture-commit --platform=<p> --steam=Running|Closed [--hog] --out=<dir>` takes the x64 commit rows from a lone run.
+- `OpenSWBF2Tests.exe --capture-commit --platform=<p> --steam=Running|Closed [--hog] --out=<dir>` takes the Win64 commit rows from a lone run.
 - The `X87::Inventory` tests list every x87 function of the Win32 Release exe into `x87-inventory.tsv` in the run folder and compare it with the pinned inventory; `--data=<run folder>` re-judges an archived one.
 - The `laa-compare` step runs `Game::Laa::compare`, which compares runs with and without `/LARGEADDRESSAWARE`.
-- The `luac-compare` step checks that the Win32 and x64 LuaCompiler write the same bytes.
+- The `luac-compare` step checks that the Win32 and Win64 LuaCompiler write the same bytes.
 - Old names in `MANIFEST.md` and `CAUSES.md`: `capture-vs2013.ps1 -Tables`, `-Collect`, `-Map`, `-DebugDigests` and `-Verify` are the `Tables::All`, `Tables::Collect`, `Tables::Map`, `Tables::DebugDigests` and `Baseline::Verify` tests, `compare-tables.ps1` is the `Tables::*` compares, `repin.ps1` is `--repin`, `capture-commit.ps1` is `--capture-commit`, `x87-inventory.ps1` is the `X87::Inventory` tests, `run.ps1 -Smoke <group>` is the gate step of that group, `run.ps1 -Hardening` is the hardening steps, `run.ps1 -Clean` is `tests\gate.cmd clean`, `firewall.ps1` is `tests\gate.cmd firewall`, and `capture-vs2013.ps1 -Layouts`, `soundon.ps1`, `guard-revert.ps1` and `x64-census.ps1` are retired.
 - `tests\corpus\README.md` describes the float-parse and math corpora.

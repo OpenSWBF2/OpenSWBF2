@@ -49,11 +49,13 @@ TEST_CASE_NAMED(FMemoryPoolTest2, "Unit::MemoryPool::memory pool set copies stat
     kSource.mFullReported = true;
     kSource.mFullReportedStrict = true;
     MemoryPool kAlias("t1setdst", 16);
+    REQUIRE(!kAlias.mCountGiven);
     kAlias.Set(kSource);
     CHECK(kAlias.GetPeak() == 3);
     CHECK(kAlias.GetGrown() == 1);
     CHECK(kAlias.mFullReported);
     CHECK(kAlias.mFullReportedStrict);
+    CHECK(kAlias.mCountGiven);
     for (int i = 0; i < 3; ++i)
     {
         kSource.Free(apBlock[i]);
@@ -820,16 +822,64 @@ TEST_CASE_NAMED(FMemoryPoolTest28, "Unit::MemoryPool::memory pool first growth o
     MemoryPool kPool("t1chunkempty", 16);
     kPool.Create(0, 16, 4);
     REQUIRE(!kPool.mPool);
-    void* pBlock = kPool.Allocate(16);
-    REQUIRE(pBlock);
-    CHECK(kPool.mPool == pBlock);
+    void* apBlock[5];
+    {
+        LogCapture capture;
+        apBlock[0] = kPool.Allocate(16);
+        REQUIRE(apBlock[0]);
+        CHECK(capture.Count("t1chunkempty\" is full") == 0);
+    }
+    CHECK(kPool.mPool == apBlock[0]);
     CHECK(!kPool.mChunks);
     for (unsigned int i = 0; i < 4; ++i)
     {
         CHECK(kPool.IsPresent((char*)kPool.mPool + i * 16));
     }
     CHECK(!kPool.IsPresent((char*)kPool.mPool + 4 * 16));
+    for (int i = 1; i < 4; ++i)
+    {
+        apBlock[i] = kPool.Allocate(16);
+        REQUIRE(apBlock[i]);
+    }
+    {
+        LogCapture capture;
+        MemoryPool::PoolErrorPostLoad();
+        apBlock[4] = kPool.Allocate(16);
+        MemoryPool::sErrorOnExpansionPostLoad = false;
+        REQUIRE(apBlock[4]);
+        CHECK(kPool.mChunks);
+        CHECK(capture.Count("t1chunkempty\" is full") == 0);
+    }
+    for (int i = 0; i < 5; ++i)
+    {
+        kPool.Free(apBlock[i]);
+    }
+    kPool.Destroy();
+}
+
+TEST_CASE_NAMED(FMemoryPoolTest41, "Unit::MemoryPool::memory pool given a count of 0 by script warns when it grows", "[EngineFilter]")
+{
+    MemoryPool kPool("t1script0", 16);
+    kPool.SetCount(0);
+    kPool.Create(0, 16, 4);
+    REQUIRE(!kPool.mPool);
+    LogCapture capture;
+    void* pBlock = kPool.Allocate(16);
+    REQUIRE(pBlock);
+    CHECK(capture.Count("Memory pool \"t1script0\" is full; raise count to at least 1") == 1);
+    CHECK(capture.Count("t1script0\" is full") == 1);
     kPool.Free(pBlock);
+    kPool.Destroy();
+}
+
+TEST_CASE_NAMED(FMemoryPoolTest42, "Unit::MemoryPool::memory pool never given a count still reports a refusal", "[EngineFilter]")
+{
+    MemoryPool kPool("t1refuse", 16);
+    kPool.Create(0, 16, 4);
+    REQUIRE(!kPool.mCountGiven);
+    LogCapture capture;
+    CHECK(kPool.IsFull());
+    CHECK(capture.Count("Memory pool \"t1refuse\" is full; raise count to at least 1") == 1);
     kPool.Destroy();
 }
 

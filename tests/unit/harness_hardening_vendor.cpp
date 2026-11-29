@@ -82,7 +82,7 @@ TEST_CASE_NAMED(FHardeningVendorUnitTest1, "Unit::Hardening::d3dx9-staged", "[En
         {
             REQUIRE(Gate::WriteTextFile(Gate::JoinPath(sCase, "d3dx9_43.dll"), k.pcDll));
         }
-        const Hardening::D3dxStaged c = Hardening::D3dxStagedCheck(sStagedPins, "x64", sCase);
+        const Hardening::D3dxStaged c = Hardening::D3dxStagedCheck(sStagedPins, "Win64", sCase);
         const std::string sLine = Hardening::D3dxStagedLine(c);
         CHECK_MESSAGE(c.sStatus == k.pcStatus, sLine);
         CHECK_MESSAGE(sLine.find(k.pcLine) != std::string::npos, sLine);
@@ -92,9 +92,9 @@ TEST_CASE_NAMED(FHardeningVendorUnitTest1, "Unit::Hardening::d3dx9-staged", "[En
         }
     }
     const std::string sBad = Gate::JoinPath(sDir, "c2\\d3dx9_43.dll");
-    CHECK(Hardening::D3dxStagedLine(Hardening::D3dxStagedCheck(sStagedPins, "x64", Gate::JoinPath(sDir, "c2"))) ==
+    CHECK(Hardening::D3dxStagedLine(Hardening::D3dxStagedCheck(sStagedPins, "Win64", Gate::JoinPath(sDir, "c2"))) ==
           "[FAIL] vendor:d3dx9-staged - " + sBad + " is " + Gate::TextSha("bad") + ", pin is " + sGoodPin);
-    CHECK(Hardening::D3dxStagedLine(Hardening::D3dxStagedCheck(sStagedPins, "x64", Gate::JoinPath(sDir, "c3"))) ==
+    CHECK(Hardening::D3dxStagedLine(Hardening::D3dxStagedCheck(sStagedPins, "Win64", Gate::JoinPath(sDir, "c3"))) ==
           "[FAIL] vendor:d3dx9-staged - " + Gate::JoinPath(sDir, "c3\\d3dx9_43.dll") + " missing");
     const Hardening::D3dxStaged kWin32 = Hardening::D3dxStagedCheck(sStagedPins, "Win32", Gate::JoinPath(sDir, "c1"));
     const std::string sWin32 = Hardening::D3dxStagedLine(kWin32);

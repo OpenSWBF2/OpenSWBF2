@@ -23,7 +23,7 @@ const char* const kGoodTable = "[Inputs game-tests]\r\n"
                                "\r\n"
                                "[Step build-Release]\r\n"
                                "Tiers=plan:Win32 phase milestone\r\n"
-                               "Platforms=Win32 x64\r\n"
+                               "Platforms=Win32 Win64\r\n"
                                "Kind=build\r\n"
                                "Config=Release\r\n"
                                "Project=BattlefrontII.vcxproj\r\n"
@@ -31,7 +31,7 @@ const char* const kGoodTable = "[Inputs game-tests]\r\n"
                                "\r\n"
                                "[Step standard-Release]\r\n"
                                "Tiers=plan:Win32 phase\r\n"
-                               "Platforms=Win32 x64\r\n"
+                               "Platforms=Win32 Win64\r\n"
                                "Kind=run\r\n"
                                "Config=Release\r\n"
                                "Requires=build-Release\r\n"
@@ -153,10 +153,10 @@ PreflightFacts GoodFacts()
     PreflightFacts k;
     k.sSteam = "yes";
     k.sOverlay = "off";
-    k.kRulePaths.push_back("C:\\Dev\\OpenSWBF2\\bin\\Win32\\Release\\BattlefrontII.exe");
+    k.kRulePaths.push_back("C:\\Repo\\Checkout\\bin\\Win32\\Release\\BattlefrontII.exe");
     k.kGamePlatforms.push_back("Win32");
     k.kPlatforms.push_back("Win32");
-    k.kAllowRules.insert("c:\\dev\\openswbf2\\bin\\win32\\release\\battlefrontii.exe");
+    k.kAllowRules.insert("c:\\repo\\checkout\\bin\\win32\\release\\battlefrontii.exe");
     k.iFreeRamKB = kRamFloorKB;
     k.sRepoDrive = "C:";
     k.uRepoFree = (unsigned long long)kDiskFloorBytes;
@@ -211,20 +211,20 @@ TEST_CASE_NAMED(FGateMachineTest1, "Unit::Gate::a step with no Reads is a defini
     CHECK(pStep->bStartsGame);
     CHECK(pStep->kArgs.size() == 3);
     CHECK(StepInTier(*pStep, "plan", "Win32"));
-    CHECK_FALSE(StepInTier(*pStep, "plan", "x64"));
-    CHECK(StepInTier(*pStep, "phase", "x64"));
+    CHECK_FALSE(StepInTier(*pStep, "plan", "Win64"));
+    CHECK(StepInTier(*pStep, "phase", "Win64"));
     CHECK_FALSE(StepInTier(*pStep, "milestone", "Win32"));
-    CHECK(StepOnPlatform(*pStep, "X64"));
-    const ExpandVars kVars = GateVars("C:\\Dev\\OpenSWBF2", "x64", "20261125-1", "4", "C:\\o", "C:\\r");
-    CHECK(ExpandText(pStep->sExe, kVars) == "C:\\Dev\\OpenSWBF2\\bin\\Tests\\x64\\Release\\OpenSWBF2Tests.exe");
+    CHECK(StepOnPlatform(*pStep, "WIN64"));
+    const ExpandVars kVars = GateVars("C:\\Repo\\Checkout", "Win64", "20261125-1", "4", "C:\\o", "C:\\r");
+    CHECK(ExpandText(pStep->sExe, kVars) == "C:\\Repo\\Checkout\\bin\\Tests\\Win64\\Release\\OpenSWBF2Tests.exe");
     CHECK(ExpandText(pStep->kArgs[1], kVars) == "--out=C:\\r");
-    const std::string sDef = StepDefinitionText(*pStep, "x64");
-    CHECK(sDef.find("exe\t$Root\\bin\\Tests\\x64\\Release\\OpenSWBF2Tests.exe") != std::string::npos);
+    const std::string sDef = StepDefinitionText(*pStep, "Win64");
+    CHECK(sDef.find("exe\t$Root\\bin\\Tests\\Win64\\Release\\OpenSWBF2Tests.exe") != std::string::npos);
     CHECK(sDef.find("mustrun\tGame::Standard::boot") != std::string::npos);
     StepTable kChanged;
     std::vector<std::string> kIgnored;
     ParseSteps(Replace(kGoodTable, "Arg=--runner", "Arg=--runner2"), kChanged, kIgnored);
-    CHECK(StepDefinitionText(*FindStep(kChanged, "standard-Release"), "x64") != sDef);
+    CHECK(StepDefinitionText(*FindStep(kChanged, "standard-Release"), "Win64") != sDef);
 
     SUBCASE("no Reads")
     {
@@ -292,13 +292,13 @@ TEST_CASE_NAMED(FGateMachineTest1, "Unit::Gate::a step with no Reads is a defini
         const std::string sText =
             Replace(kGoodTable, "MustRun=", "JudgeKinds=compare\r\nOutputs=artifacts\\x\r\nJudgeExe=judge\r\nMustRun=");
         CHECK(Has(Problems(sText), "standard-Release: Outputs 'artifacts\\x' needs $Platform on more than one platform"));
-        CHECK(Has(Problems(Replace(sText, "Platforms=Win32 x64\r\nKind=run", "Kind=run")),
+        CHECK(Has(Problems(Replace(sText, "Platforms=Win32 Win64\r\nKind=run", "Kind=run")),
                   "standard-Release: Outputs 'artifacts\\x' needs $Platform on more than one platform"));
-        CHECK(Problems(Replace(sText, "Platforms=Win32 x64\r\nKind=run", "Platforms=Win32\r\nKind=run")).empty());
+        CHECK(Problems(Replace(sText, "Platforms=Win32 Win64\r\nKind=run", "Platforms=Win32\r\nKind=run")).empty());
     }
 }
 
-TEST_CASE_NAMED(FGateMachineTest2, "Unit::Gate::x64 steps need an x64 configuration in the platform props", "[EngineFilter]")
+TEST_CASE_NAMED(FGateMachineTest2, "Unit::Gate::Win64 steps need an x64 configuration in the platform props", "[EngineFilter]")
 {
     CHECK(PlatformPropsHasX64("  <ItemGroup>\r\n    <ProjectConfiguration Include=\"Release|x64\">\r\n"));
     CHECK(PlatformPropsHasX64("<projectconfiguration include=\"Asan|X64\" />"));
@@ -364,7 +364,7 @@ TEST_CASE_NAMED(FGateMachineTest4, "Unit::Gate::preflight verdicts", "[EngineFil
     k.kAllowRules.clear();
     CHECK(Verdict(PreflightVerdicts(k), "firewall").sText ==
           "1 of 1 rule paths have no enabled inbound allow rule, first "
-          "C:\\Dev\\OpenSWBF2\\bin\\Win32\\Release\\BattlefrontII.exe: run tests\\gate.cmd firewall elevated");
+          "C:\\Repo\\Checkout\\bin\\Win32\\Release\\BattlefrontII.exe: run tests\\gate.cmd firewall elevated");
     k.kRulePaths.clear();
     CHECK(Verdict(PreflightVerdicts(k), "firewall").sText == "no rule paths for this tier");
     k.kGamePlatforms.clear();
@@ -398,10 +398,10 @@ TEST_CASE_NAMED(FGateMachineTest4, "Unit::Gate::preflight verdicts", "[EngineFil
     std::vector<std::string> kGroups;
     kGroups.push_back("Standard");
     CHECK(GameRuntimes("Win32", kGroups).size() == 4);
-    CHECK(GameRuntimes("x64", kGroups).size() == 2);
+    CHECK(GameRuntimes("Win64", kGroups).size() == 2);
     kGroups[0] = "Vendor";
     CHECK(GameRuntimes("Win32", kGroups).size() == 2);
-    CHECK(PlatformRuntimes(T1Runtimes(), "x64").back() == "vcruntime140_1.dll");
+    CHECK(PlatformRuntimes(T1Runtimes(), "Win64").back() == "vcruntime140_1.dll");
     CHECK(DefaultJobs(16) == 8);
     CHECK(DefaultJobs(6) == 3);
     CHECK(DefaultJobs(1) == 1);
@@ -416,21 +416,21 @@ TEST_CASE_NAMED(FGateMachineTest5, "Unit::Gate::firewall rule paths cover the ot
     kCross.kHashes.push_back("bin\\$Platform\\Test\\BattlefrontII.exe");
     kCross.kHashes.push_back("bin\\Win32\\Test\\BattlefrontII.exe");
     std::vector<const Step*> kSteps(1, &kCross);
-    const std::string sRoot = "C:\\Dev\\OpenSWBF2";
+    const std::string sRoot = "C:\\Repo\\Checkout";
     CHECK(StepConfigs(kSteps) == std::vector<std::string>(1, "Test"));
-    const std::vector<std::string> kX64 = PreflightRulePaths(sRoot, kSteps, "x64", 2);
-    REQUIRE(kX64.size() == 6);
-    CHECK(kX64[0] == "C:\\Dev\\OpenSWBF2\\bin\\x64\\Test\\BattlefrontII.exe");
-    CHECK(kX64[2] == "C:\\Dev\\OpenSWBF2\\artifacts\\smoke-workers\\x64\\Test\\smoke\\w2\\BattlefrontII.exe");
-    CHECK(kX64[3] == "C:\\Dev\\OpenSWBF2\\bin\\Win32\\Test\\BattlefrontII.exe");
-    CHECK(kX64[5] == "C:\\Dev\\OpenSWBF2\\artifacts\\smoke-workers\\Win32\\Test\\smoke\\w2\\BattlefrontII.exe");
+    const std::vector<std::string> kWin64 = PreflightRulePaths(sRoot, kSteps, "Win64", 2);
+    REQUIRE(kWin64.size() == 6);
+    CHECK(kWin64[0] == "C:\\Repo\\Checkout\\bin\\Win64\\Test\\BattlefrontII.exe");
+    CHECK(kWin64[2] == "C:\\Repo\\Checkout\\artifacts\\smoke-workers\\Win64\\Test\\smoke\\w2\\BattlefrontII.exe");
+    CHECK(kWin64[3] == "C:\\Repo\\Checkout\\bin\\Win32\\Test\\BattlefrontII.exe");
+    CHECK(kWin64[5] == "C:\\Repo\\Checkout\\artifacts\\smoke-workers\\Win32\\Test\\smoke\\w2\\BattlefrontII.exe");
     CHECK(PreflightRulePaths(sRoot, kSteps, "Win32", 2).size() == 3);
     kCross.bStartsGame = false;
-    CHECK(PreflightRulePaths(sRoot, kSteps, "x64", 2).empty());
+    CHECK(PreflightRulePaths(sRoot, kSteps, "Win64", 2).empty());
     std::string sPath;
     std::string sError;
     CHECK(WorkerPath(sRoot, "Win32", "Asan", "smoke", 1, sPath, sError));
-    CHECK(sPath == "C:\\Dev\\OpenSWBF2\\artifacts\\smoke-workers\\Win32\\Asan\\smoke\\w1");
+    CHECK(sPath == "C:\\Repo\\Checkout\\artifacts\\smoke-workers\\Win32\\Asan\\smoke\\w1");
     CHECK_FALSE(WorkerPath(sRoot, "arm", "Asan", "smoke", 1, sPath, sError));
     CHECK_FALSE(WorkerPath(sRoot, "Win32", "Asan", "smoke", 0, sPath, sError));
 }
@@ -674,7 +674,7 @@ TEST_CASE_NAMED(FGateMachineTest9, "Unit::Gate::a direct step gets results and r
     kIn.sSmokeConfiguration = "Release";
     kIn.bWerLocalDumps = true;
     kIn.sSteam = "yes";
-    kIn.sTestsExe = "C:\\Dev\\OpenSWBF2\\bin\\Tests\\Win32\\Release\\OpenSWBF2Tests.exe";
+    kIn.sTestsExe = "C:\\Repo\\Checkout\\bin\\Tests\\Win32\\Release\\OpenSWBF2Tests.exe";
     kIn.kExes.push_back(std::make_pair(std::string("BattlefrontII.exe"), std::string(64, 'b')));
     kIn.kDlls.push_back(std::make_pair(std::string("steam_api.dll"), std::string(64, 'c')));
     const std::vector<std::string> kParams = RunParamsLines(kIn);
@@ -685,7 +685,7 @@ TEST_CASE_NAMED(FGateMachineTest9, "Unit::Gate::a direct step gets results and r
                                      "smoke_configuration=Release",
                                      "wer_localdumps=1",
                                      "steam=yes",
-                                     "tests_exe=C:\\Dev\\OpenSWBF2\\bin\\Tests\\Win32\\Release\\OpenSWBF2Tests.exe"};
+                                     "tests_exe=C:\\Repo\\Checkout\\bin\\Tests\\Win32\\Release\\OpenSWBF2Tests.exe"};
     REQUIRE(kParams.size() == 10);
     for (size_t i = 0; i < 8; ++i)
     {
@@ -799,7 +799,7 @@ TEST_CASE_NAMED(FGateMachineTest12, "Unit::Gate::arguments are quoted as the run
                                  "a\"b",
                                  "a\\\"b",
                                  "C:\\path with space\\",
-                                 "--exclude=C:\\Dev\\OpenSWBF2\\tests\\excluded.tsv",
+                                 "--exclude=C:\\Repo\\Checkout\\tests\\excluded.tsv",
                                  "--tags=*[Standard]*"};
     for (size_t i = 0; i < sizeof(kArgs) / sizeof(kArgs[0]); ++i)
     {
@@ -834,7 +834,7 @@ TEST_CASE_NAMED(FGateMachineTest13, "Unit::Gate::clean removes staged output and
     const std::string sData = JoinPath(sDir, "retail\\data");
     PutFile(sData, "sentinel.txt", "keep");
     const char* const kFolders[] = {"bin\\Win32\\Release", "bin\\Tests\\Win32\\Debug", "bin\\Win32\\Test",
-                                    "bin\\Tests\\Win32\\Test", "bin\\x64\\Release",       "bin\\Win32\\Debug"};
+                                    "bin\\Tests\\Win32\\Test", "bin\\Win64\\Release",     "bin\\Win32\\Debug"};
     for (size_t i = 0; i < sizeof(kFolders) / sizeof(kFolders[0]); ++i)
     {
         PutFile(JoinPath(sRoot, kFolders[i]), "BattlefrontII.exe", "x");
@@ -854,7 +854,7 @@ TEST_CASE_NAMED(FGateMachineTest13, "Unit::Gate::clean removes staged output and
     CHECK_FALSE(DirExists(JoinPath(sRoot, "bin\\Win32\\Release")));
     CHECK_FALSE(DirExists(JoinPath(sRoot, "bin\\Tests\\Win32\\Debug")));
     CHECK(DirExists(JoinPath(sRoot, "bin\\Win32\\Test")));
-    CHECK(DirExists(JoinPath(sRoot, "bin\\x64\\Release")));
+    CHECK(DirExists(JoinPath(sRoot, "bin\\Win64\\Release")));
     CHECK(DirExists(JoinPath(sRoot, "bin\\Win32\\Debug")));
     CHECK(FileExists(JoinPath(sWorker, "BattlefrontII.exe")));
     CHECK_FALSE(DirExists(JoinPath(sWorker, "data")));
@@ -865,21 +865,21 @@ TEST_CASE_NAMED(FGateMachineTest13, "Unit::Gate::clean removes staged output and
     CHECK(JoinText(kLines, "|") == "Removed " + JoinPath(sRoot, "bin\\Win32\\Test") + "|Removed " +
                                        JoinPath(sRoot, "bin\\Tests\\Win32\\Test"));
     CHECK_FALSE(DirExists(JoinPath(sRoot, "bin\\Win32\\Test")));
-    CHECK(DirExists(JoinPath(sRoot, "bin\\x64\\Release")));
+    CHECK(DirExists(JoinPath(sRoot, "bin\\Win64\\Release")));
     CHECK(FileExists(JoinPath(sData, "sentinel.txt")));
     kLines.clear();
     REQUIRE(CleanStaged(sRoot, kWin32, kTest, kLines, sError));
     CHECK(kLines.empty());
-    const std::string sLinked = JoinPath(sRoot, "bin\\x64\\Asan");
+    const std::string sLinked = JoinPath(sRoot, "bin\\Win64\\Asan");
     REQUIRE(MakeJunction(sLinked, sData));
-    CHECK_FALSE(CleanStaged(sRoot, std::vector<std::string>(1, "x64"), std::vector<std::string>(1, "Asan"), kLines, sError));
+    CHECK_FALSE(CleanStaged(sRoot, std::vector<std::string>(1, "Win64"), std::vector<std::string>(1, "Asan"), kLines, sError));
     CHECK(sError == "REFUSING to remove " + sLinked + ": it is a reparse point");
     CHECK(FileExists(JoinPath(sData, "sentinel.txt")));
     std::vector<std::string> kBoth;
     kBoth.push_back("Win32");
-    kBoth.push_back("x64");
+    kBoth.push_back("Win64");
     CHECK(JoinText(CleanFolders("C:\\R", kBoth, std::vector<std::string>()), "|") ==
-          "C:\\R\\bin\\Win32\\Release|C:\\R\\bin\\Tests\\Win32\\Debug|C:\\R\\bin\\x64\\Release|C:\\R\\bin\\Tests\\x64\\Debug");
+          "C:\\R\\bin\\Win32\\Release|C:\\R\\bin\\Tests\\Win32\\Debug|C:\\R\\bin\\Win64\\Release|C:\\R\\bin\\Tests\\Win64\\Debug");
     Cleanup(sDir);
 }
 
@@ -926,10 +926,10 @@ std::string RuleNames(const std::vector<FirewallRule>& kRules)
 
 TEST_CASE_NAMED(FGateMachineTest14, "Unit::Gate::firewall plan", "[EngineFilter]")
 {
-    const std::string sRoot = "C:\\Dev\\OpenSWBF2";
+    const std::string sRoot = "C:\\Repo\\Checkout";
     std::vector<std::string> kPlatforms;
     kPlatforms.push_back("Win32");
-    kPlatforms.push_back("x64");
+    kPlatforms.push_back("Win64");
     const std::vector<std::string> kConfigs(kWorkerConfigurations, kWorkerConfigurations + 4);
     const std::vector<std::string> kWant = FirewallRulePaths(sRoot, kPlatforms, kConfigs, 2);
     REQUIRE(kWant.size() == 24);
@@ -939,13 +939,19 @@ TEST_CASE_NAMED(FGateMachineTest14, "Unit::Gate::firewall plan", "[EngineFilter]
         kRules.push_back(Rule(kWant[i]));
     }
     kRules.push_back(Rule(UpperText(kWant[1])));
-    const std::string sWorker = "C:\\DEV\\OPENSWBF2\\ARTIFACTS\\SMOKE-WORKERS\\Win32\\Release\\smoke\\w3\\BattlefrontII.exe";
+    const std::string sWorker = "C:\\REPO\\CHECKOUT\\ARTIFACTS\\SMOKE-WORKERS\\Win32\\Release\\smoke\\w3\\BattlefrontII.exe";
     const std::string sGone = sRoot + "\\artifacts\\tests\\20260101-000000\\BattlefrontII.exe";
     const std::string sKeptStale = sRoot + "\\artifacts\\laa-compare\\x\\BattlefrontII.exe";
     const std::string sOutside = "D:\\Games\\GameData\\BattlefrontII.exe";
     const std::string sOutsideGone = "D:\\Old\\BattlefrontII.exe";
     const std::string sClaude = "C:\\Users\\u\\.claude\\w\\BattlefrontII.exe";
     const std::string sClaudeKept = "C:\\Users\\u\\AppData\\Local\\Temp\\claude\\y\\BattlefrontII.exe";
+    const std::string sOldBin = sRoot + "\\bin\\x64\\Release\\BattlefrontII.exe";
+    const std::string sOldBinGone = sRoot + "\\bin\\x64\\Debug\\BattlefrontII.exe";
+    const std::string sNewBin = sRoot + "\\bin\\Win64\\Release\\BattlefrontII.exe";
+    const std::string sTestsBin = sRoot + "\\bin\\Tests\\x64\\Release\\BattlefrontII.exe";
+    CHECK(FirewallRulePaths(sRoot, std::vector<std::string>(1, "Win64"), std::vector<std::string>(1, "Release"), 2)[0] ==
+          sNewBin);
     kRules.push_back(Rule(sWorker));
     kRules.push_back(Rule(sGone));
     kRules.push_back(Rule(sKeptStale));
@@ -953,25 +959,32 @@ TEST_CASE_NAMED(FGateMachineTest14, "Unit::Gate::firewall plan", "[EngineFilter]
     kRules.push_back(Rule(sOutsideGone));
     kRules.push_back(Rule(sClaude));
     kRules.push_back(Rule(sClaudeKept));
+    kRules.push_back(Rule(sOldBin));
+    kRules.push_back(Rule(sOldBinGone));
+    kRules.push_back(Rule(sTestsBin));
     FakePaths().clear();
     FakePaths().push_back(sWorker);
     FakePaths().push_back(sKeptStale);
     FakePaths().push_back(sOutside);
     FakePaths().push_back(sClaudeKept);
+    FakePaths().push_back(sOldBin);
+    FakePaths().push_back(sNewBin);
+    FakePaths().push_back(sTestsBin);
     const FirewallPlan kPlan = PlanFirewall(std::vector<std::string>(1, sRoot), 2, kRules, FakeExists);
     REQUIRE(kPlan.kRoots.size() == 1);
     const FirewallRootPlan& k = kPlan.kRoots[0];
     CHECK(k.uWanted == 24);
     CHECK(JoinText(k.kAdd, "|") == kWant[0]);
-    CHECK(RuleNames(k.kRemove) == sWorker + "|" + sGone);
+    CHECK(RuleNames(k.kRemove) == sWorker + "|" + sGone + "|" + sOldBin + "|" + sOldBinGone);
     CHECK(RuleNames(kPlan.kStrays) == sClaude);
     const std::vector<std::string> kList = FirewallPlanLines(kPlan, true);
-    REQUIRE(kList.size() == 6);
+    REQUIRE(kList.size() == 8);
     CHECK(kList[0] == "ADD " + kWant[0]);
     CHECK(kList[1] == "REMOVE OpenSWBF2 test " + sWorker + " " + sWorker);
-    CHECK(kList[3] == "REMOVE OpenSWBF2 test " + sClaude + " " + sClaude);
-    CHECK(kList[4] == "root " + sRoot + ": 24 rule paths, missing 1, stale 2; would add 1 rules, would remove 2 rules");
-    CHECK(kList[5] == "would add 1 rules, would remove 3 rules");
-    CHECK(FirewallPlanLines(kPlan, false)[5] == "added 1 rules, removed 3 rules");
+    CHECK(kList[3] == "REMOVE OpenSWBF2 test " + sOldBin + " " + sOldBin);
+    CHECK(kList[5] == "REMOVE OpenSWBF2 test " + sClaude + " " + sClaude);
+    CHECK(kList[6] == "root " + sRoot + ": 24 rule paths, missing 1, stale 4; would add 1 rules, would remove 4 rules");
+    CHECK(kList[7] == "would add 1 rules, would remove 5 rules");
+    CHECK(FirewallPlanLines(kPlan, false)[7] == "added 1 rules, removed 5 rules");
     FakePaths().clear();
 }

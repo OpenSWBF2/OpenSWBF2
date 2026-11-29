@@ -115,9 +115,9 @@ are not pinned: the T1 compares them with the x86 CRT on the same machine.
 
 Generated on v143 (MSVC 14.44.35207, `ucrtbase.dll` 10.0.26100.9711) by running
 `..\bin\Tests\Win32\Release\OpenSWBF2Tests.exe --gen-corpus=corpus` from `tests\` with retail GameData
-present (without it the mode prints `[SKIP]` and exits 77). The VS2013 Update 5 originals (`cl`
-18.00.40629, `msvcr120.dll` 12.00.40664.0) are kept unchanged under
-`tests\baseline\vs2013\corpus\`. `odf.txt` is identical on both toolchains; the `edge.txt` and
+present (without it the mode prints `[SKIP]` and exits 77). This folder holds the only corpus; the
+VS2013 Update 5 originals (`cl` 18.00.40629, `msvcr120.dll` 12.00.40664.0) are in git history.
+`odf.txt` is identical on both toolchains; the `edge.txt` and
 `math.txt` deltas are explained in `tests\baseline\v143\CAUSES.md`. The files are regenerated
 only at a toolchain change, with a written cause. The checker cases in the `corpus` suite read
 only these files and need no GameData, so they never skip.

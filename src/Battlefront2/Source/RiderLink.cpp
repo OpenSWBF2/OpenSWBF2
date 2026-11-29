@@ -81,8 +81,16 @@ char const* CurrentState()
 
 bool GameHoldsPause()
 {
-    return PauseMenu::GetPaused(0) || PopupText::IsEnabled() ||
+    return PauseMenu::GetPaused(0) || GameLoop::sFreeCameraPause || PopupText::IsEnabled() ||
            (gEditor && gEditor->mMode >= HUD::Editor::mode_SelectElement);
+}
+
+void LeaveMission()
+{
+    sHold = false;
+    sInMission = false;
+    suStepsPending = 0;
+    suSimFrames = 0;
 }
 
 bool MakeToken()
@@ -232,7 +240,7 @@ void Play(char const* pcMission)
 
 void Command(Message eCommand, char const* pcMission)
 {
-    const Refusal eRefusal = Check(eCommand, CurrentLinkState(), NetGame::IsEnabled(), GameHoldsPause());
+    const Refusal eRefusal = CommandRefusal(eCommand);
     if (eRefusal != RefuseNone)
     {
         Refuse(eCommand, eRefusal);
@@ -572,10 +580,7 @@ void Service()
     const bool bMission = GameState::GetState() == kMissionState;
     if (!bMission)
     {
-        sHold = false;
-        sInMission = false;
-        suStepsPending = 0;
-        suSimFrames = 0;
+        LeaveMission();
     }
     else if (!sInMission)
     {
@@ -591,6 +596,16 @@ void Service()
     ApplyHold(bMission);
     QueueState();
     Flush();
+}
+
+void NoteMissionStart()
+{
+    LeaveMission();
+}
+
+Refusal CommandRefusal(Message eCommand)
+{
+    return Check(eCommand, CurrentLinkState(), NetGame::IsEnabled(), GameHoldsPause());
 }
 
 void Stop()

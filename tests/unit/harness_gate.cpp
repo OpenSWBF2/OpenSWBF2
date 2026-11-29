@@ -261,6 +261,11 @@ std::vector<PreflightResult> StubPreflight(const std::string& sRoot, const std::
     return std::vector<PreflightResult>();
 }
 
+std::string StubVendorX64()
+{
+    return std::string();
+}
+
 GateHooks StubHooks()
 {
     GateHooks h;
@@ -273,6 +278,7 @@ GateHooks StubHooks()
     h.pSteam = StubYes;
     h.pOverlay = StubOff;
     h.pGameData = StubGameData;
+    h.pVendorX64 = StubVendorX64;
     h.pMSBuild = StubMSBuild;
     h.pMissing = StubMissing;
     h.pWer = StubWer;
@@ -692,23 +698,41 @@ TEST_CASE_NAMED(FGateRunTest10, "Unit::Gate::Step takes a build step and refuses
     CHECK_MESSAGE(HasLine(u, "gate: no step nope"), u.sLog);
 }
 
-TEST_CASE_NAMED(FGateRunTest11, "Unit::Gate::Platform takes Win32 and x64 only", "[EngineFilter]")
+TEST_CASE_NAMED(FGateRunTest11, "Unit::Gate::Platform takes Win32 and Win64 only", "[EngineFilter]")
 {
     Fixture f;
     std::vector<std::string> kOut;
     std::string sError;
-    REQUIRE(NormalisePlatforms(std::vector<std::string>(1, "Win32,x64"), kOut, sError));
-    CHECK(JoinText(kOut, ",") == "Win32,x64");
+    REQUIRE(NormalisePlatforms(std::vector<std::string>(1, "Win32,Win64"), kOut, sError));
+    CHECK(JoinText(kOut, ",") == "Win32,Win64");
     const GateRun r = f.Gate("plan", std::string(), false, kOut, true);
     CHECK_MESSAGE(r.iCode == 0, r.sLog);
     CHECK_MESSAGE(HasLine(r, "gate: plan Win32 order build"), r.sLog);
-    CHECK_MESSAGE(HasLine(r, "gate: plan x64 order build"), r.sLog);
+    CHECK_MESSAGE(HasLine(r, "gate: plan Win64 order build"), r.sLog);
     CHECK(r.kMarks.empty());
     CHECK(NormalisePlatforms(std::vector<std::string>(1, "win32"), kOut, sError));
     CHECK(JoinText(kOut, ",") == "Win32");
+    CHECK(NormalisePlatforms(std::vector<std::string>(1, "win64"), kOut, sError));
+    CHECK(JoinText(kOut, ",") == "Win64");
+    CHECK_FALSE(NormalisePlatforms(std::vector<std::string>(1, "Win32,x64"), kOut, sError));
+    CHECK(sError == "gate: -Platform takes Win32 and Win64, not 'Win32,x64'");
     CHECK_FALSE(NormalisePlatforms(std::vector<std::string>(1, "Win32,arm"), kOut, sError));
-    CHECK(sError == "gate: -Platform takes Win32 and x64, not 'Win32,arm'");
+    CHECK(sError == "gate: -Platform takes Win32 and Win64, not 'Win32,arm'");
     CHECK_FALSE(NormalisePlatforms(std::vector<std::string>(1, ","), kOut, sError));
+}
+
+TEST_CASE_NAMED(FGateRunTest26, "Unit::Gate::Win64 builds as the MSBuild platform x64", "[EngineFilter]")
+{
+    CHECK(MsBuildPlatform("Win64") == "x64");
+    CHECK(MsBuildPlatform("Win32") == "Win32");
+    Fixture f;
+    f.sTable = "[Step build]\r\nTiers=plan\r\nPlatforms=Win64\r\nKind=build\r\nConfig=Release\r\n"
+               "Project=LuaCompiler.vcxproj\r\n";
+    const GateRun r = f.Gate("plan", "build", false, std::vector<std::string>(1, "Win64"));
+    REQUIRE_MESSAGE(r.iCode == 0, r.sLog);
+    REQUIRE(S().kSpecs.size() == 1);
+    CHECK(JoinText(S().kSpecs[0].kArgs, " ") ==
+          JoinPath(f.sRoot, "LuaCompiler.vcxproj") + " /p:Configuration=Release /p:Platform=x64 /m /v:minimal /nologo");
 }
 
 TEST_CASE_NAMED(FGateRunTest12, "Unit::Gate::source key", "[EngineFilter]")
@@ -852,7 +876,7 @@ TEST_CASE_NAMED(FGateRunTest15, "Unit::Gate::step order", "[EngineFilter]")
         kSteps.push_back(&kTable.kSteps[i]);
     }
     CHECK(JoinText(Names(OrderSteps(kSteps, kRecords, "Win32")), ",") == "build,x,w,v,z,u,y");
-    CHECK(JoinText(Names(OrderSteps(kSteps, kRecords, "x64")), ",") == "build,x,y,z,w,v,u");
+    CHECK(JoinText(Names(OrderSteps(kSteps, kRecords, "Win64")), ",") == "build,x,y,z,w,v,u");
 }
 
 TEST_CASE_NAMED(FGateRunTest16, "Unit::Gate::a direct step is started in its work folder with absolute paths", "[EngineFilter]")
@@ -942,15 +966,16 @@ TEST_CASE_NAMED(FGateRunTest18, "Unit::Gate::the step table is valid", "[EngineF
         "vendor-Release",    "twice-Release",   "crash-Release",    "crash-Test",        "dedicated-Release",
         "boot-Asan",         "dedicated-Asan",  "soak-Asan",        "perturb-Test",      "all-Release-short",
         "all-Release",       "all-Test-short",  "savecross-Test",   "luac-compare",      "x87-inventory",
-        "capture-collect",   "capture-map",     "debug-digests",    "verify-v143",       "verify-v143-x64",
-        "hardening-source",  "build-luac-Win32", "build-luac-x64",  "laa-compare"};
+        "capture-collect",   "capture-map",     "debug-digests",    "verify-v143",       "verify-v143-Win64",
+        "hardening-source",  "build-luac-Win32", "build-luac-Win64", "laa-compare",     "riderlink-fuzz-Asan",
+        "riderlink-Debug",   "t1-Release"};
     CHECK(kTable.kSteps.size() == sizeof(kOld) / sizeof(kOld[0]));
     for (size_t i = 0; i < sizeof(kOld) / sizeof(kOld[0]); ++i)
     {
         const bool bFound = FindStep(kTable, kOld[i]) != 0;
         CHECK_MESSAGE(bFound, kOld[i]);
     }
-    const char* const kPlatforms[] = {"Win32", "x64"};
+    const char* const kPlatforms[] = {"Win32", "Win64"};
     for (size_t p = 0; p < 2; ++p)
     {
         for (size_t t = 0; t < kGateTierCount; ++t)
@@ -999,10 +1024,10 @@ TEST_CASE_NAMED(FGateRunTest18, "Unit::Gate::the step table is valid", "[EngineF
 
 TEST_CASE_NAMED(FGateRunTest19, "Unit::Gate::an evidence root inside the repo is refused", "[EngineFilter]")
 {
-    CHECK(EvidenceInsideRepo("C:\\Dev\\OpenSWBF2", "C:\\Dev\\OpenSWBF2"));
-    CHECK(EvidenceInsideRepo("c:\\dev\\openswbf2\\artifacts\\ev", "C:\\Dev\\OpenSWBF2\\"));
-    CHECK_FALSE(EvidenceInsideRepo("C:\\Dev\\OpenSWBF2-evidence", "C:\\Dev\\OpenSWBF2"));
-    CHECK_FALSE(EvidenceInsideRepo("C:\\Users\\x\\AppData\\Local\\OpenSWBF2\\evidence", "C:\\Dev\\OpenSWBF2"));
+    CHECK(EvidenceInsideRepo("C:\\Repo\\Checkout", "C:\\Repo\\Checkout"));
+    CHECK(EvidenceInsideRepo("c:\\repo\\checkout\\artifacts\\ev", "C:\\Repo\\Checkout\\"));
+    CHECK_FALSE(EvidenceInsideRepo("C:\\Repo\\Checkout-evidence", "C:\\Repo\\Checkout"));
+    CHECK_FALSE(EvidenceInsideRepo("C:\\Users\\x\\AppData\\Local\\Store\\evidence", "C:\\Repo\\Checkout"));
 }
 
 TEST_CASE_NAMED(FGateRunTest20, "Unit::Gate::a batch step is started through cmd with its arguments as a list", "[EngineFilter]")
@@ -1067,7 +1092,11 @@ std::string CaseSource(const std::string& sFile)
     std::string s = sFile;
     std::replace(s.begin(), s.end(), '/', '\\');
     const std::string sRoot = RepoRoot() + "\\";
-    return StartsWithNoCase(s, sRoot) ? s.substr(sRoot.size()) : s;
+    if (StartsWithNoCase(s, sRoot))
+    {
+        return s.substr(sRoot.size());
+    }
+    return s.compare(0, 2, ".\\") == 0 ? s.substr(2) : s;
 }
 
 bool RunsTestsExe(const std::string& sExe)
@@ -1134,8 +1163,8 @@ TEST_CASE_NAMED(FGateRunTest22, "Unit::Gate::no unit step selects an on-request 
     const bool bCases = RegisteredCases(kAll, sError);
     REQUIRE_MESSAGE(bCases, sError);
     const StepTable kTable = RealSteps();
-    const char* const kUnitSteps[] = {"t1-Debug", "t1-Test", "t1-Asan"};
-    for (size_t i = 0; i < 3; ++i)
+    const char* const kUnitSteps[] = {"t1-Debug", "t1-Release", "t1-Test", "t1-Asan"};
+    for (size_t i = 0; i < sizeof(kUnitSteps) / sizeof(kUnitSteps[0]); ++i)
     {
         const Step* pStep = FindStep(kTable, kUnitSteps[i]);
         const bool bStep = pStep != 0;

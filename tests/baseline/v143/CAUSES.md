@@ -1,6 +1,6 @@
 # v143 causes
 
-Every v143 difference from `tests/baseline/vs2013/` and every later pinned change, one line each: `` `<table> <row>` | <cause> | <the cause> ``. A row key is the row's key columns joined by `/`, and `*` means every row of the table. A subject that is not a table row names what the cause pins. The detail of each cause is in the git history of this file. `tests/baseline/repin.ps1` copies a row only when a line here names its `<table> <key>`.
+Every v143 difference from the VS2013 baseline (kept in git history) and every later pinned change, one line each: `` `<table> <row>` | <cause> | <the cause> ``. A row key is the row's key columns joined by `/`, and `*` means every row of the table. A subject that is not a table row names what the cause pins. The detail of each cause is in the git history of this file. `tests/baseline/repin.ps1` copies a row only when a line here names its `<table> <key>`.
 
 ## Rows
 
@@ -36,6 +36,7 @@ Every v143 difference from `tests/baseline/vs2013/` and every later pinned chang
 - `smoke-all-digests crash-heapinit` | C-CASE-CRASHEARLY | A new Crash case that faults in the heap set-up, before any game heap exists.
 - `smoke-all-digests crash-particlesound` | C-CASE-PARTICLESOUND | A new Crash case for the particle emitter ambient-sound fix of 47-04.
 - `smoke-all-digests crash-particleburst` | C-CASE-PARTICLEBURST | A new Crash case for the guarded burst-loop line of the 47-04 particle emitter fix.
+- `smoke-all-digests crash-buildheapfail` | C-BUILDHEAPFAIL-NODIGEST | The Lua heap create in `GameMemory::BuildHeaps` fails before the first turn and the game exits on its FATAL line with no digest and no score, as `crash-arenaoom` and `crash-debugheapoom` do; the row was missing only because the case ran in Test alone.
 - `offthread crash-stall` | C-CASE-CRASHSTALL | The new Crash case crash-stall gains its off-thread row.
 - `offthread crash-delayload` | C-CASE-CRASHDELAYLOAD | The new Crash case crash-delayload gains its off-thread row.
 - `offthread crash-early` | C-CASE-CRASHEARLY | The new Crash case crash-early gains its off-thread row.
@@ -55,6 +56,8 @@ Every v143 difference from `tests/baseline/vs2013/` and every later pinned chang
 - `initializers-di gMatrixIdentity` | C-INIT-ORDER-42 | The `gMatrixIdentity` row moved to the first line when the Phase 42 merge reordered its initializer.
 - `initializers gfSteamAuth.obj` | C-SPLIT-STEAM-INIT | The static-library split links every exe object before every library object, so the `gfSteamAuth.obj` initializers moved from rows 895-896 to 748-749.
 - `initializers *` | C-INIT-ADDR | The section:offset column was dropped from the three initializer tables, because the progress section moved every address.
+- `initializers Allocator.obj` | C-PATHMAP-ANON-HASH | The compiler derives the `?A0x<hash>` token of an anonymous namespace from the source path, so building without checkout paths (`/experimental:deterministic /pathmap:<root>\=.\`, plan 53-11) renamed the two `Allocator.obj` rows from `?A0xffc11138` to `?A0x5c82e19c`; row numbers and order are unchanged. Proof, `src\RedEngineFL\Util\ext\Allocator.cpp` compiled with its Win32 Release command and one change each: no new option in `C:\Dev\OpenSWBF2` gives `ffc11138`; no new option on a copy in a second folder gives `1e611610`, so the old value matched in one checkout only; `/experimental:deterministic` alone gives `d030be15`; with `/pathmap:<root>\=.\` gives `5c82e19c`, also in the Win32 and Win64 gate-built objects; mapped to `Q\` instead gives `dba92a3d`; the second folder with its own `/pathmap:<folder>\=.\` gives `5c82e19c`, so the new value does not depend on the checkout folder. Approved by the user (53-CONTEXT D-44).
+- `initializers-di Allocator.obj` | C-PATHMAP-ANON-HASH | The same token in the two `??__E` rows of `Allocator.obj`.
 - `x87-inventory NetGame.obj` | C-X87-INVENTORY-RESYNC | `FinishSend` and `Remove` were lost behind a switch jump table in dumpbin's linear disassembly and are now inventoried as `match:exact`.
 - `x87-inventory pcRedMovieConvert.obj` | C-X87-INVENTORY-RESYNC | `ConvertAudioToS16` was added as `match:exact` when the inventory was resynchronised.
 - `movie-goldens *` | C-MOVIE-GOLDENS | The binkw32 frame hashes of three retail segments, captured before binkw32 was deleted, that the FFmpeg player is checked against.
@@ -96,7 +99,7 @@ Every v143 difference from `tests/baseline/vs2013/` and every later pinned chang
 - `game FLEffect::InitAll` | C-SHELL-INITALL-42 | Gametoast calls `FLEffect::InitAll(true)` from `PreStateInit` as retail does, with no measured effect headless.
 - `wire Net` | C-WIRE-ORDER-42 | The 12 Phase 42 wire-order differences are classified and none changes the packet format.
 - `hardening aslr-pe-tests` | C-HARDEN-TESTS-EXE | `run.ps1` printed the tests exe ASLR row only when it also ran T1; it now always prints it.
-- `hardening baseline-readers` | C-HARDEN-BASEREAD | A source check that fails when a baseline file has no reader in `compare-tables.ps1`.
+- `unit BaselineReadersCheck` | C-HARDEN-BASEREAD | A unit check that fails when a baseline file has no reader in `tests/tables/tables_readers.cpp`.
 - `hardening allow-x64-verdict` | C-HARDEN-X64VERDICT | A source check that fails when a spacer or offset allow entry has no x64 verdict.
 - `hardening import-delay-modules` | C-HARDEN-DELAYIMPORTS | The import check judges the delay-import table against its own per-platform list.
 - `hardening galaxy-factory-seam` | C-HARDEN-GALAXYSEAM | A source check that fails on a `GalaxyFactory::` call outside `gfVendor.cpp`.
@@ -140,7 +143,7 @@ Every v143 difference from `tests/baseline/vs2013/` and every later pinned chang
 - `x64 EntityLight flicker` | C-X64-LIGHTFMOD | The flicker timers in EntityLight.cpp and the ground effect timer in WeatherEffect.cpp use x87 `fmod` on x86; x64 reproduces it.
 - `x64 WeaponCannon spread` | C-X64-CANNONSPREAD | The yaw and pitch spread in WeaponCannon.cpp round ST0 returns on x86; x64 rounds at the same points.
 - `x64 RedTerrain::_RayHit` | C-X64-TERRAINRAY | The terrain ray hit in RedTerrain.cpp rounds through ST0 on x86; x64 rounds at the same points.
-- `compare mem-peaks-x64` | C-MEMPEAKS-X64-PARITY | The x64 memory peaks must hold every x86 key with the same row count now that x64 runs the x86 simulation.
+- `compare mem-peaks-Win64` | C-MEMPEAKS-X64-PARITY | The x64 memory peaks must hold every x86 key with the same row count now that x64 runs the x86 simulation.
 - `hardening host-fault-capture` | C-HOSTFAULT-CHECKPOINT | Two harness checks after a one-off x64 split: run records count WHEA and unexpected-shutdown events, and every All mission traces its turn-100 checkpoint.
 - `commit x86` | C-X86-NO-COMMIT-TABLE | x86 keeps its self-relative commit rule, so this folder has no `commit.txt`.
 - `game LuaSaveItems` | C-SAVE-LIGHTUD-WIDTH | A Lua light userdata is saved as 4 bytes on both platforms, the x86 format.

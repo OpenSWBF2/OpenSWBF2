@@ -8,4 +8,4 @@
 
 `src` holds the 8-bit library sources that `NON-AUTOTOOLS-BUILD` lists and the headers they include without JIT. `pcre2.h` is `pcre2.h.generic`, `pcre2_chartables.c` is `pcre2_chartables.c.dist` and `config.h` is `config.h.generic` with `SUPPORT_PCRE2_8` defined, as step 1 of `NON-AUTOTOOLS-BUILD` asks. No other file differs from the archive.
 
-`tests\OpenSWBF2Tests.vcxproj` builds them with `HAVE_CONFIG_H`, `PCRE2_CODE_UNIT_WIDTH=8` and `PCRE2_STATIC`. JIT is not built.
+`tests\OpenSWBF2Tests.vcxproj` builds them with `HAVE_CONFIG_H`, `PCRE2_CODE_UNIT_WIDTH=8`, `PCRE2_STATIC` and `SUPPORT_UNICODE`. JIT is not built.

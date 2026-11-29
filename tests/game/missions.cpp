@@ -108,24 +108,16 @@ COMPLEX_TEST_CASE_NAMED(FAllMissionsTest, "Game::All", "[ProductFilter][All]", A
     kRun.Start();
     kRun.Wait();
     const std::string sLog = ReadRunLog(kRun);
+    const GameRunResult& r = kRun.Result();
     std::string sWhy;
-    CHECK_MESSAGE(CheckMissionClass(pLine->sClass, kRun.Result().ProgressTurns, uSoak, kStandardTurnCap, sWhy),
+    CHECK_MESSAGE(CheckMissionClass(pLine->sClass, r.ProgressTurns, uSoak, kStandardTurnCap, sWhy),
                   sMission << ": " << sWhy);
-    CHECK_MESSAGE(LastTurnsCovered(sLog, kRun.Result().ProgressTurns, sWhy), sMission << ": " << sWhy);
+    CHECK_MESSAGE(ProgressCovers(r.HasProgress, r.ProgressTurns, r.ProgressMissionTurns, r.ProgressSimTurns, sWhy), sMission << ": " << sWhy);
+    CHECK_MESSAGE(NoVictoryOk(bNoVictory, r.HasProgress, r.ProgressNoVictory, sWhy), sMission << ": " << sWhy);
     CHECK_MESSAGE(HasDigestTrace(sLog, 100), sMission << ": no digest trace line for turn 100");
     if (bTimeOut || bRow)
     {
         CHECK_MESSAGE(HasDigestTrace(sLog, 1500), sMission << ": no digest trace line for turn 1500");
-    }
-    if (bTimeOut)
-    {
-        CHECK_MESSAGE(HasLine(sLog, "Mission running"), sMission << ": no MISSION RUNNING line");
-        CHECK_MESSAGE(HasLine(sLog, "Sim digest turns=1500 "), sMission << ": no SIM DIGEST line at turn 1500");
-        CHECK_MESSAGE(HasLine(sLog, "Soak turns="), sMission << ": no SOAK line");
-    }
-    if (bNoVictory)
-    {
-        CHECK_MESSAGE(HasLine(sLog, "No victory"), sMission << ": no NOVICTORY line");
     }
     if (bRow)
     {

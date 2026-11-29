@@ -2,6 +2,8 @@
 
 #ifdef OPENSWBF2_RIDERLINK
 
+#include "RiderLinkProtocol.h"
+
 namespace RiderLink
 {
 void NoteSwitch();
@@ -10,6 +12,8 @@ void NoteHold(bool bEveryMission);
 void SetPublishDir(char const* pcDir);
 void Start(bool bNoRender);
 void Service();
+void NoteMissionStart();
+RiderLinkProtocol::Refusal CommandRefusal(RiderLinkProtocol::Message eCommand);
 void Stop();
 void __cdecl Tap(char const* pcText);
 }

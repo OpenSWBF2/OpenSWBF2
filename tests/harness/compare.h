@@ -32,7 +32,12 @@ struct MissionLine
 bool ParseMissions(const std::string& sText, std::vector<MissionLine>& kMissions, std::string& sError);
 bool CheckMissionClass(const std::string& sClass, unsigned int uTurns, unsigned int uSoakTurns, unsigned int uCap,
                        std::string& sWhy);
-bool LastTurnsCovered(const std::string& sLog, unsigned int uTurns, std::string& sWhy);
+bool StandardTurnsOk(unsigned int uTurns, unsigned int uSoak, unsigned int uCap, std::string& sWhy);
+bool ShellTurnsOk(bool bHasProgress, unsigned int uTurns, unsigned int uSimTurns, std::string& sWhy);
+bool ProgressCovers(bool bHasProgress, unsigned int uTurns, unsigned int uMissionTurns, unsigned int uSimTurns,
+                    std::string& sWhy);
+bool EarlierMissionRan(bool bHasProgress, unsigned int uTurns, unsigned int uMissionTurns, std::string& sWhy);
+bool NoVictoryOk(bool bWanted, bool bHasProgress, bool bSet, std::string& sWhy);
 std::string FinalScoreKey(const std::string& sFinalScore);
 bool CompareFinalScores(const std::string& sA, const std::string& sB, std::string& sWhy);
 bool CompareLastDigests(const std::string& sLogA, const std::string& sLogB, std::string& sWhy);
@@ -41,4 +46,4 @@ bool TraceMatchesDigest(const std::string& sLog, std::string& sWhy);
 bool CheckPerturbBase(const std::string& sBase, std::string& sWhy);
 bool ComparePerturbRun(const std::string& sBase, const std::string& sRun, bool bRepeat, std::string& sWhy);
 std::vector<std::string> GrownPools(const std::string& sTable, const std::string& sMission);
-bool FramesCount(const std::string& sLog, long long& llFrames);
+bool LaaRunOk(bool bLaa, bool bHasProgress, unsigned int uFrames, unsigned int uArenaPage, std::string& sWhy);

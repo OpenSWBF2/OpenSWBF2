@@ -16,8 +16,8 @@
     <TargetName>BattlefrontII</TargetName>
     <LinkIncremental>false</LinkIncremental>
     <GenerateManifest>false</GenerateManifest>
-    <OutDir>bin\$(Platform)\$(Configuration)\</OutDir>
-    <IntDir>obj\$(Platform)\$(Configuration)\</IntDir>
+    <OutDir>bin\$(OpenSWBF2PlatformDir)\$(Configuration)\</OutDir>
+    <IntDir>obj\$(OpenSWBF2PlatformDir)\$(Configuration)\</IntDir>
     <LocalDebuggerWorkingDirectory>$(OutDir)</LocalDebuggerWorkingDirectory>
     <DebuggerFlavor>WindowsLocalDebugger</DebuggerFlavor>
   </PropertyGroup>
@@ -33,7 +33,7 @@
       <LargeAddressAware>true</LargeAddressAware>
       <ImageHasSafeExceptionHandlers Condition="'$(Platform)'=='Win32'">true</ImageHasSafeExceptionHandlers>
       <GenerateMapFile>true</GenerateMapFile>
-      <ProgramDatabaseFile>$(IntDir)$(TargetName).pdb</ProgramDatabaseFile>
+      <ProgramDatabaseFile>$(OutDir)$(TargetName).pdb</ProgramDatabaseFile>
       <MapFileName>$(IntDir)$(TargetName).map</MapFileName>
       <AdditionalDependencies Condition="'$(Platform)'=='Win32'">kernel32.lib;user32.lib;gdi32.lib;advapi32.lib;winmm.lib;d3d9.lib;d3dx9.lib;ws2_32.lib;dinput8.lib;dxguid.lib;dsound.lib;ole32.lib;dmoguids.lib;$(IntDir)FFmpegFL\openswbf2-ffmpeg.lib;lib\Win32\steam_api.lib;lib\Win32\Galaxy.lib;delayimp.lib</AdditionalDependencies>
       <AdditionalDependencies Condition="'$(Platform)'=='x64'">kernel32.lib;user32.lib;gdi32.lib;advapi32.lib;winmm.lib;d3d9.lib;d3dx9.lib;ws2_32.lib;dinput8.lib;dxguid.lib;dsound.lib;ole32.lib;dmoguids.lib;$(IntDir)FFmpegFL\openswbf2-ffmpeg.lib;$(IntDir)steam_api64.lib;$(IntDir)Galaxy64.lib;delayimp.lib</AdditionalDependencies>
@@ -1295,7 +1295,7 @@
   </ItemGroup>
   <Target Name="GenerateX64ImportLibs" BeforeTargets="ClCompile" Condition="'$(Platform)'=='x64'" Inputs="@(X64ImportDef)" Outputs="@(X64ImportDef->'$(IntDir)%(Filename).lib')">
     <MakeDir Directories="$(IntDir)" />
-    <Exec Command="lib.exe /nologo /def:&quot;%(X64ImportDef.FullPath)&quot; /machine:x64 /out:&quot;$(IntDir)%(X64ImportDef.Filename).lib&quot;" />
+    <Exec Command="lib.exe /nologo /experimental:deterministic /def:&quot;%(X64ImportDef.FullPath)&quot; /machine:x64 /out:&quot;$(IntDir)%(X64ImportDef.Filename).lib&quot;" />
   </Target>
   <PropertyGroup Condition="'$(SWBF2_GAMEDATA)' == ''">
     <_SteamSWBF2>$([MSBuild]::GetRegistryValueFromView('HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Steam App 6060', 'InstallLocation', null, RegistryView.Registry64, RegistryView.Registry32))</_SteamSWBF2>

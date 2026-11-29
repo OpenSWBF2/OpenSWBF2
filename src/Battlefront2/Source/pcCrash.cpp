@@ -27,6 +27,7 @@
 #include "EntityMine.h"
 #include "EntityProp.h"
 #include "Factory.h"
+#include "LuaCallbacks.h"
 #include "LuaCallbacks_Mission.h"
 #include "StickInfo.h"
 #include "FLEffect.h"
@@ -1421,6 +1422,15 @@ void pcCrash::RunMissionCrashTest()
         sbRan = true;
         GameState::SetState(0x8FF60339);
     }
+    else if (strcmp(gCrashKind, "restartmission") == 0)
+    {
+        if (pcProgress::SimTurnsWritten() > 0)
+        {
+            sbRan = true;
+            LOG(LogSim, Inform, "Crash test restartmission sim_turns=%u", pcProgress::SimTurnsWritten());
+            Lua_Callbacks::ScriptCB_RestartMission(LuaHelper::mState);
+        }
+    }
     else if (strcmp(gCrashKind, "menuconfirm") == 0)
     {
         MenuConfirmFrame(kMenuRevert, sbRan);
@@ -1494,7 +1504,7 @@ void pcCrash::SetCrashTest(char const* pcKind)
         "invalidparam", "fastfail", "delayload", "arenaoom", "debugheapoom", "heapfail", "capexhaust", "midoublefree",
         "luaoom", "luapanic", "hang", "check", "resetrecover", "resetfatal", "resetinitlost",
         "resetflap", "resetlaterinit", "applymode", "applymodesmall", "applyfail", "applypresentfail", "applyadapter",
-        "applytargetfail", "gammapass", "gammafallback", "gammadrawfail",
+        "applytargetfail", "restartmission", "gammapass", "gammafallback", "gammadrawfail",
         "gammalost", "menuconfirm", "menukeep", "menusavefail", "adaptercancel",
         "adapteraccept", "shellstretch", "menuorder", "menuorderrev",
         "menurevertsave", "menuapplyfail", "poolcount", "poolfull", "stickdelete",

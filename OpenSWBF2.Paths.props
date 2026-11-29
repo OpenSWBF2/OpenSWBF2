@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="12.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <OpenSWBF2PathMap>"/pathmap:$(MSBuildThisFileDirectory)=.\\"</OpenSWBF2PathMap>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <AdditionalOptions>/experimental:deterministic $(OpenSWBF2PathMap) %(AdditionalOptions)</AdditionalOptions>
+    </ClCompile>
+    <Link>
+      <AdditionalOptions>/experimental:deterministic $(OpenSWBF2PathMap) /PDBALTPATH:%_PDB% %(AdditionalOptions)</AdditionalOptions>
+    </Link>
+    <Lib>
+      <AdditionalOptions>/experimental:deterministic %(AdditionalOptions)</AdditionalOptions>
+    </Lib>
+  </ItemDefinitionGroup>
+  <Target Name="OpenSWBF2FreshPdb" BeforeTargets="Link" Condition="'@(Link)' != ''">
+    <Delete Files="@(Link->Metadata('ProgramDatabaseFile')->Distinct())" />
+  </Target>
+</Project>

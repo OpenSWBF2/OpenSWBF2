@@ -15,8 +15,8 @@
     <TargetName>openswbf2-ffmpeg</TargetName>
     <LinkIncremental>false</LinkIncremental>
     <GenerateManifest>false</GenerateManifest>
-    <OutDir>$(OpenSWBF2Root)bin\$(Platform)\$(Configuration)\</OutDir>
-    <IntDir>$(OpenSWBF2Root)obj\$(Platform)\$(Configuration)\FFmpegFL\</IntDir>
+    <OutDir>$(OpenSWBF2Root)bin\$(OpenSWBF2PlatformDir)\$(Configuration)\</OutDir>
+    <IntDir>$(OpenSWBF2Root)obj\$(OpenSWBF2PlatformDir)\$(Configuration)\FFmpegFL\</IntDir>
     <FFmpegConfigDir Condition="'$(FFmpegConfigDir)'==''">$(MSBuildThisFileDirectory)config\</FFmpegConfigDir>
   </PropertyGroup>
   <ItemDefinitionGroup>
@@ -32,7 +32,7 @@
       <AdditionalDependencies>bcrypt.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <ModuleDefinitionFile>$(MSBuildThisFileDirectory)openswbf2-ffmpeg.def</ModuleDefinitionFile>
       <ImportLibrary>$(IntDir)$(TargetName).lib</ImportLibrary>
-      <ProgramDatabaseFile>$(IntDir)$(TargetName).pdb</ProgramDatabaseFile>
+      <ProgramDatabaseFile>$(OutDir)$(TargetName).pdb</ProgramDatabaseFile>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <OptimizeReferences>true</OptimizeReferences>
       <EnableCOMDATFolding>true</EnableCOMDATFolding>

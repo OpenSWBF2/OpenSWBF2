@@ -159,14 +159,14 @@ TEST_CASE_NAMED(FHarnessCompareTestDigestRow, "Unit::HarnessCompare::only crash-
     CHECK(DigestRowName("") == "");
 }
 
-TEST_CASE_NAMED(FHarnessCompareTest11, "Unit::HarnessCompare::an x64 commit-flat run needs -hogaddrspace", "[SmokeFilter]")
+TEST_CASE_NAMED(FHarnessCompareTest11, "Unit::HarnessCompare::a Win64 commit-flat run needs -hogaddrspace", "[SmokeFilter]")
 {
     std::string sWhy;
     bool bHog = false;
-    CHECK(CommitHogMode("x64", "geo1c_con -nosound -hogaddrspace -repeatmission 16", bHog, sWhy));
+    CHECK(CommitHogMode("Win64", "geo1c_con -nosound -hogaddrspace -repeatmission 16", bHog, sWhy));
     CHECK(bHog);
     bHog = true;
-    CHECK(!CommitHogMode("x64", "geo1c_con -nosound -repeatmission 16", bHog, sWhy));
+    CHECK(!CommitHogMode("Win64", "geo1c_con -nosound -repeatmission 16", bHog, sWhy));
     CHECK(!bHog);
     CHECK(sWhy.find("-hogaddrspace") != std::string::npos);
     CHECK(sWhy.find("C-X64-COMMIT-TABLE") != std::string::npos);
@@ -242,8 +242,6 @@ std::string Trace(unsigned int uFrom, unsigned int uTo, unsigned int uSplit = 0,
     return sLog;
 }
 
-const char* const kRepeat = "LogSim: Inform: Repeat to_mission mission=geo1c_con\r\n";
-
 }
 
 TEST_CASE_NAMED(FHarnessCompareTestMissions, "Unit::HarnessCompare::the missions file refuses blank and repeated lines and unsafe names", "[SmokeFilter]")
@@ -276,10 +274,73 @@ TEST_CASE_NAMED(FHarnessCompareTestClass, "Unit::HarnessCompare::a TimeOut missi
     CHECK(CheckMissionClass("Pass", 4210, 9300, 617300, sWhy));
     CHECK(!CheckMissionClass("Pass", 617300, 9300, 617300, sWhy));
     CHECK(!CheckMissionClass("Fatal", 1, 9300, 617300, sWhy));
-    CHECK(LastTurnsCovered("LogSim: Inform: Soak turns=1501\r\n", 1501, sWhy));
-    CHECK(!LastTurnsCovered("LogSim: Inform: Soak turns=1501\r\n", 1500, sWhy));
-    CHECK(!LastTurnsCovered(kDigestA, 1499, sWhy));
-    CHECK(LastTurnsCovered("LogSim: Inform: nothing\r\n", 0, sWhy));
+    CHECK(!CheckMissionClass("TimeOut", 0, 9300, 617300, sWhy));
+    CHECK(!CheckMissionClass("TimeOut", 9299, 9300, 617300, sWhy));
+    CHECK(!CheckMissionClass("Pass", 0, 9300, 617300, sWhy));
+    CHECK(sWhy.find("no turns") != std::string::npos);
+    CHECK(CheckMissionClass("Pass", 1, 9300, 617300, sWhy));
+}
+
+TEST_CASE_NAMED(FHarnessCompareTestCovers, "Unit::HarnessCompare::the progress counter must cover the turns the game simulated", "[SmokeFilter]")
+{
+    std::string sWhy;
+    CHECK(ProgressCovers(true, 1501, 1501, 1501, sWhy));
+    CHECK(ProgressCovers(true, 3001, 1501, 1501, sWhy));
+    CHECK(!ProgressCovers(false, 1501, 1501, 1501, sWhy));
+    CHECK(sWhy.find("no progress block") != std::string::npos);
+    CHECK(!ProgressCovers(true, 0, 0, 0, sWhy));
+    CHECK(sWhy.find("counted no turns") != std::string::npos);
+    CHECK(!ProgressCovers(true, 1501, 1501, 0, sWhy));
+    CHECK(sWhy.find("no simulated turn count") != std::string::npos);
+    CHECK(!ProgressCovers(true, 1500, 1500, 1501, sWhy));
+    CHECK(sWhy.find("1500") != std::string::npos);
+    CHECK(!ProgressCovers(true, 3001, 1500, 1501, sWhy));
+    CHECK(sWhy.find("in the last mission, 1500") != std::string::npos);
+    CHECK(EarlierMissionRan(true, 2, 1, sWhy));
+    CHECK(EarlierMissionRan(true, 2, 0, sWhy));
+    CHECK(!EarlierMissionRan(true, 1, 1, sWhy));
+    CHECK(sWhy.find("before the last mission start") != std::string::npos);
+    CHECK(!EarlierMissionRan(true, 0, 0, sWhy));
+    CHECK(!EarlierMissionRan(false, 2, 1, sWhy));
+    CHECK(sWhy.find("no progress block") != std::string::npos);
+}
+
+TEST_CASE_NAMED(FHarnessCompareTestNoVictory, "Unit::HarnessCompare::-novictory must show in the progress block exactly when the run was given it", "[SmokeFilter]")
+{
+    std::string sWhy;
+    CHECK(NoVictoryOk(true, true, true, sWhy));
+    CHECK(NoVictoryOk(false, true, false, sWhy));
+    CHECK(!NoVictoryOk(true, true, false, sWhy));
+    CHECK(sWhy.find("did not set it") != std::string::npos);
+    CHECK(!NoVictoryOk(false, true, true, sWhy));
+    CHECK(!NoVictoryOk(true, false, true, sWhy));
+    CHECK(!NoVictoryOk(false, false, false, sWhy));
+}
+
+TEST_CASE_NAMED(FHarnessCompareTestStandardTurns, "Unit::HarnessCompare::a mission run must count turns and reach its soak or end below the cap", "[SmokeFilter]")
+{
+    std::string sWhy;
+    CHECK(!StandardTurnsOk(0, 1501, 617300, sWhy));
+    CHECK(!StandardTurnsOk(1500, 1501, 617300, sWhy));
+    CHECK(sWhy.find("1500") != std::string::npos);
+    CHECK(StandardTurnsOk(1501, 1501, 617300, sWhy));
+    CHECK(!StandardTurnsOk(0, 0, 617300, sWhy));
+    CHECK(sWhy.find("no turns") != std::string::npos);
+    CHECK(!StandardTurnsOk(617300, 0, 617300, sWhy));
+    CHECK(StandardTurnsOk(1, 0, 617300, sWhy));
+    CHECK(StandardTurnsOk(617299, 0, 617300, sWhy));
+}
+
+TEST_CASE_NAMED(FHarnessCompareTestShellTurns, "Unit::HarnessCompare::a shell-only run needs a progress block and no turns", "[SmokeFilter]")
+{
+    std::string sWhy;
+    CHECK(ShellTurnsOk(true, 0, 0, sWhy));
+    CHECK(!ShellTurnsOk(false, 0, 0, sWhy));
+    CHECK(sWhy.find("no progress block") != std::string::npos);
+    CHECK(!ShellTurnsOk(true, 0, 3, sWhy));
+    CHECK(sWhy.find("simulated 3") != std::string::npos);
+    CHECK(!ShellTurnsOk(true, 3, 0, sWhy));
+    CHECK(sWhy.find("counted 3") != std::string::npos);
 }
 
 TEST_CASE_NAMED(FHarnessCompareTestPair, "Unit::HarnessCompare::a pair needs equal final scores and equal last digests", "[SmokeFilter]")
@@ -314,7 +375,7 @@ TEST_CASE_NAMED(FHarnessCompareTestPerturb, "Unit::HarnessCompare::a perturbed r
     const std::string sBase = Trace(1, 1600) + kDigestA;
     CHECK(CheckPerturbBase(sBase, sWhy));
     CHECK(!CheckPerturbBase(Trace(1, 1400) + kDigestA, sWhy));
-    CHECK(!CheckPerturbBase(Trace(1, 1600) + kRepeat + Trace(1, 1600), sWhy));
+    CHECK(!CheckPerturbBase(Trace(1, 1600) + Trace(1, 1600), sWhy));
     CHECK(ComparePerturbRun(sBase, sBase, false, sWhy));
     CHECK(!ComparePerturbRun(sBase, Trace(1, 1600, 900) + kDigestA, false, sWhy));
     CHECK(sWhy.find("split turn=900 ") != std::string::npos);
@@ -322,9 +383,14 @@ TEST_CASE_NAMED(FHarnessCompareTestPerturb, "Unit::HarnessCompare::a perturbed r
     CHECK(sWhy.find("split turn=1601 ") != std::string::npos);
     CHECK(!ComparePerturbRun(sBase, Trace(1, 1600) + kDigestB, false, sWhy));
     CHECK(!ComparePerturbRun(sBase, Trace(1, 1600), false, sWhy));
-    CHECK(ComparePerturbRun(sBase, Trace(1, 1600) + kDigestA + kRepeat + Trace(1, 1600) + kDigestA, true, sWhy));
+    CHECK(ComparePerturbRun(sBase, Trace(1, 1600) + kDigestA + Trace(1, 1600) + kDigestA, true, sWhy));
     CHECK(!ComparePerturbRun(sBase, Trace(1, 1600) + kDigestA, true, sWhy));
-    CHECK(!ComparePerturbRun(sBase, Trace(1, 1600) + kDigestA + kRepeat + Trace(1, 1600, 3) + kDigestA, true, sWhy));
+    CHECK(!ComparePerturbRun(sBase, Trace(1, 1600) + kDigestA + Trace(1, 1600, 3) + kDigestA, true, sWhy));
+    CHECK(!ComparePerturbRun(sBase, Trace(1, 1600) + kDigestA + Trace(1, 1600) + kDigestA, false, sWhy));
+    CHECK(sWhy.find("2 segments, 1 wanted") != std::string::npos);
+    CHECK(!ComparePerturbRun(sBase, Trace(1, 1400) + kDigestA + Trace(1, 1600) + kDigestA, true, sWhy));
+    CHECK(!ComparePerturbRun(sBase, Trace(1, 1600) + kDigestA + kDigestA, true, sWhy));
+    CHECK(sWhy.find("1 segments, 2 wanted") != std::string::npos);
 }
 
 TEST_CASE_NAMED(FHarnessCompareTestGrown, "Unit::HarnessCompare::grown pools come from the pinned mem-peaks rows of one mission", "[SmokeFilter]")
@@ -341,12 +407,19 @@ TEST_CASE_NAMED(FHarnessCompareTestGrown, "Unit::HarnessCompare::grown pools com
     CHECK(GrownPools(pcTable, "geo1c").empty());
 }
 
-TEST_CASE_NAMED(FHarnessCompareTestFrames, "Unit::HarnessCompare::the frame count comes from one FRAMES line", "[SmokeFilter]")
+TEST_CASE_NAMED(FHarnessCompareTestFrames, "Unit::HarnessCompare::a laa run needs its frame count and an arena on the right side of 2 GB", "[SmokeFilter]")
 {
-    long long ll = 0;
-    CHECK(FramesCount("[2026.11.25-00.00.00:000][ 12]LogCore: Inform: Frames count=4012\r\n", ll));
-    CHECK(ll == 4012);
-    CHECK(!FramesCount("LogCore: Inform: Frames count=4012\r\nLogCore: Inform: Frames count=4012\r\n", ll));
-    CHECK(!FramesCount("LogCore: Inform: Frames count=x\r\n", ll));
-    CHECK(!FramesCount("[2026.11.25-00.00.00:000][ 12]LogCore: Inform: **** TEST COMPLETE. EXIT CODE: 0 ****\r\n", ll));
+    std::string sWhy;
+    CHECK(LaaRunOk(true, true, 4012, 0x8000, sWhy));
+    CHECK(LaaRunOk(false, true, 4012, 0x7FFF, sWhy));
+    CHECK(!LaaRunOk(true, false, 4012, 0x8000, sWhy));
+    CHECK(sWhy.find("no progress block") != std::string::npos);
+    CHECK(!LaaRunOk(true, true, 0, 0x8000, sWhy));
+    CHECK(sWhy.find("no frame count") != std::string::npos);
+    CHECK(!LaaRunOk(false, true, 4012, 0, sWhy));
+    CHECK(sWhy.find("no arena address") != std::string::npos);
+    CHECK(!LaaRunOk(true, true, 4012, 0x7FFF, sWhy));
+    CHECK(sWhy == "arena 0x7FFF0000 below 2 GB");
+    CHECK(!LaaRunOk(false, true, 4012, 0x8000, sWhy));
+    CHECK(sWhy == "arena 0x80000000 at or above 2 GB");
 }

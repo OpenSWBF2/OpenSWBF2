@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 
+#include "harness/compare.h"
 #include "harness/gamerun.h"
 #include "game/riderlink_client.h"
 #include "game/standard_case.h"
@@ -382,6 +383,7 @@ TEST_CASE_NAMED(FRiderLinkGameTest2, "Game::RiderLink::digest", "[ProductFilter]
         GameRun kRun("riderlink-listen");
         kRun.AddArg(LinkRunArgs(kListen.Args() + " -riderlinkhold"));
         AddStandardTests(kRun);
+        kRun.AddInGameTest("Game.RiderLink.FreeCameraPause");
         kRun.Start();
         const bool bPublished = kListen.WaitForPortFile(kRun.RunDir());
         CHECK(bPublished);
@@ -694,6 +696,51 @@ TEST_CASE_NAMED(FRiderLinkGameTest7, "Game::RiderLink::stop-play", "[ProductFilt
     CHECK(!Contains(sLog, "Could not open"));
 }
 
+TEST_CASE_NAMED(FRiderLinkGameTest8, "Game::RiderLink::restart", "[ProductFilter][Standard]")
+{
+    RiderLinkClient kClient;
+    GameRun kRun("riderlink-restart");
+    kRun.AddArg(LinkRunArgs(kClient.Args() + " -riderlinkpause -crashtest restartmission"));
+    kRun.Start();
+    std::vector<std::string> kSeg;
+    std::vector<unsigned long> kSim;
+    bool bOk = OpenHeld(kClient, kRun);
+    bool bRestarted = false;
+    unsigned int uSteps = 0;
+    while (bOk && !bRestarted)
+    {
+        CHECK(uSteps < 2000);
+        bOk = uSteps < 2000 && kClient.SendLine("STEP") &&
+              ReadSegment(kClient, "RiderLink step sim_frames=", kSeg, &kSim);
+        ++uSteps;
+        for (size_t i = 0; bOk && i < kSeg.size(); ++i)
+        {
+            bRestarted = bRestarted || Contains(kSeg[i], "Crash test restartmission sim_turns=");
+        }
+    }
+    const unsigned long uFirst = bRestarted ? kSim.back() : 0ul;
+    MESSAGE("riderlink restart: restarted after " << uSteps - 1 << " steps");
+    bOk = bOk && kClient.SendLine("RESUME") && ReadUntilText(kClient, "STATE Play", kSeg);
+    if (bOk)
+    {
+        std::string sRest;
+        CHECK(kClient.ReadUntilClosed(sRest) == RiderLinkClient::WakeClosed);
+    }
+    kRun.Wait();
+    CHECK(bOk);
+    CHECK(bRestarted);
+    REQUIRE(kSim.size() >= 2);
+    for (size_t i = 0; i + 1 < kSim.size(); ++i)
+    {
+        INFO("step line before the restart " << i);
+        CHECK(kSim[i] == i + 1);
+    }
+    INFO("the first step after the restart counts from the new mission");
+    CHECK(uFirst == 1ul);
+    CHECK(kRun.Result().HasEndMarker);
+    CHECK(kRun.Result().MarkerExitCode == 0);
+}
+
 #else
 
 TEST_CASE_NAMED(FRiderLinkGameTest3, "Game::RiderLink::absent", "[ProductFilter][Standard]")
@@ -708,7 +755,9 @@ TEST_CASE_NAMED(FRiderLinkGameTest3, "Game::RiderLink::absent", "[ProductFilter]
     CHECK(!Contains(sLog, "RiderLink listening"));
     CHECK(!kClient.PortFileExists());
     CHECK(kRun.Result().HasEndMarker);
-    CHECK(ContainsLineEnd(sLog, std::string("Mission running ") + kMission));
+    std::string sWhy;
+    const GameRunResult& r = kRun.Result();
+    CHECK_MESSAGE(ProgressCovers(r.HasProgress, r.ProgressTurns, r.ProgressMissionTurns, r.ProgressSimTurns, sWhy), "riderlink-absent: " << sWhy);
 }
 
 #endif

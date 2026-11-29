@@ -833,8 +833,8 @@
 832	?sMasterLocalizeHash$initializer$@@3P6AXXZA	void (__cdecl* sMasterLocalizeHash$initializer$)(void)	RedLocalizeDB.obj
 833	??sList$initializer$@RedRegionFactory@@2P6AXXZA@@3P6AXXZA	??sList$initializer$@RedRegionFactory@@2P6AXXZA@@3P6AXXZA	RedRegion.obj
 834	??sRegionFactory$initializer$@RedRegionFactory@@2P6AXXZA@@3P6AXXZA	??sRegionFactory$initializer$@RedRegionFactory@@2P6AXXZA@@3P6AXXZA	RedRegion.obj
-835	?gStackAllocator_$initializer$@?A0xffc11138@util@@3P6AXXZA	void (__cdecl* util::`anonymous namespace'::gStackAllocator_$initializer$)(void)	Allocator.obj
-836	?gStaticAllocator_$initializer$@?A0xffc11138@util@@3P6AXXZA	void (__cdecl* util::`anonymous namespace'::gStaticAllocator_$initializer$)(void)	Allocator.obj
+835	?gStackAllocator_$initializer$@?A0x5c82e19c@util@@3P6AXXZA	void (__cdecl* util::`anonymous namespace'::gStackAllocator_$initializer$)(void)	Allocator.obj
+836	?gStaticAllocator_$initializer$@?A0x5c82e19c@util@@3P6AXXZA	void (__cdecl* util::`anonymous namespace'::gStaticAllocator_$initializer$)(void)	Allocator.obj
 837	?globals$initializer$@util@@3P6AXXZA	void (__cdecl* util::globals$initializer$)(void)	Globals.obj
 838	?m_joysticks$initializer$@RedInputManager@@3P6AXXZA	void (__cdecl* RedInputManager::m_joysticks$initializer$)(void)	pcRedInputManager.obj
 839	?m_mouses$initializer$@RedInputManager@@3P6AXXZA	void (__cdecl* RedInputManager::m_mouses$initializer$)(void)	pcRedInputManager.obj

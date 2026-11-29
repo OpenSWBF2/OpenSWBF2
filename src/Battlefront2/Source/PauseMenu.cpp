@@ -507,29 +507,40 @@ bool PauseMenu::Update(float fDeltaTime)
 
     if (mFreecamView && PauseMenu::IsPauseAllowed() && pGuiInputs->IsSelectPressed())
     {
-        if (GameLoop::sPauseMode)
-        {
-            GameLoop::Resume();
-            StatusDisplay::EnableViewport(mViewport, false);
-            ReticuleDisplay::EnableViewport(mViewport, false);
-            CaptureDisplay::EnableViewport(mViewport, false);
-            MessageDisplay::EnableViewport(mViewport, false);
-            BootDisplay::EnableViewport(mViewport, false);
-            HeroMessageDisplay::EnableViewport(mViewport, false);
-            SpectatorDisplay::EnableViewport(mViewport, false);
-            for (unsigned int i = 0; i < 5; ++i)
-            {
-                HUD::gScreenGroup[i].Enable(false);
-            }
-            _SetPauseAudio(false);
-        }
-        else
-        {
-            _SetPauseAudio(true);
-            GameLoop::Pause();
-        }
+        _ToggleFreeCameraPause();
     }
     return true;
+}
+
+void PauseMenu::ToggleFreeCameraPause(int iViewport)
+{
+    sPauseMenuInstance[iViewport]._ToggleFreeCameraPause();
+}
+
+void PauseMenu::_ToggleFreeCameraPause()
+{
+    if (GameLoop::sPauseMode)
+    {
+        GameLoop::Resume();
+        StatusDisplay::EnableViewport(mViewport, false);
+        ReticuleDisplay::EnableViewport(mViewport, false);
+        CaptureDisplay::EnableViewport(mViewport, false);
+        MessageDisplay::EnableViewport(mViewport, false);
+        BootDisplay::EnableViewport(mViewport, false);
+        HeroMessageDisplay::EnableViewport(mViewport, false);
+        SpectatorDisplay::EnableViewport(mViewport, false);
+        for (unsigned int i = 0; i < 5; ++i)
+        {
+            HUD::gScreenGroup[i].Enable(false);
+        }
+        _SetPauseAudio(false);
+    }
+    else
+    {
+        _SetPauseAudio(true);
+        GameLoop::Pause();
+        GameLoop::sFreeCameraPause = true;
+    }
 }
 
 // FUNCTION: SWBF2 0x00616e90

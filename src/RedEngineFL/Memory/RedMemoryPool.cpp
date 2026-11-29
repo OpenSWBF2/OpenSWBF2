@@ -141,6 +141,10 @@ void MemoryPool::Create(unsigned int uiCount, unsigned int uiSize, unsigned int 
     }
 
     uiSize = (uiSize + kPoolBlockAlign - 1) & ~(kPoolBlockAlign - 1);
+    if (uiCount != 0)
+    {
+        mCountGiven = true;
+    }
     if (uiCount != 0 && !RedScriptLimits::PoolBytesOk(uiCount, uiSize, RedScriptLimits::kPoolEntryBytesMax))
     {
         LOG(LogMemory, Warning, "Memory pool \"%s\" refused count %u size %u", mLabel, uiCount, uiSize);
@@ -204,7 +208,10 @@ PBL_ASAN_NO_SANITIZE void* MemoryPool::Allocate(unsigned int uiSize)
     if (mFree == 0)
     {
         sErrorOnExpansion = true;
-        ReportFull(mUsed + 1);
+        if (mCountGiven)
+        {
+            ReportFull(mUsed + 1);
+        }
         if (mHeap == -1)
         {
             mHeap = __RedCurrHeap;
@@ -502,6 +509,7 @@ void MemoryPool::Reset()
     mChunks = 0;
     mFirstCount = 0;
     mCount = 0;
+    mCountGiven = false;
     mUsed = 0;
     mHeap = -1;
     mPool = 0;
@@ -523,6 +531,7 @@ void MemoryPool::Setup(unsigned int uiCount, unsigned int uiSize,
     if (mPool == 0)
     {
         mCount = uiCount;
+        mCountGiven = true;
         mSize = uiSize;
         mGrow = uiGrow;
     }
@@ -630,6 +639,7 @@ void MemoryPool::Set(MemoryPool const& rPool)
     mGrown = rPool.mGrown;
     mFullReported = rPool.mFullReported;
     mFullReportedStrict = rPool.mFullReportedStrict;
+    mCountGiven = rPool.mCountGiven;
 }
 
 // FUNCTION: SWBF2 0x006dc710
@@ -638,6 +648,7 @@ void MemoryPool::SetCount(unsigned int uiCount)
     if (mPool == 0)
     {
         mCount = uiCount;
+        mCountGiven = true;
     }
 }
 

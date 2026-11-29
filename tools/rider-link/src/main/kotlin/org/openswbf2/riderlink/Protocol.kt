@@ -15,7 +15,7 @@ object Protocol {
 
     private val MISSION = Regex("[A-Za-z0-9_]{1,63}")
     private val NUMBER = Regex("[0-9]{1,10}")
-    private val PLATFORMS = setOf("Win32", "x64")
+    private val PLATFORMS = setOf("Win32", "Win64")
     private val CONFIGS = setOf("Debug", "Test", "Asan")
 
     fun parse(line: String): Message {

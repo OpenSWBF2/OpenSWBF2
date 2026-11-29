@@ -36,9 +36,12 @@ std::string JoinText(const std::vector<std::string>& kParts, const std::string& 
 std::string DecodeText(const std::vector<unsigned char>& kBytes);
 std::string WideToUtf8(const std::wstring& sText);
 std::wstring Utf8ToWide(const std::string& sText);
+bool TextToWide(const std::string& sText, unsigned int uCodePage, std::wstring& sOut);
+bool WideToText(const std::wstring& sText, unsigned int uCodePage, std::string& sOut);
 
 bool PeNormalise(std::vector<unsigned char>& kBytes, std::string& sError);
 bool PeNormalisedSha(const std::string& sPath, std::string& sHash, std::string& sError);
+std::string DllKeyHashes(const std::string& sDir, const std::vector<std::string>& kNames);
 
 bool LikeMatch(const std::string& sText, const std::string& sPattern);
 bool InputMatches(const std::string& sPath, const std::vector<std::string>& kInputs);

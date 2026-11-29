@@ -536,7 +536,7 @@ bool GitTreeList(const std::string& sRoot, std::vector<std::string>& kPaths, std
     return true;
 }
 
-const char* const kWorkerPlatforms[] = {"Win32", "x64"};
+const char* const kWorkerPlatforms[] = {"Win32", "Win64"};
 const char* const kWorkerConfigurations[] = {"Debug", "Release", "Test", "Asan"};
 
 int ProcessorCount()
@@ -562,7 +562,7 @@ bool WorkerPath(const std::string& sRoot, const std::string& sPlatform, const st
     }
     if (!Contains(Array(kWorkerPlatforms, 2), sPlatform))
     {
-        sError = "worker platform '" + sPlatform + "' is not one of Win32, x64";
+        sError = "worker platform '" + sPlatform + "' is not one of Win32, Win64";
         return false;
     }
     if (!Contains(Array(kWorkerConfigurations, 4), sConfig))
@@ -587,7 +587,7 @@ bool WorkerPath(const std::string& sRoot, const std::string& sPlatform, const st
 
 std::vector<std::string> SmokeWorkerFiles(const std::string& sPlatform)
 {
-    if (sPlatform == "x64")
+    if (sPlatform == "Win64")
     {
         return Array(kX64WorkerFiles, sizeof(kX64WorkerFiles) / sizeof(kX64WorkerFiles[0]));
     }
@@ -596,7 +596,7 @@ std::vector<std::string> SmokeWorkerFiles(const std::string& sPlatform)
 
 std::string AsanRuntimeName(const std::string& sPlatform)
 {
-    return sPlatform == "x64" ? "clang_rt.asan_dynamic-x86_64.dll" : "clang_rt.asan_dynamic-i386.dll";
+    return sPlatform == "Win64" ? "clang_rt.asan_dynamic-x86_64.dll" : "clang_rt.asan_dynamic-i386.dll";
 }
 
 std::vector<std::string> FirewallRulePaths(const std::string& sRoot, const std::vector<std::string>& kPlatforms,
@@ -670,7 +670,7 @@ std::vector<std::string> CrossRulePaths(const std::string& sRoot, const std::vec
             }
             const std::vector<std::string> kParts = SplitText(sHash.substr(4, sHash.size() - 4 - sTail.size()), '\\');
             if (kParts.size() != 2 || kParts[1].empty() ||
-                (!EqualNoCase(kParts[0], "Win32") && !EqualNoCase(kParts[0], "x64")))
+                (!EqualNoCase(kParts[0], "Win32") && !EqualNoCase(kParts[0], "Win64")))
             {
                 continue;
             }
@@ -749,8 +749,8 @@ VsTools FindVsTools(const std::string& sPlatform)
     }
     const std::vector<std::string> kVer = SplitLines(sVer);
     k.sToolsVersion = kVer.empty() ? std::string() : TrimText(kVer[0]);
-    k.sBin = JoinPath(k.sInstall, "VC\\Tools\\MSVC\\" + k.sToolsVersion + "\\bin\\HostX86\\" +
-                                      (sPlatform == "x64" ? "x64" : "x86"));
+    k.sBin = JoinPath(k.sInstall, "VC\\Tools\\MSVC\\" + k.sToolsVersion + "\\bin\\HostX64\\" +
+                                      (sPlatform == "Win64" ? "x64" : "x86"));
     k.sMSBuild = JoinPath(k.sInstall, "MSBuild\\Current\\Bin\\MSBuild.exe");
     k.bFound = DirExists(k.sBin) && FileExists(k.sMSBuild);
     return k;
@@ -875,7 +875,7 @@ std::vector<std::string> GameRuntimes(const std::string& sPlatform, const std::v
 std::vector<std::string> PlatformRuntimes(const std::vector<std::string>& kDlls, const std::string& sPlatform)
 {
     std::vector<std::string> k = kDlls;
-    if (EqualNoCase(sPlatform, "x64"))
+    if (EqualNoCase(sPlatform, "Win64"))
     {
         k.push_back("vcruntime140_1.dll");
     }
@@ -1289,6 +1289,28 @@ KeyPairs VendorDllHashes(const std::string& sWorkerDir, const std::string& sSyst
         }
         k.push_back(std::make_pair(kFiles[i], sHash));
     }
+    return k;
+}
+
+std::string VendorX64Dir()
+{
+    return EnvText(L"SWBF2_VENDOR_X64");
+}
+
+KeyPairs VendorSwapHashes(const std::string& sGroup, const std::string& sPlatform, const std::string& sVendorX64)
+{
+    KeyPairs k;
+    if (sGroup != "Vendor" || sPlatform != "Win32")
+    {
+        return k;
+    }
+    const std::string sPath = JoinPath(sVendorX64, "steam_api64.dll");
+    std::string sHash;
+    if (sVendorX64.empty() || !FileExists(sPath) || !FileSha(sPath, sHash))
+    {
+        sHash = "-";
+    }
+    k.push_back(std::make_pair(std::string("SWBF2_VENDOR_X64\\steam_api64.dll"), sHash));
     return k;
 }
 
@@ -1913,6 +1935,7 @@ FirewallPlan PlanFirewall(const std::vector<std::string>& kRoots, int iWorkers, 
         kRoot.uWanted = kWanted.size();
         std::sort(kRoot.kAdd.begin(), kRoot.kAdd.end(), LowerLess);
         const std::string sWorker = JoinPath(kRoots[r], "artifacts\\smoke-workers\\");
+        const std::string sBin = JoinPath(kRoots[r], "bin\\");
         const char* const apcStale[] = {"artifacts\\tests\\", "artifacts\\laa-compare\\", "artifacts\\spike32\\work\\"};
         for (size_t i = 0; i < kRules.size(); ++i)
         {
@@ -1922,6 +1945,12 @@ FirewallPlan PlanFirewall(const std::vector<std::string>& kRoots, int iWorkers, 
                 continue;
             }
             bool bStale = StartsWithNoCase(sPath, sWorker);
+            if (!bStale && StartsWithNoCase(sPath, sBin))
+            {
+                const std::vector<std::string> kParts = SplitText(sPath.substr(sBin.size()), '\\');
+                bStale = kParts.size() == 3 && !kParts[0].empty() && !kParts[1].empty() &&
+                         EqualNoCase(kParts[2], "BattlefrontII.exe");
+            }
             if (!bStale && !pExists(sPath))
             {
                 for (size_t s = 0; s < 3; ++s)

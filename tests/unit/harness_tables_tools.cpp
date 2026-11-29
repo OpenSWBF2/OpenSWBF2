@@ -108,7 +108,7 @@ CaptureRun GoodRun()
 CapturePreflight GoodPreflight()
 {
     CapturePreflight k;
-    k.sPlatform = "x64";
+    k.sPlatform = "Win64";
     k.sSteamState = "Running";
     k.bHog = true;
     k.sOutFull = "C:\\R\\artifacts\\commit";
@@ -173,10 +173,10 @@ TEST_CASE_NAMED(FRepinRefusalsTest, "Unit::Repin::refusals", "[EngineFilter]")
     SUBCASE("exe not found")
     {
         f.kFiles["R\\run\\run-params.txt"] =
-            "platform=x64\r\nsmoke_configuration=Test\r\nexe.BattlefrontII.exe=" + kShaA + "\r\n";
+            "platform=Win64\r\nsmoke_configuration=Test\r\nexe.BattlefrontII.exe=" + kShaA + "\r\n";
         const RepinResult k = Repin(f.kIn);
         CHECK(k.iExit == 1);
-        CHECK(Lines(k.kLines) == "[FAIL] repin - exe not found: R\\bin\\x64\\Test\\BattlefrontII.exe");
+        CHECK(Lines(k.kLines) == "[FAIL] repin - exe not found: R\\bin\\Win64\\Test\\BattlefrontII.exe");
     }
     SUBCASE("the run's exe is not the current exe")
     {
@@ -305,10 +305,10 @@ TEST_CASE_NAMED(FCaptureCommitTest, "Unit::CaptureCommit::refusals and rows", "[
     SUBCASE("an out folder inside tests baseline")
     {
         CapturePreflight k = GoodPreflight();
-        k.sOutFull = "c:\\r\\TESTS\\baseline\\v143-x64\\";
+        k.sOutFull = "c:\\r\\TESTS\\baseline\\v143-Win64\\";
         CaptureVerdict v = CaptureCommitPreflight(k);
         CHECK(v.iExit == 2);
-        CHECK(Lines(v.kLines) == "[FAIL] capture-commit - -OutDir c:\\r\\TESTS\\baseline\\v143-x64 is inside "
+        CHECK(Lines(v.kLines) == "[FAIL] capture-commit - -OutDir c:\\r\\TESTS\\baseline\\v143-Win64 is inside "
                                  "tests\\baseline; capture into a scratch folder");
         k.sOutFull = "C:\\R\\tests\\baseline";
         CHECK(CaptureCommitPreflight(k).iExit == 2);
@@ -344,17 +344,17 @@ TEST_CASE_NAMED(FCaptureCommitTest, "Unit::CaptureCommit::refusals and rows", "[
         k.sSteamState = "steam";
         CHECK(CaptureCommitPreflight(k).iExit == 1);
     }
-    SUBCASE("the hog switch on Win32 and its absence on x64")
+    SUBCASE("the hog switch on Win32 and its absence on Win64")
     {
         CapturePreflight k = GoodPreflight();
         k.sPlatform = "Win32";
         CaptureVerdict v = CaptureCommitPreflight(k);
         CHECK(v.iExit == 2);
-        CHECK(Lines(v.kLines) == "[FAIL] capture-commit - Game::Standard::commit-flat runs under -hogaddrspace on x64 "
-                                 "only; pass -HogAddrSpace exactly with -Platform x64");
+        CHECK(Lines(v.kLines) == "[FAIL] capture-commit - Game::Standard::commit-flat runs under -hogaddrspace on Win64 "
+                                 "only; pass -HogAddrSpace exactly with -Platform Win64");
         k.bHog = false;
         CHECK(CaptureCommitPreflight(k).iExit == 0);
-        k.sPlatform = "x64";
+        k.sPlatform = "Win64";
         CHECK(CaptureCommitPreflight(k).iExit == 2);
     }
     SUBCASE("the rows are the one value after cycle 8")

@@ -11,7 +11,7 @@ typedef bool (*BeforeFn)(const std::string& sText, size_t uAt);
 class RegexPattern
 {
 public:
-    RegexPattern(const std::string& sPattern, bool bIgnoreCase, BeforeFn pfnBefore = 0);
+    RegexPattern(const std::string& sPattern, bool bIgnoreCase, BeforeFn pfnBefore = 0, bool bUnicode = false);
     bool Valid() const;
     const std::string& Error() const;
     const std::string& Source() const;
@@ -23,6 +23,7 @@ private:
     std::string msError;
     std::shared_ptr<void> mpCode;
     BeforeFn mpfnBefore;
+    bool mbUnicode;
 };
 
 class RegexMatcher
@@ -41,6 +42,7 @@ public:
 
 private:
     bool Search(size_t uFrom, bool bAnchored);
+    size_t After(size_t uAt) const;
 
     const RegexPattern& mkPattern;
     const std::string& msText;

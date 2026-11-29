@@ -26,6 +26,41 @@ sealed class LinkStatus {
     data class Disconnected(val end: SessionEnd) : LinkStatus()
 }
 
+data class PollDecision(val games: List<PortEntry>, val open: PortEntry?, val status: LinkStatus?)
+
+object LinkPoll {
+    fun decide(
+        listed: List<PortEntry>,
+        ended: Set<PortEntry>,
+        sessionOpen: Boolean,
+        chosen: Long?,
+        lastEnd: SessionEnd?,
+        isAlive: (Long) -> Boolean,
+    ): PollDecision {
+        val discovery = PortFile.live(listed.filter { it !in ended }, isAlive)
+        val games = when (discovery) {
+            is Discovery.Waiting -> emptyList()
+            is Discovery.One -> listOf(discovery.entry)
+            is Discovery.Several -> discovery.entries
+        }
+        if (sessionOpen) {
+            return PollDecision(games, null, null)
+        }
+        val target = when (discovery) {
+            is Discovery.Waiting -> null
+            is Discovery.One -> discovery.entry
+            is Discovery.Several -> discovery.entries.firstOrNull { it.pid == chosen }
+        }
+        return when {
+            target != null -> PollDecision(games, target, null)
+            discovery is Discovery.Several -> PollDecision(games, null, LinkStatus.Choose)
+            else -> PollDecision(games, null, lastEnd?.let { LinkStatus.Disconnected(it) } ?: LinkStatus.Waiting)
+        }
+    }
+
+    fun skipAfter(end: SessionEnd): Boolean = end !is SessionEnd.Closed
+}
+
 data class ConnectionInfo(val pid: Long, val platform: String, val config: String, val executableName: String)
 
 interface LinkView {
@@ -157,25 +192,14 @@ class LinkService(val project: Project, private val scope: CoroutineScope) : Lin
     private fun poll() {
         val listed = PortFile.list(portFolder())
         ended.retainAll(listed.toSet())
-        val discovery = PortFile.live(listed.filter { it !in ended }) { pid ->
+        val decision = LinkPoll.decide(listed, ended, session != null, chosen, lastEnd) { pid ->
             ProcessHandle.of(pid).map { it.isAlive }.orElse(false)
         }
-        games = when (discovery) {
-            is Discovery.Waiting -> emptyList()
-            is Discovery.One -> listOf(discovery.entry)
-            is Discovery.Several -> discovery.entries
-        }
-        if (session == null) {
-            val target = when (discovery) {
-                is Discovery.Waiting -> null
-                is Discovery.One -> discovery.entry
-                is Discovery.Several -> discovery.entries.firstOrNull { it.pid == chosen }
-            }
-            when {
-                target != null -> open(target)
-                discovery is Discovery.Several -> setStatus(LinkStatus.Choose)
-                else -> setStatus(lastEnd?.let { LinkStatus.Disconnected(it) } ?: LinkStatus.Waiting)
-            }
+        games = decision.games
+        if (decision.open != null) {
+            open(decision.open)
+        } else if (decision.status != null) {
+            setStatus(decision.status)
         }
     }
 
@@ -187,7 +211,7 @@ class LinkService(val project: Project, private val scope: CoroutineScope) : Lin
         setStatus(LinkStatus.Connecting(entry))
         scope.launch(Dispatchers.IO) {
             val end = link.run()
-            if (end !is SessionEnd.Closed) {
+            if (LinkPoll.skipAfter(end)) {
                 ended.add(entry)
             }
             lastEnd = end

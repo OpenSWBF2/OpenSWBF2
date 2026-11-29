@@ -103,8 +103,8 @@ class LinkSessionTest {
         val (game, reader) = accept()
         game.use {
             reader.readLine()
-            game.write("HELLO 1 4242 x64 Debug\nSTATE Idle\n")
-            assertEquals(Message.Hello(1, 4242, "x64", "Debug"), events.take())
+            game.write("HELLO 1 4242 Win64 Debug\nSTATE Idle\n")
+            assertEquals(Message.Hello(1, 4242, "Win64", "Debug"), events.take())
             assertEquals(PlayState.Idle, events.take())
             session.send(Protocol.PAUSE)
             assertEquals("PAUSE", reader.readLine())
@@ -122,7 +122,7 @@ class LinkSessionTest {
         val (game, reader) = accept()
         game.use {
             reader.readLine()
-            game.write("HELLO 2 4242 x64 Test\nSTATE Play\n")
+            game.write("HELLO 2 4242 Win64 Test\nSTATE Play\n")
             assertEquals(End(SessionEnd.WrongVersion(2)), events.take())
         }
         assertEquals(0, events.size)

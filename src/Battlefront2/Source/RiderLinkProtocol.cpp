@@ -443,7 +443,7 @@ bool ShouldStart(bool bNoRender, bool bHandsOff, bool bRiderLink)
 
 char const* PlatformWord()
 {
-    return sizeof(void*) == 8 ? "x64" : "Win32";
+    return sizeof(void*) == 8 ? "Win64" : "Win32";
 }
 
 char const* ConfigWord()

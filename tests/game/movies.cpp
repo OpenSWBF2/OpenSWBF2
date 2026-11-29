@@ -56,11 +56,29 @@ const char* const kCampaignEvents =
     "opens:1..,closes:1..,rejects:0,ends:1..,mismatch:0,endseg:0x2AB9757F,endframes:1369,endshown:1369,endheader:1369,"
     "state:mission";
 
-void RunMovieCase(const char* pcName, const std::string& sArgs, const char* pcEvents, unsigned int uSoak,
+struct CaseArgs
+{
+    std::string sArgs;
+    bool bShell;
+};
+
+CaseArgs Shell(const std::string& sExtra)
+{
+    CaseArgs kArgs = {RenderTail() + " " + sExtra, true};
+    return kArgs;
+}
+
+CaseArgs Mission(const std::string& sArgs)
+{
+    CaseArgs kArgs = {sArgs, false};
+    return kArgs;
+}
+
+void RunMovieCase(const char* pcName, const CaseArgs& kArgs, const char* pcEvents, unsigned int uSoak,
                   const char* pcFile = 0, const std::string& sFileBytes = std::string())
 {
     GameRun kRun(pcName);
-    kRun.AddArg(StandardArgs(pcName, sArgs));
+    kRun.AddArg(StandardArgs(pcName, kArgs.sArgs));
     if (pcFile)
     {
         kRun.WriteWorkerFile(pcFile, sFileBytes);
@@ -69,19 +87,22 @@ void RunMovieCase(const char* pcName, const std::string& sArgs, const char* pcEv
     kRun.AddInGameTest("Game.Movie.Events", pcEvents);
     kRun.Start();
     kRun.Wait();
-    CheckStandardRun(kRun, pcName, uSoak);
-}
-
-std::string Shell(const std::string& sExtra)
-{
-    return RenderTail() + " " + sExtra;
+    if (kArgs.bShell)
+    {
+        CheckShellRun(kRun, pcName);
+    }
+    else
+    {
+        CheckStandardRun(kRun, pcName, uSoak);
+    }
 }
 
 }
 
 TEST_CASE_NAMED(FMoviesTest1, "Game::Standard::campaign-movies", "[ProductFilter][Standard]")
 {
-    RunMovieCase("campaign-movies", "nab2g_c " + RenderTail() + " -handsoff -win -exitonmovieclose", kCampaignEvents, 0);
+    RunMovieCase("campaign-movies", Mission("nab2g_c " + RenderTail() + " -handsoff -win -exitonmovieclose"),
+                 kCampaignEvents, 0);
 }
 
 TEST_CASE_NAMED(FMoviesTest2, "Game::Standard::ingame-movie-digest", "[ProductFilter][Standard]")
@@ -151,6 +172,6 @@ TEST_CASE_NAMED(FMoviesTest9, "Game::Standard::movie-surface-fail", "[ProductFil
 
 TEST_CASE_NAMED(FMoviesTest10, "Game::Standard::movie-skip", "[ProductFilter][Standard]")
 {
-    RunMovieCase("movie-skip", "nab2g_c " + RenderTail() + " -handsoff -win -movieskip 300 -soakturns 300",
+    RunMovieCase("movie-skip", Mission("nab2g_c " + RenderTail() + " -handsoff -win -movieskip 300 -soakturns 300"),
                  "opens:1..,frame300:0x2AB9757F/43BDE01AE68ADC34,skip:300,closes:1..,ends:0,rejects:0,state:mission", 300);
 }

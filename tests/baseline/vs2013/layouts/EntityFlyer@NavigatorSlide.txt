@@ -1,3 +1,0 @@
-class EntityFlyer	size(1):
-	+---
-	+---

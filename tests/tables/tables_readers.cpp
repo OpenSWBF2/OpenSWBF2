@@ -15,22 +15,22 @@ const char* const kSkipCases = "^(crash-.+|fatal-init|pool-full|pool-full-strict
 
 const Reader kReaders[] = {
     {"cloth-headroom.txt", 0, kReadTables, "tables:cloth", 1, 0, false, 0, 0, 0, 0, 0},
-    {"cloth-headroom.txt", "v143-x64", kReadTables, "tables:cloth-x64", 1, 0, false, 0, 0, 0, 0, 0},
+    {"cloth-headroom.txt", "v143-Win64", kReadTables, "tables:cloth-Win64", 1, 0, false, 0, 0, 0, 0, 0},
     {"mem-peaks.txt", 0, kReadTables, "tables:mem-peaks", 4, 0, false, 0, 0, "tests\\game\\crash.cpp", 0, 0},
-    {"mem-peaks.txt", "v143-x64", kReadMemPeaksX64, "tables:mem-peaks-x64", 0, 0, false, "mem-peaks.txt", "lua-bins.txt",
+    {"mem-peaks.txt", "v143-Win64", kReadMemPeaksX64, "tables:mem-peaks-Win64", 0, 0, false, "mem-peaks.txt", "lua-bins.txt",
      "tests\\game\\crash.cpp", 0, 0},
-    {"commit.txt", "v143-x64", kReadCommit, "tables:commit", 0, 0, false, 0, 0, "tests\\game\\standard.cpp", 0, 0},
+    {"commit.txt", "v143-Win64", kReadCommit, "tables:commit", 0, 0, false, 0, 0, "tests\\game\\standard.cpp", 0, 0},
     {"pool-sizes.txt", 0, kReadTables, "tables:pool-sizes", 1, 0, false, 0, 0, 0, 0, 0},
-    {"pool-sizes.txt", "v143-x64", kReadTables, "tables:pool-sizes-x64", 1, 0, false, 0, 0, 0, 0, 0},
+    {"pool-sizes.txt", "v143-Win64", kReadTables, "tables:pool-sizes-Win64", 1, 0, false, 0, 0, 0, 0, 0},
     {"smoke-all-digests.txt", 0, kReadTables, "tables:digests", 1, kSkipCases, false, 0, 0,
      "tests\\game\\standard_case.cpp", 0, 0},
     {"lua-bins.txt", 0, kReadLuaBins, "tables:lua-bins", 3, 0, false, 0, 0, 0, 0, 0},
-    {"lua-bins.txt", "v143-x64", kReadLuaBins, "tables:lua-bins-x64", 3, 0, false, 0, 0, 0, 0, 0},
+    {"lua-bins.txt", "v143-Win64", kReadLuaBins, "tables:lua-bins-Win64", 3, 0, false, 0, 0, 0, 0, 0},
     {"lua-hist.txt", 0, kReadLuaHist, "tables:lua-hist", 2, 0, false, 0, 0, 0, 0, 0},
-    {"lua-hist.txt", "v143-x64", kReadLuaHist, "tables:lua-hist-x64", 2, 0, false, 0, 0, 0, 0, 0},
+    {"lua-hist.txt", "v143-Win64", kReadLuaHist, "tables:lua-hist-Win64", 2, 0, false, 0, 0, 0, 0, 0},
     {"offthread.txt", 0, kReadOffThread, "tables:offthread", 1, kSkipCases, true, 0, 0, "tests\\game\\standard_case.cpp", 0,
      0},
-    {"offthread.txt", "v143-x64", kReadOffThread, "tables:offthread-x64", 1, kSkipCases, true, 0, 0,
+    {"offthread.txt", "v143-Win64", kReadOffThread, "tables:offthread-Win64", 1, kSkipCases, true, 0, 0,
      "tests\\game\\standard_case.cpp", 0, 0},
     {"digests.txt", 0, kReadCollect, "collect:digests", 0, 0, false, 0, 0, 0, 0, 0},
     {"digests-hog.txt", 0, kReadCollect, "collect:digests-hog", 0, 0, false, 0, 0, 0, 0, 0},
@@ -47,14 +47,17 @@ const Reader kReaders[] = {
     {"initializers.txt", 0, kReadMap, "map:initializers", 0, 0, false, 0, 0, 0, 0, 0},
     {"initializers-di.txt", 0, kReadMap, "map:initializers-di", 0, 0, false, 0, 0, 0, 0, 0},
     {"initializers-discarded.txt", 0, kReadMap, "map:initializers-discarded", 0, 0, false, 0, 0, 0, 0, 0},
+    {"initializers.txt", "v143-Win64", kReadMap, "map:initializers-Win64", 0, 0, false, 0, 0, 0, 0, 0},
+    {"initializers-di.txt", "v143-Win64", kReadMap, "map:initializers-di-Win64", 0, 0, false, 0, 0, 0, 0, 0},
+    {"initializers-discarded.txt", "v143-Win64", kReadMap, "map:initializers-discarded-Win64", 0, 0, false, 0, 0, 0, 0, 0},
     {"digests-debug.txt", 0, kReadDebugDigests, "debug:digests-debug", 0, 0, false, 0, 0, 0, 0, 0},
     {"x87-inventory.tsv", 0, kReadX87Inventory, "tables:x87-inventory", 0, 0, false, 0, 0, "tests\\x87\\x87_cases.cpp", 0, 0},
     {"CAUSES.md", 0, kReadUnit, 0, 0, 0, false, 0, 0, 0, "tests\\unit\\memory_baseline.cpp", 0},
     {"movie-goldens.txt", 0, kReadUnit, 0, 0, 0, false, 0, 0, 0, "tests\\unit\\memory_baseline.cpp", 0},
     {"movie-frames.txt", 0, kReadUnit, 0, 0, 0, false, 0, 0, 0, "tests\\unit\\movie_retail.cpp", 0},
     {"MANIFEST.md", 0, kReadVerify, 0, 0, 0, false, 0, 0, 0, 0, "v143"},
-    {"CAUSES.md", "v143-x64", kReadVerify, 0, 0, 0, false, 0, 0, 0, 0, "v143-x64"},
-    {"MANIFEST.md", "v143-x64", kReadVerify, 0, 0, 0, false, 0, 0, 0, 0, "v143-x64"},
+    {"CAUSES.md", "v143-Win64", kReadVerify, 0, 0, 0, false, 0, 0, 0, 0, "v143-Win64"},
+    {"MANIFEST.md", "v143-Win64", kReadVerify, 0, 0, 0, false, 0, 0, 0, 0, "v143-Win64"},
 };
 
 bool Has(const char* pc)
@@ -148,7 +151,7 @@ std::vector<Reader> SelectReaders(ReaderKind eKind, const std::string& sPlatform
     const std::vector<Reader>& kAll = BaselineReaders();
     for (size_t i = 0; i < kAll.size(); ++i)
     {
-        if (kAll[i].eKind == eKind && (!Has(kAll[i].pcFolder) || sPlatform == "x64"))
+        if (kAll[i].eKind == eKind && (!Has(kAll[i].pcFolder) || sPlatform == "Win64"))
         {
             kEntries.push_back(kAll[i]);
         }
@@ -357,7 +360,7 @@ std::vector<std::string> BaselineReadersCheck(const std::vector<Reader>& kReader
     std::vector<std::string> kHits;
     std::vector<std::string> kFolders;
     kFolders.push_back("v143");
-    kFolders.push_back("v143-x64");
+    kFolders.push_back("v143-Win64");
     std::vector<std::string> kFiles;
     for (size_t i = 0; i < kFolders.size(); ++i)
     {

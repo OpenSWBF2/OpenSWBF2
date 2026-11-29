@@ -7,6 +7,7 @@
 
 #include "harness/expect.h"
 #include "harness/runner.h"
+#include "RedEngineFL/Memory/RedMemory.h"
 #include "RedEngineFL/Util/RedLog.h"
 
 namespace
@@ -85,6 +86,25 @@ int RunExpectProbe(const char* pcKind)
     {
         AddExpectedError("probe met");
         LOG(LogCore, Error, "probe met");
+    }
+    else if (strcmp(pcKind, "t1-heap") == 0)
+    {
+        int iT1 = -1;
+        for (int i = 0; i < 16 && iT1 < 0; ++i)
+        {
+            if (strcmp(RedGetHeapName(i), "T1") == 0)
+            {
+                iT1 = i;
+            }
+        }
+        if (iT1 < 0)
+        {
+            LOG(LogCore, Error, "probe t1-heap: no heap named T1");
+            return 0;
+        }
+        RedSetCurrentHeap(iT1);
+        void* p = operator new(0x40000000);
+        LOG(LogCore, Error, "probe t1-heap: a request of 1073741824 bytes returned %p", p);
     }
     return 0;
 }
@@ -220,4 +240,15 @@ TEST_CASE_NAMED(FHarnessExpectTest9, "Unit::HarnessExpect::the tests exe fails a
     REQUIRE(RunProbe("met", uCode, sText));
     CHECK(uCode == 0);
     CHECK(sText.find("[UNEXPECTED-LOG]") == std::string::npos);
+}
+
+TEST_CASE_NAMED(FHarnessExpectTest11, "Unit::HarnessExpect::T1 heap exhaustion exits 3 and names the request",
+                "[SmokeFilter]")
+{
+    unsigned long uCode = 0;
+    std::string sText;
+    REQUIRE(RunProbe("t1-heap", uCode, sText));
+    CHECK(uCode == 3);
+    CHECK(sText.find("[HARNESS] expect probe: heap T1 exhausted: a request of 1073741824 bytes failed") !=
+          std::string::npos);
 }

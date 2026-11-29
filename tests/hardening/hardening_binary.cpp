@@ -8,6 +8,7 @@
 
 #include "gate/gate_keys.h"
 #include "gate/gate_machine.h"
+#include "gate/gate_run.h"
 #include "hardening/hardening_binary.h"
 #include "hardening/hardening_dumpbin.h"
 #include "hardening/hardening_regex.h"
@@ -611,7 +612,7 @@ std::vector<BinaryRow> HardeningChecks(const std::string& sHeaders, const std::s
                                        const std::string& sPlatform, int iClTotal, int iClGsMinus, int iClSdl,
                                        std::string& sError)
 {
-    const bool bX64 = Gate::EqualNoCase(sPlatform, "x64");
+    const bool bX64 = Gate::EqualNoCase(sPlatform, "Win64");
     static const RegexPattern kRelocDir("(?m)^\\s+[0-9A-F]+ \\[\\s*([0-9A-F]+)\\] RVA \\[size\\] of Base Relocation Directory",
                                         true);
     static const RegexPattern kSeh("(?m)^\\s+([0-9A-F]+) Safe Exception Handler Count", true);
@@ -856,7 +857,7 @@ std::vector<BinaryRow> FlagChecks(const ClCounts& kGame, const ClCounts* pTests,
                         "/Zc:throwingNew=" + std::to_string(iThrowingNew) + " /GL=" + std::to_string(iGl) +
                             " /fp:fast=" + std::to_string(iFpFast) + " /fp:contract=" + std::to_string(iFpContract) +
                             " /GS-=" + std::to_string(iGsMinus)));
-    if (Gate::EqualNoCase(sPlatform, "x64"))
+    if (Gate::EqualNoCase(sPlatform, "Win64"))
     {
         bool bTruncOk = kGameMissing.empty();
         std::vector<std::string> kParts;
@@ -1125,7 +1126,7 @@ std::vector<BinaryRow> ImportChecks(const std::string& sImports, const std::stri
     }
     kRows.push_back(Row("import-delay-modules", kDelayExtra.empty(),
                         "delay imports outside the allow list: " + Join(kDelayExtra, " ")));
-    if (Gate::EqualNoCase(sPlatform, "x64"))
+    if (Gate::EqualNoCase(sPlatform, "Win64"))
     {
         kRows.push_back(D3dxImportsCheck(sStatic, sError));
         kRows.push_back(CrtFloatImportsCheck(sStatic, sError));
@@ -1259,7 +1260,7 @@ bool MsBuildCondition(const std::string& sCondition, const std::string& sPlatfor
             sError = sRxError.empty() ? "unsupported MSBuild condition: " + sCondition : sRxError;
             return false;
         }
-        const std::string& sHave = g[1] == "Platform" ? sPlatform : sConfig;
+        const std::string sHave = g[1] == "Platform" ? Gate::MsBuildPlatform(sPlatform) : sConfig;
         if (!Gate::EqualNoCase(sHave, g[2]))
         {
             bOk = false;
@@ -1668,7 +1669,7 @@ BinaryRow Fma3OffCheck(const std::string& sDisasm, std::string& sError)
 
 BinaryRow MiCrtHookCheck(const std::string& sMap, const std::string& sPlatform, std::string& sError)
 {
-    const bool bX64 = Gate::EqualNoCase(sPlatform, "x64");
+    const bool bX64 = Gate::EqualNoCase(sPlatform, "Win64");
     static const RegexPattern kStatic("(^|:)static\\.obj$", true);
     std::vector<std::string> kBad;
     if (sMap.empty())
@@ -1837,6 +1838,330 @@ std::string PeAslr(const std::string& sBytes)
     return std::string();
 }
 
+namespace
+{
+
+bool DriveLetter(unsigned char c)
+{
+    return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
+}
+
+bool PathSlash(unsigned int c)
+{
+    return c == '\\' || c == '/';
+}
+
+bool NameChar(unsigned int c)
+{
+    return c >= 0x20 && c < 0x7F && !strchr("\\/:*?\"<>|", static_cast<int>(c));
+}
+
+unsigned int FoldCase(unsigned int c)
+{
+    return c >= 'A' && c <= 'Z' ? c + ('a' - 'A') : c;
+}
+
+bool PathStart(unsigned char c)
+{
+    return DriveLetter(c) || (c >= '0' && c <= '9') || c == '_' || c == '$' || c == '~' || c == '.' || c == '-';
+}
+
+bool Printable(unsigned char c)
+{
+    return c >= 0x20 && c < 0x7F;
+}
+
+std::string NormalPath(const std::string& sText)
+{
+    std::string sOut;
+    for (size_t i = 0; i < sText.size(); ++i)
+    {
+        char c = sText[i] == '/' ? '\\' : static_cast<char>(tolower(static_cast<unsigned char>(sText[i])));
+        if (c == '\\' && !sOut.empty() && sOut[sOut.size() - 1] == '\\')
+        {
+            continue;
+        }
+        sOut += c;
+    }
+    return sOut;
+}
+
+bool HasFolderName(const std::string& sNormal)
+{
+    size_t uStart = 3;
+    while (uStart <= sNormal.size())
+    {
+        size_t uEnd = sNormal.find('\\', uStart);
+        if (uEnd == std::string::npos)
+        {
+            return false;
+        }
+        if (sNormal.compare(uStart, uEnd - uStart, "openswbf2") == 0)
+        {
+            return true;
+        }
+        uStart = uEnd + 1;
+    }
+    return false;
+}
+
+struct DrivePath
+{
+    size_t uAt;
+    bool bWide;
+    std::string sText;
+};
+
+std::vector<DrivePath> DrivePaths(const std::string& sBytes)
+{
+    std::vector<DrivePath> kOut;
+    const unsigned char* b = reinterpret_cast<const unsigned char*>(sBytes.data());
+    const size_t n = sBytes.size();
+    for (size_t i = 0; i + 4 < n; ++i)
+    {
+        const size_t uName = b[i + 2] == '\\' && b[i + 3] == '\\' ? i + 4 : i + 3;
+        if (DriveLetter(b[i]) && b[i + 1] == ':' && PathSlash(b[i + 2]) && PathStart(b[uName]))
+        {
+            DrivePath k = {i, false, std::string()};
+            for (size_t j = i; j < n && Printable(b[j]) && k.sText.size() < 260; ++j)
+            {
+                k.sText += static_cast<char>(b[j]);
+            }
+            kOut.push_back(k);
+        }
+    }
+    for (size_t i = 0; i + 9 < n; ++i)
+    {
+        const size_t uName = b[i + 4] == '\\' && b[i + 5] == 0 && b[i + 6] == '\\' && b[i + 7] == 0 ? i + 8 : i + 6;
+        if (DriveLetter(b[i]) && b[i + 1] == 0 && b[i + 2] == ':' && b[i + 3] == 0 && PathSlash(b[i + 4]) &&
+            b[i + 5] == 0 && PathStart(b[uName]) && b[uName + 1] == 0)
+        {
+            DrivePath k = {i, true, std::string()};
+            for (size_t j = i; j + 1 < n && Printable(b[j]) && b[j + 1] == 0 && k.sText.size() < 260; j += 2)
+            {
+                k.sText += static_cast<char>(b[j]);
+            }
+            kOut.push_back(k);
+        }
+    }
+    return kOut;
+}
+
+struct RootUnit
+{
+    unsigned int uChar;
+    size_t uMinSlashes;
+};
+
+struct RootForm
+{
+    bool bWide;
+    std::vector<RootUnit> kUnits;
+};
+
+template <typename TText> std::vector<RootUnit> RootUnits(const TText& sText)
+{
+    std::vector<RootUnit> kOut;
+    size_t i = 0;
+    while (i < sText.size())
+    {
+        const unsigned int uMask = sizeof(sText[i]) == 1 ? 0xFFu : 0xFFFFu;
+        const unsigned int c = static_cast<unsigned int>(sText[i]) & uMask;
+        if (!PathSlash(c))
+        {
+            const RootUnit k = {FoldCase(c), 0};
+            kOut.push_back(k);
+            ++i;
+            continue;
+        }
+        size_t uRun = 0;
+        while (i < sText.size() && PathSlash(static_cast<unsigned int>(sText[i])))
+        {
+            ++uRun;
+            ++i;
+        }
+        const RootUnit k = {0, kOut.empty() && uRun > 1 ? 2u : 1u};
+        kOut.push_back(k);
+    }
+    while (!kOut.empty() && kOut.back().uMinSlashes != 0)
+    {
+        kOut.pop_back();
+    }
+    return kOut;
+}
+
+bool SameUnits(const std::vector<RootUnit>& kA, const std::vector<RootUnit>& kB)
+{
+    if (kA.size() != kB.size())
+    {
+        return false;
+    }
+    for (size_t i = 0; i < kA.size(); ++i)
+    {
+        if (kA[i].uChar != kB[i].uChar || kA[i].uMinSlashes != kB[i].uMinSlashes)
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+std::vector<RootForm> RootForms(const std::string& sRoot, unsigned int uAnsiCodePage)
+{
+    const unsigned int uUtf8 = 65001;
+    std::wstring sWide;
+    if (!Gate::TextToWide(sRoot, uUtf8, sWide) && !Gate::TextToWide(sRoot, uAnsiCodePage, sWide))
+    {
+        sWide.clear();
+    }
+    std::vector<RootForm> kForms;
+    const RootForm kRaw = {false, RootUnits(sRoot)};
+    kForms.push_back(kRaw);
+    const RootForm kWide = {true, RootUnits(sWide)};
+    kForms.push_back(kWide);
+    const unsigned int auPages[] = {uUtf8, uAnsiCodePage};
+    for (size_t i = 0; i < 2; ++i)
+    {
+        std::string sNarrow;
+        if (Gate::WideToText(sWide, auPages[i], sNarrow))
+        {
+            const RootForm k = {false, RootUnits(sNarrow)};
+            kForms.push_back(k);
+        }
+    }
+    std::vector<RootForm> kOut;
+    for (size_t i = 0; i < kForms.size(); ++i)
+    {
+        bool bDup = kForms[i].kUnits.empty();
+        for (size_t j = 0; j < kOut.size(); ++j)
+        {
+            bDup = bDup || (kOut[j].bWide == kForms[i].bWide && SameUnits(kOut[j].kUnits, kForms[i].kUnits));
+        }
+        if (!bDup)
+        {
+            kOut.push_back(kForms[i]);
+        }
+    }
+    return kOut;
+}
+
+bool UnitAt(const std::string& sBytes, size_t uAt, bool bWide, unsigned int& uUnit)
+{
+    const unsigned char* b = reinterpret_cast<const unsigned char*>(sBytes.data());
+    if (uAt + (bWide ? 2 : 1) > sBytes.size())
+    {
+        return false;
+    }
+    uUnit = bWide ? static_cast<unsigned int>(b[uAt] | (b[uAt + 1] << 8)) : b[uAt];
+    return true;
+}
+
+bool RootAt(const std::string& sBytes, size_t uAt, const RootForm& kForm, size_t& uEnd)
+{
+    const size_t uStep = kForm.bWide ? 2 : 1;
+    size_t uPos = uAt;
+    unsigned int uUnit = 0;
+    for (size_t i = 0; i < kForm.kUnits.size(); ++i)
+    {
+        const RootUnit& kUnit = kForm.kUnits[i];
+        if (kUnit.uMinSlashes == 0)
+        {
+            if (!UnitAt(sBytes, uPos, kForm.bWide, uUnit) || FoldCase(uUnit) != kUnit.uChar)
+            {
+                return false;
+            }
+            uPos += uStep;
+            continue;
+        }
+        size_t uRun = 0;
+        while (UnitAt(sBytes, uPos, kForm.bWide, uUnit) && PathSlash(uUnit))
+        {
+            ++uRun;
+            uPos += uStep;
+        }
+        if (uRun < kUnit.uMinSlashes)
+        {
+            return false;
+        }
+    }
+    if (UnitAt(sBytes, uPos, kForm.bWide, uUnit) && NameChar(uUnit))
+    {
+        return false;
+    }
+    uEnd = uPos;
+    return true;
+}
+
+std::vector<DrivePath> RootPaths(const std::string& sBytes, const std::string& sRoot,
+                                 const std::vector<RootForm>& kForms)
+{
+    std::vector<DrivePath> kOut;
+    for (size_t f = 0; f < kForms.size(); ++f)
+    {
+        const RootForm& kForm = kForms[f];
+        const size_t uStep = kForm.bWide ? 2 : 1;
+        for (size_t i = 0; i < sBytes.size(); ++i)
+        {
+            size_t uEnd = 0;
+            if (!RootAt(sBytes, i, kForm, uEnd))
+            {
+                continue;
+            }
+            DrivePath k = {i, kForm.bWide, sRoot};
+            unsigned int uUnit = 0;
+            for (size_t j = uEnd; UnitAt(sBytes, j, kForm.bWide, uUnit) && uUnit < 0x80 &&
+                                  Printable(static_cast<unsigned char>(uUnit)) && k.sText.size() < 260;
+                 j += uStep)
+            {
+                k.sText += static_cast<char>(uUnit);
+            }
+            kOut.push_back(k);
+        }
+    }
+    return kOut;
+}
+
+}
+
+BinaryRow NoCheckoutPathCheck(const std::vector<ScannedBinary>& kBinaries, const std::string& sRoot,
+                              unsigned int uAnsiCodePage)
+{
+    const std::vector<RootForm> kForms = RootForms(sRoot, uAnsiCodePage);
+    std::vector<std::string> kBad;
+    std::vector<std::string> kNames;
+    for (size_t b = 0; b < kBinaries.size(); ++b)
+    {
+        const ScannedBinary& kBin = kBinaries[b];
+        kNames.push_back(kBin.sName);
+        std::vector<DrivePath> kPaths = RootPaths(kBin.sBytes, sRoot, kForms);
+        std::set<std::pair<size_t, bool> > kSeen;
+        for (size_t p = 0; p < kPaths.size(); ++p)
+        {
+            kSeen.insert(std::make_pair(kPaths[p].uAt, kPaths[p].bWide));
+        }
+        const std::vector<DrivePath> kDrive = DrivePaths(kBin.sBytes);
+        for (size_t p = 0; p < kDrive.size(); ++p)
+        {
+            if ((kBin.bAnyDrivePath || HasFolderName(NormalPath(kDrive[p].sText))) &&
+                kSeen.insert(std::make_pair(kDrive[p].uAt, kDrive[p].bWide)).second)
+            {
+                kPaths.push_back(kDrive[p]);
+            }
+        }
+        for (size_t p = 0; p < kPaths.size(); ++p)
+        {
+            kBad.push_back(kBin.sName + "+0x" + Hex(static_cast<unsigned long long>(kPaths[p].uAt), 1) + " " +
+                           (kPaths[p].bWide ? "utf16 " : "ascii ") + kPaths[p].sText);
+        }
+    }
+    if (kBad.empty())
+    {
+        return Row("no-checkout-path", true, "scanned " + Join(kNames, " "));
+    }
+    std::vector<std::string> kShown(kBad.begin(), kBad.begin() + std::min<size_t>(kBad.size(), 8));
+    return Row("no-checkout-path", false, std::to_string(kBad.size()) + " path(s): " + Join(kShown, "; "));
+}
+
 BinaryRow FFmpegLicenceCheck(const std::string& sConfig, const std::string& sComponents, const std::string& sNotice,
                              const std::string& sChanges, std::string& sError)
 {
@@ -1970,7 +2295,7 @@ BinaryRow FFmpegFlagCheck(const FlagMap& kFlags, const std::string& sConfig, con
                 kBad.push_back(sRel + " lacks " + apcNeed[n]);
             }
         }
-        if (Gate::EqualNoCase(sPlatform, "x64"))
+        if (Gate::EqualNoCase(sPlatform, "Win64"))
         {
             const char* const apcWe[] = {"/we4311", "/we4312", "/we4302", "/we4477"};
             for (size_t n = 0; n < 4; ++n)
@@ -2118,7 +2443,7 @@ BinaryRow FFmpegDllCheck(const std::string& sHeaders, const std::string& sLoadCo
             kBad.push_back("Safe Exception Handler Count=" + std::to_string(iSeh));
         }
     }
-    else if (Gate::EqualNoCase(sPlatform, "x64"))
+    else if (Gate::EqualNoCase(sPlatform, "Win64"))
     {
         std::string sUnwind;
         if (!X64UnwindFacts(sHeaders, sUnwind, sError))
@@ -2189,7 +2514,7 @@ std::vector<BinaryRow> FFmpegImportChecks(const std::string& sImports, const std
             kCaused.push_back(std::make_pair(std::string("api-ms-win-crt-heap-l1-1-0.dll"),
                                              std::string("C-FFMPEG-ASAN-IMPORTS")));
         }
-        else if (sPlatform == "x64")
+        else if (sPlatform == "Win64")
         {
             kCaused.push_back(std::make_pair(std::string("clang_rt.asan_dynamic-x86_64.dll"),
                                              std::string("C-FFMPEG-ASAN-IMPORTS")));
@@ -2331,7 +2656,7 @@ std::vector<std::string> BinaryRowNames(const std::string& sPlatform)
                                     "unicows-staged",
                                     "bink-gone",
                                     "aslr-pe",
-                                    "aslr-pe-tests"};
+                                    "no-checkout-path"};
     const char* const apcX64[] = {"x64-truncation", "x64-objects",      "crt-trig-route",
                                   "d3dx-imports",   "crt-float-imports", "steam-api64-staged", "fma3-off"};
     std::vector<std::string> kOut = NameList(apcWin32);
@@ -2384,9 +2709,9 @@ struct GuardWant
 };
 
 const GuardWant kGuardWant[] = {
-    {"x64", "Release", true, true},
-    {"x64", "Test", true, true},
-    {"x64", "Asan", true, true},
+    {"Win64", "Release", true, true},
+    {"Win64", "Test", true, true},
+    {"Win64", "Asan", true, true},
 };
 
 void WantedGuard(const std::string& sPlatform, const std::string& sConfig, bool& bCfg, bool& bCet)
@@ -2507,7 +2832,7 @@ bool FlagRow(const RunContext& c, const std::string& sRow, BinaryRow& kRow, std:
     }
     ClCounts kLuac;
     bool bLuac = false;
-    if (c.sPlatform == "x64")
+    if (c.sPlatform == "Win64")
     {
         const std::string sLuacDir = c.sObjDir + "\\LuaCompiler\\LuaCompiler.tlog";
         bLuac = c.kFiles.IsDir(sLuacDir);
@@ -2578,7 +2903,7 @@ bool ImportRow(const RunContext& c, const std::string& sRow, BinaryRow& kRow, st
                 kArgs.push_back("/exports");
                 kArgs.push_back(sDll);
                 DumpbinRun kRun;
-                if (!Dumpbin("x64", kArgs, kRun, sError))
+                if (!Dumpbin("Win64", kArgs, kRun, sError))
                 {
                     return false;
                 }
@@ -2704,9 +3029,39 @@ bool Fma3OffRow(const RunContext& c, BinaryRow& kRow, std::string& sError)
     return sError.empty();
 }
 
+bool NoCheckoutPathRow(const RunContext& c, BinaryRow& kRow, std::string& sError)
+{
+    if (!RequireExe(c, sError))
+    {
+        return false;
+    }
+    const std::string asWant[] = {c.sGameExe, c.sExeDir + "\\openswbf2-ffmpeg.dll", c.sExeDir + "\\LuaCompiler.exe",
+                                  c.sRoot + "\\bin\\Tools\\OpenSWBF2Gate.exe"};
+    std::vector<ScannedBinary> kBinaries;
+    for (size_t i = 0; i < sizeof(asWant) / sizeof(asWant[0]); ++i)
+    {
+        ScannedBinary kBin;
+        kBin.sName = asWant[i].substr(c.sRoot.size() + 1);
+        kBin.bAnyDrivePath = true;
+        if (!c.kFiles.IsFile(asWant[i]))
+        {
+            kRow = Row("no-checkout-path", false, "not found: " + kBin.sName);
+            return true;
+        }
+        if (!c.kFiles.Read(asWant[i], kBin.sBytes))
+        {
+            sError = "cannot read " + asWant[i];
+            return false;
+        }
+        kBinaries.push_back(kBin);
+    }
+    kRow = NoCheckoutPathCheck(kBinaries, c.sRoot);
+    return true;
+}
+
 bool RunRow(const RunContext& c, const std::string& sRow, BinaryRow& kRow, std::string& sError)
 {
-    const bool bX64 = c.sPlatform == "x64";
+    const bool bX64 = c.sPlatform == "Win64";
     const char* const apcPe[] = {"dynamicbase", "nxcompat", "laa", "reloc", "safeseh", "gs", "sdl"};
     const char* const apcFlags[] = {"flag-alignednew", "flag-inline", "flag-alignednew-tests", "flag-banned",
                                     "mimalloc-defines", "x64-truncation"};
@@ -2780,24 +3135,16 @@ bool RunRow(const RunContext& c, const std::string& sRow, BinaryRow& kRow, std::
                                        : MiCrtHookCheck(sMap, c.sPlatform, sError);
         return sError.empty();
     }
-    if (sRow == "aslr-pe" || sRow == "aslr-pe-tests")
+    if (sRow == "aslr-pe")
     {
         if (!RequireExe(c, sError))
         {
             return false;
         }
-        const std::string sExe = sRow == "aslr-pe" ? c.sGameExe
-                                                   : c.sRoot + "\\bin\\Tests\\" + c.sPlatform + "\\" + c.sConfig +
-                                                         "\\OpenSWBF2Tests.exe";
-        if (!Gate::FileExists(sExe))
-        {
-            kRow = SkipRow(sRow, "tests not built");
-            return true;
-        }
         std::string sBytes;
-        if (!ReadPrefix(sExe, sBytes))
+        if (!ReadPrefix(c.sGameExe, sBytes))
         {
-            sError = "cannot read " + sExe;
+            sError = "cannot read " + c.sGameExe;
             return false;
         }
         const std::string sWhy = PeAslr(sBytes);
@@ -2815,6 +3162,10 @@ bool RunRow(const RunContext& c, const std::string& sRow, BinaryRow& kRow, std::
     if (sRow == "fma3-off")
     {
         return Fma3OffRow(c, kRow, sError);
+    }
+    if (sRow == "no-checkout-path")
+    {
+        return NoCheckoutPathRow(c, kRow, sError);
     }
     sError = "unknown hardening binary row " + sRow;
     return false;
@@ -2870,7 +3221,7 @@ bool RunFFmpegRow(const std::string& sRow, const std::string& sPlatform, const s
     const std::string sSrc = c.sRoot + "\\src\\FFmpegFL";
     if (sRow == "ffmpeg-license")
     {
-        const std::string asPaths[] = {sSrc + "\\config\\" + sPlatform + "\\config.h",
+        const std::string asPaths[] = {sSrc + "\\config\\" + Gate::MsBuildPlatform(sPlatform) + "\\config.h",
                                         sSrc + "\\config\\common\\config_components.h", sSrc + "\\NOTICE.txt",
                                         sSrc + "\\changes.diff"};
         std::string asTexts[4];

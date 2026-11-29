@@ -16,6 +16,7 @@
     <EnableASAN Condition="'$(Configuration)'=='Asan'">true</EnableASAN>
     <CopyAsanBinariesToOutDir Condition="'$(Configuration)'=='Asan'">true</CopyAsanBinariesToOutDir>
   </PropertyGroup>
+  <Import Project="..\OpenSWBF2.Host.props" />
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
   <ImportGroup Label="ExtensionSettings">
     <Import Project="$(VCTargetsPath)\BuildCustomizations\masm.props" />
@@ -27,8 +28,8 @@
     <LinkIncremental>false</LinkIncremental>
     <GenerateManifest>false</GenerateManifest>
     <IncludePath>$(VC_IncludePath);$(WindowsSDK_IncludePath);$(DXSDK_DIR)Include</IncludePath>
-    <OutDir>$(MSBuildThisFileDirectory)..\bin\Tests\$(Platform)\$(Configuration)\</OutDir>
-    <IntDir>$(MSBuildThisFileDirectory)..\obj\Tests\$(Platform)\$(Configuration)\</IntDir>
+    <OutDir>$(MSBuildThisFileDirectory)..\bin\Tests\$(OpenSWBF2PlatformDir)\$(Configuration)\</OutDir>
+    <IntDir>$(MSBuildThisFileDirectory)..\obj\Tests\$(OpenSWBF2PlatformDir)\$(Configuration)\</IntDir>
   </PropertyGroup>
   <ItemDefinitionGroup>
     <ClCompile>
@@ -216,7 +217,7 @@
     <ClCompile Include="hardening\*.cpp" />
     <ClCompile Include="x87\*.cpp" />
     <ClCompile Include="third_party\pcre2\src\*.c">
-      <PreprocessorDefinitions>HAVE_CONFIG_H;PCRE2_CODE_UNIT_WIDTH=8;PCRE2_STATIC;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>HAVE_CONFIG_H;PCRE2_CODE_UNIT_WIDTH=8;PCRE2_STATIC;SUPPORT_UNICODE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="nettest.cpp" />
     <ClCompile Include="stubs\*.cpp" />
@@ -290,6 +291,6 @@
     <Copy SourceFiles="$(D3dxDll)" DestinationFiles="$(OutDir)d3dx9_43.dll" SkipUnchangedFiles="true" />
   </Target>
   <Target Name="StageTestsFFmpeg" AfterTargets="Build">
-    <Copy SourceFiles="$(MSBuildThisFileDirectory)..\bin\$(Platform)\$(Configuration)\openswbf2-ffmpeg.dll;$(MSBuildThisFileDirectory)..\src\FFmpegFL\COPYING.LGPLv2.1;$(MSBuildThisFileDirectory)..\src\FFmpegFL\NOTICE.txt" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(MSBuildThisFileDirectory)..\bin\$(OpenSWBF2PlatformDir)\$(Configuration)\openswbf2-ffmpeg.dll;$(MSBuildThisFileDirectory)..\src\FFmpegFL\COPYING.LGPLv2.1;$(MSBuildThisFileDirectory)..\src\FFmpegFL\NOTICE.txt" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
   </Target>
 </Project>

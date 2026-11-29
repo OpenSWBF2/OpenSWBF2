@@ -368,7 +368,7 @@ TEST_CASE_NAMED(FPoolEntriesTest1, "Unit::PoolEntries::pool capacities in entrie
     PoolTable kX86;
     PoolTable kX64;
     LoadPoolRows("tests\\baseline\\v143\\mem-peaks.txt", kX86);
-    LoadPoolRows("tests\\baseline\\v143-x64\\mem-peaks.txt", kX64);
+    LoadPoolRows("tests\\baseline\\v143-Win64\\mem-peaks.txt", kX64);
     REQUIRE(!kX86.empty());
     REQUIRE(kX86.size() == kX64.size());
 
@@ -511,7 +511,7 @@ TEST_CASE_NAMED(FPoolEntriesTest3, "Unit::PoolEntries::x64 runtime allocs equal 
     RuntimeTable kX86;
     RuntimeTable kX64;
     LoadRuntimeRows("tests\\baseline\\v143\\mem-peaks.txt", kX86);
-    LoadRuntimeRows("tests\\baseline\\v143-x64\\mem-peaks.txt", kX64);
+    LoadRuntimeRows("tests\\baseline\\v143-Win64\\mem-peaks.txt", kX64);
     REQUIRE(!kX86.empty());
 
     const size_t uSources = sizeof(kRuntimeAllocSources) / sizeof(kRuntimeAllocSources[0]);

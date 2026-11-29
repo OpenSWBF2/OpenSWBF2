@@ -6,13 +6,17 @@
 
 #include "AutomationTest.h"
 #include "FLGuiManager.h"
+#include "GameLoop.h"
 #include "GameMovie.h"
 #include "GameState.h"
 #include "LuaHelper.h"
 #include "LuaSaveItems.h"
 #include "NetSetup.h"
+#include "PauseMenu.h"
+#include "RiderLink.h"
 #include "SimDigest.h"
 #include "pcCrash.h"
+#include "Battlefront2/Platform/Pc/pcProgress.h"
 #include "PebbleFL/Common/PblHashTable.h"
 #include "RedEngineFL/Application/pc/pcWindow.h"
 #include "RedEngineFL/Graphics/PC/pcDisplayLogic.h"
@@ -162,6 +166,18 @@ bool FGameMemoryMiOptionsTest::RunTest(char const* pcParameters)
     TestTrue("the mimalloc options fit the line", RedMiFormatOptions(acHave, sizeof(acHave)));
     TestEqual("mimalloc options", acHave, acWant);
     return TestEqual("parameters", pcParameters, "");
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGameMemoryPerturbTest, "Game.Memory.Perturb", EAutomationTestFlags::ProductFilter)
+
+bool FGameMemoryPerturbTest::RunTest(char const* pcParameters)
+{
+    char acModes[32];
+    RedPerturbFormatModes(RedPerturbModes(), acModes, sizeof(acModes));
+    char acHave[64];
+    _snprintf(acHave, sizeof(acHave) - 1, "seed:%u,modes:%s", RedPerturbSeed(), acModes[0] ? acModes : "none");
+    acHave[sizeof(acHave) - 1] = 0;
+    return TestEqual("heap perturbation", acHave, pcParameters);
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGameMemoryPoolSizesTest, "Game.Memory.PoolSizes", EAutomationTestFlags::ProductFilter)
@@ -342,6 +358,55 @@ bool FGameStateShellFirstTest::RunTest(char const* pcParameters)
     TestTrue("the run ends in the mission", GameState::GetState() == 0x8FF60339);
     return TestEqual("parameters", pcParameters, "");
 }
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGameProgressTurnsTest, "Game.Progress.Turns", EAutomationTestFlags::ProductFilter)
+
+bool FGameProgressTurnsTest::RunTest(char const* pcParameters)
+{
+    TestTrue("the progress block is shared with the harness", pcProgress::IsShared());
+    TestTrue("the turns counted in this mission cover its simulated turns",
+             pcProgress::MissionTurns() >= pcProgress::SimTurnsWritten());
+    return TestEqual("parameters", pcParameters, "");
+}
+
+#ifdef OPENSWBF2_RIDERLINK
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGameRiderLinkFreeCameraPauseTest, "Game.RiderLink.FreeCameraPause",
+                                 EAutomationTestFlags::ProductFilter)
+
+bool FGameRiderLinkFreeCameraPauseTest::RunTest(char const* pcParameters)
+{
+    using namespace RiderLinkProtocol;
+    const bool bWasPaused = GameLoop::sPauseMode;
+    GameLoop::Resume();
+    GameLoop::sPauseMode = true;
+    TestEqual("RESUME of a link pause before the free camera", (int)RiderLink::CommandRefusal(MsgResume),
+              (int)RefuseNone);
+    GameLoop::sPauseMode = false;
+    PauseMenu::ToggleFreeCameraPause(0);
+    TestTrue("the free-camera select pauses the game", GameLoop::sPauseMode);
+    TestEqual("RESUME while the free camera holds the pause", (int)RiderLink::CommandRefusal(MsgResume),
+              (int)RefuseGameHolds);
+    TestEqual("STEP while the free camera holds the pause", (int)RiderLink::CommandRefusal(MsgStep),
+              (int)RefuseGameHolds);
+    PauseMenu::ToggleFreeCameraPause(0);
+    TestFalse("the free-camera select resumes the game", GameLoop::sPauseMode);
+    GameLoop::sPauseMode = true;
+    TestEqual("RESUME of a link pause after the free camera released its pause",
+              (int)RiderLink::CommandRefusal(MsgResume), (int)RefuseNone);
+    GameLoop::sPauseMode = false;
+    PauseMenu::ToggleFreeCameraPause(0);
+    GameLoop::Resume();
+    GameLoop::sPauseMode = true;
+    TestEqual("RESUME of a link pause after another resume ended the free-camera pause",
+              (int)RiderLink::CommandRefusal(MsgResume), (int)RefuseNone);
+    PauseMenu::ToggleFreeCameraPause(0);
+    TestFalse("the free-camera select ends the pause it began", GameLoop::sPauseMode);
+    GameLoop::sPauseMode = bWasPaused;
+    return TestEqual("parameters", pcParameters, "");
+}
+
+#endif
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGameSimDigestDetailTest, "Game.Sim.DigestDetail", EAutomationTestFlags::ProductFilter)
 
