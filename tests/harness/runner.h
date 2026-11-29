@@ -43,6 +43,11 @@ struct ChildResult
     bool bHasProgress;
     unsigned int uTurns;
     unsigned int uSteps;
+    unsigned int uSimTurns;
+    unsigned int uMissionTurns;
+    bool bNoVictory;
+    unsigned int uFrames;
+    unsigned int uArenaPage;
 };
 
 struct ChildOptions

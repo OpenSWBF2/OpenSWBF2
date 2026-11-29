@@ -107,6 +107,7 @@ struct MapTables
     std::vector<MapRow> kDiscarded;
     std::vector<MapRow> kDi;
     unsigned long long ullXcuSize;
+    unsigned int uPointerSize;
 };
 
 bool MapInitializers(const std::string& sMap, MapTables& kTables, std::string& sWhy);

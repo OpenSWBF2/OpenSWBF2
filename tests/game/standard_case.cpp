@@ -11,7 +11,7 @@
 
 static bool IsX64()
 {
-    return GameRun::Platform() == "x64";
+    return GameRun::Platform() == "Win64";
 }
 
 std::string StandardTail(bool bSound)
@@ -66,6 +66,7 @@ std::string StandardArgs(const char* pcName, const std::string& sArgs)
 void AddStandardTests(GameRun& kRun)
 {
     kRun.AddInGameTest("Game.Memory.MiOptions");
+    kRun.AddInGameTest("Game.Progress.Turns");
     if (IsX64())
     {
         kRun.AddInGameTest("Boot.AddrSpace");
@@ -91,26 +92,26 @@ std::string ReadRunLog(const GameRun& kRun)
 
 void CheckStandardRun(const GameRun& kRun, const char* pcName, unsigned int uSoak)
 {
-    const unsigned int uTurns = kRun.Result().ProgressTurns;
-    if (uSoak > 0)
-    {
-        CHECK_MESSAGE(uTurns >= uSoak, pcName << ": progress turns " << uTurns << " below -soakturns " << uSoak);
-    }
-    else
-    {
-        CHECK_MESSAGE(uTurns < kStandardTurnCap, pcName << ": the run reached the turn cap " << kStandardTurnCap);
-    }
-    const std::string sLog = ReadRunLog(kRun);
+    const GameRunResult& r = kRun.Result();
     std::string sWhy;
-    CHECK_MESSAGE(LastTurnsCovered(sLog, uTurns, sWhy), pcName << ": " << sWhy);
+    CHECK_MESSAGE(StandardTurnsOk(r.ProgressTurns, uSoak, kStandardTurnCap, sWhy), pcName << ": " << sWhy);
+    CHECK_MESSAGE(ProgressCovers(r.HasProgress, r.ProgressTurns, r.ProgressMissionTurns, r.ProgressSimTurns, sWhy), pcName << ": " << sWhy);
     std::string sRow;
     if (!DigestRow(pcName, sRow))
     {
         return;
     }
+    const std::string sLog = ReadRunLog(kRun);
     CHECK_MESSAGE(HasDigestTrace(sLog, 100), pcName << ": no digest trace line for turn 100");
     CHECK_MESSAGE(HasDigestTrace(sLog, 1500), pcName << ": no digest trace line for turn 1500");
     CheckDigestRow(sLog, sRow, pcName);
+}
+
+void CheckShellRun(const GameRun& kRun, const char* pcName)
+{
+    const GameRunResult& r = kRun.Result();
+    std::string sWhy;
+    CHECK_MESSAGE(ShellTurnsOk(r.HasProgress, r.ProgressTurns, r.ProgressSimTurns, sWhy), pcName << ": " << sWhy);
 }
 
 void CheckDigestRow(const std::string& sLog, const std::string& sRow, const std::string& sName)
@@ -127,11 +128,6 @@ void CheckDigestRow(const std::string& sLog, const std::string& sRow, const std:
     {
         CHECK_MESSAGE(CompareDigestRow(sLog, sRow, sWhy), sName << ": " << sWhy);
     }
-}
-
-bool HasLine(const std::string& sLog, const char* pcText)
-{
-    return !LastMarkerLine(sLog, pcText).empty();
 }
 
 std::string ReadRunFile(const GameRun& kRun, const char* pcLeaf)
@@ -166,7 +162,7 @@ void CheckGroupRows(const GameRun& kRun, const char* pcRow)
     }
     else if (GameRun::Config() == "Test")
     {
-        REQUIRE(ReadRepoText(IsX64() ? "tests\\baseline\\v143-x64\\offthread.txt" : "tests\\baseline\\v143\\offthread.txt",
+        REQUIRE(ReadRepoText(IsX64() ? "tests\\baseline\\v143-Win64\\offthread.txt" : "tests\\baseline\\v143\\offthread.txt",
                              sTable));
         REQUIRE_MESSAGE(FindTableRow(sTable, "", pcRow, sRow), "no single offthread row for " << pcRow);
         CHECK_MESSAGE(CompareOffThreadRow(ReadRunLog(kRun), sRow, sWhy), pcRow << ": " << sWhy);

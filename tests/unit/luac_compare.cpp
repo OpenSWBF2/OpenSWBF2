@@ -39,7 +39,7 @@ std::string LuacExe(const char* pcPlatform)
 void FindLuacPair(std::string& sX86, std::string& sX64)
 {
     sX86 = LuacExe("Win32");
-    sX64 = LuacExe("x64");
+    sX64 = LuacExe("Win64");
     const std::string* apExe[2] = { &sX86, &sX64 };
     for (int i = 0; i < 2; ++i)
     {

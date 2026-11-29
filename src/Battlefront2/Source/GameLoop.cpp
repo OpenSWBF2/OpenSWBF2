@@ -317,6 +317,8 @@ unsigned int GameLoop::mMissionScriptHash;
 // GameLoop::sPauseMode
 bool GameLoop::sPauseMode;
 
+bool GameLoop::sFreeCameraPause;
+
 // GLOBAL: SWBF2 0x01e5600b
 bool GameLoop::sFreeMode;
 
@@ -655,6 +657,7 @@ void GameLoop::Pause()
 void GameLoop::Resume()
 {
     sPauseMode = false;
+    sFreeCameraPause = false;
 }
 
 
@@ -717,6 +720,7 @@ int GameLoop::EndRun()
     if (sbRunComplete)
     {
         LOG(LogCore, Inform, "Frames count=%d", RedLog::gFrame);
+        pcProgress::Frames((unsigned int)RedLog::gFrame);
         LOG(LogCore, Inform, "**** TEST COMPLETE. EXIT CODE: %d ****", siRunExitCode);
     }
 #ifdef OPENSWBF2_RIDERLINK
@@ -772,6 +776,10 @@ int GameLoop::Init()
     SimDigest::Reset();
     sbRunningLogged = false;
     suDigestTurns = 0;
+    pcProgress::MissionStart();
+#ifdef OPENSWBF2_RIDERLINK
+    RiderLink::NoteMissionStart();
+#endif
     sbDigestLogged = false;
     sbExitPosted = false;
     sInitCompleteFlag = true;
@@ -1432,6 +1440,7 @@ void GameLoop::Update(float fDeltaTime, float fSystemDeltaTime)
             }
             NetGame::UpdatePreGame();
             suDigestTurns += iTurnsRun;
+            pcProgress::SimTurns(suDigestTurns);
             if (gExitOnGameOver && !sbDigestLogged && suDigestTurns >= 1500)
             {
                 sbDigestLogged = true;
@@ -1736,6 +1745,7 @@ int GameLoop::Cleanup()
 
     Lua_Callbacks::Cleanup();
     sPauseMode = false;
+    sFreeCameraPause = false;
     sGameOver = false;
     PlayerController::sEnabled = -1;
 

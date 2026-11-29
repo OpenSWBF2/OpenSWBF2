@@ -17,7 +17,7 @@ std::vector<std::string> Registered()
 }
 
 bool Parse(const std::string& sText, std::vector<ExcludeRow>& kRows, std::string& sError,
-           const std::string& sPlatform = "x64", const std::string& sConfig = "Debug")
+           const std::string& sPlatform = "Win64", const std::string& sConfig = "Debug")
 {
     return ParseExcludeList(sText, Registered(), sPlatform, sConfig, kRows, sError);
 }
@@ -29,23 +29,23 @@ TEST_CASE_NAMED(FHarnessExcludelistTest1, "Unit::HarnessExcludelist::a row appli
 {
     std::vector<ExcludeRow> kRows;
     std::string sError;
-    REQUIRE(Parse(std::string(kHeader) + "Unit::A::one\tx87 only\tx64\t\r\nUnit::A::two\tslow\t\tDebug,Asan\n", kRows,
+    REQUIRE(Parse(std::string(kHeader) + "Unit::A::one\tx87 only\tWin64\t\r\nUnit::A::two\tslow\t\tDebug,Asan\n", kRows,
                   sError));
     CHECK(kRows.size() == 2);
-    REQUIRE(FindExclusion(kRows, "Unit::A::one", "x64", "Test"));
-    CHECK(FindExclusion(kRows, "Unit::A::one", "x64", "Test")->sReason == "x87 only");
+    REQUIRE(FindExclusion(kRows, "Unit::A::one", "Win64", "Test"));
+    CHECK(FindExclusion(kRows, "Unit::A::one", "Win64", "Test")->sReason == "x87 only");
     CHECK(!FindExclusion(kRows, "Unit::A::one", "Win32", "Test"));
     CHECK(FindExclusion(kRows, "Unit::A::two", "Win32", "Asan"));
-    CHECK(FindExclusion(kRows, "Unit::A::two", "x64", "Debug"));
-    CHECK(!FindExclusion(kRows, "Unit::A::two", "x64", "Test"));
-    CHECK(!FindExclusion(kRows, "Unit::A::three", "x64", "Test"));
+    CHECK(FindExclusion(kRows, "Unit::A::two", "Win64", "Debug"));
+    CHECK(!FindExclusion(kRows, "Unit::A::two", "Win64", "Test"));
+    CHECK(!FindExclusion(kRows, "Unit::A::three", "Win64", "Test"));
 }
 
 TEST_CASE_NAMED(FHarnessExcludelistTest2, "Unit::HarnessExcludelist::a row without a reason is refused", "[SmokeFilter]")
 {
     std::vector<ExcludeRow> kRows;
     std::string sError;
-    CHECK(!Parse(std::string(kHeader) + "Unit::A::one\t\tx64\t\n", kRows, sError));
+    CHECK(!Parse(std::string(kHeader) + "Unit::A::one\t\tWin64\t\n", kRows, sError));
     CHECK(sError.find("has no Reason") != std::string::npos);
 }
 
@@ -63,7 +63,7 @@ TEST_CASE_NAMED(FHarnessExcludelistTest4, "Unit::HarnessExcludelist::a bad heade
     std::vector<ExcludeRow> kRows;
     std::string sError;
     CHECK(!Parse("Test\tReason\tPlatforms\n", kRows, sError));
-    CHECK(!Parse(std::string(kHeader) + "Unit::A::one\treason\tx64\n", kRows, sError));
+    CHECK(!Parse(std::string(kHeader) + "Unit::A::one\treason\tWin64\n", kRows, sError));
     CHECK(Parse(kHeader, kRows, sError));
     CHECK(kRows.empty());
 }
@@ -74,13 +74,13 @@ TEST_CASE_NAMED(FHarnessExcludelistTest5,
 {
     std::vector<ExcludeRow> kRows;
     std::string sError;
-    const std::string sText = std::string(kHeader) + "Unit::A::x64only\tbuilt on x64 only\tx64\t\n" +
+    const std::string sText = std::string(kHeader) + "Unit::A::Win64only\tbuilt on Win64 only\tWin64\t\n" +
                               "Unit::A::asanonly\tbuilt under Asan only\t\tAsan\n";
     CHECK(Parse(sText, kRows, sError, "Win32", "Debug"));
     CHECK(kRows.size() == 2);
-    CHECK(!FindExclusion(kRows, "Unit::A::x64only", "Win32", "Debug"));
-    CHECK(!Parse(sText, kRows, sError, "x64", "Debug"));
-    CHECK(sError.find("Unit::A::x64only is not a registered test") != std::string::npos);
+    CHECK(!FindExclusion(kRows, "Unit::A::Win64only", "Win32", "Debug"));
+    CHECK(!Parse(sText, kRows, sError, "Win64", "Debug"));
+    CHECK(sError.find("Unit::A::Win64only is not a registered test") != std::string::npos);
     CHECK(!Parse(sText, kRows, sError, "Win32", "Asan"));
     CHECK(sError.find("Unit::A::asanonly is not a registered test") != std::string::npos);
 }

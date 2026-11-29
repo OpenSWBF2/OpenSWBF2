@@ -12,7 +12,7 @@
 namespace
 {
 
-const char* const kPlatforms[] = {"Win32", "x64"};
+const char* const kPlatforms[] = {"Win32", "Win64"};
 
 std::string GameDir(const char* pcPlatform)
 {
@@ -24,13 +24,13 @@ std::string Tail(const char* pcPlatform, const std::string& sSaveTest)
     char acCap[32];
     _snprintf(acCap, sizeof(acCap) - 1, " -soakturns %u", kStandardTurnCap);
     acCap[sizeof(acCap) - 1] = 0;
-    return GameRunTail(false) + (strcmp(pcPlatform, "x64") == 0 ? " -hogaddrspace" : "") + " " + sSaveTest + acCap;
+    return GameRunTail(false) + (strcmp(pcPlatform, "Win64") == 0 ? " -hogaddrspace" : "") + " " + sSaveTest + acCap;
 }
 
 void AddPlatformTests(GameRun& kRun, const char* pcPlatform)
 {
     kRun.AddInGameTest("Game.Memory.MiOptions");
-    if (strcmp(pcPlatform, "x64") == 0)
+    if (strcmp(pcPlatform, "Win64") == 0)
     {
         kRun.AddInGameTest("Boot.AddrSpace");
     }
@@ -120,7 +120,7 @@ TEST_CASE_NAMED(FSaveCrossTest1, "Game::SaveCross::save-cross-load", "[ProductFi
         }
         std::string sWhy;
         CHECK_MESSAGE(CompareBytes(asBytes[0], asBytes[1], sWhy),
-                      "Win32 " << asName[0] << sapcExt[t] << " and x64 " << asName[1] << sapcExt[t] << ": " << sWhy);
+                      "Win32 " << asName[0] << sapcExt[t] << " and Win64 " << asName[1] << sapcExt[t] << ": " << sWhy);
     }
     for (int iFrom = 0; iFrom < 2; ++iFrom)
     {

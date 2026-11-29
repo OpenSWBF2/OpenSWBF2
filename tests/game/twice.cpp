@@ -32,14 +32,6 @@ void RunPair(GameRun& kA, GameRun& kB)
     kB.Wait();
 }
 
-void CheckSoakLines(const GameRun& kRun, const char* pcName)
-{
-    const std::string sLog = ReadRunLog(kRun);
-    CHECK_MESSAGE(HasLine(sLog, "Mission running"), pcName << ": no MISSION RUNNING line");
-    CHECK_MESSAGE(HasLine(sLog, "Sim digest turns="), pcName << ": no SIM DIGEST line");
-    CHECK_MESSAGE(HasLine(sLog, "Soak turns="), pcName << ": no SOAK line");
-}
-
 }
 
 TEST_CASE_NAMED(FTwiceTest1, "Game::Twice::twice", "[ProductFilter][Twice]")
@@ -67,8 +59,6 @@ TEST_CASE_NAMED(FTwiceTest2, "Game::Twice::twice-digest", "[ProductFilter][Twice
     RunPair(kA, kB);
     CheckStandardRun(kA, "twice-digest-1", 1501);
     CheckStandardRun(kB, "twice-digest-2", 1501);
-    CheckSoakLines(kA, "twice-digest-1");
-    CheckSoakLines(kB, "twice-digest-2");
     std::string sWhy;
     CHECK_MESSAGE(CompareLastDigests(ReadRunLog(kA), ReadRunLog(kB), sWhy), "run-twice-digest: " << sWhy);
 }

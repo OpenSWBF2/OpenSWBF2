@@ -42,13 +42,13 @@ const char* const kComparedTables[] = {
     "tests\\baseline\\v143\\initializers-discarded.txt",
     "tests\\baseline\\v143\\digests-debug.txt",
     "tests\\baseline\\v143\\x87-inventory.tsv",
-    "tests\\baseline\\v143-x64\\mem-peaks.txt",
-    "tests\\baseline\\v143-x64\\commit.txt",
-    "tests\\baseline\\v143-x64\\lua-hist.txt",
-    "tests\\baseline\\v143-x64\\cloth-headroom.txt",
-    "tests\\baseline\\v143-x64\\pool-sizes.txt",
-    "tests\\baseline\\v143-x64\\lua-bins.txt",
-    "tests\\baseline\\v143-x64\\offthread.txt",
+    "tests\\baseline\\v143-Win64\\mem-peaks.txt",
+    "tests\\baseline\\v143-Win64\\commit.txt",
+    "tests\\baseline\\v143-Win64\\lua-hist.txt",
+    "tests\\baseline\\v143-Win64\\cloth-headroom.txt",
+    "tests\\baseline\\v143-Win64\\pool-sizes.txt",
+    "tests\\baseline\\v143-Win64\\lua-bins.txt",
+    "tests\\baseline\\v143-Win64\\offthread.txt",
 };
 
 const char* const kExcludedDocs[] = {"tests\\README.md"};
@@ -343,6 +343,46 @@ std::string WideToUtf8(const std::wstring& sText)
         WideCharToMultiByte(CP_UTF8, 0, sText.data(), (int)sText.size(), &sOut[0], iLen, NULL, NULL);
     }
     return sOut;
+}
+
+bool TextToWide(const std::string& sText, unsigned int uCodePage, std::wstring& sOut)
+{
+    sOut.clear();
+    if (sText.empty())
+    {
+        return true;
+    }
+    const int iLen =
+        MultiByteToWideChar(uCodePage, MB_ERR_INVALID_CHARS, sText.data(), (int)sText.size(), NULL, 0);
+    if (iLen <= 0)
+    {
+        return false;
+    }
+    sOut.assign((size_t)iLen, L'\0');
+    return MultiByteToWideChar(uCodePage, MB_ERR_INVALID_CHARS, sText.data(), (int)sText.size(), &sOut[0], iLen) ==
+           iLen;
+}
+
+bool WideToText(const std::wstring& sText, unsigned int uCodePage, std::string& sOut)
+{
+    sOut.clear();
+    if (sText.empty())
+    {
+        return true;
+    }
+    const bool bUtf8 = uCodePage == CP_UTF8;
+    const DWORD uFlags = bUtf8 ? WC_ERR_INVALID_CHARS : WC_NO_BEST_FIT_CHARS;
+    BOOL bLossy = FALSE;
+    const int iLen = WideCharToMultiByte(uCodePage, uFlags, sText.data(), (int)sText.size(), NULL, 0, NULL,
+                                         bUtf8 ? NULL : &bLossy);
+    if (iLen <= 0 || bLossy)
+    {
+        return false;
+    }
+    sOut.assign((size_t)iLen, '\0');
+    return WideCharToMultiByte(uCodePage, uFlags, sText.data(), (int)sText.size(), &sOut[0], iLen, NULL,
+                               bUtf8 ? NULL : &bLossy) == iLen &&
+           !bLossy;
 }
 
 bool FileSha(const std::string& sPath, std::string& sHash)
@@ -754,6 +794,23 @@ bool PeNormalisedSha(const std::string& sPath, std::string& sHash, std::string& 
     }
     sHash = Sha256Hex(kBytes.empty() ? "" : (const char*)&kBytes[0], kBytes.size());
     return true;
+}
+
+std::string DllKeyHashes(const std::string& sDir, const std::vector<std::string>& kNames)
+{
+    KeyPairs kDlls;
+    for (size_t i = 0; i < kNames.size(); ++i)
+    {
+        std::string sHash;
+        std::string sError;
+        const std::string sPath = JoinPath(sDir, kNames[i]);
+        if (!PeNormalisedSha(sPath, sHash, sError) && !FileSha(sPath, sHash))
+        {
+            sHash = "-";
+        }
+        kDlls.push_back(std::make_pair(kNames[i], sHash));
+    }
+    return kDlls.empty() ? std::string("none") : KeyMap(kDlls);
 }
 
 bool LikeMatch(const std::string& sText, const std::string& sPattern)

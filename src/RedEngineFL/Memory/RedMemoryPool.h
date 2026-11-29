@@ -129,6 +129,7 @@ public:
     unsigned int mGrown;
     mutable bool mFullReported;
     mutable bool mFullReportedStrict;
+    bool mCountGiven;
     GrowthChunk* mChunks;
     unsigned int mFirstCount;
 

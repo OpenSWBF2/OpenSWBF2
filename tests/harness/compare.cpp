@@ -546,9 +546,9 @@ std::string DigestRowName(const std::string& sCase)
 bool CommitHogMode(const std::string& sPlatform, const std::string& sArgs, bool& bHog, std::string& sWhy)
 {
     bHog = HasArgWord(sArgs, "-hogaddrspace");
-    if (sPlatform == "x64" && !bHog)
+    if (sPlatform == "Win64" && !bHog)
     {
-        sWhy = "an x64 commit-flat run needs -hogaddrspace: v143-x64\\commit.txt holds hog=1 rows only "
+        sWhy = "a Win64 commit-flat run needs -hogaddrspace: v143-Win64\\commit.txt holds hog=1 rows only "
                "(C-X64-COMMIT-TABLE)";
         return false;
     }
@@ -625,6 +625,11 @@ bool CheckMissionClass(const std::string& sClass, unsigned int uTurns, unsigned 
 {
     if (sClass == "Pass")
     {
+        if (uTurns == 0)
+        {
+            sWhy = "class Pass, but the progress block counted no turns";
+            return false;
+        }
         if (uTurns >= uCap)
         {
             sWhy = "class Pass, but the run reached the turn cap " + std::to_string(uCap);
@@ -646,28 +651,89 @@ bool CheckMissionClass(const std::string& sClass, unsigned int uTurns, unsigned 
     return false;
 }
 
-static bool LastNumber(const std::string& sLog, const char* pcMarker, unsigned long long& ullValue)
+bool StandardTurnsOk(unsigned int uTurns, unsigned int uSoak, unsigned int uCap, std::string& sWhy)
 {
-    const std::string sLine = LastMarkerLine(sLog, pcMarker);
-    const size_t uLen = strlen(pcMarker);
-    if (sLine.size() <= uLen || !isdigit((unsigned char)sLine[uLen]))
+    return CheckMissionClass(uSoak > 0 ? "TimeOut" : "Pass", uTurns, uSoak, uCap, sWhy);
+}
+
+bool ShellTurnsOk(bool bHasProgress, unsigned int uTurns, unsigned int uSimTurns, std::string& sWhy)
+{
+    if (!bHasProgress)
     {
+        sWhy = "a shell-only run has no progress block";
         return false;
     }
-    ullValue = _strtoui64(sLine.c_str() + uLen, 0, 10);
+    if (uSimTurns != 0)
+    {
+        sWhy = "a shell-only run simulated " + std::to_string(uSimTurns) + " turns";
+        return false;
+    }
+    if (uTurns != 0)
+    {
+        sWhy = "a shell-only run counted " + std::to_string(uTurns) + " turns";
+        return false;
+    }
     return true;
 }
 
-bool LastTurnsCovered(const std::string& sLog, unsigned int uTurns, std::string& sWhy)
+bool ProgressCovers(bool bHasProgress, unsigned int uTurns, unsigned int uMissionTurns, unsigned int uSimTurns,
+                    std::string& sWhy)
 {
-    unsigned long long ullWant = 0;
-    if (!LastNumber(sLog, "Soak turns=", ullWant) && !LastNumber(sLog, "Sim digest turns=", ullWant))
+    if (!bHasProgress)
     {
-        return true;
+        sWhy = "the run has no progress block";
+        return false;
     }
-    if ((unsigned long long)uTurns < ullWant)
+    if (uTurns == 0)
     {
-        sWhy = "progress turns " + std::to_string(uTurns) + " below the logged turns=" + std::to_string(ullWant);
+        sWhy = "the progress block counted no turns";
+        return false;
+    }
+    if (uSimTurns == 0)
+    {
+        sWhy = "the game wrote no simulated turn count into the progress block";
+        return false;
+    }
+    if (uMissionTurns < uSimTurns)
+    {
+        sWhy = "the turns counted in the last mission, " + std::to_string(uMissionTurns) +
+               ", are below its simulated turns " + std::to_string(uSimTurns);
+        return false;
+    }
+    return true;
+}
+
+bool EarlierMissionRan(bool bHasProgress, unsigned int uTurns, unsigned int uMissionTurns, std::string& sWhy)
+{
+    if (!bHasProgress)
+    {
+        sWhy = "the run has no progress block";
+        return false;
+    }
+    if (uTurns <= uMissionTurns)
+    {
+        sWhy = "no turn was counted before the last mission start (" + std::to_string(uTurns) + " counted, " +
+               std::to_string(uMissionTurns) + " of them in the last mission)";
+        return false;
+    }
+    return true;
+}
+
+bool NoVictoryOk(bool bWanted, bool bHasProgress, bool bSet, std::string& sWhy)
+{
+    if (!bHasProgress)
+    {
+        sWhy = "the run has no progress block to show -novictory";
+        return false;
+    }
+    if (bWanted && !bSet)
+    {
+        sWhy = "the run was given -novictory, but the game did not set it";
+        return false;
+    }
+    if (!bWanted && bSet)
+    {
+        sWhy = "the game set -novictory in a run that was not given it";
         return false;
     }
     return true;
@@ -788,11 +854,12 @@ static std::vector<TraceMap> TraceSegments(const std::string& sLog)
         std::smatch kMatch;
         if (std::regex_search(kLines[i], kMatch, kRx))
         {
-            kSegs.back()[(unsigned int)strtoul(kMatch[1].str().c_str(), 0, 10)] = kMatch[2].str();
-        }
-        else if (kLines[i].find("Repeat to_mission") != std::string::npos)
-        {
-            kSegs.push_back(TraceMap());
+            const unsigned int uTurn = (unsigned int)strtoul(kMatch[1].str().c_str(), 0, 10);
+            if (!kSegs.back().empty() && uTurn <= kSegs.back().rbegin()->first)
+            {
+                kSegs.push_back(TraceMap());
+            }
+            kSegs.back()[uTurn] = kMatch[2].str();
         }
     }
     return kSegs;
@@ -934,14 +1001,31 @@ std::vector<std::string> GrownPools(const std::string& sTable, const std::string
     return kPools;
 }
 
-bool FramesCount(const std::string& sLog, long long& llFrames)
+bool LaaRunOk(bool bLaa, bool bHasProgress, unsigned int uFrames, unsigned int uArenaPage, std::string& sWhy)
 {
-    const std::vector<std::string> kLines = MarkerLines(sLog, "Frames count=");
-    std::smatch kMatch;
-    if (kLines.size() != 1 || !std::regex_match(kLines[0], kMatch, std::regex("Frames count=(\\d{1,12})")))
+    if (!bHasProgress)
     {
+        sWhy = "the run has no progress block";
         return false;
     }
-    llFrames = _strtoi64(kMatch[1].str().c_str(), 0, 10);
+    if (uFrames == 0)
+    {
+        sWhy = "the game wrote no frame count into the progress block";
+        return false;
+    }
+    if (uArenaPage == 0)
+    {
+        sWhy = "the game wrote no arena address into the progress block";
+        return false;
+    }
+    const bool bHigh = uArenaPage >= 0x8000u;
+    if (bHigh != bLaa)
+    {
+        char acArena[32];
+        _snprintf(acArena, sizeof(acArena) - 1, "0x%X0000", uArenaPage);
+        acArena[sizeof(acArena) - 1] = 0;
+        sWhy = std::string("arena ") + acArena + (bLaa ? " below 2 GB" : " at or above 2 GB");
+        return false;
+    }
     return true;
 }

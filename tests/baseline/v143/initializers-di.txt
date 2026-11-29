@@ -839,8 +839,8 @@
 838	??__EsMasterLocalizeHash@@YAXXZ	void __cdecl `dynamic initializer for 'sMasterLocalizeHash''(void)	RedLocalizeDB.obj
 839	??__E?sList@RedRegionFactory@@2VPblListSingle@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class PblListSingle RedRegionFactory::sList''(void)	RedRegion.obj
 840	??__E?sRegionFactory@RedRegionFactory@@2V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class RedRegionFactory RedRegionFactory::sRegionFactory''(void)	RedRegion.obj
-841	??__EgStackAllocator_@?A0xffc11138@util@@YAXXZ	void __cdecl util::`anonymous namespace'::`dynamic initializer for 'gStackAllocator_''(void)	Allocator.obj
-842	??__EgStaticAllocator_@?A0xffc11138@util@@YAXXZ	void __cdecl util::`anonymous namespace'::`dynamic initializer for 'gStaticAllocator_''(void)	Allocator.obj
+841	??__EgStackAllocator_@?A0x5c82e19c@util@@YAXXZ	void __cdecl util::`anonymous namespace'::`dynamic initializer for 'gStackAllocator_''(void)	Allocator.obj
+842	??__EgStaticAllocator_@?A0x5c82e19c@util@@YAXXZ	void __cdecl util::`anonymous namespace'::`dynamic initializer for 'gStaticAllocator_''(void)	Allocator.obj
 843	??__Eglobals@util@@YAXXZ	void __cdecl util::`dynamic initializer for 'globals''(void)	Globals.obj
 844	??__Em_joysticks@RedInputManager@@YAXXZ	void __cdecl RedInputManager::`dynamic initializer for 'm_joysticks''(void)	pcRedInputManager.obj
 845	??__Em_keyboards@RedInputManager@@YAXXZ	void __cdecl RedInputManager::`dynamic initializer for 'm_keyboards''(void)	pcRedInputManager.obj

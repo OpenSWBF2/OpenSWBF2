@@ -3,20 +3,13 @@
 
 #include "pcProgress.h"
 
-struct ProgressBlock
-{
-    volatile LONG lTurns;
-    volatile LONG lSteps;
-    volatile LONG lStall;
-};
-
-static ProgressBlock sFallback;
-static ProgressBlock* volatile spBlock;
+static pcProgress::Block sFallback;
+static pcProgress::Block* volatile spBlock;
 static HANDLE shMap;
 
-static ProgressBlock* Block()
+static pcProgress::Block* Shared()
 {
-    ProgressBlock* pBlock = spBlock;
+    pcProgress::Block* pBlock = spBlock;
     return pBlock != 0 ? pBlock : &sFallback;
 }
 
@@ -38,7 +31,7 @@ void pcProgress::Open()
     }
     char acName[64];
     FormatName(acName, sizeof(acName), GetCurrentProcessId());
-    HANDLE hMap = CreateFileMappingA(INVALID_HANDLE_VALUE, 0, PAGE_READWRITE, 0, 4096, acName);
+    HANDLE hMap = CreateFileMappingA(INVALID_HANDLE_VALUE, 0, PAGE_READWRITE, 0, sizeof(Block), acName);
     if (hMap == 0)
     {
         return;
@@ -48,27 +41,74 @@ void pcProgress::Open()
         CloseHandle(hMap);
         return;
     }
-    void* pView = MapViewOfFile(hMap, FILE_MAP_READ | FILE_MAP_WRITE, 0, 0, 4096);
+    void* pView = MapViewOfFile(hMap, FILE_MAP_READ | FILE_MAP_WRITE, 0, 0, sizeof(Block));
     if (pView == 0)
     {
         CloseHandle(hMap);
         return;
     }
     shMap = hMap;
-    spBlock = (ProgressBlock*)pView;
+    spBlock = (Block*)pView;
 }
 
 void pcProgress::Turn()
 {
-    InterlockedIncrement(&Block()->lTurns);
+    InterlockedIncrement(&Shared()->lTurns);
+    InterlockedIncrement(&Shared()->lMissionTurns);
 }
 
 void pcProgress::Step()
 {
-    InterlockedIncrement(&Block()->lSteps);
+    InterlockedIncrement(&Shared()->lSteps);
+}
+
+void pcProgress::SimTurns(unsigned int uiTurns)
+{
+    InterlockedExchange(&Shared()->lSimTurns, (LONG)uiTurns);
+}
+
+void pcProgress::MissionStart()
+{
+    InterlockedExchange(&Shared()->lMissionTurns, 0);
+    InterlockedExchange(&Shared()->lSimTurns, 0);
+}
+
+void pcProgress::NoVictory(bool bSet)
+{
+    InterlockedExchange(&Shared()->lNoVictory, bSet ? 1 : 0);
+}
+
+void pcProgress::Frames(unsigned int uiFrames)
+{
+    InterlockedExchange(&Shared()->lFrames, (LONG)uiFrames);
+}
+
+void pcProgress::Arena(const void* pArena)
+{
+    InterlockedExchange(&Shared()->lArenaPage, (LONG)((UINT_PTR)pArena >> 16));
 }
 
 bool pcProgress::StallRequested()
 {
-    return Block()->lStall != 0;
+    return Shared()->lStall != 0;
+}
+
+bool pcProgress::IsShared()
+{
+    return spBlock != 0;
+}
+
+unsigned int pcProgress::CountedTurns()
+{
+    return (unsigned int)Shared()->lTurns;
+}
+
+unsigned int pcProgress::SimTurnsWritten()
+{
+    return (unsigned int)Shared()->lSimTurns;
+}
+
+unsigned int pcProgress::MissionTurns()
+{
+    return (unsigned int)Shared()->lMissionTurns;
 }

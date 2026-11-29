@@ -62,7 +62,7 @@ D3dxStaged D3dxStagedCheck(const std::string& sPinsText, const std::string& sPla
         return Staged("FAIL", sError);
     }
     const std::map<std::string, std::string>::const_iterator it =
-        kPins.find(Gate::EqualNoCase(sPlatform, "x64") ? "d3dxx64sha256" : "d3dxwin32sha256");
+        kPins.find(Gate::EqualNoCase(sPlatform, "Win64") ? "d3dxx64sha256" : "d3dxwin32sha256");
     const std::string sPin = it == kPins.end() ? std::string() : it->second;
     const std::string sDll = Gate::JoinPath(sExeDir, "d3dx9_43.dll");
     if (!Gate::FileExists(sDll))

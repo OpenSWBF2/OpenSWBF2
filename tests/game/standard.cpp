@@ -275,12 +275,12 @@ TEST_CASE_NAMED(FStandardTest20, "Game::Standard::commit-flat", "[ProductFilter]
     CHECK_MESSAGE(CompareEqualDigests(sLog, 17, sWhy), "commit-flat: " << sWhy);
     CHECK_MESSAGE(CompareCommitFlat(sLog, 0, 16, 8, sWhy), "commit-flat: " << sWhy);
     std::string sTable;
-    if (GameRun::Platform() == "x64")
+    if (GameRun::Platform() == "Win64")
     {
         bool bHog = false;
         REQUIRE_MESSAGE(CommitHogMode(GameRun::Platform(), sArgs, bHog, sWhy), "commit-flat: " << sWhy);
-        REQUIRE(ReadRepoText("tests\\baseline\\v143-x64\\commit.txt", sTable));
-        CHECK_MESSAGE(CompareCommitRows(sLog, sTable, bSteam, bHog, 8, sWhy), "commit-flat against v143-x64\\commit.txt: " << sWhy);
+        REQUIRE(ReadRepoText("tests\\baseline\\v143-Win64\\commit.txt", sTable));
+        CHECK_MESSAGE(CompareCommitRows(sLog, sTable, bSteam, bHog, 8, sWhy), "commit-flat against v143-Win64\\commit.txt: " << sWhy);
     }
 }
 

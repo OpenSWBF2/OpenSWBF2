@@ -27,13 +27,14 @@ pcre2_code* Code(const std::shared_ptr<void>& pCode)
 
 }
 
-RegexPattern::RegexPattern(const std::string& sPattern, bool bIgnoreCase, BeforeFn pfnBefore)
-    : msSource(sPattern), mpfnBefore(pfnBefore)
+RegexPattern::RegexPattern(const std::string& sPattern, bool bIgnoreCase, BeforeFn pfnBefore, bool bUnicode)
+    : msSource(sPattern), mpfnBefore(pfnBefore), mbUnicode(bUnicode)
 {
     int iError = 0;
     PCRE2_SIZE uOffset = 0;
-    pcre2_code* pCode = pcre2_compile(reinterpret_cast<PCRE2_SPTR>(sPattern.c_str()), sPattern.size(),
-                                      bIgnoreCase ? PCRE2_CASELESS : 0, &iError, &uOffset, 0);
+    const uint32_t uOptions = (bIgnoreCase ? PCRE2_CASELESS : 0) | (bUnicode ? PCRE2_UTF | PCRE2_UCP : 0);
+    pcre2_code* pCode = pcre2_compile(reinterpret_cast<PCRE2_SPTR>(sPattern.c_str()), sPattern.size(), uOptions,
+                                      &iError, &uOffset, 0);
     if (!pCode)
     {
         msError = "pattern " + sPattern + " at offset " + std::to_string(uOffset) + ": " + PcreMessage(iError);
@@ -115,7 +116,7 @@ bool RegexMatcher::Search(size_t uFrom, bool bAnchored)
             {
                 return false;
             }
-            uPos = uAt + 1;
+            uPos = After(uAt);
             continue;
         }
         const uint32_t uPairs = pcre2_get_ovector_count(pData);
@@ -138,8 +139,19 @@ bool RegexMatcher::FindNext()
         muNext = msText.size() + 1;
         return false;
     }
-    muNext = mkLength[0] == 0 ? mkBegin[0] + 1 : mkBegin[0] + mkLength[0];
+    muNext = mkLength[0] == 0 ? After(mkBegin[0]) : mkBegin[0] + mkLength[0];
     return true;
+}
+
+size_t RegexMatcher::After(size_t uAt) const
+{
+    size_t uNext = uAt + 1;
+    while (mkPattern.mbUnicode && uNext < msText.size() &&
+           (static_cast<unsigned char>(msText[uNext]) & 0xC0) == 0x80)
+    {
+        ++uNext;
+    }
+    return uNext;
 }
 
 bool RegexMatcher::MatchAt(size_t uPos)

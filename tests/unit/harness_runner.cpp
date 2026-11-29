@@ -11,18 +11,18 @@ const char* const kPoisonReport =
     "=================================================================\n"
     "==4242==ERROR: AddressSanitizer: use-after-poison on address 0x12345678 at pc 0x00401000 bp 0x0019f000 sp 0x0019eff0\n"
     "WRITE of size 1 at 0x12345678 thread T0\n"
-    "    #0 0x00401000 in DOCTEST_ANON_FUNC_6 C:\\Dev\\OpenSWBF2\\tests\\unit\\asan_canary.cpp:55\n"
-    "    #1 0x00402000 in doctest::Context::run C:\\Dev\\OpenSWBF2\\tests\\third_party\\doctest\\doctest.h:5300\n";
+    "    #0 0x00401000 in DOCTEST_ANON_FUNC_6 C:\\Repo\\Checkout\\tests\\unit\\asan_canary.cpp:55\n"
+    "    #1 0x00402000 in doctest::Context::run C:\\Repo\\Checkout\\tests\\third_party\\doctest\\doctest.h:5300\n";
 const char* const kOverflowReport =
     "==4242==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x12345678 at pc 0x00401000 bp 0x0019f000 sp 0x0019eff0\n"
     "WRITE of size 1 at 0x12345678 thread T0\n"
-    "    #0 0x00401000 in DOCTEST_ANON_FUNC_2 C:\\Dev\\OpenSWBF2\\tests\\unit\\asan_canary.cpp:40\n";
+    "    #0 0x00401000 in DOCTEST_ANON_FUNC_2 C:\\Repo\\Checkout\\tests\\unit\\asan_canary.cpp:40\n";
 const char* const kOtherFrameReport =
     "==4242==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x12345678 at pc 0x00401000 bp 0x0019f000 sp 0x0019eff0\n"
     "READ of size 4 at 0x12345678 thread T0\n"
-    "    #0 0x00405000 in RedFreeToHeap C:\\Dev\\OpenSWBF2\\src\\RedEngineFL\\Memory\\RedMemory.cpp:900\n"
-    "    #1 0x00401000 in DOCTEST_ANON_FUNC_2 C:\\Dev\\OpenSWBF2\\tests\\unit\\asan_canary.cpp:40\n";
-const char* const kCanaryFile = "C:\\Dev\\OpenSWBF2\\tests\\unit\\asan_canary.cpp";
+    "    #0 0x00405000 in RedFreeToHeap C:\\Repo\\Checkout\\src\\RedEngineFL\\Memory\\RedMemory.cpp:900\n"
+    "    #1 0x00401000 in DOCTEST_ANON_FUNC_2 C:\\Repo\\Checkout\\tests\\unit\\asan_canary.cpp:40\n";
+const char* const kCanaryFile = "C:\\Repo\\Checkout\\tests\\unit\\asan_canary.cpp";
 
 ChildResult Child(unsigned long uCode, const char* pcSummary = kOnePassed)
 {
@@ -36,6 +36,11 @@ ChildResult Child(unsigned long uCode, const char* pcSummary = kOnePassed)
     k.bHasProgress = false;
     k.uTurns = 0;
     k.uSteps = 0;
+    k.uSimTurns = 0;
+    k.uMissionTurns = 0;
+    k.bNoVictory = false;
+    k.uFrames = 0;
+    k.uArenaPage = 0;
     return k;
 }
 

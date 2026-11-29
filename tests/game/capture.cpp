@@ -7,7 +7,6 @@
 #include <string.h>
 
 #include <memory>
-#include <regex>
 #include <set>
 #include <string>
 #include <vector>
@@ -126,25 +125,16 @@ TEST_CASE_NAMED(FLaaTest1, "Game::Laa::compare", "[ProductFilter][Laa][OnRequest
     }
     RunAll(kRuns);
     std::set<std::string> kKeys;
-    const std::regex kArena("Address space arena=0x([0-9A-F]+)");
     for (size_t i = 0; i < kRuns.size(); ++i)
     {
         const bool bLaa = i % 2 == 1;
-        const std::string sLog = ReadRunLog(*kRuns[i]);
+        const GameRunResult& r = kRuns[i]->Result();
         const std::string sKey = FinalScoreKey(ReadRunFile(*kRuns[i], "finalscore.log"));
-        long long llFrames = 0;
-        std::smatch kMatch;
-        const bool bArena = std::regex_search(sLog, kMatch, kArena);
-        const std::string sArena = bArena ? kMatch[1].str() : std::string("none");
-        const unsigned long long ullArena = bArena ? _strtoui64(sArena.c_str(), 0, 16) : 0;
         const std::string sName = "laa run " + std::to_string(i + 1);
+        std::string sWhy;
         CHECK_MESSAGE(!sKey.empty(), sName << ": no finalscore.log");
-        CHECK_MESSAGE(FramesCount(sLog, llFrames), sName << ": no single FRAMES line");
-        CHECK_MESSAGE(bArena, sName << ": no ADDRSPACE line");
-        const char* const pcSide = bLaa ? " below 2 GB" : " at or above 2 GB";
-        CHECK_MESSAGE((!bArena || (bLaa ? ullArena >= 0x80000000ull : ullArena < 0x80000000ull)),
-                      sName << ": arena 0x" << sArena << pcSide);
-        kKeys.insert(sKey + " [f=" + std::to_string(llFrames) + "]");
+        CHECK_MESSAGE(LaaRunOk(bLaa, r.HasProgress, r.ProgressFrames, r.ProgressArenaPage, sWhy), sName << ": " << sWhy);
+        kKeys.insert(sKey + " [f=" + std::to_string(r.ProgressFrames) + "]");
     }
     std::string sAll;
     for (std::set<std::string>::const_iterator it = kKeys.begin(); it != kKeys.end(); ++it)

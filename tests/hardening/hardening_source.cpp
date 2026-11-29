@@ -672,7 +672,8 @@ bool RunAllowVerdict(const SourceInput& kIn, std::vector<std::string>& kHits, st
 
 bool RunSerialValue(const SourceInput& kIn, std::vector<std::string>& kHits, std::string& sError)
 {
-    static const RegexPattern kSerial(R"rx(\b(?:sThreadActivationKey|mCollisionSerial|sCollisionSerialNext)\b)rx", false);
+    static const RegexPattern kSerial(R"rx(\b(?:sThreadActivationKey|mCollisionSerial|sCollisionSerialNext)\b)rx", false,
+                                      0, true);
     std::vector<std::string> kAllow;
     if (!AllowList(kIn, "SerialAllow", kAllow, sError))
     {
@@ -710,6 +711,7 @@ bool RunSerialValue(const SourceInput& kIn, std::vector<std::string>& kHits, std
         bool bAny = false;
         if (!IsMatch(kSerial, sText, bAny, sError))
         {
+            sError = kRels[f] + ": " + sError;
             return false;
         }
         if (!bAny)
@@ -894,7 +896,7 @@ bool RunUnicowsTree(const SourceInput& kIn, std::vector<std::string>& kHits, std
         }
     }
     const std::vector<std::string>* const apWorkers[] = {&kIn.kWin32Workers, &kIn.kX64Workers};
-    const char* const apcPlatforms[] = {"Win32", "x64"};
+    const char* const apcPlatforms[] = {"Win32", "Win64"};
     for (size_t p = 0; p < 2; ++p)
     {
         for (size_t i = 0; i < apWorkers[p]->size(); ++i)
@@ -1294,6 +1296,45 @@ bool RunSteamApi64Pins(const SourceInput& kIn, std::vector<std::string>& kHits, 
     return true;
 }
 
+void FirstHighByte(const std::string& sWhere, const std::string& sText, std::vector<std::string>& kHits)
+{
+    for (size_t i = 0; i < sText.size(); ++i)
+    {
+        const unsigned char uByte = static_cast<unsigned char>(sText[i]);
+        if (uByte >= 0x80)
+        {
+            char acByte[8];
+            snprintf(acByte, sizeof(acByte), "%02X", uByte);
+            kHits.push_back(sWhere + ":" + std::to_string(LineAt(sText, i)) + " offset " + std::to_string(i) +
+                            " byte 0x" + acByte);
+            return;
+        }
+    }
+}
+
+bool RunAsciiScanned(const SourceInput& kIn, std::vector<std::string>& kHits, std::string& sError)
+{
+    std::vector<TextFile> kFiles;
+    if (!SourceTree(kIn, "src", true, kFiles, sError) || !SourceTree(kIn, "tests", false, kFiles, sError))
+    {
+        return false;
+    }
+    for (size_t f = 0; f < kFiles.size(); ++f)
+    {
+        FirstHighByte(kFiles[f].sRel, kFiles[f].sText, kHits);
+    }
+    for (size_t s = 0; s < kIn.kAllow.kSections.size(); ++s)
+    {
+        const AllowSection& kSection = kIn.kAllow.kSections[s];
+        for (size_t e = 0; e < kSection.kEntries.size(); ++e)
+        {
+            FirstHighByte("tests\\hardening\\allow.txt [" + kSection.sName + "] entry " + std::to_string(e + 1),
+                          kSection.kEntries[e], kHits);
+        }
+    }
+    return true;
+}
+
 typedef bool (*RowFn)(const SourceInput& kIn, std::vector<std::string>& kHits, std::string& sError);
 
 struct SourceRowDef
@@ -1327,6 +1368,7 @@ const SourceRowDef kSourceRows[] = {
     {"bink-gone", RunBinkTree},
     {"d3dx9-pins", RunD3dxPins},
     {"steam-api64-pins", RunSteamApi64Pins},
+    {"ascii-scanned", RunAsciiScanned},
 };
 
 }
@@ -1874,7 +1916,7 @@ bool RunSourceRow(const std::string& sRow, std::vector<std::string>& kHits, std:
     kIn.sRoot = RepoRoot();
     kIn.pTree = &kTree;
     kIn.kWin32Workers = Gate::SmokeWorkerFiles("Win32");
-    kIn.kX64Workers = Gate::SmokeWorkerFiles("x64");
+    kIn.kX64Workers = Gate::SmokeWorkerFiles("Win64");
     if (kIn.sRoot.empty())
     {
         sError = "cannot resolve the repo root";

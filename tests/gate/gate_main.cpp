@@ -302,16 +302,16 @@ int wmain(int iArgc, wchar_t** ppcArgv)
     {
         return Fail("gate: steps file not found: " + sStepsFile);
     }
-    bool bX64 = false;
+    bool bWin64 = false;
     for (size_t i = 0; i < kOpt.kPlatforms.size(); ++i)
     {
-        bX64 = bX64 || kOpt.kPlatforms[i] == "x64";
+        bWin64 = bWin64 || kOpt.kPlatforms[i] == "Win64";
     }
     const std::string sProps = JoinPath(kOpt.sRoot, "OpenSWBF2.Platform.props");
     std::string sPropsText;
-    if (bX64 && (!FileExists(sProps) || !ReadTextFile(sProps, sPropsText) || !PlatformPropsHasX64(sPropsText)))
+    if (bWin64 && (!FileExists(sProps) || !ReadTextFile(sProps, sPropsText) || !PlatformPropsHasX64(sPropsText)))
     {
-        return Fail("gate: x64 steps need an x64 configuration in " + sProps);
+        return Fail("gate: Win64 steps need an x64 configuration in " + sProps);
     }
     kOpt.sEvidence = Single(kArgs, "EvidenceDir");
     if (kOpt.sEvidence.empty())

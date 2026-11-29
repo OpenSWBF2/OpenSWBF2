@@ -96,6 +96,8 @@ void DriveFree(const std::string& sPath, std::string& sDrive, unsigned long long
 std::string GameDataRoot();
 std::string GameDataManifestHash(const std::string& sRoot);
 KeyPairs VendorDllHashes(const std::string& sWorkerDir, const std::string& sSystemDir, const std::string& sPlatform);
+std::string VendorX64Dir();
+KeyPairs VendorSwapHashes(const std::string& sGroup, const std::string& sPlatform, const std::string& sVendorX64);
 
 struct ToolchainFacts
 {

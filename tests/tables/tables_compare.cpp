@@ -610,7 +610,7 @@ TableVerdict CompareTableBytes(const std::string& sLabel, const std::string& sNa
 
 std::string BaselineDirFor(const std::string& sName, const CompareInput& kIn)
 {
-    if (kIn.sPlatform == "x64" && kIn.fnRead(JoinPath(kIn.sBaseX64, sName)).bFound)
+    if (kIn.sPlatform == "Win64" && kIn.fnRead(JoinPath(kIn.sBaseX64, sName)).bFound)
     {
         return kIn.sBaseX64;
     }
@@ -678,7 +678,7 @@ TableVerdict CompareHeapCaps(const Reader& e, const CompareInput& kIn)
 {
     const std::string sX64 = JoinPath(kIn.sTables, e.pcFile);
     const std::string sX86 = JoinPath(kIn.sBaseX86, e.pcPair ? e.pcPair : "");
-    return CompareHeapCapsX64("tables:heap-caps-x64", sX64, kIn.fnRead(sX64), sX86, kIn.fnRead(sX86), kIn.sRunLog,
+    return CompareHeapCapsX64("tables:heap-caps-Win64", sX64, kIn.fnRead(sX64), sX86, kIn.fnRead(sX86), kIn.sRunLog,
                               kIn.sRunLog.empty() ? Absent() : kIn.fnRead(kIn.sRunLog));
 }
 

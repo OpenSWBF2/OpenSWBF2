@@ -1,7 +1,6 @@
 #include "third_party/doctest/doctest.h"
 #include "harness/tags.h"
 
-#include <algorithm>
 #include <memory>
 #include <string>
 #include <vector>
@@ -15,6 +14,7 @@ namespace
 
 const char* const kPerturbMissions[] = {"geo1c_con", "nab2g_c", "hot1g_con", "spa3c_ass",
                                         "dag1c_ctf", "kas2c_uber", "tan1g_con"};
+const unsigned int kPerturbSoak = 100000;
 
 struct Variant
 {
@@ -22,12 +22,6 @@ struct Variant
     int iSeed;
     std::string sExtra;
 };
-
-bool HasExactLine(const std::string& sLog, const std::string& sLine)
-{
-    const std::vector<std::string> kLines = MarkerLines(sLog, sLine.c_str());
-    return std::find(kLines.begin(), kLines.end(), sLine) != kLines.end();
-}
 
 void RunPerturb(int iIndex)
 {
@@ -44,7 +38,7 @@ void RunPerturb(int iIndex)
     kVariants.push_back(Variant{"hog", 0, " -hogaddrspace"});
     kVariants.push_back(Variant{"repeat", 0, " -repeatmission"});
     const bool bSoak = sMission == "nab2g_c";
-    const std::string sSoakArg = bSoak ? " -soakturns 100000" : " -soakturns " + std::to_string(kStandardTurnCap);
+    const std::string sSoakArg = " -soakturns " + std::to_string(bSoak ? kPerturbSoak : kStandardTurnCap);
     std::vector<std::unique_ptr<GameRun> > kRuns;
     for (size_t i = 0; i < kVariants.size(); ++i)
     {
@@ -54,6 +48,7 @@ void RunPerturb(int iIndex)
         GameRun& kRun = *kRuns.back();
         kRun.AddArg(sMission + " " + GameRunTail(false) + " -digesttrace 100000" + v.sExtra + sSoakArg);
         kRun.AddInGameTest("Game.Memory.MiOptions");
+        kRun.AddInGameTest("Game.Memory.Perturb", v.iSeed > 0 ? "seed:" + sSeed + ",modes:" + v.sMode : std::string("seed:0,modes:none"));
         if (v.sMode == "hog")
         {
             kRun.AddInGameTest("Boot.AddrSpace");
@@ -72,26 +67,17 @@ void RunPerturb(int iIndex)
     {
         const Variant& v = kVariants[i];
         kLogs.push_back(ReadRunLog(*kRuns[i]));
-        const std::string& sLog = kLogs.back();
         const std::string sWho = sMission + " mode=" + v.sMode;
-        if (v.iSeed > 0)
-        {
-            CHECK_MESSAGE(HasExactLine(sLog, "Perturb seed=" + sSeed + " modes=" + v.sMode),
-                          sWho << ": run not proven, no PERTURB line for seed " << sSeed);
-        }
-        else
-        {
-            CHECK_MESSAGE(MarkerLines(sLog, "Perturb ").empty(), sWho << ": a PERTURB line in an unperturbed run");
-        }
+        const GameRunResult& r = kRuns[i]->Result();
+        std::string sWhy;
         if (v.sMode == "repeat")
         {
-            CHECK_MESSAGE(HasExactLine(sLog, "Repeat to_shell mission=" + sMission), sWho << ": no REPEAT to_shell line");
-            CHECK_MESSAGE(HasExactLine(sLog, "Repeat to_mission mission=" + sMission),
-                          sWho << ": no REPEAT to_mission line");
+            CHECK_MESSAGE(EarlierMissionRan(r.HasProgress, r.ProgressTurns, r.ProgressMissionTurns, sWhy), sWho << ": " << sWhy);
         }
         if (bSoak)
         {
-            CHECK_MESSAGE(HasLine(sLog, "Soak turns="), sWho << ": no SOAK line");
+            CHECK_MESSAGE(StandardTurnsOk(r.ProgressSimTurns, kPerturbSoak, kStandardTurnCap, sWhy), sWho << ": " << sWhy);
+            CHECK_MESSAGE(ProgressCovers(r.HasProgress, r.ProgressTurns, r.ProgressMissionTurns, r.ProgressSimTurns, sWhy), sWho << ": " << sWhy);
         }
     }
     std::string sWhy;

@@ -13,14 +13,14 @@
 | commit | eff28502bae0530cde8ce09c734c37cd1dc4f8ef |
 | tracked tree clean | yes |
 
-Differences from `tests/baseline/vs2013/` and their causes are in [CAUSES.md](CAUSES.md).
+Differences from the VS2013 baseline (kept in git history) and their causes are in [CAUSES.md](CAUSES.md).
 
 ## Text artifacts
 
 | File | SHA-256 | Produced by |
 |------|---------|-------------|
-| `CAUSES.md` | B359FBE78CFB4F64DEB369A2975F4DFB0190E60FB3A1CE83C4F268B9BB9CA451 | written by hand from the comparison against `tests/baseline/vs2013/` |
-| `smoke-all-digests.txt` | 7296407B0E03CF7AF42319AE3B44C72F631DC765C324464AE8CCDD9B9C772DA3 | `capture-vs2013.ps1 -Tables` from `run.ps1 -Smoke All` |
+| `CAUSES.md` | 5F7B6499D4E389E34FA77722B4F4CA11EB3D39B11AD8C7B398E44E060F6A337E | written by hand from the comparison against the VS2013 baseline |
+| `smoke-all-digests.txt` | B40BF29E78183791B6A3295EBCD3C561777717FF461A5841AC37B228B48EB1FF | `capture-vs2013.ps1 -Tables` from `run.ps1 -Smoke All` |
 | `pool-sizes.txt` | A2FA679AC1174C9082D1E3DE216F82FC16B5E20B35A41C09AC4F081CF9643D72 | `capture-vs2013.ps1 -Tables` from `run.ps1 -Smoke All` |
 | `mem-peaks.txt` | D24B076240DC0D686B07C7F1D33EF273F88E928C863E9C11878061FF3A7D41B0 | `capture-vs2013.ps1 -Tables` from `run.ps1 -Smoke All` |
 | `cloth-headroom.txt` | 7C388EDBA9ADC4CF1D82A8C66FD7409CAF534B023E630AB59F9844312104F720 | `capture-vs2013.ps1 -Tables` from `run.ps1 -Smoke All` |
@@ -40,8 +40,8 @@ Differences from `tests/baseline/vs2013/` and their causes are in [CAUSES.md](CA
 | `factory-hot1g_con.txt` | ABE2A1CE250B9820092243654E00676957035F6682C5BBB9C74C58CACF01F5BD | `capture-vs2013.ps1 -Collect -OutDir tests\baseline\v143` |
 | `factory-nab2g_c.txt` | 68A112D1C57A0F92D0B11C6B63507C444C14F3656BB7D882E68510685377FCAC | `capture-vs2013.ps1 -Collect -OutDir tests\baseline\v143` |
 | `factory-spa3c_ass.txt` | 528D729A022C9EDE3E8BE2E737047416FF7663D685BDF440BC3BB65472EB3563 | `capture-vs2013.ps1 -Collect -OutDir tests\baseline\v143` |
-| `initializers.txt` | DFAB8F8E42253C47AA0D88E56845E8E39DBAA531EA828E06A1FD7C74721B5320 | `capture-vs2013.ps1 -Map -OutDir tests\baseline\v143` |
-| `initializers-di.txt` | 2C89B86B8D5836A6069AA6F99237253E30635B9C99FF7A17BCF4AE4D3BAA7D80 | `capture-vs2013.ps1 -Map -OutDir tests\baseline\v143` |
+| `initializers.txt` | 93931311201B05AE3A2713ABB6B335DB33B41FD81BE90318CFD92744911C025F | `capture-vs2013.ps1 -Map -OutDir tests\baseline\v143` |
+| `initializers-di.txt` | D0B1511353FF2EE289DE98DAF9155D7F469A7EB5AB31BB24152F521807E44EA8 | `capture-vs2013.ps1 -Map -OutDir tests\baseline\v143` |
 | `initializers-discarded.txt` | F9656D1101DEA5FE04D1DC5F96876DBAC83954CA710272BBE4D8DCFEED4BCCA0 | `capture-vs2013.ps1 -Map -OutDir tests\baseline\v143` |
 | `x87-inventory.tsv` | 8B1B550A6B5524704B51DC49747FF9C8FF9B9E6F3C0E3AFC89597B39F4D524AC | `x87-inventory.ps1 -Exe bin\Win32\Release\BattlefrontII.exe -Map obj\Win32\Release\BattlefrontII.map -Out tests\baseline\v143\x87-inventory.tsv` |
 | `movie-goldens.txt` | D509FB737B257A12E868095E2E9CDD1773E0AD363EA01D5908EF782EC4693AFE | built from the `Movie frame` lines of the 51-04 `-movietest` runs on the Win32 Test build, two byte-identical runs per segment; the `## binkw32 ingame digest` line from the 51-06 `ingame-movie-digest` runs, two byte-identical sound-on runs and one `-nosound` run |
@@ -113,5 +113,8 @@ Differences from `tests/baseline/vs2013/` and their causes are in [CAUSES.md](CA
 - Phase 51 (plan 51-17) added C-MOVIE-HWGAIN to `CAUSES.md`, the movie renderer gain flag and the played-byte count; no table changed.
 - Phase 51 (plan 51-17) lowered the movie frame cap to 16000 and counted the movie audio in C-MOVIE-HEADER-CAPS in `CAUSES.md`; no table changed.
 - Phase 51 (plan 51-18) added C-X87-INVENTORY-RESYNC to `CAUSES.md` and three `match:exact` rows to `x87-inventory.tsv` (`FinishSend` and `Remove`, which the inventory lost where dumpbin decoded through a switch table, and the new `ConvertAudioToS16`), regenerated with `-Out` over the pinned file from the 51-18 Release build; no other row and no other table changed.
+- Phase 53 (plan 53-02) moved `tests/baseline/v143-x64`, byte for byte, to `tests/baseline/v143-Win64` and renamed the subject `compare mem-peaks-x64` in `CAUSES.md` to `compare mem-peaks-Win64`, the new name of the table label it names; no table changed.
+- Phase 53 (plan 53-04) added the `crash-buildheapfail` row to `smoke-all-digests.txt` (C-BUILDHEAPFAIL-NODIGEST); no other row moved.
+- Phase 53 (plan 53-09) changed, with the user's approval, the `?A0x` token of the two `Allocator.obj` rows in `initializers.txt` and in `initializers-di.txt` from `ffc11138` to `5c82e19c` (C-PATHMAP-ANON-HASH); both files equal the `capture-map` tables of the 41520950 Release map and no other byte changed.
 - `capture-vs2013.ps1 -Verify -Baseline v143` checks this manifest. `-Archive` assumes the VS2013 build identity and is not used for this directory.
-- `compare-tables.ps1` holds the reader of every file here, and the `baseline-readers` hardening check fails on a file with no reader.
+- `tests/tables/tables_readers.cpp` holds the reader of every file here, and the unit check `BaselineReadersCheck` fails on a file with no reader.

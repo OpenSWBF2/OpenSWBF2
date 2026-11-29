@@ -335,6 +335,11 @@ void GameRun::Init(const char* pcName)
     mChild.bHasProgress = false;
     mChild.uTurns = 0;
     mChild.uSteps = 0;
+    mChild.uSimTurns = 0;
+    mChild.uMissionTurns = 0;
+    mChild.bNoVictory = false;
+    mChild.uFrames = 0;
+    mChild.uArenaPage = 0;
     mRunDir = Context().sCaseDir.empty() ? std::string() : Context().sCaseDir + "\\" + mName;
 }
 
@@ -586,7 +591,7 @@ void GameRun::Start()
         HarnessError(("game run folder " + mRunDir + " already exists: two game runs share the name " + mName).c_str());
     }
     MakeDirs(mRunDir);
-    const bool bX64 = mPlatform == "x64";
+    const bool bX64 = mPlatform == "Win64";
     std::vector<std::string> kFiles;
     if (bX64)
     {
@@ -865,6 +870,11 @@ bool GameRun::Wait()
     mResult.HasProgress = mChild.bHasProgress;
     mResult.ProgressTurns = mChild.uTurns;
     mResult.ProgressSteps = mChild.uSteps;
+    mResult.ProgressSimTurns = mChild.uSimTurns;
+    mResult.ProgressMissionTurns = mChild.uMissionTurns;
+    mResult.ProgressNoVictory = mChild.bNoVictory;
+    mResult.ProgressFrames = mChild.uFrames;
+    mResult.ProgressArenaPage = mChild.uArenaPage;
     mResult.Killed = mChild.bKilled;
     mResult.Stalled = mChild.bStalled;
     mResult.AsanReport = kFacts.bAsanReport;

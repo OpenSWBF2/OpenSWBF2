@@ -11,6 +11,7 @@
     <CharacterSet>NotSet</CharacterSet>
     <EnableASAN Condition="'$(Configuration)'=='Asan'">true</EnableASAN>
   </PropertyGroup>
+  <Import Project="$(MSBuildThisFileDirectory)OpenSWBF2.Host.props" />
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
   <Import Project="$(MSBuildThisFileDirectory)OpenSWBF2.Platform.props" />
   <ImportGroup Label="ExtensionSettings">
@@ -20,8 +21,8 @@
     <IncludePath>$(VC_IncludePath);$(WindowsSDK_IncludePath);$(DXSDK_DIR)Include</IncludePath>
   </PropertyGroup>
   <PropertyGroup Condition="'$(ConfigurationType)'=='StaticLibrary'">
-    <OutDir>$(OpenSWBF2Root)obj\$(Platform)\$(Configuration)\lib\$(ProjectName)\</OutDir>
-    <IntDir>$(OpenSWBF2Root)obj\$(Platform)\$(Configuration)\lib\$(ProjectName)\</IntDir>
+    <OutDir>$(OpenSWBF2Root)obj\$(OpenSWBF2PlatformDir)\$(Configuration)\lib\$(ProjectName)\</OutDir>
+    <IntDir>$([MSBuild]::MakeRelative('$(MSBuildProjectDirectory)\', '$(OpenSWBF2Root)'))obj\$(OpenSWBF2PlatformDir)\$(Configuration)\lib\$(ProjectName)\</IntDir>
   </PropertyGroup>
   <ItemDefinitionGroup>
     <ClCompile>

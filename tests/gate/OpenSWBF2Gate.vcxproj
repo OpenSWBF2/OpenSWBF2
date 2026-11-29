@@ -20,7 +20,9 @@
     <WholeProgramOptimization>false</WholeProgramOptimization>
     <CharacterSet>NotSet</CharacterSet>
   </PropertyGroup>
+  <Import Project="..\..\OpenSWBF2.Host.props" />
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <Import Project="..\..\OpenSWBF2.Paths.props" />
   <PropertyGroup>
     <TargetName>OpenSWBF2Gate</TargetName>
     <LinkIncremental>false</LinkIncremental>

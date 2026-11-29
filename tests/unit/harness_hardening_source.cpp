@@ -540,7 +540,7 @@ TEST_CASE_NAMED(FHardeningSourceTest13, "Unit::Hardening::unicows-staged", "[Eng
         kTree.Add("src\\a.cpp", k.sSrc);
         Hardening::SourceInput kIn = Input(kTree);
         kIn.kWin32Workers = k.bDefaultWorkers ? Gate::SmokeWorkerFiles("Win32") : k.kWorkers;
-        kIn.kX64Workers = k.bDefaultWorkers ? Gate::SmokeWorkerFiles("x64") : k.kWorkers;
+        kIn.kX64Workers = k.bDefaultWorkers ? Gate::SmokeWorkerFiles("Win64") : k.kWorkers;
         std::string sDetail;
         CHECK(RowPasses("unicows-staged", kIn, sDetail) == k.bPass);
         if (k.pcDetail)
@@ -736,4 +736,62 @@ TEST_CASE_NAMED(FHardeningSourceTest18, "Unit::Hardening::redlog-vendor", "[Engi
     kTree.Add("src\\ZlibFL\\z.c", "#include \"REDLOG.H\"");
     kTree.Add("src\\mimalloc\\m.c", "int m;");
     CHECK(RowDetail("redlog-vendor", Input(kTree)) == std::string(kFixtureRoot) + "\\src\\ZlibFL\\z.c");
+}
+
+TEST_CASE_NAMED(FHardeningSourceTest19, "Unit::Hardening::ascii-scanned", "[EngineFilter]")
+{
+    Hardening::MemoryTree kTree;
+    kTree.Add("src\\Battlefront2\\Source\\a.cpp", Content({"int a;", "int b;"}));
+    kTree.Add("tests\\unit\\t.cpp", Content({"int t;"}));
+    kTree.Add("src\\FFmpegFL\\libavutil\\h.c", Content({" * Copyright (C) 2013 Reimar D\xC3\xB6" "ffinger"}));
+    kTree.Add("tests\\third_party\\x\\x.h", Content({"// \xC3\xA9"}));
+    kTree.Add("src\\Battlefront2\\Source\\notes.txt", Content({"\xC3\xA9"}));
+    Hardening::SourceInput kIn = Input(kTree);
+    SetAllow(kIn, "SerialAllow", {"src\\x.cpp|int a = sThreadActivationKey;"});
+    std::string sDetail;
+    CHECK(RowPasses("ascii-scanned", kIn, sDetail));
+    CHECK(sDetail == "");
+    kTree.Add("src\\Battlefront2\\Source\\a.cpp", Content({"int a;", "int \xC3\xA9 = 0;", "int \xE2\x80\x94;"}));
+    kTree.Add("src\\PebbleFL\\Common\\p.h", Content({"\x80"}));
+    kTree.Add("tests\\unit\\t.cpp", Content({"int t;", "", "// \xEF\xBB\xBF"}));
+    SetAllow(kIn, "OffsetAllow", {"src\\y.cpp|a \xC2\xA0 b|x64:safe:r"});
+    CHECK(RowDetail("ascii-scanned", kIn) ==
+          "src\\Battlefront2\\Source\\a.cpp:2 offset 12 byte 0xC3, src\\PebbleFL\\Common\\p.h:1 offset 0 byte 0x80, "
+          "tests\\unit\\t.cpp:3 offset 13 byte 0xEF, tests\\hardening\\allow.txt [OffsetAllow] entry 1:1 offset 12 "
+          "byte 0xC2");
+}
+
+TEST_CASE_NAMED(FHardeningSourceTest20, "Unit::Hardening::serial-value reads UTF-8 as Unicode", "[EngineFilter]")
+{
+    Hardening::MemoryTree kTree;
+    kTree.Add("src\\FFmpegFL\\libavutil\\h.c", Content({" * Copyright (C) 2013 Reimar D\xC3\xB6" "ffinger",
+                                                        "int \xC3\xA9mCollisionSerial = 0;",
+                                                        "int x = \xC3\xA9 + mCollisionSerial;"}));
+    Hardening::SourceInput kIn = Input(kTree);
+    SetAllow(kIn, "SerialAllow", {});
+    CHECK(RowDetail("serial-value", kIn) == "src\\FFmpegFL\\libavutil\\h.c:3");
+    kTree.Add("src\\FFmpegFL\\libavutil\\h.c", Content({" * Copyright (C) 2013 Reimar D\xF6" "ffinger"}));
+    std::vector<std::string> kHits;
+    std::string sError;
+    CHECK_FALSE(Hardening::ScanSourceRow("serial-value", kIn, kHits, sError));
+    CHECK(sError.find("src\\FFmpegFL\\libavutil\\h.c: pattern ") == 0);
+    CHECK(sError.find("UTF-8 error") != std::string::npos);
+    Hardening::RegexPattern kWord("\\w+", false, 0, true);
+    const std::string sText = "a\xC3\xA9 \xE2\x80\x94 b";
+    Hardening::RegexMatcher kMatcher(kWord, sText);
+    REQUIRE(kMatcher.FindNext());
+    CHECK(kMatcher.GetCaptureGroup(0) == "a\xC3\xA9");
+    REQUIRE(kMatcher.FindNext());
+    CHECK(kMatcher.GetCaptureGroup(0) == "b");
+    CHECK_FALSE(kMatcher.FindNext());
+    CHECK_FALSE(kMatcher.Failed());
+    Hardening::RegexPattern kEmpty("(?=b)|", false, 0, true);
+    Hardening::RegexMatcher kSteps(kEmpty, sText);
+    size_t uCount = 0;
+    while (kSteps.FindNext())
+    {
+        ++uCount;
+    }
+    CHECK_FALSE(kSteps.Failed());
+    CHECK(uCount == 7);
 }

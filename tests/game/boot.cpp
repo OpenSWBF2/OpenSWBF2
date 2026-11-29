@@ -15,7 +15,7 @@ const char* const kStandardMission = "geo1c_con";
 
 bool IsX64()
 {
-    return GameRun::Platform() == "x64";
+    return GameRun::Platform() == "Win64";
 }
 
 struct HeapPeaks
@@ -98,7 +98,7 @@ bool ReadHeapPeaks(const char* pcPath, HeapPeaks& kOut, std::string& sError)
 
 bool DerivedHeapCapsX64(std::string& sParameters, std::string& sError)
 {
-    const char* pcX64 = "tests\\baseline\\v143-x64\\mem-peaks.txt";
+    const char* pcX64 = "tests\\baseline\\v143-Win64\\mem-peaks.txt";
     const char* pcX86 = "tests\\baseline\\v143\\mem-peaks.txt";
     HeapPeaks k64;
     HeapPeaks k86;

@@ -22,6 +22,7 @@ public:
     static bool GetPaused(int iViewport);
     static void SetPaused(int iViewport, bool bPaused);
     static void SetFreeCamera(int iViewport, bool bFreeCamera);
+    static void ToggleFreeCameraPause(int iViewport);
     static int GetPausingJoystick();
 
     static int GetPausingViewport();
@@ -37,6 +38,7 @@ protected:
     void _SetPauseAudio(bool bPause);
     void _SetPaused(bool bPaused);
     void _SetFreeCamera(bool bFreeCamera);
+    void _ToggleFreeCameraPause();
     void _SetStatsVisible();
     void _Reset();
 

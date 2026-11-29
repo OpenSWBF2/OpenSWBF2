@@ -1,6 +1,7 @@
 #include "third_party/doctest/doctest.h"
 #include "harness/tags.h"
 
+#include <algorithm>
 #include <stdio.h>
 #include <string>
 #include <vector>
@@ -17,7 +18,7 @@ const char* const kStandard = "geo1c_con";
 
 bool IsX64()
 {
-    return GameRun::Platform() == "x64";
+    return GameRun::Platform() == "Win64";
 }
 
 std::string Cap()
@@ -296,15 +297,18 @@ TEST_CASE_NAMED(FCrashTest20, "Game::Crash::pool-full", "[ProductFilter][Crash]"
     CHECK(LineCount(kRun.Result(), "LogMemory", RedLog::Warning,
                     "^Memory pool \"crashtestpool\" is full; raise count to at least 3$") == 1);
     CHECK(LineCount(kRun.Result(), "LogMemory", RedLog::Error, "crashtestpool") == 0);
+    CHECK(LineCount(kRun.Result(), "LogMemory", RedLog::Warning, "^Memory pool \"SoldierAnimation\" is full") == 0);
 }
 
 TEST_CASE_NAMED(FCrashTest21, "Game::Crash::pool-full-strict", "[ProductFilter][Crash]")
 {
     const char* const pcLine = "^Memory pool \"crashtestpool\" is full; raise count to at least 3$";
     std::string sPeaks;
-    REQUIRE(ReadRepoText(IsX64() ? "tests\\baseline\\v143-x64\\mem-peaks.txt" : "tests\\baseline\\v143\\mem-peaks.txt", sPeaks));
+    REQUIRE(ReadRepoText(IsX64() ? "tests\\baseline\\v143-Win64\\mem-peaks.txt" : "tests\\baseline\\v143\\mem-peaks.txt", sPeaks));
     const std::vector<std::string> kGrown = GrownPools(sPeaks, kStandard);
     REQUIRE_MESSAGE(!kGrown.empty(), "the pinned mem-peaks rows name no grown pool for " << kStandard);
+    REQUIRE_MESSAGE(std::find(kGrown.begin(), kGrown.end(), std::string("SoldierAnimation")) != kGrown.end(),
+                    "the pinned mem-peaks rows do not show SoldierAnimation growing in " << kStandard);
     GameRun kRun("pool-full-strict");
     kRun.AddArg(CrashArgs("poolfull") + " -poolerrors" + Cap());
     kRun.AddInGameTest("Game.Memory.MiOptions");
@@ -327,6 +331,8 @@ TEST_CASE_NAMED(FCrashTest21, "Game::Crash::pool-full-strict", "[ProductFilter][
         }
         CHECK_MESSAGE(iCount <= 1, kGrown[i] << " logged its full line at Error " << iCount << " times");
     }
+    CHECK(LineCount(kRun.Result(), "LogMemory", RedLog::Warning, "^Memory pool \"SoldierAnimation\" is full") == 0);
+    CHECK(LineCount(kRun.Result(), "LogMemory", RedLog::Error, "^Memory pool \"SoldierAnimation\" is full") == 0);
 }
 
 TEST_CASE_NAMED(FCrashTest22, "Game::Crash::crash-stickdelete", "[ProductFilter][Crash]")
@@ -425,10 +431,11 @@ TEST_CASE_NAMED(FCrashTest33, "Game::Crash::crash-resetlaterinit", "[ProductFilt
     kRun.ExpectEndsEarly();
     Finish(kRun, "crash-resetlaterinit");
     const GameRunResult& r = kRun.Result();
-    const int iRunning = LineIndex(r, "Mission running");
-    const int iClose = iRunning < 0 ? -1 : LineIndex(r, "Close deferred until loading finishes", iRunning + 1);
+    const int iClose = LineIndex(r, "Close deferred until loading finishes");
     const int iReset = iClose < 0 ? -1 : LineIndex(r, "Reset recovered after 2 attempts", iClose + 1);
-    CHECK_MESSAGE(iReset >= 0, "the mission ran, the close waited for loading and the reset recovered after 2 attempts, in order");
+    CHECK_MESSAGE(iReset >= 0, "the close waited for the reload and the reset recovered after 2 attempts, in order");
+    std::string sWhy;
+    CHECK_MESSAGE(EarlierMissionRan(r.HasProgress, r.ProgressTurns, r.ProgressMissionTurns, sWhy), sWhy);
 }
 
 TEST_CASE_NAMED(FCrashTest34, "Game::Crash::crash-resetfatal", "[ProductFilter][Crash]")

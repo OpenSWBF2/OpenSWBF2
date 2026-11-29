@@ -15,12 +15,13 @@
     <EnableASAN Condition="'$(Configuration)'=='Asan'">true</EnableASAN>
     <CopyAsanBinariesToOutDir Condition="'$(Configuration)'=='Asan'">true</CopyAsanBinariesToOutDir>
   </PropertyGroup>
+  <Import Project="OpenSWBF2.Host.props" />
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
   <Import Project="OpenSWBF2.Platform.props" />
   <PropertyGroup>
     <TargetName>LuaCompiler</TargetName>
-    <OutDir>bin\$(Platform)\$(Configuration)\</OutDir>
-    <IntDir>obj\$(Platform)\$(Configuration)\LuaCompiler\</IntDir>
+    <OutDir>bin\$(OpenSWBF2PlatformDir)\$(Configuration)\</OutDir>
+    <IntDir>obj\$(OpenSWBF2PlatformDir)\$(Configuration)\LuaCompiler\</IntDir>
   </PropertyGroup>
   <ItemDefinitionGroup>
     <ClCompile>
@@ -29,6 +30,7 @@
       <LanguageStandard>stdcpp17</LanguageStandard>
       <ConformanceMode>false</ConformanceMode>
       <Optimization>MaxSpeed</Optimization>
+      <DebugInformationFormat>OldStyle</DebugInformationFormat>
       <AdditionalIncludeDirectories>src;src\LuaFL\include;src\LuaFL\src;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>LUA_OPNAMES;_CRT_SECURE_NO_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>

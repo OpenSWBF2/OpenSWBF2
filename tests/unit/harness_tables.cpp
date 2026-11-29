@@ -104,10 +104,10 @@ std::map<std::string, std::string> ReaderSources()
     k["tests\\unit\\memory_baseline.cpp"] = "a(\"tests\\\\baseline\\\\v143\\\\CAUSES.md\"); b(\"x\\\\movie-goldens.txt\");";
     k["tests\\unit\\movie_retail.cpp"] = "c(\"tests\\\\baseline\\\\v143\\\\movie-frames.txt\");";
     k["tests\\game\\crash.cpp"] =
-        "d(\"tests\\\\baseline\\\\v143-x64\\\\mem-peaks.txt\" : \"tests\\\\baseline\\\\v143\\\\mem-peaks.txt\");";
-    k["tests\\game\\standard.cpp"] = "e(\"tests\\\\baseline\\\\v143-x64\\\\commit.txt\");";
+        "d(\"tests\\\\baseline\\\\v143-Win64\\\\mem-peaks.txt\" : \"tests\\\\baseline\\\\v143\\\\mem-peaks.txt\");";
+    k["tests\\game\\standard.cpp"] = "e(\"tests\\\\baseline\\\\v143-Win64\\\\commit.txt\");";
     k["tests\\game\\standard_case.cpp"] = "f(\"tests\\\\baseline\\\\v143\\\\smoke-all-digests.txt\"); "
-                                          "g(\"tests\\\\baseline\\\\v143-x64\\\\offthread.txt\" : "
+                                          "g(\"tests\\\\baseline\\\\v143-Win64\\\\offthread.txt\" : "
                                           "\"tests\\\\baseline\\\\v143\\\\offthread.txt\");";
     k["tests\\x87\\x87_cases.cpp"] = "h(\"tests\\\\baseline\\\\v143\\\\x87-inventory.tsv\");";
     return k;
@@ -152,7 +152,7 @@ std::string MemPeaksX64Good()
 TableVerdict MemPeaks(const std::string& sNew, const std::string& sBins = LuaBinsX64(),
                       const std::string& sPair = MemPeaksX86())
 {
-    return CompareMemPeaksKeys("tables:mem-peaks-x64", "mem-peaks.txt", "mem-peaks.txt", "lua-bins.txt", "X86",
+    return CompareMemPeaksKeys("tables:mem-peaks-Win64", "mem-peaks.txt", "mem-peaks.txt", "lua-bins.txt", "X86",
                                Found(sPair), "T", Found(sNew), "X64", Found(sBins));
 }
 
@@ -193,6 +193,40 @@ const char* const kInitMap = " Start         Length     Name                   C
                              " 0003:00000010       ??__Ebar@@YAXXZ            00403010 f i b.obj\r\n"
                              " 0001:00000020       ??__Efoo@@YAXXZ            00401020 f   a.obj\r\n";
 
+const char* const kInitMapX64 =
+    " Preferred load address is 0000000140000000\r\n"
+    "\r\n"
+    " Start         Length     Name                   Class\r\n"
+    " 0002:00000eb0 00000008H .CRT$XCA                DATA\r\n"
+    " 0002:00000eb8 00000008H .CRT$XCAA               DATA\r\n"
+    " 0002:00000ec0 000003d0H .CRT$XCL                DATA\r\n"
+    " 0002:00001290 00001818H .CRT$XCU                DATA\r\n"
+    " 0002:00002aa8 00000008H .CRT$XCZ                DATA\r\n"
+    "\r\n"
+    "  Address         Publics by Value              Rva+Base               Lib:Object\r\n"
+    "\r\n"
+    " 0000:00000000       __AbsoluteZero             0000000000000000     <absolute>\r\n"
+    " 0001:00000000       ??__EgMatrixIdentity@@YAXXZ 0000000140001000 f   pcPblMatrix.obj\r\n"
+    " 0002:00000eb0       __xc_a                     00000001404dbeb0     MSVCRT:initializers.obj\r\n"
+    " 0002:00000ec0       ?_TheSinCosTable$initializer$@@3P6AXXZEA 00000001404dbec0     PblMath.obj\r\n"
+    " 0002:00001290       ?gMatrixIdentity$initializer$@@3P6AXXZEA 00000001404dc290     pcPblMatrix.obj\r\n"
+    " 0002:00002aa8       __xc_z                     00000001404ddaa8     MSVCRT:initializers.obj\r\n"
+    " 0002:ffb25000       ??sList$initializer$@?$Factory@VEntity@@VEntityClass@@UEntityDesc@@@@2P6AXXZEA@@3P6AXXZEA "
+    "0000000140000000     NetGame.obj\r\n"
+    " 0002:ffb25000       __guard_fids_??__EmCursorGroup@FLRenderer@@YAXXZ 0000000140000000     pcFLRender.obj\r\n"
+    "\r\n"
+    " entry point at        0001:004c1010\r\n"
+    "\r\n"
+    " Static symbols\r\n"
+    "\r\n";
+
+std::string ReplaceOnce(std::string s, const std::string& sFrom, const std::string& sTo)
+{
+    const size_t u = s.find(sFrom);
+    REQUIRE(u != std::string::npos);
+    return s.replace(u, sFrom.size(), sTo);
+}
+
 }
 
 TEST_CASE_NAMED(FTablesOrderTest, "Unit::Tables::order follows PowerShell Sort-Object", "[EngineFilter]")
@@ -210,28 +244,31 @@ TEST_CASE_NAMED(FTablesOrderTest, "Unit::Tables::order follows PowerShell Sort-O
 
 TEST_CASE_NAMED(FTablesKeyedTest, "Unit::Tables::keyed compare", "[EngineFilter]")
 {
-    SUBCASE("the reader table has the 37 entries of the script in its order")
+    SUBCASE("the reader table has the 40 entries in its order")
     {
         const std::vector<Reader>& k = BaselineReaders();
-        REQUIRE(k.size() == 37);
+        REQUIRE(k.size() == 40);
         CHECK(std::string(k[0].pcLabel) == "tables:cloth");
-        CHECK(std::string(k[3].pcLabel) == "tables:mem-peaks-x64");
+        CHECK(std::string(k[3].pcLabel) == "tables:mem-peaks-Win64");
         CHECK(std::string(k[3].pcPair) == "mem-peaks.txt");
         CHECK(std::string(k[3].pcBins) == "lua-bins.txt");
-        CHECK(std::string(k[13].pcLabel) == "tables:offthread-x64");
-        CHECK(std::string(k[29].pcLabel) == "debug:digests-debug");
-        CHECK(std::string(k[30].pcCpp) == "tests\\x87\\x87_cases.cpp");
-        CHECK(std::string(k[36].pcFile) == "MANIFEST.md");
-        CHECK(std::string(k[36].pcVerify) == "v143-x64");
+        CHECK(std::string(k[13].pcLabel) == "tables:offthread-Win64");
+        CHECK(std::string(k[29].pcLabel) == "map:initializers-Win64");
+        CHECK(std::string(k[31].pcFolder) == "v143-Win64");
+        CHECK(std::string(k[31].pcFile) == "initializers-discarded.txt");
+        CHECK(std::string(k[32].pcLabel) == "debug:digests-debug");
+        CHECK(std::string(k[33].pcCpp) == "tests\\x87\\x87_cases.cpp");
+        CHECK(std::string(k[39].pcFile) == "MANIFEST.md");
+        CHECK(std::string(k[39].pcVerify) == "v143-Win64");
     }
     SUBCASE("each reader keeps its key columns and skip pattern")
     {
-        std::map<std::string, int> kWant = {{"tables:cloth", 1},     {"tables:cloth-x64", 1},
+        std::map<std::string, int> kWant = {{"tables:cloth", 1},     {"tables:cloth-Win64", 1},
                                             {"tables:mem-peaks", 4}, {"tables:pool-sizes", 1},
-                                            {"tables:pool-sizes-x64", 1}, {"tables:digests", 1},
-                                            {"tables:lua-bins", 3},  {"tables:lua-bins-x64", 3},
-                                            {"tables:lua-hist", 2},  {"tables:lua-hist-x64", 2},
-                                            {"tables:offthread", 1}, {"tables:offthread-x64", 1}};
+                                            {"tables:pool-sizes-Win64", 1}, {"tables:digests", 1},
+                                            {"tables:lua-bins", 3},  {"tables:lua-bins-Win64", 3},
+                                            {"tables:lua-hist", 2},  {"tables:lua-hist-Win64", 2},
+                                            {"tables:offthread", 1}, {"tables:offthread-Win64", 1}};
         const std::vector<Reader>& k = BaselineReaders();
         int iKeyed = 0;
         for (size_t i = 0; i < k.size(); ++i)
@@ -324,28 +361,28 @@ TEST_CASE_NAMED(FTablesKeyedTest, "Unit::Tables::keyed compare", "[EngineFilter]
         CHECK(v.bThrown);
         CHECK(v.sLine == "cloth-headroom.txt in T has no rows");
     }
-    SUBCASE("the x64 folder is used when the file is there and v143 otherwise")
+    SUBCASE("the Win64 folder is used when the file is there and v143 otherwise")
     {
         CompareInput kIn;
-        kIn.sPlatform = "x64";
+        kIn.sPlatform = "Win64";
         kIn.sBaseX86 = "R\\v143";
-        kIn.sBaseX64 = "R\\v143-x64";
+        kIn.sBaseX64 = "R\\v143-Win64";
         kIn.sTables = "T";
-        kIn.fnRead = MapFn({{"R\\v143-x64\\mem-peaks.txt", "x"}});
-        CHECK(BaselineDirFor("mem-peaks.txt", kIn) == "R\\v143-x64");
+        kIn.fnRead = MapFn({{"R\\v143-Win64\\mem-peaks.txt", "x"}});
+        CHECK(BaselineDirFor("mem-peaks.txt", kIn) == "R\\v143-Win64");
         CHECK(BaselineDirFor("smoke-all-digests.txt", kIn) == "R\\v143");
         kIn.sPlatform = "Win32";
         CHECK(BaselineDirFor("mem-peaks.txt", kIn) == "R\\v143");
     }
-    SUBCASE("a mode reads only its entries and a folder entry replaces its v143 entry on x64")
+    SUBCASE("a mode reads only its entries and a folder entry replaces its v143 entry on Win64")
     {
         std::vector<std::string> kLabels;
-        const std::vector<Reader> kX64 = SelectReaders(kReadTables, "x64");
+        const std::vector<Reader> kX64 = SelectReaders(kReadTables, "Win64");
         for (size_t i = 0; i < kX64.size(); ++i)
         {
             kLabels.push_back(kX64[i].pcLabel);
         }
-        CHECK(Lines(kLabels) == "tables:cloth-x64|tables:mem-peaks|tables:pool-sizes-x64|tables:digests");
+        CHECK(Lines(kLabels) == "tables:cloth-Win64|tables:mem-peaks|tables:pool-sizes-Win64|tables:digests");
         kLabels.clear();
         const std::vector<Reader> kWin32 = SelectReaders(kReadTables, "Win32");
         for (size_t i = 0; i < kWin32.size(); ++i)
@@ -408,12 +445,12 @@ TEST_CASE_NAMED(FTablesMemPeaksTest, "Unit::Tables::mem-peaks x64 key shape", "[
     {
         const TableVerdict v = MemPeaks(MemPeaksX64Good());
         CHECK(v.bOk);
-        CHECK(v.sLine == "[PASS] tables:mem-peaks-x64 keys=2 missions=2");
+        CHECK(v.sLine == "[PASS] tables:mem-peaks-Win64 keys=2 missions=2");
     }
     SUBCASE("x64 lua-bins with no bins")
     {
         const TableVerdict v = MemPeaks(MemPeaksX64Good(), "geo\texit\tover\t1\r\n");
-        CHECK(v.sLine == "[FAIL] tables:mem-peaks-x64 keys=2");
+        CHECK(v.sLine == "[FAIL] tables:mem-peaks-Win64 keys=2");
         CHECK(Lines(v.kProblems).find("x64 lua-bins.txt has no bins") == 0);
     }
     SUBCASE("a Lua pool that is not a bin")
@@ -474,10 +511,10 @@ TEST_CASE_NAMED(FTablesHeapCapsTest, "Unit::Tables::heap caps x64", "[EngineFilt
     const std::string s64 = "# c\r\n" + Heap("geo", "Runtime", "2000000", "800000") + Heap("geo", "Lua", "99", "0");
     SUBCASE("caps derived from the x86 cap and the peak ratio")
     {
-        const TableVerdict v = CompareHeapCapsX64("tables:heap-caps-x64", "T\\mem-peaks.txt", Found(s64),
+        const TableVerdict v = CompareHeapCapsX64("tables:heap-caps-Win64", "T\\mem-peaks.txt", Found(s64),
                                                   "B\\mem-peaks.txt", Found(s86), "", Absent());
         CHECK(v.bOk);
-        CHECK(v.sLine == "[PASS] tables:heap-caps-x64 Lua=65536 Runtime=1638400");
+        CHECK(v.sLine == "[PASS] tables:heap-caps-Win64 Lua=65536 Runtime=1638400");
     }
     SUBCASE("logged caps are checked against the derived caps")
     {
@@ -773,6 +810,40 @@ TEST_CASE_NAMED(FTablesMapTest, "Unit::Tables::initializer tables from a map", "
                            " 0002:00000014 00000004H .CRT$XCZ x\r\nPublics by Value\r\n",
                            k, sWhy));
     CHECK(sWhy == "no symbols inside the .CRT$XCA..XCZ range");
+    CHECK(!MapInitializers(ReplaceOnce(kInitMap, " 0002:00000014 00000004H", " 0002:0000014 00000004H"), k, sWhy));
+    CHECK(sWhy == ".CRT$XCZ missing from the map section table");
+    CHECK(!MapInitializers(ReplaceOnce(kInitMap, "00402100", "0040210"), k, sWhy));
+    CHECK(sWhy == "map line 11 is not a symbol row:  0002:00000100       ?z$initializer$@@3P6AXXZA  0040210     c.obj");
+}
+
+TEST_CASE_NAMED(FTablesMapX64Test, "Unit::Tables::initializer tables from an x64 map", "[EngineFilter]")
+{
+    MapTables k;
+    std::string sWhy;
+    REQUIRE(MapInitializers(kInitMapX64, k, sWhy));
+    const std::map<std::string, std::string> kDem;
+    CHECK(Lines(FormatMapRows(k.kInRange, kDem)) ==
+          "0\t__xc_a\t__xc_a\tMSVCRT:initializers.obj|"
+          "1\t?_TheSinCosTable$initializer$@@3P6AXXZEA\t?_TheSinCosTable$initializer$@@3P6AXXZEA\tPblMath.obj|"
+          "2\t?gMatrixIdentity$initializer$@@3P6AXXZEA\t?gMatrixIdentity$initializer$@@3P6AXXZEA\tpcPblMatrix.obj|"
+          "3\t__xc_z\t__xc_z\tMSVCRT:initializers.obj");
+    CHECK(Lines(FormatMapRows(k.kDiscarded, kDem)) ==
+          "0\t??sList$initializer$@?$Factory@VEntity@@VEntityClass@@UEntityDesc@@@@2P6AXXZEA@@3P6AXXZEA\t"
+          "??sList$initializer$@?$Factory@VEntity@@VEntityClass@@UEntityDesc@@@@2P6AXXZEA@@3P6AXXZEA\tNetGame.obj");
+    CHECK(Lines(FormatMapRows(k.kDi, kDem)) == "0\t??__EgMatrixIdentity@@YAXXZ\t??__EgMatrixIdentity@@YAXXZ\tpcPblMatrix.obj");
+    CHECK(k.uPointerSize == 8);
+    CHECK(MapInfoLine(k, 0) == "INFO: map XCU entries=771 initializers=4 discarded=1 di=1 demangled=0");
+    MapTables kX86;
+    REQUIRE(MapInitializers(kInitMap, kX86, sWhy));
+    CHECK(kX86.uPointerSize == 4);
+
+    CHECK(!MapInitializers(ReplaceOnce(kInitMapX64, " 0002:00002aa8 00000008H", " 0002:0002aa8 00000008H"), k, sWhy));
+    CHECK(sWhy == ".CRT$XCZ missing from the map section table");
+    CHECK(!MapInitializers(ReplaceOnce(kInitMapX64, "00000001404dbec0", "0001404dbec0"), k, sWhy));
+    CHECK(sWhy == "map line 15 is not a symbol row:  0002:00000ec0       ?_TheSinCosTable$initializer$@@3P6AXXZEA "
+                  "0001404dbec0     PblMath.obj");
+    CHECK(!MapInitializers(ReplaceOnce(kInitMapX64, "00000001404ddaa8", "404ddaa8"), k, sWhy));
+    CHECK(sWhy == "map line 17 has 8 Rva+Base digits, the map started with 16");
 }
 
 TEST_CASE_NAMED(FBaselineReadersTest, "Unit::Baseline::every baseline file has a reader", "[EngineFilter]")
@@ -789,8 +860,8 @@ TEST_CASE_NAMED(FBaselineReadersTest, "Unit::Baseline::every baseline file has a
         kFiles["v143"].push_back("extra-table.txt");
         CHECK(Lines(BaselineReadersCheck(kAll, kFiles, fnSources)) == "v143\\extra-table.txt has no reader");
         kFiles = ReaderFiles();
-        kFiles["v143-x64"].push_back("extra-table.txt");
-        CHECK(Lines(BaselineReadersCheck(kAll, kFiles, fnSources)) == "v143-x64\\extra-table.txt has no reader");
+        kFiles["v143-Win64"].push_back("extra-table.txt");
+        CHECK(Lines(BaselineReadersCheck(kAll, kFiles, fnSources)) == "v143-Win64\\extra-table.txt has no reader");
     }
     SUBCASE("an entry with no file")
     {
@@ -820,11 +891,11 @@ TEST_CASE_NAMED(FBaselineReadersTest, "Unit::Baseline::every baseline file has a
         std::map<std::string, std::string> kSrc = ReaderSources();
         kSrc["tests\\game\\crash.cpp"] = "d(\"tests\\\\baseline\\\\v143\\\\mem-peaks.txt\");";
         CHECK(Lines(BaselineReadersCheck(kAll, ReaderFiles(), MapFn(kSrc))) ==
-              "v143-x64\\mem-peaks.txt C++ reader tests\\game\\crash.cpp does not name it");
+              "v143-Win64\\mem-peaks.txt C++ reader tests\\game\\crash.cpp does not name it");
         kSrc.erase("tests\\game\\standard.cpp");
         CHECK(Lines(BaselineReadersCheck(kAll, ReaderFiles(), MapFn(kSrc))) ==
-              "v143-x64\\mem-peaks.txt C++ reader tests\\game\\crash.cpp does not name it|"
-              "v143-x64\\commit.txt C++ reader tests\\game\\standard.cpp does not name it");
+              "v143-Win64\\mem-peaks.txt C++ reader tests\\game\\crash.cpp does not name it|"
+              "v143-Win64\\commit.txt C++ reader tests\\game\\standard.cpp does not name it");
     }
     SUBCASE("a unit-test reader that does not name its file")
     {
@@ -841,16 +912,16 @@ TEST_CASE_NAMED(FBaselineReadersTest, "Unit::Baseline::every baseline file has a
         CHECK(Lines(BaselineReadersCheck(kAll, kFiles, fnSources)) ==
               "v143\\digests.txt is in the reader map but not in tests\\baseline");
         kFiles = ReaderFiles();
-        kFiles.erase("v143-x64");
+        kFiles.erase("v143-Win64");
         const std::vector<std::string> kHits = BaselineReadersCheck(kAll, kFiles, fnSources);
         REQUIRE(!kHits.empty());
-        CHECK(kHits[0] == "tests\\baseline\\v143-x64 not found");
-        CHECK(kHits.back() == "v143-x64\\pool-sizes.txt is in the reader map but not in tests\\baseline");
+        CHECK(kHits[0] == "tests\\baseline\\v143-Win64 not found");
+        CHECK(kHits.back() == "v143-Win64\\pool-sizes.txt is in the reader map but not in tests\\baseline");
     }
     SUBCASE("the real tree passes")
     {
         std::map<std::string, std::vector<std::string> > kFiles;
-        const char* const apcFolders[] = {"v143", "v143-x64"};
+        const char* const apcFolders[] = {"v143", "v143-Win64"};
         for (size_t i = 0; i < 2; ++i)
         {
             std::vector<std::string>& kList = kFiles[apcFolders[i]];
@@ -949,8 +1020,8 @@ TEST_CASE_NAMED(FBaselineVerifyTest, "Unit::Baseline::manifest verify", "[Engine
     {
         const std::string sArchive = sManifest + "\r\n## Archive\r\n\r\n| `BattlefrontII.exe` | " + Upper(Gate::TextSha(sA)) +
                                      " |\r\n";
-        CHECK(Lines(ManifestVerify("v143-x64", Found(sArchive), kFiles, "", "").kProblems) ==
-              "archive section in the v143-x64 manifest");
+        CHECK(Lines(ManifestVerify("v143-Win64", Found(sArchive), kFiles, "", "").kProblems) ==
+              "archive section in the v143-Win64 manifest");
         CHECK(Lines(ManifestVerify("v143", Found("# x\r\n"), {}, "", "").kProblems) == "no text artifacts listed");
         const VerifyResult k = ManifestVerify("v143", Absent(), kFiles, "", "");
         CHECK(Lines(k.kLines) == "[FAIL] capture:verify - MANIFEST.md not found in the output dir");

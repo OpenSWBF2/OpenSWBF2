@@ -64,6 +64,8 @@ static inline bool FirstPersonEnabled() { return _bFirstPersonEnabled; }
 
 static bool sPauseMode;
 
+static bool sFreeCameraPause;
+
 static bool gInvincible;
 
 static bool mbMetagameRules;

@@ -7,9 +7,9 @@ import org.junit.Test
 class ProtocolTest {
     @Test
     fun parsesTheGameHello() {
-        assertEquals(Message.Hello(1, 123, "x64", "Test"), Protocol.parse("HELLO 1 123 x64 Test"))
+        assertEquals(Message.Hello(1, 123, "Win64", "Test"), Protocol.parse("HELLO 1 123 Win64 Test"))
         assertEquals(Message.Hello(1, 24108, "Win32", "Debug"), Protocol.parse("HELLO 1 24108 Win32 Debug"))
-        assertEquals(Message.Hello(2, 0, "", ""), Protocol.parse("HELLO 2 123 x64 Test"))
+        assertEquals(Message.Hello(2, 0, "", ""), Protocol.parse("HELLO 2 123 Win64 Test"))
     }
 
     @Test
@@ -41,8 +41,9 @@ class ProtocolTest {
     fun badLinesAreUnknownAndNeverThrow() {
         for (line in listOf(
             "", "STATE Other", "STATE", "STATE play", "DROPPED x", "DROPPED", "DROPPED -1", "DROPPED 7 8",
-            "HELLO", "HELLO x", "HELLO 1", "HELLO 1 123 x64", "HELLO 1 123 ARM Test", "HELLO 1 123 x64 Release",
-            "HELLO 1 abc x64 Test", "HELLO 1 123 x64 Test extra", "HELLO 99999999999 1 x64 Test",
+            "HELLO", "HELLO x", "HELLO 1", "HELLO 1 123 Win64", "HELLO 1 123 ARM Test", "HELLO 1 123 x64 Test",
+            "HELLO 1 123 Win64 Release", "HELLO 1 abc Win64 Test", "HELLO 1 123 Win64 Test extra",
+            "HELLO 99999999999 1 Win64 Test",
             "log text", "PING", " LOG x", "��",
         )) {
             assertEquals(line, Message.Unknown(line), Protocol.parse(line))

@@ -28,6 +28,7 @@ struct GateHooks
     std::string (*pSteam)();
     std::string (*pOverlay)();
     std::string (*pGameData)();
+    std::string (*pVendorX64)();
     std::string (*pMSBuild)(const std::string& sPlatform);
     std::vector<std::string> (*pMissing)(const std::string& sPlatform, const std::vector<std::string>& kDlls);
     std::vector<std::string> (*pWer)();
@@ -54,6 +55,7 @@ GateOptions NewGateOptions();
 int RunGate(const GateOptions& kOpt, const GateHooks& kHooks, std::string& sLog);
 
 bool NormalisePlatforms(const std::vector<std::string>& kIn, std::vector<std::string>& kOut, std::string& sError);
+std::string MsBuildPlatform(const std::string& sPlatform);
 bool NormaliseTier(const std::string& sIn, std::string& sOut);
 bool EvidenceInsideRepo(const std::string& sEvidence, const std::string& sRoot);
 bool IsDirectStep(const Step& kStep);
