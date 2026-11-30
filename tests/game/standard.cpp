@@ -360,6 +360,8 @@ TEST_CASE_NAMED(FStandardTest25, "Game::Standard::render-sound-on", "[ProductFil
     kRun.AddArg(StandardArgs("render-sound-on", std::string(kStandard) + " " + RenderTail() + " -win -handsoff -soakturns 300"));
     AddStandardTests(kRun);
     PacingTest(kRun, "fps:80,vsync:off,interval:0x80000000,waitquery:0,timer:hires|period");
+    kRun.AddInGameTest("Game.Render.VidModeFile", "read:0");
+    kRun.AddInGameTest("Game.Render.CpuRegistry", "cpureg:0,cpunamereg:0");
     kRun.AddInGameTest("Game.Render.Gamma");
     kRun.Start();
     kRun.Wait();

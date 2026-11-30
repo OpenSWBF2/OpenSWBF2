@@ -3342,6 +3342,13 @@ void RedRenderer::pcRenderPrimitive(pcRedPrimitive* pPrim, pcRedShader* pShader,
     }
 
     unsigned int uiState = (pCurShader->*(pCurShader->GetStateFunc))(pItem);
+    if (!pCurShader->AcceptState(uiState))
+    {
+        pItem->Free();
+        --m_curRenderItemOffset;
+        m_uiCurMatrixPoolOffset = iSavedMatrixOffset;
+        return;
+    }
     pItem->uiShaderState = uiState;
     if (uiFlags & 0x200)
     {
@@ -3376,7 +3383,7 @@ void RedRenderer::pcRenderPrimitive(pcRedPrimitive* pPrim, pcRedShader* pShader,
             else if (m_bScreenSpaceShadows)
             {
                 unsigned int uiZState = pItem->pRootShader->GetZPrepassState();
-                if (uiZState != (unsigned int)-1)
+                if (uiZState != (unsigned int)-1 && m_systemShaders[SYSTEM_SHADER_ZPREPASS]->AcceptState(uiZState))
                 {
                     unsigned int uiZPassCaps = m_systemShaders[SYSTEM_SHADER_ZPREPASS]->GetPassCaps(uiZState, 0);
                     unsigned char low = (unsigned char)internalGetTransformAndLightingID(
@@ -3484,11 +3491,12 @@ void RedRenderer::pcRenderPrimitive(pcRedPrimitive* pPrim, pcRedShader* pShader,
             key.translucent.pass = 2;
 
             unsigned int uiZState = pItem->pRootShader->GetZPrepassState();
-            unsigned int uiZPassCaps =
-                m_systemShaders[SYSTEM_SHADER_ZPREPASS]->GetShaderDef()->m_states[uiZState].pass[0].uiPassCaps;
+            const bool bZStateAccepted = m_systemShaders[SYSTEM_SHADER_ZPREPASS]->AcceptState(uiZState);
             const bool bZPrepassPoolHasRoom = PoolMath::RenderItemHasRoom(m_curRenderItemOffset, 0x128c);
-            if (bZPrepassPoolHasRoom)
+            if (bZStateAccepted && bZPrepassPoolHasRoom)
             {
+                unsigned int uiZPassCaps =
+                    m_systemShaders[SYSTEM_SHADER_ZPREPASS]->GetShaderDef()->m_states[uiZState].pass[0].uiPassCaps;
                 unsigned int copyCount = m_curRenderItemOffset;
                 RenderItem* pCopy = &m_renderItemPool[copyCount];
                 m_curRenderItemOffset = copyCount + 1;
@@ -3524,7 +3532,7 @@ void RedRenderer::pcRenderPrimitive(pcRedPrimitive* pPrim, pcRedShader* pShader,
 
                 m_preShadowTransparentItems.Push(pCopy, ~copyKey.id);
             }
-            else
+            else if (bZStateAccepted)
             {
                 ensure(bZPrepassPoolHasRoom);
             }
@@ -7112,7 +7120,12 @@ void RedRenderer::internalRenderImmediate(RenderItem* pItem)
         if (pItem->uiCurrentShader)
         {
             pcRedShader* pNext = pItem->pShaderChain[pItem->uiCurrentShader];
-            pItem->uiShaderState = (pNext->*pNext->GetStateFunc)(pItem);
+            const unsigned int uiNextState = (pNext->*pNext->GetStateFunc)(pItem);
+            if (!pNext->AcceptState(uiNextState))
+            {
+                break;
+            }
+            pItem->uiShaderState = uiNextState;
         }
 
         unsigned int uiState = pItem->uiShaderState;
@@ -8155,7 +8168,13 @@ void RedRenderer::internalRenderFromHeap(HEAP& heap)
         {
             ++pItem->uiCurrentShader;
             pcRedShader* pShader = pItem->pShaderChain[pItem->uiCurrentShader];
-            pItem->uiShaderState = (pShader->*pShader->GetStateFunc)(pItem);
+            const unsigned int uiNextState = (pShader->*pShader->GetStateFunc)(pItem);
+            if (!pShader->AcceptState(uiNextState))
+            {
+                pItem->Free();
+                return;
+            }
+            pItem->uiShaderState = uiNextState;
             sortId.t_pass = 0;
             sortId.t_customID = pItem->pShaderChain[pItem->uiCurrentShader]->GetID(pItem->uiShaderState);
             sortId.t_tnl = internalGetTransformAndLightingID(
@@ -8186,7 +8205,13 @@ void RedRenderer::internalRenderFromHeap(HEAP& heap)
         {
             ++pItem->uiCurrentShader;
             pcRedShader* pShader = pItem->pShaderChain[pItem->uiCurrentShader];
-            pItem->uiShaderState = (pShader->*pShader->GetStateFunc)(pItem);
+            const unsigned int uiNextState = (pShader->*pShader->GetStateFunc)(pItem);
+            if (!pShader->AcceptState(uiNextState))
+            {
+                pItem->Free();
+                return;
+            }
+            pItem->uiShaderState = uiNextState;
             sortId.o_pass = 0;
             sortId.o_customID = GetShaderID_(pItem->pShaderChain[pItem->uiCurrentShader], pItem,
                                              pItem->uiShaderState);

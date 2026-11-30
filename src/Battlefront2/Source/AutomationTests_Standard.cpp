@@ -21,6 +21,7 @@
 #include "RedEngineFL/Application/pc/pcWindow.h"
 #include "RedEngineFL/Graphics/PC/pcDisplayLogic.h"
 #include "RedEngineFL/Graphics/PC/pcGammaPass.h"
+#include "RedEngineFL/Graphics/PC/pcRedAutoSettings.h"
 #include "RedEngineFL/Graphics/PC/pcRedRenderer.h"
 #include "RedEngineFL/Memory/RedMemory.h"
 #include "RedEngineFL/Memory/RedMemoryMi.h"
@@ -302,6 +303,48 @@ bool FGameRenderPacingTest::RunTest(char const* pcParameters)
     CheckText(*this, pcParameters, "interval", acInterval);
     CheckCount(*this, pcParameters, "waitquery", kState.bWaitQuery ? 1u : 0u);
     CheckChoice(*this, pcParameters, "timer", kState.pcTimer);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGameRenderVidModeFileTest, "Game.Render.VidModeFile", EAutomationTestFlags::ProductFilter)
+
+bool FGameRenderVidModeFileTest::RunTest(char const* pcParameters)
+{
+    static char const* const sapcKeys[] = {"read"};
+    if (!KnownKeys(*this, pcParameters, sapcKeys, sizeof(sapcKeys) / sizeof(sapcKeys[0])))
+    {
+        return false;
+    }
+    char acWanted[8];
+    if (!FindParam(pcParameters, "read", acWanted, sizeof(acWanted)))
+    {
+        AddError("parameter read is missing");
+        return false;
+    }
+    CheckCount(*this, pcParameters, "read", RedVideoConfig::m_VidModeFileRead ? 1u : 0u);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGameRenderCpuRegistryTest, "Game.Render.CpuRegistry", EAutomationTestFlags::ProductFilter)
+
+bool FGameRenderCpuRegistryTest::RunTest(char const* pcParameters)
+{
+    static char const* const sapcKeys[] = {"cpureg", "cpunamereg"};
+    if (!KnownKeys(*this, pcParameters, sapcKeys, sizeof(sapcKeys) / sizeof(sapcKeys[0])))
+    {
+        return false;
+    }
+    for (size_t i = 0; i < sizeof(sapcKeys) / sizeof(sapcKeys[0]); ++i)
+    {
+        char acWanted[16];
+        if (!FindParam(pcParameters, sapcKeys[i], acWanted, sizeof(acWanted)))
+        {
+            AddError("parameter %s is missing", sapcKeys[i]);
+            return false;
+        }
+    }
+    CheckCount(*this, pcParameters, "cpureg", (unsigned int)RedAutoSettings::sCpuRegResult);
+    CheckCount(*this, pcParameters, "cpunamereg", (unsigned int)RedAutoSettings::sCpuNameRegResult);
     return true;
 }
 

@@ -96,7 +96,11 @@ void DriveFree(const std::string& sPath, std::string& sDrive, unsigned long long
 std::string GameDataRoot();
 std::string GameDataManifestHash(const std::string& sRoot);
 KeyPairs VendorDllHashes(const std::string& sWorkerDir, const std::string& sSystemDir, const std::string& sPlatform);
+typedef std::string (*UserEnvFn)(const std::string& sName);
+std::string UserEnvText(const std::string& sName);
+std::string VendorX64Dir(UserEnvFn pUser);
 std::string VendorX64Dir();
+void AdoptVendorX64(UserEnvFn pUser);
 KeyPairs VendorSwapHashes(const std::string& sGroup, const std::string& sPlatform, const std::string& sVendorX64);
 
 struct ToolchainFacts
@@ -122,6 +126,9 @@ struct PreflightFacts
     unsigned long long uRepoFree;
     std::string sGameData;
     std::vector<ToolchainFacts> kToolchain;
+    bool bVendorNeeded;
+    std::string sVendorX64;
+    bool bVendorSteam;
 };
 
 struct PreflightResult

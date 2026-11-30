@@ -83,6 +83,7 @@ struct Stub
     std::vector<std::string> kJudgeOuts;
     std::vector<ProcessSpec> kSpecs;
     int iStamp;
+    std::string sUserEnv;
 };
 
 Stub& S()
@@ -264,6 +265,18 @@ std::vector<PreflightResult> StubPreflight(const std::string& sRoot, const std::
 std::string StubVendorX64()
 {
     return std::string();
+}
+
+std::string StubUserEnv(const std::string& sName)
+{
+    return sName == "SWBF2_VENDOR_X64" ? S().sUserEnv : std::string();
+}
+
+std::string ProcessVendorX64()
+{
+    wchar_t acText[1024];
+    const DWORD uLen = GetEnvironmentVariableW(L"SWBF2_VENDOR_X64", acText, 1024);
+    return uLen > 0 && uLen < 1024 ? WideToUtf8(acText) : std::string();
 }
 
 GateHooks StubHooks()
@@ -823,9 +836,10 @@ TEST_CASE_NAMED(FGateRunTest13, "Unit::Gate::retention and Resume", "[EngineFilt
     CHECK_MESSAGE(fr.iCode == 1, fr.sLog);
     CHECK(DirExists(JoinPath(sGateRoot, sFailRun)));
     CHECK(sFailRun != kRuns.back());
-    const GateRun rr = f.Gate("plan", std::string(), true);
+    const GateRun rr = f.Gate("phase", std::string(), true);
     CHECK_MESSAGE(rr.iCode == 0, rr.sLog);
-    CHECK_MESSAGE(HasLine(rr, "gate: tier plan platform Win32 run " + JoinPath(sGateRoot, sFailRun)), rr.sLog);
+    CHECK_MESSAGE(Marked(rr, "run-b"), rr.sLog);
+    CHECK_MESSAGE(HasLine(rr, "gate: tier phase platform Win32 run " + JoinPath(sGateRoot, sFailRun)), rr.sLog);
     CHECK_MESSAGE(HasLine(rr, "[RESUMED] gate:build "), rr.sLog);
     CHECK(DirExists(JoinPath(sGateRoot, sFailRun)));
     CHECK_FALSE(DirExists(JoinPath(sGateRoot, "20000101-000002")));
@@ -1278,4 +1292,141 @@ TEST_CASE_NAMED(FGateRunTest25, "Unit::Gate::a scanner source is keyed by harden
     }
     CHECK(!kExpected.empty());
     CHECK(JoinText(kKeyed, ", ") == JoinText(kExpected, ", "));
+}
+
+TEST_CASE_NAMED(FGateRunTest27, "Unit::Gate::a step leaves its key text in its run folder whether it runs or carries", "[EngineFilter]")
+{
+    Fixture f;
+    FullRun(f);
+    CheckCarried(f.Gate("plan"), "corpus");
+    const std::string sGateRoot = JoinPath(f.sRoot, "artifacts\\gate");
+    std::string sRan;
+    std::string sCarried;
+    REQUIRE(ReadTextFile(JoinPath(sGateRoot, "20000101-000001\\Win32\\corpus\\key.txt"), sRan));
+    REQUIRE(ReadTextFile(JoinPath(sGateRoot, "20000101-000002\\Win32\\corpus\\key.txt"), sCarried));
+    const std::vector<std::string> kLines = SplitLines(sRan);
+    CHECK(std::find(kLines.begin(), kLines.end(), "step\tcorpus") != kLines.end());
+    CHECK(sRan.find("\ncmd:tests\\unit\\movie_corpus.cpp\t") != std::string::npos);
+    CHECK(sRan == sCarried);
+    CHECK(TextSha(sRan) == f.Result("corpus", "RunKey"));
+}
+
+TEST_CASE_NAMED(FGateRunTest28, "Unit::Gate::no keyed command line has an include directory under the checkout", "[EngineFilter]")
+{
+    const StepTable kTable = RealSteps();
+    const std::string sRoot = RepoRoot();
+    const std::string sTlog = "obj\\Tests\\" + RunnerPlatform() + "\\" + RunnerConfig() + "\\OpenSWBF2Tests.tlog";
+    const std::string sDir = JoinPath(sRoot, sTlog);
+    ReadTlog kRead;
+    REQUIRE_MESSAGE(LoadReadTlog(JoinPath(sDir, "CL.read.1.tlog"), sRoot, kRead), sDir);
+    std::string sText;
+    REQUIRE_MESSAGE(ReadTextFile(JoinPath(sDir, "CL.command.1.tlog"), sText), sDir);
+    std::map<std::string, std::string> kText;
+    CommandTlogText(sText, sRoot, kText);
+    ExpandVars kVars;
+    kVars.push_back(std::make_pair(std::string("$Platform"), RunnerPlatform()));
+    size_t uIncludes = 0;
+    std::vector<std::string> kBad;
+    for (size_t i = 0; i < kTable.kSteps.size(); ++i)
+    {
+        const Step& s = kTable.kSteps[i];
+        if (s.kSources.empty() || LowerText(ExpandText(s.sTlog, kVars)) != LowerText(sTlog))
+        {
+            continue;
+        }
+        KeyFilesInput kIn;
+        kIn.pTree = 0;
+        kIn.kSources = s.kSources;
+        kIn.pRead = &kRead;
+        kIn.pCommands = &kText;
+        kIn.pHash = 0;
+        std::map<std::string, std::string> kFiles;
+        std::string sState;
+        KeyFiles(kIn, kFiles, sState);
+        for (std::map<std::string, std::string>::const_iterator it = kFiles.begin(); it != kFiles.end(); ++it)
+        {
+            if (it->first.compare(0, 4, "cmd:") != 0)
+            {
+                continue;
+            }
+            std::string sCommand = it->second;
+            std::replace(sCommand.begin(), sCommand.end(), '\n', ' ');
+            const std::vector<std::string> kTokens = SplitText(sCommand, ' ');
+            for (size_t t = 0; t < kTokens.size(); ++t)
+            {
+                const size_t uStart = kTokens[t].find_first_not_of('"');
+                if (uStart == std::string::npos || kTokens[t].compare(uStart, 2, "/I") != 0)
+                {
+                    continue;
+                }
+                ++uIncludes;
+                if (kTokens[t].find("$ROOT") != std::string::npos)
+                {
+                    kBad.push_back(s.sName + " " + it->first + " " + kTokens[t]);
+                }
+            }
+        }
+    }
+    CHECK(uIncludes > 0);
+    const size_t uBad = kBad.size();
+    const std::string sFirst = kBad.empty() ? std::string() : kBad[0];
+    CHECK_MESSAGE(kBad.empty(),
+                  uBad << " of " << uIncludes << " keyed include tokens are under the checkout, first: " << sFirst);
+}
+
+TEST_CASE_NAMED(FGateRunTest29, "Unit::Gate::only a Win64 step with a DllDir needs the vendor folder", "[EngineFilter]")
+{
+    StepTable kTable;
+    std::vector<std::string> kProblems;
+    ParseSteps(std::string(kStubTable) + "DllDir=bin\\$Platform\\Debug\r\n", kTable, kProblems);
+    REQUIRE(kProblems.empty());
+    std::vector<PreflightSelection> kSel(1);
+    kSel[0].sPlatform = "Win32";
+    kSel[0].kSteps.push_back(FindStep(kTable, "corpus"));
+    CHECK_FALSE(VendorX64Needed(kSel));
+    kSel[0].sPlatform = "Win64";
+    CHECK(VendorX64Needed(kSel));
+    kSel[0].kSteps[0] = FindStep(kTable, "run-a");
+    CHECK_FALSE(VendorX64Needed(kSel));
+}
+
+TEST_CASE_NAMED(FGateRunTest30, "Unit::Gate::Resume stops at a step that has to run into a folder that exists", "[EngineFilter]")
+{
+    Fixture f;
+    S().sFail = "run-a";
+    const GateRun fr = f.Gate("plan");
+    S().sFail.clear();
+    REQUIRE_MESSAGE(fr.iCode == 1, fr.sLog);
+    const std::string sWork = JoinPath(f.sRoot, "artifacts\\gate\\20000101-000001\\Win32\\run-a");
+    REQUIRE_MESSAGE(DirExists(sWork), fr.sLog);
+    REQUIRE(WriteTextFile(JoinPath(sWork, "kept.txt"), "kept\r\n"));
+    const GateRun rr = f.Gate("plan", std::string(), true);
+    CHECK_MESSAGE(rr.iCode == 2, rr.sLog);
+    CHECK_MESSAGE(!Marked(rr, "run-a"), rr.sLog);
+    CHECK_MESSAGE(HasLine(rr, "gate: -Resume stops: run-a Win32 has to run and its folder " + sWork + " already exists"),
+                  rr.sLog);
+    CHECK(FileExists(JoinPath(sWork, "kept.txt")));
+}
+
+TEST_CASE_NAMED(FGateRunTest31, "Unit::Gate::the vendor folder comes from the process then the user environment", "[EngineFilter]")
+{
+    const std::string sSaved = ProcessVendorX64();
+    Stub& s = S();
+    s = Stub();
+    s.sUserEnv = "U:\\user-vendor";
+    SetEnvironmentVariableW(L"SWBF2_VENDOR_X64", NULL);
+    CHECK(VendorX64Dir(StubUserEnv) == "U:\\user-vendor");
+    CHECK(ProcessVendorX64().empty());
+    AdoptVendorX64(StubUserEnv);
+    CHECK(ProcessVendorX64() == "U:\\user-vendor");
+    SetEnvironmentVariableW(L"SWBF2_VENDOR_X64", L"P:\\process-vendor");
+    CHECK(VendorX64Dir(StubUserEnv) == "P:\\process-vendor");
+    AdoptVendorX64(StubUserEnv);
+    CHECK(ProcessVendorX64() == "P:\\process-vendor");
+    SetEnvironmentVariableW(L"SWBF2_VENDOR_X64", NULL);
+    s.sUserEnv.clear();
+    CHECK(VendorX64Dir(StubUserEnv).empty());
+    AdoptVendorX64(StubUserEnv);
+    CHECK(ProcessVendorX64().empty());
+    SetEnvironmentVariableW(L"SWBF2_VENDOR_X64", sSaved.empty() ? NULL : Utf8ToWide(sSaved).c_str());
 }

@@ -714,12 +714,17 @@ StepKey RootedKey(const std::string& sRoot, const std::vector<unsigned char>& kE
     KeyPairs kExePairs;
     kExePairs.push_back(std::make_pair(std::string("bin\\Win32\\Release\\BattlefrontII.exe"), sExeHash));
     const std::string sUpper = UpperText(sRoot);
-    const std::string sTlog = "^" + sUpper + "\\SRC\\A.CPP\r\n/c /I" + sUpper +
-                              "\\SRC /Z7 /FC /experimental:deterministic \"/pathmap:" + sRoot + "\\=.\\\\\" " + sUpper +
-                              "\\SRC\\A.CPP\r\n";
+    const std::string sTlog = "^" + sUpper + "\\SRC\\A.CPP\r\n/c /I..\\SRC /I. /Z7 /Fo\"" + sUpper +
+                              "\\TESTS\\..\\OBJ\\\\\" /FC /experimental:deterministic \"/pathmap:" + sRoot +
+                              "\\=.\\\\\" " + sUpper + "\\SRC\\A.CPP\r\n";
     std::map<std::string, std::string> kCommands;
     ParseCommandTlog(sTlog, sRoot, kCommands);
     REQUIRE(kCommands.size() == 1);
+    std::map<std::string, std::string> kText;
+    CommandTlogText(sTlog, sRoot, kText);
+    REQUIRE(kText.size() == 1);
+    CHECK(kText.begin()->second == "/C /I..\\SRC /I. /Z7 /FO\"$ROOT\\TESTS\\..\\OBJ\\\\\" /FC /EXPERIMENTAL:DETERMINISTIC "
+                                   "\"/PATHMAP:$ROOT\\=.\\\\\" $ROOT\\SRC\\A.CPP");
     KeyInput k = PinnedInput();
     SetHeader(k, "config", "Release");
     SetHeader(k, "asanrt", "none");
@@ -749,6 +754,7 @@ TEST_CASE_NAMED(FGateKeysTest11, "Unit::Gate::two roots with the same binaries g
     const std::string sShort = TempDir("root1");
     const std::string sLong = TempDir("second-checkout-root");
     const std::string sSpaced = TempDir("third checkout root");
+    const std::string sMarked = TempDir("fourth-checkout_root");
     REQUIRE(sShort.size() != sLong.size());
     const std::vector<unsigned char> kExe = MakePe(false);
     std::vector<unsigned char> kRebuilt = kExe;
@@ -767,6 +773,9 @@ TEST_CASE_NAMED(FGateKeysTest11, "Unit::Gate::two roots with the same binaries g
     const StepKey kThird = RootedKey(sSpaced, kExe, kDll);
     CHECK(kFirst.sRunText == kThird.sRunText);
     CHECK(kFirst.sRunKey == kThird.sRunKey);
+    const StepKey kFourth = RootedKey(sMarked, kExe, kDll);
+    CHECK(kFirst.sRunText == kFourth.sRunText);
+    CHECK(kFirst.sRunKey == kFourth.sRunKey);
     CHECK(kFirst.sRunText.find("cmd:src\\a.cpp\t") != std::string::npos);
     std::vector<unsigned char> kChanged = kRebuilt;
     kChanged[0x3F0] ^= 0xFF;
@@ -778,6 +787,7 @@ TEST_CASE_NAMED(FGateKeysTest11, "Unit::Gate::two roots with the same binaries g
           CommandRootToken("\"/pathmap:" + sShort + "\\=.\\\\\"", sShort));
     RemoveRoot(sShort);
     RemoveRoot(sSpaced);
+    RemoveRoot(sMarked);
     RemoveRoot(sLong);
 }
 

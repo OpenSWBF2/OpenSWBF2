@@ -174,7 +174,8 @@ TEST_CASE_NAMED(FCommandLineTest4, "Unit::CommandLine::command line switches mov
         CHECK(capture.Count("-movietest needs") == 0);
     }
     const char* apcBadTest[] = { "-movietest shell.mvs:0xB4A21ED9 geo1c_con", "-movietest shell.bik:0x1:5 geo1c_con",
-        "-movietest ..\shell.mvs:0x1:5 geo1c_con", "-movietest a/b.mvs:0x1:5 geo1c_con", "-movietest .mvs:0x1:5 geo1c_con",
+        "-movietest ..\\shell.mvs:0x1:5 geo1c_con", "-movietest a/b.mvs:0x1:5 geo1c_con", "-movietest a\\b.mvs:0x1:5 geo1c_con",
+        "-movietest .mvs:0x1:5 geo1c_con",
         "-movietest shell.mvs:0x:5 geo1c_con", "-movietest shell.mvs:0x123456789:5 geo1c_con",
         "-movietest shell.mvs:0x1G:5 geo1c_con", "-movietest shell.mvs:a.b:5 geo1c_con", "-movietest shell.mvs::5 geo1c_con",
         "-movietest shell.mvs:0x1:0 geo1c_con", "-movietest shell.mvs:0x1:100001 geo1c_con",

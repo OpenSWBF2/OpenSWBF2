@@ -545,6 +545,15 @@ void RedParticleRenderer::AddParticleToBuffers(void* pVertices, unsigned short* 
             break;
         }
 
+        if (info.mPit == PIT_LASER_END)
+        {
+            for (; nIndices < numIndicesAdded(PIT_LASER_END); ++nIndices)
+            {
+                pIndices[nIndices] = b;
+            }
+            nVerts = numVertsAdded(PIT_LASER_END);
+        }
+
         pIndices += nIndices;
         if (m_blendMode == BLEND_BLUR)
         {

@@ -37,6 +37,11 @@ void _LoadVendorDeviceOverrides();
 
 void DoAutoDetection();
 
+#ifdef OPENSWBF2_TEST
+extern long sCpuRegResult;
+extern long sCpuNameRegResult;
+#endif
+
 }
 
 unsigned long GetCpuSpeed();
@@ -137,6 +142,9 @@ namespace RedVideoConfig
 extern IDirect3D9* m_pD3D;
 extern bool m_MultiSampleDriverControlled;
 extern unsigned int m_MemoryHint;
+#ifdef OPENSWBF2_TEST
+extern bool m_VidModeFileRead;
+#endif
 
 void VidMode_Init(IDirect3D9* pD3D);
 void VidMode_StartupVoodoo(IDirect3D9* pD3D);

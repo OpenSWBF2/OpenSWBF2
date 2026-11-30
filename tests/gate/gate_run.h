@@ -37,6 +37,7 @@ struct GateHooks
 };
 
 GateHooks MachineHooks();
+bool VendorX64Needed(const std::vector<PreflightSelection>& kSel);
 
 struct GateOptions
 {

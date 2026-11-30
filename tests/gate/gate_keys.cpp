@@ -990,12 +990,11 @@ std::string CommandRootToken(const std::string& sCommand, const std::string& sRo
     }
 }
 
-void ParseCommandTlog(const std::string& sText, const std::string& sRoot, std::map<std::string, std::string>& kCommands)
+void CommandTlogText(const std::string& sText, const std::string& sRoot, std::map<std::string, std::string>& kText)
 {
     const std::string sRootSlash = WithSlash(sRoot);
-    kCommands.clear();
+    kText.clear();
     std::vector<std::string> kCur;
-    std::map<std::string, std::string> kText;
     const std::vector<std::string> kLines = SplitLines(sText);
     for (size_t i = 0; i < kLines.size(); ++i)
     {
@@ -1031,9 +1030,20 @@ void ParseCommandTlog(const std::string& sText, const std::string& sRoot, std::m
             }
         }
     }
+    for (std::map<std::string, std::string>::iterator it = kText.begin(); it != kText.end(); ++it)
+    {
+        it->second = CommandRootToken(it->second, sRoot);
+    }
+}
+
+void ParseCommandTlog(const std::string& sText, const std::string& sRoot, std::map<std::string, std::string>& kCommands)
+{
+    std::map<std::string, std::string> kText;
+    CommandTlogText(sText, sRoot, kText);
+    kCommands.clear();
     for (std::map<std::string, std::string>::const_iterator it = kText.begin(); it != kText.end(); ++it)
     {
-        kCommands[it->first] = TextSha(CommandRootToken(it->second, sRoot));
+        kCommands[it->first] = TextSha(it->second);
     }
 }
 

@@ -39,6 +39,7 @@ pcRedShaderDef::pcRedShaderDef(const char* pcName)
     m_vertexShaderPool = 0;
     m_uiNumShadersToBind = 0;
     m_apShadersToBind = 0;
+    m_bStateRefused = false;
 }
 
 // FUNCTION: SWBF2 0x006ac640
@@ -53,6 +54,7 @@ pcRedShaderDef::pcRedShaderDef()
     m_vertexShaderPool = 0;
     m_uiNumShadersToBind = 0;
     m_apShadersToBind = 0;
+    m_bStateRefused = false;
 }
 
 // FUNCTION: SWBF2 0x006ac6a0
@@ -400,6 +402,7 @@ void pcRedShaderDef::Reset()
     PblCrtFree(m_apShadersToBind);
     m_uiNumShadersToBind = 0;
     m_apShadersToBind = 0;
+    m_bStateRefused = false;
 }
 
 // FUNCTION: SWBF2 0x006ad150

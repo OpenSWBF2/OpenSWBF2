@@ -6,6 +6,7 @@
 #include "PebbleFL/Common/PblHashTable.h"
 #include "PebbleFL/Common/PblRef.h"
 #include "RedEngineFL/Graphics/RedColor.h"
+#include "RedEngineFL/Util/RedLog.h"
 
 #include "pcRedAutoSettings.h"
 
@@ -131,6 +132,22 @@ public:
         return m_states[uiState].pass[uiPass].uiPassCaps;
     }
 
+    static bool AcceptState(unsigned int uiRenderTypeHash, unsigned int uiNumStates, unsigned int uiState,
+                            bool& bRefused)
+    {
+        if (uiState < uiNumStates)
+        {
+            return true;
+        }
+        if (!bRefused)
+        {
+            bRefused = true;
+            LOG(LogRender, Warning, "Shader definition 0x%08X has %u states, state %u refused", uiRenderTypeHash,
+                uiNumStates, uiState);
+        }
+        return false;
+    }
+
     void Reset();
 
     static void __cdecl Cleanup();
@@ -155,6 +172,7 @@ public:
     PipelineT m_supportedPipeline;
     unsigned int m_uiNumShadersToBind;
     pcRedShader** m_apShadersToBind;
+    bool m_bStateRefused;
 
 
     static unsigned int s_IDCount;
@@ -255,6 +273,12 @@ public:
         (this->*RenderFunc)(pItem, uiPass);
     }
 
+
+    bool AcceptState(unsigned int uiState) const
+    {
+        pcRedShaderDef* pDef = GetShaderDef();
+        return pcRedShaderDef::AcceptState(GetRenderTypeHash(), pDef->m_uiNumStates, uiState, pDef->m_bStateRefused);
+    }
     // FUNCTION: SWBF2 0x006ac870
     static void __cdecl Init();
 

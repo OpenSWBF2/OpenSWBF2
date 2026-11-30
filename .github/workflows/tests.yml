@@ -43,7 +43,9 @@ jobs:
         if: failure() || cancelled()
         with:
           name: asan-artifacts
-          path: artifacts/
+          path: |
+            artifacts/
+            !**/smoke-workers/**
           if-no-files-found: ignore
           retention-days: 7
 
@@ -71,6 +73,8 @@ jobs:
         if: failure() || cancelled()
         with:
           name: full-artifacts
-          path: artifacts/
+          path: |
+            artifacts/
+            !**/smoke-workers/**
           if-no-files-found: ignore
           retention-days: 7
