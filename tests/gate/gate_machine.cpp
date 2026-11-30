@@ -1292,9 +1292,34 @@ KeyPairs VendorDllHashes(const std::string& sWorkerDir, const std::string& sSyst
     return k;
 }
 
+std::string UserEnvText(const std::string& sName)
+{
+    std::string sOut;
+    RegText(HKEY_CURRENT_USER, L"Environment", Utf8ToWide(sName).c_str(), 0, sOut);
+    return sOut;
+}
+
+std::string VendorX64Dir(UserEnvFn pUser)
+{
+    const std::string sProcess = EnvText(L"SWBF2_VENDOR_X64");
+    return sProcess.empty() ? pUser("SWBF2_VENDOR_X64") : sProcess;
+}
+
 std::string VendorX64Dir()
 {
-    return EnvText(L"SWBF2_VENDOR_X64");
+    return VendorX64Dir(UserEnvText);
+}
+
+void AdoptVendorX64(UserEnvFn pUser)
+{
+    if (EnvText(L"SWBF2_VENDOR_X64").empty())
+    {
+        const std::string sUser = pUser("SWBF2_VENDOR_X64");
+        if (!sUser.empty())
+        {
+            SetEnvironmentVariableW(L"SWBF2_VENDOR_X64", Utf8ToWide(sUser).c_str());
+        }
+    }
 }
 
 KeyPairs VendorSwapHashes(const std::string& sGroup, const std::string& sPlatform, const std::string& sVendorX64)
@@ -1427,6 +1452,27 @@ std::vector<PreflightResult> PreflightVerdicts(const PreflightFacts& kFacts)
     k.sCheck = "toolchain";
     k.bPass = kTc.empty();
     k.sText = k.bPass ? "MSBuild, dumpbin and runtimes present for " + JoinText(kPlats, ", ") : JoinText(kTc, "; ");
+    kOut.push_back(k);
+
+    k.sCheck = "vendor";
+    k.bPass = !kFacts.bVendorNeeded || kFacts.bVendorSteam;
+    if (!kFacts.bVendorNeeded)
+    {
+        k.sText = "no selected Win64 step reads the vendor folder";
+    }
+    else if (kFacts.sVendorX64.empty())
+    {
+        k.sText = "SWBF2_VENDOR_X64 is set neither in the process nor in HKCU\\Environment, and a selected Win64 step "
+                  "reads steam_api64.dll from that folder";
+    }
+    else if (!kFacts.bVendorSteam)
+    {
+        k.sText = "steam_api64.dll is missing from the SWBF2_VENDOR_X64 folder " + kFacts.sVendorX64;
+    }
+    else
+    {
+        k.sText = "steam_api64.dll in " + kFacts.sVendorX64;
+    }
     kOut.push_back(k);
     return kOut;
 }

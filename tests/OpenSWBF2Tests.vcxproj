@@ -48,7 +48,7 @@
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
       <PreprocessorDefinitions>_CRT_SECURE_NO_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <AdditionalIncludeDirectories>$(MSBuildThisFileDirectory)..\src;$(MSBuildThisFileDirectory)..\src\LuaFL\include;$(MSBuildThisFileDirectory)..\src\LuaFL\src;$(MSBuildThisFileDirectory);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>..\src;..\src\LuaFL\include;..\src\LuaFL\src;.;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
@@ -94,7 +94,7 @@
     <ClCompile Include="..\src\RedEngineFL\movie\pc\pcRedMovieConvert.cpp" />
     <ClCompile Include="..\src\RedEngineFL\movie\pc\pcRedMovieAlloc.cpp" />
     <ClCompile Include="..\src\RedEngineFL\movie\pc\pcRedMovieDecoder.cpp">
-      <AdditionalIncludeDirectories>$(MSBuildThisFileDirectory)..\src\FFmpegFL;$(MSBuildThisFileDirectory)..\src\FFmpegFL\config\common;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>..\src\FFmpegFL;..\src\FFmpegFL\config\common;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <ClCompile Include="..\src\lglcd\lgLcd.cpp" />
     <ClCompile Include="..\src\PebbleFL\Common\PblTime.cpp" />
@@ -117,6 +117,9 @@
     <ClCompile Include="..\src\Battlefront2\Platform\Pc\pcProgress.cpp" />
     <ClCompile Include="..\src\RedEngineFL\Application\pc\pcFrameLimiter.cpp" />
     <ClCompile Include="..\src\RedEngineFL\Application\pc\pcMessageDrain.cpp" />
+    <ClCompile Include="..\src\RedEngineFL\Application\pc\pcRedParticle.cpp" />
+    <ClCompile Include="..\src\RedEngineFL\Application\Renderable.cpp" />
+    <ClCompile Include="..\src\RedEngineFL\Graphics\RedCamera.cpp" />
     <ClCompile Include="..\src\RedEngineFL\Util\RedLog.cpp" />
     <ClCompile Include="..\src\RedEngineFL\Util\RedMissionLog.cpp" />
     <ClCompile Include="..\src\RedEngineFL\Util\RedStack.cpp" />
@@ -190,7 +193,7 @@
     <ClCompile Include="..\src\RedEngineFL\Memory\RedMemoryMi.cpp" />
     <ClCompile Include="..\src\mimalloc\src\static.c">
       <CompileAs>CompileAsCpp</CompileAs>
-      <AdditionalIncludeDirectories>$(MSBuildThisFileDirectory)..\src;$(MSBuildThisFileDirectory)..\src\mimalloc\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>..\src;..\src\mimalloc\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>MI_PAGE_CACHE_OFFSET=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <PreprocessorDefinitions Condition="'$(Configuration)'=='Debug'">MI_DEBUG=2;MI_SECURE=0;MI_NO_GETENV=1;MI_USE_RTLGENRANDOM;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <PreprocessorDefinitions Condition="'$(Configuration)'=='Release'">MI_DEBUG=0;MI_SECURE=4;MI_NO_GETENV=1;MI_USE_RTLGENRANDOM;%(PreprocessorDefinitions)</PreprocessorDefinitions>

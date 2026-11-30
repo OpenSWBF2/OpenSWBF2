@@ -61,6 +61,7 @@ void ParseReadTlog(const std::string& sText, const std::string& sRoot, ReadTlog&
 void MarkStaleUnits(ReadTlog& kTlog, const std::string& sRoot, unsigned long long uTlogTime, FileTimeFn pTime);
 bool LoadReadTlog(const std::string& sPath, const std::string& sRoot, ReadTlog& kTlog);
 std::string CommandRootToken(const std::string& sCommand, const std::string& sRoot);
+void CommandTlogText(const std::string& sText, const std::string& sRoot, std::map<std::string, std::string>& kText);
 void ParseCommandTlog(const std::string& sText, const std::string& sRoot, std::map<std::string, std::string>& kCommands);
 bool LoadCommandTlog(const std::string& sPath, const std::string& sRoot, std::map<std::string, std::string>& kCommands);
 

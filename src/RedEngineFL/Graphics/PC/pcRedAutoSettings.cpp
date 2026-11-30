@@ -187,6 +187,11 @@ inline void VidConfig::AddVidMode(int iWidth, int iHeight, D3DMULTISAMPLE_TYPE e
 namespace RedAutoSettings
 {
 
+#ifdef OPENSWBF2_TEST
+long sCpuRegResult = -1;
+long sCpuNameRegResult = -1;
+#endif
+
 // FUNCTION: SWBF2 0x006e9b80
 void _SetGeneration(RenderOptionsT* pOptions)
 {
@@ -343,10 +348,13 @@ void DoAutoDetection()
     _ProcessorSpeed = 800;
     _bAthlon = false;
 
-    if (RegCreateKeyExA(HKEY_LOCAL_MACHINE,
+    const LONG lCpuKey = RegCreateKeyExA(HKEY_LOCAL_MACHINE,
                         "Hardware\\Description\\System\\CentralProcessor\\0",
-                        0, 0, REG_OPTION_VOLATILE, KEY_ALL_ACCESS, 0, &hKey, 0)
-        == ERROR_SUCCESS)
+                        0, 0, REG_OPTION_VOLATILE, KEY_READ, 0, &hKey, 0);
+#ifdef OPENSWBF2_TEST
+    sCpuRegResult = lCpuKey;
+#endif
+    if (lCpuKey == ERROR_SUCCESS)
     {
         DWORD dwType;
         DWORD dwSize = 4;
@@ -362,10 +370,13 @@ void DoAutoDetection()
 
     float fSpeed = (float)_ProcessorSpeed;
 
-    if (RegCreateKeyExA(HKEY_LOCAL_MACHINE,
+    const LONG lCpuNameKey = RegCreateKeyExA(HKEY_LOCAL_MACHINE,
                         "Hardware\\Description\\System\\CentralProcessor\\0",
-                        0, 0, REG_OPTION_VOLATILE, KEY_ALL_ACCESS, 0, &hKey, 0)
-        == ERROR_SUCCESS)
+                        0, 0, REG_OPTION_VOLATILE, KEY_READ, 0, &hKey, 0);
+#ifdef OPENSWBF2_TEST
+    sCpuNameRegResult = lCpuNameKey;
+#endif
+    if (lCpuNameKey == ERROR_SUCCESS)
     {
         char acProcessorName[256];
         DWORD dwType;
@@ -672,6 +683,9 @@ inline void VidConfig::LoadConfigFile()
     if (file.Open("Data\\_LVL_PC\\vidmode.ini", true, false, true)
         || file.Open("vidmode.ini", true, false, true))
     {
+#ifdef OPENSWBF2_TEST
+        RedVideoConfig::m_VidModeFileRead = true;
+#endif
         VidConfig* pConfig = 0;
         int iSize = file.GetSize();
 
@@ -770,6 +784,9 @@ IDirect3D9* m_pD3D;
 bool m_MultiSampleDriverControlled;
 // GLOBAL: SWBF2 0x009aba4c
 unsigned int m_MemoryHint;
+#ifdef OPENSWBF2_TEST
+bool m_VidModeFileRead;
+#endif
 
 // FUNCTION: SWBF2 0x006ea7f0
 void VidMode_ApplyRenderCapOverrides(RenderCapsT& rCaps)
@@ -870,7 +887,12 @@ void VidMode_Init(IDirect3D9* pD3D)
                                 : D3DCREATE_SOFTWARE_VERTEXPROCESSING;
 
     VidMode_StartupVoodoo(pD3D);
-    VidConfig::LoadConfigFile();
+#ifdef OPENSWBF2_TEST
+    if (!pcCrash::HandsOffRequested())
+#endif
+    {
+        VidConfig::LoadConfigFile();
+    }
 
     D3DADAPTER_IDENTIFIER9 identifier;
     m_pD3D->GetAdapterIdentifier(gAdapter, 0, &identifier);

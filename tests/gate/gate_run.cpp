@@ -798,12 +798,15 @@ bool RunOneStep(Ctx& c, const Step& kStep, const std::string& sPlatform, const T
         return true;
     }
     std::string sError;
-    if (DirExists(sWork) && !RemoveTree(sWork, sError))
+    if (DirExists(sWork))
     {
-        Say(c, "gate: ERROR: " + sError);
-        iExit = 1;
+        Say(c, "gate: -Resume stops: " + kStep.sName + " " + sPlatform + " has to run and its folder " + sWork +
+                   " already exists; start a run without -Resume");
+        iExit = 2;
         return false;
     }
+    MakeDirs(sWork);
+    WriteTextFile(JoinPath(sWork, "key.txt"), kKey.sRunText);
     if (kStep.sKind == "build")
     {
         Say(c, "gate: " + kStep.sName + " " + sPlatform + " build");
@@ -1007,9 +1010,27 @@ std::vector<PreflightResult> MachinePreflight(const std::string& sRoot, const st
     f.iFreeRamKB = FreeRamKB();
     DriveFree(sRoot, f.sRepoDrive, f.uRepoFree);
     f.sGameData = GameDataRoot();
+    f.bVendorNeeded = VendorX64Needed(kSel);
+    f.sVendorX64 = VendorX64Dir();
+    f.bVendorSteam = !f.sVendorX64.empty() && FileExists(JoinPath(f.sVendorX64, "steam_api64.dll"));
     return PreflightVerdicts(f);
 }
 
+}
+
+bool VendorX64Needed(const std::vector<PreflightSelection>& kSel)
+{
+    for (size_t p = 0; p < kSel.size(); ++p)
+    {
+        for (size_t i = 0; kSel[p].sPlatform == "Win64" && i < kSel[p].kSteps.size(); ++i)
+        {
+            if (!kSel[p].kSteps[i]->sDllDir.empty())
+            {
+                return true;
+            }
+        }
+    }
+    return false;
 }
 
 GateHooks MachineHooks()

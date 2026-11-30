@@ -167,6 +167,8 @@ PreflightFacts GoodFacts()
     t.bDumpbin = true;
     t.sRuntimeDir = "C:\\Windows\\SysWOW64";
     k.kToolchain.push_back(t);
+    k.bVendorNeeded = false;
+    k.bVendorSteam = false;
     return k;
 }
 
@@ -337,9 +339,9 @@ TEST_CASE_NAMED(FGateMachineTest3, "Unit::Gate::overlay state from localconfig v
 TEST_CASE_NAMED(FGateMachineTest4, "Unit::Gate::preflight verdicts", "[EngineFilter]")
 {
     const std::vector<PreflightResult> kGood = PreflightVerdicts(GoodFacts());
-    REQUIRE(kGood.size() == 7);
-    const char* const kOrder[] = {"steam", "overlay", "firewall", "wer", "ram", "disk", "toolchain"};
-    for (size_t i = 0; i < 7; ++i)
+    REQUIRE(kGood.size() == 8);
+    const char* const kOrder[] = {"steam", "overlay", "firewall", "wer", "ram", "disk", "toolchain", "vendor"};
+    for (size_t i = 0; i < 8; ++i)
     {
         CHECK(kGood[i].sCheck == kOrder[i]);
         const std::string sLine = PreflightLine(kGood[i]);
@@ -987,4 +989,25 @@ TEST_CASE_NAMED(FGateMachineTest14, "Unit::Gate::firewall plan", "[EngineFilter]
     CHECK(kList[7] == "would add 1 rules, would remove 5 rules");
     CHECK(FirewallPlanLines(kPlan, false)[7] == "added 1 rules, removed 5 rules");
     FakePaths().clear();
+}
+
+TEST_CASE_NAMED(FGateMachineTest15, "Unit::Gate::preflight stops a Win64 DllDir step without the vendor folder", "[EngineFilter]")
+{
+    PreflightFacts k = GoodFacts();
+    const PreflightResult kNotNeeded = Verdict(PreflightVerdicts(k), "vendor");
+    CHECK(kNotNeeded.bPass);
+    CHECK(kNotNeeded.sText == "no selected Win64 step reads the vendor folder");
+    k.bVendorNeeded = true;
+    const PreflightResult kUnset = Verdict(PreflightVerdicts(k), "vendor");
+    CHECK_FALSE(kUnset.bPass);
+    CHECK(kUnset.sText == "SWBF2_VENDOR_X64 is set neither in the process nor in HKCU\\Environment, and a selected "
+                          "Win64 step reads steam_api64.dll from that folder");
+    k.sVendorX64 = "V:\\vendor-x64";
+    const PreflightResult kNoDll = Verdict(PreflightVerdicts(k), "vendor");
+    CHECK_FALSE(kNoDll.bPass);
+    CHECK(kNoDll.sText == "steam_api64.dll is missing from the SWBF2_VENDOR_X64 folder V:\\vendor-x64");
+    k.bVendorSteam = true;
+    const PreflightResult kFound = Verdict(PreflightVerdicts(k), "vendor");
+    CHECK(kFound.bPass);
+    CHECK(kFound.sText == "steam_api64.dll in V:\\vendor-x64");
 }

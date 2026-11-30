@@ -1335,6 +1335,169 @@ bool RunAsciiScanned(const SourceInput& kIn, std::vector<std::string>& kHits, st
     return true;
 }
 
+size_t IndentOf(const std::string& sLine)
+{
+    size_t uIndent = 0;
+    while (uIndent < sLine.size() && sLine[uIndent] == ' ')
+    {
+        ++uIndent;
+    }
+    return uIndent;
+}
+
+bool UnsafeUploadPath(const std::string& sEntry)
+{
+    return sEntry.empty() || sEntry[0] == '/' || sEntry[0] == '\\' || sEntry[0] == '~' || sEntry[0] == '#' ||
+           sEntry.find(':') != std::string::npos || sEntry.find("..") != std::string::npos ||
+           sEntry.find('$') != std::string::npos;
+}
+
+void ScanUploadStep(const std::string& sRel, const std::vector<std::string>& kLines, size_t uUses, size_t uFirst,
+                    size_t uEnd, std::vector<std::string>& kHits)
+{
+    const char* const apcNeeded[] = {"!**/smoke-workers/**"};
+    const size_t uNeeded = sizeof(apcNeeded) / sizeof(apcNeeded[0]);
+    const std::string sWhere = sRel + ":" + std::to_string(uUses + 1);
+    std::vector<std::string> kEntries;
+    bool bPath = false;
+    for (size_t i = uFirst; i < uEnd; ++i)
+    {
+        const std::string sLine = TrimSpace(kLines[i]);
+        if (!StartsWithNoCase(sLine, "path:"))
+        {
+            continue;
+        }
+        if (bPath)
+        {
+            kHits.push_back(sWhere + " has two path keys");
+            return;
+        }
+        bPath = true;
+        const std::string sValue = TrimSpace(sLine.substr(5));
+        if (sValue.empty() || sValue[0] != '|')
+        {
+            kEntries.push_back(sValue);
+            continue;
+        }
+        const size_t uIndent = IndentOf(kLines[i]);
+        for (size_t j = i + 1; j < uEnd; ++j)
+        {
+            const std::string sEntry = TrimSpace(kLines[j]);
+            if (sEntry.empty())
+            {
+                continue;
+            }
+            if (IndentOf(kLines[j]) <= uIndent)
+            {
+                break;
+            }
+            kEntries.push_back(sEntry);
+        }
+    }
+    if (!bPath)
+    {
+        kHits.push_back(sWhere + " has no path");
+        return;
+    }
+    size_t uLastInclude = 0;
+    std::vector<size_t> kAt(uNeeded, kEntries.size());
+    for (size_t e = 0; e < kEntries.size(); ++e)
+    {
+        const std::string& sEntry = kEntries[e];
+        if (sEntry.empty() || sEntry[0] != '!')
+        {
+            uLastInclude = e;
+            if (UnsafeUploadPath(sEntry))
+            {
+                kHits.push_back(sWhere + " path '" + sEntry + "' is not a plain path inside the checkout");
+            }
+            continue;
+        }
+        if (sEntry.size() > 1 && sEntry[1] == '!')
+        {
+            kHits.push_back(sWhere + " path '" + sEntry + "' includes again");
+            continue;
+        }
+        for (size_t n = 0; n < uNeeded; ++n)
+        {
+            if (sEntry == apcNeeded[n])
+            {
+                kAt[n] = e;
+            }
+        }
+    }
+    for (size_t n = 0; n < uNeeded; ++n)
+    {
+        if (kAt[n] == kEntries.size())
+        {
+            kHits.push_back(sWhere + " lacks " + apcNeeded[n]);
+        }
+        else if (kAt[n] < uLastInclude)
+        {
+            kHits.push_back(sWhere + " has a path after " + apcNeeded[n]);
+        }
+    }
+}
+
+void ScanUploadText(const std::string& sRel, const std::string& sText, std::vector<std::string>& kHits)
+{
+    const std::vector<std::string> kLines = SplitOn(sText, '\n');
+    for (size_t i = 0; i < kLines.size(); ++i)
+    {
+        std::string sLine = TrimSpace(kLines[i]);
+        if (StartsWithNoCase(sLine, "- "))
+        {
+            sLine = TrimSpace(sLine.substr(2));
+        }
+        if (!StartsWithNoCase(sLine, "uses:"))
+        {
+            continue;
+        }
+        const std::string sAction = TrimSpace(sLine.substr(5));
+        if (StartsWithNoCase(sAction, "actions/checkout@"))
+        {
+            continue;
+        }
+        if (!StartsWithNoCase(sAction, "actions/upload-artifact@"))
+        {
+            kHits.push_back(sRel + ":" + std::to_string(i + 1) + " uses an action this row does not know");
+            continue;
+        }
+        size_t uFirst = i;
+        while (uFirst > 0 && !(StartsWithNoCase(TrimSpace(kLines[uFirst]), "- ") &&
+                               IndentOf(kLines[uFirst]) <= IndentOf(kLines[i])))
+        {
+            --uFirst;
+        }
+        const size_t uIndent = IndentOf(kLines[uFirst]);
+        size_t uEnd = i + 1;
+        while (uEnd < kLines.size() && (TrimSpace(kLines[uEnd]).empty() || IndentOf(kLines[uEnd]) > uIndent))
+        {
+            ++uEnd;
+        }
+        ScanUploadStep(sRel, kLines, i, uFirst, uEnd, kHits);
+    }
+}
+
+bool RunUploadExcludes(const SourceInput& kIn, std::vector<std::string>& kHits, std::string& sError)
+{
+    std::vector<std::string> kRels;
+    if (!WalkFiles(*kIn.pTree, ".github\\workflows", true, true, kRels, sError))
+    {
+        return false;
+    }
+    std::vector<TextFile> kFiles;
+    if (!ReadFiles(*kIn.pTree, kRels, kFiles, sError))
+    {
+        return false;
+    }
+    for (size_t f = 0; f < kFiles.size(); ++f)
+    {
+        ScanUploadText(kFiles[f].sRel, kFiles[f].sText, kHits);
+    }
+    return true;
+}
+
 typedef bool (*RowFn)(const SourceInput& kIn, std::vector<std::string>& kHits, std::string& sError);
 
 struct SourceRowDef
@@ -1369,6 +1532,7 @@ const SourceRowDef kSourceRows[] = {
     {"d3dx9-pins", RunD3dxPins},
     {"steam-api64-pins", RunSteamApi64Pins},
     {"ascii-scanned", RunAsciiScanned},
+    {"upload-excludes", RunUploadExcludes},
 };
 
 }

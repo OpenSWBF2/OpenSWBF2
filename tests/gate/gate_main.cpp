@@ -331,6 +331,7 @@ int wmain(int iArgc, wchar_t** ppcArgv)
     {
         return Fail("gate: evidence root " + kOpt.sEvidence + " is inside the repo");
     }
+    AdoptVendorX64(UserEnvText);
     std::string sLog;
     return RunGate(kOpt, MachineHooks(), sLog);
 }

@@ -795,3 +795,76 @@ TEST_CASE_NAMED(FHardeningSourceTest20, "Unit::Hardening::serial-value reads UTF
     CHECK_FALSE(kSteps.Failed());
     CHECK(uCount == 7);
 }
+
+TEST_CASE_NAMED(FHardeningSourceTest21, "Unit::Hardening::upload-excludes", "[EngineFilter]")
+{
+    const char* const pcRel = ".github\\workflows\\tests.yml";
+    const std::vector<std::string> kHead = {"jobs:",
+                                            "  full:",
+                                            "    steps:",
+                                            "      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+                                            "        with:",
+                                            "          clean: true",
+                                            "      - name: Milestone tier",
+                                            "        shell: cmd",
+                                            "        run: call tests\\gate.cmd -Tier milestone",
+                                            "      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02",
+                                            "        if: failure() || cancelled()",
+                                            "        with:",
+                                            "          name: full-artifacts"};
+    const std::vector<std::string> kTail = {"          if-no-files-found: ignore", "          retention-days: 7"};
+    const std::vector<std::string> kGood = {"          path: |", "            artifacts/", "            !**/smoke-workers/**"};
+    struct UploadCase
+    {
+        const char* pcName;
+        std::vector<std::string> kPath;
+        const char* pcDetail;
+    };
+    const std::vector<UploadCase> kCases = {
+        {"fixed", kGood, ""},
+        {"as it was before the fix", {"          path: artifacts/"}, ".github\\workflows\\tests.yml:10 lacks !**/smoke-workers/**"},
+        {"no path", {}, ".github\\workflows\\tests.yml:10 has no path"},
+        {"an exclusion under one folder only",
+         {"          path: |", "            artifacts/", "            !artifacts/gate/**/smoke-workers/**"},
+         ".github\\workflows\\tests.yml:10 lacks !**/smoke-workers/**"},
+        {"a path after the exclusion",
+         {"          path: |", "            !**/smoke-workers/**", "            artifacts/"},
+         ".github\\workflows\\tests.yml:10 has a path after !**/smoke-workers/**"},
+        {"a double negation",
+         {"          path: |", "            artifacts/", "            !**/smoke-workers/**", "            !!**/*.dmp"},
+         ".github\\workflows\\tests.yml:10 path '!!**/*.dmp' includes again"},
+        {"a path outside the checkout",
+         {"          path: |", "            D:/store/evidence/", "            ../other/",
+          "            ${{ runner.temp }}/x", "            ~/x", "            !**/smoke-workers/**"},
+         ".github\\workflows\\tests.yml:10 path 'D:/store/evidence/' is not a plain path "
+         "inside the checkout, .github\\workflows\\tests.yml:10 path '../other/' is not a plain path inside the "
+         "checkout, .github\\workflows\\tests.yml:10 path '${{ runner.temp }}/x' is not a plain path inside the "
+         "checkout, .github\\workflows\\tests.yml:10 path '~/x' is not a plain path inside the checkout"},
+    };
+    for (size_t i = 0; i < kCases.size(); ++i)
+    {
+        CAPTURE(kCases[i].pcName);
+        std::vector<std::string> kLines = kHead;
+        kLines.insert(kLines.end(), kCases[i].kPath.begin(), kCases[i].kPath.end());
+        kLines.insert(kLines.end(), kTail.begin(), kTail.end());
+        Hardening::MemoryTree kTree;
+        kTree.Add(pcRel, Content(kLines));
+        CHECK(RowDetail("upload-excludes", Input(kTree)) == kCases[i].pcDetail);
+    }
+    Hardening::MemoryTree kOther;
+    kOther.Add(pcRel, Content({"    steps:", "      - uses: actions/cache@0123", "        with:", "          path: artifacts/"}));
+    CHECK(RowDetail("upload-excludes", Input(kOther)) ==
+          ".github\\workflows\\tests.yml:2 uses an action this row does not know");
+    Hardening::MemoryTree kSecond;
+    kSecond.Add(pcRel, Content(kHead) + Content(kGood));
+    kSecond.Add(".github\\workflows\\other.yaml",
+                Content({"    steps:", "      - name: up", "        uses: actions/upload-artifact@0123", "        with:",
+                         "          path: artifacts/gate/", "      - name: next", "        run: echo"}));
+    CHECK(RowDetail("upload-excludes", Input(kSecond)) == ".github\\workflows\\other.yaml:3 lacks !**/smoke-workers/**");
+    Hardening::MemoryTree kNone;
+    kNone.Add("src\\a.cpp", "int a;");
+    std::vector<std::string> kHits;
+    std::string sError;
+    CHECK_FALSE(Hardening::ScanSourceRow("upload-excludes", Input(kNone), kHits, sError));
+    CHECK(sError == "cannot list .github\\workflows");
+}
