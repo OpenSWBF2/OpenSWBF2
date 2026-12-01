@@ -18,7 +18,7 @@
 #include "PebbleFL/Common/PblRandom.h"
 #include "PebbleFL/Common/PblX87Math.h"
 
-#include <d3dx9math.h>
+#include "PebbleFL/pc/pcD3dxMath.h"
 #include "PebbleFL/Common/PblHashTable.h"
 
 // SYNTHETIC: SWBF2 0x00406c90

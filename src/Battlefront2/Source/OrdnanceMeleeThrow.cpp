@@ -11,7 +11,7 @@
 #include "NetGame.h"
 #include "WeaponMelee.h"
 #include <math.h>
-#include <d3dx9math.h>
+#include "PebbleFL/pc/pcD3dxMath.h"
 #include "WeaponMeleeThrow.h"
 #include <stdio.h>
 #include <string.h>

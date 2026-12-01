@@ -1,4 +1,4 @@
-#include <d3dx9math.h>
+#include "PebbleFL/pc/pcD3dxMath.h"
 #include "Battlefront2/Source/HeatShimmerEffect.h"
 #include "PebbleFL/Common/PblHashTable.h"
 #include "RedEngineFL/Graphics/RedColor.h"

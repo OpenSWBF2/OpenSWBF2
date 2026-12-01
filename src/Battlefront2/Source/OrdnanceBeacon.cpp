@@ -8,7 +8,7 @@
 #include "StickInfo.h"
 #include "PebbleFL/Common/PblRandom.h"
 
-#include <d3dx9math.h>
+#include "PebbleFL/pc/pcD3dxMath.h"
 
 extern bool netIsLocalTurn;
 

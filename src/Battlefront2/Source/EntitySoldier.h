@@ -4,7 +4,7 @@
 #include "PebbleFL/Common/PblBitVector.h"
 
 #include <stddef.h>
-#include <d3dx9math.h>
+#include "PebbleFL/pc/pcD3dxMath.h"
 
 #include "GameSound.h"
 #include "CollisionMesh.h"

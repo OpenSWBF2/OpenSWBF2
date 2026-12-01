@@ -6,7 +6,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <d3dx9math.h>
+#include "PebbleFL/pc/pcD3dxMath.h"
 
 #include "AttachedEffects.h"
 #include "CollisionBody.h"

@@ -1,7 +1,7 @@
 #include "RedCamera.h"
 
 #include <math.h>
-#include <d3dx9math.h>
+#include "PebbleFL/pc/pcD3dxMath.h"
 #include "PebbleFL/Common/PblCrtTrig.h"
 // FUNCTION: SWBF2 0x006cb820
 RedCamera::VisibilityT RedCamera::ClassifyPoints(const PblVector3* pPoints, int iNumPoints) const

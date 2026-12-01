@@ -1,6 +1,6 @@
 #include "PebbleFL/Common/PblMath.h"
 #include <new>
-#include <d3dx9math.h>
+#include "PebbleFL/pc/pcD3dxMath.h"
 #include <math.h>
 #include <string.h>
 

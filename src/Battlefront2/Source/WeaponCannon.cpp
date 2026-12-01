@@ -1,5 +1,5 @@
 #include "AmmoCounter.h"
-#include <d3dx9math.h>
+#include "PebbleFL/pc/pcD3dxMath.h"
 #include "WeaponCannon.h"
 
 #include <math.h>

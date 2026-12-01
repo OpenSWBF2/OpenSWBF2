@@ -30,7 +30,7 @@
 #include "PlayerStats.h"
 #include "Trackable.h"
 #include "RedEngineFL/Portals/Portal.h"
-#include <d3dx9math.h>
+#include "PebbleFL/pc/pcD3dxMath.h"
 #include <float.h>
 
 extern PblVector3 gVectorZero;

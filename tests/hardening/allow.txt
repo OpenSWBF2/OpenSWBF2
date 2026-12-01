@@ -245,3 +245,5 @@ src\Battlefront2\Source\LuaCallbacks_Net.cpp|bool __fastcall IsFriendBuddy(int i
 src\Battlefront2\Source\SkyDome.cpp|typedef void(__fastcall* SceneObjectFn)(void* pThis, void*);
 [BinkNameAllow]
 tests\game\movies.cpp|binkw32 ingame digest|the section label of tests\baseline\v143\movie-goldens.txt that names the retail player whose digest the section pins, not the DLL
+[D3dxSdkIncludeAllow]
+tests\unit\d3dx_header_sdk.cpp|#include <d3dx9math.h>|the SDK header compiled under renamed names as the reference of the engine header's layout and bits test, until the SDK is removed; its extern "C" d3dx math prototypes take the renamed types, unlike every other test file, and are never called here

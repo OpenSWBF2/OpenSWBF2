@@ -2,7 +2,7 @@
 
 #include <math.h>
 #include "PebbleFL/Common/PblCrtTrig.h"
-#include <d3dx9math.h>
+#include "PebbleFL/pc/pcD3dxMath.h"
 
 #include "PblMath.h"
 #include "PblMatrix.h"

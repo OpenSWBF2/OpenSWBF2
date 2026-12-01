@@ -1,4 +1,4 @@
-#include <d3dx9math.h>
+#include "PebbleFL/pc/pcD3dxMath.h"
 #include "Battlefront2/Source/ShieldEffect.h"
 #include "RedEngineFL/Graphics/PC/pcRedPrimitive.h"
 #include "RedEngineFL/Graphics/PC/Shaders/pcShieldShader.h"

@@ -1,5 +1,5 @@
 #include "PebbleFL/Common/PblMath.h"
-#include <d3dx9math.h>
+#include "PebbleFL/pc/pcD3dxMath.h"
 #include "LockOnManager.h"
 #include "CameraManager.h"
 #include "Character.h"

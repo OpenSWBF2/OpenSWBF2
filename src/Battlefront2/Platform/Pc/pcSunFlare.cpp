@@ -1,4 +1,4 @@
-#include <d3dx9math.h>
+#include "PebbleFL/pc/pcD3dxMath.h"
 #include "Battlefront2/Source/SunFlare.h"
 #include "pcSunFlare.h"
 #include "PebbleFL/Common/PblHashTable.h"

@@ -1,7 +1,7 @@
 #include <float.h>
 #include "PebbleFL/Common/PblVector.h"
 #include <math.h>
-#include <d3dx9math.h>
+#include "PebbleFL/pc/pcD3dxMath.h"
 
 #include "HUDElement.h"
 #include "HUDElementGroup.h"

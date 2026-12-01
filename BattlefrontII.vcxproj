@@ -68,9 +68,12 @@
     <ClCompile Include="src\Battlefront2\Platform\Pc\pcLoadDisplay.cpp" />
     <ClCompile Include="src\Battlefront2\Platform\Pc\pcMathStartup.cpp" Condition="'$(Platform)'=='Win32'" />
     <ClCompile Include="src\Battlefront2\Platform\Pc\pcMathStartupX64.cpp" Condition="'$(Platform)'=='x64'" />
-    <ClCompile Include="src\PebbleFL\pc\pcD3dxPort.cpp" Condition="'$(Platform)'=='x64'" />
+    <ClCompile Include="src\PebbleFL\pc\pcD3dxPort.cpp" />
+    <ClCompile Include="src\PebbleFL\pc\pcD3dxLink.cpp" />
     <ClCompile Include="src\PebbleFL\pc\pcD3dxLinkX64.cpp" Condition="'$(Platform)'=='x64'" />
+    <ClCompile Include="src\PebbleFL\pc\pcD3dxLinkX86.cpp" Condition="'$(Platform)'=='Win32'" />
     <MASM Include="src\PebbleFL\pc\pcD3dxX87X64.asm" Condition="'$(Platform)'=='x64'" />
+    <MASM Include="src\PebbleFL\pc\pcD3dxX87X86.asm" Condition="'$(Platform)'=='Win32'" />
     <MASM Include="src\PebbleFL\pc\pcCrtTrigX64.asm" Condition="'$(Platform)'=='x64'" />
     <ClCompile Include="src\Battlefront2\Platform\Pc\pcMotionBlurEffect.cpp" />
     <ClCompile Include="src\Battlefront2\Platform\Pc\pcOrdnanceGrapplingHook.cpp" />
@@ -1135,6 +1138,7 @@
     <ClInclude Include="src\PebbleFL\Common\PblUnicode.h" />
     <ClInclude Include="src\PebbleFL\Common\PblValues.h" />
     <ClInclude Include="src\PebbleFL\Common\PblVector.h" />
+    <ClInclude Include="src\PebbleFL\pc\pcD3dxMath.h" />
     <ClInclude Include="src\PebbleFL\pc\pcD3dxPort.h" />
     <ClInclude Include="src\PebbleFL\pc\pcPblMath.h" />
     <ClInclude Include="src\PebbleFL\pc\pcPblMatrix.inl" />

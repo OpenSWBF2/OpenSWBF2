@@ -1,7 +1,7 @@
 #include "PebbleFL/Common/PblMath.h"
 #include "PopupText.h"
 #include "AmmoCounter.h"
-#include <d3dx9math.h>
+#include "PebbleFL/pc/pcD3dxMath.h"
 #include "LuaCallbacks_Mission.h"
 #include "LuaHelper.h"
 #include "LuaMatrixArg.h"

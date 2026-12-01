@@ -868,3 +868,39 @@ TEST_CASE_NAMED(FHardeningSourceTest21, "Unit::Hardening::upload-excludes", "[En
     CHECK_FALSE(Hardening::ScanSourceRow("upload-excludes", Input(kNone), kHits, sError));
     CHECK(sError == "cannot list .github\\workflows");
 }
+
+TEST_CASE_NAMED(FHardeningSourceTest22, "Unit::Hardening::d3dx-sdk-include", "[EngineFilter]")
+{
+    const char* const pcMath = "#include <d3dx9" "math.h>";
+    Hardening::MemoryTree kTree;
+    kTree.Add("src\\PebbleFL\\pc\\good.cpp",
+              Content({"#include \"PebbleFL/pc/pcD3dxMath.h\"", "#include <d3d9.h>", "const char* p = \"d3dx9" "math.h\";"}));
+    kTree.Add("src\\Battlefront2\\Source\\a.cpp",
+              Content({pcMath, "#  include \"d3dx9" "math.h\"", "#include <d3dx9" ".h>", "#include < D3DX9" "Math.h >",
+                       "#include <d3dx9" "tex.h>", "#include <d3dx9" "core.h>", "#include <d3dx9" "mesh.h>",
+                       "#include <d3dx9" "shader.h>", "#include <d3dx9" "effect.h>", "#include <d3dx9" "shape.h>",
+                       "#include <d3dx9" "anim.h>", "#include \"d3dx9" "xof.h\"", "#include <d3dx9" "math.inl>"}));
+    kTree.Add("tests\\unit\\ref.cpp", Content({"int a;", pcMath}));
+    const std::string sRef = std::string("tests\\unit\\ref.cpp|") + pcMath;
+    Hardening::SourceInput kIn = Input(kTree);
+    const std::string sHits =
+        LineHits("src\\Battlefront2\\Source\\a.cpp", {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13});
+    SetAllow(kIn, "D3dxSdkIncludeAllow", {});
+    CHECK(RowDetail("d3dx-sdk-include", kIn) == sHits + ", tests\\unit\\ref.cpp:2");
+    SetAllow(kIn, "D3dxSdkIncludeAllow", {sRef + "|the reference of a layout test"});
+    CHECK(RowDetail("d3dx-sdk-include", kIn) == sHits);
+    SetAllow(kIn, "D3dxSdkIncludeAllow", {sRef});
+    CHECK(RowDetail("d3dx-sdk-include", kIn) ==
+          "allow entry without file|line|reason: " + sRef + ", " + sHits + ", tests\\unit\\ref.cpp:2");
+    SetAllow(kIn, "D3dxSdkIncludeAllow",
+             {sRef + "|the reference of a layout test", "tests\\unit\\other.cpp|" + std::string(pcMath) + "|gone"});
+    CHECK(RowDetail("d3dx-sdk-include", kIn).find("unused allow tests\\unit\\other.cpp|" + std::string(pcMath)) !=
+          std::string::npos);
+    Hardening::MemoryTree kGood;
+    kGood.Add("src\\PebbleFL\\pc\\good.cpp", Content({"#include \"PebbleFL/pc/pcD3dxMath.h\""}));
+    Hardening::SourceInput kGoodIn = Input(kGood);
+    SetAllow(kGoodIn, "D3dxSdkIncludeAllow", {});
+    std::string sDetail;
+    CHECK(RowPasses("d3dx-sdk-include", kGoodIn, sDetail));
+    CHECK(sDetail.empty());
+}

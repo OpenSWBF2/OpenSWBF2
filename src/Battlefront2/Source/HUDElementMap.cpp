@@ -1,7 +1,7 @@
 #include <float.h>
 #include <stdio.h>
 #include <string.h>
-#include <d3dx9math.h>
+#include "PebbleFL/pc/pcD3dxMath.h"
 
 #include <math.h>
 #include "PebbleFL/Common/PblCrtTrig.h"

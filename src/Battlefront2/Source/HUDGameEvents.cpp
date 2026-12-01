@@ -7,7 +7,7 @@
 #include <math.h>
 #include <stdio.h>
 
-#include <d3dx9math.h>
+#include "PebbleFL/pc/pcD3dxMath.h"
 
 #include "CameraManager.h"
 #include "Character.h"

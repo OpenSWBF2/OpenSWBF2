@@ -1,6 +1,6 @@
 #pragma once
 
-#include <d3dx9math.h>
+#include "PebbleFL/pc/pcD3dxMath.h"
 
 static D3DXMATRIXA16 _IdentityMatrix(
     1.0f, 0.0f, 0.0f, 0.0f,

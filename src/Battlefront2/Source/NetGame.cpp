@@ -11,7 +11,7 @@
 #include <string.h>
 #include <algorithm>
 #include <windows.h>
-#include <d3dx9math.h>
+#include "PebbleFL/pc/pcD3dxMath.h"
 #include "PebbleFL/Common/PblUnicode.h"
 #include "PebbleFL/Common/PblMath.h"
 #include "PebbleFL/Common/PblHeap.h"

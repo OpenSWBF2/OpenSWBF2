@@ -6,7 +6,7 @@
 #include "RedEngineFL/Interface/RedInterfaceScreen.h"
 #include "RedEngineFL/Interface/RedBitmapElement.h"
 #include "RedEngineFL/Graphics/PC/pcDisplayLogic.h"
-#include <d3dx9.h>
+#include "PebbleFL/pc/pcD3dxMath.h"
 #include "RedEngineFL/Graphics/PC/pcRedRenderer.h"
 #include "RedEngineFL/Graphics/PC/pcRedTexture.h"
 #include "RedEngineFL/Graphics/PC/pcDisplaySettings.h"

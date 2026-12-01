@@ -4,7 +4,7 @@
 #include "RedEngineFL/Application/pc/pcRenderHelpers.h"
 #include "PebbleFL/Common/PblMatrix.h"
 #include "PebbleFL/Common/PblPlane.h"
-#include <d3dx9math.h>
+#include "PebbleFL/pc/pcD3dxMath.h"
 #include "pcRedDeviceEnumerator.h"
 #include "pcRedShader.h"
 #include "RedEngineFL/Graphics/RedLight.h"

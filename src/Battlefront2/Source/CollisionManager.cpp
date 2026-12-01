@@ -16,7 +16,7 @@
 #include "RedEngineFL/Application/RedTerrain.h"
 #include "Restrictor.h"
 
-#include <d3dx9math.h>
+#include "PebbleFL/pc/pcD3dxMath.h"
 #include "TreeGridCache.h"
 #include "PebbleFL/Common/PblMath.h"
 

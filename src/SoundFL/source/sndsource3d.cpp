@@ -1,5 +1,5 @@
 #include <math.h>
-#include <d3dx9math.h>
+#include "PebbleFL/pc/pcD3dxMath.h"
 
 #include "sndsource3d.h"
 #include "sndsource.h"

@@ -1,7 +1,7 @@
 #include "FLEffect.h"
 #include "EffectAttach.h"
 
-#include <d3dx9math.h>
+#include "PebbleFL/pc/pcD3dxMath.h"
 
 #include "CollisionObject.h"
 #include "Entity.h"

@@ -25,11 +25,16 @@ void PortMatrixRotationAxis(const unsigned int* puIn, unsigned int uVariant, uns
 }
 
 const D3dxCorpusFn sX87Fns[] = {
-    {"MatrixRotationX", "a", 1, 17, 1, false, true, PortMatrixRotationX, 0},
-    {"MatrixRotationY", "a", 1, 17, 1, false, true, PortMatrixRotationY, 0},
-    {"MatrixRotationZ", "a", 1, 17, 1, false, true, PortMatrixRotationZ, 0},
-    {"MatrixRotationAxis", "xa", 4, 17, 2, false, true, PortMatrixRotationAxis, 0},
+    {"MatrixRotationX", "a", 1, 17, 1, false, PortMatrixRotationX},
+    {"MatrixRotationY", "a", 1, 17, 1, false, PortMatrixRotationY},
+    {"MatrixRotationZ", "a", 1, 17, 1, false, PortMatrixRotationZ},
+    {"MatrixRotationAxis", "xa", 4, 17, 2, false, PortMatrixRotationAxis},
 };
+}
+
+void D3dxPortMatrixRotationQuaternion(const unsigned int* puIn, unsigned int uVariant, unsigned int* puOut)
+{
+    D3dxEval::MatrixRotationQuaternion(PcD3dx::MatrixRotationQuaternion, puIn, uVariant, puOut);
 }
 
 const D3dxCorpusFn* D3dxX87Fns(unsigned int& uCount)

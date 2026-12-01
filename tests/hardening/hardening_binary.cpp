@@ -1126,9 +1126,9 @@ std::vector<BinaryRow> ImportChecks(const std::string& sImports, const std::stri
     }
     kRows.push_back(Row("import-delay-modules", kDelayExtra.empty(),
                         "delay imports outside the allow list: " + Join(kDelayExtra, " ")));
+    kRows.push_back(D3dxImportsCheck(sStatic, sError));
     if (Gate::EqualNoCase(sPlatform, "Win64"))
     {
-        kRows.push_back(D3dxImportsCheck(sStatic, sError));
         kRows.push_back(CrtFloatImportsCheck(sStatic, sError));
     }
     return kRows;
@@ -2653,12 +2653,13 @@ std::vector<std::string> BinaryRowNames(const std::string& sPlatform)
                                     "import-shcore",
                                     "import-modules",
                                     "import-delay-modules",
+                                    "d3dx-imports",
                                     "unicows-staged",
                                     "bink-gone",
                                     "aslr-pe",
                                     "no-checkout-path"};
-    const char* const apcX64[] = {"x64-truncation", "x64-objects",      "crt-trig-route",
-                                  "d3dx-imports",   "crt-float-imports", "steam-api64-staged", "fma3-off"};
+    const char* const apcX64[] = {"x64-truncation", "x64-objects", "crt-trig-route", "crt-float-imports",
+                                  "steam-api64-staged", "fma3-off"};
     std::vector<std::string> kOut = NameList(apcWin32);
     if (sPlatform != "Win32")
     {

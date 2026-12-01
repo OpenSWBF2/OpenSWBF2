@@ -1,7 +1,7 @@
 #include <math.h>
 #include <stddef.h>
 #include <string.h>
-#include <d3dx9math.h>
+#include "PebbleFL/pc/pcD3dxMath.h"
 
 #include "FishEffect.h"
 #include "Battlefront2Lod.h"

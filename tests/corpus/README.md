@@ -99,6 +99,20 @@ The inputs come from `tests\unit\d3dx_corpus.cpp`. The hashes are the x86 `d3dx9
 outputs, written by `--gen-corpus` from the Win32 tests exe. Only functions without `rsqrtss`,
 `rcpps`, `rcpss` or x87 transcendentals are pinned, because those results depend on the CPU.
 
+`pins-cpu.txt`, text data, CRLF, holds the other eight functions with the CPU that produced them:
+
+    cpu\t<vendor>\t<CPUID.1:EAX, 8 hex>\t<brand>
+    d3dx\tmode=<n>\tDisablePSGP=<absent|value>\tDisableD3DXPSGP=<absent|value>
+    <function>\t<cases>\t<FNV-1a 32 of the outputs>
+
+The hashes are the same x86 `d3dx9_43.dll` outputs, written by `--gen-corpus` from the Win32
+tests exe. The `d3dx` line records the table the DLL chose (`mode` 2 is SSE2) and the two
+registry values that can override it. The `.pc24` rows are `MatrixRotationAxis` and
+`MatrixRotationQuaternion` with the DLL at 24-bit x87 precision. The vendor and EAX of the `cpu`
+line are judged: on a different CPU the cases fail with a reason naming both CPUs before any hash
+is compared. The brand and the `d3dx` line are for people and are checked only against the
+generator's output.
+
 ## simmath
 
 `crt.txt`, text data, CRLF, one line per block of 65,536 inputs:

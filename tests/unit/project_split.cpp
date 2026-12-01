@@ -217,36 +217,71 @@ std::vector<MasmItem> MasmItems(const std::string& sText)
     return vItems;
 }
 
-void CheckMasmItems(const char* pcProject, const std::vector<std::string>& vExpected)
+struct PlatformItem
+{
+    const char* pcInclude;
+    const char* pcPlatform;
+};
+
+std::string ItemTag(const char* pcKind, const std::string& sInclude, const char* pcPlatform)
+{
+    std::string sTag = std::string("<") + pcKind + " Include=\"" + sInclude + "\"";
+    if (pcPlatform != nullptr)
+    {
+        sTag += std::string(" Condition=\"'$(Platform)'=='") + pcPlatform + "'\"";
+    }
+    return sTag + " />";
+}
+
+void CheckMasmItems(const char* pcProject, const char* pcPrefix, const std::vector<PlatformItem>& vExpected)
 {
     const std::vector<MasmItem> vItems = MasmItems(ReadProject(pcProject));
-    std::vector<std::string> vFound;
-    for (const MasmItem& kItem : vItems)
-    {
-        vFound.push_back(kItem.sInclude);
-        const std::string sWant = "<MASM Include=\"" + kItem.sInclude + "\" Condition=\"'$(Platform)'=='x64'\" />";
-        CHECK_MESSAGE(kItem.sTag == sWant, kItem.sTag);
-    }
     INFO(pcProject);
-    CHECK(vFound == vExpected);
+    REQUIRE(vItems.size() == vExpected.size());
+    for (size_t i = 0; i < vItems.size(); ++i)
+    {
+        const std::string sInclude = std::string(pcPrefix) + vExpected[i].pcInclude;
+        CHECK(vItems[i].sInclude == sInclude);
+        CHECK(vItems[i].sTag == ItemTag("MASM", sInclude, vExpected[i].pcPlatform));
+    }
 }
 }
 
-TEST_CASE_NAMED(FProjectSplitTest5, "Unit::ProjectSplit::game MASM items are x64 only by item condition", "[EngineFilter]")
+TEST_CASE_NAMED(FProjectSplitTest5, "Unit::ProjectSplit::game MASM items are selected by platform item condition", "[EngineFilter]")
 {
-    const char* const apcAsm[] = {"src\\PebbleFL\\pc\\pcD3dxX87X64.asm", "src\\PebbleFL\\pc\\pcCrtTrigX64.asm"};
-    std::vector<std::string> vGame;
-    std::vector<std::string> vTests;
-    for (const char* pcAsm : apcAsm)
-    {
-        vGame.push_back(pcAsm);
-        vTests.push_back(std::string("..\\") + pcAsm);
-    }
-    CheckMasmItems("BattlefrontII.vcxproj", vGame);
-    CheckMasmItems("tests\\OpenSWBF2Tests.vcxproj", vTests);
+    const std::vector<PlatformItem> vAsm = {
+        {"src\\PebbleFL\\pc\\pcD3dxX87X64.asm", "x64"},
+        {"src\\PebbleFL\\pc\\pcD3dxX87X86.asm", "Win32"},
+        {"src\\PebbleFL\\pc\\pcCrtTrigX64.asm", "x64"},
+    };
+    CheckMasmItems("BattlefrontII.vcxproj", "", vAsm);
+    CheckMasmItems("tests\\OpenSWBF2Tests.vcxproj", "..\\", vAsm);
     for (const LibProject& kLib : kLibs)
     {
-        CheckMasmItems(kLib.pcProject, std::vector<std::string>());
+        CheckMasmItems(kLib.pcProject, "", std::vector<PlatformItem>());
+    }
+    const PlatformItem akCompile[] = {
+        {"src\\PebbleFL\\pc\\pcD3dxPort.cpp", nullptr},
+        {"src\\PebbleFL\\pc\\pcD3dxLink.cpp", nullptr},
+        {"src\\PebbleFL\\pc\\pcD3dxLinkX64.cpp", "x64"},
+        {"src\\PebbleFL\\pc\\pcD3dxLinkX86.cpp", "Win32"},
+    };
+    const std::string sGame = ReadProject("BattlefrontII.vcxproj");
+    for (const PlatformItem& kItem : akCompile)
+    {
+        CHECK_MESSAGE(sGame.find(ItemTag("ClCompile", kItem.pcInclude, kItem.pcPlatform)) != std::string::npos, kItem.pcInclude);
+    }
+    const std::string sSafeSeh = "<UseSafeExceptionHandlers Condition=\"'$(Platform)'=='Win32'\">true</UseSafeExceptionHandlers>";
+    const char* const apcSafeSeh[] = {"OpenSWBF2.Game.props", "tests\\OpenSWBF2Tests.vcxproj"};
+    for (const char* pcProject : apcSafeSeh)
+    {
+        const std::string sText = ReadProject(pcProject);
+        const size_t uiAt = sText.find(sSafeSeh);
+        REQUIRE_MESSAGE(uiAt != std::string::npos, pcProject);
+        const size_t uiOpen = sText.rfind("<MASM>", uiAt);
+        const size_t uiClose = sText.rfind("</MASM>", uiAt);
+        CHECK_MESSAGE(uiOpen != std::string::npos, pcProject);
+        CHECK_MESSAGE((uiClose == std::string::npos || uiClose < uiOpen), pcProject);
     }
     const char* const apcProjects[] = {"BattlefrontII.vcxproj", "tests\\OpenSWBF2Tests.vcxproj", "OpenSWBF2.Game.props"};
     for (const char* pcProject : apcProjects)
