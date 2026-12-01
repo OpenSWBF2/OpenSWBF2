@@ -2,6 +2,7 @@
 
 #include <windows.h>
 #include <wincrypt.h>
+#include <float.h>
 #include <stdio.h>
 #include <string>
 #include <vector>
@@ -10,91 +11,106 @@
 
 namespace
 {
+decltype(&D3DXMatrixMultiply) pfnMatrixMultiply = 0;
+decltype(&D3DXVec3TransformCoord) pfnVec3TransformCoord = 0;
+decltype(&D3DXVec3TransformNormal) pfnVec3TransformNormal = 0;
+decltype(&D3DXVec3Normalize) pfnVec3Normalize = 0;
+decltype(&D3DXQuaternionNormalize) pfnQuaternionNormalize = 0;
+decltype(&D3DXMatrixRotationQuaternion) pfnMatrixRotationQuaternion = 0;
+decltype(&D3DXMatrixScaling) pfnMatrixScaling = 0;
+decltype(&D3DXVec4Transform) pfnVec4Transform = 0;
+decltype(&D3DXMatrixInverse) pfnMatrixInverse = 0;
+decltype(&D3DXMatrixRotationX) pfnMatrixRotationX = 0;
+decltype(&D3DXMatrixRotationY) pfnMatrixRotationY = 0;
+decltype(&D3DXMatrixRotationZ) pfnMatrixRotationZ = 0;
+decltype(&D3DXMatrixRotationAxis) pfnMatrixRotationAxis = 0;
+
 void RefMatrixMultiply(const unsigned int* puIn, unsigned int uVariant, unsigned int* puOut)
 {
-    D3dxEval::MatrixMultiply(D3DXMatrixMultiply, puIn, uVariant, puOut);
+    D3dxEval::MatrixMultiply(pfnMatrixMultiply, puIn, uVariant, puOut);
 }
 
 void RefVec3TransformCoord(const unsigned int* puIn, unsigned int uVariant, unsigned int* puOut)
 {
-    D3dxEval::Vec3Transform(D3DXVec3TransformCoord, puIn, uVariant, puOut);
+    D3dxEval::Vec3Transform(pfnVec3TransformCoord, puIn, uVariant, puOut);
 }
 
 void RefVec3TransformNormal(const unsigned int* puIn, unsigned int uVariant, unsigned int* puOut)
 {
-    D3dxEval::Vec3Transform(D3DXVec3TransformNormal, puIn, uVariant, puOut);
+    D3dxEval::Vec3Transform(pfnVec3TransformNormal, puIn, uVariant, puOut);
 }
 
 void RefVec3Normalize(const unsigned int* puIn, unsigned int uVariant, unsigned int* puOut)
 {
-    D3dxEval::Vec3Normalize(D3DXVec3Normalize, puIn, uVariant, puOut);
+    D3dxEval::Vec3Normalize(pfnVec3Normalize, puIn, uVariant, puOut);
 }
 
 void RefQuaternionNormalize(const unsigned int* puIn, unsigned int uVariant, unsigned int* puOut)
 {
-    D3dxEval::QuaternionNormalize(D3DXQuaternionNormalize, puIn, uVariant, puOut);
+    D3dxEval::QuaternionNormalize(pfnQuaternionNormalize, puIn, uVariant, puOut);
 }
 
 void RefMatrixRotationQuaternion(const unsigned int* puIn, unsigned int uVariant, unsigned int* puOut)
 {
-    D3dxEval::MatrixRotationQuaternion(D3DXMatrixRotationQuaternion, puIn, uVariant, puOut);
+    D3dxEval::MatrixRotationQuaternion(pfnMatrixRotationQuaternion, puIn, uVariant, puOut);
 }
 
 void RefMatrixScaling(const unsigned int* puIn, unsigned int uVariant, unsigned int* puOut)
 {
-    D3dxEval::MatrixScaling(D3DXMatrixScaling, puIn, uVariant, puOut);
+    D3dxEval::MatrixScaling(pfnMatrixScaling, puIn, uVariant, puOut);
 }
 
 void RefVec4Transform(const unsigned int* puIn, unsigned int uVariant, unsigned int* puOut)
 {
-    D3dxEval::Vec4Transform(D3DXVec4Transform, puIn, uVariant, puOut);
+    D3dxEval::Vec4Transform(pfnVec4Transform, puIn, uVariant, puOut);
 }
 
 void RefMatrixInverse(const unsigned int* puIn, unsigned int uVariant, unsigned int* puOut)
 {
-    D3dxEval::MatrixInverse(D3DXMatrixInverse, puIn, uVariant, puOut);
+    D3dxEval::MatrixInverse(pfnMatrixInverse, puIn, uVariant, puOut);
 }
 
 void RefMatrixRotationX(const unsigned int* puIn, unsigned int uVariant, unsigned int* puOut)
 {
-    D3dxEval::MatrixRotation(D3DXMatrixRotationX, puIn, uVariant, puOut);
+    D3dxEval::MatrixRotation(pfnMatrixRotationX, puIn, uVariant, puOut);
 }
 
 void RefMatrixRotationY(const unsigned int* puIn, unsigned int uVariant, unsigned int* puOut)
 {
-    D3dxEval::MatrixRotation(D3DXMatrixRotationY, puIn, uVariant, puOut);
+    D3dxEval::MatrixRotation(pfnMatrixRotationY, puIn, uVariant, puOut);
 }
 
 void RefMatrixRotationZ(const unsigned int* puIn, unsigned int uVariant, unsigned int* puOut)
 {
-    D3dxEval::MatrixRotation(D3DXMatrixRotationZ, puIn, uVariant, puOut);
+    D3dxEval::MatrixRotation(pfnMatrixRotationZ, puIn, uVariant, puOut);
 }
 
 void RefMatrixRotationAxis(const unsigned int* puIn, unsigned int uVariant, unsigned int* puOut)
 {
-    D3dxEval::MatrixRotationAxis(D3DXMatrixRotationAxis, puIn, uVariant, puOut);
+    D3dxEval::MatrixRotationAxis(pfnMatrixRotationAxis, puIn, uVariant, puOut);
 }
 
 struct RefEntry
 {
     const char* pcName;
     D3dxEvalFn pfnRef;
+    FARPROC* ppfnProc;
 };
 
 const RefEntry sRefs[] = {
-    {"MatrixMultiply", RefMatrixMultiply},
-    {"Vec3TransformCoord", RefVec3TransformCoord},
-    {"Vec3TransformNormal", RefVec3TransformNormal},
-    {"Vec3Normalize", RefVec3Normalize},
-    {"QuaternionNormalize", RefQuaternionNormalize},
-    {"MatrixRotationQuaternion", RefMatrixRotationQuaternion},
-    {"MatrixScaling", RefMatrixScaling},
-    {"Vec4Transform", RefVec4Transform},
-    {"MatrixInverse", RefMatrixInverse},
-    {"MatrixRotationX", RefMatrixRotationX},
-    {"MatrixRotationY", RefMatrixRotationY},
-    {"MatrixRotationZ", RefMatrixRotationZ},
-    {"MatrixRotationAxis", RefMatrixRotationAxis},
+    {"MatrixMultiply", RefMatrixMultiply, (FARPROC*)&pfnMatrixMultiply},
+    {"Vec3TransformCoord", RefVec3TransformCoord, (FARPROC*)&pfnVec3TransformCoord},
+    {"Vec3TransformNormal", RefVec3TransformNormal, (FARPROC*)&pfnVec3TransformNormal},
+    {"Vec3Normalize", RefVec3Normalize, (FARPROC*)&pfnVec3Normalize},
+    {"QuaternionNormalize", RefQuaternionNormalize, (FARPROC*)&pfnQuaternionNormalize},
+    {"MatrixRotationQuaternion", RefMatrixRotationQuaternion, (FARPROC*)&pfnMatrixRotationQuaternion},
+    {"MatrixScaling", RefMatrixScaling, (FARPROC*)&pfnMatrixScaling},
+    {"Vec4Transform", RefVec4Transform, (FARPROC*)&pfnVec4Transform},
+    {"MatrixInverse", RefMatrixInverse, (FARPROC*)&pfnMatrixInverse},
+    {"MatrixRotationX", RefMatrixRotationX, (FARPROC*)&pfnMatrixRotationX},
+    {"MatrixRotationY", RefMatrixRotationY, (FARPROC*)&pfnMatrixRotationY},
+    {"MatrixRotationZ", RefMatrixRotationZ, (FARPROC*)&pfnMatrixRotationZ},
+    {"MatrixRotationAxis", RefMatrixRotationAxis, (FARPROC*)&pfnMatrixRotationAxis},
 };
 
 D3dxEvalFn RefFor(const char* pcName)
@@ -103,7 +119,7 @@ D3dxEvalFn RefFor(const char* pcName)
     {
         if (strcmp(sRefs[i].pcName, pcName) == 0)
         {
-            return sRefs[i].pfnRef;
+            return *sRefs[i].ppfnProc ? sRefs[i].pfnRef : 0;
         }
     }
     return 0;
@@ -190,23 +206,66 @@ std::string LowerPath(std::string s)
     return s;
 }
 
-bool CheckPinnedDll(std::string& sWhy, std::string& sDll)
+bool InImage(HMODULE hDll, FARPROC pfnProc)
 {
-    D3DXMATRIX kA;
-    D3DXMatrixScaling(&kA, 1.0f, 1.0f, 1.0f);
-    HMODULE hDll = GetModuleHandleA("d3dx9_43.dll");
-    if (!hDll)
+    const unsigned char* pucBase = (const unsigned char*)hDll;
+    const IMAGE_DOS_HEADER* pDos = (const IMAGE_DOS_HEADER*)pucBase;
+    const IMAGE_NT_HEADERS* pNt = (const IMAGE_NT_HEADERS*)(pucBase + pDos->e_lfanew);
+    const unsigned char* pucProc = (const unsigned char*)pfnProc;
+    return pucProc >= pucBase && pucProc < pucBase + pNt->OptionalHeader.SizeOfImage;
+}
+
+bool ResolveRefs(HMODULE hDll, std::string& sWhy)
+{
+    for (size_t i = 0; i < sizeof(sRefs) / sizeof(sRefs[0]); ++i)
     {
-        sWhy = "d3dx9_43.dll is not loaded";
+        *sRefs[i].ppfnProc = 0;
+    }
+    for (size_t i = 0; i < sizeof(sRefs) / sizeof(sRefs[0]); ++i)
+    {
+        const std::string sExport = std::string("D3DX") + sRefs[i].pcName;
+        const FARPROC pfnProc = GetProcAddress(hDll, sExport.c_str());
+        if (!pfnProc)
+        {
+            sWhy = "d3dx9_43.dll has no export " + sExport;
+            return false;
+        }
+        if (!InImage(hDll, pfnProc))
+        {
+            sWhy = sExport + " resolves outside the d3dx9_43.dll image";
+            return false;
+        }
+        *sRefs[i].ppfnProc = pfnProc;
+    }
+    return true;
+}
+
+HMODULE hRefModule = 0;
+
+bool OpenPinnedDll(std::string& sWhy, std::string& sDll)
+{
+    char acExe[MAX_PATH];
+    const DWORD uExe = GetModuleFileNameA(0, acExe, sizeof(acExe));
+    if (uExe == 0 || uExe >= sizeof(acExe))
+    {
+        sWhy = "cannot read the exe path";
+        return false;
+    }
+    const std::string sWant = DirOf(acExe) + "\\d3dx9_43.dll";
+    if (!hRefModule)
+    {
+        hRefModule = LoadLibraryExA(sWant.c_str(), 0, LOAD_WITH_ALTERED_SEARCH_PATH);
+    }
+    if (!hRefModule)
+    {
+        sWhy = "cannot load " + sWant;
         return false;
     }
     char acDll[MAX_PATH];
-    char acExe[MAX_PATH];
-    const DWORD uDll = GetModuleFileNameA(hDll, acDll, sizeof(acDll));
-    const DWORD uExe = GetModuleFileNameA(0, acExe, sizeof(acExe));
-    if (uDll == 0 || uDll >= sizeof(acDll) || uExe == 0 || uExe >= sizeof(acExe))
+    const DWORD uDll = GetModuleFileNameA(hRefModule, acDll, sizeof(acDll));
+    if (uDll == 0 || uDll >= sizeof(acDll))
     {
-        sWhy = "cannot read the module paths";
+        sWhy = "cannot read the module path";
         return false;
     }
     sDll = acDll;
@@ -232,55 +291,166 @@ bool CheckPinnedDll(std::string& sWhy, std::string& sDll)
         sWhy = std::string("loaded ") + acDll + " sha256 " + sSha + " is not the pin " + sPin;
         return false;
     }
-    return true;
+    return ResolveRefs(hRefModule, sWhy);
 }
 
 bool RefBlock(const D3dxCorpusFn& kFn, D3dxEvalFn pfnRef, unsigned int uBlock, std::vector<unsigned int>& vOut)
 {
     const unsigned int uFirst = uBlock * D3DX_CORPUS_BLOCK;
-    if (uFirst >= D3DX_CORPUS_CASES)
+    if (!pfnRef || uFirst >= D3DX_CORPUS_CASES)
     {
         return false;
     }
     std::vector<unsigned int> in((size_t)D3DX_CORPUS_BLOCK * kFn.uInWords);
-    vOut.resize((size_t)D3DX_CORPUS_BLOCK * kFn.uOutWords);
     D3dxCorpusInputs(kFn, uFirst, D3DX_CORPUS_BLOCK, &in[0]);
-    for (unsigned int c = 0; c < D3DX_CORPUS_BLOCK; ++c)
+    D3dxEvalBlock(kFn, pfnRef, uFirst, in, vOut);
+    return true;
+}
+
+struct Pc24Scope
+{
+    unsigned int uOld;
+    bool bSet;
+
+    Pc24Scope() : uOld(0), bSet(false)
     {
-        pfnRef(&in[(size_t)c * kFn.uInWords], D3dxCorpusVariant(kFn, uFirst + c), &vOut[(size_t)c * kFn.uOutWords]);
+        unsigned int uIgnore = 0;
+        bSet = _controlfp_s(&uOld, 0, 0) == 0 && _controlfp_s(&uIgnore, _PC_24, _MCW_PC) == 0;
+    }
+
+    ~Pc24Scope()
+    {
+        if (bSet)
+        {
+            unsigned int uIgnore = 0;
+            _controlfp_s(&uIgnore, uOld & _MCW_PC, _MCW_PC);
+        }
+    }
+};
+
+std::string sRefDll;
+
+const unsigned int D3DX_DISPATCH_MODE_RVA = 0x1CA2BCu;
+
+bool DispatchMode(unsigned int& uMode, std::string& sWhy)
+{
+    const unsigned char* pucBase = (const unsigned char*)hRefModule;
+    const IMAGE_DOS_HEADER* pDos = (const IMAGE_DOS_HEADER*)pucBase;
+    const IMAGE_NT_HEADERS* pNt = (const IMAGE_NT_HEADERS*)(pucBase + pDos->e_lfanew);
+    if (D3DX_DISPATCH_MODE_RVA + sizeof(uMode) > pNt->OptionalHeader.SizeOfImage)
+    {
+        sWhy = "the d3dx dispatch mode lies outside the d3dx9_43.dll image";
+        return false;
+    }
+    memcpy(&uMode, pucBase + D3DX_DISPATCH_MODE_RVA, sizeof(uMode));
+    if (uMode > 3)
+    {
+        sWhy = "d3dx dispatch mode " + std::to_string(uMode) + " is not 0 to 3; 65535 means no call chose a table";
+        return false;
     }
     return true;
 }
 
-std::string sRefDll;
+bool Direct3DValue(const char* pcName, std::string& sValue, std::string& sWhy)
+{
+    DWORD uValue = 0;
+    DWORD uSize = sizeof(uValue);
+    const LONG lResult = RegGetValueA(HKEY_LOCAL_MACHINE, "Software\\Microsoft\\Direct3D", pcName, RRF_RT_REG_DWORD, 0,
+                                      &uValue, &uSize);
+    if (lResult == ERROR_FILE_NOT_FOUND)
+    {
+        sValue = "absent";
+        return true;
+    }
+    if (lResult != ERROR_SUCCESS)
+    {
+        sWhy = std::string("cannot read HKLM\\Software\\Microsoft\\Direct3D ") + pcName + ": error " +
+               std::to_string(lResult);
+        return false;
+    }
+    sValue = std::to_string(uValue);
+    return true;
+}
+
+bool DispatchLine(std::string& sLine, std::string& sWhy)
+{
+    unsigned int uMode = 0;
+    std::string sPsgp;
+    std::string sD3dxPsgp;
+    if (!DispatchMode(uMode, sWhy) || !Direct3DValue("DisablePSGP", sPsgp, sWhy) ||
+        !Direct3DValue("DisableD3DXPSGP", sD3dxPsgp, sWhy))
+    {
+        return false;
+    }
+    sLine = "d3dx\tmode=" + std::to_string(uMode) + "\tDisablePSGP=" + sPsgp + "\tDisableD3DXPSGP=" + sD3dxPsgp;
+    return true;
+}
+}
+
+bool D3dxEvalBlockPc24(const D3dxCorpusFn& kFn, D3dxEvalFn pfnEval, unsigned int uFirst,
+                       const std::vector<unsigned int>& vIn, std::vector<unsigned int>& vOut, std::string& sWhy)
+{
+    Pc24Scope kScope;
+    unsigned int uNow = 0;
+    if (!kScope.bSet || _controlfp_s(&uNow, 0, 0) != 0 || (uNow & _MCW_PC) != _PC_24)
+    {
+        sWhy = "the x87 precision did not switch to 24-bit";
+        return false;
+    }
+    D3dxEvalBlock(kFn, pfnEval, uFirst, vIn, vOut);
+    return true;
 }
 
 int D3dxRefWritePins(const std::string& sOutDir)
 {
+    std::string sWhy;
+    std::string sDll;
+    if (!OpenPinnedDll(sWhy, sDll))
+    {
+        printf("gen-corpus: d3dx reference: %s\n", sWhy.c_str());
+        return 1;
+    }
     const std::string sText = D3dxPinsText(RefFor);
     if (sText.empty())
     {
         printf("gen-corpus: d3dx reference missing\n");
         return 1;
     }
-    const std::string sDir = sOutDir + "\\d3dx";
-    CreateDirectoryA(sDir.c_str(), 0);
-    FILE* pFile = fopen((sDir + "\\pins.txt").c_str(), "wb");
-    if (!pFile)
+    std::string sCpuRows;
+    std::string sDispatch;
+    if (!D3dxCpuPinsText(RefFor, D3dxEvalBlockPc24, sCpuRows, sWhy) || !DispatchLine(sDispatch, sWhy))
     {
-        printf("gen-corpus: cannot write %s\\pins.txt\n", sDir.c_str());
+        printf("gen-corpus: d3dx cpu pins: %s\n", sWhy.c_str());
         return 1;
     }
-    const bool bOk = fwrite(sText.data(), 1, sText.size(), pFile) == sText.size();
-    fclose(pFile);
+    const std::string sCpuText = D3dxCpuLine(D3dxCpuIdentity()) + "\r\n" + sDispatch + "\r\n" + sCpuRows;
+    const std::string sDir = sOutDir + "\\d3dx";
+    CreateDirectoryA(sDir.c_str(), 0);
+    const char* const apcNames[] = {"pins.txt", "pins-cpu.txt"};
+    const std::string* const apText[] = {&sText, &sCpuText};
+    for (int i = 0; i < 2; ++i)
+    {
+        FILE* pFile = fopen((sDir + "\\" + apcNames[i]).c_str(), "wb");
+        if (!pFile)
+        {
+            printf("gen-corpus: cannot write %s\\%s\n", sDir.c_str(), apcNames[i]);
+            return 1;
+        }
+        const bool bOk = fwrite(apText[i]->data(), 1, apText[i]->size(), pFile) == apText[i]->size();
+        if (fclose(pFile) != 0 || !bOk)
+        {
+            printf("gen-corpus: cannot write %s\\%s\n", sDir.c_str(), apcNames[i]);
+            return 1;
+        }
+    }
     printf("gen-corpus: d3dx pins written\n");
-    return bOk ? 0 : 1;
+    return 0;
 }
 
 bool D3dxReferenceOpen(std::string& sWhy)
 {
     std::string sReason;
-    if (!CheckPinnedDll(sReason, sRefDll))
+    if (!OpenPinnedDll(sReason, sRefDll))
     {
         sWhy = "d3dx reference: " + sReason;
         return false;
@@ -311,6 +481,33 @@ bool D3dxReferenceBlock(unsigned int uFunction, unsigned int uBlock, std::vector
     return true;
 }
 
+bool D3dxCompareBlockPc24(unsigned int uFunction, unsigned int uBlock, std::vector<unsigned int>& vIn,
+                          std::vector<unsigned int>& vRef, std::vector<unsigned int>& vPort, std::string& sWhy)
+{
+    unsigned int uCount = 0;
+    const D3dxCorpusFn* pFns = D3dxCorpusFns(uCount);
+    const unsigned int uFirst = uBlock * D3DX_CORPUS_BLOCK;
+    const D3dxEvalFn pfnRef = uFunction < uCount ? RefFor(pFns[uFunction].pcName) : 0;
+    if (!pfnRef || uFirst >= D3DX_CORPUS_CASES)
+    {
+        sWhy = "d3dx reference: no block";
+        return false;
+    }
+    const D3dxCorpusFn& kFn = pFns[uFunction];
+    vIn.resize((size_t)D3DX_CORPUS_BLOCK * kFn.uInWords);
+    D3dxCorpusInputs(kFn, uFirst, D3DX_CORPUS_BLOCK, &vIn[0]);
+    Pc24Scope kScope;
+    unsigned int uNow = 0;
+    if (!kScope.bSet || _controlfp_s(&uNow, 0, 0) != 0 || (uNow & _MCW_PC) != _PC_24)
+    {
+        sWhy = "d3dx reference: the x87 precision did not switch to 24-bit";
+        return false;
+    }
+    D3dxEvalBlock(kFn, pfnRef, uFirst, vIn, vRef);
+    D3dxEvalBlock(kFn, kFn.pfnPort, uFirst, vIn, vPort);
+    return true;
+}
+
 std::string D3dxReferenceSource()
 {
     return "in-process " + sRefDll;
@@ -324,7 +521,7 @@ int D3dxRefWriteFile(const char* pcPath)
 {
     std::string sWhy;
     std::string sDll;
-    if (!CheckPinnedDll(sWhy, sDll))
+    if (!OpenPinnedDll(sWhy, sDll))
     {
         printf("d3dx-ref: %s\n", sWhy.c_str());
         return 3;

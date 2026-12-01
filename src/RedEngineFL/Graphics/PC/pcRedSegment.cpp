@@ -8,7 +8,7 @@
 
 #include "RedEngineFL/Memory/engineAlloc.h"
 #include <string.h>
-#include <d3dx9math.h>
+#include "PebbleFL/pc/pcD3dxMath.h"
 #include "pcRedVertexBuffer.h"
 #include "PebbleFL/Common/PblMatrix.h"
 #include "RedEngineFL/Graphics/RedSegment.h"

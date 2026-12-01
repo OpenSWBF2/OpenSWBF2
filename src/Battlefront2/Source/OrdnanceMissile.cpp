@@ -3,7 +3,7 @@
 #include <float.h>
 #include <math.h>
 #include <stdio.h>
-#include <d3dx9math.h>
+#include "PebbleFL/pc/pcD3dxMath.h"
 
 #include "AIUtil.h"
 #include "CollisionObject.h"

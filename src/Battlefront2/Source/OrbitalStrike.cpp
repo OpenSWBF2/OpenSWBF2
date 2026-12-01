@@ -4,7 +4,7 @@
 #include "PebbleFL/Common/PblList.h"
 #include "PebbleFL/Common/PblRandom.h"
 
-#include <d3dx9math.h>
+#include "PebbleFL/pc/pcD3dxMath.h"
 #include <stdio.h>
 
 extern bool netIsLocalTurn;

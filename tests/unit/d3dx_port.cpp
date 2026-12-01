@@ -14,11 +14,12 @@ TEST_CASE_NAMED(FD3dxPortTest1, "Unit::D3dxPort::d3dx port matches pinned x86 bi
     for (unsigned int f = 0; f < uCount; ++f)
     {
         const D3dxCorpusFn& kFn = pFns[f];
-        if (!kFn.bPinned || !D3dxCorpusHasPort(kFn))
+        if (!kFn.bPinned)
         {
             continue;
         }
         INFO(kFn.pcName);
+        REQUIRE(kFn.pfnPort != nullptr);
         ++uPinned;
         unsigned int uCases = 0;
         unsigned int uPin = 0;
@@ -55,9 +56,25 @@ struct ReferenceScope
 };
 }
 
-TEST_CASE_NAMED(FD3dxPortTest2, "Unit::D3dxPort::d3dx port equals the x86 d3dx9 dll", "[ProductFilter]")
+bool D3dxCompareBlock(unsigned int uFunction, unsigned int uBlock, std::vector<unsigned int>& vIn,
+                      std::vector<unsigned int>& vRef, std::vector<unsigned int>& vPort, std::string& sWhy)
 {
-    WatchdogArm("d3dx dll corpus");
+    unsigned int uCount = 0;
+    const D3dxCorpusFn* pFns = D3dxCorpusFns(uCount);
+    if (uFunction >= uCount || !D3dxReferenceBlock(uFunction, uBlock, vRef, sWhy))
+    {
+        return false;
+    }
+    const D3dxCorpusFn& kFn = pFns[uFunction];
+    const unsigned int uFirst = uBlock * D3DX_CORPUS_BLOCK;
+    vIn.resize((size_t)D3DX_CORPUS_BLOCK * kFn.uInWords);
+    D3dxCorpusInputs(kFn, uFirst, D3DX_CORPUS_BLOCK, &vIn[0]);
+    D3dxEvalBlock(kFn, kFn.pfnPort, uFirst, vIn, vPort);
+    return true;
+}
+
+void D3dxCompareWithReference(const char* pcLabel, D3dxCompareBlockFn pfnBlock, bool bCheckPins)
+{
     ReferenceScope kScope;
     std::string sWhy;
     if (!D3dxReferenceOpen(sWhy))
@@ -72,41 +89,33 @@ TEST_CASE_NAMED(FD3dxPortTest2, "Unit::D3dxPort::d3dx port equals the x86 d3dx9 
     {
         const D3dxCorpusFn& kFn = pFns[f];
         INFO(kFn.pcName);
-        if (!D3dxCorpusHasPort(kFn))
+        if (!kFn.pfnPort)
         {
-            if (sizeof(void*) == 4 && kFn.bX64PortOnly && kFn.pcNoPort)
-            {
-                printf("[N/A] %s - %s\n", kFn.pcName, kFn.pcNoPort);
-            }
-            else
-            {
-                FAIL_CHECK(std::string("no port evaluator for ") + kFn.pcName);
-            }
+            FAIL_CHECK(std::string("no port evaluator for ") + kFn.pcName);
             continue;
         }
         WatchdogArm(kFn.pcName);
         ++uCompared;
-        std::vector<unsigned int> in((size_t)D3DX_CORPUS_BLOCK * kFn.uInWords);
-        std::vector<unsigned int> outPort(kFn.uOutWords);
+        std::vector<unsigned int> in;
         std::vector<unsigned int> outRef;
+        std::vector<unsigned int> outPort;
         unsigned int uDiffs = 0;
         unsigned int uRefHash = 2166136261u;
         std::string sFirst;
         for (unsigned int uFirst = 0; uFirst < D3DX_CORPUS_CASES; uFirst += D3DX_CORPUS_BLOCK)
         {
-            if (!D3dxReferenceBlock(f, uFirst / D3DX_CORPUS_BLOCK, outRef, sWhy))
+            if (!pfnBlock(f, uFirst / D3DX_CORPUS_BLOCK, in, outRef, outPort, sWhy))
             {
                 FAIL(sWhy);
             }
-            D3dxCorpusInputs(kFn, uFirst, D3DX_CORPUS_BLOCK, &in[0]);
             for (unsigned int c = 0; c < D3DX_CORPUS_BLOCK; ++c)
             {
                 const unsigned int* puIn = &in[(size_t)c * kFn.uInWords];
                 const unsigned int* puRef = &outRef[(size_t)c * kFn.uOutWords];
+                const unsigned int* puPort = &outPort[(size_t)c * kFn.uOutWords];
                 const unsigned int uVariant = D3dxCorpusVariant(kFn, uFirst + c);
-                kFn.pfnPort(puIn, uVariant, &outPort[0]);
                 uRefHash = D3dxFnv1a(uRefHash, puRef, kFn.uOutWords);
-                if (memcmp(&outPort[0], puRef, kFn.uOutWords * sizeof(unsigned int)) != 0)
+                if (memcmp(puPort, puRef, kFn.uOutWords * sizeof(unsigned int)) != 0)
                 {
                     if (uDiffs == 0)
                     {
@@ -114,16 +123,16 @@ TEST_CASE_NAMED(FD3dxPortTest2, "Unit::D3dxPort::d3dx port equals the x86 d3dx9 
                         _snprintf(acHead, sizeof(acHead), "case %u variant %u in ", uFirst + c, uVariant);
                         acHead[sizeof(acHead) - 1] = 0;
                         sFirst = std::string(acHead) + Hex(puIn, kFn.uInWords) + " dll " +
-                                 Hex(puRef, kFn.uOutWords) + " port " + Hex(&outPort[0], kFn.uOutWords);
+                                 Hex(puRef, kFn.uOutWords) + " port " + Hex(puPort, kFn.uOutWords);
                     }
                     ++uDiffs;
                 }
             }
         }
-        printf("d3dx dll %s diffs=%u\n", kFn.pcName, uDiffs);
+        printf("%s %s diffs=%u\n", pcLabel, kFn.pcName, uDiffs);
         INFO(sFirst);
         CHECK(uDiffs == 0);
-        if (kFn.bPinned)
+        if (bCheckPins && kFn.bPinned)
         {
             unsigned int uCases = 0;
             unsigned int uPin = 0;
@@ -132,5 +141,11 @@ TEST_CASE_NAMED(FD3dxPortTest2, "Unit::D3dxPort::d3dx port equals the x86 d3dx9 
             CHECK(uRefHash == uPin);
         }
     }
-    CHECK(uCompared > 0);
+    CHECK(uCompared == 13);
+}
+
+TEST_CASE_NAMED(FD3dxPortTest2, "Unit::D3dxPort::d3dx port equals the x86 d3dx9 dll", "[ProductFilter]")
+{
+    WatchdogArm("d3dx dll corpus");
+    D3dxCompareWithReference("d3dx dll", D3dxCompareBlock, true);
 }

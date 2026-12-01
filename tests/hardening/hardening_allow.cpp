@@ -21,6 +21,7 @@ const char* const kAllowSectionNames[] = {
     "AddrOrderAllow",
     "FastcallAllow",
     "BinkNameAllow",
+    "D3dxSdkIncludeAllow",
 };
 
 const size_t kAllowSectionCount = sizeof(kAllowSectionNames) / sizeof(kAllowSectionNames[0]);

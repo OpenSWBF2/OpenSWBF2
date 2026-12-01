@@ -8,7 +8,7 @@
 #include "RedEngineFL/Graphics/RedDirectionalLight.h"
 
 #include <math.h>
-#include <d3dx9math.h>
+#include "PebbleFL/pc/pcD3dxMath.h"
 
 #include "RedEngineFL/Application/RedTerrain.h"
 

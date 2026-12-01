@@ -40,7 +40,7 @@
 #include "PlayerProfile.h"
 #include "ShellLoop.h"
 
-#include <d3dx9math.h>
+#include "PebbleFL/pc/pcD3dxMath.h"
 #include "PebbleFL/Common/PblMatrix.h"
 #include "RedEngineFL/Application/pc/pcRedParticle.h"
 #include "FLJoystick.h"

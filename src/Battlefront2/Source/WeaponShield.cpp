@@ -3,7 +3,7 @@
 #include "PebbleFL/Common/PblVector.h"
 #include <stdio.h>
 
-#include <d3dx9math.h>
+#include "PebbleFL/pc/pcD3dxMath.h"
 
 #include "WeaponShield.h"
 #include "CollisionBody.h"

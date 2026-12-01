@@ -1,5 +1,5 @@
 #include <string.h>
-#include <d3dx9math.h>
+#include "PebbleFL/pc/pcD3dxMath.h"
 #include "pcParticleShader.h"
 
 #include "PebbleFL/Common/PblChunk.h"

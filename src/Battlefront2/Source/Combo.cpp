@@ -23,7 +23,7 @@
 #include "PebbleFL/Common/PblBitVector.h"
 #include "PebbleFL/Common/PblMatrix.h"
 #include <float.h>
-#include <d3dx9math.h>
+#include "PebbleFL/pc/pcD3dxMath.h"
 
 // FUNCTION: SWBF2 0x00475640
 const Combo* Combo::ResolveForWeapon(const WeaponMelee* pWeapon,

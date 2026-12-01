@@ -1,4 +1,4 @@
-#include <d3dx9math.h>
+#include "PebbleFL/pc/pcD3dxMath.h"
 #include "NetPredict.h"
 #include "NetGame.h"
 #include "PebbleFL/Common/PblIndex.h"

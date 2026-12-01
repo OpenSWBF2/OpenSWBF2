@@ -5,7 +5,7 @@
 #include "PebbleFL/Common/PblHashTable.h"
 #include "PebbleFL/Common/PblCatmullRom.h"
 #include "PathManager.h"
-#include <d3dx9math.h>
+#include "PebbleFL/pc/pcD3dxMath.h"
 
 // FUNCTION: SWBF2 0x00615750
 AI::PatrolPath::PatrolPath()

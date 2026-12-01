@@ -4,7 +4,7 @@
 #include "CollisionBody.h"
 #include "CollisionObject.h"
 
-#include <d3dx9math.h>
+#include "PebbleFL/pc/pcD3dxMath.h"
 
 // GLOBAL: SWBF2 0x01eb55c0
 CollisionResult CollisionModel::sCollisionResult;

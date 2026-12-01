@@ -1,6 +1,6 @@
 #include "RedModel.h"
 
-#include <d3dx9math.h>
+#include "PebbleFL/pc/pcD3dxMath.h"
 
 #include "RedCamera.h"
 #include "RedColor.h"

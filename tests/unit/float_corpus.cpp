@@ -1075,6 +1075,9 @@ TEST_CASE_NAMED(FFloatCorpusTest4, "Unit::FloatCorpus::float corpus generator wr
     std::string sPins;
     const bool bPins = ReadFileBytes(sDir + "\\d3dx\\pins.txt", sPins);
     DeleteFileA((sDir + "\\d3dx\\pins.txt").c_str());
+    std::string sCpuPins;
+    const bool bCpuPins = ReadFileBytes(sDir + "\\d3dx\\pins-cpu.txt", sCpuPins);
+    DeleteFileA((sDir + "\\d3dx\\pins-cpu.txt").c_str());
     RemoveDirectoryA((sDir + "\\d3dx").c_str());
     std::string sSim;
     const bool bSim = ReadFileBytes(sDir + "\\simmath\\crt.txt", sSim);
@@ -1108,11 +1111,22 @@ TEST_CASE_NAMED(FFloatCorpusTest4, "Unit::FloatCorpus::float corpus generator wr
         REQUIRE(ReadRepoBytes("tests\\corpus\\simmath\\crt.txt", sSimPinned));
         CHECK(bSim);
         CHECK(sSim == sSimPinned);
+        std::string sCpuPinned;
+        std::vector<D3dxCpuPin> vCpuPins;
+        std::string sWhy;
+        const bool bCpuPinned = ReadRepoBytes("tests\\corpus\\d3dx\\pins-cpu.txt", sCpuPinned);
+        if (!D3dxCpuPinsParse(bCpuPinned, sCpuPinned, D3dxCpuIdentity(), vCpuPins, sWhy))
+        {
+            FAIL(sWhy);
+        }
+        CHECK(bCpuPins);
+        CHECK(sCpuPins == sCpuPinned);
     }
     else
     {
         CHECK(!bPins);
         CHECK(!bSim);
+        CHECK(!bCpuPins);
     }
 }
 

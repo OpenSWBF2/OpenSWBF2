@@ -4,7 +4,7 @@
 #include <math.h>
 #include <string.h>
 
-#include <d3dx9math.h>
+#include "PebbleFL/pc/pcD3dxMath.h"
 
 #include "PebbleFL/Common/PblConfig.h"
 #include "PebbleFL/Common/PblMath.h"

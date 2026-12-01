@@ -1638,10 +1638,19 @@
     <ClCompile Include="src\PebbleFL\pc\pcD3dxPort.cpp">
       <Filter>src\PebbleFL\pc</Filter>
     </ClCompile>
+    <ClCompile Include="src\PebbleFL\pc\pcD3dxLink.cpp">
+      <Filter>src\PebbleFL\pc</Filter>
+    </ClCompile>
     <ClCompile Include="src\PebbleFL\pc\pcD3dxLinkX64.cpp">
       <Filter>src\PebbleFL\pc</Filter>
     </ClCompile>
+    <ClCompile Include="src\PebbleFL\pc\pcD3dxLinkX86.cpp">
+      <Filter>src\PebbleFL\pc</Filter>
+    </ClCompile>
     <MASM Include="src\PebbleFL\pc\pcD3dxX87X64.asm">
+      <Filter>src\PebbleFL\pc</Filter>
+    </MASM>
+    <MASM Include="src\PebbleFL\pc\pcD3dxX87X86.asm">
       <Filter>src\PebbleFL\pc</Filter>
     </MASM>
     <MASM Include="src\PebbleFL\pc\pcCrtTrigX64.asm">
@@ -3271,6 +3280,9 @@
     </ClInclude>
     <ClInclude Include="src\PebbleFL\Common\PblVector.h">
       <Filter>src\PebbleFL\Common</Filter>
+    </ClInclude>
+    <ClInclude Include="src\PebbleFL\pc\pcD3dxMath.h">
+      <Filter>src\PebbleFL\pc</Filter>
     </ClInclude>
     <ClInclude Include="src\PebbleFL\pc\pcD3dxPort.h">
       <Filter>src\PebbleFL\pc</Filter>

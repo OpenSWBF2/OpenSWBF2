@@ -1,4 +1,4 @@
-#include <d3dx9math.h>
+#include "PebbleFL/pc/pcD3dxMath.h"
 #include "LightBeam.h"
 #include "Battlefront2Lod.h"
 #include "PebbleFL/Common/PblConfig.h"

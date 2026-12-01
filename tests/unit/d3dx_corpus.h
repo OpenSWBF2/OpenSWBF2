@@ -1,6 +1,6 @@
 #pragma once
 
-#include <d3dx9math.h>
+#include "PebbleFL/pc/pcD3dxMath.h"
 #include <string.h>
 #include <string>
 #include <vector>
@@ -15,9 +15,7 @@ struct D3dxCorpusFn
     unsigned int uOutWords;
     unsigned int uVariants;
     bool bPinned;
-    bool bX64PortOnly;
     D3dxEvalFn pfnPort;
-    const char* pcNoPort;
 };
 
 static const unsigned int D3DX_CORPUS_CASES = 262144;
@@ -25,14 +23,49 @@ static const unsigned int D3DX_CORPUS_BLOCK = 4096;
 
 const D3dxCorpusFn* D3dxCorpusFns(unsigned int& uCount);
 const D3dxCorpusFn* D3dxX87Fns(unsigned int& uCount);
+void D3dxPortMatrixRotationQuaternion(const unsigned int* puIn, unsigned int uVariant, unsigned int* puOut);
 const D3dxCorpusFn* D3dxCorpusFind(const char* pcName);
-bool D3dxCorpusHasPort(const D3dxCorpusFn& kFn);
 void D3dxCorpusInputs(const D3dxCorpusFn& kFn, unsigned int uFirst, unsigned int uCount, unsigned int* puIn);
 unsigned int D3dxCorpusVariant(const D3dxCorpusFn& kFn, unsigned int uCase);
+void D3dxEvalBlock(const D3dxCorpusFn& kFn, D3dxEvalFn pfnEval, unsigned int uFirst, const std::vector<unsigned int>& vIn,
+                   std::vector<unsigned int>& vOut);
 unsigned int D3dxFnv1a(unsigned int uHash, const unsigned int* puWords, size_t uCount);
 unsigned int D3dxCorpusHash(const D3dxCorpusFn& kFn, D3dxEvalFn pfnEval);
 std::string D3dxPinsText(D3dxEvalFn (*pfnRefFor)(const char*));
 bool D3dxReadPin(const char* pcName, unsigned int& uCases, unsigned int& uHash);
+
+typedef bool (*D3dxEvalBlockFn)(const D3dxCorpusFn& kFn, D3dxEvalFn pfnEval, unsigned int uFirst,
+                                const std::vector<unsigned int>& vIn, std::vector<unsigned int>& vOut,
+                                std::string& sWhy);
+bool D3dxCorpusHashBlocks(const D3dxCorpusFn& kFn, D3dxEvalFn pfnEval, D3dxEvalBlockFn pfnBlock, unsigned int& uHash,
+                          std::string& sWhy);
+bool D3dxEvalBlockPc24(const D3dxCorpusFn& kFn, D3dxEvalFn pfnEval, unsigned int uFirst,
+                       const std::vector<unsigned int>& vIn, std::vector<unsigned int>& vOut, std::string& sWhy);
+
+struct D3dxCpu
+{
+    std::string sVendor;
+    unsigned int uEax;
+    std::string sBrand;
+};
+
+struct D3dxCpuPin
+{
+    std::string sName;
+    unsigned int uCases;
+    unsigned int uHash;
+};
+
+static const char D3DX_PC24_SUFFIX[] = ".pc24";
+
+D3dxCpu D3dxCpuIdentity();
+std::string D3dxCpuLine(const D3dxCpu& kCpu);
+bool D3dxCpuPinsCheckIdentity(const std::string& sLine, const D3dxCpu& kThis, std::string& sWhy);
+bool D3dxCpuPinsParse(bool bRead, const std::string& sText, const D3dxCpu& kThis, std::vector<D3dxCpuPin>& vPins,
+                      std::string& sWhy);
+bool D3dxReadCpuPins(std::vector<D3dxCpuPin>& vPins, std::string& sWhy);
+bool D3dxCpuPinsText(D3dxEvalFn (*pfnRefFor)(const char*), D3dxEvalBlockFn pfnPc24, std::string& sText,
+                     std::string& sWhy);
 int D3dxRefWritePins(const std::string& sOutDir);
 int D3dxRefWriteFile(const char* pcPath);
 
@@ -44,6 +77,15 @@ bool D3dxReferenceBlock(unsigned int uFunction, unsigned int uBlock, std::vector
                         std::string& sWhy);
 std::string D3dxReferenceSource();
 void D3dxReferenceClose();
+
+typedef bool (*D3dxCompareBlockFn)(unsigned int uFunction, unsigned int uBlock, std::vector<unsigned int>& vIn,
+                                   std::vector<unsigned int>& vRef, std::vector<unsigned int>& vPort,
+                                   std::string& sWhy);
+bool D3dxCompareBlock(unsigned int uFunction, unsigned int uBlock, std::vector<unsigned int>& vIn,
+                      std::vector<unsigned int>& vRef, std::vector<unsigned int>& vPort, std::string& sWhy);
+bool D3dxCompareBlockPc24(unsigned int uFunction, unsigned int uBlock, std::vector<unsigned int>& vIn,
+                          std::vector<unsigned int>& vRef, std::vector<unsigned int>& vPort, std::string& sWhy);
+void D3dxCompareWithReference(const char* pcLabel, D3dxCompareBlockFn pfnBlock, bool bCheckPins);
 
 namespace D3dxEval
 {

@@ -1,4 +1,4 @@
-#include <d3dx9math.h>
+#include "PebbleFL/pc/pcD3dxMath.h"
 #include <stddef.h>
 #include "Battlefront2/Source/LeafPatch.h"
 #include "PebbleFL/Common/PblHeap.h"

@@ -19,7 +19,7 @@
 #include "TargetManager.h"
 #include "VehicleManager.h"
 #include "RedEngineFL/Application/pc/pcFLRender.h"
-#include <d3dx9math.h>
+#include "PebbleFL/pc/pcD3dxMath.h"
 
 class PblMatrix;
 extern PblMatrix gMatrixIdentity;

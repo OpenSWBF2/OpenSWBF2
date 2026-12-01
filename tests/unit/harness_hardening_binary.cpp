@@ -373,8 +373,10 @@ TEST_CASE_NAMED(FHardeningBinaryTest27, "Unit::Hardening::guard-cf cetcompat", "
     CHECK(Find(kWin32, "cetcompat")->sDetail == "want=off cet-compatible=False");
     const std::vector<std::string> kWin32Names = Hardening::BinaryRowNames("Win32");
     const std::vector<std::string> kX64Names = Hardening::BinaryRowNames("Win64");
-    CHECK(kWin32Names.size() == 28);
+    CHECK(kWin32Names.size() == 29);
     CHECK(kX64Names.size() == 35);
+    CHECK(std::count(kWin32Names.begin(), kWin32Names.end(), "d3dx-imports") == 1);
+    CHECK(std::count(kX64Names.begin(), kX64Names.end(), "d3dx-imports") == 1);
     CHECK(std::count(kX64Names.begin(), kX64Names.end(), "aslr-pe-tests") == 0);
     CHECK(std::count(kWin32Names.begin(), kWin32Names.end(), "guard-cf") == 1);
     CHECK(std::count(kWin32Names.begin(), kWin32Names.end(), "cetcompat") == 1);
@@ -969,16 +971,22 @@ TEST_CASE_NAMED(FHardeningBinaryTest13, "Unit::Hardening::d3dx-imports", "[Engin
     const std::string sExtra = Replace(sGood, "7 D3DXCheckTextureRequirements\n",
                                        "7 D3DXCheckTextureRequirements\n                          C1 D3DXMatrixRotationAxis\n");
     const std::string sMissing = Replace(sGood, "                          B7 D3DXLoadSurfaceFromSurface\n", "");
-    const std::vector<BinaryRow> kGood = Imports(sGood, "Win64");
-    const std::vector<BinaryRow> kExtra = Imports(sExtra, "Win64");
-    const std::vector<BinaryRow> kMissing = Imports(sMissing, "Win64");
-    REQUIRE(Find(kGood, "d3dx-imports") != nullptr);
-    CHECK_MESSAGE(Passes(kGood, "d3dx-imports"), Find(kGood, "d3dx-imports")->sDetail);
-    CHECK(!Passes(kExtra, "d3dx-imports"));
-    CHECK(Find(kExtra, "d3dx-imports")->sDetail == "extra: D3DXMatrixRotationAxis");
-    CHECK(!Passes(kMissing, "d3dx-imports"));
-    CHECK(Find(kMissing, "d3dx-imports")->sDetail == "missing: D3DXLoadSurfaceFromSurface");
-    CHECK_MESSAGE(Find(Imports(sExtra, "Win32"), "d3dx-imports") == nullptr, "Win32 has a d3dx-imports row");
+    const char* const apcPlatforms[] = {"Win32", "Win64"};
+    for (const char* pcPlatform : apcPlatforms)
+    {
+        CAPTURE(pcPlatform);
+        const std::vector<BinaryRow> kGood = Imports(sGood, pcPlatform);
+        const std::vector<BinaryRow> kExtra = Imports(sExtra, pcPlatform);
+        const std::vector<BinaryRow> kMissing = Imports(sMissing, pcPlatform);
+        REQUIRE(Find(kGood, "d3dx-imports") != nullptr);
+        CHECK_MESSAGE(Passes(kGood, "d3dx-imports"), Find(kGood, "d3dx-imports")->sDetail);
+        REQUIRE(Find(kExtra, "d3dx-imports") != nullptr);
+        CHECK(!Passes(kExtra, "d3dx-imports"));
+        CHECK(Find(kExtra, "d3dx-imports")->sDetail == "extra: D3DXMatrixRotationAxis");
+        REQUIRE(Find(kMissing, "d3dx-imports") != nullptr);
+        CHECK(!Passes(kMissing, "d3dx-imports"));
+        CHECK(Find(kMissing, "d3dx-imports")->sDetail == "missing: D3DXLoadSurfaceFromSurface");
+    }
 }
 
 TEST_CASE_NAMED(FHardeningBinaryTest14, "Unit::Hardening::crt-float-imports", "[EngineFilter]")

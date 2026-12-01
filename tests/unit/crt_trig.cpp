@@ -388,8 +388,10 @@ void CrtSimInputs(unsigned int uFn, std::vector<CrtSimIn>& vIn)
         for (unsigned int uExpY = 0; uExpY <= 255; ++uExpY)
         {
             const unsigned int uSigns = XorShift(uState);
-            AddSim(vIn, (uSigns & 0x80000000u) | (uExpX << 23) | (XorShift(uState) & 0x7FFFFFu),
-                   ((uSigns << 1) & 0x80000000u) | (uExpY << 23) | (XorShift(uState) & 0x7FFFFFu));
+            const unsigned int uMantY = XorShift(uState) & 0x7FFFFFu;
+            const unsigned int uMantX = XorShift(uState) & 0x7FFFFFu;
+            AddSim(vIn, (uSigns & 0x80000000u) | (uExpX << 23) | uMantX,
+                   ((uSigns << 1) & 0x80000000u) | (uExpY << 23) | uMantY);
         }
     }
     for (unsigned int i = 0; i < 262144; ++i)

@@ -1,5 +1,5 @@
 #include <math.h>
-#include <d3dx9math.h>
+#include "PebbleFL/pc/pcD3dxMath.h"
 
 #include "Battlefront2/Source/LightBeam.h"
 #include "RedEngineFL/Application/pc/pcFLRender.h"

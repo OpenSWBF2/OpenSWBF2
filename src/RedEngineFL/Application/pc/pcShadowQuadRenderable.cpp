@@ -21,7 +21,7 @@
 #include "PebbleFL/Common/PblHashTable.h"
 
 #include <stddef.h>
-#include <d3dx9math.h>
+#include "PebbleFL/pc/pcD3dxMath.h"
 
 #include "RedEngineFL/Graphics/RedCamera.h"
 #include "RedEngineFL/Graphics/RedLight.h"

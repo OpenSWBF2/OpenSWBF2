@@ -1,4 +1,4 @@
-#include <d3dx9math.h>
+#include "PebbleFL/pc/pcD3dxMath.h"
 #include "ReticuleDisplay.h"
 #include "CameraManager.h"
 #include "Character.h"

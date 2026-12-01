@@ -1,7 +1,7 @@
 #include "DisplayDroideka.h"
 #include "PebbleFL/Common/PblVector.h"
 
-#include <d3dx9math.h>
+#include "PebbleFL/pc/pcD3dxMath.h"
 
 #include "EntityDroideka.h"
 #include "HUDElementBarSegmented.h"

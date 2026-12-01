@@ -1,5 +1,5 @@
 #include <new>
-#include <d3dx9math.h>
+#include "PebbleFL/pc/pcD3dxMath.h"
 #include <string.h>
 #include "PebbleFL/Common/PblVector.h"
 #include "PebbleFL/Common/PblHermite.h"

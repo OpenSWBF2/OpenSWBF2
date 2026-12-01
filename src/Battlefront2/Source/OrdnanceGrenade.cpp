@@ -1,5 +1,5 @@
 #include "PebbleFL/Common/PblMath.h"
-#include <d3dx9math.h>
+#include "PebbleFL/pc/pcD3dxMath.h"
 #include "OrdnanceGrenade.h"
 
 #include <float.h>

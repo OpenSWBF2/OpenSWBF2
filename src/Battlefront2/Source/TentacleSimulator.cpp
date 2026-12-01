@@ -1,7 +1,7 @@
 #include "PebbleFL/Common/PblMath.h"
 #include <math.h>
 #include "PebbleFL/Common/PblCrtTrig.h"
-#include <d3dx9math.h>
+#include "PebbleFL/pc/pcD3dxMath.h"
 
 #include "TentacleSimulator.h"
 #include "NetGame.h"

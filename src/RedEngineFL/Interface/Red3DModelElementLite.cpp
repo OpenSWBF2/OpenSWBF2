@@ -1,4 +1,4 @@
-#include <d3dx9math.h>
+#include "PebbleFL/pc/pcD3dxMath.h"
 #include "Red3DModelElementLite.h"
 
 #include "PebbleFL/Common/PblHashTable.h"

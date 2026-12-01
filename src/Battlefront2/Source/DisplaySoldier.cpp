@@ -1,6 +1,6 @@
 #include <string.h>
 
-#include <d3dx9math.h>
+#include "PebbleFL/pc/pcD3dxMath.h"
 
 #include "DisplaySoldier.h"
 #include "AnimatedAddon.h"

@@ -1,6 +1,6 @@
 #include "PebbleFL/Common/PblMath.h"
 #include "FriendBuddyList.h"
-#include <d3dx9math.h>
+#include "PebbleFL/pc/pcD3dxMath.h"
 #include "NameDisplay.h"
 #include "CameraManager.h"
 #include "Character.h"

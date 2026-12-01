@@ -495,7 +495,7 @@ D3DXMATRIX* MatrixInverse(D3DXMATRIX* pOut, FLOAT* pDeterminant, const D3DXMATRI
 }
 }
 
-D3DXVECTOR3* PcD3dxVec3Normalize(D3DXVECTOR3* pOut, const D3DXVECTOR3* pV)
+D3DXVECTOR3* __cdecl PcD3dxVec3Normalize(D3DXVECTOR3* pOut, const D3DXVECTOR3* pV)
 {
     return PcD3dx::Vec3Normalize(pOut, pV);
 }

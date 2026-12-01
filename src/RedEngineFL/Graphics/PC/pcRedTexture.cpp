@@ -1,6 +1,6 @@
 #include "pcRedTexture.h"
 
-#include <d3dx9.h>
+#include "PebbleFL/pc/pcD3dxMath.h"
 #include <string.h>
 
 #include "PebbleFL/Common/PblChunk.h"

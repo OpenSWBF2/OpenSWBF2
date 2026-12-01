@@ -2,7 +2,7 @@
 
 #include <stdio.h>
 #include <math.h>
-#include <d3dx9math.h>
+#include "PebbleFL/pc/pcD3dxMath.h"
 
 #include "Character.h"
 #include "CollisionManager.h"

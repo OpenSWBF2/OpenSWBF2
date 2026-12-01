@@ -2,7 +2,7 @@
 #include <float.h>
 #include <string.h>
 #include <stddef.h>
-#include <d3dx9math.h>
+#include "PebbleFL/pc/pcD3dxMath.h"
 
 #include "BirdEffect.h"
 #include "CameraManager.h"

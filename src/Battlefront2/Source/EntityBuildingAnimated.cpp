@@ -4,7 +4,7 @@
 
 #include <stdio.h>
 #include <float.h>
-#include <d3dx9math.h>
+#include "PebbleFL/pc/pcD3dxMath.h"
 #include "CameraManager.h"
 #include "FLEffect.h"
 #include "GameLoop.h"

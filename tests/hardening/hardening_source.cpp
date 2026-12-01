@@ -309,6 +309,7 @@ struct RegexRowDef
     bool bTests;
     std::string sNote;
     std::string sAllow;
+    bool bReason;
     std::vector<RegexRuleDef> kRules;
 };
 
@@ -329,6 +330,7 @@ RegexRowDef Row(const char* pcName, const char* pcPath, bool bTests, const char*
     kRow.bTests = bTests;
     kRow.sNote = pcNote ? pcNote : "";
     kRow.sAllow = pcAllow ? pcAllow : "";
+    kRow.bReason = false;
     for (size_t i = 0; i < kPatterns.size(); ++i)
     {
         RegexRuleDef kRule;
@@ -367,9 +369,12 @@ std::vector<RegexRowDef> BuildRegexRows()
          R"rx(__fastcall\s*\*?\s*(?:\w+::)*\w*\s*\)?\s*\(\s*(?:const\s+)?\w+\s*\*\s*\w*\s*,\s*int\s*,\s*unsigned\b)rx",
          R"rx(__fastcall\s+(?:\w+::)*\w+\s*\((?=[^(){};]*\)\s*\{)\s*(?:(?:const\s+)?[\w:]+(?:\s+(?:int|char|short|long))?(?:\s*[*&]+\s*|\s+)(?!(?:int|char|short|long|const)\b)\w+\s*,\s*int|int\s*,\s*(?:const\s+)?[\w:]+(?:\s+(?:int|char|short|long))?(?:\s*[*&]+\s*|\s+)(?!(?:int|char|short|long|const)\b)\w+)\s*[,)])rx"}));
     kRows.push_back(Row(
-        "d3dx-decl", R"rx(\\src\\(?!PebbleFL\\pc\\pcD3dxLinkX64\.cpp$))rx", false, 0, 0,
+        "d3dx-decl", R"rx(\\src\\(?!PebbleFL\\pc\\(?:pcD3dxLink(?:X64|X86)?\.cpp|pcD3dxMath\.h)$))rx", false, 0, 0,
         {R"rx(extern\s*"C"[^;{}]*?\bD3DX\w*\s*\()rx",
          R"rx((?:\b_{1,2}stdcall|\bWINAPI|\bAPIENTRY|\bCALLBACK|\bSTDMETHODCALLTYPE|\bSTDAPICALLTYPE|\bNTAPI|\bPASCAL)\b(?:\s|/\*.*?\*/)*(?:(?:const\s+)?[\w:]+(?:\s*\*+\s*|\s+)(?:/\*.*?\*/\s*)*)?D3DX\w*\s*\()rx"}));
+    kRows.push_back(Row("d3dx-sdk-include", 0, true, 0, "D3dxSdkIncludeAllow",
+                        {R"rx((?i)#\s*include\s*[<"]\s*d3dx9\w*\.(?:h|inl)\s*[>"])rx"}));
+    kRows.back().bReason = true;
     kRows.push_back(Row("gamma-get", 0, false, 0, 0, {"GetDeviceGammaRamp"}));
     kRows.push_back(Row("addr-order", R"rx(\\src\\(?:Battlefront2|PebbleFL)\\)rx", false, 0, "AddrOrderAllow",
                         {R"rx(\(\s*(?:)rx" + sAoT + R"rx()\s*\)\s*\(?\s*this\b)rx",
@@ -1513,6 +1518,7 @@ const SourceRowDef kSourceRows[] = {
     {"galaxy-vtable", 0},
     {"fastcall-edx", 0},
     {"d3dx-decl", 0},
+    {"d3dx-sdk-include", 0},
     {"gamma-get", 0},
     {"addr-order", 0},
     {"mi-api-ban", 0},
@@ -1834,10 +1840,23 @@ bool ScanRegexRow(const std::string& sRow, const std::string& sRoot, const std::
     const bool bSigned = !pRow->sAllow.empty();
     for (size_t i = 0; i < kAllow.size(); ++i)
     {
-        if (!kAllow[i].empty())
+        if (kAllow[i].empty())
+        {
+            continue;
+        }
+        if (!pRow->bReason)
         {
             ++kLeft[kAllow[i]];
+            continue;
         }
+        const size_t uFirst = kAllow[i].find('|');
+        const size_t uLast = kAllow[i].rfind('|');
+        if (uFirst == std::string::npos || uLast == uFirst || TrimSpace(kAllow[i].substr(uLast + 1)).empty())
+        {
+            kHits.push_back("allow entry without file|line|reason: " + kAllow[i]);
+            continue;
+        }
+        ++kLeft[kAllow[i].substr(0, uLast)];
     }
     for (size_t f = 0; f < kFiles.size(); ++f)
     {

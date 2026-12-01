@@ -1,4 +1,4 @@
-#include <d3dx9math.h>
+#include "PebbleFL/pc/pcD3dxMath.h"
 #include "NavigatorFollowTarget.h"
 #include "AILowLevel.h"
 #include "CollisionObject.h"

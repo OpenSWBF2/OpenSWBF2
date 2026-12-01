@@ -1,6 +1,6 @@
 #pragma once
 
-#include <d3dx9math.h>
+#include "PebbleFL/pc/pcD3dxMath.h"
 
 namespace PcD3dx
 {
@@ -17,9 +17,10 @@ D3DXMATRIX* MatrixInverse(D3DXMATRIX* pOut, FLOAT* pDeterminant, const D3DXMATRI
 
 extern "C"
 {
-D3DXMATRIX* PcD3dxMatrixRotationX(D3DXMATRIX* pOut, FLOAT fAngle);
-D3DXMATRIX* PcD3dxMatrixRotationY(D3DXMATRIX* pOut, FLOAT fAngle);
-D3DXMATRIX* PcD3dxMatrixRotationZ(D3DXMATRIX* pOut, FLOAT fAngle);
-D3DXMATRIX* PcD3dxMatrixRotationAxis(D3DXMATRIX* pOut, const D3DXVECTOR3* pV, FLOAT fAngle);
-D3DXVECTOR3* PcD3dxVec3Normalize(D3DXVECTOR3* pOut, const D3DXVECTOR3* pV);
+D3DXMATRIX* __cdecl PcD3dxMatrixRotationX(D3DXMATRIX* pOut, FLOAT fAngle);
+D3DXMATRIX* __cdecl PcD3dxMatrixRotationY(D3DXMATRIX* pOut, FLOAT fAngle);
+D3DXMATRIX* __cdecl PcD3dxMatrixRotationZ(D3DXMATRIX* pOut, FLOAT fAngle);
+D3DXMATRIX* __cdecl PcD3dxMatrixRotationAxis(D3DXMATRIX* pOut, const D3DXVECTOR3* pV, FLOAT fAngle);
+D3DXMATRIX* __cdecl PcD3dxMatrixRotationQuaternion(D3DXMATRIX* pOut, const D3DXQUATERNION* pQ);
+D3DXVECTOR3* __cdecl PcD3dxVec3Normalize(D3DXVECTOR3* pOut, const D3DXVECTOR3* pV);
 }
