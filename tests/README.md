@@ -71,6 +71,8 @@ A gate step writes `results.txt`, `run-params.txt` and the runner's `index.json`
 
 `tests\baseline\v143\` holds the pinned tables the game runs compare against, and `tests\baseline\v143-Win64\` holds the Win64 ones. `MANIFEST.md` in each folder lists the hash of every file, and `CAUSES.md` has one line per pinned row with its cause. A pinned value changes only with a cause line and the user's approval. `tests\smoke\digest-expected.txt` holds the turn-1500 digest of each digest test.
 
+Memory tables are not pinned. Every run that adds the standard or boot tests (the Standard group with its movie and Rider link runs, All, Boot, Dedicated, Soak and Twice) fails when a heap's peak is above its own logged cap less a margin of that cap (Runtime 20%, Lua 42%, Application 49%, Debug 33%, Artist, Gamespy and HUDEditHeap 50%), when a heap reports `failed>0`, or when a memory report block has no Runtime, Lua or Application line. The reason for the margins is C-HEAP-MARGIN in `CAUSES.md`. Boot runs also check each logged heap cap against C-HEAPCAP-X64-RECORD.
+
 ## Gate
 
     tests\gate.cmd -Tier plan|phase|milestone [-Platform Win32,Win64] [-Step <names>] [-Resume] [-ListOrder]
@@ -105,6 +107,7 @@ Each hardening row is a test of the same name. `Hardening::Source::*` checks sou
 
 - The `Tables::*` tests build the tables of an All, Twice, capture or map run and compare them with the pinned ones; `--data=<run folder>` re-judges an archived run. `Baseline::Verify::v143` and `v143-Win64` check a baseline folder against its manifest.
 - `OpenSWBF2Tests.exe --repin --run=<run folder> --table=<name> --key=<a,b>` copies named rows from a run into a pinned table when the run's exe is the current exe and `CAUSES.md` has a line for each row.
+- `OpenSWBF2Tests.exe --memdiff --a=<run folder> --b=<run folder>` lists every differing row of `mem-peaks`, `pool-sizes`, `cloth-headroom`, `lua-bins` and `lua-hist` between two runs, built with the gate's table builders; the Lua tables need Test or Asan runs. A run folder holds `smoke\<case>\run.log`: a gate step's `artifacts\gate\<stamp>\<Platform>\<step>\run`, an evidence record's `runs\0` or a runner `--out` folder. Run it on an All run before and after an allocator, pool or heap layout change, and on Win32 against Win64 All runs, where `pool-sizes` must list no row. It exits 0 when no row differs, 1 when rows differ and 2 on a setup error.
 - `OpenSWBF2Tests.exe --capture-commit --platform=<p> --steam=Running|Closed [--hog] --out=<dir>` takes the Win64 commit rows from a lone run.
 - The `X87::Inventory` tests list every x87 function of the Win32 Release exe into `x87-inventory.tsv` in the run folder and compare it with the pinned inventory; `--data=<run folder>` re-judges an archived one.
 - The `laa-compare` step runs `Game::Laa::compare`, which compares runs with and without `/LARGEADDRESSAWARE`.

@@ -9,6 +9,7 @@ bool CompareDigestRow(const std::string& sLog, const std::string& sRow, std::str
 bool HasDigestTrace(const std::string& sLog, unsigned int uTurn);
 bool CompareSameRun(const std::string& sLog, const std::string& sRefLog, std::string& sWhy);
 bool CompareEqualDigests(const std::string& sLog, int iCount, std::string& sWhy);
+bool CheckHeapHeadroom(const std::string& sLog, std::string& sWhy);
 bool CompareTurn1500Runtime(const std::string& sLog, const std::string& sRefLog, std::string& sWhy);
 bool CompareCommitFlat(const std::string& sLog, long long llBound, int iCycles, int iSettled, std::string& sWhy);
 bool CompareCommitRows(const std::string& sLog, const std::string& sTable, bool bSteam, bool bHog, int iSettled,
@@ -45,5 +46,8 @@ int TraceSplitTurn(const std::string& sLogA, const std::string& sLogB);
 bool TraceMatchesDigest(const std::string& sLog, std::string& sWhy);
 bool CheckPerturbBase(const std::string& sBase, std::string& sWhy);
 bool ComparePerturbRun(const std::string& sBase, const std::string& sRun, bool bRepeat, std::string& sWhy);
-std::vector<std::string> GrownPools(const std::string& sTable, const std::string& sMission);
+std::vector<std::string> GrownPoolsFromLog(const std::string& sLog);
+bool CheckPoolFullLines(const std::string& sLog, const std::vector<std::string>& kGrown, std::string& sWhy);
+std::string RecordedHeapCaps(bool bX64);
+bool CheckHeapCaps(const std::string& sLog, const std::string& sCaps, std::string& sWhy);
 bool LaaRunOk(bool bLaa, bool bHasProgress, unsigned int uFrames, unsigned int uArenaPage, std::string& sWhy);

@@ -3,6 +3,7 @@
 #include <stdio.h>
 
 #include "RedEngineFL/Util/RedLog.h"
+#include "harness/compare.h"
 
 static RunVerdict Fail(RunVerdict kVerdict, const std::string& sReason)
 {
@@ -90,6 +91,23 @@ RunVerdict JudgeRun(const RunFacts& kFacts, const RunExpect& kExpect, ExpectedMe
         _snprintf(acLine, sizeof(acLine), "%d dumps, expected %d", kFacts.iDumps, kExpect.iDumps);
         acLine[sizeof(acLine) - 1] = 0;
         return Fail(kVerdict, acLine);
+    }
+    std::string sLog;
+    if (kExpect.bHeapHeadroom || !kExpect.sHeapCaps.empty())
+    {
+        for (size_t i = 0; i < kFacts.kLog.kLines.size(); ++i)
+        {
+            sLog += kFacts.kLog.kLines[i].sText + "\n";
+        }
+    }
+    std::string sWhy;
+    if (kExpect.bHeapHeadroom && !CheckHeapHeadroom(sLog, sWhy))
+    {
+        return Fail(kVerdict, "heap headroom: " + sWhy);
+    }
+    if (!kExpect.sHeapCaps.empty() && !CheckHeapCaps(sLog, kExpect.sHeapCaps, sWhy))
+    {
+        return Fail(kVerdict, "heap caps: " + sWhy);
     }
     return kVerdict;
 }

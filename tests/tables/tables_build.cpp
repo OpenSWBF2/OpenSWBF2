@@ -451,7 +451,7 @@ BuildResult BuildSmokeAllTables(const std::vector<CaseLog>& kCases, const std::s
     }
     if (kRows.empty())
     {
-        return Fail(k, "no case dirs under -SmokeAllDir\\smoke");
+        return Fail(k, "no case folder under the run's smoke folder");
     }
     AddTable(k, "smoke-all-digests.txt", kRows);
     const std::vector<std::string> kMissions = MissionNames(sMissionsText);
@@ -582,7 +582,7 @@ BuildResult BuildLuaTables(const std::vector<CaseLog>& kCases, const std::string
     if (!kMissing.empty())
     {
         std::vector<std::string> kFirst(kMissing.begin(), kMissing.begin() + (kMissing.size() < 5 ? kMissing.size() : 5));
-        return Fail(k, "no run.log under -LuaBinsDir for " + std::to_string(kMissing.size()) +
+        return Fail(k, "no run.log in the run's smoke folder for " + std::to_string(kMissing.size()) +
                            " missions: " + JoinText(kFirst, ", "));
     }
     std::vector<std::string> kRows;

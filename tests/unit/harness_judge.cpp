@@ -157,3 +157,58 @@ TEST_CASE_NAMED(FHarnessJudgeTest9, "Unit::HarnessJudge::an asan report fails a 
     CHECK(!k.bPass);
     CHECK(k.sReason == "Asan report");
 }
+
+TEST_CASE_NAMED(FHarnessJudgeTest11, "Unit::HarnessJudge::a flagged run fails when a heap peak is inside its margin", "[SmokeFilter]")
+{
+    const std::string sReport = "[2026.12.01-00.00.00:000][  1]LogMemory: Inform: Memory report source=turn1500\r\n"
+                                "[2026.12.01-00.00.00:000][  1]LogMemory: Inform: Memory report heap=Lua cap=16777216 "
+                                "peak=1 used=1 allocs=1 failed=0\r\n"
+                                "[2026.12.01-00.00.00:000][  1]LogMemory: Inform: Memory report heap=Application "
+                                "cap=15990768 peak=1 used=1 allocs=1 failed=0\r\n";
+    const std::string sTight = sReport +
+                               "[2026.12.01-00.00.00:000][  1]LogMemory: Inform: Memory report heap=Runtime cap=32235168 "
+                               "peak=25788135 used=1 allocs=1 failed=0\r\n" +
+                               kMarker0;
+    const std::string sRoomy = sReport +
+                               "[2026.12.01-00.00.00:000][  1]LogMemory: Inform: Memory report heap=Runtime cap=32235168 "
+                               "peak=25788134 used=1 allocs=1 failed=0\r\n" +
+                               kMarker0;
+    RunExpect kExpect;
+    kExpect.bHeapHeadroom = true;
+    const RunVerdict kTight = Judge(Facts(sTight), kExpect);
+    CHECK(!kTight.bPass);
+    CHECK(kTight.sReason.find("heap headroom: ") == 0);
+    CHECK(kTight.sReason.find("Runtime") != std::string::npos);
+    CHECK(Judge(Facts(sRoomy), kExpect).bPass);
+    CHECK(Judge(Facts(sTight)).bPass);
+    const RunVerdict kNone = Judge(Facts(kMarker0), kExpect);
+    CHECK(!kNone.bPass);
+    CHECK(kNone.sReason.find("no Memory report heap line") != std::string::npos);
+    CHECK(Judge(Facts(kMarker0)).bPass);
+}
+
+TEST_CASE_NAMED(FHarnessJudgeTest13, "Unit::HarnessJudge::a run given recorded caps fails when a logged cap differs", "[SmokeFilter]")
+{
+    const std::string sLog = std::string("[2026.12.01-00.00.00:000][  1]LogMemory: Inform: Memory report source=exit\r\n"
+                                         "[2026.12.01-00.00.00:000][  1]LogMemory: Inform: Memory report heap=Runtime "
+                                         "cap=32235168 peak=1 used=1 allocs=1 failed=0\r\n") +
+                             kMarker0;
+    RunExpect kExpect;
+    kExpect.sHeapCaps = "Runtime:32235168";
+    CHECK(Judge(Facts(sLog), kExpect).bPass);
+    kExpect.sHeapCaps = "Runtime:42008576";
+    const RunVerdict k = Judge(Facts(sLog), kExpect);
+    CHECK(!k.bPass);
+    CHECK(k.sReason == "heap caps: Runtime cap=32235168, recorded 42008576");
+    CHECK(Judge(Facts(sLog)).bPass);
+}
+
+TEST_CASE_NAMED(FHarnessJudgeTest12, "Unit::HarnessJudge::the pool-full-strict expectation covers every pool but crashtestpool", "[SmokeFilter]")
+{
+    ExpectedMessages kMessages;
+    kMessages.Add("^Memory pool \"(?!crashtestpool\")[^\"]+\" is full; raise count to at least \\d+$", RedLog::Warning,
+                  EAutomationExpectedMessageFlags::Contains, -1, true);
+    CHECK(kMessages.Observe(RedLog::Error, "[2026.12.01-00.00.00:000][  1]LogMemory: Error: Memory pool \"SoldierAnimation\" is full; raise count to at least 400"));
+    CHECK(!kMessages.Observe(RedLog::Error, "[2026.12.01-00.00.00:000][  1]LogMemory: Error: Memory pool \"crashtestpool\" is full; raise count to at least 3"));
+    CHECK(kMessages.Undeclared().size() == 1);
+}

@@ -4,9 +4,13 @@
 #include <ctype.h>
 #include <map>
 #include <regex>
+#include <set>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+#include "RedEngineFL/Util/RedLog.h"
+#include "harness/logparse.h"
 
 static std::vector<std::string> LogLines(const std::string& sText)
 {
@@ -189,6 +193,130 @@ static std::vector<std::string> Turn1500Runtime(const std::string& sLog)
         }
     }
     return kOut;
+}
+
+struct HeapMargin
+{
+    const char* pcName;
+    unsigned int uPercent;
+};
+
+static const HeapMargin skHeapMargins[] = {
+    {"Runtime", 20}, {"Lua", 42},     {"Application", 49}, {"Debug", 33},
+    {"Artist", 50},  {"Gamespy", 50}, {"HUDEditHeap", 50},
+};
+
+static bool ParseLogNumber(const std::string& sDigits, unsigned long long& ullOut)
+{
+    if (sDigits.empty() || sDigits.size() > 17)
+    {
+        return false;
+    }
+    ullOut = 0;
+    for (size_t i = 0; i < sDigits.size(); ++i)
+    {
+        if (sDigits[i] < '0' || sDigits[i] > '9')
+        {
+            return false;
+        }
+        ullOut = ullOut * 10 + (unsigned long long)(sDigits[i] - '0');
+    }
+    return true;
+}
+
+static const char* const skRequiredHeaps[] = {"Runtime", "Lua", "Application"};
+
+static void RequireHeaps(const std::string& sSource, const std::set<std::string>& kSeen, std::vector<std::string>& kFails)
+{
+    for (size_t i = 0; i < sizeof(skRequiredHeaps) / sizeof(skRequiredHeaps[0]); ++i)
+    {
+        if (!kSeen.count(skRequiredHeaps[i]))
+        {
+            kFails.push_back(std::string(skRequiredHeaps[i]) + " missing at source=" + sSource);
+        }
+    }
+}
+
+bool CheckHeapHeadroom(const std::string& sLog, std::string& sWhy)
+{
+    const std::regex kRx("^Memory report heap=(.*) cap=(\\d+) peak=(\\d+) used=(\\d+) allocs=(\\d+) failed=(\\d+)$");
+    const std::vector<std::string> kLines = LogLines(sLog);
+    std::vector<std::string> kFails;
+    std::string sSource = "none";
+    std::set<std::string> kBlockHeaps;
+    bool bBlock = false;
+    int iSeen = 0;
+    for (size_t i = 0; i < kLines.size(); ++i)
+    {
+        const size_t uSource = kLines[i].find("Memory report source=");
+        if (uSource != std::string::npos)
+        {
+            if (bBlock)
+            {
+                RequireHeaps(sSource, kBlockHeaps, kFails);
+            }
+            sSource = kLines[i].substr(uSource + 21);
+            kBlockHeaps.clear();
+            bBlock = true;
+            continue;
+        }
+        const size_t uAt = kLines[i].find("Memory report heap=");
+        if (uAt == std::string::npos)
+        {
+            continue;
+        }
+        ++iSeen;
+        bBlock = true;
+        const std::string sLine = kLines[i].substr(uAt);
+        std::smatch kMatch;
+        unsigned long long ullCap = 0;
+        unsigned long long ullPeak = 0;
+        unsigned long long ullFailed = 0;
+        if (!std::regex_match(sLine, kMatch, kRx) || !ParseLogNumber(kMatch[2].str(), ullCap) ||
+            !ParseLogNumber(kMatch[3].str(), ullPeak) || !ParseLogNumber(kMatch[6].str(), ullFailed))
+        {
+            kFails.push_back("malformed heap line at source=" + sSource + ": '" + sLine + "'");
+            continue;
+        }
+        const std::string sName = kMatch[1].str();
+        kBlockHeaps.insert(sName);
+        const HeapMargin* pMargin = 0;
+        for (size_t j = 0; j < sizeof(skHeapMargins) / sizeof(skHeapMargins[0]); ++j)
+        {
+            if (sName == skHeapMargins[j].pcName)
+            {
+                pMargin = &skHeapMargins[j];
+            }
+        }
+        if (!pMargin)
+        {
+            kFails.push_back(sName + " has no margin at source=" + sSource);
+            continue;
+        }
+        if (ullFailed > 0)
+        {
+            kFails.push_back(sName + " failed=" + std::to_string(ullFailed) + " at source=" + sSource);
+        }
+        if (ullPeak * 100 > ullCap * (100 - pMargin->uPercent))
+        {
+            kFails.push_back(sName + " peak=" + std::to_string(ullPeak) + " cap=" + std::to_string(ullCap) +
+                             " is inside the " + std::to_string(pMargin->uPercent) + "% margin at source=" + sSource);
+        }
+    }
+    if (bBlock)
+    {
+        RequireHeaps(sSource, kBlockHeaps, kFails);
+    }
+    if (iSeen == 0)
+    {
+        kFails.push_back("no Memory report heap line");
+    }
+    sWhy.clear();
+    for (size_t i = 0; i < kFails.size(); ++i)
+    {
+        sWhy += (i ? "; " : "") + kFails[i];
+    }
+    return kFails.empty();
 }
 
 bool CompareTurn1500Runtime(const std::string& sLog, const std::string& sRefLog, std::string& sWhy)
@@ -975,30 +1103,150 @@ bool ComparePerturbRun(const std::string& sBase, const std::string& sRun, bool b
     return true;
 }
 
-std::vector<std::string> GrownPools(const std::string& sTable, const std::string& sMission)
+std::vector<std::string> GrownPoolsFromLog(const std::string& sLog)
 {
+    const std::regex kRx("^Memory report pool=(.*) count=(\\d+) size=(\\d+) peak=(\\d+) grown=(\\d+)$");
     std::vector<std::string> kPools;
-    const std::vector<std::string> kLines = LogLines(sTable);
+    const std::vector<std::string> kLines = MarkerLines(sLog, "Memory report pool=");
     for (size_t i = 0; i < kLines.size(); ++i)
     {
-        std::vector<std::string> kCols;
-        size_t uStart = 0;
-        for (;;)
+        std::smatch kMatch;
+        if (std::regex_match(kLines[i], kMatch, kRx) && kMatch[5].str().find_first_not_of('0') != std::string::npos &&
+            std::find(kPools.begin(), kPools.end(), kMatch[1].str()) == kPools.end())
         {
-            const size_t uTab = kLines[i].find('\t', uStart);
-            kCols.push_back(kLines[i].substr(uStart, uTab == std::string::npos ? std::string::npos : uTab - uStart));
-            if (uTab == std::string::npos)
-            {
-                break;
-            }
-            uStart = uTab + 1;
-        }
-        if (kCols.size() == 10 && kCols[0] == sMission && kCols[2] == "pool" && kCols[8] != "0" && kCols[8] != "-")
-        {
-            kPools.push_back(kCols[3]);
+            kPools.push_back(kMatch[1].str());
         }
     }
     return kPools;
+}
+
+bool CheckPoolFullLines(const std::string& sLog, const std::vector<std::string>& kGrown, std::string& sWhy)
+{
+    const std::regex kRx("^Memory pool \"([^\"]+)\" is full");
+    std::map<std::string, int> kCounts;
+    const std::vector<std::string> kLines = LogLines(sLog);
+    for (size_t i = 0; i < kLines.size(); ++i)
+    {
+        LogLine kLine;
+        std::smatch kMatch;
+        if (ParseLogLine(kLines[i], kLine) && kLine.iSeverity == RedLog::Error &&
+            std::regex_search(kLine.sMessage, kMatch, kRx) && kMatch[1].str() != "crashtestpool")
+        {
+            ++kCounts[kMatch[1].str()];
+        }
+    }
+    sWhy.clear();
+    for (std::map<std::string, int>::const_iterator it = kCounts.begin(); it != kCounts.end(); ++it)
+    {
+        if (std::find(kGrown.begin(), kGrown.end(), it->first) == kGrown.end())
+        {
+            sWhy += (sWhy.empty() ? "" : "; ") + it->first + " logged its full line at Error and did not grow";
+        }
+        else if (it->second > 1)
+        {
+            sWhy += (sWhy.empty() ? "" : "; ") + it->first + " logged its full line at Error " +
+                    std::to_string(it->second) + " times";
+        }
+    }
+    return sWhy.empty();
+}
+
+struct RecordedHeapCap
+{
+    const char* pcName;
+    unsigned long long ullCap86;
+    unsigned long long ullNum;
+    unsigned long long ullDen;
+};
+
+static const RecordedHeapCap skRecordedHeapCaps[] = {
+    {"Application", 15990768ull, 1400ull, 1000ull}, {"Artist", 8192ull, 1ull, 1ull},
+    {"Debug", 3145728ull, 1ull, 1ull},              {"Gamespy", 2097136ull, 1ull, 1ull},
+    {"HUDEditHeap", 1048560ull, 1ull, 1ull},        {"Lua", 16777216ull, 1337ull, 1000ull},
+    {"Runtime", 32235168ull, 130170ull, 100000ull},
+};
+
+std::string RecordedHeapCaps(bool bX64)
+{
+    std::string sOut;
+    for (size_t i = 0; i < sizeof(skRecordedHeapCaps) / sizeof(skRecordedHeapCaps[0]); ++i)
+    {
+        const RecordedHeapCap& k = skRecordedHeapCaps[i];
+        unsigned long long ullCap = k.ullCap86;
+        if (bX64 && k.ullNum != k.ullDen)
+        {
+            const unsigned long long ullScaled = (k.ullCap86 * k.ullNum + k.ullDen - 1) / k.ullDen;
+            ullCap = (ullScaled + 65535) / 65536 * 65536;
+        }
+        sOut += (sOut.empty() ? "" : ",") + std::string(k.pcName) + ":" + std::to_string(ullCap);
+    }
+    return sOut;
+}
+
+bool CheckHeapCaps(const std::string& sLog, const std::string& sCaps, std::string& sWhy)
+{
+    std::map<std::string, std::string> kCaps;
+    for (size_t uStart = 0; uStart < sCaps.size();)
+    {
+        size_t uEnd = sCaps.find(',', uStart);
+        if (uEnd == std::string::npos)
+        {
+            uEnd = sCaps.size();
+        }
+        const std::string sItem = sCaps.substr(uStart, uEnd - uStart);
+        const size_t uColon = sItem.find(':');
+        if (uColon != std::string::npos)
+        {
+            kCaps[sItem.substr(0, uColon)] = sItem.substr(uColon + 1);
+        }
+        uStart = uEnd + 1;
+    }
+    const std::regex kRx("^Memory report heap=(.*) cap=(\\d+) peak=");
+    const std::vector<std::string> kLines = LogLines(sLog);
+    std::vector<std::string> kFails;
+    int iSeen = 0;
+    for (size_t i = 0; i < kLines.size(); ++i)
+    {
+        const size_t uAt = kLines[i].find("Memory report heap=");
+        if (uAt == std::string::npos)
+        {
+            continue;
+        }
+        ++iSeen;
+        const std::string sLine = kLines[i].substr(uAt);
+        std::smatch kMatch;
+        std::string sFail;
+        if (!std::regex_search(sLine, kMatch, kRx))
+        {
+            sFail = "malformed heap line '" + sLine + "'";
+        }
+        else
+        {
+            const std::map<std::string, std::string>::const_iterator it = kCaps.find(kMatch[1].str());
+            if (it == kCaps.end())
+            {
+                sFail = kMatch[1].str() + " has no recorded cap";
+            }
+            else if (it->second != kMatch[2].str())
+            {
+                sFail = kMatch[1].str() + " cap=" + kMatch[2].str() + ", recorded " + it->second;
+            }
+        }
+        if (!sFail.empty() && std::find(kFails.begin(), kFails.end(), sFail) == kFails.end())
+        {
+            kFails.push_back(sFail);
+        }
+    }
+    if (iSeen == 0)
+    {
+        kFails.push_back("no Memory report heap line");
+    }
+    sWhy.clear();
+    for (size_t i = 0; i < kFails.size(); ++i)
+    {
+        sWhy += (i ? "; " : "") + kFails[i];
+    }
+    return kFails.empty();
 }
 
 bool LaaRunOk(bool bLaa, bool bHasProgress, unsigned int uFrames, unsigned int uArenaPage, std::string& sWhy)

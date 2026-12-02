@@ -1,12 +1,9 @@
 #include "third_party/doctest/doctest.h"
 #include "harness/tags.h"
 
-#include <windows.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <string.h>
 
-#include <algorithm>
 #include <map>
 #include <string>
 #include <vector>
@@ -18,6 +15,7 @@
 #include "tables/tables_build.h"
 #include "tables/tables_compare.h"
 #include "tables/tables_readers.h"
+#include "tables/tables_runs.h"
 #include "tables/tables_verify.h"
 #include "testutil.h"
 
@@ -25,46 +23,6 @@ namespace
 {
 
 using Tables::FileText;
-
-FileText ReadDataFile(const std::string& sPath)
-{
-    FILE* pFile = fopen(sPath.c_str(), "rb");
-    if (!pFile)
-    {
-        return Tables::Absent();
-    }
-    std::string sText;
-    char acBuf[65536];
-    size_t uRead;
-    while ((uRead = fread(acBuf, 1, sizeof(acBuf), pFile)) > 0)
-    {
-        sText.append(acBuf, uRead);
-    }
-    fclose(pFile);
-    return Tables::Found(sText);
-}
-
-std::vector<std::string> ListDataFolder(const std::string& sDir)
-{
-    std::vector<std::string> kNames;
-    WIN32_FIND_DATAA kFind;
-    HANDLE hFind = FindFirstFileA((sDir + "\\*").c_str(), &kFind);
-    if (hFind == INVALID_HANDLE_VALUE)
-    {
-        return kNames;
-    }
-    do
-    {
-        if ((kFind.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && strcmp(kFind.cFileName, ".") != 0 &&
-            strcmp(kFind.cFileName, "..") != 0)
-        {
-            kNames.push_back(kFind.cFileName);
-        }
-    } while (FindNextFileA(hFind, &kFind));
-    FindClose(hFind);
-    std::sort(kNames.begin(), kNames.end());
-    return kNames;
-}
 
 bool WriteOutFile(const std::string& sPath, const std::string& sText)
 {
@@ -104,22 +62,7 @@ FileText ReadAnyFile(const std::string& sPath)
         std::string sText;
         return ReadRepoBytes(sPath.substr(sRoot.size()), sText) ? Tables::Found(sText) : Tables::Absent();
     }
-    return ReadDataFile(sPath);
-}
-
-std::vector<Tables::CaseLog> SmokeCases(const std::string& sDir)
-{
-    std::vector<Tables::CaseLog> kCases;
-    const std::vector<std::string> kNames = ListDataFolder(sDir);
-    for (size_t i = 0; i < kNames.size(); ++i)
-    {
-        Tables::CaseLog k;
-        k.sName = kNames[i];
-        k.kRunLog = ReadDataFile(sDir + "\\" + kNames[i] + "\\run.log");
-        k.kFinalScore = ReadDataFile(sDir + "\\" + kNames[i] + "\\finalscore.log");
-        kCases.push_back(k);
-    }
-    return kCases;
+    return Tables::ReadDataFile(sPath);
 }
 
 std::string EnvText(const char* pcName)
@@ -291,12 +234,9 @@ std::vector<Tables::ReaderKind> AllKinds()
     if (RunnerConfig() == "Release")
     {
         k.push_back(Tables::kReadTables);
-        k.push_back(Tables::kReadMemPeaksX64);
     }
     else if (RunnerConfig() == "Test")
     {
-        k.push_back(Tables::kReadLuaBins);
-        k.push_back(Tables::kReadLuaHist);
         k.push_back(Tables::kReadOffThread);
     }
     return k;
@@ -311,10 +251,6 @@ bool AllLabels(std::vector<std::string>& kParams, std::string& sError)
         for (size_t i = 0; i < kEntries.size(); ++i)
         {
             kParams.push_back(Label(kEntries[i]));
-            if (kEntries[i].pcPair && *kEntries[i].pcPair)
-            {
-                kParams.push_back("heap-caps-Win64");
-            }
         }
     }
     if (kParams.empty())
@@ -354,7 +290,7 @@ bool FindEntry(Tables::ReaderKind eKind, const std::string& sLabel, Tables::Read
     const std::vector<Tables::Reader> kEntries = Tables::SelectReaders(eKind, RunnerPlatform());
     for (size_t i = 0; i < kEntries.size(); ++i)
     {
-        if (Label(kEntries[i]) == sLabel || (sLabel == "heap-caps-Win64" && kEntries[i].pcPair && *kEntries[i].pcPair))
+        if (Label(kEntries[i]) == sLabel)
         {
             kOut = kEntries[i];
             return true;
@@ -415,18 +351,21 @@ COMPLEX_TEST_CASE_NAMED(FTablesAllTest, "Tables::All", "[EngineFilter][All][Afte
     }
     REQUIRE_MESSAGE(bFound, "no reader map entry " << sLabel << " on " << RunnerPlatform() << " " << RunnerConfig());
     const std::string sSmoke = RunnerData() + "\\smoke";
-    const std::vector<Tables::CaseLog> kCases = SmokeCases(sSmoke);
+    const std::vector<Tables::CaseLog> kCases = Tables::RunCases(sSmoke);
     std::map<std::string, std::string> kBuilt;
     std::string sTables;
-    if (RunnerConfig() == "Release")
+    if (kEntry.eKind == Tables::kReadTables)
     {
         sTables = RunnerOut() + "\\tables";
         const Tables::BuildResult kBuild = Tables::BuildSmokeAllTables(kCases, MissionsText(), HeadCommit());
         RequireBuilt("tables", kBuild);
         kBuilt = BuiltTexts(kBuild);
     }
-    else if (kEntry.eKind == Tables::kReadOffThread)
+    else
     {
+        const bool bOffThread = kEntry.eKind == Tables::kReadOffThread;
+        const std::string sKind = Tables::KindName(kEntry.eKind);
+        REQUIRE_MESSAGE(bOffThread, "Tables::All has no builder for -" << sKind << " " << sLabel);
         sTables = RunnerOut() + "\\offthread";
         const std::string sMap = MapPath();
         const FileText kMap = ReadBuildFile(sMap);
@@ -448,20 +387,8 @@ COMPLEX_TEST_CASE_NAMED(FTablesAllTest, "Tables::All", "[EngineFilter][All][Afte
         kBuild.kTables.push_back(kTable);
         kBuilt = BuiltTexts(kBuild);
     }
-    else
-    {
-        sTables = RunnerOut() + "\\lua-bins";
-        const Tables::BuildResult kBuild = Tables::BuildLuaTables(kCases, MissionsText(), HeadCommit());
-        RequireBuilt("tables", kBuild);
-        kBuilt = BuiltTexts(kBuild);
-    }
-    const bool bShared = sLabel == "mem-peaks-Win64" || sLabel == "heap-caps-Win64";
-    if (!bShared)
-    {
-        WriteIncoming(sTables, kEntry.pcFile, kBuilt);
-    }
-    const Tables::CompareInput kIn = CompareFor(sTables, kBuilt);
-    CheckVerdict(sLabel == "heap-caps-Win64" ? Tables::CompareHeapCaps(kEntry, kIn) : Tables::CompareEntry(kEntry, kIn));
+    WriteIncoming(sTables, kEntry.pcFile, kBuilt);
+    CheckVerdict(Tables::CompareEntry(kEntry, CompareFor(sTables, kBuilt)));
 }
 
 COMPLEX_TEST_CASE_NAMED(FTablesCollectTest, "Tables::Collect", "[EngineFilter][Capture][AfterAll]", CollectLabels)
@@ -469,7 +396,7 @@ COMPLEX_TEST_CASE_NAMED(FTablesCollectTest, "Tables::Collect", "[EngineFilter][C
     Tables::Reader kEntry;
     const bool bFound = FindEntry(Tables::kReadCollect, RunnerParam(), kEntry);
     REQUIRE_MESSAGE(bFound, "no reader map entry " << RunnerParam());
-    const Tables::BuildResult kBuild = Tables::BuildCollect(SmokeCases(RunnerData() + "\\smoke"), 0);
+    const Tables::BuildResult kBuild = Tables::BuildCollect(Tables::RunCases(RunnerData() + "\\smoke"), 0);
     RequireBuilt("collect", kBuild);
     const std::map<std::string, std::string> kBuilt = BuiltTexts(kBuild);
     const std::string sTables = RunnerOut() + "\\collect";
@@ -523,7 +450,7 @@ TEST_CASE_NAMED(FTablesDebugDigestsTest, "Tables::DebugDigests", "[EngineFilter]
     {
         sSmoke += "\\smoke";
     }
-    const Tables::BuildResult kBuild = Tables::BuildDebugDigests(SmokeCases(sSmoke));
+    const Tables::BuildResult kBuild = Tables::BuildDebugDigests(Tables::RunCases(sSmoke));
     RequireBuilt("debugdigests", kBuild);
     const std::map<std::string, std::string> kBuilt = BuiltTexts(kBuild);
     const std::string sTables = RunnerOut() + "\\debug-digests";

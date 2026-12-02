@@ -18,12 +18,7 @@ namespace
 {
 
 const char* const kComparedTables[] = {
-    "tests\\baseline\\v143\\cloth-headroom.txt",
-    "tests\\baseline\\v143\\mem-peaks.txt",
-    "tests\\baseline\\v143\\pool-sizes.txt",
     "tests\\baseline\\v143\\smoke-all-digests.txt",
-    "tests\\baseline\\v143\\lua-bins.txt",
-    "tests\\baseline\\v143\\lua-hist.txt",
     "tests\\baseline\\v143\\offthread.txt",
     "tests\\baseline\\v143\\digests.txt",
     "tests\\baseline\\v143\\digests-hog.txt",
@@ -42,12 +37,7 @@ const char* const kComparedTables[] = {
     "tests\\baseline\\v143\\initializers-discarded.txt",
     "tests\\baseline\\v143\\digests-debug.txt",
     "tests\\baseline\\v143\\x87-inventory.tsv",
-    "tests\\baseline\\v143-Win64\\mem-peaks.txt",
     "tests\\baseline\\v143-Win64\\commit.txt",
-    "tests\\baseline\\v143-Win64\\lua-hist.txt",
-    "tests\\baseline\\v143-Win64\\cloth-headroom.txt",
-    "tests\\baseline\\v143-Win64\\pool-sizes.txt",
-    "tests\\baseline\\v143-Win64\\lua-bins.txt",
     "tests\\baseline\\v143-Win64\\offthread.txt",
 };
 

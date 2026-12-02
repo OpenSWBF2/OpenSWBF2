@@ -19,14 +19,9 @@ Differences from the VS2013 baseline (kept in git history) and their causes are 
 
 | File | SHA-256 | Produced by |
 |------|---------|-------------|
-| `CAUSES.md` | 1A55EC1945A67E16CAB4A733E2099AF12C5B985E47D840251795F53A6CAF9C0C | written by hand from the comparison against the VS2013 baseline |
+| `CAUSES.md` | E6DD6340E0493B47575DBE2E133A6D1999DB889F9C826F0E7F76317C4B897C0B | written by hand from the comparison against the VS2013 baseline |
 | `smoke-all-digests.txt` | B40BF29E78183791B6A3295EBCD3C561777717FF461A5841AC37B228B48EB1FF | `capture-vs2013.ps1 -Tables` from `run.ps1 -Smoke All` |
-| `pool-sizes.txt` | A2FA679AC1174C9082D1E3DE216F82FC16B5E20B35A41C09AC4F081CF9643D72 | `capture-vs2013.ps1 -Tables` from `run.ps1 -Smoke All` |
-| `mem-peaks.txt` | C4CEF5CFC05CE43487BBDC988AE1D3900BF09F0C1EE06CAAB81703E0F333D567 | `capture-vs2013.ps1 -Tables` from `run.ps1 -Smoke All` |
-| `cloth-headroom.txt` | B5A8196C43A750ED8ECA4084E7CB8E415ECF8584410BC3C0E6031C71DCBF853E | `capture-vs2013.ps1 -Tables` from `run.ps1 -Smoke All` |
 | `offthread.txt` | 2D70A010C5B9E2DA6F6A2E79D230A3D505C72D065FE5066F17207379561E4DD5 | `capture-vs2013.ps1 -Configuration Test -Tables -OffThreadDir` from `run.ps1 -Smoke All -SmokeConfiguration Test` and `-OffThreadSoundDir` from `soundon.ps1` |
-| `lua-bins.txt` | A6E3FF46D1E8A6D69232061361199590BC6FB0C1AEEF6EFF0A0E19F69DA5936A | `capture-vs2013.ps1 -Configuration Test -Tables -LuaBinsDir` from `run.ps1 -Configuration Test -Smoke All` |
-| `lua-hist.txt` | CB394BFAF9FDEF86E9C4A51C16F9AAEDFABD0882A150490E6A8EEFE3F88B488A | `capture-vs2013.ps1 -Configuration Test -Tables -LuaBinsDir` from `run.ps1 -Configuration Test -Smoke All` |
 | `digests-debug.txt` | 43410C1C6F2D0877EC3D088DAF7E6DB8E1EA721AFEB5DABBE0634765398AE52E | `capture-vs2013.ps1 -DebugDigests` from `run.ps1 -Smoke Twice -SmokeConfiguration Debug` |
 | `digests.txt` | C366231B400687A272F3030E8BBD88D597475225CF040B39E9FF9A4C55D537C9 | `capture-vs2013.ps1 -Collect -OutDir tests\baseline\v143` |
 | `digests-hog.txt` | C366231B400687A272F3030E8BBD88D597475225CF040B39E9FF9A4C55D537C9 | `capture-vs2013.ps1 -Collect -OutDir tests\baseline\v143` |
@@ -121,5 +116,8 @@ Differences from the VS2013 baseline (kept in git history) and their causes are 
 - Phase 55 (code review IN-08) named `pcD3dxLink.cpp`, the shared file of the 12 forwarders, in C-X64-D3DX and C-X86-D3DX in `CAUSES.md`; no table changed.
 - Phase 56 (plans 56-03 and 56-04, re-pinned in 56-05) re-pinned the 54 terrain-mission `heap Runtime` rows of `mem-peaks.txt` and the 54 terrain-mission rows of `cloth-headroom.txt` from the 282714e2 Release `all-Release-short` run (C-TIER-OLDTERRAIN-MEM, D-16), copied `initializers.txt` and `initializers-di.txt` from the 282714e2 `capture-map` tables, which lose the five `pcTerrainShader` initializer rows and renumber (C-TIER-OLDTERRAIN-INIT), and removed the three deleted-function rows from `x87-inventory.tsv` (C-TIER-FIXED-X87; C-TIER-OLDTERRAIN-X87 records that no x87 row moved for the old terrain shader); no other table changed.
 - Phase 56 (plan 56-05, D-17) updated C-HEAPCAP-X64-Runtime in `CAUSES.md` to the x64 Runtime cap 42008576 from the peak ratio 1.30170; no table in this folder changed.
+- Phase 56.1 deleted `mem-peaks.txt`, `cloth-headroom.txt`, `pool-sizes.txt`, `lua-bins.txt` and `lua-hist.txt`: the gate judges each run's heap headroom against its own caps (C-HEAP-MARGIN in `CAUSES.md`), and `OpenSWBF2Tests.exe --memdiff` compares two runs on demand. `CAUSES.md` gained C-HEAP-MARGIN and C-HEAPCAP-X64-RECORD; no other table changed.
+- Phase 56.1 (code review WR-01) corrected the Runtime quotient in C-HEAPCAP-X64-RECORD in `CAUSES.md` to 25131968/19306976 = 1.301704...; the recorded ratio 130170/100000 and every cap are unchanged, and no table changed.
+- Phase 56.1 (code review WR-02, IN-04 and IN-05) extended C-HEAP-MARGIN in `CAUSES.md` with the runs it covers and the Runtime, Lua and Application lines every report block must hold, and C-HEAPCAP-X64-RECORD with the Boot runs' check of every logged cap; no table changed.
 - `capture-vs2013.ps1 -Verify -Baseline v143` checks this manifest. `-Archive` assumes the VS2013 build identity and is not used for this directory.
 - `tests/tables/tables_readers.cpp` holds the reader of every file here, and the unit check `BaselineReadersCheck` fails on a file with no reader.

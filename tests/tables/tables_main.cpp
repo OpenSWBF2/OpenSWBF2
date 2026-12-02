@@ -9,8 +9,10 @@
 #include "gate/gate_keys.h"
 #include "gate/gate_machine.h"
 #include "tables/tables_commit.h"
+#include "tables/tables_memdiff.h"
 #include "tables/tables_readers.h"
 #include "tables/tables_repin.h"
+#include "tables/tables_runs.h"
 #include "testutil.h"
 
 namespace
@@ -259,6 +261,34 @@ int RepinMain(int argc, char** argv)
     return r.iExit;
 }
 
+int MemDiffMain(int argc, char** argv)
+{
+    const std::string sA = ArgValue(argc, argv, "--a");
+    const std::string sB = ArgValue(argc, argv, "--b");
+    if (sA.empty() || sB.empty())
+    {
+        printf("[FAIL] memdiff - usage: OpenSWBF2Tests.exe --memdiff --a=<run folder> --b=<run folder>\n");
+        fflush(stdout);
+        return 2;
+    }
+    const std::string asDir[2] = {FullPathText(sA) + "\\smoke", FullPathText(sB) + "\\smoke"};
+    std::vector<Tables::CaseLog> akCases[2];
+    for (size_t i = 0; i < 2; ++i)
+    {
+        akCases[i] = Tables::RunCases(asDir[i]);
+        printf("memdiff %c=%s cases=%u\n", i == 0 ? 'a' : 'b', asDir[i].c_str(), (unsigned)akCases[i].size());
+        if (akCases[i].empty())
+        {
+            printf("[FAIL] memdiff - no case folder under %s\n", asDir[i].c_str());
+            fflush(stdout);
+            return 2;
+        }
+    }
+    const Tables::MemDiffResult r = Tables::MemDiff(akCases[0], akCases[1]);
+    PrintLines(r.kLines);
+    return r.iExit;
+}
+
 int CaptureCommitMain(int argc, char** argv)
 {
     Tables::CapturePreflight kPre;
@@ -335,7 +365,7 @@ int CaptureCommitMain(int argc, char** argv)
         {
             Sleep(3000);
         }
-        printf("capture-commit: Steam restarted, Get-SteamRunning is %s\n", Gate::SteamRunning().c_str());
+        printf("capture-commit: Steam restarted, Steam running is %s\n", Gate::SteamRunning().c_str());
         fflush(stdout);
     }
     if (!sThrown.empty())

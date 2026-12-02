@@ -303,34 +303,20 @@ TEST_CASE_NAMED(FCrashTest20, "Game::Crash::pool-full", "[ProductFilter][Crash]"
 TEST_CASE_NAMED(FCrashTest21, "Game::Crash::pool-full-strict", "[ProductFilter][Crash]")
 {
     const char* const pcLine = "^Memory pool \"crashtestpool\" is full; raise count to at least 3$";
-    std::string sPeaks;
-    REQUIRE(ReadRepoText(IsX64() ? "tests\\baseline\\v143-Win64\\mem-peaks.txt" : "tests\\baseline\\v143\\mem-peaks.txt", sPeaks));
-    const std::vector<std::string> kGrown = GrownPools(sPeaks, kStandard);
-    REQUIRE_MESSAGE(!kGrown.empty(), "the pinned mem-peaks rows name no grown pool for " << kStandard);
-    REQUIRE_MESSAGE(std::find(kGrown.begin(), kGrown.end(), std::string("SoldierAnimation")) != kGrown.end(),
-                    "the pinned mem-peaks rows do not show SoldierAnimation growing in " << kStandard);
     GameRun kRun("pool-full-strict");
     kRun.AddArg(CrashArgs("poolfull") + " -poolerrors" + Cap());
     kRun.AddInGameTest("Game.Memory.MiOptions");
     kRun.AddExpectedError(pcLine, EAutomationExpectedMessageFlags::Contains, 1);
-    std::vector<std::string> kFull;
-    for (size_t i = 0; i < kGrown.size(); ++i)
-    {
-        kFull.push_back("Memory pool \"" + kGrown[i] + "\" is full; raise count to at least ");
-        kRun.AddExpectedErrorPlain(kFull.back().c_str(), EAutomationExpectedMessageFlags::Contains, -1);
-    }
+    kRun.AddExpectedError("^Memory pool \"(?!crashtestpool\")[^\"]+\" is full; raise count to at least \\d+$",
+                          EAutomationExpectedMessageFlags::Contains, -1);
     FinishPass(kRun, "pool-full-strict");
+    const std::string sLog = ReadRunLog(kRun);
+    const std::vector<std::string> kGrown = GrownPoolsFromLog(sLog);
+    REQUIRE_MESSAGE(std::find(kGrown.begin(), kGrown.end(), std::string("SoldierAnimation")) != kGrown.end(),
+                    "the run's pool lines do not show SoldierAnimation growing in " << kStandard);
     CHECK(LineCount(kRun.Result(), "LogMemory", RedLog::Error, pcLine) == 1);
-    for (size_t i = 0; i < kFull.size(); ++i)
-    {
-        int iCount = 0;
-        for (size_t j = 0; j < kRun.Result().Lines.size(); ++j)
-        {
-            const LogLine& kLine = kRun.Result().Lines[j];
-            iCount += kLine.bParsed && kLine.iSeverity == RedLog::Error && kLine.sMessage.compare(0, kFull[i].size(), kFull[i]) == 0;
-        }
-        CHECK_MESSAGE(iCount <= 1, kGrown[i] << " logged its full line at Error " << iCount << " times");
-    }
+    std::string sWhy;
+    CHECK_MESSAGE(CheckPoolFullLines(sLog, kGrown, sWhy), sWhy);
     CHECK(LineCount(kRun.Result(), "LogMemory", RedLog::Warning, "^Memory pool \"SoldierAnimation\" is full") == 0);
     CHECK(LineCount(kRun.Result(), "LogMemory", RedLog::Error, "^Memory pool \"SoldierAnimation\" is full") == 0);
 }

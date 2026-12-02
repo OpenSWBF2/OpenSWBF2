@@ -10,10 +10,7 @@ namespace Tables
 enum ReaderKind
 {
     kReadTables,
-    kReadMemPeaksX64,
     kReadCommit,
-    kReadLuaBins,
-    kReadLuaHist,
     kReadOffThread,
     kReadCollect,
     kReadMap,
@@ -32,8 +29,6 @@ struct Reader
     int iKeyCols;
     const char* pcSkipRx;
     bool bOffThread;
-    const char* pcPair;
-    const char* pcBins;
     const char* pcCpp;
     const char* pcUnit;
     const char* pcVerify;
