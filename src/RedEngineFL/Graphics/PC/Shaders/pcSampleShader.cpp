@@ -14,7 +14,6 @@
 void __cdecl PblTraceP(const char* Format, ...);
 
 class PblMatrix;
-extern PblMatrix gMatrixIdentity;
 
 static const float kInv255 = 1.0f / 255.0f;
 
@@ -60,34 +59,6 @@ pcSampleShader::pcSampleShader(unsigned int uiFlags,
     _Init(uiFlags, pParams, uiNumParams, uiMaterialFlags, color0, color1, fArg7);
 }
 
-// FUNCTION: SWBF2 0x00705690
-void pcSampleShader::Begin_Fixed(unsigned int, unsigned int) const
-{
-    RedRenderer::pcSetRenderState(D3DRS_ALPHABLENDENABLE, TRUE);
-    RedRenderer::pcSetRenderState(D3DRS_SRCBLEND, D3DBLEND_ONE);
-    RedRenderer::pcSetRenderState(D3DRS_DESTBLEND, D3DBLEND_ONE);
-    RedRenderer::pcSetCullMode(PCREDCULL_NONE);
-    RedRenderer::pcSetRenderState(D3DRS_ZENABLE, FALSE);
-    RedRenderer::pcSetRenderState(D3DRS_FOGENABLE, FALSE);
-    RedRenderer::pcSetSamplerState(0, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
-    RedRenderer::pcSetSamplerState(0, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
-    RedRenderer::pcSetSamplerState(0, D3DSAMP_MAGFILTER, D3DTEXF_POINT);
-    RedRenderer::pcSetSamplerState(0, D3DSAMP_MINFILTER, D3DTEXF_POINT);
-    RedRenderer::pcSetSamplerState(0, D3DSAMP_MIPFILTER, D3DTEXF_POINT);
-    RedRenderer::pcSetTextureStageState(0, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_COUNT2);
-    RedRenderer::pcSetTextureStageState(0, D3DTSS_TEXCOORDINDEX, D3DTSS_TCI_CAMERASPACEPOSITION);
-    RedRenderer::pcSetTransform(D3DTS_VIEW,
-                                gMatrixIdentity);
-    RedRenderer::pcSetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_MODULATE);
-    RedRenderer::pcSetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_MODULATE);
-    RedRenderer::pcSetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TFACTOR);
-    RedRenderer::pcSetTextureStageState(0, D3DTSS_COLORARG2, D3DTA_TEXTURE | D3DTA_ALPHAREPLICATE);
-    RedRenderer::pcSetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_TFACTOR);
-    RedRenderer::pcSetTextureStageState(0, D3DTSS_ALPHAARG2, D3DTA_TEXTURE);
-    RedRenderer::pcSetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_DISABLE);
-    RedRenderer::pcSetTextureStageState(1, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
-}
-
 // FUNCTION: SWBF2 0x00705790
 void pcSampleShader::Begin_Prog1(unsigned int, unsigned int) const
 {
@@ -104,11 +75,6 @@ void pcSampleShader::Begin_Prog1(unsigned int, unsigned int) const
     RedRenderer::pcSetSamplerState(0, D3DSAMP_MIPFILTER, D3DTEXF_POINT);
 }
 
-// FUNCTION: SWBF2 0x00705830
-void pcSampleShader::End_Fixed(unsigned int, unsigned int) const
-{
-}
-
 // FUNCTION: SWBF2 0x00705840
 void pcSampleShader::End_Prog1(unsigned int, unsigned int) const
 {
@@ -120,28 +86,10 @@ RenderPhaseT pcSampleShader::GetRenderPhase(const RenderItem*, unsigned int) con
     return RENDERPHASE_TRANSPARENT;
 }
 
-// FUNCTION: SWBF2 0x007058a0
-unsigned int pcSampleShader::GetState_Fixed(const RenderItem*) const
-{
-    return 0;
-}
-
 // FUNCTION: SWBF2 0x007058b0
 unsigned int pcSampleShader::GetState_Prog1(const RenderItem*) const
 {
     return 0;
-}
-
-// FUNCTION: SWBF2 0x007058c0
-void pcSampleShader::InitFixedFunctionShaderDef() const
-{
-    // GLOBAL: SWBF2 0x00784b8c
-    static const pcRedShaderDef::FixedFunctionStateT aFFStates[1] =
-    {
-        { 1, { 0x21, 0x00, 0x00, 0x00 } },
-    };
-
-    GetShaderDef()->InitFixedFunction(0x10, 1, aFFStates);
 }
 
 // FUNCTION: SWBF2 0x00705b20
@@ -163,45 +111,6 @@ void pcSampleShader::Render_Prog1(const RenderItem* pItem, unsigned int) const
     RedRenderer::pcUnlockVertexShaderConstants(pRegs);
 
     RedRenderer::pcGetDevice()->SetPixelShaderConstantF(0, &m_scale.r, 1);
-    RedRenderer::pcSetTexture(0, m_inputTexture);
-    RedRenderer::pcLoadFormat(m_pVertexFormat);
-    pItem->pPrim->Draw();
-}
-
-// FUNCTION: SWBF2 0x007058e0
-void pcSampleShader::Render_Fixed(const RenderItem* pItem, unsigned int) const
-{
-    float fMinX, fMinY, fMaxX, fMaxY;
-    RedRenderer::pcGetViewportExtents(fMinX, fMinY, fMaxX, fMaxY);
-
-    PblMatrix mTexture;
-    mTexture.m[1][1] = 1.0f / (float)(m_inputTexture->m_uiHeight - 1);
-    mTexture.m[0][0] = 1.0f / (float)(m_inputTexture->m_uiWidth - 1);
-    mTexture.m[0][1] = 0.0f;
-    mTexture.m[0][2] = 0.0f;
-    mTexture.m[0][3] = 0.0f;
-    mTexture.m[1][0] = 0.0f;
-    mTexture.m[1][2] = 0.0f;
-    mTexture.m[1][3] = 0.0f;
-    mTexture.m[2][0] = 0.0f; mTexture.m[2][1] = 0.0f; mTexture.m[2][2] = 1.0f; mTexture.m[2][3] = 0.0f;
-    mTexture.m[3][0] = 0.0f; mTexture.m[3][1] = 0.0f; mTexture.m[3][2] = 0.0f; mTexture.m[3][3] = 1.0f;
-
-    PblMatrix mProjection;
-    mProjection.m[0][0] = 0.0f; mProjection.m[0][1] = 0.0f; mProjection.m[0][2] = 0.0f; mProjection.m[0][3] = 0.0f;
-    mProjection.m[1][0] = 0.0f; mProjection.m[1][1] = 0.0f; mProjection.m[1][2] = 0.0f; mProjection.m[1][3] = 0.0f;
-    mProjection.m[2][0] = 0.0f; mProjection.m[2][1] = 0.0f; mProjection.m[2][2] = 1.0f; mProjection.m[2][3] = 0.0f;
-    mProjection.m[3][0] = 1.0f / (fMaxX - fMinX) * (m_outputX - 0.5f) - 1.0f;
-    mProjection.m[3][1] = -(1.0f / (fMaxY - fMinY) * (m_outputY - 0.5f) - 1.0f);
-    mProjection.m[3][2] = 0.0f;
-    mProjection.m[3][3] = 1.0f;
-    RedRenderer::pcFFSetTextureTransform(0, mTexture);
-    RedRenderer::pcSetTransform(D3DTS_PROJECTION, mProjection);
-
-    const unsigned char ucB = (unsigned char)(int)(m_scale.b * 255.0f);
-    const unsigned char ucG = (unsigned char)(int)(m_scale.g * 255.0f);
-    const unsigned char ucR = (unsigned char)(int)(m_scale.r * 255.0f);
-    const unsigned char ucA = (unsigned char)(int)(m_scale.a * 255.0f);
-    RedRenderer::pcSetRenderState(D3DRS_TEXTUREFACTOR, D3DCOLOR_ARGB(ucA, ucR, ucG, ucB));
     RedRenderer::pcSetTexture(0, m_inputTexture);
     RedRenderer::pcLoadFormat(m_pVertexFormat);
     pItem->pPrim->Draw();
@@ -242,15 +151,6 @@ void pcSampleShader::_Init(unsigned int uiFlags,
 // FUNCTION: SWBF2 0x00705d70
 void pcSampleShader::_InitPipelineFuncArray()
 {
-    GetStateFuncArray[PIPELINE_FIXED] =
-        (GetStateFuncT)(&pcSampleShader::GetState_Fixed);
-    BeginFuncArray[PIPELINE_FIXED] =
-        (BeginFuncT)(&pcSampleShader::Begin_Fixed);
-    EndFuncArray[PIPELINE_FIXED] =
-        (EndFuncT)(&pcSampleShader::End_Fixed);
-    RenderFuncArray[PIPELINE_FIXED] =
-        (RenderFuncT)(&pcSampleShader::Render_Fixed);
-
     GetStateFuncArray[PIPELINE_PROG1] =
         (GetStateFuncT)(&pcSampleShader::GetState_Prog1);
     BeginFuncArray[PIPELINE_PROG1] =

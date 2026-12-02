@@ -10,7 +10,6 @@
 #include "PebbleFL/Common/PblChunk.h"
 #include "PebbleFL/Common/PblHashTable.h"
 #include "PebbleFL/Common/PblFile.h"
-#include "RedEngineFL/Graphics/PC/Shaders/pcTerrainShader.h"
 #include "RedEngineFL/Graphics/PC/Shaders/pcTerrainShader2.h"
 #include "RedEngineFL/Memory/engineAlloc.h"
 #include "RedEngineFL/Application/pc/pcRenderHelpers.h"
@@ -37,7 +36,6 @@ public:
     {
         unsigned int uiNumPasses;
         pcRedPrimitive** apPrim;
-        pcTerrainShader** apShader;
         pcTerrainShader2** apShader2;
         short iHeightMin;
         short iHeightMax;
@@ -81,7 +79,6 @@ public:
     Patch* m_aPatches;
     LowResPatch* m_aLowResPatches;
     pcRedIndexBuffer* m_pIBDefault;
-    pcTerrainShader* m_pFarShader;
     pcTerrainShader2* m_pFarShader2;
     bool m_bEnableFarDetail;
     float m_fFarTerrainMaxDistance;
@@ -95,7 +92,6 @@ public:
     unsigned int m_uiBumpLuminosityTextureHash;
     float m_fBumpLuminosityScale;
     float m_fStaticBumpFactor;
-    pcTerrainShader* m_pPrePixelLightingShader;
     pcTerrainShader2* m_pPrePixelLightingShader2;
     QualityT m_eQuality;
     bool m_bEnableBumpMapping;
@@ -176,14 +172,6 @@ void TerrainRenderable::_RenderLowRes(unsigned int uiFlags) const
             {
                 RedRenderer::pcRenderPrimitive(patch.pPrim,
                                                m_pFarShader2,
-                                               gMatrixIdentity,
-                                               RedColor::WHITE,
-                                               uiFlags | 0x1000000, 0, 0, 0);
-            }
-            else
-            {
-                RedRenderer::pcRenderPrimitive(patch.pPrim,
-                                               m_pFarShader,
                                                gMatrixIdentity,
                                                RedColor::WHITE,
                                                uiFlags | 0x1000000, 0, 0, 0);
@@ -290,17 +278,12 @@ void TerrainRenderable::Deinit()
                 {
                     m_aPatches[i].apPrim[j]->Release();
                 }
-                if (m_aPatches[i].apShader[j])
-                {
-                    m_aPatches[i].apShader[j]->Release();
-                }
                 if (m_aPatches[i].apShader2[j])
                 {
                     m_aPatches[i].apShader2[j]->Release();
                 }
             }
             delete[] m_aPatches[i].apPrim;
-            delete[] m_aPatches[i].apShader;
             delete[] m_aPatches[i].apShader2;
         }
         delete[] m_aPatches;
@@ -324,20 +307,10 @@ void TerrainRenderable::Deinit()
         m_pIBDefault->Release();
         m_pIBDefault = 0;
     }
-    if (m_pFarShader)
-    {
-        m_pFarShader->Release();
-        m_pFarShader = 0;
-    }
     if (m_pFarShader2)
     {
         m_pFarShader2->Release();
         m_pFarShader2 = 0;
-    }
-    if (m_pPrePixelLightingShader)
-    {
-        m_pPrePixelLightingShader->Release();
-        m_pPrePixelLightingShader = 0;
     }
     if (m_pPrePixelLightingShader2)
     {
@@ -352,8 +325,6 @@ void TerrainRenderable::Init()
     m_aPatches = 0;
     m_aLowResPatches = 0;
     m_pIBDefault = 0;
-    m_pFarShader = 0;
-    m_pPrePixelLightingShader = 0;
     m_pPrePixelLightingShader2 = 0;
     m_fDetailMaxDistance = 32.0f;
     m_fLowResMapSize = 0.0f;
@@ -487,19 +458,11 @@ void TerrainRenderable::Render(unsigned int value) const
 
     if (RedShadowMap::IsShadowMapEnabled() && !(uiFlags & 0x10))
     {
-        if (!pcTerrainShader2::IsEnabled())
-        {
-            pcTerrainShader::s_uiOptions |= 0x10000;
-        }
         pcTerrainShader2::_InitShadowMap(RedShadowMap::GetShadowMapTexture(),
                                          RedShadowMap::GetShadowMapWrapMode(),
                                          RedShadowMap::_vShadowMapTransformU,
                                          RedShadowMap::_vShadowMapTransformV,
                                          RedShadowMap::_vShadowMapTransformW);
-    }
-    else if (!pcTerrainShader2::IsEnabled())
-    {
-        pcTerrainShader::s_uiOptions &= ~0x10000;
     }
 
     if (RedRenderer::pcGetRenderCaps().pipeline == PIPELINE_FIXED)
@@ -565,46 +528,12 @@ void TerrainRenderable::Render(unsigned int value) const
                 RedRenderer::SetLightingState(
                     *RedLight::GetLightingState(patch.apPrim[0]->m_bbox, 4, true, true, false));
             }
-            patch.apShader[0]->EnableDetail(true);
 
-            if (RedRenderer::pcGetRenderCaps().pipeline == PIPELINE_FIXED)
-            {
-                PblMatrix mWorld = gMatrixIdentity;
-                const PblBox& bbox = patch.apPrim[0]->m_bbox;
-                mWorld.SetTranslation(PblVector3(bbox._vMin.x, 0.0f, bbox._vMin.z));
-                for (unsigned int uiPass = 0; uiPass < patch.uiNumPasses; ++uiPass)
-                {
-                    RedRenderer::pcRenderPrimitive(patch.apPrim[uiPass],
-                                                   patch.apShader[uiPass],
-                                                   mWorld,
-                                                   RedColor::WHITE, uiFlags, 0,
-                                                   0, 0);
-                }
-            }
-            else if (!pcTerrainShader2::IsEnabled())
-            {
-                if (m_bEnablePixelLighting)
-                {
-                    RedRenderer::pcRenderPrimitive(patch.apPrim[0],
-                                                   m_pPrePixelLightingShader,
-                                                   gMatrixIdentity,
-                                                   RedColor::WHITE,
-                                                   uiFlags | 0x1000000, 0, 0, 0);
-                }
-                RedRenderer::pcRenderPrimitive(patch.apPrim[0],
-                                               patch.apShader[0],
-                                               gMatrixIdentity,
-                                               RedColor::WHITE,
-                                               uiFlags | 0x1000000, 0, 0, 0);
-            }
-            else
-            {
-                RedRenderer::pcRenderPrimitive(patch.apPrim[0],
-                                               patch.apShader2[0],
-                                               gMatrixIdentity,
-                                               RedColor::WHITE,
-                                               uiFlags | 0x1000000, 0, 0, 0);
-            }
+            RedRenderer::pcRenderPrimitive(patch.apPrim[0],
+                                           patch.apShader2[0],
+                                           gMatrixIdentity,
+                                           RedColor::WHITE,
+                                           uiFlags | 0x1000000, 0, 0, 0);
         }
     }
 }
@@ -624,25 +553,8 @@ void RedTerrain::SetFarTerrainTexture(unsigned int uiHash, float fA, unsigned in
 // FUNCTION: SWBF2 0x006d5df0
 void TerrainRenderable::SetFarTerrainTexture(unsigned int uiHash, float fA, unsigned int uiB, float fC)
 {
-    float fScale = fA / ((float)RedTerrain::_iPointsPerDimension * RedTerrain::_fMetersPerPoint);
-    float fMinX = RedTerrain::_fMetersPerPoint * 0.5f * fScale - 0.5f;
-    float fMinY = -0.5f - RedTerrain::_fMetersPerPoint * 0.5f * fScale;
-    if (!pcTerrainShader2::IsEnabled())
-    {
-        pcTerrainShader::_InitFarRendering(uiHash, fScale, fScale, fMinX, fMinY);
-    }
-    float fDetailScale = RedTerrain::_fPointsPerMeter * fC;
-    if (!pcTerrainShader2::IsEnabled())
-    {
-        pcTerrainShader::_InitFarDetail(uiB, fDetailScale, fDetailScale, 0.0f, 0.0f);
-    }
     bool bEnableDetail = uiB != 0;
     m_bEnableFarDetail = bEnableDetail;
-    pcTerrainShader* pFarShader = m_pFarShader;
-    if (pFarShader)
-    {
-        pFarShader->EnableFarRendering(true, bEnableDetail);
-    }
 }
 
 // FUNCTION: SWBF2 0x006d5f10
@@ -676,28 +588,12 @@ void TerrainRenderable::_InitPixelLighting(bool bEnable)
         pcTerrainShader2::_InitPixelLighting(0x785887DA /* "attenuation_volume" */, 0x63DD533C /* "cube_normalizationmap" */);
     }
 
-    if (!pcTerrainShader2::IsEnabled())
-    {
-        if (bEnable)
-        {
-            pcTerrainShader::s_uiOptions |= 0x20000;
-        }
-        else
-        {
-            pcTerrainShader::s_uiOptions &= ~0x20000;
-        }
-    }
-
-    if (!m_pPrePixelLightingShader)
+    if (!m_pPrePixelLightingShader2)
     {
         unsigned int uiFlags = RedRenderer::pcGetGeometryMode() == GEOMETRYMODE_COMPRESSED ? 0x5122 : 0x122;
         m_pPrePixelLightingShader2 = (pcTerrainShader2*)pcRedShader::Create(
             PblHash("Terrain2"), uiFlags, 0, 0, 0, RedColor::WHITE, RedColor::BLACK, 32.0f);
-        m_pPrePixelLightingShader = (pcTerrainShader*)pcRedShader::Create(
-            0x74DBC80E /* "Terrain" */, uiFlags, 0, 0, 0, RedColor::WHITE, RedColor::BLACK, 32.0f);
     }
-    m_pPrePixelLightingShader->EnablePrePixelLightingPass(true);
-    m_pPrePixelLightingShader->EnableDetail(true);
 }
 
 // FUNCTION: SWBF2 0x006d60c0
@@ -869,9 +765,7 @@ void TerrainRenderable::Read(PblFileChunk& chunk)
                     patch.uiNumPasses = uiNumPasses;
                     patch.apPrim = new pcRedPrimitive*[uiNumPasses];
                     RedTerrain::AdjustTerrainMemoryUsage(uiNumPasses * sizeof(pcRedPrimitive));
-                    patch.apShader = new pcTerrainShader*[uiNumPasses];
                     patch.apShader2 = new pcTerrainShader2*[uiNumPasses];
-                    RedTerrain::AdjustTerrainMemoryUsage(uiNumPasses * sizeof(pcTerrainShader));
                     patch.iHeightMin = leaf.Read16();
                     patch.iHeightMax = leaf.Read16();
                     iHeightShift = leaf.Read16();
@@ -940,7 +834,6 @@ void TerrainRenderable::Read(PblFileChunk& chunk)
                 if (!apVB[uiPass])
                 {
                     patch.apPrim[uiPass] = 0;
-                    patch.apShader[uiPass] = 0;
                     patch.apShader2[uiPass] = 0;
                     continue;
                 }
@@ -967,10 +860,6 @@ void TerrainRenderable::Read(PblFileChunk& chunk)
                     patch.apShader2[uiPass] = (pcTerrainShader2*)pcRedShader::Create(
                         PblHash("Terrain2"), auiFormat[uiPass], &auiLayer[uiPass + 1], 1, 0, RedColor::WHITE,
                         RedColor::BLACK, 32.0f);
-                    patch.apShader[uiPass] = (pcTerrainShader*)pcRedShader::Create(
-                        0x74DBC80E /* "Terrain" */, auiFormat[uiPass], &auiLayer[uiPass + 1], 1, 0, RedColor::WHITE,
-                        RedColor::BLACK, 32.0f);
-                    patch.apShader[uiPass]->SetMultiLayer(uiPass == 1 ? 1 : 2);
                 }
                 else
                 {
@@ -980,11 +869,6 @@ void TerrainRenderable::Read(PblFileChunk& chunk)
                         PblHash("Terrain2"), auiFormat[0], auiLayer, uiNumParams, 0, RedColor::WHITE,
                         RedColor::BLACK, 32.0f);
                 }
-                unsigned int uiNumParams =
-                    (RedRenderer::pcGetRenderCaps().pipeline == PIPELINE_FIXED && uiNumLayers >= 2) ? 2 : uiNumLayers;
-                patch.apShader[0] = (pcTerrainShader*)pcRedShader::Create(
-                    0x74DBC80E /* "Terrain" */, auiFormat[0], auiLayer, uiNumParams, 0, RedColor::WHITE, RedColor::BLACK,
-                    32.0f);
             }
             ++iPatch;
             break;
@@ -1129,11 +1013,4 @@ void TerrainRenderable::Read(PblFileChunk& chunk)
     unsigned int uiFarFlags2 = RedRenderer::pcGetGeometryMode() == GEOMETRYMODE_COMPRESSED ? 0x5122 : 0x122;
     m_pFarShader2 = (pcTerrainShader2*)pcRedShader::Create(PblHash("Terrain2"), uiFarFlags2, 0, 0, 0,
                                                            RedColor::WHITE, RedColor::BLACK, 32.0f);
-    unsigned int uiFarFlags = RedRenderer::pcGetGeometryMode() == GEOMETRYMODE_COMPRESSED ? 0x1002 : 0x2;
-    m_pFarShader = (pcTerrainShader*)pcRedShader::Create(0x74DBC80E /* "Terrain" */, uiFarFlags, 0, 0, 0, RedColor::WHITE,
-                                                         RedColor::BLACK, 32.0f);
-    if (m_pFarShader)
-    {
-        m_pFarShader->EnableFarRendering(true, m_bEnableFarDetail);
-    }
 }

@@ -16,7 +16,6 @@ bool mSafeMode;
 bool pcWindowed;
 bool pcEnableLogging;
 bool pcPostInstall;
-bool pcForceFixedFunction;
 int pcWidth;
 int pcHeight;
 int journalMode;

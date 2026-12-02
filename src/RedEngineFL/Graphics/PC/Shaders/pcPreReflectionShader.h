@@ -43,10 +43,6 @@ private:
     virtual void _StaticInit() const;
 
 public:
-    unsigned int GetState_Fixed(const RenderItem*) const;
-    void Begin_Fixed(unsigned int, unsigned int) const;
-    void End_Fixed(unsigned int, unsigned int) const;
-    void Render_Fixed(const RenderItem* pItem, unsigned int) const;
 
     unsigned int GetState_Prog1(const RenderItem*) const;
     void Begin_Prog1(unsigned int, unsigned int) const;

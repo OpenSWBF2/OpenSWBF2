@@ -12,7 +12,6 @@
 #include "RedEngineFL/Graphics/RedDirectionalLight.h"
 #include "RedEngineFL/Graphics/RedLight.h"
 #include "RedEngineFL/Graphics/PC/pcRedRenderer.h"
-#include "RedEngineFL/Graphics/PC/Shaders/pcTerrainShader.h"
 #include "SoundFL/source/sndenginebase.h"
 #include "SoundFL/source/sndspace.h"
 
@@ -260,7 +259,6 @@ void LightningEffect::Update(float fDeltaTime)
             SkyDome::sInstance->SetSkyDomeColor(c);
             }
             RedRenderer::SetFogColor(m_colorFog_Restore);
-            pcTerrainShader::_SetLightningValue(0.0f);
         }
     }
     else
@@ -290,7 +288,6 @@ void LightningEffect::Update(float fDeltaTime)
             RedLight::SetGlobalAmbientLightColor(colorAmbient);
             RedLight::SetGlobalDirectionalAmbientColors(colorTop, colorBottom);
             RedLight::SetGlobalDirectionalLightColor(colorSunlight, 0);
-            pcTerrainShader::_SetLightningValue(fLightning * 0.15f);
         }
         else
         {
@@ -308,7 +305,6 @@ void LightningEffect::Update(float fDeltaTime)
             RedLight::SetGlobalAmbientLightColor(colorAmbient);
             RedLight::SetGlobalDirectionalAmbientColors(colorTop, colorBottom);
             RedLight::SetGlobalDirectionalLightColor(colorSunlight, 0);
-            pcTerrainShader::_SetLightningValue(0.0f);
         }
 
         {

@@ -2,7 +2,6 @@
 
 #include <string.h>
 
-#include "pcTerrainShader.h"
 #include "PebbleFL/Common/PblChunk.h"
 #include "PebbleFL/Common/PblVector.h"
 #include "PebbleFL/Common/PblMatrix.h"
@@ -245,11 +244,6 @@ pcTerrainShader2::pcTerrainShader2(unsigned int uiFlags,
     _Init(uiFlags, pParams, uiNumParams, uiMaterialFlags, color0, color1, fSpecularPower);
 }
 
-// FUNCTION: SWBF2 0x006fcce0
-void pcTerrainShader2::Begin_Fixed(unsigned int, unsigned int) const
-{
-}
-
 // FUNCTION: SWBF2 0x006fccf0
 void pcTerrainShader2::Begin_Prog1(unsigned int, unsigned int uiPass) const
 {
@@ -320,11 +314,6 @@ RedShadingState* pcTerrainShader2::CreateShadingState() const
     return 0;
 }
 
-// FUNCTION: SWBF2 0x006fd040
-void pcTerrainShader2::End_Fixed(unsigned int, unsigned int) const
-{
-}
-
 // FUNCTION: SWBF2 0x006fd050
 void pcTerrainShader2::End_Prog1(unsigned int, unsigned int) const
 {
@@ -363,12 +352,6 @@ unsigned short pcTerrainShader2::GetShaderChain(pcRedShader** const ppOut,
     return 1;
 }
 
-// FUNCTION: SWBF2 0x006fd160
-unsigned int pcTerrainShader2::GetState_Fixed(const RenderItem*) const
-{
-    return 0;
-}
-
 // FUNCTION: SWBF2 0x006fd170
 unsigned int pcTerrainShader2::GetState_Prog1(const RenderItem* pItem) const
 {
@@ -400,11 +383,6 @@ unsigned int pcTerrainShader2::GetZPrepassState() const
     return 0;
 }
 
-// FUNCTION: SWBF2 0x006fd220
-void pcTerrainShader2::InitFixedFunctionShaderDef() const
-{
-}
-
 // FUNCTION: SWBF2 0x006fd230
 bool pcTerrainShader2::IsEnabled()
 {
@@ -421,11 +399,6 @@ void pcTerrainShader2::RenderZPrepass(const RenderItem* pItem) const
     RedRenderer::pcSetCullMode(PCREDCULL_BACK);
     RedRenderer::pcLoadFormat(s_pPosVertexInputFormat);
     pItem->pPrim->Draw();
-}
-
-// FUNCTION: SWBF2 0x006fd280
-void pcTerrainShader2::Render_Fixed(const RenderItem*, unsigned int) const
-{
 }
 
 // FUNCTION: SWBF2 0x006fd290
@@ -631,12 +604,6 @@ void pcTerrainShader2::_InitBumpLuminosityPixelLighting(unsigned int uiHash,
                                                         const PblVector4& vScale1,
                                                         float fStaticBumpFactor)
 {
-    if (!IsEnabled())
-    {
-        pcTerrainShader::_InitBumpLuminosityPixelLighting(uiHash, uiBumpLuminosityHash,
-                                                          vScale0, vScale1, fStaticBumpFactor);
-    }
-
     uiBumpLuminosityTextureHash_ = uiBumpLuminosityHash;
     s_pLightVolumeMap = RedTexture::s_textureHashTable.Find(uiHash);
     s_pNormalizationCubeMap = 0;
@@ -666,11 +633,6 @@ void pcTerrainShader2::_InitDetail(unsigned int uiHash,
                                    const PblVector4& vScale1,
                                    float fFadeDistance)
 {
-    if (!IsEnabled())
-    {
-        pcTerrainShader::_InitDetail(uiHash, vScale0, vScale1, fFadeDistance);
-    }
-
     s_pDetailTexture = uiHash ? RedTexture::s_textureHashTable.Find(uiHash) : s_pNullDetailMap;
     s_DetailTextureTransform[2][0] = vScale0 * Splat(0.91f);
     s_DetailTextureTransform[2][1] = vScale1 * Splat(0.91f);
@@ -696,11 +658,6 @@ void pcTerrainShader2::_InitDiffuseMap(int iIndex, unsigned int uiHash, const Pb
 void pcTerrainShader2::_InitLayer(int iIndex, unsigned int uiHash,
                                   const PblVector4& vScale0, const PblVector4& vScale1)
 {
-    if (!IsEnabled())
-    {
-        pcTerrainShader::_InitLayer(iIndex, uiHash, vScale0, vScale1);
-    }
-
     s_apTextures[iIndex] = uiHash ? RedTexture::s_textureHashTable.Find(uiHash) : 0;
     s_TextureTransform[iIndex][0] = vScale0;
     s_TextureTransform[iIndex][1] = vScale1;
@@ -782,14 +739,6 @@ void pcTerrainShader2::_InitNoiseMap(int iIndex, unsigned int uiHash,
 // FUNCTION: SWBF2 0x006fe270
 void pcTerrainShader2::_InitPipelineFuncArray()
 {
-    GetStateFuncArray[PIPELINE_FIXED] =
-        (GetStateFuncT)(&pcTerrainShader2::GetState_Fixed);
-    BeginFuncArray[PIPELINE_FIXED] =
-        (BeginFuncT)(&pcTerrainShader2::Begin_Fixed);
-    EndFuncArray[PIPELINE_FIXED] =
-        (EndFuncT)(&pcTerrainShader2::End_Fixed);
-    RenderFuncArray[PIPELINE_FIXED] =
-        (RenderFuncT)(&pcTerrainShader2::Render_Fixed);
     GetStateFuncArray[PIPELINE_PROG1] =
         (GetStateFuncT)(&pcTerrainShader2::GetState_Prog1);
     BeginFuncArray[PIPELINE_PROG1] =
@@ -803,11 +752,6 @@ void pcTerrainShader2::_InitPipelineFuncArray()
 // FUNCTION: SWBF2 0x006fe2d0
 void pcTerrainShader2::_InitPixelLighting(unsigned int uiHashA, unsigned int uiHashB)
 {
-    if (!IsEnabled())
-    {
-        pcTerrainShader::_InitPixelLighting(uiHashA, uiHashB);
-        return;
-    }
     if (RedRenderer::pcGetRenderCaps().cubemaps && RedRenderer::pcGetRenderCaps().volumemaps)
     {
         s_material.materialFlags |= 0x10000020;
@@ -821,11 +765,6 @@ void pcTerrainShader2::_InitShadowMap(RedTexture* pTexture, unsigned int uiWrapM
                                       const PblVector4& vU, const PblVector4& vV,
                                       const PblVector4& vW)
 {
-    if (!IsEnabled())
-    {
-        pcTerrainShader::_InitShadowMap(pTexture, uiWrapMode, vU, vV, vW);
-        return;
-    }
     s_pShadowMapTexture = pTexture;
     s_uiShadowMapWrapMode = uiWrapMode;
 }

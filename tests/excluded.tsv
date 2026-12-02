@@ -18,6 +18,8 @@ Game::Standard::commit-flat	-repeatmission is a Test and Asan switch; under Asan
 Game::Standard::digest-detail	-digestdetail is a Test switch; ported as defined, the PowerShell case ran on Win32 Test only		Release,Debug,Asan
 Game::Standard::digest-detail	ported as defined: the PowerShell case ran on Win32 Test only	Win64	Test
 Game::Standard::save-roundtrip	-savetest is a Test switch		Release,Debug,Asan
+Game::Standard::tier-sources	the device.def, sky and shader-pipe sources are driven by in-game tests, which need a Test or Asan build		Release,Debug
+Game::Standard::tier-shader-waiting	the shader-pipe source is driven by an in-game test, which needs a Test or Asan build		Release,Debug
 Game::Standard::campaign-movies	a rendered run needs -handsoff, which only Test and Asan honour, and the movie switches are Test switches; Asan runs no rendered case		Release,Debug,Asan
 Game::Standard::ingame-movie-digest	a rendered run needs -handsoff, which only Test and Asan honour, and the movie switches are Test switches; Asan runs no rendered case		Release,Debug,Asan
 Game::Standard::movie-loop	a rendered run needs -handsoff, which only Test and Asan honour, and the movie switches are Test switches; Asan runs no rendered case		Release,Debug,Asan

@@ -12,7 +12,6 @@
 void __cdecl PblTraceP(const char* Format, ...);
 
 class PblMatrix;
-extern PblMatrix gMatrixIdentity;
 
 // GLOBAL: SWBF2 0x007e1e80
 unsigned int pcShadowQuadShader::s_uiStencilMask = 0xff;
@@ -59,36 +58,6 @@ pcShadowQuadShader::pcShadowQuadShader(unsigned int uiFlags,
     _Init(uiFlags, pParams, uiNumParams, uiMaterialFlags, color0, color1, fArg7);
 }
 
-// FUNCTION: SWBF2 0x007080a0
-void pcShadowQuadShader::Begin_Fixed(unsigned int, unsigned int) const
-{
-    RedRenderer::pcSetRenderState(D3DRS_STENCILENABLE, TRUE);
-    RedRenderer::pcSetRenderState(D3DRS_STENCILREF, 0);
-    RedRenderer::pcSetRenderState(D3DRS_STENCILFUNC, D3DCMP_NOTEQUAL);
-    RedRenderer::pcSetRenderState(D3DRS_STENCILMASK, pcShadowQuadShader::s_uiStencilMask);
-    RedRenderer::pcSetRenderState(D3DRS_ALPHABLENDENABLE, TRUE);
-    RedRenderer::pcSetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
-    RedRenderer::pcSetRenderState(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
-    RedRenderer::pcSetRenderState(D3DRS_COLORWRITEENABLE,
-                                  D3DCOLORWRITEENABLE_RED | D3DCOLORWRITEENABLE_GREEN |
-                                      D3DCOLORWRITEENABLE_BLUE);
-    RedRenderer::pcSetRenderState(D3DRS_ALPHATESTENABLE, FALSE);
-    RedRenderer::pcSetRenderState(D3DRS_ZWRITEENABLE, FALSE);
-    RedRenderer::pcSetRenderState(D3DRS_ZENABLE, FALSE);
-    RedRenderer::pcSetRenderState(D3DRS_FOGENABLE, FALSE);
-    RedRenderer::pcSetCullMode(PCREDCULL_NONE);
-    RedRenderer::pcSetTransform(D3DTS_VIEW,
-                                gMatrixIdentity);
-    RedRenderer::pcSetTransform(D3DTS_PROJECTION,
-                                gMatrixIdentity);
-    RedRenderer::pcSetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_SELECTARG1);
-    RedRenderer::pcSetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
-    RedRenderer::pcSetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TFACTOR);
-    RedRenderer::pcSetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_TFACTOR);
-    RedRenderer::pcSetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_DISABLE);
-    RedRenderer::pcSetTextureStageState(1, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
-}
-
 // FUNCTION: SWBF2 0x00708180
 void pcShadowQuadShader::Begin_Prog1(unsigned int, unsigned int) const
 {
@@ -111,11 +80,6 @@ RedShadingState* pcShadowQuadShader::CreateShadingState() const
     return 0;
 }
 
-// FUNCTION: SWBF2 0x00708230
-void pcShadowQuadShader::End_Fixed(unsigned int, unsigned int) const
-{
-}
-
 // FUNCTION: SWBF2 0x00708240
 void pcShadowQuadShader::End_Prog1(unsigned int, unsigned int) const
 {
@@ -127,37 +91,10 @@ RenderPhaseT pcShadowQuadShader::GetRenderPhase(const RenderItem*, unsigned int)
     return RENDERPHASE_TRANSPARENT;
 }
 
-// FUNCTION: SWBF2 0x007082a0
-unsigned int pcShadowQuadShader::GetState_Fixed(const RenderItem*) const
-{
-    return 0;
-}
-
 // FUNCTION: SWBF2 0x007082b0
 unsigned int pcShadowQuadShader::GetState_Prog1(const RenderItem*) const
 {
     return 0;
-}
-
-// FUNCTION: SWBF2 0x007082c0
-void pcShadowQuadShader::InitFixedFunctionShaderDef() const
-{
-    // GLOBAL: SWBF2 0x00784ef8
-    static const pcRedShaderDef::FixedFunctionStateT aFFStates[1] =
-    {
-        { 1, { 0x21, 0x00, 0x00, 0x00 } },
-    };
-
-    GetShaderDef()->InitFixedFunction(0, 1, aFFStates);
-}
-
-// FUNCTION: SWBF2 0x007082e0
-void pcShadowQuadShader::Render_Fixed(const RenderItem* pItem, unsigned int) const
-{
-    const RedColor& c = pItem->tweakColor;
-    RedRenderer::pcSetRenderState(D3DRS_TEXTUREFACTOR, D3DCOLOR_ARGB(c.a, c.r, c.g, c.b));
-    RedRenderer::pcLoadFormat(m_pVertexInputFormat);
-    pItem->pPrim->Draw();
 }
 
 // FUNCTION: SWBF2 0x00708330
@@ -199,15 +136,6 @@ void pcShadowQuadShader::_Init(unsigned int uiFlags,
 // FUNCTION: SWBF2 0x00708480
 void pcShadowQuadShader::_InitPipelineFuncArray()
 {
-    GetStateFuncArray[PIPELINE_FIXED] =
-        (GetStateFuncT)(&pcShadowQuadShader::GetState_Fixed);
-    BeginFuncArray[PIPELINE_FIXED] =
-        (BeginFuncT)(&pcShadowQuadShader::Begin_Fixed);
-    EndFuncArray[PIPELINE_FIXED] =
-        (EndFuncT)(&pcShadowQuadShader::End_Fixed);
-    RenderFuncArray[PIPELINE_FIXED] =
-        (RenderFuncT)(&pcShadowQuadShader::Render_Fixed);
-
     GetStateFuncArray[PIPELINE_PROG1] =
         (GetStateFuncT)(&pcShadowQuadShader::GetState_Prog1);
     BeginFuncArray[PIPELINE_PROG1] =

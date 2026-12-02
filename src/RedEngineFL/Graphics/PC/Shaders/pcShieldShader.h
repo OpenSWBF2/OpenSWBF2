@@ -64,13 +64,9 @@ private:
     static PblMatrix _GetNearSceneFadeTextureTransform();
 
 public:
-    unsigned int GetState_Fixed(const RenderItem* pItem) const;
     unsigned int GetState_Prog1(const RenderItem*) const;
-    void Begin_Fixed(unsigned int, unsigned int) const;
     void Begin_Prog1(unsigned int, unsigned int) const;
-    void End_Fixed(unsigned int, unsigned int) const;
     void End_Prog1(unsigned int, unsigned int) const;
-    void Render_Fixed(const RenderItem* pItem, unsigned int) const;
     void Render_Prog1(const RenderItem* pItem, unsigned int) const;
 
     pcRedVertexFormat* m_pVertexInputFormat;

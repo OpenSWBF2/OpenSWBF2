@@ -63,6 +63,7 @@ bool gSeedSet;
 unsigned int gSeed;
 static bool sbNoVictoryNetLogged;
 static unsigned int suTestOnlyIgnored;
+static bool sbFixedFunctionIgnored;
 int gSaveTestMode;
 int gSaveTestType;
 char gSaveTestName[16];
@@ -101,7 +102,6 @@ namespace PlayerPrefs
 extern bool pcWindowed;
 extern bool pcEnableLogging;
 extern bool pcPostInstall;
-extern bool pcForceFixedFunction;
 extern int pcWidth;
 extern int pcHeight;
 
@@ -352,6 +352,11 @@ bool TestOnlyArgIgnored(int i, char const** ppcName)
     return true;
 }
 
+bool FixedFunctionArgIgnored()
+{
+    return sbFixedFunctionIgnored;
+}
+
 static void NoteTestOnlyArg(int i)
 {
 #ifdef OPENSWBF2_TEST
@@ -523,6 +528,7 @@ void ParseCommandLine(int iArgc, char** const apcArgv)
     gMissionOnCommandLine = false;
     sbNoVictoryNetLogged = false;
     suTestOnlyIgnored = 0;
+    sbFixedFunctionIgnored = false;
 #ifndef OPENSWBF2_RIDERLINK
     gLinkSwitchIgnored = false;
 #endif
@@ -1436,7 +1442,7 @@ void ParseCommandLine(int iArgc, char** const apcArgv)
             g_bNoSound = true;
             break;
         case 0xF5DD1FBD: /* "fixedfunction" */
-            pcForceFixedFunction = true;
+            sbFixedFunctionIgnored = true;
             break;
         case 0xF6976B61: /* "nopregame" */
             gNoPregame = true;

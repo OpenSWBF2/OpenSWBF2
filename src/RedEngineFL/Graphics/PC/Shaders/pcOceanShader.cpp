@@ -107,89 +107,6 @@ pcOceanShader::pcOceanShader(unsigned int uiFlags,
     _Init(uiFlags, pParams, uiNumParams, uiMaterialFlags, color0, color1, fArg7);
 }
 
-// FUNCTION: SWBF2 0x0070bea0
-void pcOceanShader::Begin_Fixed(unsigned int uiState, unsigned int uiPass) const
-{
-    RedRenderer::pcSetRenderState(D3DRS_COLORVERTEX, TRUE);
-    RedRenderer::pcSetRenderState(D3DRS_DIFFUSEMATERIALSOURCE, D3DMCS_COLOR1);
-    RedRenderer::pcSetRenderState(D3DRS_AMBIENTMATERIALSOURCE, D3DMCS_COLOR1);
-    RedRenderer::pcSetCullMode(PCREDCULL_NONE);
-    RedRenderer::pcSetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
-
-    RedRenderer::pcSetSamplerState(0, D3DSAMP_ADDRESSU, D3DTADDRESS_WRAP);
-    RedRenderer::pcSetSamplerState(0, D3DSAMP_ADDRESSV, D3DTADDRESS_WRAP);
-    RedRenderer::pcSetSamplerState(0, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
-    RedRenderer::pcSetSamplerState(0, D3DSAMP_MINFILTER, D3DTEXF_LINEAR);
-    RedRenderer::pcSetSamplerState(0, D3DSAMP_MIPFILTER, D3DTEXF_LINEAR);
-    RedRenderer::pcSetSamplerState(1, D3DSAMP_ADDRESSU, D3DTADDRESS_WRAP);
-    RedRenderer::pcSetSamplerState(1, D3DSAMP_ADDRESSV, D3DTADDRESS_WRAP);
-    RedRenderer::pcSetSamplerState(1, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
-    RedRenderer::pcSetSamplerState(1, D3DSAMP_MINFILTER, D3DTEXF_LINEAR);
-    RedRenderer::pcSetSamplerState(1, D3DSAMP_MIPFILTER, D3DTEXF_LINEAR);
-
-    switch (uiState)
-    {
-    case 0:
-        RedRenderer::pcSetRenderState(D3DRS_COLORWRITEENABLE,
-                                      D3DCOLORWRITEENABLE_RED | D3DCOLORWRITEENABLE_GREEN |
-                                          D3DCOLORWRITEENABLE_BLUE);
-        RedRenderer::pcSetTextureStageState(0, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_COUNT2);
-        RedRenderer::pcSetTextureStageState(1, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_COUNT2);
-        RedRenderer::pcSetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_SELECTARG1);
-        RedRenderer::pcSetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_DIFFUSE);
-        RedRenderer::pcSetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_MODULATE);
-        RedRenderer::pcSetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_DIFFUSE);
-        RedRenderer::pcSetTextureStageState(0, D3DTSS_ALPHAARG2, D3DTA_TEXTURE);
-        RedRenderer::pcSetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_MODULATECOLOR_ADDALPHA);
-        RedRenderer::pcSetTextureStageState(1, D3DTSS_COLORARG1, D3DTA_CURRENT);
-        RedRenderer::pcSetTextureStageState(1, D3DTSS_COLORARG2, D3DTA_TEXTURE);
-        RedRenderer::pcSetTextureStageState(1, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
-        RedRenderer::pcSetTextureStageState(1, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
-        RedRenderer::pcSetTextureStageState(2, D3DTSS_COLOROP, D3DTOP_DISABLE);
-        RedRenderer::pcSetTextureStageState(2, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
-        break;
-
-    case 1:
-        if (uiPass == 0)
-        {
-            RedRenderer::pcSetTextureStageState(0, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_COUNT2);
-            RedRenderer::pcSetTextureStageState(1, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_COUNT2);
-            RedRenderer::pcSetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_SELECTARG1);
-            RedRenderer::pcSetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_DIFFUSE);
-            RedRenderer::pcSetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_MODULATE);
-            RedRenderer::pcSetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_DIFFUSE);
-            RedRenderer::pcSetTextureStageState(0, D3DTSS_ALPHAARG2, D3DTA_TEXTURE);
-            RedRenderer::pcSetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_MODULATECOLOR_ADDALPHA);
-            RedRenderer::pcSetTextureStageState(1, D3DTSS_COLORARG1, D3DTA_CURRENT);
-            RedRenderer::pcSetTextureStageState(1, D3DTSS_COLORARG2, D3DTA_TEXTURE);
-            RedRenderer::pcSetTextureStageState(1, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
-            RedRenderer::pcSetTextureStageState(1, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
-            RedRenderer::pcSetTextureStageState(2, D3DTSS_COLOROP, D3DTOP_DISABLE);
-            RedRenderer::pcSetTextureStageState(2, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
-        }
-        else
-        {
-            RedRenderer::pcSetRenderState(D3DRS_FOGENABLE, FALSE);
-            RedRenderer::pcSetRenderState(D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_ALPHA);
-            RedRenderer::pcSetTexture(0, RedTexture::Find(kuiLinearRamp));
-            RedRenderer::pcSetSamplerState(0, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
-            RedRenderer::pcSetSamplerState(0, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
-            RedRenderer::pcSetTextureStageState(0, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_COUNT2);
-            RedRenderer::pcSetTextureStageState(0, D3DTSS_TEXCOORDINDEX,
-                                                D3DTSS_TCI_CAMERASPACEPOSITION);
-            RedRenderer::pcFFSetTextureTransform(
-                0, RedRenderer::pcGetNearSceneFadeTextureTransform());
-            RedRenderer::pcSetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_SELECTARG1);
-            RedRenderer::pcSetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_DIFFUSE);
-            RedRenderer::pcSetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
-            RedRenderer::pcSetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
-            RedRenderer::pcSetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_DISABLE);
-            RedRenderer::pcSetTextureStageState(1, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
-        }
-        break;
-    }
-}
-
 // FUNCTION: SWBF2 0x0070c180
 void pcOceanShader::Begin_Prog1(unsigned int, unsigned int) const
 {
@@ -214,11 +131,6 @@ void pcOceanShader::Begin_Prog1(unsigned int, unsigned int) const
     RedRenderer::pcSetSamplerState(2, D3DSAMP_MIPFILTER, D3DTEXF_LINEAR);
 }
 
-// FUNCTION: SWBF2 0x0070c270
-void pcOceanShader::End_Fixed(unsigned int, unsigned int) const
-{
-}
-
 // FUNCTION: SWBF2 0x0070c280
 void pcOceanShader::End_Prog1(unsigned int, unsigned int) const
 {
@@ -228,12 +140,6 @@ void pcOceanShader::End_Prog1(unsigned int, unsigned int) const
 RenderPhaseT pcOceanShader::GetRenderPhase(const RenderItem*, unsigned int) const
 {
     return RENDERPHASE_OPAQUE;
-}
-
-// FUNCTION: SWBF2 0x0070c2e0
-unsigned int pcOceanShader::GetState_Fixed(const RenderItem*) const
-{
-    return RedRenderer::pcIsNearScene() ? 1 : 0;
 }
 
 // FUNCTION: SWBF2 0x0070c300
@@ -246,19 +152,6 @@ unsigned int pcOceanShader::GetState_Prog1(const RenderItem*) const
 unsigned int pcOceanShader::GetZPrepassState() const
 {
     return 0;
-}
-
-// FUNCTION: SWBF2 0x0070c330
-void pcOceanShader::InitFixedFunctionShaderDef() const
-{
-    // GLOBAL: SWBF2 0x007851e4
-    static const pcRedShaderDef::FixedFunctionStateT aFFStates[2] =
-    {
-        { 1, { 0x42, 0x00, 0x00, 0x00 } },
-        { 2, { 0x42, 0x21, 0x00, 0x00 } },
-    };
-
-    GetShaderDef()->InitFixedFunction(0x14, 2, aFFStates);
 }
 
 // FUNCTION: SWBF2 0x0070c350
@@ -342,15 +235,6 @@ void pcOceanShader::_Init(unsigned int uiFlags,
 // FUNCTION: SWBF2 0x0070c990
 void pcOceanShader::_InitPipelineFuncArray()
 {
-    GetStateFuncArray[PIPELINE_FIXED] =
-        (GetStateFuncT)(&pcOceanShader::GetState_Fixed);
-    BeginFuncArray[PIPELINE_FIXED] =
-        (BeginFuncT)(&pcOceanShader::Begin_Fixed);
-    EndFuncArray[PIPELINE_FIXED] =
-        (EndFuncT)(&pcOceanShader::End_Fixed);
-    RenderFuncArray[PIPELINE_FIXED] =
-        (RenderFuncT)(&pcOceanShader::Render_Fixed);
-
     GetStateFuncArray[PIPELINE_PROG1] =
         (GetStateFuncT)(&pcOceanShader::GetState_Prog1);
     BeginFuncArray[PIPELINE_PROG1] =
@@ -402,28 +286,6 @@ static PblMatrix OceanTextureMatrix(const RedTextureTransform& t)
     m.m[2][0] = t(2, 0); m.m[2][1] = t(2, 1); m.m[2][2] = 0.0f; m.m[2][3] = 0.0f;
     m.m[3][0] = 0.0f;    m.m[3][1] = 0.0f;    m.m[3][2] = 0.0f; m.m[3][3] = 1.0f;
     return m;
-}
-
-// FUNCTION: SWBF2 0x0070c380
-void pcOceanShader::Render_Fixed(const RenderItem* pItem, unsigned int uiPass) const
-{
-    if (uiPass == 0)
-    {
-        const D3DXMATRIXA16 mBase(m_textureTransform(0, 0), m_textureTransform(0, 1), 0.0f, 0.0f,
-                                  m_textureTransform(1, 0), m_textureTransform(1, 1), 0.0f, 0.0f,
-                                  m_textureTransform(2, 0), m_textureTransform(2, 1), 0.0f, 0.0f,
-                                  0.0f, 0.0f, 0.0f, 1.0f);
-        const D3DXMATRIXA16 mFoam(m_foamMapTransform(0, 0), m_foamMapTransform(0, 1), 0.0f, 0.0f,
-                                  m_foamMapTransform(1, 0), m_foamMapTransform(1, 1), 0.0f, 0.0f,
-                                  m_foamMapTransform(2, 0), m_foamMapTransform(2, 1), 0.0f, 0.0f,
-                                  0.0f, 0.0f, 0.0f, 1.0f);
-        RedRenderer::pcFFSetTextureTransform(0, reinterpret_cast<const PblMatrix&>(mFoam));
-        RedRenderer::pcFFSetTextureTransform(1, reinterpret_cast<const PblMatrix&>(mBase));
-        RedRenderer::pcSetTexture(0, m_foamMap);
-        RedRenderer::pcSetTexture(1, m_baseMap);
-    }
-    RedRenderer::pcLoadFormat(m_pVertexFormat);
-    pItem->pPrim->Draw();
 }
 
 // GLOBAL: SWBF2 0x009ca290

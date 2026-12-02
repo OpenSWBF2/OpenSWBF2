@@ -44,13 +44,9 @@ public:
                                           unsigned short uiMax,
                                           const RenderItem* pItem);
 
-    unsigned int GetState_Fixed(const RenderItem*) const;
     unsigned int GetState_Prog1(const RenderItem* pItem) const;
-    void Begin_Fixed(unsigned int, unsigned int) const;
     void Begin_Prog1(unsigned int uiState, unsigned int uiPass) const;
-    void End_Fixed(unsigned int, unsigned int) const;
     void End_Prog1(unsigned int, unsigned int) const;
-    void Render_Fixed(const RenderItem*, unsigned int) const;
     void Render_Prog1(const RenderItem* pItem, unsigned int uiPass) const;
 
     static bool __cdecl IsEnabled();

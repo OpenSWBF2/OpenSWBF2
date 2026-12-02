@@ -67,8 +67,6 @@ void* g_hMutex;
 // GLOBAL: SWBF2 0x01eaedd4
 bool gAltMeleeHitEffects;
 
-// GLOBAL: SWBF2 0x01eaedd6
-bool pcForceFixedFunction;
 // GLOBAL: SWBF2 0x01eaedd7
 // pcWindowed
 bool pcWindowed;
@@ -595,6 +593,11 @@ int __stdcall GameWinMain(HINSTANCE hInstance, HINSTANCE, char* lpCmdLine, int)
         pcCrash::LogPerturbState();
         pcCrash::LogRepeatState();
 #endif
+    }
+
+    if (FixedFunctionArgIgnored())
+    {
+        LOG(LogCore, Warning, "-fixedfunction was removed, using the programmable pipeline");
     }
 
     const unsigned int uiPaceFps = DisplayCfg::gDisplay.uiFps;

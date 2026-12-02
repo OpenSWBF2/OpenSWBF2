@@ -40,6 +40,8 @@ void DoAutoDetection();
 #ifdef OPENSWBF2_TEST
 extern long sCpuRegResult;
 extern long sCpuNameRegResult;
+extern char const* sDeviceDefPath;
+extern int sHardwareGeneration;
 #endif
 
 }

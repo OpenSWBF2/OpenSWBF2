@@ -11,6 +11,7 @@
 #include "pcRedAutoSettings.h"
 #include "pcRedDeviceEnumerator.h"
 #include "pcRedRenderer.h"
+#include "pcRenderTier.h"
 #include "PebbleFL/Common/PblCrtHeap.h"
 #include "PebbleFL/Common/PblFile.h"
 #include "PebbleFL/Common/PblMath.h"
@@ -190,7 +191,17 @@ namespace RedAutoSettings
 #ifdef OPENSWBF2_TEST
 long sCpuRegResult = -1;
 long sCpuNameRegResult = -1;
+char const* sDeviceDefPath = "Data\\_LVL_PC\\device.def";
 #endif
+
+static char const* DeviceDefPath()
+{
+#ifdef OPENSWBF2_TEST
+    return sDeviceDefPath;
+#else
+    return "Data\\_LVL_PC\\device.def";
+#endif
+}
 
 // FUNCTION: SWBF2 0x006e9b80
 void _SetGeneration(RenderOptionsT* pOptions)
@@ -1410,7 +1421,7 @@ void _LoadVendorDeviceOverrides()
 
     PblFile file;
 
-    if (!file.Open("Data\\_LVL_PC\\device.def", true, false, true))
+    if (!file.Open(DeviceDefPath(), true, false, true))
     {
         return;
     }
@@ -1518,7 +1529,7 @@ void _LoadVendorDeviceOverrides()
                 break;
 
             case HASH_GENERATION:
-                sHardwareGeneration = atoi(szToken);
+                sHardwareGeneration = RenderTier::FloorGeneration(atoi(szToken));
                 SetMasterQuality(&_RenderSettings, sHardwareGeneration - 2);
                 break;
 
@@ -1635,7 +1646,7 @@ void _LoadVendorDeviceRenderCapOverrides()
 
     PblFile file;
 
-    if (!file.Open("Data\\_LVL_PC\\device.def", true, false, true))
+    if (!file.Open(RedAutoSettings::DeviceDefPath(), true, false, true))
     {
         return;
     }
@@ -1739,14 +1750,19 @@ void _LoadVendorDeviceRenderCapOverrides()
                 break;
 
             case HASH_PIPELINE:
-
-                _bOverride_pipeline = true;
-                _RenderCapOverrides.pipeline = atopipe(szToken);
-                _bOverride_geometry = true;
-                _RenderCapOverrides.geometry = GEOMETRYMODE_UNCOMPRESSED;
-                _bOverride_shadowVolume = true;
-                _RenderCapOverrides.shadowVolume = SHADOWVOLUME_SOFTWARE;
+            {
+                const PipelineT ePipeline = atopipe(szToken);
+                if (RenderTier::AcceptDevicePipeline(ePipeline, szToken))
+                {
+                    _bOverride_pipeline = true;
+                    _RenderCapOverrides.pipeline = ePipeline;
+                    _bOverride_geometry = true;
+                    _RenderCapOverrides.geometry = GEOMETRYMODE_UNCOMPRESSED;
+                    _bOverride_shadowVolume = true;
+                    _RenderCapOverrides.shadowVolume = SHADOWVOLUME_SOFTWARE;
+                }
                 break;
+            }
 
             case HASH_TEXTURECAPS:
                 _bOverride_textureCaps = true;

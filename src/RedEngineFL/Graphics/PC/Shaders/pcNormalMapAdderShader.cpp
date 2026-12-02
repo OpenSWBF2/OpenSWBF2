@@ -93,11 +93,6 @@ pcNormalMapAdderShader::pcNormalMapAdderShader(unsigned int uiFlags,
     _Init(uiFlags, pParams, uiNumParams, uiMaterialFlags, color0, color1, fArg7);
 }
 
-// FUNCTION: SWBF2 0x0070b680
-void pcNormalMapAdderShader::Begin_Fixed(unsigned int, unsigned int) const
-{
-}
-
 // FUNCTION: SWBF2 0x0070b690
 void pcNormalMapAdderShader::Begin_Prog1(unsigned int uiBlend, unsigned int) const
 {
@@ -127,11 +122,6 @@ void pcNormalMapAdderShader::Begin_Prog1(unsigned int uiBlend, unsigned int) con
     RedRenderer::pcSetTextureStageState(3, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_PROJECTED);
 }
 
-// FUNCTION: SWBF2 0x0070b790
-void pcNormalMapAdderShader::End_Fixed(unsigned int, unsigned int) const
-{
-}
-
 // FUNCTION: SWBF2 0x0070b7a0
 void pcNormalMapAdderShader::End_Prog1(unsigned int, unsigned int) const
 {
@@ -143,33 +133,10 @@ RenderPhaseT pcNormalMapAdderShader::GetRenderPhase(const RenderItem*, unsigned 
     return RENDERPHASE_OPAQUE;
 }
 
-// FUNCTION: SWBF2 0x0070b800
-unsigned int pcNormalMapAdderShader::GetState_Fixed(const RenderItem*) const
-{
-    return 0;
-}
-
 // FUNCTION: SWBF2 0x0070b810
 unsigned int pcNormalMapAdderShader::GetState_Prog1(const RenderItem*) const
 {
     return m_iShaderState;
-}
-
-// FUNCTION: SWBF2 0x0070b820
-void pcNormalMapAdderShader::InitFixedFunctionShaderDef() const
-{
-    // GLOBAL: SWBF2 0x00785134
-    static const pcRedShaderDef::FixedFunctionStateT aFFStates[1] =
-    {
-        { 1, { 0x00, 0x00, 0x00, 0x00 } },
-    };
-
-    GetShaderDef()->InitFixedFunction(0x10, 1, aFFStates);
-}
-
-// FUNCTION: SWBF2 0x0070b840
-void pcNormalMapAdderShader::Render_Fixed(const RenderItem*, unsigned int) const
-{
 }
 
 // FUNCTION: SWBF2 0x0070b850
@@ -248,15 +215,6 @@ void pcNormalMapAdderShader::_Init(unsigned int uiFlags,
 // FUNCTION: SWBF2 0x0070bbb0
 void pcNormalMapAdderShader::_InitPipelineFuncArray()
 {
-    GetStateFuncArray[PIPELINE_FIXED] =
-        (GetStateFuncT)(&pcNormalMapAdderShader::GetState_Fixed);
-    BeginFuncArray[PIPELINE_FIXED] =
-        (BeginFuncT)(&pcNormalMapAdderShader::Begin_Fixed);
-    EndFuncArray[PIPELINE_FIXED] =
-        (EndFuncT)(&pcNormalMapAdderShader::End_Fixed);
-    RenderFuncArray[PIPELINE_FIXED] =
-        (RenderFuncT)(&pcNormalMapAdderShader::Render_Fixed);
-
     GetStateFuncArray[PIPELINE_PROG1] =
         (GetStateFuncT)(&pcNormalMapAdderShader::GetState_Prog1);
     BeginFuncArray[PIPELINE_PROG1] =

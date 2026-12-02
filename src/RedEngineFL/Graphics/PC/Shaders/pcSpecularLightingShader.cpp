@@ -132,19 +132,6 @@ pcSpecularLightingShader::pcSpecularLightingShader(unsigned int uiFlags,
     _BindPipeline(GetStateFuncArray, BeginFuncArray, EndFuncArray, RenderFuncArray);
 }
 
-// FUNCTION: SWBF2 0x00712b80
-void pcSpecularLightingShader::InitFixedFunctionShaderDef() const
-{
-    // GLOBAL: SWBF2 0x007856d8
-    static const pcRedShaderDef::FixedFunctionStateT aFFStates[2] =
-    {
-        { 1, { 0x21, 0x00, 0x00, 0x00 } },
-        { 1, { 0x21, 0x00, 0x00, 0x00 } },
-    };
-
-    GetShaderDef()->InitFixedFunction(0x28, 2, aFFStates);
-}
-
 // FUNCTION: SWBF2 0x007136e0
 pcRedShader* pcSpecularLightingShader::_Create(unsigned int uiFlags,
                                                const unsigned int* pParams,
@@ -161,15 +148,6 @@ pcRedShader* pcSpecularLightingShader::_Create(unsigned int uiFlags,
 // FUNCTION: SWBF2 0x00713770
 void pcSpecularLightingShader::_InitPipelineFuncArray()
 {
-    GetStateFuncArray[PIPELINE_FIXED] =
-        (GetStateFuncT)(&pcSpecularLightingShader::GetState_Fixed);
-    BeginFuncArray[PIPELINE_FIXED] =
-        (BeginFuncT)(&pcSpecularLightingShader::Begin_Fixed);
-    EndFuncArray[PIPELINE_FIXED] =
-        (EndFuncT)(&pcSpecularLightingShader::End_Fixed);
-    RenderFuncArray[PIPELINE_FIXED] =
-        (RenderFuncT)(&pcSpecularLightingShader::Render_Fixed);
-
     GetStateFuncArray[PIPELINE_PROG1] =
         (GetStateFuncT)(&pcSpecularLightingShader::GetState_Prog1);
     BeginFuncArray[PIPELINE_PROG1] =
@@ -214,29 +192,8 @@ RenderPhaseT pcSpecularLightingShader::GetRenderPhase(const RenderItem*, unsigne
     return RENDERPHASE_OPAQUE;
 }
 
-// FUNCTION: SWBF2 0x00712a80
-unsigned int pcSpecularLightingShader::GetState_Fixed(const RenderItem*) const
-{
-    return 0;
-}
-
-// FUNCTION: SWBF2 0x00712700
-void pcSpecularLightingShader::Begin_Fixed(unsigned int, unsigned int) const
-{
-}
-
-// FUNCTION: SWBF2 0x00712950
-void pcSpecularLightingShader::End_Fixed(unsigned int, unsigned int) const
-{
-}
-
 // FUNCTION: SWBF2 0x00712960
 void pcSpecularLightingShader::End_Prog1(unsigned int, unsigned int) const
-{
-}
-
-// FUNCTION: SWBF2 0x007134a0
-void pcSpecularLightingShader::Render_Fixed(const RenderItem*, unsigned int) const
 {
 }
 

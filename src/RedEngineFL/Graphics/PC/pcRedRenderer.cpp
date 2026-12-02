@@ -26,6 +26,7 @@
 #include "pcRedPoolMath.h"
 #include "pcDisplaySettings.h"
 #include "pcDisplayLogic.h"
+#include "pcRenderTier.h"
 #include "RedEngineFL/Application/pc/pcWindow.h"
 #include "RedEngineFL/Application/pc/pcFrameLimiter.h"
 
@@ -1310,10 +1311,12 @@ STDMETHODIMP FakeD3DDevice::GetDepthStencilSurface(
 // FUNCTION: SWBF2 0x006b12d0
 STDMETHODIMP FakeD3DDevice::GetDeviceCaps(D3DCAPS9* pCaps)
 {
-    pCaps->VertexShaderVersion = D3DVS_VERSION(1, 1);
+    const bool bLowCaps = strcmp(pcCrash::GetCrashTest(), "lowcaps") == 0;
+    pCaps->VertexShaderVersion = bLowCaps ? D3DVS_VERSION(1, 0) : D3DVS_VERSION(1, 1);
     pCaps->PixelShaderVersion =
-        IsGammaKind(GetResetScript().eKind) ? D3DPS_VERSION(2, 0) : D3DPS_VERSION(1, 1);
-    pCaps->MaxVertexShaderConst = 96;
+        bLowCaps ? D3DPS_VERSION(1, 0)
+                 : (IsGammaKind(GetResetScript().eKind) ? D3DPS_VERSION(2, 0) : D3DPS_VERSION(1, 1));
+    pCaps->MaxVertexShaderConst = bLowCaps ? 64 : 96;
     pCaps->MaxTextureWidth = 2048;
     pCaps->MaxTextureHeight = 2048;
     if (GetResetScript().eKind == kResetKindShellStretch)
@@ -4177,8 +4180,6 @@ void RedRenderer::SetCursorImage(RedTexture const* pTexture, unsigned int uiX,
     pcSetCursorImage(pTexture, uiX, uiY);
 }
 
-extern bool pcForceFixedFunction;
-
 // GLOBAL: SWBF2 0x007fbea8
 // RedRenderer::internalRenderFunc
 void(__cdecl* RedRenderer::internalRenderFunc)(RenderItem*, unsigned int, unsigned int);
@@ -4188,31 +4189,13 @@ void RedRenderer::internalSetupCaps()
 {
     m_pd3dDevice->GetDeviceCaps(&m_deviceCaps);
 
-    if (!pcForceFixedFunction
-        && m_deviceCaps.VertexShaderVersion >= 0xFFFE0101
-        && m_deviceCaps.PixelShaderVersion >= 0xFFFF0101
-        && m_deviceCaps.MaxVertexShaderConst >= 0x60)
-    {
-        internalRenderFunc = internalRenderProg1;
-        m_renderCaps.pipeline = PIPELINE_PROG1;
-        m_renderCaps.geometry = GEOMETRYMODE_COMPRESSED;
-        m_renderCaps.skinning = SKINNING_HARDWARE;
-        m_renderCaps.shadowVolume = SHADOWVOLUME_SOFTWARE_SKINNED;
-
-        if (m_deviceCaps.PixelShaderVersion >= 0xFFFF0200)
-        {
-            m_renderCaps.pipeline = PIPELINE_PROG2;
-        }
-    }
-    else
-    {
-        internalRenderFunc = internalRenderFixed;
-        m_renderCaps.pipeline = PIPELINE_FIXED;
-        m_renderCaps.geometry = GEOMETRYMODE_UNCOMPRESSED;
-        m_renderCaps.skinning = SKINNING_SOFTWARE;
-        m_renderCaps.shadowVolume = SHADOWVOLUME_SOFTWARE;
-        RedRenderer::m_bScreenSpaceShadows = false;
-    }
+    internalRenderFunc = internalRenderProg1;
+    RenderTier::FloorCaps(m_deviceCaps.VertexShaderVersion, m_deviceCaps.PixelShaderVersion,
+                          m_deviceCaps.MaxVertexShaderConst);
+    m_renderCaps.pipeline = (PipelineT)RenderTier::PipelineFromCaps(m_deviceCaps.PixelShaderVersion);
+    m_renderCaps.geometry = GEOMETRYMODE_COMPRESSED;
+    m_renderCaps.skinning = SKINNING_HARDWARE;
+    m_renderCaps.shadowVolume = SHADOWVOLUME_SOFTWARE_SKINNED;
 
     m_renderCaps.textureCaps = TEXTURE_CAPS_COMPRESSED;
     m_renderCaps.cubemaps = ((m_deviceCaps.TextureCaps >> 11) & 1) != 0;
@@ -7211,181 +7194,6 @@ static inline float Saturate_(float f)
 }
 
 
-
-// FUNCTION: SWBF2 0x006b4d90
-void __cdecl RedRenderer::internalRenderFixed(RenderItem* pItem, unsigned int uiShaderID,
-                                              unsigned int uiPass)
-{
-    const unsigned int uiRVF = pItem->pPrim->m_vertexFormat->m_uiVertexBufferRVF;
-    const unsigned int uiPassCaps = pItem->pShaderChain[pItem->uiCurrentShader]
-                                        ->GetPassCaps(pItem->uiShaderState, uiPass);
-    const unsigned int uiTnl = uiShaderID & 0xff;
-    unsigned int uiNumLights = 0;
-    internalShaderBeginEnd(pItem, uiShaderID, uiPass);
-
-    if (stateManagerEnabled_)
-    {
-        dx::StateManager_DX::GetInstance().SetTransform(D3DTS_WORLD,
-                                                         (const D3DMATRIX*)pItem->pmObjWorld);
-    }
-    else
-    {
-        m_pd3dDevice->SetTransform(D3DTS_WORLD, (const D3DMATRIX*)pItem->pmObjWorld);
-    }
-    pcSetRenderState(D3DRS_LIGHTING, TRUE);
-
-    if ((uiTnl & 0x1f) && !(pItem->flags & 0x10) && (uiPassCaps & 6))
-    {
-        const RedLightingState* pLS = pItem->pLightingState;
-        const unsigned int uiNormals = uiRVF & 0x100;
-        const bool bAmbient = !uiNormals && (uiPassCaps & 2);
-        const bool bDirectional = pLS->pDirectionalLights[0] && (!uiNormals || (uiPassCaps & 4));
-        if (bDirectional || pLS->pOmniLights[0])
-        {
-            const PblMatrix mWorldInverse = pItem->pmObjWorld->GetInverseFast();
-        }
-
-        const unsigned int uiAmbient = bAmbient ? RedColor(pLS->ambientLight.m_color).GetARGB()
-                                                : RedColor::BLACK.GetARGB();
-        pcSetRenderState(D3DRS_AMBIENT, uiAmbient);
-
-        if (bDirectional)
-        {
-            D3DLIGHT9 sun = pLS->pDirectionalLights[0]->m_d3dLight;
-            float fFactor = pLS->pDirectionalFactor[0];
-            if (pItem->flags & 0x800)
-            {
-                fFactor *= 0.5f;
-            }
-            RedColorValue color;
-            color.r = Clamp(sun.Diffuse.r * fFactor, 0.0f, 1.0f);
-            color.g = Clamp(sun.Diffuse.g * fFactor, 0.0f, 1.0f);
-            color.b = Clamp(sun.Diffuse.b * fFactor, 0.0f, 1.0f);
-            color.a = 1.0f;
-            sun.Specular = *(const D3DCOLORVALUE*)&color;
-            sun.Diffuse = *(const D3DCOLORVALUE*)&color;
-            m_pd3dDevice->SetLight(0, &sun);
-            m_pd3dDevice->LightEnable(0, TRUE);
-            uiNumLights = 1;
-        }
-
-        if (pLS->pOmniLights[0])
-        {
-            if (pItem->flags & 0x800)
-            {
-                D3DLIGHT9 d3dLight = pLS->pOmniLights[0]->m_d3dLight;
-                RedColorValue color;
-                color.r = d3dLight.Diffuse.r * 0.5f;
-                color.g = d3dLight.Diffuse.g * 0.5f;
-                color.b = d3dLight.Diffuse.b * 0.5f;
-                color.a = 1.0f;
-                d3dLight.Specular = *(const D3DCOLORVALUE*)&color;
-                d3dLight.Diffuse = *(const D3DCOLORVALUE*)&color;
-                m_pd3dDevice->SetLight(uiNumLights, &d3dLight);
-                m_pd3dDevice->LightEnable(uiNumLights, TRUE);
-                ++uiNumLights;
-                if (pLS->pOmniLights[1])
-                {
-                    D3DLIGHT9 d3dLight = pLS->pOmniLights[1]->m_d3dLight;
-                    RedColorValue color;
-                    color.r = d3dLight.Diffuse.r * 0.5f;
-                    color.g = d3dLight.Diffuse.g * 0.5f;
-                    color.b = d3dLight.Diffuse.b * 0.5f;
-                    color.a = 1.0f;
-                    d3dLight.Specular = *(const D3DCOLORVALUE*)&color;
-                    d3dLight.Diffuse = *(const D3DCOLORVALUE*)&color;
-                    m_pd3dDevice->SetLight(uiNumLights, &d3dLight);
-                    m_pd3dDevice->LightEnable(uiNumLights, TRUE);
-                    ++uiNumLights;
-                    if (pLS->pOmniLights[2])
-                    {
-                        D3DLIGHT9 d3dLight = pLS->pOmniLights[2]->m_d3dLight;
-                        RedColorValue color;
-                        color.r = d3dLight.Diffuse.r * 0.5f;
-                        color.g = d3dLight.Diffuse.g * 0.5f;
-                        color.b = d3dLight.Diffuse.b * 0.5f;
-                        color.a = 1.0f;
-                        d3dLight.Specular = *(const D3DCOLORVALUE*)&color;
-                        d3dLight.Diffuse = *(const D3DCOLORVALUE*)&color;
-                        m_pd3dDevice->SetLight(uiNumLights, &d3dLight);
-                        m_pd3dDevice->LightEnable(uiNumLights, TRUE);
-                        ++uiNumLights;
-
-                        if (pLS->pOmniLights[3])
-                        {
-                            D3DLIGHT9 d3dLight = pLS->pOmniLights[0]->m_d3dLight;
-                            RedColorValue color;
-                            color.r = d3dLight.Diffuse.r * 0.5f;
-                            color.g = d3dLight.Diffuse.g * 0.5f;
-                            color.b = d3dLight.Diffuse.b * 0.5f;
-                            color.a = 1.0f;
-                            d3dLight.Specular = *(const D3DCOLORVALUE*)&color;
-                            d3dLight.Diffuse = *(const D3DCOLORVALUE*)&color;
-                            m_pd3dDevice->SetLight(uiNumLights, &d3dLight);
-                            m_pd3dDevice->LightEnable(uiNumLights, TRUE);
-                            ++uiNumLights;
-                        }
-                    }
-                }
-            }
-            else
-            {
-                m_pd3dDevice->SetLight(uiNumLights, &pLS->pOmniLights[0]->m_d3dLight);
-                m_pd3dDevice->LightEnable(uiNumLights, TRUE);
-                ++uiNumLights;
-                if (pLS->pOmniLights[1])
-                {
-                    m_pd3dDevice->SetLight(uiNumLights, &pLS->pOmniLights[1]->m_d3dLight);
-                    m_pd3dDevice->LightEnable(uiNumLights, TRUE);
-                    ++uiNumLights;
-                    if (pLS->pOmniLights[2])
-                    {
-                        m_pd3dDevice->SetLight(uiNumLights, &pLS->pOmniLights[2]->m_d3dLight);
-                        m_pd3dDevice->LightEnable(uiNumLights, TRUE);
-                        ++uiNumLights;
-                        if (pLS->pOmniLights[3])
-                        {
-                            m_pd3dDevice->SetLight(uiNumLights, &pLS->pOmniLights[3]->m_d3dLight);
-                            m_pd3dDevice->LightEnable(uiNumLights, TRUE);
-                            ++uiNumLights;
-                        }
-                    }
-                }
-            }
-        }
-    }
-    else
-    {
-        pcSetRenderState(D3DRS_AMBIENT, RedColor::WHITE.GetARGB());
-    }
-
-    pcRedShader* pShader;
-    if (pItem->flags & 0x100)
-    {
-        pcRedFrontT eFront = m_FrontFace;
-        if (eFront == PCREDFRONT_CCW)
-        {
-            pcSetFrontFace(PCREDFRONT_CW);
-        }
-        else if (eFront == PCREDFRONT_CW)
-        {
-            pcSetFrontFace(PCREDFRONT_CCW);
-        }
-        pShader = pItem->pShaderChain[pItem->uiCurrentShader];
-        pShader->Render(pItem, uiPass);
-        pcSetFrontFace(eFront);
-    }
-    else
-    {
-        pShader = pItem->pShaderChain[pItem->uiCurrentShader];
-        pShader->Render(pItem, uiPass);
-    }
-
-    for (unsigned int i = 0; i < uiNumLights; ++i)
-    {
-        m_pd3dDevice->LightEnable(i, FALSE);
-    }
-}
 
 // FUNCTION: SWBF2 0x006b5700
 void __cdecl RedRenderer::internalRenderProg1(RenderItem* pItem, unsigned int uiShaderID,

@@ -60,45 +60,6 @@ pcPerVertexDiffuseLightingShader::pcPerVertexDiffuseLightingShader(unsigned int 
           color0, color1, fSpecularPower);
 }
 
-// FUNCTION: SWBF2 0x007106e0
-void pcPerVertexDiffuseLightingShader::Begin_Fixed(unsigned int uiState, unsigned int) const
-{
-    RedRenderer::pcSetRenderState(D3DRS_COLORWRITEENABLE, 0);
-    RedRenderer::pcSetRenderState(D3DRS_ZWRITEENABLE, TRUE);
-    RedRenderer::pcSetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
-    if (uiState == 1)
-    {
-        RedRenderer::pcSetRenderState(D3DRS_ALPHATESTENABLE, TRUE);
-        RedRenderer::pcSetRenderState(D3DRS_ALPHAFUNC, D3DCMP_GREATER);
-        RedRenderer::pcSetRenderState(D3DRS_ALPHAREF, 0x7f);
-        RedRenderer::pcSetSamplerState(0, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
-        RedRenderer::pcSetSamplerState(0, D3DSAMP_MINFILTER, D3DTEXF_LINEAR);
-        RedRenderer::pcSetSamplerState(0, D3DSAMP_MIPFILTER, D3DTEXF_LINEAR);
-        RedRenderer::pcSetSamplerState(0, D3DSAMP_ADDRESSU, D3DTADDRESS_WRAP);
-        RedRenderer::pcSetSamplerState(0, D3DSAMP_ADDRESSV, D3DTADDRESS_WRAP);
-        RedRenderer::pcSetTextureStageState(0, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_COUNT2);
-        RedRenderer::pcSetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_MODULATE);
-        RedRenderer::pcSetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_DIFFUSE);
-        RedRenderer::pcSetTextureStageState(0, D3DTSS_COLORARG2, D3DTA_TEXTURE);
-        RedRenderer::pcSetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_MODULATE);
-        RedRenderer::pcSetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_DIFFUSE);
-        RedRenderer::pcSetTextureStageState(0, D3DTSS_ALPHAARG2, D3DTA_TEXTURE);
-        RedRenderer::pcSetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_DISABLE);
-        RedRenderer::pcSetTextureStageState(1, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
-    }
-    else
-    {
-        RedRenderer::pcSetTexture(0, 0);
-        RedRenderer::pcSetRenderState(D3DRS_ALPHATESTENABLE, FALSE);
-        RedRenderer::pcSetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_SELECTARG1);
-        RedRenderer::pcSetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_CURRENT);
-        RedRenderer::pcSetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
-        RedRenderer::pcSetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_CURRENT);
-        RedRenderer::pcSetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_DISABLE);
-        RedRenderer::pcSetTextureStageState(1, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
-    }
-}
-
 // FUNCTION: SWBF2 0x00710830
 void pcPerVertexDiffuseLightingShader::Begin_Prog1(unsigned int, unsigned int) const
 {
@@ -108,11 +69,6 @@ void pcPerVertexDiffuseLightingShader::Begin_Prog1(unsigned int, unsigned int) c
     RedRenderer::pcSetTexture(0, 0);
     RedRenderer::pcSetRenderState(D3DRS_ALPHATESTENABLE, FALSE);
     m_pLightingStatePrev = 0;
-}
-
-// FUNCTION: SWBF2 0x007108a0
-void pcPerVertexDiffuseLightingShader::End_Fixed(unsigned int, unsigned int) const
-{
 }
 
 // FUNCTION: SWBF2 0x007108b0
@@ -126,35 +82,11 @@ RenderPhaseT pcPerVertexDiffuseLightingShader::GetRenderPhase(const RenderItem*,
     return RENDERPHASE_OPAQUE;
 }
 
-// FUNCTION: SWBF2 0x00710910
-unsigned int pcPerVertexDiffuseLightingShader::GetState_Fixed(const RenderItem*) const
-{
-    return 0;
-}
-
 // FUNCTION: SWBF2 0x00710920
 unsigned int pcPerVertexDiffuseLightingShader::GetState_Prog1(const RenderItem* pItem) const
 {
     const unsigned char uiInverted = ~pItem->flags;
     return (uiInverted >> 2) & 4;
-}
-
-// FUNCTION: SWBF2 0x00710940
-void pcPerVertexDiffuseLightingShader::InitFixedFunctionShaderDef() const
-{
-    // GLOBAL: SWBF2 0x007854a4
-    static const pcRedShaderDef::FixedFunctionStateT aFFStates[2] =
-    {
-        { 1, { 0x21, 0x00, 0x00, 0x00 } },
-        { 1, { 0x21, 0x00, 0x00, 0x00 } },
-    };
-
-    GetShaderDef()->InitFixedFunction(0x28, 2, aFFStates);
-}
-
-// FUNCTION: SWBF2 0x00710960
-void pcPerVertexDiffuseLightingShader::Render_Fixed(const RenderItem*, unsigned int) const
-{
 }
 
 // FUNCTION: SWBF2 0x00710970
@@ -354,15 +286,6 @@ void pcPerVertexDiffuseLightingShader::_Init(unsigned int,
 // FUNCTION: SWBF2 0x00711420
 void pcPerVertexDiffuseLightingShader::_InitPipelineFuncArray()
 {
-    GetStateFuncArray[PIPELINE_FIXED] =
-        (GetStateFuncT)(&pcPerVertexDiffuseLightingShader::GetState_Fixed);
-    BeginFuncArray[PIPELINE_FIXED] =
-        (BeginFuncT)(&pcPerVertexDiffuseLightingShader::Begin_Fixed);
-    EndFuncArray[PIPELINE_FIXED] =
-        (EndFuncT)(&pcPerVertexDiffuseLightingShader::End_Fixed);
-    RenderFuncArray[PIPELINE_FIXED] =
-        (RenderFuncT)(&pcPerVertexDiffuseLightingShader::Render_Fixed);
-
     GetStateFuncArray[PIPELINE_PROG1] =
         (GetStateFuncT)(&pcPerVertexDiffuseLightingShader::GetState_Prog1);
     BeginFuncArray[PIPELINE_PROG1] =

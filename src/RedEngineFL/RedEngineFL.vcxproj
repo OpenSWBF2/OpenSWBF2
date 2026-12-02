@@ -50,7 +50,6 @@
     <ClCompile Include="Graphics\PC\Shaders\pcSkyFogShader.cpp" />
     <ClCompile Include="Graphics\PC\Shaders\pcSpecularLightingShader.cpp" />
     <ClCompile Include="Graphics\PC\Shaders\pcStencilShadowShader.cpp" />
-    <ClCompile Include="Graphics\PC\Shaders\pcTerrainShader.cpp" />
     <ClCompile Include="Graphics\PC\Shaders\pcTerrainShader2.cpp" />
     <ClCompile Include="Graphics\PC\Shaders\pcWaterShader.cpp" />
     <ClCompile Include="Graphics\PC\Shaders\pcZPrepassShader.cpp" />
@@ -58,6 +57,7 @@
     <ClCompile Include="Graphics\PC\pcRedAutoSettings.cpp" />
     <ClCompile Include="Graphics\PC\pcDisplaySettings.cpp" />
     <ClCompile Include="Graphics\PC\pcDisplayLogic.cpp" />
+    <ClCompile Include="Graphics\PC\pcRenderTier.cpp" />
     <ClCompile Include="Graphics\PC\pcGammaPass.cpp" />
     <ClCompile Include="Application\pc\pcFrameLimiter.cpp" />
     <ClCompile Include="Application\pc\pcWindow.cpp" />
@@ -199,7 +199,6 @@
     <ClInclude Include="Graphics\PC\Shaders\pcSkyFogShader.h" />
     <ClInclude Include="Graphics\PC\Shaders\pcSpecularLightingShader.h" />
     <ClInclude Include="Graphics\PC\Shaders\pcStencilShadowShader.h" />
-    <ClInclude Include="Graphics\PC\Shaders\pcTerrainShader.h" />
     <ClInclude Include="Graphics\PC\Shaders\pcTerrainShader2.h" />
     <ClInclude Include="Graphics\PC\Shaders\pcWaterShader.h" />
     <ClInclude Include="Graphics\PC\Shaders\pcZPrepassShader.h" />
@@ -306,6 +305,7 @@
     <ClInclude Include="movie\redpipe.h" />
     <ClInclude Include="Graphics\PC\pcDisplaySettings.h" />
     <ClInclude Include="Graphics\PC\pcDisplayLogic.h" />
+    <ClInclude Include="Graphics\PC\pcRenderTier.h" />
     <ClInclude Include="Graphics\PC\pcGammaPass.h" />
     <ClInclude Include="Graphics\PC\pcGammaPassPS.h" />
     <ClInclude Include="Application\pc\pcFrameLimiter.h" />

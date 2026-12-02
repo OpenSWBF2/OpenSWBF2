@@ -279,6 +279,11 @@ public:
         pcRedShaderDef* pDef = GetShaderDef();
         return pcRedShaderDef::AcceptState(GetRenderTypeHash(), pDef->m_uiNumStates, uiState, pDef->m_bStateRefused);
     }
+
+    unsigned int GetNoState(const RenderItem*) const
+    {
+        return 0xffffffffu;
+    }
     // FUNCTION: SWBF2 0x006ac870
     static void __cdecl Init();
 
@@ -297,7 +302,7 @@ protected:
     virtual void _StaticInit() const;
 
     virtual pcRedShaderDef* GetShaderDef() const = 0;
-    virtual void InitFixedFunctionShaderDef() const = 0;
+    virtual void InitFixedFunctionShaderDef() const {}
 
 public:
 
@@ -369,7 +374,6 @@ virtual pcRedShader* _Create(unsigned int uiFlags, const unsigned int* pParams, 
                             const RedColor& color0, const RedColor& color1, \
                             float fArg7) const; \
 virtual void _Read(PblFileChunk& chunk) const; \
-virtual void InitFixedFunctionShaderDef() const; \
 virtual pcRedShaderDef* GetShaderDef() const { return &s_shaderDef; } \
 void _InitPipelineFuncArray(); \
 public:

@@ -5,7 +5,7 @@ cor1c_c	turn1500	heap	Gamespy	2097136	-	0	0	0	0
 cor1c_c	turn1500	heap	Debug	3145728	-	1048592	1048592	1	0
 cor1c_c	turn1500	heap	Lua	22478848	-	3434180	3424828	676	0
 cor1c_c	turn1500	heap	Artist	8192	-	0	0	0	0
-cor1c_c	turn1500	heap	Runtime	41943040	-	17229536	16896256	41740	0
+cor1c_c	turn1500	heap	Runtime	42008576	-	17229536	16896256	41740	0
 cor1c_c	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 cor1c_c	turn1500	pool	AIGoal	20	96	0	-	0	-
 cor1c_c	turn1500	pool	ActiveRegion	64	136	0	-	0	-
@@ -129,7 +129,7 @@ cor1c_con	exit	heap	Gamespy	2097136	-	0	0	0	0
 cor1c_con	exit	heap	Debug	3145728	-	1048592	0	1	0
 cor1c_con	exit	heap	Lua	22478848	-	3414632	400792	628	0
 cor1c_con	exit	heap	Artist	8192	-	0	0	0	0
-cor1c_con	exit	heap	Runtime	41943040	-	17641440	10924128	42232	0
+cor1c_con	exit	heap	Runtime	42008576	-	17641440	10924128	42232	0
 cor1c_con	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 cor1c_con	exit	pool	AIGoal	0	96	2	-	0	-
 cor1c_con	exit	pool	ActiveRegion	64	136	0	-	0	-
@@ -253,7 +253,7 @@ cor1c_ctf	turn1500	heap	Gamespy	2097136	-	0	0	0	0
 cor1c_ctf	turn1500	heap	Debug	3145728	-	1048592	1048592	1	0
 cor1c_ctf	turn1500	heap	Lua	22478848	-	3415836	3406484	629	0
 cor1c_ctf	turn1500	heap	Artist	8192	-	0	0	0	0
-cor1c_ctf	turn1500	heap	Runtime	41943040	-	17665296	15612192	41998	0
+cor1c_ctf	turn1500	heap	Runtime	42008576	-	17665296	15612192	41998	0
 cor1c_ctf	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 cor1c_ctf	turn1500	pool	AIGoal	20	96	4	-	0	-
 cor1c_ctf	turn1500	pool	ActiveRegion	64	136	2	-	0	-
@@ -379,7 +379,7 @@ cor1g_con	exit	heap	Gamespy	2097136	-	0	0	0	0
 cor1g_con	exit	heap	Debug	3145728	-	1048592	0	1	0
 cor1g_con	exit	heap	Lua	22478848	-	3414692	400852	627	0
 cor1g_con	exit	heap	Artist	8192	-	0	0	0	0
-cor1g_con	exit	heap	Runtime	41943040	-	17513488	10933856	42307	0
+cor1g_con	exit	heap	Runtime	42008576	-	17513488	10933856	42307	0
 cor1g_con	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 cor1g_con	exit	pool	AIGoal	0	96	2	-	0	-
 cor1g_con	exit	pool	ActiveRegion	64	136	0	-	0	-
@@ -504,7 +504,7 @@ cor1g_ctf	turn1500	heap	Gamespy	2097136	-	0	0	0	0
 cor1g_ctf	turn1500	heap	Debug	3145728	-	1048592	1048592	1	0
 cor1g_ctf	turn1500	heap	Lua	22478848	-	3415672	3406320	630	0
 cor1g_ctf	turn1500	heap	Artist	8192	-	0	0	0	0
-cor1g_ctf	turn1500	heap	Runtime	41943040	-	17446592	15560544	41873	0
+cor1g_ctf	turn1500	heap	Runtime	42008576	-	17446592	15560544	41873	0
 cor1g_ctf	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 cor1g_ctf	turn1500	pool	AIGoal	20	96	4	-	0	-
 cor1g_ctf	turn1500	pool	ActiveRegion	64	136	2	-	0	-
@@ -629,7 +629,7 @@ dag1c_con	exit	heap	Gamespy	2097136	-	0	0	0	0
 dag1c_con	exit	heap	Debug	3145728	-	1048592	0	1	0
 dag1c_con	exit	heap	Lua	22478848	-	3410472	396632	626	0
 dag1c_con	exit	heap	Artist	8192	-	0	0	0	0
-dag1c_con	exit	heap	Runtime	41943040	-	16737536	11130992	55744	0
+dag1c_con	exit	heap	Runtime	42008576	-	16614496	11130992	53694	0
 dag1c_con	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 dag1c_con	exit	pool	AIGoal	0	96	2	-	0	-
 dag1c_con	exit	pool	ActiveRegion	64	136	0	-	0	-
@@ -748,7 +748,7 @@ dag1c_ctf	exit	heap	Gamespy	2097136	-	0	0	0	0
 dag1c_ctf	exit	heap	Debug	3145728	-	1048592	0	1	0
 dag1c_ctf	exit	heap	Lua	22478848	-	3412068	398228	629	0
 dag1c_ctf	exit	heap	Artist	8192	-	0	0	0	0
-dag1c_ctf	exit	heap	Runtime	41943040	-	16750608	10972432	61715	0
+dag1c_ctf	exit	heap	Runtime	42008576	-	16627568	10972432	59665	0
 dag1c_ctf	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 dag1c_ctf	exit	pool	AIGoal	0	96	4	-	0	-
 dag1c_ctf	exit	pool	ActiveRegion	64	136	2	-	0	-
@@ -869,7 +869,7 @@ dag1g_con	exit	heap	Gamespy	2097136	-	0	0	0	0
 dag1g_con	exit	heap	Debug	3145728	-	1048592	0	1	0
 dag1g_con	exit	heap	Lua	22478848	-	3410656	396816	626	0
 dag1g_con	exit	heap	Artist	8192	-	0	0	0	0
-dag1g_con	exit	heap	Runtime	41943040	-	16690032	10954944	55637	0
+dag1g_con	exit	heap	Runtime	42008576	-	16566992	10954944	53587	0
 dag1g_con	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 dag1g_con	exit	pool	AIGoal	0	96	2	-	0	-
 dag1g_con	exit	pool	ActiveRegion	64	136	0	-	0	-
@@ -987,7 +987,7 @@ dag1g_ctf	turn1500	heap	Gamespy	2097136	-	0	0	0	0
 dag1g_ctf	turn1500	heap	Debug	3145728	-	1048592	1048592	1	0
 dag1g_ctf	turn1500	heap	Lua	22478848	-	3412092	3402740	629	0
 dag1g_ctf	turn1500	heap	Artist	8192	-	0	0	0	0
-dag1g_ctf	turn1500	heap	Runtime	41943040	-	16391728	16391648	47783	0
+dag1g_ctf	turn1500	heap	Runtime	42008576	-	16268688	16268608	45733	0
 dag1g_ctf	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 dag1g_ctf	turn1500	pool	AIGoal	20	96	4	-	0	-
 dag1g_ctf	turn1500	pool	ActiveRegion	64	136	2	-	0	-
@@ -1106,7 +1106,7 @@ dea1c_1flag	turn1500	heap	Gamespy	2097136	-	0	0	0	0
 dea1c_1flag	turn1500	heap	Debug	3145728	-	1048592	1048592	1	0
 dea1c_1flag	turn1500	heap	Lua	22478848	-	3411516	3402164	630	0
 dea1c_1flag	turn1500	heap	Artist	8192	-	0	0	0	0
-dea1c_1flag	turn1500	heap	Runtime	41943040	-	16434032	16128944	43454	0
+dea1c_1flag	turn1500	heap	Runtime	42008576	-	16434032	16128944	43454	0
 dea1c_1flag	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 dea1c_1flag	turn1500	pool	AIGoal	20	96	2	-	0	-
 dea1c_1flag	turn1500	pool	ActiveRegion	64	136	3	-	0	-
@@ -1229,7 +1229,7 @@ dea1c_con	exit	heap	Gamespy	2097136	-	0	0	0	0
 dea1c_con	exit	heap	Debug	3145728	-	1048592	0	1	0
 dea1c_con	exit	heap	Lua	22478848	-	3411596	398280	629	0
 dea1c_con	exit	heap	Artist	8192	-	0	0	0	0
-dea1c_con	exit	heap	Runtime	41943040	-	17602784	12752480	43899	0
+dea1c_con	exit	heap	Runtime	42008576	-	17602784	12752480	43899	0
 dea1c_con	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 dea1c_con	exit	pool	AIGoal	0	96	2	-	0	-
 dea1c_con	exit	pool	ActiveRegion	64	136	0	-	0	-
@@ -1350,7 +1350,7 @@ dea1g_1flag	turn1500	heap	Gamespy	2097136	-	0	0	0	0
 dea1g_1flag	turn1500	heap	Debug	3145728	-	1048592	1048592	1	0
 dea1g_1flag	turn1500	heap	Lua	22478848	-	3411664	3402312	630	0
 dea1g_1flag	turn1500	heap	Artist	8192	-	0	0	0	0
-dea1g_1flag	turn1500	heap	Runtime	41943040	-	16415424	15862832	43336	0
+dea1g_1flag	turn1500	heap	Runtime	42008576	-	16415424	15862832	43336	0
 dea1g_1flag	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 dea1g_1flag	turn1500	pool	AIGoal	20	96	2	-	0	-
 dea1g_1flag	turn1500	pool	ActiveRegion	64	136	3	-	0	-
@@ -1471,7 +1471,7 @@ dea1g_c	turn1500	heap	Gamespy	2097136	-	0	0	0	0
 dea1g_c	turn1500	heap	Debug	3145728	-	1048592	1048592	1	0
 dea1g_c	turn1500	heap	Lua	22478848	-	3426856	3417504	672	0
 dea1g_c	turn1500	heap	Artist	8192	-	0	0	0	0
-dea1g_c	turn1500	heap	Runtime	41943040	-	17733296	17733152	43290	0
+dea1g_c	turn1500	heap	Runtime	42008576	-	17733296	17733152	43290	0
 dea1g_c	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 dea1g_c	turn1500	pool	AIGoal	20	96	0	-	0	-
 dea1g_c	turn1500	pool	ActiveRegion	64	136	4	-	0	-
@@ -1598,7 +1598,7 @@ dea1g_con	exit	heap	Gamespy	2097136	-	0	0	0	0
 dea1g_con	exit	heap	Debug	3145728	-	1048592	0	1	0
 dea1g_con	exit	heap	Lua	22478848	-	3411648	398332	629	0
 dea1g_con	exit	heap	Artist	8192	-	0	0	0	0
-dea1g_con	exit	heap	Runtime	41943040	-	16354064	11054800	43866	0
+dea1g_con	exit	heap	Runtime	42008576	-	16354064	11054800	43866	0
 dea1g_con	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 dea1g_con	exit	pool	AIGoal	0	96	2	-	0	-
 dea1g_con	exit	pool	ActiveRegion	64	136	0	-	0	-
@@ -1717,7 +1717,7 @@ end1g_1flag	turn1500	heap	Gamespy	2097136	-	0	0	0	0
 end1g_1flag	turn1500	heap	Debug	3145728	-	1048592	1048592	1	0
 end1g_1flag	turn1500	heap	Lua	22478848	-	3411716	3402364	628	0
 end1g_1flag	turn1500	heap	Artist	8192	-	0	0	0	0
-end1g_1flag	turn1500	heap	Runtime	41943040	-	17296672	17296544	49627	0
+end1g_1flag	turn1500	heap	Runtime	42008576	-	17173632	17173504	47577	0
 end1g_1flag	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 end1g_1flag	turn1500	pool	AIGoal	20	96	2	-	0	-
 end1g_1flag	turn1500	pool	ActiveRegion	4	136	2	-	0	-
@@ -1848,7 +1848,7 @@ end1g_con	exit	heap	Gamespy	2097136	-	0	0	0	0
 end1g_con	exit	heap	Debug	3145728	-	1048592	0	1	0
 end1g_con	exit	heap	Lua	22478848	-	3411640	397800	627	0
 end1g_con	exit	heap	Artist	8192	-	0	0	0	0
-end1g_con	exit	heap	Runtime	41943040	-	17482976	11705024	57749	0
+end1g_con	exit	heap	Runtime	42008576	-	17359936	11705024	55699	0
 end1g_con	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 end1g_con	exit	pool	AIGoal	0	96	3	-	0	-
 end1g_con	exit	pool	ActiveRegion	4	136	0	-	0	-
@@ -1978,7 +1978,7 @@ end1g_hunt	exit	heap	Gamespy	2097136	-	0	0	0	0
 end1g_hunt	exit	heap	Debug	3145728	-	1048592	0	1	0
 end1g_hunt	exit	heap	Lua	22478848	-	3406524	392684	617	0
 end1g_hunt	exit	heap	Artist	8192	-	0	0	0	0
-end1g_hunt	exit	heap	Runtime	41943040	-	14970832	9783328	53077	0
+end1g_hunt	exit	heap	Runtime	42008576	-	14847792	9783328	51027	0
 end1g_hunt	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 end1g_hunt	exit	pool	AIGoal	0	96	4	-	0	-
 end1g_hunt	exit	pool	ActiveRegion	4	136	0	-	0	-
@@ -2102,7 +2102,7 @@ fel1c_1flag	turn1500	heap	Gamespy	2097136	-	0	0	0	0
 fel1c_1flag	turn1500	heap	Debug	3145728	-	1048592	1048592	1	0
 fel1c_1flag	turn1500	heap	Lua	22478848	-	3410908	3401556	628	0
 fel1c_1flag	turn1500	heap	Artist	8192	-	0	0	0	0
-fel1c_1flag	turn1500	heap	Runtime	41943040	-	19219296	19219040	43716	0
+fel1c_1flag	turn1500	heap	Runtime	42008576	-	19188416	19188160	43202	0
 fel1c_1flag	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 fel1c_1flag	turn1500	pool	AIGoal	20	96	2	-	0	-
 fel1c_1flag	turn1500	pool	ActiveRegion	64	136	3	-	0	-
@@ -2230,7 +2230,7 @@ fel1c_c	turn1500	heap	Gamespy	2097136	-	0	0	0	0
 fel1c_c	turn1500	heap	Debug	3145728	-	1048592	1048592	1	0
 fel1c_c	turn1500	heap	Lua	22478848	-	3426808	3417456	668	0
 fel1c_c	turn1500	heap	Artist	8192	-	0	0	0	0
-fel1c_c	turn1500	heap	Runtime	41943040	-	18234160	18233904	43651	0
+fel1c_c	turn1500	heap	Runtime	42008576	-	18203280	18203024	43137	0
 fel1c_c	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 fel1c_c	turn1500	pool	AIGoal	20	96	0	-	0	-
 fel1c_c	turn1500	pool	ActiveRegion	64	136	0	-	0	-
@@ -2364,7 +2364,7 @@ fel1c_con	exit	heap	Gamespy	2097136	-	0	0	0	0
 fel1c_con	exit	heap	Debug	3145728	-	1048592	0	1	0
 fel1c_con	exit	heap	Lua	22478848	-	3411176	397336	627	0
 fel1c_con	exit	heap	Artist	8192	-	0	0	0	0
-fel1c_con	exit	heap	Runtime	41943040	-	17883968	13021184	51537	0
+fel1c_con	exit	heap	Runtime	42008576	-	17853088	13021184	51023	0
 fel1c_con	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 fel1c_con	exit	pool	AIGoal	0	96	2	-	0	-
 fel1c_con	exit	pool	ActiveRegion	64	136	0	-	0	-
@@ -2490,7 +2490,7 @@ fel1g_1flag	turn1500	heap	Gamespy	2097136	-	0	0	0	0
 fel1g_1flag	turn1500	heap	Debug	3145728	-	1048592	1048592	1	0
 fel1g_1flag	turn1500	heap	Lua	22478848	-	3410680	3401328	627	0
 fel1g_1flag	turn1500	heap	Artist	8192	-	0	0	0	0
-fel1g_1flag	turn1500	heap	Runtime	41943040	-	17582304	17580736	43339	0
+fel1g_1flag	turn1500	heap	Runtime	42008576	-	17551424	17549856	42825	0
 fel1g_1flag	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 fel1g_1flag	turn1500	pool	AIGoal	20	96	2	-	0	-
 fel1g_1flag	turn1500	pool	ActiveRegion	64	136	3	-	0	-
@@ -2617,7 +2617,7 @@ fel1g_con	exit	heap	Gamespy	2097136	-	0	0	0	0
 fel1g_con	exit	heap	Debug	3145728	-	1048592	0	1	0
 fel1g_con	exit	heap	Lua	22478848	-	3411044	397204	627	0
 fel1g_con	exit	heap	Artist	8192	-	0	0	0	0
-fel1g_con	exit	heap	Runtime	41943040	-	18060944	13175568	51323	0
+fel1g_con	exit	heap	Runtime	42008576	-	18030064	13175568	50809	0
 fel1g_con	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 fel1g_con	exit	pool	AIGoal	0	96	2	-	0	-
 fel1g_con	exit	pool	ActiveRegion	64	136	0	-	0	-
@@ -2743,7 +2743,7 @@ geo1c_c	turn1500	heap	Gamespy	2097136	-	0	0	0	0
 geo1c_c	turn1500	heap	Debug	3145728	-	1048592	1048592	1	0
 geo1c_c	turn1500	heap	Lua	22478848	-	3494004	3451872	676	0
 geo1c_c	turn1500	heap	Artist	8192	-	0	0	0	0
-geo1c_c	turn1500	heap	Runtime	41943040	-	18236112	18236080	49435	0
+geo1c_c	turn1500	heap	Runtime	42008576	-	18113072	18113040	47385	0
 geo1c_c	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 geo1c_c	turn1500	pool	AIGoal	20	96	1	-	0	-
 geo1c_c	turn1500	pool	ActiveRegion	64	136	0	-	0	-
@@ -2875,7 +2875,7 @@ geo1c_con	exit	heap	Gamespy	2097136	-	0	0	0	0
 geo1c_con	exit	heap	Debug	3145728	-	1048592	0	1	0
 geo1c_con	exit	heap	Lua	22478848	-	3410888	397048	626	0
 geo1c_con	exit	heap	Artist	8192	-	0	0	0	0
-geo1c_con	exit	heap	Runtime	41943040	-	16910112	11669088	58069	0
+geo1c_con	exit	heap	Runtime	42008576	-	16787072	11669088	56019	0
 geo1c_con	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 geo1c_con	exit	pool	AIGoal	0	96	3	-	0	-
 geo1c_con	exit	pool	ActiveRegion	64	136	0	-	0	-
@@ -3008,7 +3008,7 @@ geo1c_ctf	turn1500	heap	Gamespy	2097136	-	0	0	0	0
 geo1c_ctf	turn1500	heap	Debug	3145728	-	1048592	1048592	1	0
 geo1c_ctf	turn1500	heap	Lua	22478848	-	3411960	3402608	628	0
 geo1c_ctf	turn1500	heap	Artist	8192	-	0	0	0	0
-geo1c_ctf	turn1500	heap	Runtime	41943040	-	16771632	16496960	50097	0
+geo1c_ctf	turn1500	heap	Runtime	42008576	-	16648592	16373920	48047	0
 geo1c_ctf	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 geo1c_ctf	turn1500	pool	AIGoal	20	96	4	-	0	-
 geo1c_ctf	turn1500	pool	ActiveRegion	64	136	2	-	0	-
@@ -3140,7 +3140,7 @@ geo1c_hunt	exit	heap	Gamespy	2097136	-	0	0	0	0
 geo1c_hunt	exit	heap	Debug	3145728	-	1048592	0	1	0
 geo1c_hunt	exit	heap	Lua	22478848	-	3407368	393528	621	0
 geo1c_hunt	exit	heap	Artist	8192	-	0	0	0	0
-geo1c_hunt	exit	heap	Runtime	41943040	-	17861168	13228192	48624	0
+geo1c_hunt	exit	heap	Runtime	42008576	-	17738128	13228192	46574	0
 geo1c_hunt	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 geo1c_hunt	exit	pool	AIGoal	0	96	2	-	0	-
 geo1c_hunt	exit	pool	ActiveRegion	64	136	0	-	0	-
@@ -3272,7 +3272,7 @@ geo1c_xl	exit	heap	Gamespy	2097136	-	0	0	0	0
 geo1c_xl	exit	heap	Debug	3145728	-	1048592	0	1	0
 geo1c_xl	exit	heap	Lua	22478848	-	3409424	395584	620	0
 geo1c_xl	exit	heap	Artist	8192	-	0	0	0	0
-geo1c_xl	exit	heap	Runtime	41943040	-	18665936	13125712	71565	0
+geo1c_xl	exit	heap	Runtime	42008576	-	18542896	13125712	69515	0
 geo1c_xl	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 geo1c_xl	exit	pool	AIGoal	0	96	3	-	0	-
 geo1c_xl	exit	pool	ActiveRegion	64	136	0	-	0	-
@@ -3405,7 +3405,7 @@ hot1g_1flag	turn1500	heap	Gamespy	2097136	-	0	0	0	0
 hot1g_1flag	turn1500	heap	Debug	3145728	-	1048592	1048592	1	0
 hot1g_1flag	turn1500	heap	Lua	22478848	-	3411776	3402424	628	0
 hot1g_1flag	turn1500	heap	Artist	8192	-	0	0	0	0
-hot1g_1flag	turn1500	heap	Runtime	41943040	-	17549104	17064112	49652	0
+hot1g_1flag	turn1500	heap	Runtime	42008576	-	17426064	16941072	47602	0
 hot1g_1flag	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 hot1g_1flag	turn1500	pool	AIGoal	20	96	2	-	0	-
 hot1g_1flag	turn1500	pool	ActiveRegion	64	136	3	-	0	-
@@ -3535,7 +3535,7 @@ hot1g_c	turn1500	heap	Gamespy	2097136	-	0	0	0	0
 hot1g_c	turn1500	heap	Debug	3145728	-	1048592	1048592	1	0
 hot1g_c	turn1500	heap	Lua	22478848	-	3431396	3422044	677	0
 hot1g_c	turn1500	heap	Artist	8192	-	0	0	0	0
-hot1g_c	turn1500	heap	Runtime	41943040	-	17744000	17341120	49614	0
+hot1g_c	turn1500	heap	Runtime	42008576	-	17620960	17218080	47564	0
 hot1g_c	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 hot1g_c	turn1500	pool	AIGoal	20	96	0	-	0	-
 hot1g_c	turn1500	pool	ActiveRegion	32	136	1	-	0	-
@@ -3670,7 +3670,7 @@ hot1g_con	exit	heap	Gamespy	2097136	-	0	0	0	0
 hot1g_con	exit	heap	Debug	3145728	-	1048592	0	1	0
 hot1g_con	exit	heap	Lua	22478848	-	3411372	397532	627	0
 hot1g_con	exit	heap	Artist	8192	-	0	0	0	0
-hot1g_con	exit	heap	Runtime	41943040	-	17487600	12029728	50028	0
+hot1g_con	exit	heap	Runtime	42008576	-	17364560	12029728	47978	0
 hot1g_con	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 hot1g_con	exit	pool	AIGoal	0	96	2	-	0	-
 hot1g_con	exit	pool	ActiveRegion	64	136	0	-	0	-
@@ -3803,7 +3803,7 @@ hot1g_hunt	exit	heap	Gamespy	2097136	-	0	0	0	0
 hot1g_hunt	exit	heap	Debug	3145728	-	1048592	0	1	0
 hot1g_hunt	exit	heap	Lua	22478848	-	3408740	394900	621	0
 hot1g_hunt	exit	heap	Artist	8192	-	0	0	0	0
-hot1g_hunt	exit	heap	Runtime	41943040	-	17000448	11552352	48507	0
+hot1g_hunt	exit	heap	Runtime	42008576	-	16877408	11552352	46457	0
 hot1g_hunt	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 hot1g_hunt	exit	pool	AIGoal	0	96	4	-	0	-
 hot1g_hunt	exit	pool	ActiveRegion	64	136	0	-	0	-
@@ -3936,7 +3936,7 @@ hot1g_uber	turn1500	heap	Gamespy	2097136	-	0	0	0	0
 hot1g_uber	turn1500	heap	Debug	3145728	-	1048592	1048592	1	0
 hot1g_uber	turn1500	heap	Lua	22478848	-	3430380	3421028	675	0
 hot1g_uber	turn1500	heap	Artist	8192	-	0	0	0	0
-hot1g_uber	turn1500	heap	Runtime	41943040	-	25002000	25002000	52131	0
+hot1g_uber	turn1500	heap	Runtime	42008576	-	24878960	24878960	50081	0
 hot1g_uber	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 hot1g_uber	turn1500	pool	AIGoal	20	96	0	-	0	-
 hot1g_uber	turn1500	pool	ActiveRegion	32	136	1	-	0	-
@@ -4071,7 +4071,7 @@ hot1g_xl	exit	heap	Gamespy	2097136	-	0	0	0	0
 hot1g_xl	exit	heap	Debug	3145728	-	1048592	0	1	0
 hot1g_xl	exit	heap	Lua	22478848	-	3409456	395616	621	0
 hot1g_xl	exit	heap	Artist	8192	-	0	0	0	0
-hot1g_xl	exit	heap	Runtime	41943040	-	20555232	14618688	54032	0
+hot1g_xl	exit	heap	Runtime	42008576	-	20432192	14618688	51982	0
 hot1g_xl	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 hot1g_xl	exit	pool	AIGoal	0	96	2	-	0	-
 hot1g_xl	exit	pool	ActiveRegion	64	136	0	-	0	-
@@ -4204,7 +4204,7 @@ kam1c_1flag	turn1500	heap	Gamespy	2097136	-	0	0	0	0
 kam1c_1flag	turn1500	heap	Debug	3145728	-	1048592	1048592	1	0
 kam1c_1flag	turn1500	heap	Lua	22478848	-	3413376	3404024	628	0
 kam1c_1flag	turn1500	heap	Artist	8192	-	0	0	0	0
-kam1c_1flag	turn1500	heap	Runtime	41943040	-	17213616	17212736	42548	0
+kam1c_1flag	turn1500	heap	Runtime	42008576	-	17213616	17212736	42548	0
 kam1c_1flag	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 kam1c_1flag	turn1500	pool	AIGoal	20	96	2	-	0	-
 kam1c_1flag	turn1500	pool	ActiveRegion	64	136	3	-	0	-
@@ -4331,7 +4331,7 @@ kam1c_c	turn1500	heap	Gamespy	2097136	-	0	0	0	0
 kam1c_c	turn1500	heap	Debug	3145728	-	1048592	1048592	1	0
 kam1c_c	turn1500	heap	Lua	22478848	-	3500728	3458596	684	0
 kam1c_c	turn1500	heap	Artist	8192	-	0	0	0	0
-kam1c_c	turn1500	heap	Runtime	41943040	-	16918816	16915728	42343	0
+kam1c_c	turn1500	heap	Runtime	42008576	-	16918816	16915728	42343	0
 kam1c_c	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 kam1c_c	turn1500	pool	AIGoal	20	96	4	-	0	-
 kam1c_c	turn1500	pool	ActiveRegion	64	136	1	-	0	-
@@ -4459,7 +4459,7 @@ kam1c_con	exit	heap	Gamespy	2097136	-	0	0	0	0
 kam1c_con	exit	heap	Debug	3145728	-	1048592	0	1	0
 kam1c_con	exit	heap	Lua	22478848	-	3413336	399496	627	0
 kam1c_con	exit	heap	Artist	8192	-	0	0	0	0
-kam1c_con	exit	heap	Runtime	41943040	-	16237248	11271824	50417	0
+kam1c_con	exit	heap	Runtime	42008576	-	16237248	11271824	50417	0
 kam1c_con	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 kam1c_con	exit	pool	AIGoal	0	96	2	-	0	-
 kam1c_con	exit	pool	ActiveRegion	64	136	0	-	0	-
@@ -4584,7 +4584,7 @@ kam1g_1flag	turn1500	heap	Gamespy	2097136	-	0	0	0	0
 kam1g_1flag	turn1500	heap	Debug	3145728	-	1048592	1048592	1	0
 kam1g_1flag	turn1500	heap	Lua	22478848	-	3413232	3403880	628	0
 kam1g_1flag	turn1500	heap	Artist	8192	-	0	0	0	0
-kam1g_1flag	turn1500	heap	Runtime	41943040	-	16240480	15240448	42368	0
+kam1g_1flag	turn1500	heap	Runtime	42008576	-	16240480	15240448	42368	0
 kam1g_1flag	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 kam1g_1flag	turn1500	pool	AIGoal	20	96	2	-	0	-
 kam1g_1flag	turn1500	pool	ActiveRegion	64	136	3	-	0	-
@@ -4710,7 +4710,7 @@ kam1g_con	exit	heap	Gamespy	2097136	-	0	0	0	0
 kam1g_con	exit	heap	Debug	3145728	-	1048592	0	1	0
 kam1g_con	exit	heap	Lua	22478848	-	3412584	398744	627	0
 kam1g_con	exit	heap	Artist	8192	-	0	0	0	0
-kam1g_con	exit	heap	Runtime	41943040	-	17494416	13107392	50331	0
+kam1g_con	exit	heap	Runtime	42008576	-	17494416	13107392	50331	0
 kam1g_con	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 kam1g_con	exit	pool	AIGoal	0	96	2	-	0	-
 kam1g_con	exit	pool	ActiveRegion	64	136	0	-	0	-
@@ -4835,7 +4835,7 @@ kas2c_c	turn1500	heap	Gamespy	2097136	-	0	0	0	0
 kas2c_c	turn1500	heap	Debug	3145728	-	1048592	1048592	1	0
 kas2c_c	turn1500	heap	Lua	22478848	-	3424912	3415560	658	0
 kas2c_c	turn1500	heap	Artist	8192	-	0	0	0	0
-kas2c_c	turn1500	heap	Runtime	41943040	-	17866448	17866416	45177	0
+kas2c_c	turn1500	heap	Runtime	42008576	-	17835568	17835536	44663	0
 kas2c_c	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 kas2c_c	turn1500	pool	AIGoal	20	96	2	-	0	-
 kas2c_c	turn1500	pool	ActiveRegion	64	136	0	-	0	-
@@ -4965,7 +4965,7 @@ kas2c_con	exit	heap	Gamespy	2097136	-	0	0	0	0
 kas2c_con	exit	heap	Debug	3145728	-	1048592	0	1	0
 kas2c_con	exit	heap	Lua	22478848	-	3413508	400192	633	0
 kas2c_con	exit	heap	Artist	8192	-	0	0	0	0
-kas2c_con	exit	heap	Runtime	41943040	-	16574320	11331584	47563	0
+kas2c_con	exit	heap	Runtime	42008576	-	16543440	11331584	47049	0
 kas2c_con	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 kas2c_con	exit	pool	AIGoal	0	96	11	-	0	-
 kas2c_con	exit	pool	ActiveRegion	64	136	0	-	0	-
@@ -5093,7 +5093,7 @@ kas2c_ctf	turn1500	heap	Gamespy	2097136	-	0	0	0	0
 kas2c_ctf	turn1500	heap	Debug	3145728	-	1048592	1048592	1	0
 kas2c_ctf	turn1500	heap	Lua	22478848	-	3414092	3405264	634	0
 kas2c_ctf	turn1500	heap	Artist	8192	-	0	0	0	0
-kas2c_ctf	turn1500	heap	Runtime	41943040	-	17955216	17955184	44568	0
+kas2c_ctf	turn1500	heap	Runtime	42008576	-	17924336	17924304	44054	0
 kas2c_ctf	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 kas2c_ctf	turn1500	pool	AIGoal	20	96	12	-	0	-
 kas2c_ctf	turn1500	pool	ActiveRegion	64	136	2	-	0	-
@@ -5226,7 +5226,7 @@ kas2c_hunt	exit	heap	Gamespy	2097136	-	0	0	0	0
 kas2c_hunt	exit	heap	Debug	3145728	-	1048592	0	1	0
 kas2c_hunt	exit	heap	Lua	22478848	-	3409440	395600	624	0
 kas2c_hunt	exit	heap	Artist	8192	-	0	0	0	0
-kas2c_hunt	exit	heap	Runtime	41943040	-	16036416	11389520	42685	0
+kas2c_hunt	exit	heap	Runtime	42008576	-	16005536	11389520	42171	0
 kas2c_hunt	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 kas2c_hunt	exit	pool	AIGoal	0	96	4	-	0	-
 kas2c_hunt	exit	pool	ActiveRegion	64	136	0	-	0	-
@@ -5352,7 +5352,7 @@ kas2c_uber	exit	heap	Gamespy	2097136	-	0	0	0	0
 kas2c_uber	exit	heap	Debug	3145728	-	1048592	0	1	0
 kas2c_uber	exit	heap	Lua	22478848	-	3413780	400464	633	0
 kas2c_uber	exit	heap	Artist	8192	-	0	0	0	0
-kas2c_uber	exit	heap	Runtime	41943040	-	25162848	18265792	55524	0
+kas2c_uber	exit	heap	Runtime	42008576	-	25131968	18265792	55010	0
 kas2c_uber	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 kas2c_uber	exit	pool	AIGoal	0	96	11	-	0	-
 kas2c_uber	exit	pool	ActiveRegion	64	136	0	-	0	-
@@ -5480,7 +5480,7 @@ kas2c_xl	exit	heap	Gamespy	2097136	-	0	0	0	0
 kas2c_xl	exit	heap	Debug	3145728	-	1048592	0	1	0
 kas2c_xl	exit	heap	Lua	22478848	-	3410704	396864	624	0
 kas2c_xl	exit	heap	Artist	8192	-	0	0	0	0
-kas2c_xl	exit	heap	Runtime	41943040	-	21434640	15563312	59723	0
+kas2c_xl	exit	heap	Runtime	42008576	-	21403760	15563312	59209	0
 kas2c_xl	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 kas2c_xl	exit	pool	AIGoal	0	96	12	-	0	-
 kas2c_xl	exit	pool	ActiveRegion	64	136	0	-	0	-
@@ -5612,7 +5612,7 @@ kas2g_con	exit	heap	Gamespy	2097136	-	0	0	0	0
 kas2g_con	exit	heap	Debug	3145728	-	1048592	0	1	0
 kas2g_con	exit	heap	Lua	22478848	-	3412992	399676	632	0
 kas2g_con	exit	heap	Artist	8192	-	0	0	0	0
-kas2g_con	exit	heap	Runtime	41943040	-	17923840	13067392	52433	0
+kas2g_con	exit	heap	Runtime	42008576	-	17892960	13067392	51919	0
 kas2g_con	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 kas2g_con	exit	pool	AIGoal	0	96	3	-	0	-
 kas2g_con	exit	pool	ActiveRegion	64	136	0	-	0	-
@@ -5742,7 +5742,7 @@ kas2g_ctf	turn1500	heap	Gamespy	2097136	-	0	0	0	0
 kas2g_ctf	turn1500	heap	Debug	3145728	-	1048592	1048592	1	0
 kas2g_ctf	turn1500	heap	Lua	22478848	-	3413720	3404892	633	0
 kas2g_ctf	turn1500	heap	Artist	8192	-	0	0	0	0
-kas2g_ctf	turn1500	heap	Runtime	41943040	-	17866160	17864816	44860	0
+kas2g_ctf	turn1500	heap	Runtime	42008576	-	17835280	17833936	44346	0
 kas2g_ctf	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 kas2g_ctf	turn1500	pool	AIGoal	20	96	4	-	0	-
 kas2g_ctf	turn1500	pool	ActiveRegion	64	136	2	-	0	-
@@ -5874,7 +5874,7 @@ kas2g_xl	exit	heap	Gamespy	2097136	-	0	0	0	0
 kas2g_xl	exit	heap	Debug	3145728	-	1048592	0	1	0
 kas2g_xl	exit	heap	Lua	22478848	-	3411340	397500	625	0
 kas2g_xl	exit	heap	Artist	8192	-	0	0	0	0
-kas2g_xl	exit	heap	Runtime	41943040	-	21140000	15472880	58253	0
+kas2g_xl	exit	heap	Runtime	42008576	-	21109120	15472880	57739	0
 kas2g_xl	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 kas2g_xl	exit	pool	AIGoal	0	96	13	-	0	-
 kas2g_xl	exit	pool	ActiveRegion	64	136	0	-	0	-
@@ -6004,7 +6004,7 @@ mus1c_c	turn1500	heap	Gamespy	2097136	-	0	0	0	0
 mus1c_c	turn1500	heap	Debug	3145728	-	1048592	1048592	1	0
 mus1c_c	turn1500	heap	Lua	22478848	-	3434100	3424748	683	0
 mus1c_c	turn1500	heap	Artist	8192	-	0	0	0	0
-mus1c_c	turn1500	heap	Runtime	41943040	-	19077728	19077728	40864	0
+mus1c_c	turn1500	heap	Runtime	42008576	-	19077728	19077728	40864	0
 mus1c_c	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 mus1c_c	turn1500	pool	AIGoal	20	96	0	-	0	-
 mus1c_c	turn1500	pool	ActiveRegion	64	136	0	-	0	-
@@ -6131,7 +6131,7 @@ mus1c_con	exit	heap	Gamespy	2097136	-	0	0	0	0
 mus1c_con	exit	heap	Debug	3145728	-	1048592	0	1	0
 mus1c_con	exit	heap	Lua	22478848	-	3412220	398380	627	0
 mus1c_con	exit	heap	Artist	8192	-	0	0	0	0
-mus1c_con	exit	heap	Runtime	41943040	-	17575904	13099376	40822	0
+mus1c_con	exit	heap	Runtime	42008576	-	17575904	13099376	40822	0
 mus1c_con	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 mus1c_con	exit	pool	AIGoal	0	96	2	-	0	-
 mus1c_con	exit	pool	ActiveRegion	64	136	0	-	0	-
@@ -6253,7 +6253,7 @@ mus1c_ctf	turn1500	heap	Gamespy	2097136	-	0	0	0	0
 mus1c_ctf	turn1500	heap	Debug	3145728	-	1048592	1048592	1	0
 mus1c_ctf	turn1500	heap	Lua	22478848	-	3412924	3403572	629	0
 mus1c_ctf	turn1500	heap	Artist	8192	-	0	0	0	0
-mus1c_ctf	turn1500	heap	Runtime	41943040	-	18943152	18943152	40309	0
+mus1c_ctf	turn1500	heap	Runtime	42008576	-	18943152	18943152	40309	0
 mus1c_ctf	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 mus1c_ctf	turn1500	pool	AIGoal	20	96	4	-	0	-
 mus1c_ctf	turn1500	pool	ActiveRegion	64	136	2	-	0	-
@@ -6374,7 +6374,7 @@ mus1g_con	exit	heap	Gamespy	2097136	-	0	0	0	0
 mus1g_con	exit	heap	Debug	3145728	-	1048592	0	1	0
 mus1g_con	exit	heap	Lua	22478848	-	3411880	398040	627	0
 mus1g_con	exit	heap	Artist	8192	-	0	0	0	0
-mus1g_con	exit	heap	Runtime	41943040	-	17867728	13291760	40795	0
+mus1g_con	exit	heap	Runtime	42008576	-	17867728	13291760	40795	0
 mus1g_con	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 mus1g_con	exit	pool	AIGoal	0	96	2	-	0	-
 mus1g_con	exit	pool	ActiveRegion	64	136	0	-	0	-
@@ -6494,7 +6494,7 @@ mus1g_ctf	turn1500	heap	Gamespy	2097136	-	0	0	0	0
 mus1g_ctf	turn1500	heap	Debug	3145728	-	1048592	1048592	1	0
 mus1g_ctf	turn1500	heap	Lua	22478848	-	3412964	3403612	629	0
 mus1g_ctf	turn1500	heap	Artist	8192	-	0	0	0	0
-mus1g_ctf	turn1500	heap	Runtime	41943040	-	17710640	17709392	40223	0
+mus1g_ctf	turn1500	heap	Runtime	42008576	-	17710640	17709392	40223	0
 mus1g_ctf	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 mus1g_ctf	turn1500	pool	AIGoal	20	96	4	-	0	-
 mus1g_ctf	turn1500	pool	ActiveRegion	64	136	2	-	0	-
@@ -6616,7 +6616,7 @@ myg1c_c	turn1500	heap	Gamespy	2097136	-	0	0	0	0
 myg1c_c	turn1500	heap	Debug	3145728	-	1048592	1048592	1	0
 myg1c_c	turn1500	heap	Lua	22478848	-	3497692	3456596	680	0
 myg1c_c	turn1500	heap	Artist	8192	-	0	0	0	0
-myg1c_c	turn1500	heap	Runtime	41943040	-	16277312	15958816	42491	0
+myg1c_c	turn1500	heap	Runtime	42008576	-	16277312	15958816	42491	0
 myg1c_c	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 myg1c_c	turn1500	pool	AIGoal	20	96	4	-	0	-
 myg1c_c	turn1500	pool	ActiveRegion	64	136	4	-	0	-
@@ -6748,7 +6748,7 @@ myg1c_con	exit	heap	Gamespy	2097136	-	0	0	0	0
 myg1c_con	exit	heap	Debug	3145728	-	1048592	0	1	0
 myg1c_con	exit	heap	Lua	22478848	-	3411496	397656	626	0
 myg1c_con	exit	heap	Artist	8192	-	0	0	0	0
-myg1c_con	exit	heap	Runtime	41943040	-	16292976	11568624	41816	0
+myg1c_con	exit	heap	Runtime	42008576	-	16292976	11568624	41816	0
 myg1c_con	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 myg1c_con	exit	pool	AIGoal	0	96	2	-	0	-
 myg1c_con	exit	pool	ActiveRegion	64	136	0	-	0	-
@@ -6876,7 +6876,7 @@ myg1c_ctf	turn1500	heap	Gamespy	2097136	-	0	0	0	0
 myg1c_ctf	turn1500	heap	Debug	3145728	-	1048592	1048592	1	0
 myg1c_ctf	turn1500	heap	Lua	22478848	-	3414092	3405264	634	0
 myg1c_ctf	turn1500	heap	Artist	8192	-	0	0	0	0
-myg1c_ctf	turn1500	heap	Runtime	41943040	-	17610976	17610976	41873	0
+myg1c_ctf	turn1500	heap	Runtime	42008576	-	17610976	17610976	41873	0
 myg1c_ctf	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 myg1c_ctf	turn1500	pool	AIGoal	20	96	4	-	0	-
 myg1c_ctf	turn1500	pool	ActiveRegion	64	136	2	-	0	-
@@ -7005,7 +7005,7 @@ myg1g_con	exit	heap	Gamespy	2097136	-	0	0	0	0
 myg1g_con	exit	heap	Debug	3145728	-	1048592	0	1	0
 myg1g_con	exit	heap	Lua	22478848	-	3409432	395592	625	0
 myg1g_con	exit	heap	Artist	8192	-	0	0	0	0
-myg1g_con	exit	heap	Runtime	41943040	-	17799872	13185840	42114	0
+myg1g_con	exit	heap	Runtime	42008576	-	17799872	13185840	42114	0
 myg1g_con	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 myg1g_con	exit	pool	AIGoal	0	96	2	-	0	-
 myg1g_con	exit	pool	ActiveRegion	64	136	0	-	0	-
@@ -7132,7 +7132,7 @@ myg1g_ctf	turn1500	heap	Gamespy	2097136	-	0	0	0	0
 myg1g_ctf	turn1500	heap	Debug	3145728	-	1048592	1048592	1	0
 myg1g_ctf	turn1500	heap	Lua	22478848	-	3413968	3405140	634	0
 myg1g_ctf	turn1500	heap	Artist	8192	-	0	0	0	0
-myg1g_ctf	turn1500	heap	Runtime	41943040	-	17722864	17721840	42011	0
+myg1g_ctf	turn1500	heap	Runtime	42008576	-	17722864	17721840	42011	0
 myg1g_ctf	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 myg1g_ctf	turn1500	pool	AIGoal	20	96	4	-	0	-
 myg1g_ctf	turn1500	pool	ActiveRegion	64	136	2	-	0	-
@@ -7261,7 +7261,7 @@ nab2c_con	exit	heap	Gamespy	2097136	-	0	0	0	0
 nab2c_con	exit	heap	Debug	3145728	-	1048592	0	1	0
 nab2c_con	exit	heap	Lua	22478848	-	3413588	399748	628	0
 nab2c_con	exit	heap	Artist	8192	-	0	0	0	0
-nab2c_con	exit	heap	Runtime	41943040	-	17198400	11648416	44883	0
+nab2c_con	exit	heap	Runtime	42008576	-	17167520	11648416	44369	0
 nab2c_con	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 nab2c_con	exit	pool	AIGoal	0	96	3	-	0	-
 nab2c_con	exit	pool	ActiveRegion	64	136	0	-	0	-
@@ -7393,7 +7393,7 @@ nab2c_ctf	turn1500	heap	Gamespy	2097136	-	0	0	0	0
 nab2c_ctf	turn1500	heap	Debug	3145728	-	1048592	1048592	1	0
 nab2c_ctf	turn1500	heap	Lua	22478848	-	3413892	3404540	629	0
 nab2c_ctf	turn1500	heap	Artist	8192	-	0	0	0	0
-nab2c_ctf	turn1500	heap	Runtime	41943040	-	17040848	16462816	44422	0
+nab2c_ctf	turn1500	heap	Runtime	42008576	-	17009968	16431936	43908	0
 nab2c_ctf	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 nab2c_ctf	turn1500	pool	AIGoal	20	96	4	-	0	-
 nab2c_ctf	turn1500	pool	ActiveRegion	64	136	2	-	0	-
@@ -7522,7 +7522,7 @@ nab2c_hunt	exit	heap	Gamespy	2097136	-	0	0	0	0
 nab2c_hunt	exit	heap	Debug	3145728	-	1048592	0	1	0
 nab2c_hunt	exit	heap	Lua	22478848	-	3409252	395412	620	0
 nab2c_hunt	exit	heap	Artist	8192	-	0	0	0	0
-nab2c_hunt	exit	heap	Runtime	41943040	-	14668192	9908560	40661	0
+nab2c_hunt	exit	heap	Runtime	42008576	-	14637312	9908560	40147	0
 nab2c_hunt	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 nab2c_hunt	exit	pool	AIGoal	0	96	4	-	0	-
 nab2c_hunt	exit	pool	ActiveRegion	64	136	0	-	0	-
@@ -7652,7 +7652,7 @@ nab2g_c	turn1500	heap	Gamespy	2097136	-	0	0	0	0
 nab2g_c	turn1500	heap	Debug	3145728	-	1048592	1048592	1	0
 nab2g_c	turn1500	heap	Lua	22478848	-	3425244	3415892	658	0
 nab2g_c	turn1500	heap	Artist	8192	-	0	0	0	0
-nab2g_c	turn1500	heap	Runtime	41943040	-	16727296	15824384	43729	0
+nab2g_c	turn1500	heap	Runtime	42008576	-	16696416	15793504	43215	0
 nab2g_c	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 nab2g_c	turn1500	pool	AIGoal	20	96	5	-	0	-
 nab2g_c	turn1500	pool	ActiveRegion	64	136	6	-	0	-
@@ -7778,7 +7778,7 @@ nab2g_con	exit	heap	Gamespy	2097136	-	0	0	0	0
 nab2g_con	exit	heap	Debug	3145728	-	1048592	0	1	0
 nab2g_con	exit	heap	Lua	22478848	-	3413512	399672	628	0
 nab2g_con	exit	heap	Artist	8192	-	0	0	0	0
-nab2g_con	exit	heap	Runtime	41943040	-	16451920	11347744	44223	0
+nab2g_con	exit	heap	Runtime	42008576	-	16421040	11347744	43709	0
 nab2g_con	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 nab2g_con	exit	pool	AIGoal	0	96	3	-	0	-
 nab2g_con	exit	pool	ActiveRegion	64	136	0	-	0	-
@@ -7904,7 +7904,7 @@ nab2g_ctf	turn1500	heap	Gamespy	2097136	-	0	0	0	0
 nab2g_ctf	turn1500	heap	Debug	3145728	-	1048592	1048592	1	0
 nab2g_ctf	turn1500	heap	Lua	22478848	-	3414244	3404892	630	0
 nab2g_ctf	turn1500	heap	Artist	8192	-	0	0	0	0
-nab2g_ctf	turn1500	heap	Runtime	41943040	-	16902512	16270656	44146	0
+nab2g_ctf	turn1500	heap	Runtime	42008576	-	16871632	16239776	43632	0
 nab2g_ctf	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 nab2g_ctf	turn1500	pool	AIGoal	20	96	4	-	0	-
 nab2g_ctf	turn1500	pool	ActiveRegion	64	136	2	-	0	-
@@ -8032,7 +8032,7 @@ pol1c_con	exit	heap	Gamespy	2097136	-	0	0	0	0
 pol1c_con	exit	heap	Debug	3145728	-	1048592	0	1	0
 pol1c_con	exit	heap	Lua	22478848	-	3415052	401212	627	0
 pol1c_con	exit	heap	Artist	8192	-	0	0	0	0
-pol1c_con	exit	heap	Runtime	41943040	-	16208016	11442880	44242	0
+pol1c_con	exit	heap	Runtime	42008576	-	16177136	11442880	43728	0
 pol1c_con	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 pol1c_con	exit	pool	AIGoal	0	96	2	-	0	-
 pol1c_con	exit	pool	ActiveRegion	64	136	0	-	0	-
@@ -8155,7 +8155,7 @@ pol1c_ctf	turn1500	heap	Gamespy	2097136	-	0	0	0	0
 pol1c_ctf	turn1500	heap	Debug	3145728	-	1048592	1048592	1	0
 pol1c_ctf	turn1500	heap	Lua	22478848	-	3415840	3406488	630	0
 pol1c_ctf	turn1500	heap	Artist	8192	-	0	0	0	0
-pol1c_ctf	turn1500	heap	Runtime	41943040	-	16133664	16065680	44033	0
+pol1c_ctf	turn1500	heap	Runtime	42008576	-	16102784	16034800	43519	0
 pol1c_ctf	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 pol1c_ctf	turn1500	pool	AIGoal	20	96	4	-	0	-
 pol1c_ctf	turn1500	pool	ActiveRegion	64	136	2	-	0	-
@@ -8280,7 +8280,7 @@ pol1g_c	turn1500	heap	Gamespy	2097136	-	0	0	0	0
 pol1g_c	turn1500	heap	Debug	3145728	-	1048592	1048592	1	0
 pol1g_c	turn1500	heap	Lua	22478848	-	3432584	3423232	670	0
 pol1g_c	turn1500	heap	Artist	8192	-	0	0	0	0
-pol1g_c	turn1500	heap	Runtime	41943040	-	17371984	17371984	43798	0
+pol1g_c	turn1500	heap	Runtime	42008576	-	17341104	17341104	43284	0
 pol1g_c	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 pol1g_c	turn1500	pool	AIGoal	20	96	0	-	0	-
 pol1g_c	turn1500	pool	ActiveRegion	64	136	0	-	0	-
@@ -8403,7 +8403,7 @@ pol1g_con	exit	heap	Gamespy	2097136	-	0	0	0	0
 pol1g_con	exit	heap	Debug	3145728	-	1048592	0	1	0
 pol1g_con	exit	heap	Lua	22478848	-	3415032	401192	628	0
 pol1g_con	exit	heap	Artist	8192	-	0	0	0	0
-pol1g_con	exit	heap	Runtime	41943040	-	16192960	11301712	44151	0
+pol1g_con	exit	heap	Runtime	42008576	-	16162080	11301712	43637	0
 pol1g_con	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 pol1g_con	exit	pool	AIGoal	0	96	2	-	0	-
 pol1g_con	exit	pool	ActiveRegion	64	136	0	-	0	-
@@ -8525,7 +8525,7 @@ pol1g_ctf	turn1500	heap	Gamespy	2097136	-	0	0	0	0
 pol1g_ctf	turn1500	heap	Debug	3145728	-	1048592	1048592	1	0
 pol1g_ctf	turn1500	heap	Lua	22478848	-	3416216	3406864	630	0
 pol1g_ctf	turn1500	heap	Artist	8192	-	0	0	0	0
-pol1g_ctf	turn1500	heap	Runtime	41943040	-	16263616	16025136	44171	0
+pol1g_ctf	turn1500	heap	Runtime	42008576	-	16232736	15994256	43657	0
 pol1g_ctf	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 pol1g_ctf	turn1500	pool	AIGoal	20	96	4	-	0	-
 pol1g_ctf	turn1500	pool	ActiveRegion	64	136	2	-	0	-
@@ -8649,7 +8649,7 @@ spa1g_1flag	turn1500	heap	Gamespy	2097136	-	0	0	0	0
 spa1g_1flag	turn1500	heap	Debug	3145728	-	1048592	1048592	1	0
 spa1g_1flag	turn1500	heap	Lua	22478848	-	3413512	3404160	630	0
 spa1g_1flag	turn1500	heap	Artist	8192	-	0	0	0	0
-spa1g_1flag	turn1500	heap	Runtime	41943040	-	17643904	16741600	42504	0
+spa1g_1flag	turn1500	heap	Runtime	42008576	-	17643904	16741600	42504	0
 spa1g_1flag	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 spa1g_1flag	turn1500	pool	AIGoal	20	96	2	-	0	-
 spa1g_1flag	turn1500	pool	ActiveRegion	64	136	3	-	0	-
@@ -8780,7 +8780,7 @@ spa1g_ass	turn1500	heap	Gamespy	2097136	-	0	0	0	0
 spa1g_ass	turn1500	heap	Debug	3145728	-	1048592	1048592	1	0
 spa1g_ass	turn1500	heap	Lua	22478848	-	3415380	3408088	643	0
 spa1g_ass	turn1500	heap	Artist	8192	-	0	0	0	0
-spa1g_ass	turn1500	heap	Runtime	41943040	-	17920400	17113344	43240	0
+spa1g_ass	turn1500	heap	Runtime	42008576	-	17920400	17113344	43240	0
 spa1g_ass	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 spa1g_ass	turn1500	pool	AIGoal	20	96	2	-	0	-
 spa1g_ass	turn1500	pool	ActiveRegion	64	136	0	-	0	-
@@ -8912,7 +8912,7 @@ spa1g_c	turn1500	heap	Gamespy	2097136	-	0	0	0	0
 spa1g_c	turn1500	heap	Debug	3145728	-	1048592	1048592	1	0
 spa1g_c	turn1500	heap	Lua	22478848	-	3420404	3411052	647	0
 spa1g_c	turn1500	heap	Artist	8192	-	0	0	0	0
-spa1g_c	turn1500	heap	Runtime	41943040	-	17099216	16269504	41344	0
+spa1g_c	turn1500	heap	Runtime	42008576	-	17099216	16269504	41344	0
 spa1g_c	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 spa1g_c	turn1500	pool	AIGoal	20	96	0	-	0	-
 spa1g_c	turn1500	pool	ActiveRegion	64	136	0	-	0	-
@@ -9044,7 +9044,7 @@ spa2c_c	turn1500	heap	Gamespy	2097136	-	0	0	0	0
 spa2c_c	turn1500	heap	Debug	3145728	-	1048592	1048592	1	0
 spa2c_c	turn1500	heap	Lua	22478848	-	3419068	3410240	653	0
 spa2c_c	turn1500	heap	Artist	8192	-	0	0	0	0
-spa2c_c	turn1500	heap	Runtime	41943040	-	18546944	18546944	40883	0
+spa2c_c	turn1500	heap	Runtime	42008576	-	18546944	18546944	40883	0
 spa2c_c	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 spa2c_c	turn1500	pool	AIGoal	20	96	0	-	0	-
 spa2c_c	turn1500	pool	ActiveRegion	64	136	1	-	0	-
@@ -9174,7 +9174,7 @@ spa3c_1flag	turn1500	heap	Gamespy	2097136	-	0	0	0	0
 spa3c_1flag	turn1500	heap	Debug	3145728	-	1048592	1048592	1	0
 spa3c_1flag	turn1500	heap	Lua	22478848	-	3412680	3403328	629	0
 spa3c_1flag	turn1500	heap	Artist	8192	-	0	0	0	0
-spa3c_1flag	turn1500	heap	Runtime	41943040	-	15965056	15965056	42209	0
+spa3c_1flag	turn1500	heap	Runtime	42008576	-	15965056	15965056	42209	0
 spa3c_1flag	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 spa3c_1flag	turn1500	pool	AIGoal	20	96	2	-	0	-
 spa3c_1flag	turn1500	pool	ActiveRegion	64	136	3	-	0	-
@@ -9306,7 +9306,7 @@ spa3c_ass	exit	heap	Gamespy	2097136	-	0	0	0	0
 spa3c_ass	exit	heap	Debug	3145728	-	1048592	0	1	0
 spa3c_ass	exit	heap	Lua	22478848	-	3413752	400948	636	0
 spa3c_ass	exit	heap	Artist	8192	-	0	0	0	0
-spa3c_ass	exit	heap	Runtime	41943040	-	15744544	11349264	43234	0
+spa3c_ass	exit	heap	Runtime	42008576	-	15744544	11349264	43234	0
 spa3c_ass	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 spa3c_ass	exit	pool	AIGoal	0	96	2	-	0	-
 spa3c_ass	exit	pool	ActiveRegion	64	136	0	-	0	-
@@ -9437,7 +9437,7 @@ spa3c_c	turn1500	heap	Gamespy	2097136	-	0	0	0	0
 spa3c_c	turn1500	heap	Debug	3145728	-	1048592	1048592	1	0
 spa3c_c	turn1500	heap	Lua	22478848	-	3423992	3415164	662	0
 spa3c_c	turn1500	heap	Artist	8192	-	0	0	0	0
-spa3c_c	turn1500	heap	Runtime	41943040	-	15327584	15214960	42480	0
+spa3c_c	turn1500	heap	Runtime	42008576	-	15327584	15214960	42480	0
 spa3c_c	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 spa3c_c	turn1500	pool	AIGoal	20	96	0	-	0	-
 spa3c_c	turn1500	pool	ActiveRegion	64	136	2	-	0	-
@@ -9570,7 +9570,7 @@ spa4g_c	turn1500	heap	Gamespy	2097136	-	0	0	0	0
 spa4g_c	turn1500	heap	Debug	3145728	-	1048592	1048592	1	0
 spa4g_c	turn1500	heap	Lua	22478848	-	3417108	3407756	644	0
 spa4g_c	turn1500	heap	Artist	8192	-	0	0	0	0
-spa4g_c	turn1500	heap	Runtime	41943040	-	15150704	14973312	40749	0
+spa4g_c	turn1500	heap	Runtime	42008576	-	15150704	14973312	40749	0
 spa4g_c	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 spa4g_c	turn1500	pool	AIGoal	20	96	0	-	0	-
 spa4g_c	turn1500	pool	ActiveRegion	64	136	0	-	0	-
@@ -9704,7 +9704,7 @@ spa6c_1flag	turn1500	heap	Gamespy	2097136	-	0	0	0	0
 spa6c_1flag	turn1500	heap	Debug	3145728	-	1048592	1048592	1	0
 spa6c_1flag	turn1500	heap	Lua	22478848	-	3410388	3401332	636	0
 spa6c_1flag	turn1500	heap	Artist	8192	-	0	0	0	0
-spa6c_1flag	turn1500	heap	Runtime	41943040	-	15323440	15323440	40701	0
+spa6c_1flag	turn1500	heap	Runtime	42008576	-	15323440	15323440	40701	0
 spa6c_1flag	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 spa6c_1flag	turn1500	pool	AIGoal	20	96	2	-	0	-
 spa6c_1flag	turn1500	pool	ActiveRegion	64	136	3	-	0	-
@@ -9834,7 +9834,7 @@ spa6c_ass	turn1500	heap	Gamespy	2097136	-	0	0	0	0
 spa6c_ass	turn1500	heap	Debug	3145728	-	1048592	1048592	1	0
 spa6c_ass	turn1500	heap	Lua	22478848	-	3411684	3404164	641	0
 spa6c_ass	turn1500	heap	Artist	8192	-	0	0	0	0
-spa6c_ass	turn1500	heap	Runtime	41943040	-	16088992	16088992	43291	0
+spa6c_ass	turn1500	heap	Runtime	42008576	-	16088992	16088992	43291	0
 spa6c_ass	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 spa6c_ass	turn1500	pool	AIGoal	20	96	2	-	0	-
 spa6c_ass	turn1500	pool	ActiveRegion	64	136	0	-	0	-
@@ -9962,7 +9962,7 @@ spa7c_1flag	turn1500	heap	Gamespy	2097136	-	0	0	0	0
 spa7c_1flag	turn1500	heap	Debug	3145728	-	1048592	1048592	1	0
 spa7c_1flag	turn1500	heap	Lua	22478848	-	3412440	3403384	636	0
 spa7c_1flag	turn1500	heap	Artist	8192	-	0	0	0	0
-spa7c_1flag	turn1500	heap	Runtime	41943040	-	16322032	16322032	40538	0
+spa7c_1flag	turn1500	heap	Runtime	42008576	-	16322032	16322032	40538	0
 spa7c_1flag	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 spa7c_1flag	turn1500	pool	AIGoal	20	96	2	-	0	-
 spa7c_1flag	turn1500	pool	ActiveRegion	64	136	3	-	0	-
@@ -10093,7 +10093,7 @@ spa7c_ass	turn1500	heap	Gamespy	2097136	-	0	0	0	0
 spa7c_ass	turn1500	heap	Debug	3145728	-	1048592	1048592	1	0
 spa7c_ass	turn1500	heap	Lua	22478848	-	3413480	3404936	639	0
 spa7c_ass	turn1500	heap	Artist	8192	-	0	0	0	0
-spa7c_ass	turn1500	heap	Runtime	41943040	-	17131312	17131312	43136	0
+spa7c_ass	turn1500	heap	Runtime	42008576	-	17131312	17131312	43136	0
 spa7c_ass	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 spa7c_ass	turn1500	pool	AIGoal	20	96	2	-	0	-
 spa7c_ass	turn1500	pool	ActiveRegion	64	136	0	-	0	-
@@ -10223,7 +10223,7 @@ spa8g_1flag	turn1500	heap	Gamespy	2097136	-	0	0	0	0
 spa8g_1flag	turn1500	heap	Debug	3145728	-	1048592	1048592	1	0
 spa8g_1flag	turn1500	heap	Lua	22478848	-	3412148	3403092	639	0
 spa8g_1flag	turn1500	heap	Artist	8192	-	0	0	0	0
-spa8g_1flag	turn1500	heap	Runtime	41943040	-	15326528	15326528	40814	0
+spa8g_1flag	turn1500	heap	Runtime	42008576	-	15326528	15326528	40814	0
 spa8g_1flag	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 spa8g_1flag	turn1500	pool	AIGoal	20	96	2	-	0	-
 spa8g_1flag	turn1500	pool	ActiveRegion	64	136	3	-	0	-
@@ -10352,7 +10352,7 @@ spa8g_ass	turn1500	heap	Gamespy	2097136	-	0	0	0	0
 spa8g_ass	turn1500	heap	Debug	3145728	-	1048592	1048592	1	0
 spa8g_ass	turn1500	heap	Lua	22478848	-	3412920	3405400	641	0
 spa8g_ass	turn1500	heap	Artist	8192	-	0	0	0	0
-spa8g_ass	turn1500	heap	Runtime	41943040	-	16781424	16107744	43435	0
+spa8g_ass	turn1500	heap	Runtime	42008576	-	16781424	16107744	43435	0
 spa8g_ass	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 spa8g_ass	turn1500	pool	AIGoal	20	96	2	-	0	-
 spa8g_ass	turn1500	pool	ActiveRegion	64	136	0	-	0	-
@@ -10479,7 +10479,7 @@ spa9g_1flag	turn1500	heap	Gamespy	2097136	-	0	0	0	0
 spa9g_1flag	turn1500	heap	Debug	3145728	-	1048592	1048592	1	0
 spa9g_1flag	turn1500	heap	Lua	22478848	-	3413292	3404236	641	0
 spa9g_1flag	turn1500	heap	Artist	8192	-	0	0	0	0
-spa9g_1flag	turn1500	heap	Runtime	41943040	-	16356016	16352672	40702	0
+spa9g_1flag	turn1500	heap	Runtime	42008576	-	16356016	16352672	40702	0
 spa9g_1flag	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 spa9g_1flag	turn1500	pool	AIGoal	20	96	2	-	0	-
 spa9g_1flag	turn1500	pool	ActiveRegion	64	136	3	-	0	-
@@ -10611,7 +10611,7 @@ spa9g_ass	turn1500	heap	Gamespy	2097136	-	0	0	0	0
 spa9g_ass	turn1500	heap	Debug	3145728	-	1048592	1048592	1	0
 spa9g_ass	turn1500	heap	Lua	22478848	-	3414136	3406616	642	0
 spa9g_ass	turn1500	heap	Artist	8192	-	0	0	0	0
-spa9g_ass	turn1500	heap	Runtime	41943040	-	17857312	17182288	43483	0
+spa9g_ass	turn1500	heap	Runtime	42008576	-	17857312	17182288	43483	0
 spa9g_ass	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 spa9g_ass	turn1500	pool	AIGoal	20	96	2	-	0	-
 spa9g_ass	turn1500	pool	ActiveRegion	64	136	0	-	0	-
@@ -10741,7 +10741,7 @@ tan1c_1flag	turn1500	heap	Gamespy	2097136	-	0	0	0	0
 tan1c_1flag	turn1500	heap	Debug	3145728	-	1048592	1048592	1	0
 tan1c_1flag	turn1500	heap	Lua	22478848	-	3411092	3401740	628	0
 tan1c_1flag	turn1500	heap	Artist	8192	-	0	0	0	0
-tan1c_1flag	turn1500	heap	Runtime	41943040	-	16368304	16133536	42035	0
+tan1c_1flag	turn1500	heap	Runtime	42008576	-	16368304	16133536	42035	0
 tan1c_1flag	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 tan1c_1flag	turn1500	pool	AIGoal	20	96	2	-	0	-
 tan1c_1flag	turn1500	pool	ActiveRegion	64	136	2	-	0	-
@@ -10863,7 +10863,7 @@ tan1c_con	exit	heap	Gamespy	2097136	-	0	0	0	0
 tan1c_con	exit	heap	Debug	3145728	-	1048592	0	1	0
 tan1c_con	exit	heap	Lua	22478848	-	3411156	397316	627	0
 tan1c_con	exit	heap	Artist	8192	-	0	0	0	0
-tan1c_con	exit	heap	Runtime	41943040	-	16321856	11428752	42467	0
+tan1c_con	exit	heap	Runtime	42008576	-	16321856	11428752	42467	0
 tan1c_con	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 tan1c_con	exit	pool	AIGoal	0	96	2	-	0	-
 tan1c_con	exit	pool	ActiveRegion	64	136	0	-	0	-
@@ -10983,7 +10983,7 @@ tan1g_1flag	turn1500	heap	Gamespy	2097136	-	0	0	0	0
 tan1g_1flag	turn1500	heap	Debug	3145728	-	1048592	1048592	1	0
 tan1g_1flag	turn1500	heap	Lua	22478848	-	3410620	3401268	628	0
 tan1g_1flag	turn1500	heap	Artist	8192	-	0	0	0	0
-tan1g_1flag	turn1500	heap	Runtime	41943040	-	17939552	17939552	41726	0
+tan1g_1flag	turn1500	heap	Runtime	42008576	-	17939552	17939552	41726	0
 tan1g_1flag	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 tan1g_1flag	turn1500	pool	AIGoal	20	96	2	-	0	-
 tan1g_1flag	turn1500	pool	ActiveRegion	64	136	2	-	0	-
@@ -11105,7 +11105,7 @@ tan1g_c	turn1500	heap	Gamespy	2097136	-	0	0	0	0
 tan1g_c	turn1500	heap	Debug	3145728	-	1048592	1048592	1	0
 tan1g_c	turn1500	heap	Lua	22478848	-	3426068	3416716	668	0
 tan1g_c	turn1500	heap	Artist	8192	-	0	0	0	0
-tan1g_c	turn1500	heap	Runtime	41943040	-	17389904	17389904	41114	0
+tan1g_c	turn1500	heap	Runtime	42008576	-	17389904	17389904	41114	0
 tan1g_c	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 tan1g_c	turn1500	pool	AIGoal	20	96	2	-	0	-
 tan1g_c	turn1500	pool	ActiveRegion	64	136	2	-	0	-
@@ -11226,7 +11226,7 @@ tan1g_con	exit	heap	Gamespy	2097136	-	0	0	0	0
 tan1g_con	exit	heap	Debug	3145728	-	1048592	0	1	0
 tan1g_con	exit	heap	Lua	22478848	-	3410672	396832	627	0
 tan1g_con	exit	heap	Artist	8192	-	0	0	0	0
-tan1g_con	exit	heap	Runtime	41943040	-	18067872	13349552	42241	0
+tan1g_con	exit	heap	Runtime	42008576	-	18067872	13349552	42241	0
 tan1g_con	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 tan1g_con	exit	pool	AIGoal	0	96	2	-	0	-
 tan1g_con	exit	pool	ActiveRegion	64	136	0	-	0	-
@@ -11346,7 +11346,7 @@ tat2c_con	exit	heap	Gamespy	2097136	-	0	0	0	0
 tat2c_con	exit	heap	Debug	3145728	-	1048592	0	1	0
 tat2c_con	exit	heap	Lua	22478848	-	3411244	397404	626	0
 tat2c_con	exit	heap	Artist	8192	-	0	0	0	0
-tat2c_con	exit	heap	Runtime	41943040	-	16306944	11553520	42941	0
+tat2c_con	exit	heap	Runtime	42008576	-	16299104	11553520	42811	0
 tat2c_con	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 tat2c_con	exit	pool	AIGoal	0	96	5	-	0	-
 tat2c_con	exit	pool	ActiveRegion	64	136	0	-	0	-
@@ -11474,7 +11474,7 @@ tat2c_ctf	turn1500	heap	Gamespy	2097136	-	0	0	0	0
 tat2c_ctf	turn1500	heap	Debug	3145728	-	1048592	1048592	1	0
 tat2c_ctf	turn1500	heap	Lua	22478848	-	3412720	3403368	629	0
 tat2c_ctf	turn1500	heap	Artist	8192	-	0	0	0	0
-tat2c_ctf	turn1500	heap	Runtime	41943040	-	17604768	17604768	42563	0
+tat2c_ctf	turn1500	heap	Runtime	42008576	-	17596928	17596928	42433	0
 tat2c_ctf	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 tat2c_ctf	turn1500	pool	AIGoal	20	96	5	-	0	-
 tat2c_ctf	turn1500	pool	ActiveRegion	64	136	2	-	0	-
@@ -11601,7 +11601,7 @@ tat2g_con	exit	heap	Gamespy	2097136	-	0	0	0	0
 tat2g_con	exit	heap	Debug	3145728	-	1048592	0	1	0
 tat2g_con	exit	heap	Lua	22478848	-	3411288	397448	627	0
 tat2g_con	exit	heap	Artist	8192	-	0	0	0	0
-tat2g_con	exit	heap	Runtime	41943040	-	19261680	14524752	43036	0
+tat2g_con	exit	heap	Runtime	42008576	-	19253840	14524752	42906	0
 tat2g_con	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 tat2g_con	exit	pool	AIGoal	0	96	5	-	0	-
 tat2g_con	exit	pool	ActiveRegion	64	136	0	-	0	-
@@ -11727,7 +11727,7 @@ tat2g_ctf	turn1500	heap	Gamespy	2097136	-	0	0	0	0
 tat2g_ctf	turn1500	heap	Debug	3145728	-	1048592	1048592	1	0
 tat2g_ctf	turn1500	heap	Lua	22478848	-	3412276	3402924	629	0
 tat2g_ctf	turn1500	heap	Artist	8192	-	0	0	0	0
-tat2g_ctf	turn1500	heap	Runtime	41943040	-	19129776	19128496	42581	0
+tat2g_ctf	turn1500	heap	Runtime	42008576	-	19121936	19120656	42451	0
 tat2g_ctf	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 tat2g_ctf	turn1500	pool	AIGoal	20	96	5	-	0	-
 tat2g_ctf	turn1500	pool	ActiveRegion	64	136	2	-	0	-
@@ -11854,7 +11854,7 @@ tat2g_eli	exit	heap	Gamespy	2097136	-	0	0	0	0
 tat2g_eli	exit	heap	Debug	3145728	-	1048592	0	1	0
 tat2g_eli	exit	heap	Lua	22478848	-	3409364	395524	619	0
 tat2g_eli	exit	heap	Artist	8192	-	0	0	0	0
-tat2g_eli	exit	heap	Runtime	41943040	-	17415040	11633520	44459	0
+tat2g_eli	exit	heap	Runtime	42008576	-	17407200	11633520	44329	0
 tat2g_eli	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 tat2g_eli	exit	pool	AIGoal	0	96	4	-	0	-
 tat2g_eli	exit	pool	ActiveRegion	64	136	0	-	0	-
@@ -11970,7 +11970,7 @@ tat2g_hunt	exit	heap	Gamespy	2097136	-	0	0	0	0
 tat2g_hunt	exit	heap	Debug	3145728	-	1048592	0	1	0
 tat2g_hunt	exit	heap	Lua	22478848	-	3406852	393012	619	0
 tat2g_hunt	exit	heap	Artist	8192	-	0	0	0	0
-tat2g_hunt	exit	heap	Runtime	41943040	-	17069072	12838272	39148	0
+tat2g_hunt	exit	heap	Runtime	42008576	-	17061232	12838272	39018	0
 tat2g_hunt	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 tat2g_hunt	exit	pool	AIGoal	0	96	4	-	0	-
 tat2g_hunt	exit	pool	ActiveRegion	64	136	0	-	0	-
@@ -12089,7 +12089,7 @@ tat3c_1flag	turn1500	heap	Gamespy	2097136	-	0	0	0	0
 tat3c_1flag	turn1500	heap	Debug	3145728	-	1048592	1048592	1	0
 tat3c_1flag	turn1500	heap	Lua	22478848	-	3413844	3404492	628	0
 tat3c_1flag	turn1500	heap	Artist	8192	-	0	0	0	0
-tat3c_1flag	turn1500	heap	Runtime	41943040	-	16589344	16214592	40527	0
+tat3c_1flag	turn1500	heap	Runtime	42008576	-	16589344	16214592	40527	0
 tat3c_1flag	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 tat3c_1flag	turn1500	pool	AIGoal	20	96	3	-	0	-
 tat3c_1flag	turn1500	pool	ActiveRegion	64	136	2	-	0	-
@@ -12211,7 +12211,7 @@ tat3c_con	exit	heap	Gamespy	2097136	-	0	0	0	0
 tat3c_con	exit	heap	Debug	3145728	-	1048592	0	1	0
 tat3c_con	exit	heap	Lua	22478848	-	3413540	399700	627	0
 tat3c_con	exit	heap	Artist	8192	-	0	0	0	0
-tat3c_con	exit	heap	Runtime	41943040	-	16606048	11161440	40947	0
+tat3c_con	exit	heap	Runtime	42008576	-	16606048	11161440	40947	0
 tat3c_con	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 tat3c_con	exit	pool	AIGoal	0	96	3	-	0	-
 tat3c_con	exit	pool	ActiveRegion	8	136	0	-	0	-
@@ -12332,7 +12332,7 @@ tat3g_1flag	turn1500	heap	Gamespy	2097136	-	0	0	0	0
 tat3g_1flag	turn1500	heap	Debug	3145728	-	1048592	1048592	1	0
 tat3g_1flag	turn1500	heap	Lua	22478848	-	3413716	3404364	628	0
 tat3g_1flag	turn1500	heap	Artist	8192	-	0	0	0	0
-tat3g_1flag	turn1500	heap	Runtime	41943040	-	16040288	16008752	40585	0
+tat3g_1flag	turn1500	heap	Runtime	42008576	-	16040288	16008752	40585	0
 tat3g_1flag	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 tat3g_1flag	turn1500	pool	AIGoal	20	96	3	-	0	-
 tat3g_1flag	turn1500	pool	ActiveRegion	64	136	2	-	0	-
@@ -12453,7 +12453,7 @@ tat3g_con	exit	heap	Gamespy	2097136	-	0	0	0	0
 tat3g_con	exit	heap	Debug	3145728	-	1048592	0	1	0
 tat3g_con	exit	heap	Lua	22478848	-	3413356	399516	627	0
 tat3g_con	exit	heap	Artist	8192	-	0	0	0	0
-tat3g_con	exit	heap	Runtime	41943040	-	16157584	10930432	41021	0
+tat3g_con	exit	heap	Runtime	42008576	-	16157584	10930432	41021	0
 tat3g_con	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 tat3g_con	exit	pool	AIGoal	0	96	3	-	0	-
 tat3g_con	exit	pool	ActiveRegion	64	136	0	-	0	-
@@ -12571,7 +12571,7 @@ uta1c_1flag	turn1500	heap	Gamespy	2097136	-	0	0	0	0
 uta1c_1flag	turn1500	heap	Debug	3145728	-	1048592	1048592	1	0
 uta1c_1flag	turn1500	heap	Lua	22478848	-	3411280	3401928	628	0
 uta1c_1flag	turn1500	heap	Artist	8192	-	0	0	0	0
-uta1c_1flag	turn1500	heap	Runtime	41943040	-	16169456	15810944	42430	0
+uta1c_1flag	turn1500	heap	Runtime	42008576	-	16169456	15810944	42430	0
 uta1c_1flag	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 uta1c_1flag	turn1500	pool	AIGoal	20	96	2	-	0	-
 uta1c_1flag	turn1500	pool	ActiveRegion	64	136	3	-	0	-
@@ -12693,7 +12693,7 @@ uta1c_c	turn1500	heap	Gamespy	2097136	-	0	0	0	0
 uta1c_c	turn1500	heap	Debug	3145728	-	1048592	1048592	1	0
 uta1c_c	turn1500	heap	Lua	22478848	-	3424708	3415356	662	0
 uta1c_c	turn1500	heap	Artist	8192	-	0	0	0	0
-uta1c_c	turn1500	heap	Runtime	41943040	-	16702352	16381280	44347	0
+uta1c_c	turn1500	heap	Runtime	42008576	-	16702352	16381280	44347	0
 uta1c_c	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 uta1c_c	turn1500	pool	AIGoal	20	96	0	-	0	-
 uta1c_c	turn1500	pool	ActiveRegion	64	136	1	-	0	-
@@ -12822,7 +12822,7 @@ uta1c_con	exit	heap	Gamespy	2097136	-	0	0	0	0
 uta1c_con	exit	heap	Debug	3145728	-	1048592	0	1	0
 uta1c_con	exit	heap	Lua	22478848	-	3411504	397664	627	0
 uta1c_con	exit	heap	Artist	8192	-	0	0	0	0
-uta1c_con	exit	heap	Runtime	41943040	-	16444144	11704128	43427	0
+uta1c_con	exit	heap	Runtime	42008576	-	16444144	11704128	43427	0
 uta1c_con	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 uta1c_con	exit	pool	AIGoal	0	96	2	-	0	-
 uta1c_con	exit	pool	ActiveRegion	64	136	0	-	0	-
@@ -12948,7 +12948,7 @@ uta1g_1flag	turn1500	heap	Gamespy	2097136	-	0	0	0	0
 uta1g_1flag	turn1500	heap	Debug	3145728	-	1048592	1048592	1	0
 uta1g_1flag	turn1500	heap	Lua	22478848	-	3410628	3401276	628	0
 uta1g_1flag	turn1500	heap	Artist	8192	-	0	0	0	0
-uta1g_1flag	turn1500	heap	Runtime	41943040	-	17369456	17367984	42210	0
+uta1g_1flag	turn1500	heap	Runtime	42008576	-	17369456	17367984	42210	0
 uta1g_1flag	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 uta1g_1flag	turn1500	pool	AIGoal	20	96	2	-	0	-
 uta1g_1flag	turn1500	pool	ActiveRegion	64	136	3	-	0	-
@@ -13071,7 +13071,7 @@ uta1g_con	exit	heap	Gamespy	2097136	-	0	0	0	0
 uta1g_con	exit	heap	Debug	3145728	-	1048592	0	1	0
 uta1g_con	exit	heap	Lua	22478848	-	3410752	396912	627	0
 uta1g_con	exit	heap	Artist	8192	-	0	0	0	0
-uta1g_con	exit	heap	Runtime	41943040	-	17626800	13168112	43168	0
+uta1g_con	exit	heap	Runtime	42008576	-	17626800	13168112	43168	0
 uta1g_con	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 uta1g_con	exit	pool	AIGoal	0	96	2	-	0	-
 uta1g_con	exit	pool	ActiveRegion	64	136	0	-	0	-
@@ -13193,7 +13193,7 @@ yav1c_1flag	turn1500	heap	Gamespy	2097136	-	0	0	0	0
 yav1c_1flag	turn1500	heap	Debug	3145728	-	1048592	1048592	1	0
 yav1c_1flag	turn1500	heap	Lua	22478848	-	3415300	3405948	627	0
 yav1c_1flag	turn1500	heap	Artist	8192	-	0	0	0	0
-yav1c_1flag	turn1500	heap	Runtime	41943040	-	17264768	16660960	50465	0
+yav1c_1flag	turn1500	heap	Runtime	42008576	-	17141728	16537920	48415	0
 yav1c_1flag	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 yav1c_1flag	turn1500	pool	AIGoal	20	96	2	-	0	-
 yav1c_1flag	turn1500	pool	ActiveRegion	64	136	3	-	0	-
@@ -13322,7 +13322,7 @@ yav1c_con	exit	heap	Gamespy	2097136	-	0	0	0	0
 yav1c_con	exit	heap	Debug	3145728	-	1048592	0	1	0
 yav1c_con	exit	heap	Lua	22478848	-	3415368	401528	627	0
 yav1c_con	exit	heap	Artist	8192	-	0	0	0	0
-yav1c_con	exit	heap	Runtime	41943040	-	17375520	11817856	58708	0
+yav1c_con	exit	heap	Runtime	42008576	-	17252480	11817856	56658	0
 yav1c_con	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 yav1c_con	exit	pool	AIGoal	0	96	2	-	0	-
 yav1c_con	exit	pool	ActiveRegion	64	136	0	-	0	-
@@ -13449,7 +13449,7 @@ yav1g_1flag	turn1500	heap	Gamespy	2097136	-	0	0	0	0
 yav1g_1flag	turn1500	heap	Debug	3145728	-	1048592	1048592	1	0
 yav1g_1flag	turn1500	heap	Lua	22478848	-	3415320	3405968	627	0
 yav1g_1flag	turn1500	heap	Artist	8192	-	0	0	0	0
-yav1g_1flag	turn1500	heap	Runtime	41943040	-	17073024	16377600	50658	0
+yav1g_1flag	turn1500	heap	Runtime	42008576	-	16949984	16254560	48608	0
 yav1g_1flag	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 yav1g_1flag	turn1500	pool	AIGoal	20	96	2	-	0	-
 yav1g_1flag	turn1500	pool	ActiveRegion	64	136	3	-	0	-
@@ -13578,7 +13578,7 @@ yav1g_c	turn1500	heap	Gamespy	2097136	-	0	0	0	0
 yav1g_c	turn1500	heap	Debug	3145728	-	1048592	1048592	1	0
 yav1g_c	turn1500	heap	Lua	22478848	-	3432412	3423060	675	0
 yav1g_c	turn1500	heap	Artist	8192	-	0	0	0	0
-yav1g_c	turn1500	heap	Runtime	41943040	-	17255872	16504624	50662	0
+yav1g_c	turn1500	heap	Runtime	42008576	-	17132832	16381584	48612	0
 yav1g_c	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 yav1g_c	turn1500	pool	AIGoal	20	96	0	-	0	-
 yav1g_c	turn1500	pool	ActiveRegion	12	136	0	-	0	-
@@ -13705,7 +13705,7 @@ yav1g_con	exit	heap	Gamespy	2097136	-	0	0	0	0
 yav1g_con	exit	heap	Debug	3145728	-	1048592	0	1	0
 yav1g_con	exit	heap	Lua	22478848	-	3415624	401784	628	0
 yav1g_con	exit	heap	Artist	8192	-	0	0	0	0
-yav1g_con	exit	heap	Runtime	41943040	-	17167440	11584768	58557	0
+yav1g_con	exit	heap	Runtime	42008576	-	17044400	11584768	56507	0
 yav1g_con	turn1500	heap	HUDEditHeap	1048560	-	0	0	0	0
 yav1g_con	exit	pool	AIGoal	0	96	2	-	0	-
 yav1g_con	exit	pool	ActiveRegion	64	136	0	-	0	-

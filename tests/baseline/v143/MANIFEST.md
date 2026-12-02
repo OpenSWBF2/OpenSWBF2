@@ -19,11 +19,11 @@ Differences from the VS2013 baseline (kept in git history) and their causes are 
 
 | File | SHA-256 | Produced by |
 |------|---------|-------------|
-| `CAUSES.md` | 628C5FD68CB3EDD80008A13B580FD11C5FECB5DAD28979BCBECA550498166CF3 | written by hand from the comparison against the VS2013 baseline |
+| `CAUSES.md` | 1A55EC1945A67E16CAB4A733E2099AF12C5B985E47D840251795F53A6CAF9C0C | written by hand from the comparison against the VS2013 baseline |
 | `smoke-all-digests.txt` | B40BF29E78183791B6A3295EBCD3C561777717FF461A5841AC37B228B48EB1FF | `capture-vs2013.ps1 -Tables` from `run.ps1 -Smoke All` |
 | `pool-sizes.txt` | A2FA679AC1174C9082D1E3DE216F82FC16B5E20B35A41C09AC4F081CF9643D72 | `capture-vs2013.ps1 -Tables` from `run.ps1 -Smoke All` |
-| `mem-peaks.txt` | D24B076240DC0D686B07C7F1D33EF273F88E928C863E9C11878061FF3A7D41B0 | `capture-vs2013.ps1 -Tables` from `run.ps1 -Smoke All` |
-| `cloth-headroom.txt` | 7C388EDBA9ADC4CF1D82A8C66FD7409CAF534B023E630AB59F9844312104F720 | `capture-vs2013.ps1 -Tables` from `run.ps1 -Smoke All` |
+| `mem-peaks.txt` | C4CEF5CFC05CE43487BBDC988AE1D3900BF09F0C1EE06CAAB81703E0F333D567 | `capture-vs2013.ps1 -Tables` from `run.ps1 -Smoke All` |
+| `cloth-headroom.txt` | B5A8196C43A750ED8ECA4084E7CB8E415ECF8584410BC3C0E6031C71DCBF853E | `capture-vs2013.ps1 -Tables` from `run.ps1 -Smoke All` |
 | `offthread.txt` | 2D70A010C5B9E2DA6F6A2E79D230A3D505C72D065FE5066F17207379561E4DD5 | `capture-vs2013.ps1 -Configuration Test -Tables -OffThreadDir` from `run.ps1 -Smoke All -SmokeConfiguration Test` and `-OffThreadSoundDir` from `soundon.ps1` |
 | `lua-bins.txt` | A6E3FF46D1E8A6D69232061361199590BC6FB0C1AEEF6EFF0A0E19F69DA5936A | `capture-vs2013.ps1 -Configuration Test -Tables -LuaBinsDir` from `run.ps1 -Configuration Test -Smoke All` |
 | `lua-hist.txt` | CB394BFAF9FDEF86E9C4A51C16F9AAEDFABD0882A150490E6A8EEFE3F88B488A | `capture-vs2013.ps1 -Configuration Test -Tables -LuaBinsDir` from `run.ps1 -Configuration Test -Smoke All` |
@@ -40,10 +40,10 @@ Differences from the VS2013 baseline (kept in git history) and their causes are 
 | `factory-hot1g_con.txt` | ABE2A1CE250B9820092243654E00676957035F6682C5BBB9C74C58CACF01F5BD | `capture-vs2013.ps1 -Collect -OutDir tests\baseline\v143` |
 | `factory-nab2g_c.txt` | 68A112D1C57A0F92D0B11C6B63507C444C14F3656BB7D882E68510685377FCAC | `capture-vs2013.ps1 -Collect -OutDir tests\baseline\v143` |
 | `factory-spa3c_ass.txt` | 528D729A022C9EDE3E8BE2E737047416FF7663D685BDF440BC3BB65472EB3563 | `capture-vs2013.ps1 -Collect -OutDir tests\baseline\v143` |
-| `initializers.txt` | 93931311201B05AE3A2713ABB6B335DB33B41FD81BE90318CFD92744911C025F | `capture-vs2013.ps1 -Map -OutDir tests\baseline\v143` |
-| `initializers-di.txt` | D0B1511353FF2EE289DE98DAF9155D7F469A7EB5AB31BB24152F521807E44EA8 | `capture-vs2013.ps1 -Map -OutDir tests\baseline\v143` |
+| `initializers.txt` | 597A70F7F5721425FCE225D44A6ED7A6ECD84CF3A1AE1EC09480C99E1A3F46A8 | `capture-vs2013.ps1 -Map -OutDir tests\baseline\v143` |
+| `initializers-di.txt` | FBD106D025E2CC7B80C6E737A33A39CB742CF9B28961F697B573D87458764400 | `capture-vs2013.ps1 -Map -OutDir tests\baseline\v143` |
 | `initializers-discarded.txt` | F9656D1101DEA5FE04D1DC5F96876DBAC83954CA710272BBE4D8DCFEED4BCCA0 | `capture-vs2013.ps1 -Map -OutDir tests\baseline\v143` |
-| `x87-inventory.tsv` | E3B6F5DB54829C1F8C96FB16AD0EA228E13713F3E3DAC529BD91582F7A731866 | `x87-inventory.ps1 -Exe bin\Win32\Release\BattlefrontII.exe -Map obj\Win32\Release\BattlefrontII.map -Out tests\baseline\v143\x87-inventory.tsv` |
+| `x87-inventory.tsv` | AC11026249FBDAADA2A0ADDA199A48C23C15063E67A93AEDDA06668DC2454EFD | `x87-inventory.ps1 -Exe bin\Win32\Release\BattlefrontII.exe -Map obj\Win32\Release\BattlefrontII.map -Out tests\baseline\v143\x87-inventory.tsv` |
 | `movie-goldens.txt` | D509FB737B257A12E868095E2E9CDD1773E0AD363EA01D5908EF782EC4693AFE | built from the `Movie frame` lines of the 51-04 `-movietest` runs on the Win32 Test build, two byte-identical runs per segment; the `## binkw32 ingame digest` line from the 51-06 `ingame-movie-digest` runs, two byte-identical sound-on runs and one `-nosound` run |
 | `movie-frames.txt` | 467DDFDE166F59741D202D0CCE369E7114C4B9F6B824F5B753AFFEBF3CAA0839 | the hashes the T2 `movie frame hashes match the pinned FFmpeg path` computes through `MovieDecoder` and `ConvertYuv420ToXrgb` on the Win32 Test build, two byte-identical runs; the x64 Test run gave the same bytes |
 
@@ -119,5 +119,7 @@ Differences from the VS2013 baseline (kept in git history) and their causes are 
 - Phase 55 (plan 55-02) added C-X86-D3DX to `CAUSES.md` and 7 rows to `x87-inventory.tsv` for the Win32 d3dx port functions; no existing row and no other table changed.
 - Phase 55 (code review WR-04) changed the verdict of the five `pcD3dxX87X86.obj` rows in `x87-inventory.tsv` from `fixed:C-X64-D3DX` to `fixed:C-X86-D3DX`, and the end of the RotationAxis and RotationQuaternion evidence now names the open 24-bit gap from x64 as BACK-08; flags, patterns and every other row are unchanged. `CAUSES.md` C-X86-D3DX says why; no other table changed.
 - Phase 55 (code review IN-08) named `pcD3dxLink.cpp`, the shared file of the 12 forwarders, in C-X64-D3DX and C-X86-D3DX in `CAUSES.md`; no table changed.
+- Phase 56 (plans 56-03 and 56-04, re-pinned in 56-05) re-pinned the 54 terrain-mission `heap Runtime` rows of `mem-peaks.txt` and the 54 terrain-mission rows of `cloth-headroom.txt` from the 282714e2 Release `all-Release-short` run (C-TIER-OLDTERRAIN-MEM, D-16), copied `initializers.txt` and `initializers-di.txt` from the 282714e2 `capture-map` tables, which lose the five `pcTerrainShader` initializer rows and renumber (C-TIER-OLDTERRAIN-INIT), and removed the three deleted-function rows from `x87-inventory.tsv` (C-TIER-FIXED-X87; C-TIER-OLDTERRAIN-X87 records that no x87 row moved for the old terrain shader); no other table changed.
+- Phase 56 (plan 56-05, D-17) updated C-HEAPCAP-X64-Runtime in `CAUSES.md` to the x64 Runtime cap 42008576 from the peak ratio 1.30170; no table in this folder changed.
 - `capture-vs2013.ps1 -Verify -Baseline v143` checks this manifest. `-Archive` assumes the VS2013 build identity and is not used for this directory.
 - `tests/tables/tables_readers.cpp` holds the reader of every file here, and the unit check `BaselineReadersCheck` fails on a file with no reader.

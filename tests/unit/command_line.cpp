@@ -110,6 +110,15 @@ TEST_CASE_NAMED(FCommandLineTest2, "Unit::CommandLine::command line reports test
     CHECK_FALSE(TestOnlyArgIgnored(-1, &pcName));
 }
 
+TEST_CASE_NAMED(FCommandLineTest23, "Unit::CommandLine::command line reports -fixedfunction as removed and keeps the mission name", "[EngineFilter]")
+{
+    Parse("-fixedfunction -fixedfunction geo1c_con");
+    CHECK(Mission() == "geo1c_con");
+    CHECK(FixedFunctionArgIgnored());
+    Parse("geo1c_con");
+    CHECK_FALSE(FixedFunctionArgIgnored());
+}
+
 TEST_CASE_NAMED(FCommandLineTest3, "Unit::CommandLine::command line -digestdetail takes a turn in Test builds and keeps it out of the mission name", "[EngineFilter]")
 {
     {

@@ -55,46 +55,6 @@ pcDecalShader::pcDecalShader(unsigned int uiFlags,
     _Init(uiFlags, pParams, uiNumParams, uiMaterialFlags, color0, color1, fArg7);
 }
 
-// FUNCTION: SWBF2 0x0070f120
-void pcDecalShader::Begin_Fixed(unsigned int, unsigned int) const
-{
-    if (m_uiTextureHash)
-    {
-        RedRenderer::pcSetCullMode(PCREDCULL_NONE);
-        RedRenderer::pcSetRenderState(D3DRS_ZWRITEENABLE, FALSE);
-        RedRenderer::pcSetRenderState(D3DRS_COLORWRITEENABLE, 7);
-        RedRenderer::pcSetRenderState(D3DRS_ALPHABLENDENABLE, TRUE);
-        RedRenderer::pcSetRenderState(D3DRS_SRCBLEND, D3DBLEND_DESTCOLOR);
-        RedRenderer::pcSetRenderState(D3DRS_DESTBLEND, D3DBLEND_SRCCOLOR);
-        RedRenderer::pcSetFogForBlendMode(RedRenderer::FOGFORBLEND_MODULATE2X);
-        RedRenderer::pcSetRenderState(D3DRS_ALPHATESTENABLE, TRUE);
-        RedRenderer::pcSetRenderState(D3DRS_ALPHAFUNC, D3DCMP_GREATER);
-        RedRenderer::pcSetRenderState(D3DRS_ALPHAREF, 1);
-        RedRenderer::pcSetRenderState(D3DRS_COLORVERTEX, TRUE);
-        RedRenderer::pcSetRenderState(D3DRS_DIFFUSEMATERIALSOURCE, D3DMCS_COLOR1);
-        RedRenderer::pcSetSamplerState(0, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
-        RedRenderer::pcSetSamplerState(0, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
-        RedRenderer::pcSetSamplerState(0, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
-        RedRenderer::pcSetSamplerState(0, D3DSAMP_MINFILTER, D3DTEXF_LINEAR);
-        RedRenderer::pcSetSamplerState(0, D3DSAMP_MIPFILTER, D3DTEXF_LINEAR);
-        RedRenderer::pcSetTextureStageState(0, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE);
-        RedRenderer::pcSetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 0);
-        RedRenderer::pcSetRenderState(D3DRS_TEXTUREFACTOR, 0x80808080);
-        RedRenderer::pcSetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_BLENDTEXTUREALPHA);
-        RedRenderer::pcSetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
-        RedRenderer::pcSetTextureStageState(0, D3DTSS_COLORARG2, D3DTA_TFACTOR);
-        RedRenderer::pcSetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
-        RedRenderer::pcSetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
-        RedRenderer::pcSetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_BLENDDIFFUSEALPHA);
-        RedRenderer::pcSetTextureStageState(1, D3DTSS_COLORARG1, D3DTA_CURRENT);
-        RedRenderer::pcSetTextureStageState(1, D3DTSS_COLORARG2, D3DTA_TFACTOR);
-        RedRenderer::pcSetTextureStageState(1, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
-        RedRenderer::pcSetTextureStageState(1, D3DTSS_ALPHAARG1, D3DTA_CURRENT);
-        RedRenderer::pcSetTextureStageState(2, D3DTSS_COLOROP, D3DTOP_DISABLE);
-        RedRenderer::pcSetTextureStageState(2, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
-    }
-}
-
 // FUNCTION: SWBF2 0x0070f290
 void pcDecalShader::Begin_Prog1(unsigned int, unsigned int) const
 {
@@ -120,11 +80,6 @@ void pcDecalShader::Begin_Prog1(unsigned int, unsigned int) const
     RedRenderer::pcSetSamplerState(1, D3DSAMP_MIPFILTER, D3DTEXF_LINEAR);
 }
 
-// FUNCTION: SWBF2 0x0070f390
-void pcDecalShader::End_Fixed(unsigned int, unsigned int) const
-{
-}
-
 // FUNCTION: SWBF2 0x0070f3a0
 void pcDecalShader::End_Prog1(unsigned int, unsigned int) const
 {
@@ -136,12 +91,6 @@ RenderPhaseT pcDecalShader::GetRenderPhase(const RenderItem*, unsigned int) cons
     return RENDERPHASE_OPAQUE;
 }
 
-// FUNCTION: SWBF2 0x0070f400
-unsigned int pcDecalShader::GetState_Fixed(const RenderItem*) const
-{
-    return 0;
-}
-
 // FUNCTION: SWBF2 0x0070f410
 unsigned int pcDecalShader::GetState_Prog1(const RenderItem*) const
 {
@@ -150,29 +99,6 @@ unsigned int pcDecalShader::GetState_Prog1(const RenderItem*) const
         return m_uiTextureHash ? 1 : 2;
     }
     return 0;
-}
-
-// FUNCTION: SWBF2 0x0070f430
-void pcDecalShader::InitFixedFunctionShaderDef() const
-{
-    // GLOBAL: SWBF2 0x00785370
-    static const pcRedShaderDef::FixedFunctionStateT aFFStates[1] =
-    {
-        { 1, { 0x21, 0x00, 0x00, 0x00 } },
-    };
-
-    GetShaderDef()->InitFixedFunction(0x10, 1, aFFStates);
-}
-
-// FUNCTION: SWBF2 0x0070f450
-void pcDecalShader::Render_Fixed(const RenderItem* pItem, unsigned int) const
-{
-    if (m_uiTextureHash)
-    {
-        RedRenderer::pcLoadFormat(m_pVertexFormat);
-        RedRenderer::pcSetTexture(0, RedTexture::s_textureHashTable.Find(m_uiTextureHash));
-        pItem->pPrim->Draw();
-    }
 }
 
 // FUNCTION: SWBF2 0x0070f490
@@ -244,15 +170,6 @@ void pcDecalShader::_Init(unsigned int uiFlags,
 // FUNCTION: SWBF2 0x0070f6c0
 void pcDecalShader::_InitPipelineFuncArray()
 {
-    GetStateFuncArray[PIPELINE_FIXED] =
-        (GetStateFuncT)(&pcDecalShader::GetState_Fixed);
-    BeginFuncArray[PIPELINE_FIXED] =
-        (BeginFuncT)(&pcDecalShader::Begin_Fixed);
-    EndFuncArray[PIPELINE_FIXED] =
-        (EndFuncT)(&pcDecalShader::End_Fixed);
-    RenderFuncArray[PIPELINE_FIXED] =
-        (RenderFuncT)(&pcDecalShader::Render_Fixed);
-
     GetStateFuncArray[PIPELINE_PROG1] =
         (GetStateFuncT)(&pcDecalShader::GetState_Prog1);
     BeginFuncArray[PIPELINE_PROG1] =

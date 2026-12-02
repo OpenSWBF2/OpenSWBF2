@@ -3,6 +3,7 @@
 #include "RedEngineFL/Memory/engineAlloc.h"
 
 #include "pcRedRenderer.h"
+#include "pcRenderTier.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -239,7 +240,7 @@ void pcRedShaderDef::Read(PblFileChunk& chunk)
         }
     }
 
-    if (m_uiNumShadersToBind)
+    if (m_uiNumShadersToBind && m_uiNumStates)
     {
         for (unsigned int i = 0; i < m_uiNumShadersToBind; ++i)
         {
@@ -263,6 +264,11 @@ void pcRedShaderDef::ReadPipeline(PblFileChunk& chunk, unsigned int)
         case CHUNK_ID('I', 'N', 'F', 'O'):
         {
             const unsigned int uiPipeline = (unsigned int)child._pFile->Read32();
+            if (!RenderTier::AcceptShaderPipe(uiPipeline, m_uiNameHash))
+            {
+                m_bStateRefused = true;
+                return;
+            }
             const PipelineT eCaps = RedRenderer::pcGetRenderCaps().pipeline;
             if (eCaps == PIPELINE_FIXED || (eCaps == PIPELINE_PROG1 && uiPipeline >= PIPELINE_PROG2))
             {
@@ -418,7 +424,7 @@ void pcRedShader::_BindPipeline(const GetStateFuncT* pGetState,
         const pcRedShaderDef* pDef = GetShaderDef();
         if (pDef->m_uiNameHash != 0 && pDef->m_uiNumStates == 0)
         {
-            GetStateFunc = 0;
+            GetStateFunc = &pcRedShader::GetNoState;
             BeginFunc = 0;
             EndFunc = 0;
             RenderFunc = 0;
@@ -487,7 +493,6 @@ extern unsigned int g_pcPerVertexDiffuseLightingShader;
 extern unsigned int g_pcPerPixelDiffuseLightingShader;
 extern unsigned int g_pcSpecularLightingShader;
 extern unsigned int g_pcHDRShader;
-extern unsigned int g_pcTerrainShader;
 
 // FUNCTION: SWBF2 0x006ad2c0
 static int _link_pcNormalShader() { return ++g_pcNormalShader; }
@@ -738,16 +743,6 @@ static int _link_pcHDRShader() { return ++g_pcHDRShader; }
 // GLOBAL: SWBF2 0x007f500c
 // s_pcHDRShaderLinked
 static unsigned int s_pcHDRShaderLinked = _link_pcHDRShader();
-
-// FUNCTION: SWBF2 0x006ad3b0
-static int _link_pcTerrainShader() { return ++g_pcTerrainShader; }
-
-// SYNTHETIC: SWBF2 0x004074b0
-// `dynamic initializer for 's_pcTerrainShaderLinked''
-
-// GLOBAL: SWBF2 0x007f4ffc
-// s_pcTerrainShaderLinked
-static unsigned int s_pcTerrainShaderLinked = _link_pcTerrainShader();
 
 // SYNTHETIC: SWBF2 0x004072e0
 // `dynamic initializer for 'pcRedShader::s_ShaderFactoryByRenderType''
