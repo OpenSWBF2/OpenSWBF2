@@ -66,13 +66,13 @@ CaptureVerdict CaptureCommitPreflight(const CapturePreflight& kIn)
     if (!InSet(kIn.sPlatform, "Win32", "Win64"))
     {
         k.iExit = 1;
-        k.kLines.push_back("[FAIL] capture-commit - -Platform " + kIn.sPlatform + " does not belong to the set Win32,Win64");
+        k.kLines.push_back("[FAIL] capture-commit - --platform=" + kIn.sPlatform + " does not belong to the set Win32,Win64");
         return k;
     }
     if (!InSet(kIn.sSteamState, "Running", "Closed"))
     {
         k.iExit = 1;
-        k.kLines.push_back("[FAIL] capture-commit - -SteamState " + kIn.sSteamState +
+        k.kLines.push_back("[FAIL] capture-commit - --steam=" + kIn.sSteamState +
                            " does not belong to the set Running,Closed");
         return k;
     }
@@ -81,7 +81,7 @@ CaptureVerdict CaptureCommitPreflight(const CapturePreflight& kIn)
     if (EqualNoCase(sOut, sBase) || StartsWith(LowerAscii(sOut), LowerAscii(sBase + "\\")))
     {
         k.iExit = 2;
-        k.kLines.push_back("[FAIL] capture-commit - -OutDir " + sOut +
+        k.kLines.push_back("[FAIL] capture-commit - --out=" + sOut +
                            " is inside tests\\baseline; capture into a scratch folder");
         return k;
     }
@@ -116,8 +116,8 @@ CaptureVerdict CaptureCommitPreflight(const CapturePreflight& kIn)
     if (kIn.sSteamState == "Running" && kIn.sSteamRunning != "yes")
     {
         k.iExit = 2;
-        k.kLines.push_back("[FAIL] capture-commit - -SteamState Running needs Steam running and logged in; "
-                           "Get-SteamRunning is " +
+        k.kLines.push_back("[FAIL] capture-commit - --steam=Running needs Steam running and logged in; "
+                           "Steam running is " +
                            kIn.sSteamRunning);
         return k;
     }
@@ -125,7 +125,7 @@ CaptureVerdict CaptureCommitPreflight(const CapturePreflight& kIn)
     {
         k.iExit = 2;
         k.kLines.push_back("[FAIL] capture-commit - Game::Standard::commit-flat runs under -hogaddrspace on Win64 only; "
-                           "pass -HogAddrSpace exactly with -Platform Win64");
+                           "pass --hog exactly with --platform=Win64");
         return k;
     }
     return k;
@@ -144,7 +144,7 @@ CaptureResult CaptureCommitRows(const CaptureRun& kRun)
     const std::string sWant = CaptureSteamWant(kRun.sSteamState);
     if (kRun.sSeen != sWant)
     {
-        k.kLines.push_back("[FAIL] capture-commit - Steam was steam=" + kRun.sSeen + " at the run, -SteamState " +
+        k.kLines.push_back("[FAIL] capture-commit - Steam was steam=" + kRun.sSeen + " at the run, --steam=" +
                            kRun.sSteamState + " needs steam=" + sWant);
         return k;
     }

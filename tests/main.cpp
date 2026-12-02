@@ -200,6 +200,7 @@ int D3dxRefWriteFile(const char* pcPath);
 int CrtTrigRefWriteFile(const char* pcPath);
 int RunExpectProbe(const char* pcKind);
 int RepinMain(int argc, char** argv);
+int MemDiffMain(int argc, char** argv);
 int CaptureCommitMain(int argc, char** argv);
 
 int main(int argc, char** argv)
@@ -259,6 +260,10 @@ int main(int argc, char** argv)
         if (strcmp(argv[i], "--repin") == 0)
         {
             return RepinMain(argc, argv);
+        }
+        if (strcmp(argv[i], "--memdiff") == 0)
+        {
+            return MemDiffMain(argc, argv);
         }
         if (strcmp(argv[i], "--capture-commit") == 0)
         {

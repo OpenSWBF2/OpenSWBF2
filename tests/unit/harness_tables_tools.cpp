@@ -36,11 +36,9 @@ struct RepinFixture
                                            kShaA + "\r\n";
         kFiles["R\\tests\\baseline\\v143\\CAUSES.md"] = "# causes\r\n"
                                                         "- `smoke-all-digests geo1c_con` | 51.2 | a cause\r\n"
-                                                        "- `mem-peaks geo1c_con/exit/heap/Runtime` | 51.2 | a cause\r\n"
-                                                        "- `lua-bins geo1c_con/turn1500/1` | 51.2 | a cause\r\n"
                                                         "- `offthread c1` | 51.2 | a cause\r\n"
                                                         "- `digest-expected geo1c_con` | 51.2 | a cause\r\n"
-                                                        "- `pool-sizes nab2g_c` without a commit\r\n";
+                                                        "- `offthread nab2g_c` without a commit\r\n";
         kFiles["R\\run\\tables\\smoke-all-digests.txt"] = "geo1c_con\tSim digest new\tnone\r\nnab2g_c\tSim digest other\tnone\r\n";
         kFiles["R\\tests\\baseline\\v143\\smoke-all-digests.txt"] =
             "cor1c_c\ta\tnone\r\ngeo1c_con\tSim digest old\tnone\r\nnab2g_c\tSim digest keep\tnone\r\n";
@@ -193,9 +191,12 @@ TEST_CASE_NAMED(FRepinRefusalsTest, "Unit::Repin::refusals", "[EngineFilter]")
         CHECK(k.iExit == 1);
         CHECK(Lines(k.kLines) ==
               "[FAIL] repin - no cause line in R\\tests\\baseline\\v143\\CAUSES.md names 'smoke-all-digests nab2g_c'");
-        f.kIn.sTable = "pool-sizes";
+        f.kIn.sTable = "offthread";
         f.kIn.kKeyArgs = {"nab2g_c"};
-        CHECK(Repin(f.kIn).iExit == 1);
+        k = Repin(f.kIn);
+        CHECK(k.iExit == 1);
+        CHECK(Lines(k.kLines) ==
+              "[FAIL] repin - no cause line in R\\tests\\baseline\\v143\\CAUSES.md names 'offthread nab2g_c'");
     }
     SUBCASE("a row missing from the run or from the pinned table")
     {
@@ -214,11 +215,11 @@ TEST_CASE_NAMED(FRepinRefusalsTest, "Unit::Repin::refusals", "[EngineFilter]")
     }
     SUBCASE("a table that is not one the script accepts")
     {
-        f.kIn.sTable = "lua-hist";
+        f.kIn.sTable = "mem-peaks";
         const RepinResult k = Repin(f.kIn);
         CHECK(k.iExit == 1);
-        CHECK(Lines(k.kLines) == "[FAIL] repin - -Table lua-hist does not belong to the set "
-                                 "smoke-all-digests,mem-peaks,pool-sizes,cloth-headroom,lua-bins,offthread,digest-expected");
+        CHECK(Lines(k.kLines) == "[FAIL] repin - -Table mem-peaks does not belong to the set "
+                                 "smoke-all-digests,offthread,digest-expected");
     }
     SUBCASE("a digest-expected row comes from the run's digest line")
     {
@@ -237,9 +238,7 @@ TEST_CASE_NAMED(FRepinRefusalsTest, "Unit::Repin::refusals", "[EngineFilter]")
 
 TEST_CASE_NAMED(FRepinTablesTest, "Unit::Repin::tables and key columns come from the reader table", "[EngineFilter]")
 {
-    const std::map<std::string, int> kWant = {{"smoke-all-digests", 1}, {"mem-peaks", 4}, {"pool-sizes", 1},
-                                              {"cloth-headroom", 1},    {"lua-bins", 3},  {"offthread", 1},
-                                              {"digest-expected", 1}};
+    const std::map<std::string, int> kWant = {{"smoke-all-digests", 1}, {"offthread", 1}, {"digest-expected", 1}};
     REQUIRE(RepinTables().size() == kWant.size());
     for (size_t i = 0; i < RepinTables().size(); ++i)
     {
@@ -253,33 +252,13 @@ TEST_CASE_NAMED(FRepinTablesTest, "Unit::Repin::tables and key columns come from
     std::string sFile;
     int iCols = 0;
     std::string sWhy;
-    CHECK(!RepinTableFile("Mem-Peaks", sFile, iCols, sWhy));
-    CHECK(sWhy == "the reader table has no key columns for Mem-Peaks.txt");
+    CHECK(!RepinTableFile("Offthread", sFile, iCols, sWhy));
+    CHECK(sWhy == "the reader table has no key columns for Offthread.txt");
     CHECK(Lines(RepinKeys({"b, A", "a", " c ,b"})) == "A|b|c");
     CHECK(RunParam("Platform=a\r\nplatform=b\r\n=x\r\n", "PLATFORM") == "b");
     RepinFixture f;
-    SUBCASE("mem-peaks rows are keyed on four columns")
+    SUBCASE("offthread rows come from their own run folder")
     {
-        f.kIn.sTable = "mem-peaks";
-        f.kIn.kKeyArgs = {"geo1c_con/exit/heap/Runtime"};
-        f.kFiles["R\\run\\tables\\mem-peaks.txt"] = "# commit a\r\nmission\tsource\r\n"
-                                                    "geo1c_con\texit\theap\tRuntime\t9\t-\t9\t1\t1\t0\r\n"
-                                                    "geo1c_con\texit\theap\tLua\t9\t-\t9\t1\t1\t0\r\n";
-        f.kFiles["R\\tests\\baseline\\v143\\mem-peaks.txt"] = "# commit b\r\n"
-                                                              "geo1c_con\texit\theap\tRuntime\t1\t-\t1\t1\t1\t0\r\n"
-                                                              "geo1c_con\texit\theap\tLua\t1\t-\t1\t1\t1\t0";
-        const RepinResult k = Repin(f.kIn);
-        CHECK(k.iExit == 0);
-        CHECK(k.sWriteText == "# commit b\r\ngeo1c_con\texit\theap\tRuntime\t9\t-\t9\t1\t1\t0\r\n"
-                              "geo1c_con\texit\theap\tLua\t1\t-\t1\t1\t1\t0");
-    }
-    SUBCASE("lua-bins and offthread rows come from their own run folders")
-    {
-        f.kIn.sTable = "lua-bins";
-        f.kIn.kKeyArgs = {"geo1c_con/turn1500/1"};
-        f.kFiles["R\\run\\lua-bins\\lua-bins.txt"] = "geo1c_con\tturn1500\t1\t5\t5\t5\t5\t-\r\n";
-        f.kFiles["R\\tests\\baseline\\v143\\lua-bins.txt"] = "geo1c_con\tturn1500\t1\t4\t4\t4\t4\t-\r\n";
-        CHECK(Repin(f.kIn).sWriteText == "geo1c_con\tturn1500\t1\t5\t5\t5\t5\t-\r\n");
         f.kIn.sTable = "offthread";
         f.kIn.kKeyArgs = {"c1"};
         f.kFiles["R\\run\\offthread\\offthread.txt"] = "case\tcount\r\nc1\t3\t1\t0\r\nc1\t7\tRuntime\t32\t2\tf\r\n";
@@ -308,7 +287,7 @@ TEST_CASE_NAMED(FCaptureCommitTest, "Unit::CaptureCommit::refusals and rows", "[
         k.sOutFull = "c:\\r\\TESTS\\baseline\\v143-Win64\\";
         CaptureVerdict v = CaptureCommitPreflight(k);
         CHECK(v.iExit == 2);
-        CHECK(Lines(v.kLines) == "[FAIL] capture-commit - -OutDir c:\\r\\TESTS\\baseline\\v143-Win64 is inside "
+        CHECK(Lines(v.kLines) == "[FAIL] capture-commit - --out=c:\\r\\TESTS\\baseline\\v143-Win64 is inside "
                                  "tests\\baseline; capture into a scratch folder");
         k.sOutFull = "C:\\R\\tests\\baseline";
         CHECK(CaptureCommitPreflight(k).iExit == 2);
@@ -332,15 +311,15 @@ TEST_CASE_NAMED(FCaptureCommitTest, "Unit::CaptureCommit::refusals and rows", "[
         k.sSteamRunning = "no";
         CaptureVerdict v = CaptureCommitPreflight(k);
         CHECK(v.iExit == 2);
-        CHECK(Lines(v.kLines) == "[FAIL] capture-commit - -SteamState Running needs Steam running and logged in; "
-                                 "Get-SteamRunning is no");
+        CHECK(Lines(v.kLines) == "[FAIL] capture-commit - --steam=Running needs Steam running and logged in; "
+                                 "Steam running is no");
         k.sSteamState = "Closed";
         CHECK(CaptureCommitPreflight(k).iExit == 0);
         CaptureRun r = GoodRun();
         r.sSeen = "yes";
         const CaptureResult c = CaptureCommitRows(r);
         CHECK(c.iExit == 1);
-        CHECK(Lines(c.kLines) == "[FAIL] capture-commit - Steam was steam=yes at the run, -SteamState Closed needs steam=no");
+        CHECK(Lines(c.kLines) == "[FAIL] capture-commit - Steam was steam=yes at the run, --steam=Closed needs steam=no");
         k.sSteamState = "steam";
         CHECK(CaptureCommitPreflight(k).iExit == 1);
     }
@@ -351,7 +330,7 @@ TEST_CASE_NAMED(FCaptureCommitTest, "Unit::CaptureCommit::refusals and rows", "[
         CaptureVerdict v = CaptureCommitPreflight(k);
         CHECK(v.iExit == 2);
         CHECK(Lines(v.kLines) == "[FAIL] capture-commit - Game::Standard::commit-flat runs under -hogaddrspace on Win64 "
-                                 "only; pass -HogAddrSpace exactly with -Platform Win64");
+                                 "only; pass --hog exactly with --platform=Win64");
         k.bHog = false;
         CHECK(CaptureCommitPreflight(k).iExit == 0);
         k.sPlatform = "Win64";

@@ -73,8 +73,7 @@ bool Contains(const std::vector<std::string>& k, const std::string& s)
 
 const std::vector<std::string>& RepinTables()
 {
-    static const std::vector<std::string> k = {"smoke-all-digests", "mem-peaks", "pool-sizes", "cloth-headroom",
-                                               "lua-bins",          "offthread", "digest-expected"};
+    static const std::vector<std::string> k = {"smoke-all-digests", "offthread", "digest-expected"};
     return k;
 }
 
@@ -242,7 +241,7 @@ RepinResult Repin(const RepinInput& kIn)
     else
     {
         sPinned = JoinPath(sBaselineDir, kIn.sTable + ".txt");
-        const std::string sSrcDir = (kIn.sTable == "lua-bins" || bOffThread) ? kIn.sTable : std::string("tables");
+        const std::string sSrcDir = bOffThread ? kIn.sTable : std::string("tables");
         sSource = JoinPath(kIn.sRunDir, sSrcDir + "\\" + kIn.sTable + ".txt");
         std::string sFile;
         std::string sWhy;

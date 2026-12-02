@@ -528,6 +528,16 @@ void GameRun::ExpectDumpMatchesFatal()
     mbDumpMatchesFatal = true;
 }
 
+void GameRun::CheckHeapHeadroom()
+{
+    mExpect.bHeapHeadroom = true;
+}
+
+void GameRun::CheckHeapCaps(const std::string& sCaps)
+{
+    mExpect.sHeapCaps = sCaps;
+}
+
 void GameRun::CollectWerDump()
 {
     mbCollectWer = true;

@@ -91,6 +91,8 @@ public:
     void ExpectEndsEarly();
     void ExpectDumps(int iCount);
     void ExpectDumpMatchesFatal();
+    void CheckHeapHeadroom();
+    void CheckHeapCaps(const std::string& sCaps);
     void CollectWerDump();
     static bool WerLocalDumps();
 

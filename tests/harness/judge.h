@@ -20,6 +20,8 @@ struct RunExpect
     bool bFatal = false;
     bool bEndsEarly = false;
     int iDumps = 0;
+    bool bHeapHeadroom = false;
+    std::string sHeapCaps;
 };
 
 struct RunVerdict

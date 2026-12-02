@@ -65,6 +65,7 @@ std::string StandardArgs(const char* pcName, const std::string& sArgs)
 
 void AddStandardTests(GameRun& kRun)
 {
+    kRun.CheckHeapHeadroom();
     kRun.AddInGameTest("Game.Memory.MiOptions");
     kRun.AddInGameTest("Game.Progress.Turns");
     if (IsX64())

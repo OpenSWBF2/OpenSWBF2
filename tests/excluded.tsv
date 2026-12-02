@@ -3,9 +3,9 @@ Unit::FloatCorpus::math corpus	Win32 toolchain corpus: compares VS2013 and v143 
 Unit::FloatCorpus::math corpus x87 pc24	x87 precision control does not exist on x64	Win64	
 Game::Boot::boot-sound-on	C-DSOUND-LFQUEUE-ASAN: DSOUND LFQueue 43-bit pointer pack vs ASan heap >16 TB	Win64	Asan
 Game::Standard::sound-on	C-DSOUND-LFQUEUE-ASAN: DSOUND LFQueue 43-bit pointer pack vs ASan heap >16 TB	Win64	Asan
-Game::Boot::boot-hot1g_con	x64 only: checks the address space above 4 GB under -hogaddrspace and the derived x64 heap caps	Win32	
-Game::Boot::boot-tat2g_eli	x64 only: checks the address space above 4 GB under -hogaddrspace and the derived x64 heap caps	Win32	
-Game::Boot::boot-nab2g_c	x64 only: checks the address space above 4 GB under -hogaddrspace and the derived x64 heap caps	Win32	
+Game::Boot::boot-hot1g_con	x64 only: checks the address space above 4 GB under -hogaddrspace and the recorded x64 heap caps (C-HEAPCAP-X64-RECORD)	Win32	
+Game::Boot::boot-tat2g_eli	x64 only: checks the address space above 4 GB under -hogaddrspace and the recorded x64 heap caps (C-HEAPCAP-X64-RECORD)	Win32	
+Game::Boot::boot-nab2g_c	x64 only: checks the address space above 4 GB under -hogaddrspace and the recorded x64 heap caps (C-HEAPCAP-X64-RECORD)	Win32	
 Game::Harness::a passing in-game test exits 0	Release has no in-game tests (D-20): -autotest needs a Test or Asan build		Release
 Game::Harness::a failing in-game test exits -1	Release has no in-game tests (D-20): -autotest needs a Test or Asan build		Release
 Game::Harness::a filter that selects no in-game test exits -1	Release has no in-game tests (D-20): -autotest needs a Test or Asan build		Release

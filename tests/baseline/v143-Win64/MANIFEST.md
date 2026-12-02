@@ -14,17 +14,12 @@ Why this folder exists, and the cause of every file in it, are in [CAUSES.md](CA
 
 | File | SHA-256 | Produced by |
 |------|---------|-------------|
-| `CAUSES.md` | B16C72D9D5596E686BDF6C18A32CB1765D45D9173AB73C02CFB099A74F01C380 | written by hand |
-| `cloth-headroom.txt` | 82CD806BD875761008F0363A5CCBC37F973CABFF9356588AA99662D0769CE8DB | `capture-vs2013.ps1 -Platform x64 -Tables` from `run.ps1 -Platform x64 -Configuration Release -Smoke All -HogAddrSpace` |
+| `CAUSES.md` | BC8D4F95946744BED91F4AFA5C0CE423E7459ED0EF8084B957506DD3D615E597 | written by hand |
 | `commit.txt` | CBC526594DCBF8439B42D654C160CC8972A1F065E8764DFFF1D7C3BD157A88D1 | `capture-commit.ps1 -Platform x64 -HogAddrSpace` with `-SteamState Running` and `Closed`, two byte-identical captures per Steam state |
 | `initializers.txt` | 3A3528DAE55879A925DC84BA25C918732C38C48230F844322F1D9C9C88C126D9 | `tests\gate.cmd -Tier milestone -Platform Win64 -Step capture-map` |
 | `initializers-di.txt` | EEFF4DE44D5D25831745A57A2DE0D3C5ED6288447776AAF87BC942EFEF8A3739 | `tests\gate.cmd -Tier milestone -Platform Win64 -Step capture-map` |
 | `initializers-discarded.txt` | 749DC14D01122B0DE9FA45C6DB727FE8340845E1FFC7EC914B994639A31FAF6F | `tests\gate.cmd -Tier milestone -Platform Win64 -Step capture-map` |
-| `lua-bins.txt` | 0EFAB44960946F206921DAA9E71B9307F0B01EB54B4E154A21A63D9B6BE249B0 | `capture-vs2013.ps1 -Platform x64 -Configuration Test -Tables -LuaBinsDir` from `run.ps1 -Platform x64 -Configuration Test -Smoke All -HogAddrSpace` |
-| `lua-hist.txt` | 9AFF9F6B2C07256C9D154DF4B3386B3BA98EC88E2713F1581F72611F9034116C | `capture-vs2013.ps1 -Platform x64 -Configuration Test -Tables -LuaBinsDir` from `run.ps1 -Platform x64 -Configuration Test -Smoke All -HogAddrSpace` |
-| `mem-peaks.txt` | BBF8FAC8F04CF1FC5631BACA07F4638A2FE3987D926F42962AA147DF372B4F0E | `capture-vs2013.ps1 -Platform x64 -Tables` from `run.ps1 -Platform x64 -Configuration Release -Smoke All -HogAddrSpace` |
 | `offthread.txt` | E3F46CF5D5CEF8311712AC8DC4E5C94F45FCD4ECCB623A5A16414B0FFE641A22 | `capture-vs2013.ps1 -Platform x64 -Configuration Test -Tables -OffThreadDir` from `run.ps1 -Platform x64 -Configuration Test -Smoke All -HogAddrSpace` and `-OffThreadSoundDir` from `soundon.ps1 -Platform x64` |
-| `pool-sizes.txt` | 8F41DB67DA10ECBD1F1E12ADF06DECFA9153C7BB288C84B8F211CB697295E087 | `capture-vs2013.ps1 -Platform x64 -Tables` from `run.ps1 -Platform x64 -Configuration Release -Smoke All -HogAddrSpace` |
 
 ## Notes
 
@@ -41,3 +36,6 @@ Why this folder exists, and the cause of every file in it, are in [CAUSES.md](CA
 - Plan 53-09 changed, with the user's approval, the `?A0x` token of the two `Allocator.obj` rows in `initializers.txt` and in `initializers-di.txt` from `ffc11138` to `5c82e19c` (C-PATHMAP-ANON-HASH in `CAUSES.md`); no other byte changed.
 - Phase 56 (plans 56-03 and 56-04, re-pinned in 56-05) re-pinned the 54 terrain-mission `heap Runtime` rows of `mem-peaks.txt` and the 54 terrain-mission rows of `cloth-headroom.txt` from the 282714e2 Release `all-Release-short` run (C-TIER-OLDTERRAIN-MEM, D-16), and copied `initializers.txt` and `initializers-di.txt` from the 282714e2 `capture-map` tables, which lose the five `pcTerrainShader` initializer rows and renumber (C-TIER-OLDTERRAIN-INIT); `commit.txt` did not move (Win64 `standard-Test` `commit-flat` passed); no other table changed.
 - Phase 56 (plan 56-05, D-17) raised the x64 Runtime cap from 41943040 to 42008576 (`kArenaSize` x64 0x54E2160), because the 56-05 re-pin moved the inputs of C-HEAPCAP-X64-RULE, and re-pinned the Runtime `cap` cell of all 109 `mem-peaks.txt` Runtime rows and `free` of all 109 `cloth-headroom.txt` rows (+65536 each) from the 56-05 Win64 Release `all-Release-short` run (C-HEAPCAP-X64-Runtime); `commit.txt` did not move; no other table changed.
+- Phase 56.1 deleted `mem-peaks.txt`, `cloth-headroom.txt`, `pool-sizes.txt`, `lua-bins.txt` and `lua-hist.txt`: the gate judges each run's heap headroom against its own caps (C-HEAP-MARGIN in `CAUSES.md`), and `OpenSWBF2Tests.exe --memdiff` compares two runs on demand. `CAUSES.md` gained C-HEAP-MARGIN and C-HEAPCAP-X64-RECORD; `commit.txt` and no other table changed.
+- Phase 56.1 (code review WR-01) corrected the Runtime quotient in C-HEAPCAP-X64-RECORD in `CAUSES.md` to 25131968/19306976 = 1.301704...; the recorded ratio 130170/100000 and every cap are unchanged, and no table changed.
+- Phase 56.1 (code review WR-02, IN-04 and IN-05) extended C-HEAP-MARGIN in `CAUSES.md` with the runs it covers and the Runtime, Lua and Application lines every report block must hold, and C-HEAPCAP-X64-RECORD with the Boot runs' check of every logged cap; no table changed.

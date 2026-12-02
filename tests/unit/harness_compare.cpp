@@ -44,6 +44,49 @@ std::string CommitLog(const long long* pllArena, int iCycles)
     return sLog;
 }
 
+std::string HeapLine(const char* pcName, unsigned long long ullCap, unsigned long long ullPeak, int iFailed = 0)
+{
+    return std::string("[2026.12.01-00.00.00:000][  1]LogMemory: Inform: Memory report heap=") + pcName +
+           " cap=" + std::to_string(ullCap) + " peak=" + std::to_string(ullPeak) + " used=0 allocs=1 failed=" +
+           std::to_string(iFailed) + "\r\n";
+}
+
+std::string HeapSource(const char* pcSource)
+{
+    return std::string("[2026.12.01-00.00.00:000][  1]LogMemory: Inform: Memory report source=") + pcSource + "\r\n";
+}
+
+const char* const kRequiredHeaps[] = {"Runtime", "Lua", "Application"};
+const unsigned long long kRequiredCaps[] = {32235168ull, 16777216ull, 15990768ull};
+
+std::string RequiredHeaps(const char* pcSkip)
+{
+    std::string sLines;
+    for (size_t i = 0; i < sizeof(kRequiredHeaps) / sizeof(kRequiredHeaps[0]); ++i)
+    {
+        if (!pcSkip || std::string(pcSkip) != kRequiredHeaps[i])
+        {
+            sLines += HeapLine(kRequiredHeaps[i], kRequiredCaps[i], 0ull);
+        }
+    }
+    return sLines;
+}
+
+struct HeapBoundary
+{
+    const char* pcName;
+    unsigned long long ullCap;
+    unsigned long long ullPeak;
+    const char* pcMargin;
+};
+
+const HeapBoundary kHeapBoundaries[] = {
+    {"Runtime", 32235168ull, 25788134ull, "20%"},    {"Lua", 16777216ull, 9730785ull, "42%"},
+    {"Application", 15990768ull, 8155291ull, "49%"}, {"Debug", 3145728ull, 2107637ull, "33%"},
+    {"Artist", 8192ull, 4096ull, "50%"},             {"Gamespy", 2097136ull, 1048568ull, "50%"},
+    {"HUDEditHeap", 1048560ull, 524280ull, "50%"},   {"Runtime", 42008576ull, 33606860ull, "20%"},
+};
+
 const char* const kCommitTable = "# commit 79299a77\r\nsteam\thog\tstate\tarena\trest\r\nyes\t1\tmission\t4000\t1000\r\n"
                                  "yes\t1\tshell\t4000\t1000\r\n";
 
@@ -393,18 +436,90 @@ TEST_CASE_NAMED(FHarnessCompareTestPerturb, "Unit::HarnessCompare::a perturbed r
     CHECK(sWhy.find("1 segments, 2 wanted") != std::string::npos);
 }
 
-TEST_CASE_NAMED(FHarnessCompareTestGrown, "Unit::HarnessCompare::grown pools come from the pinned mem-peaks rows of one mission", "[SmokeFilter]")
+TEST_CASE_NAMED(FHarnessCompareTestGrown, "Unit::HarnessCompare::grown pools come from the run's own pool lines once each in first-seen order", "[SmokeFilter]")
 {
-    const char* const pcTable = "# commit 07eb13d5\r\n"
-                                "mission\tsource\tkind\tname\tcap_or_count\tsize\tpeak\tused\tallocs_or_grown\tfailed\r\n"
-                                "geo1c_con\texit\theap\tRuntime\t1\t-\t1\t1\t9\t0\r\n"
-                                "geo1c_con\texit\tpool\tSoldierAnimation\t372\t12\t370\t-\t62\t-\r\n"
-                                "geo1c_con\texit\tpool\tWeapon\t10\t12\t9\t-\t0\t-\r\n"
-                                "nab2g_c\texit\tpool\tCloth\t10\t12\t9\t-\t4\t-\r\n";
-    const std::vector<std::string> k = GrownPools(pcTable, "geo1c_con");
-    REQUIRE(k.size() == 1);
+    const std::string sPools =
+        "[2026.12.01-00.00.00:000][  1]LogMemory: Inform: Memory report pool=SoldierAnimation count=372 size=12 peak=370 grown=62\r\n"
+        "[2026.12.01-00.00.00:000][  1]LogMemory: Inform: Memory report pool=Weapon count=10 size=12 peak=9 grown=0\r\n"
+        "[2026.12.01-00.00.00:000][  1]LogMemory: Inform: Memory report pool=ParticleTransformer::SizeTransf count=1051 size=24 peak=1051 grown=3\r\n";
+    const std::string sLog = HeapSource("turn1500") + sPools + HeapSource("exit") + sPools;
+    const std::vector<std::string> k = GrownPoolsFromLog(sLog);
+    REQUIRE(k.size() == 2);
     CHECK(k[0] == "SoldierAnimation");
-    CHECK(GrownPools(pcTable, "geo1c").empty());
+    CHECK(k[1] == "ParticleTransformer::SizeTransf");
+    CHECK(GrownPoolsFromLog(HeapSource("exit") + HeapLine("Runtime", 32235168ull, 1ull)).empty());
+}
+
+TEST_CASE_NAMED(FHarnessCompareTestPoolFull, "Unit::HarnessCompare::only a grown pool may log its full line at Error and only once", "[SmokeFilter]")
+{
+    const char* const pcPrefix = "[2026.12.01-00.00.00:000][  1]LogMemory: Error: ";
+    const std::string sSoldier = std::string(pcPrefix) + "Memory pool \"SoldierAnimation\" is full; raise count to at least 400\r\n";
+    const std::string sWeapon = std::string(pcPrefix) + "Memory pool \"Weapon\" is full; raise count to at least 11\r\n";
+    const std::string sTest = std::string(pcPrefix) + "Memory pool \"crashtestpool\" is full; raise count to at least 3\r\n";
+    const std::string sWarn =
+        "[2026.12.01-00.00.00:000][  1]LogMemory: Warning: Memory pool \"Weapon\" is full; raise count to at least 11\r\n";
+    std::vector<std::string> kGrown;
+    kGrown.push_back("SoldierAnimation");
+    kGrown.push_back("ParticleTransformer::SizeTransf");
+    std::string sWhy;
+    CHECK(CheckPoolFullLines(sTest + sTest, kGrown, sWhy));
+    CHECK(CheckPoolFullLines(sSoldier + sTest + sWarn, kGrown, sWhy));
+    CHECK(CheckPoolFullLines("", kGrown, sWhy));
+    CHECK(!CheckPoolFullLines(sWeapon, kGrown, sWhy));
+    CHECK(sWhy.find("Weapon") != std::string::npos);
+    CHECK(!CheckPoolFullLines(sSoldier + sSoldier, kGrown, sWhy));
+    CHECK(sWhy.find("SoldierAnimation") != std::string::npos);
+    CHECK(!CheckPoolFullLines(sSoldier + sSoldier + sWeapon, kGrown, sWhy));
+    CHECK(sWhy.find("SoldierAnimation") != std::string::npos);
+    CHECK(sWhy.find("Weapon") != std::string::npos);
+}
+
+TEST_CASE_NAMED(FHarnessCompareTestHeapCaps, "Unit::HarnessCompare::the recorded heap caps reproduce the live x86 and x64 caps", "[SmokeFilter]")
+{
+    CHECK(RecordedHeapCaps(true) ==
+          "Application:22413312,Artist:8192,Debug:3145728,Gamespy:2097136,HUDEditHeap:1048560,Lua:22478848,Runtime:42008576");
+    CHECK(RecordedHeapCaps(false) ==
+          "Application:15990768,Artist:8192,Debug:3145728,Gamespy:2097136,HUDEditHeap:1048560,Lua:16777216,Runtime:32235168");
+}
+
+TEST_CASE_NAMED(FHarnessCompareTestHeapCapsLog, "Unit::HarnessCompare::every logged heap cap must equal its recorded cap", "[SmokeFilter]")
+{
+    const std::string sShell =
+        "[2026.12.02-09.14.12:047][300]LogMemory: Inform: Memory report source=exit\n"
+        "[2026.12.02-09.14.12:047][300]LogMemory: Inform: Memory report heap=Application cap=15990768 peak=125040 used=117120 allocs=304 failed=0\n"
+        "[2026.12.02-09.14.12:049][300]LogMemory: Inform: Memory report heap=Gamespy cap=2097136 peak=0 used=0 allocs=0 failed=0\n"
+        "[2026.12.02-09.14.12:049][300]LogMemory: Inform: Memory report heap=Debug cap=3145728 peak=1048592 used=0 allocs=1 failed=0\n"
+        "[2026.12.02-09.14.12:049][300]LogMemory: Inform: Memory report heap=Lua cap=16777216 peak=6085944 used=3924584 allocs=31969 failed=0\n"
+        "[2026.12.02-09.14.12:051][300]LogMemory: Inform: Memory report heap=Artist cap=8192 peak=0 used=0 allocs=0 failed=0\n"
+        "[2026.12.02-09.14.12:051][300]LogMemory: Inform: Memory report heap=Runtime cap=32235168 peak=9567824 used=4311232 allocs=40313 failed=0\n";
+    std::string sWhy;
+    CHECK(CheckHeapCaps(sShell, RecordedHeapCaps(false), sWhy));
+    CHECK(sWhy.empty());
+    CHECK(!CheckHeapCaps(sShell, RecordedHeapCaps(true), sWhy));
+    CHECK(sWhy == "Application cap=15990768, recorded 22413312; Lua cap=16777216, recorded 22478848; "
+                  "Runtime cap=32235168, recorded 42008576");
+    CHECK(!CheckHeapCaps(sShell + HeapLine("Debug", 3145729ull, 0ull), RecordedHeapCaps(false), sWhy));
+    CHECK(sWhy == "Debug cap=3145729, recorded 3145728");
+    CHECK(!CheckHeapCaps(sShell + HeapLine("Temp", 2097152ull, 0ull), RecordedHeapCaps(false), sWhy));
+    CHECK(sWhy == "Temp has no recorded cap");
+    CHECK(!CheckHeapCaps(sShell + "LogMemory: Inform: Memory report heap=Runtime cap=x peak=1\n", RecordedHeapCaps(false), sWhy));
+    CHECK(sWhy.find("malformed heap line") == 0);
+    CHECK(!CheckHeapCaps("LogSim: Inform: Soak turns=300\n", RecordedHeapCaps(false), sWhy));
+    CHECK(sWhy == "no Memory report heap line");
+}
+
+TEST_CASE_NAMED(FHarnessCompareTestFlyerReact, "Unit::HarnessCompare::the Phase 42 spa3c_ass final-score change still fails its smoke-all-digests row", "[SmokeFilter]")
+{
+    const std::string sRow = "Sim digest turns=1500 time=50.000 rand=723220111/3966278132 snd=49.923 state=0x7758D69F\t"
+                             "spa3c_ass\t 716s\tW=Rep\t32u@11P\t -1r\t181p\tL=CIS\t32u@14 \t -1r\t156p";
+    const std::string sLog = "[2026.12.01-17.01.20:150][500]LogSim: Inform: Sim digest turns=1500 time=50.000 "
+                             "rand=723220111/3966278132 snd=49.923 state=0x7758D69F\r\n";
+    const std::string sBefore = "12/01/26 11:01:39\tspa3c_ass\t 737s\tW=Rep\t32u@10P\t -1r\t188p\tL=CIS\t32u@15 \t -1r\t155p\r\n";
+    const std::string sAfter = "12/01/26 11:01:39\tspa3c_ass\t 716s\tW=Rep\t32u@11P\t -1r\t181p\tL=CIS\t32u@14 \t -1r\t156p\r\n";
+    std::string sWhy;
+    CHECK(!CompareSmokeAllRow(sLog, sBefore, sRow, sWhy));
+    CHECK(sWhy.find("737s") != std::string::npos);
+    CHECK(CompareSmokeAllRow(sLog, sAfter, sRow, sWhy));
 }
 
 TEST_CASE_NAMED(FHarnessCompareTestFrames, "Unit::HarnessCompare::a laa run needs its frame count and an arena on the right side of 2 GB", "[SmokeFilter]")
@@ -422,4 +537,109 @@ TEST_CASE_NAMED(FHarnessCompareTestFrames, "Unit::HarnessCompare::a laa run need
     CHECK(sWhy == "arena 0x7FFF0000 below 2 GB");
     CHECK(!LaaRunOk(false, true, 4012, 0x8000, sWhy));
     CHECK(sWhy == "arena 0x80000000 at or above 2 GB");
+}
+
+TEST_CASE_NAMED(FHarnessCompareTestHeapBoundary, "Unit::HarnessCompare::a heap peak passes at its margin of the cap and fails one byte inside it", "[SmokeFilter]")
+{
+    for (size_t i = 0; i < sizeof(kHeapBoundaries) / sizeof(kHeapBoundaries[0]); ++i)
+    {
+        const HeapBoundary& k = kHeapBoundaries[i];
+        CAPTURE(k.pcName);
+        CAPTURE(k.ullCap);
+        std::string sWhy;
+        const std::string sBlock = HeapSource("turn1500") + RequiredHeaps(k.pcName);
+        CHECK(CheckHeapHeadroom(sBlock + HeapLine(k.pcName, k.ullCap, k.ullPeak), sWhy));
+        CHECK(sWhy.empty());
+        CHECK(!CheckHeapHeadroom(sBlock + HeapLine(k.pcName, k.ullCap, k.ullPeak + 1), sWhy));
+        CHECK(sWhy.find(k.pcName) != std::string::npos);
+        CHECK(sWhy.find(std::to_string(k.ullPeak + 1)) != std::string::npos);
+        CHECK(sWhy.find(std::to_string(k.ullCap)) != std::string::npos);
+        CHECK(sWhy.find(k.pcMargin) != std::string::npos);
+        CHECK(sWhy.find("turn1500") != std::string::npos);
+    }
+}
+
+TEST_CASE_NAMED(FHarnessCompareTestHeapFailed, "Unit::HarnessCompare::a heap with a refused allocation fails however small its peak", "[SmokeFilter]")
+{
+    std::string sWhy;
+    CHECK(!CheckHeapHeadroom(HeapSource("exit") + HeapLine("Runtime", 32235168ull, 16ull, 1), sWhy));
+    CHECK(sWhy.find("Runtime") != std::string::npos);
+    CHECK(sWhy.find("failed=1") != std::string::npos);
+    CHECK(sWhy.find("exit") != std::string::npos);
+}
+
+TEST_CASE_NAMED(FHarnessCompareTestHeapUnknown, "Unit::HarnessCompare::a heap with no margin or a log with no heap line fails", "[SmokeFilter]")
+{
+    std::string sWhy;
+    CHECK(!CheckHeapHeadroom(HeapSource("exit") + HeapLine("Temp", 2097152ull, 0ull), sWhy));
+    CHECK(sWhy.find("Temp has no margin") != std::string::npos);
+    CHECK(!CheckHeapHeadroom(HeapSource("exit") + HeapLine("Bogus", 8192ull, 0ull), sWhy));
+    CHECK(sWhy.find("Bogus has no margin") != std::string::npos);
+    CHECK(!CheckHeapHeadroom("LogSim: Inform: Soak turns=300\r\n", sWhy));
+    CHECK(sWhy.find("no Memory report heap line") != std::string::npos);
+    CHECK(!CheckHeapHeadroom("", sWhy));
+    CHECK(sWhy.find("no Memory report heap line") != std::string::npos);
+}
+
+TEST_CASE_NAMED(FHarnessCompareTestHeapBlocks, "Unit::HarnessCompare::every heap line of both blocks is judged and every failure is named", "[SmokeFilter]")
+{
+    const std::string sGood = HeapSource("turn1500") + HeapLine("Runtime", 32235168ull, 19306976ull) +
+                              HeapLine("Lua", 16777216ull, 2617536ull) + HeapLine("Application", 15990768ull, 125040ull) +
+                              HeapLine("HUDEditHeap", 1048560ull, 0ull) +
+                              "LogMemory: Inform: Memory report pool=SoldierAnimation count=372 size=12 peak=99999 grown=62\r\n" +
+                              "LogSim: Inform: Soak turns=300\r\n" + HeapSource("exit") + RequiredHeaps("Runtime") +
+                              HeapLine("Runtime", 32235168ull, 19306976ull);
+    std::string sWhy;
+    CHECK(CheckHeapHeadroom(sGood, sWhy));
+    CHECK(!CheckHeapHeadroom(sGood + HeapLine("Lua", 16777216ull, 9730786ull), sWhy));
+    CHECK(sWhy.find("Lua") != std::string::npos);
+    CHECK(sWhy.find("exit") != std::string::npos);
+    CHECK(!CheckHeapHeadroom(sGood + HeapLine("Lua", 16777216ull, 9730786ull) +
+                                 HeapLine("Debug", 3145728ull, 2107638ull),
+                             sWhy));
+    CHECK(sWhy.find("Lua") != std::string::npos);
+    CHECK(sWhy.find("Debug") != std::string::npos);
+    CHECK(sWhy.find("; ") != std::string::npos);
+}
+
+TEST_CASE_NAMED(FHarnessCompareTestHeapRequired, "Unit::HarnessCompare::every report block needs its Runtime Lua and Application heap lines", "[SmokeFilter]")
+{
+    std::string sWhy;
+    const std::string sFull = HeapSource("turn1500") + RequiredHeaps(0) + HeapLine("HUDEditHeap", 1048560ull, 0ull);
+    CHECK(CheckHeapHeadroom(sFull + HeapSource("exit") + RequiredHeaps(0), sWhy));
+    CHECK(sWhy.empty());
+    for (size_t i = 0; i < sizeof(kRequiredHeaps) / sizeof(kRequiredHeaps[0]); ++i)
+    {
+        CAPTURE(kRequiredHeaps[i]);
+        CHECK(!CheckHeapHeadroom(sFull + HeapSource("exit") + RequiredHeaps(kRequiredHeaps[i]) +
+                                     HeapLine("HUDEditHeap", 1048560ull, 0ull),
+                                 sWhy));
+        CHECK(sWhy == std::string(kRequiredHeaps[i]) + " missing at source=exit");
+        CHECK(!CheckHeapHeadroom(HeapSource("turn1500") + RequiredHeaps(kRequiredHeaps[i]) + HeapSource("exit") +
+                                     RequiredHeaps(0),
+                                 sWhy));
+        CHECK(sWhy == std::string(kRequiredHeaps[i]) + " missing at source=turn1500");
+    }
+    CHECK(!CheckHeapHeadroom(HeapSource("exit") + HeapLine("HUDEditHeap", 1048560ull, 0ull), sWhy));
+    CHECK(sWhy == "Runtime missing at source=exit; Lua missing at source=exit; Application missing at source=exit");
+    CHECK(!CheckHeapHeadroom(sFull + HeapSource("exit"), sWhy));
+    CHECK(sWhy == "Runtime missing at source=exit; Lua missing at source=exit; Application missing at source=exit");
+    CHECK(!CheckHeapHeadroom(RequiredHeaps("Lua") + HeapSource("exit") + RequiredHeaps(0), sWhy));
+    CHECK(sWhy == "Lua missing at source=none");
+}
+
+TEST_CASE_NAMED(FHarnessCompareTestHeapNumbers, "Unit::HarnessCompare::a heap line with a malformed or oversized number fails", "[SmokeFilter]")
+{
+    std::string sWhy;
+    CHECK(!CheckHeapHeadroom(HeapSource("exit") +
+                                 "LogMemory: Inform: Memory report heap=Runtime cap=99999999999999999999 peak=1 used=0 "
+                                 "allocs=1 failed=0\r\n",
+                             sWhy));
+    CHECK(!CheckHeapHeadroom(HeapSource("exit") +
+                                 "LogMemory: Inform: Memory report heap=Runtime cap=32235168 peak=-1 used=0 allocs=1 "
+                                 "failed=0\r\n",
+                             sWhy));
+    CHECK(!CheckHeapHeadroom(HeapSource("exit") +
+                                 "LogMemory: Inform: Memory report heap=Runtime cap=32235168 peak=1\r\n",
+                             sWhy));
 }

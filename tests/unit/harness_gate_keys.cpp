@@ -152,7 +152,7 @@ KeyInput PinnedInput()
     k.kFiles["cmd:tests\\unit\\movie_corpus.cpp"] = "m1";
     k.kFiles["SRC\\Common\\Shared.h"] = "s1";
     k.kFiles["tests\\README.md"] = "r1";
-    k.kFiles["tests\\baseline\\v143\\mem-peaks.txt"] = "p1";
+    k.kFiles["tests\\baseline\\v143\\digests.txt"] = "p1";
     k.kFiles["tests\\hardening.ps1"] = "h1";
     k.kFiles["gate-step-definition"] = "d1";
     return k;
@@ -263,9 +263,9 @@ TEST_CASE_NAMED(FGateKeysTest2, "Unit::Gate::key text is pinned", "[EngineFilter
     CHECK(kKey.bValid);
     CHECK(kKey.sPlatform == "Win32");
     CHECK(kKey.sRunText == sRun);
-    CHECK(kKey.sJudgeText == "tests\\baseline\\v143\\mem-peaks.txt\tp1");
+    CHECK(kKey.sJudgeText == "tests\\baseline\\v143\\digests.txt\tp1");
     CHECK(kKey.sRunKey == "1633eb1c99e472619ef924d21fb87cbc8d60f1534ad4cae24167449af5019bc9");
-    CHECK(kKey.sJudgeKey == "fffd2df2e09fb375e88ad816e93321a40ecc9ea13efa373609bd52b25f7d1364");
+    CHECK(kKey.sJudgeKey == "93866021b56bfedd7ec37c6a9a89840ed3f83483cae4504d425c3d025cbbeed6");
     REQUIRE(kKeyHeaderCount == 14);
     for (size_t i = 0; i < kKeyHeaderCount; ++i)
     {
