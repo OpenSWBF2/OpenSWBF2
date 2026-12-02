@@ -164,8 +164,8 @@ void pcPerVertexDiffuseLightingShader::Render_Prog1(const RenderItem* pItem, uns
 
             RedRenderer::pcSetTexture(0, RedTexture::Find(PblHash("flames1")));
             RedRenderer::pcSetTexture(1, RedTexture::Find(PblHash("white")));
-            RedRenderer::pcGetDevice()->SetPixelShaderConstantF(0, &RedColorValue::WHITE.r, 1);
-            RedRenderer::pcGetDevice()->SetPixelShaderConstantF(1, &RedColorValue::BLACK.r, 1);
+            dx::StateManager_DX::GetInstance().SetPixelShaderConstantF(0, &RedColorValue::WHITE.r, 1);
+            dx::StateManager_DX::GetInstance().SetPixelShaderConstantF(1, &RedColorValue::BLACK.r, 1);
             RedRenderer::pcSetSamplerState(0, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
             RedRenderer::pcSetSamplerState(0, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
             RedRenderer::pcSetTextureStageState(0, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_PROJECTED);
@@ -176,7 +176,7 @@ void pcPerVertexDiffuseLightingShader::Render_Prog1(const RenderItem* pItem, uns
             RedRenderer::pcSetSamplerState(1, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
             RedRenderer::pcSetSamplerState(1, D3DSAMP_MINFILTER, D3DTEXF_LINEAR);
             RedRenderer::pcSetSamplerState(1, D3DSAMP_MIPFILTER, D3DTEXF_LINEAR);
-            RedRenderer::pcGetDevice()->SetPixelShaderConstantF(
+            dx::StateManager_DX::GetInstance().SetPixelShaderConstantF(
                 2, &pLighting->pDirectionalLights[0]->m_color.r, 1);
         }
 

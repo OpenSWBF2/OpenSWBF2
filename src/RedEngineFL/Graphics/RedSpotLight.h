@@ -46,7 +46,7 @@ public:
     mutable PblMatrix m_mProjection;
     mutable bool m_bProjectionDirty;
     bool m_bBidirectional;
-    D3DLIGHT9 m_d3dLight;
+    RedLightData m_d3dLight;
     float m_fRadiusInv;
     float m_fRadiusInvSq;
     float m_fShadowRadius;

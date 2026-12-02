@@ -103,7 +103,7 @@ void pcShadowQuadShader::Render_Prog1(const RenderItem* pItem, unsigned int) con
     const RedColor& c = pItem->tweakColor;
     PblVector4 vColor(c.r * (1.0f / 255.0f), c.g * (1.0f / 255.0f), c.b * (1.0f / 255.0f),
                       c.a * (1.0f / 255.0f));
-    RedRenderer::pcGetDevice()->SetPixelShaderConstantF(0, &vColor.x, 1);
+    dx::StateManager_DX::GetInstance().SetPixelShaderConstantF(0, &vColor.x, 1);
     RedRenderer::pcLoadFormat(m_pVertexInputFormat);
     pItem->pPrim->Draw();
 }

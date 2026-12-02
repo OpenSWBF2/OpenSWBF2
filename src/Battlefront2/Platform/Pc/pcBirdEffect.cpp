@@ -141,7 +141,7 @@ pcRedPrimitive* BirdParticle::CreateCompressedGeometry()
     float fSize = mType.mSize * 0.5f;
     float fExtent = mType.mSize * 2.0f * 0.5f;
 
-    pcRedPrimitive* pPrimitive = pcRedPrimitive::Create(D3DPT_TRIANGLELIST, 0x9282,
+    pcRedPrimitive* pPrimitive = pcRedPrimitive::Create(RED_PT_TRIANGLELIST, 0x9282,
                                                         sizeof(BirdCompressedVertex), 30, 0, false);
     PblBox box;
     box._vMin = PblVector3(-fExtent, -fExtent, -fExtent);
@@ -214,7 +214,7 @@ pcRedPrimitive* BirdParticle::CreateGeometry()
 {
     float fSize = mType.mSize * 0.5f;
 
-    pcRedPrimitive* pPrimitive = pcRedPrimitive::Create(D3DPT_TRIANGLELIST, 0x282, sizeof(BirdVertex), 30, 0, false);
+    pcRedPrimitive* pPrimitive = pcRedPrimitive::Create(RED_PT_TRIANGLELIST, 0x282, sizeof(BirdVertex), 30, 0, false);
     if (pPrimitive)
     {
         BirdVertex* pVerts = (BirdVertex*)pPrimitive->BeginVertexData();

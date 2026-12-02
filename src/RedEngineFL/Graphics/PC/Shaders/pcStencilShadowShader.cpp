@@ -228,10 +228,10 @@ void pcStencilShadowShader::RenderVolume(const RenderItem* pItem, unsigned int) 
             return;
         }
         RedRenderer::pcSetCullMode(PCREDCULL_BACK);
-        RedRenderer::pcGetDevice()->SetPixelShaderConstantF(0, s_DebugBackFaceColor, 1);
+        dx::StateManager_DX::GetInstance().SetPixelShaderConstantF(0, s_DebugBackFaceColor, 1);
         pItem->pPrim->Draw();
         RedRenderer::pcSetCullMode(PCREDCULL_FRONT);
-        RedRenderer::pcGetDevice()->SetPixelShaderConstantF(0, s_DebugFrontFaceColor, 1);
+        dx::StateManager_DX::GetInstance().SetPixelShaderConstantF(0, s_DebugFrontFaceColor, 1);
     }
     else
     {
@@ -259,10 +259,10 @@ void pcStencilShadowShader::RenderVolume(const RenderItem* pItem, unsigned int) 
         RedRenderer::pcSetCullMode(PCREDCULL_NONE);
         RedRenderer::pcSetRenderState(D3DRS_FILLMODE, D3DFILL_WIREFRAME);
         RedRenderer::pcSetRenderState(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
-        RedRenderer::pcGetDevice()->SetPixelShaderConstantF(0, s_DebugNearWireColor, 1);
+        dx::StateManager_DX::GetInstance().SetPixelShaderConstantF(0, s_DebugNearWireColor, 1);
         pItem->pPrim->Draw();
         RedRenderer::pcSetRenderState(D3DRS_ZFUNC, D3DCMP_GREATEREQUAL);
-        RedRenderer::pcGetDevice()->SetPixelShaderConstantF(0, s_DebugFarWireColor, 1);
+        dx::StateManager_DX::GetInstance().SetPixelShaderConstantF(0, s_DebugFarWireColor, 1);
         pItem->pPrim->Draw();
         RedRenderer::pcSetRenderState(D3DRS_FILLMODE, D3DFILL_SOLID);
     }

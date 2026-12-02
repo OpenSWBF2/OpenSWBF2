@@ -1151,6 +1151,13 @@ void VidMode_Init(IDirect3D9* pD3D)
     VidConfig::SaveConfigFile();
 }
 
+void VidMode_InitProbe()
+{
+    IDirect3D9* pD3D = Direct3DCreate9(D3D_SDK_VERSION);
+    RedVideoConfig::VidMode_Init(pD3D);
+    pD3D->Release();
+}
+
 // FUNCTION: SWBF2 0x006eb190
 bool VidMode_IsDriverMultisampling()
 {

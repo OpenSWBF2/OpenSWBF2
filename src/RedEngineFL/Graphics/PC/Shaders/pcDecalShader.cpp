@@ -134,7 +134,7 @@ void pcDecalShader::Render_Prog1(const RenderItem* pItem, unsigned int) const
     afConstants[1].g = light.g;
     afConstants[1].b = light.b;
     afConstants[1].a = light.a;
-    RedRenderer::pcGetDevice()->SetPixelShaderConstantF(0, &afConstants[0].r, 2);
+    dx::StateManager_DX::GetInstance().SetPixelShaderConstantF(0, &afConstants[0].r, 2);
 
     pItem->pPrim->Draw();
 }

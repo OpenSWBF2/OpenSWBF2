@@ -103,7 +103,7 @@ void BlurEffect::Render(unsigned int value) const
     pcCopyBackBuffer();
 
     pcRedPrimitive* pPrimitive =
-        pcRedPrimitive::Create(D3DPT_TRIANGLESTRIP, 0x202, 20, 4, 0, false);
+        pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, 0x202, 20, 4, 0, false);
     FilterVertex* pFilterVerts = (FilterVertex*)pPrimitive->BeginVertexData();
     if (!pFilterVerts)
     {
@@ -145,7 +145,7 @@ void BlurEffect::Render(unsigned int value) const
     color.a = (unsigned char)(int)(m_constantBlend * 255.0f);
     m_pClearShader->SetBlendMode(pcClearShader::BLENDMODE_CONSTANT_BLEND);
 
-    pPrimitive = pcRedPrimitive::Create(D3DPT_TRIANGLESTRIP, 0x203, 24, 4, 0, false);
+    pPrimitive = pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, 0x203, 24, 4, 0, false);
     BlurVertex* pBlurVerts = (BlurVertex*)pPrimitive->BeginVertexData();
     if (!pBlurVerts)
     {
@@ -188,11 +188,5 @@ void BlurEffect::pcCopyBackBuffer() const
     dest.bottom = (int)((fMaxY - fMinY) * m_downSizeFactor);
 
     RedTexture* pBuffer = RedRenderer::pcGetBuffer(PC_BUFFER_TEMP);
-    IDirect3DSurface9* pBackBuffer;
-    RedRenderer::pcGetDevice()->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &pBackBuffer);
-    IDirect3DSurface9* pDest;
-    ((IDirect3DTexture9*)pBuffer->m_pTexture)->GetSurfaceLevel(0, &pDest);
-    RedRenderer::pcGetDevice()->StretchRect(pBackBuffer, &src, pDest, &dest, D3DTEXF_NONE);
-    pBackBuffer->Release();
-    pDest->Release();
+    RedRenderer::pcCopyBackBuffer(&src, pBuffer, &dest);
 }

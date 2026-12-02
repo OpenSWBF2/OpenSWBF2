@@ -8,6 +8,18 @@
 #include "PebbleFL/Common/PblUnicode.h"
 #include "RedEngineFL/Util/RedLocalizeDB.h"
 
+#define D3DX_FILTER_NONE (1 << 0)
+
+extern "C"
+{
+HRESULT WINAPI D3DXCheckTextureRequirements(LPDIRECT3DDEVICE9 pDevice, UINT* pWidth, UINT* pHeight,
+                                            UINT* pNumMipLevels, DWORD uUsage, D3DFORMAT* pFormat, D3DPOOL ePool);
+HRESULT WINAPI D3DXLoadSurfaceFromSurface(LPDIRECT3DSURFACE9 pDestSurface, const PALETTEENTRY* pDestPalette,
+                                          const RECT* pDestRect, LPDIRECT3DSURFACE9 pSrcSurface,
+                                          const PALETTEENTRY* pSrcPalette, const RECT* pSrcRect, DWORD uFilter,
+                                          D3DCOLOR uColorKey);
+}
+
 extern bool g_bNoRender;
 
 // SYNTHETIC: SWBF2 0x00407750
@@ -846,6 +858,118 @@ bool RedTexture::pcDefaultPoolCreated()
         }
     }
     return true;
+}
+
+RedTexture* RedTexture::pcCreateFromBits(unsigned int uiWidth, unsigned int uiHeight,
+                                         const void* pBits, unsigned int uiBytes,
+                                         unsigned int uiNameHash)
+{
+    IDirect3DTexture9* pTexture;
+    RedRenderer::pcGetDevice()->CreateTexture(uiWidth, uiHeight, 1, 0, D3DFMT_A4R4G4B4,
+                                             D3DPOOL_MANAGED, &pTexture, 0);
+
+    D3DLOCKED_RECT lr;
+    pTexture->LockRect(0, &lr, 0, 0);
+    unsigned char* pRow = (unsigned char*)lr.pBits;
+    const unsigned char* pSrc = (const unsigned char*)pBits;
+    for (unsigned int uiRow = 0; uiRow < uiHeight && uiBytes > 0; ++uiRow)
+    {
+        const unsigned int uiCopy = uiBytes < uiWidth * 2 ? uiBytes : uiWidth * 2;
+        memcpy(pRow, pSrc, uiCopy);
+        pRow += lr.Pitch;
+        pSrc += uiCopy;
+        uiBytes -= uiCopy;
+    }
+    pTexture->UnlockRect(0);
+
+    RedTexture* pResult = new RedTexture(pTexture, uiNameHash);
+    pTexture->Release();
+    return pResult;
+}
+
+bool RedTexture::pcGetLevelSize(unsigned int& uiWidth, unsigned int& uiHeight) const
+{
+    IDirect3DTexture9* pTex = (IDirect3DTexture9*)m_pTexture;
+    D3DSURFACE_DESC kDesc;
+    if (FAILED(pTex->GetLevelDesc(0, &kDesc)))
+    {
+        return false;
+    }
+    uiWidth = kDesc.Width;
+    uiHeight = kDesc.Height;
+    return true;
+}
+
+const char* RedTexture::pcReadArgb(unsigned int uiWidth, unsigned int uiHeight,
+                                   void (*pfnRows)(const void* pBits, int iPitch,
+                                                   unsigned int uiWidth,
+                                                   unsigned int uiHeight)) const
+{
+    IDirect3DTexture9* pTex = (IDirect3DTexture9*)m_pTexture;
+    IDirect3DDevice9* pDevice = RedRenderer::pcGetDevice();
+    if (!pDevice)
+    {
+        return "readback";
+    }
+
+    const char* pcReason = "readback";
+    IDirect3DSurface9* pSrc = 0;
+    IDirect3DSurface9* pDst = 0;
+    if (SUCCEEDED(pTex->GetSurfaceLevel(0, &pSrc))
+        && SUCCEEDED(pDevice->CreateOffscreenPlainSurface(uiWidth, uiHeight,
+                                                          D3DFMT_A8R8G8B8, D3DPOOL_SCRATCH,
+                                                          &pDst, 0))
+        && SUCCEEDED(D3DXLoadSurfaceFromSurface(pDst, 0, 0, pSrc, 0, 0, D3DX_FILTER_NONE, 0)))
+    {
+        D3DLOCKED_RECT kLr;
+        if (SUCCEEDED(pDst->LockRect(&kLr, 0, D3DLOCK_READONLY)))
+        {
+            pfnRows(kLr.pBits, kLr.Pitch, uiWidth, uiHeight);
+            pDst->UnlockRect();
+            pcReason = 0;
+        }
+    }
+    if (pDst)
+    {
+        pDst->Release();
+    }
+    if (pSrc)
+    {
+        pSrc->Release();
+    }
+    return pcReason;
+}
+
+RedTextureSurface* RedTexture::pcAcquireSurface() const
+{
+    IDirect3DSurface9* pSurface = 0;
+    if (FAILED(((IDirect3DTexture9*)m_pTexture)->GetSurfaceLevel(0, &pSurface)))
+    {
+        return 0;
+    }
+    return (RedTextureSurface*)pSurface;
+}
+
+bool RedTexture::pcLockSurface(RedTextureSurface* pSurface, void*& pBits, int& iPitch)
+{
+    D3DLOCKED_RECT rect;
+    if (FAILED(((IDirect3DSurface9*)pSurface)->LockRect(&rect, 0, 0)))
+    {
+        return false;
+    }
+    pBits = rect.pBits;
+    iPitch = rect.Pitch;
+    return true;
+}
+
+void RedTexture::pcUnlockSurface(RedTextureSurface* pSurface)
+{
+    ((IDirect3DSurface9*)pSurface)->UnlockRect();
+}
+
+void RedTexture::pcReleaseSurface(RedTextureSurface* pSurface)
+{
+    ((IDirect3DSurface9*)pSurface)->Release();
 }
 
 // LIBRARY: SWBF2 0x007548f6

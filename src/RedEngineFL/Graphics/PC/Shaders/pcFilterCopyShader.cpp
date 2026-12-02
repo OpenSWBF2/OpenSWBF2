@@ -125,7 +125,7 @@ unsigned int pcFilterCopyShader::GetState_Prog1(const RenderItem*) const
 void pcFilterCopyShader::Render_Prog1(const RenderItem* pItem, unsigned int uiPass) const
 {
     RedTexture* pOldTarget = RedRenderer::pcGetRenderTarget();
-    IDirect3DSurface9* pOldDepth = RedRenderer::pcGetDepthTarget();
+    RedDepthSurface* pOldDepth = RedRenderer::pcGetDepthTarget();
     RedViewport viewport;
     RedRenderer::pcGetViewport(viewport);
 
@@ -150,7 +150,7 @@ void pcFilterCopyShader::Render_Prog1(const RenderItem* pItem, unsigned int uiPa
             {
                 RedRenderer::pcSetTexture(i, 0);
                 const RedColorValue coefficient(0.0f, 0.0f, 0.0f, 0.0f);
-                RedRenderer::pcGetDevice()->SetPixelShaderConstantF(i, &coefficient.r, 1);
+                dx::StateManager_DX::GetInstance().SetPixelShaderConstantF(i, &coefficient.r, 1);
                 pRegs[40 + i].component[0] = 0.0f;
                 pRegs[40 + i].component[1] = 0.0f;
             }
@@ -159,7 +159,7 @@ void pcFilterCopyShader::Render_Prog1(const RenderItem* pItem, unsigned int uiPa
                 RedRenderer::pcSetTexture(i, m_srcTex);
                 const float fValue = m_samples[m_curSample].fValue;
                 const RedColorValue coefficient(fValue, fValue, fValue, fValue);
-                RedRenderer::pcGetDevice()->SetPixelShaderConstantF(i, &coefficient.r, 1);
+                dx::StateManager_DX::GetInstance().SetPixelShaderConstantF(i, &coefficient.r, 1);
                 const RedTexture* pSrc = m_srcTex;
                 const float fOffsetU = m_samples[m_curSample].fOffsetX / (float)pSrc->m_uiWidth;
                 const float fOffsetV = m_samples[m_curSample].fOffsetY / (float)pSrc->m_uiHeight;

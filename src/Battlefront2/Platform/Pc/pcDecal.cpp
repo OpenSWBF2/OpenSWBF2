@@ -22,7 +22,7 @@ void DecalManager::PlatformRender(unsigned int uFlags) const
         }
 
         pcRedPrimitive* pPrimitive = pcRedPrimitive::Create(
-            D3DPT_TRIANGLESTRIP, 0x282, sizeof(Decal::DecalVertex), itClass->m_totalFrameVertices,
+            RED_PT_TRIANGLESTRIP, 0x282, sizeof(Decal::DecalVertex), itClass->m_totalFrameVertices,
             itClass->m_totalFrameIndices + 2 * itClass->m_totalVisible, false);
         Decal::DecalVertex* pVertices = (Decal::DecalVertex*)pPrimitive->BeginVertexData();
         if (!pVertices)

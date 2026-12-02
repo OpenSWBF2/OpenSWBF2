@@ -387,7 +387,7 @@ void PlayerProfile::tPCOpt::ResetToDefault()
     mJoyEnabled = true;
     mWindowed = false;
     mVSync = false;
-    mMultiSample = D3DMULTISAMPLE_NONE;
+    mMultiSample = RED_MULTISAMPLE_NONE;
     mMultiSampleQuality = 0;
 
     renderOptions = RedAutoSettings::GetRenderOptions();
@@ -454,18 +454,18 @@ struct TargetMode
     unsigned int uiClientW;
     unsigned int uiClientH;
     bool bVSync;
-    D3DMULTISAMPLE_TYPE msType;
+    RedMultiSampleType msType;
     unsigned long ulMSQuality;
 };
 
-static DisplayRequestTag sAppliedPC = { false, 0, 0, 0, false, false, (D3DMULTISAMPLE_TYPE)0, 0,
+static DisplayRequestTag sAppliedPC = { false, 0, 0, 0, false, false, (RedMultiSampleType)0, 0,
                                         false, 0, 0, false, false };
 
 static bool sArmMenuConfirm;
 static DisplayLogic::ConfirmPhase sConfirmPhase = DisplayLogic::kConfirmNone;
 static DWORD sConfirmStart;
 static unsigned int sConfirmSkewMs;
-static DisplayRequestTag sConfirmRevert = { false, 0, 0, 0, false, false, (D3DMULTISAMPLE_TYPE)0,
+static DisplayRequestTag sConfirmRevert = { false, 0, 0, 0, false, false, (RedMultiSampleType)0,
                                             0, false, 0, 0, false, false };
 static bool sConfirmHaveTarget;
 static unsigned int sConfirmResult;
@@ -520,7 +520,7 @@ static void ComputeTargetMode(const PlayerProfile::tPCOpt& rOpt, bool bQuiet, Ta
     unsigned int uiWidth = 0;
     unsigned int uiHeight = 0;
 
-    D3DMULTISAMPLE_TYPE msType = rOpt.mMultiSample;
+    RedMultiSampleType msType = rOpt.mMultiSample;
     unsigned long ulMSQuality = rOpt.mMultiSampleQuality;
 
     const DisplayLogic::DisplayMode eMode =
@@ -555,7 +555,7 @@ static void ComputeTargetMode(const PlayerProfile::tPCOpt& rOpt, bool bQuiet, Ta
     uiHeight = kSize.uiBackH;
     if (kSize.bClearMsaa)
     {
-        msType = (D3DMULTISAMPLE_TYPE)0;
+        msType = (RedMultiSampleType)0;
         ulMSQuality = 0;
     }
 
@@ -574,7 +574,7 @@ static void ComputeTargetMode(const PlayerProfile::tPCOpt& rOpt, bool bQuiet, Ta
             LOG(LogRender, Warning, "Display multisample ms=%d q=%u unsupported, off",
                 (int)msType, (unsigned int)ulMSQuality);
         }
-        msType = (D3DMULTISAMPLE_TYPE)0;
+        msType = (RedMultiSampleType)0;
         ulMSQuality = 0;
     }
 
@@ -583,11 +583,11 @@ static void ComputeTargetMode(const PlayerProfile::tPCOpt& rOpt, bool bQuiet, Ta
         if (!RedVideoConfig::VidMode_Usable((int)uiWidth, (int)uiHeight, msType,
                                             ulMSQuality))
         {
-            msType = (D3DMULTISAMPLE_TYPE)0;
+            msType = (RedMultiSampleType)0;
             ulMSQuality = 0;
 
             if (!RedVideoConfig::VidMode_Usable((int)uiWidth, (int)uiHeight,
-                                                (D3DMULTISAMPLE_TYPE)0, 0))
+                                                (RedMultiSampleType)0, 0))
             {
                 uiWidth = 0;
                 uiHeight = 0;
@@ -1201,7 +1201,7 @@ void PlayerProfile::tPCOpt::ApplyPostLoadSettings()
 {
     RedRenderer::pcSetRenderOptions(renderOptions);
 
-    if (RedRenderer::pcGetDeviceCaps().DevCaps2 & D3DDEVCAPS2_CAN_STRETCHRECT_FROM_TEXTURES)
+    if (RedRenderer::pcCanStretchFromTextures())
     {
         const auto& options = RedRenderer::pcGetRenderOptions();
         RedParticleRenderer::s_blurEnable = true;

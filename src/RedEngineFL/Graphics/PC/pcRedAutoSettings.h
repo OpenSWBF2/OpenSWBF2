@@ -149,6 +149,7 @@ extern bool m_VidModeFileRead;
 #endif
 
 void VidMode_Init(IDirect3D9* pD3D);
+void VidMode_InitProbe();
 void VidMode_StartupVoodoo(IDirect3D9* pD3D);
 
 bool VidMode_IsDriverMultisampling();

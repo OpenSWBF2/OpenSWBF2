@@ -71,7 +71,7 @@ void HeatShimmerEffect::PlatformPostReadInit()
     {
         s_pPrimitive->Release();
     }
-    s_pPrimitive = pcRedPrimitive::Create(D3DPT_TRIANGLESTRIP, 0x282, sizeof(HeatShimmerVertexT),
+    s_pPrimitive = pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, 0x282, sizeof(HeatShimmerVertexT),
                                            uNumVertices, uNumIndices, true);
 
     const RedCamera* pCamera = RedRenderer::GetCamera();

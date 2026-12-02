@@ -23,7 +23,7 @@ struct LeafCompressedVertex
 // FUNCTION: SWBF2 0x0041a380
 pcRedPrimitive* FallingLeafParticle::CreateGeometry(float fSize, RedColor color)
 {
-    pcRedPrimitive* pPrimitive = pcRedPrimitive::Create(D3DPT_TRIANGLESTRIP, 0x282, 24, 4, 0, false);
+    pcRedPrimitive* pPrimitive = pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, 0x282, 24, 4, 0, false);
     LeafVertex* pVertices = (LeafVertex*)pPrimitive->BeginVertexData();
     if (pVertices)
     {
@@ -50,7 +50,7 @@ pcRedPrimitive* FallingLeafParticle::CreateGeometry(float fSize, RedColor color)
 // FUNCTION: SWBF2 0x0041a470
 pcRedPrimitive* FallingLeafParticle::CreateCompressedGeometry(float fSize, RedColor color)
 {
-    pcRedPrimitive* pPrimitive = pcRedPrimitive::Create(D3DPT_TRIANGLESTRIP, 0x9282, sizeof(LeafCompressedVertex), 4, 0, false);
+    pcRedPrimitive* pPrimitive = pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, 0x9282, sizeof(LeafCompressedVertex), 4, 0, false);
     const PblBox bbox(-0.25f, -0.25f, -0.25f, 0.25f, 0.25f, 0.25f);
     pPrimitive->m_bbox = bbox;
     CompressedPos::SetBoundingBox(bbox);

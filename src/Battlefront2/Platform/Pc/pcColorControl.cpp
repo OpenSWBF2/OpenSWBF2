@@ -43,7 +43,7 @@ void ColorControl::InitGammaRampDisplay()
 }
 
 // FUNCTION: SWBF2 0x00410420
-void ColorControl::UpdateDisplay(D3DGAMMARAMP& ramp)
+void ColorControl::UpdateDisplay(RedGammaRamp& ramp)
 {
     int i;
 

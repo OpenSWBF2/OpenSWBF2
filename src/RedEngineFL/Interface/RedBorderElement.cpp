@@ -235,7 +235,7 @@ void RedBorderElement::RenderUsingContext(const PblMatrix& mContext, const RedCo
     BeforeRender();
 
     pcRedPrimitive* pPrimitive = pcRedPrimitive::Create(
-        D3DPT_TRIANGLESTRIP, 0x202, sizeof(Vertex), 16, 28, false);
+        RED_PT_TRIANGLESTRIP, 0x202, sizeof(Vertex), 16, 28, false);
 
     void* pVertexData = pPrimitive->BeginVertexData();
     unsigned short* pIndexData = pPrimitive->BeginIndexData();

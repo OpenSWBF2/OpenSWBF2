@@ -303,9 +303,9 @@ bool FGameRenderPacingTest::RunTest(char const* pcParameters)
     char acInterval[16];
     _snprintf(acInterval, sizeof(acInterval) - 1, "0x%08lX", kState.ulInterval);
     acInterval[sizeof(acInterval) - 1] = 0;
-    char const* pcVsync = kState.ulInterval == D3DPRESENT_INTERVAL_IMMEDIATE
+    char const* pcVsync = kState.ulInterval == RED_PRESENT_INTERVAL_IMMEDIATE
                               ? "off"
-                              : (kState.ulInterval == D3DPRESENT_INTERVAL_TWO ? "half" : "on");
+                              : (kState.ulInterval == RED_PRESENT_INTERVAL_TWO ? "half" : "on");
     CheckCount(*this, pcParameters, "fps", kState.uFps);
     CheckText(*this, pcParameters, "vsync", pcVsync);
     CheckText(*this, pcParameters, "interval", acInterval);
@@ -628,7 +628,7 @@ bool FGameRenderTierShaderPipeTest::RunTest(char const* pcParameters)
         kFile.Close();
     }
     apShaders[0] = CreateTierTestShader();
-    pcRedPrimitive* pPrim = pcRedPrimitive::Create(D3DPT_TRIANGLESTRIP, 0x203, 24, 4, 0, false);
+    pcRedPrimitive* pPrim = pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, 0x203, 24, 4, 0, false);
     for (int i = 0; i < 2; ++i)
     {
         if (apShaders[i])

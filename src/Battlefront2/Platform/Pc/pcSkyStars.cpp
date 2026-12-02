@@ -32,7 +32,7 @@ void SkyStars::_PlatformRenderField(const StarField& field, unsigned int,
                                     const PblMatrix** ppMatrices, int iNumMatrices) const
 {
     const PblBox box(-1.5f, -0.5f, -1.5f, 1.5f, 1.5f, 1.5f);
-    pcRedPrimitive* pPrimitive = pcRedPrimitive::Create(D3DPT_POINTLIST, 0x102, 16,
+    pcRedPrimitive* pPrimitive = pcRedPrimitive::Create(RED_PT_POINTLIST, 0x102, 16,
                                                          field.uiNumStars, 0, false);
     pPrimitive->m_bbox = box;
     Star* pVertices = (Star*)pPrimitive->BeginVertexData();

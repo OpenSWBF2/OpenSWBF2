@@ -148,16 +148,16 @@ void LensFlareEffect::LensFlareList::Render<FlareVertex, 642>() const;
 // FUNCTION: SWBF2 0x0041bc00
 void LensFlareEffect::PlatformInit()
 {
-    s_sampleTex = new RedTexture(64, 64, D3DFMT_A8R8G8B8, 1, D3DUSAGE_RENDERTARGET,
-                                 D3DPOOL_DEFAULT, 0);
-    s_intensityTex = new RedTexture(16, 16, D3DFMT_A8R8G8B8, 1, D3DUSAGE_RENDERTARGET,
-                                    D3DPOOL_DEFAULT, 0);
+    s_sampleTex = new RedTexture(64, 64, RED_FMT_A8R8G8B8, 1, RED_USAGE_RENDERTARGET,
+                                 RED_POOL_DEFAULT, 0);
+    s_intensityTex = new RedTexture(16, 16, RED_FMT_A8R8G8B8, 1, RED_USAGE_RENDERTARGET,
+                                    RED_POOL_DEFAULT, 0);
     s_pClearShader = pcRedShader::Create(0x5c6e1222 /* "clear" */, 3, 0, 0, 0x80000,
                                          RedColor::WHITE, RedColor::BLACK, 32.0f);
 
     if (RedRenderer::pcGetGeometryMode() == GEOMETRYMODE_UNCOMPRESSED)
     {
-        s_samplePoints = pcRedPrimitive::Create(D3DPT_POINTLIST, 2, 12, 256, 0, true);
+        s_samplePoints = pcRedPrimitive::Create(RED_PT_POINTLIST, 2, 12, 256, 0, true);
         float* v = (float*)s_samplePoints->BeginVertexData();
         if (!v)
         {
@@ -188,7 +188,7 @@ void LensFlareEffect::PlatformInit()
     }
     else
     {
-        s_samplePoints = pcRedPrimitive::Create(D3DPT_POINTLIST, 0x1002, 8, 256, 0, true);
+        s_samplePoints = pcRedPrimitive::Create(RED_PT_POINTLIST, 0x1002, 8, 256, 0, true);
         s_samplePoints->m_bbox = PblBox(0.0f, 0.0f, 0.0f, 17.0f, 17.0f, 0.0f);
         CompressedPos::SetBoundingBox(PblBox(0.0f, 0.0f, 0.0f, 17.0f, 17.0f, 0.0f));
         short* v = (short*)s_samplePoints->BeginVertexData();
@@ -629,15 +629,15 @@ void LensFlareEffect::LensFlareList::Render<FlareVertex, 642>() const
         pClearBuffer->Unlock();
 
         pcRedPrimitive* pFlarePrimitive = pcRedPrimitive::Create(
-            D3DPT_TRIANGLESTRIP, iNumFlareVertices - 2, 642, iNumFlareVertices, uiFlareStart,
+            RED_PT_TRIANGLESTRIP, iNumFlareVertices - 2, 642, iNumFlareVertices, uiFlareStart,
             pFlareBuffer, 0, 0);
         pFlarePrimitive->m_bbox = s_boundingBox;
         pcRedPrimitive* pFillPrimitive = pcRedPrimitive::Create(
-            D3DPT_TRIANGLELIST, iNumFillVertices / 3, 642, iNumFillVertices, uiFillStart,
+            RED_PT_TRIANGLELIST, iNumFillVertices / 3, 642, iNumFillVertices, uiFillStart,
             pFillBuffer, 0, 0);
         pFillPrimitive->m_bbox = s_boundingBox;
         pcRedPrimitive* pClearPrimitive = pcRedPrimitive::Create(
-            D3DPT_TRIANGLELIST, iNumClearVertices / 3, 3, iNumClearVertices, uiClearStart,
+            RED_PT_TRIANGLELIST, iNumClearVertices / 3, 3, iNumClearVertices, uiClearStart,
             pClearBuffer, 0, 0);
 
         RedColor clearColor = { 0, 0, 0, 0 };
@@ -647,21 +647,10 @@ void LensFlareEffect::LensFlareList::Render<FlareVertex, 642>() const
         RedRenderer::pcRenderPrimitive(pFillPrimitive, s_pFillShader,
                                        RedRenderer::GetCamera()->GetMatrix(), fillColor, 0x200, 0, 0, 0);
 
-        IDirect3DSurface9* pBackBuffer;
-        RedRenderer::pcGetDevice()->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &pBackBuffer);
-        IDirect3DSurface9* pSampleSurface;
-        ((IDirect3DTexture9*)s_sampleTex->m_pTexture)->GetSurfaceLevel(0, &pSampleSurface);
-        RedRenderer::pcGetDevice()->ColorFill(pSampleSurface, 0, RedColor(0, 0, 0, 0));
-        for (int i = 0; i < iNumFlares; i++)
-        {
-            RedRenderer::pcGetDevice()->StretchRect(pBackBuffer, &sourceRects[i], pSampleSurface,
-                                                    &destRects[i], D3DTEXF_NONE);
-        }
-        pBackBuffer->Release();
-        pSampleSurface->Release();
+        RedRenderer::pcCopyBackBufferRects(s_sampleTex, sourceRects, destRects, iNumFlares);
 
         RedTexture* pRenderTarget = RedRenderer::pcGetRenderTarget();
-        IDirect3DSurface9* pDepthTarget = RedRenderer::pcGetDepthTarget();
+        RedDepthSurface* pDepthTarget = RedRenderer::pcGetDepthTarget();
         RedViewport viewport;
         RedRenderer::pcGetViewport(viewport);
         RedRenderer::pcSetRenderTarget(s_intensityTex, 0);
@@ -864,15 +853,15 @@ void LensFlareEffect::LensFlareList::Render<FlareCompressedVertex, 37506>() cons
         pClearBuffer->Unlock();
 
         pcRedPrimitive* pFlarePrimitive = pcRedPrimitive::Create(
-            D3DPT_TRIANGLESTRIP, iNumFlareVertices - 2, 37506, iNumFlareVertices, uiFlareStart,
+            RED_PT_TRIANGLESTRIP, iNumFlareVertices - 2, 37506, iNumFlareVertices, uiFlareStart,
             pFlareBuffer, 0, 0);
         pFlarePrimitive->m_bbox = s_boundingBox;
         pcRedPrimitive* pFillPrimitive = pcRedPrimitive::Create(
-            D3DPT_TRIANGLELIST, iNumFillVertices / 3, 37506, iNumFillVertices, uiFillStart,
+            RED_PT_TRIANGLELIST, iNumFillVertices / 3, 37506, iNumFillVertices, uiFillStart,
             pFillBuffer, 0, 0);
         pFillPrimitive->m_bbox = s_boundingBox;
         pcRedPrimitive* pClearPrimitive = pcRedPrimitive::Create(
-            D3DPT_TRIANGLELIST, iNumClearVertices / 3, 3, iNumClearVertices, uiClearStart,
+            RED_PT_TRIANGLELIST, iNumClearVertices / 3, 3, iNumClearVertices, uiClearStart,
             pClearBuffer, 0, 0);
 
         RedColor clearColor = { 0, 0, 0, 0 };
@@ -882,21 +871,10 @@ void LensFlareEffect::LensFlareList::Render<FlareCompressedVertex, 37506>() cons
         RedRenderer::pcRenderPrimitive(pFillPrimitive, s_pFillShader,
                                        RedRenderer::GetCamera()->GetMatrix(), fillColor, 0x200, 0, 0, 0);
 
-        IDirect3DSurface9* pBackBuffer;
-        RedRenderer::pcGetDevice()->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &pBackBuffer);
-        IDirect3DSurface9* pSampleSurface;
-        ((IDirect3DTexture9*)s_sampleTex->m_pTexture)->GetSurfaceLevel(0, &pSampleSurface);
-        RedRenderer::pcGetDevice()->ColorFill(pSampleSurface, 0, RedColor(0, 0, 0, 0));
-        for (int i = 0; i < iNumFlares; i++)
-        {
-            RedRenderer::pcGetDevice()->StretchRect(pBackBuffer, &sourceRects[i], pSampleSurface,
-                                                    &destRects[i], D3DTEXF_NONE);
-        }
-        pBackBuffer->Release();
-        pSampleSurface->Release();
+        RedRenderer::pcCopyBackBufferRects(s_sampleTex, sourceRects, destRects, iNumFlares);
 
         RedTexture* pRenderTarget = RedRenderer::pcGetRenderTarget();
-        IDirect3DSurface9* pDepthTarget = RedRenderer::pcGetDepthTarget();
+        RedDepthSurface* pDepthTarget = RedRenderer::pcGetDepthTarget();
         RedViewport viewport;
         RedRenderer::pcGetViewport(viewport);
         RedRenderer::pcSetRenderTarget(s_intensityTex, 0);

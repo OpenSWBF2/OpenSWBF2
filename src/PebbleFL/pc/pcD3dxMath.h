@@ -4,8 +4,6 @@
 #include <limits.h>
 #include <math.h>
 
-#define D3DX_FILTER_NONE (1 << 0)
-
 struct D3DXVECTOR3 : public D3DVECTOR
 {
 public:
@@ -245,11 +243,4 @@ D3DXMATRIX* WINAPI D3DXMatrixRotationZ(D3DXMATRIX* pOut, FLOAT fAngle);
 D3DXMATRIX* WINAPI D3DXMatrixRotationAxis(D3DXMATRIX* pOut, const D3DXVECTOR3* pV, FLOAT fAngle);
 D3DXMATRIX* WINAPI D3DXMatrixRotationQuaternion(D3DXMATRIX* pOut, const D3DXQUATERNION* pQ);
 D3DXQUATERNION* WINAPI D3DXQuaternionNormalize(D3DXQUATERNION* pOut, const D3DXQUATERNION* pQ);
-
-HRESULT WINAPI D3DXCheckTextureRequirements(LPDIRECT3DDEVICE9 pDevice, UINT* pWidth, UINT* pHeight,
-                                            UINT* pNumMipLevels, DWORD uUsage, D3DFORMAT* pFormat, D3DPOOL ePool);
-HRESULT WINAPI D3DXLoadSurfaceFromSurface(LPDIRECT3DSURFACE9 pDestSurface, const PALETTEENTRY* pDestPalette,
-                                          const RECT* pDestRect, LPDIRECT3DSURFACE9 pSrcSurface,
-                                          const PALETTEENTRY* pSrcPalette, const RECT* pSrcRect, DWORD uFilter,
-                                          D3DCOLOR uColorKey);
 }

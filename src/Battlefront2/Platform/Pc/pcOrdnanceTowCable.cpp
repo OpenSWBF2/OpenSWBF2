@@ -51,7 +51,7 @@ pcRedPrimitive* sCreateCableCompressedGeometry(const PblBox& box, const PblVecto
                                                const TexCoord* pUV, float fAlpha, int iNumPoints)
 {
     pcRedPrimitive* pPrimitive =
-        pcRedPrimitive::Create(D3DPT_TRIANGLESTRIP, 0x9282, sizeof(CableCompressedVertex), iNumPoints * 2, 0, false);
+        pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, 0x9282, sizeof(CableCompressedVertex), iNumPoints * 2, 0, false);
     pPrimitive->m_bbox = box;
 
     CompressedPos::SetBoundingBox(box);
@@ -95,7 +95,7 @@ pcRedPrimitive* sCreateCableGeometry(const PblBox& box, const PblVector3* pPoint
                                      float fThickness, const TexCoord* pUV, float fAlpha, int iNumPoints)
 {
     pcRedPrimitive* pPrimitive =
-        pcRedPrimitive::Create(D3DPT_TRIANGLESTRIP, 0x282, sizeof(CableVertex), iNumPoints * 2, 0, false);
+        pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, 0x282, sizeof(CableVertex), iNumPoints * 2, 0, false);
     pPrimitive->m_bbox = box;
 
     CableVertex* pVert = (CableVertex*)pPrimitive->BeginVertexData();

@@ -1,4 +1,3 @@
-#include <d3d9.h>
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -30,26 +29,21 @@
 // FUNCTION: SWBF2 0x00720b80
 void __cdecl RedWater::pcBeginVisibilityTest(unsigned int uiID)
 {
-    IDirect3DQuery9*& query = RedWater::m_aVisibilityCache[uiID - 1].pVisibilityQuery;
-    if (!query)
-    {
-        RedRenderer::pcGetDevice()->CreateQuery(D3DQUERYTYPE_OCCLUSION, &query);
-    }
-    query->Issue(D3DISSUE_BEGIN);
+    RedRenderer::pcQueryBegin(RedWater::m_aVisibilityCache[uiID - 1].pVisibilityQuery);
 }
 
 // FUNCTION: SWBF2 0x00720bc0
 bool RedWater::pcDeviceSupportsVisibilityTesting()
 {
-    return RedRenderer::pcGetDevice()->CreateQuery(D3DQUERYTYPE_OCCLUSION, 0) == D3D_OK;
+    return RedRenderer::pcQuerySupported();
 }
 
 // FUNCTION: SWBF2 0x00720c00
 unsigned int __cdecl RedWater::pcGetVisibilityTestResult(unsigned int uiID)
 {
     unsigned int visible = 0;
-    IDirect3DQuery9* query = RedWater::m_aVisibilityCache[uiID - 1].pVisibilityQuery;
-    if (!query || query->GetData(&visible, sizeof(visible), 0) != D3D_OK)
+    RedQuery* query = RedWater::m_aVisibilityCache[uiID - 1].pVisibilityQuery;
+    if (!query || !RedRenderer::pcQueryResult(query, visible))
     {
         return 100;
     }
@@ -59,7 +53,7 @@ unsigned int __cdecl RedWater::pcGetVisibilityTestResult(unsigned int uiID)
 // FUNCTION: SWBF2 0x00720be0
 void __cdecl RedWater::pcEndVisibilityTest(unsigned int uiID)
 {
-    RedWater::m_aVisibilityCache[uiID - 1].pVisibilityQuery->Issue(D3DISSUE_END);
+    RedRenderer::pcQueryEnd(RedWater::m_aVisibilityCache[uiID - 1].pVisibilityQuery);
 }
 
 // GLOBAL: SWBF2 0x009cab90
@@ -302,7 +296,7 @@ pcRedPrimitive* RedWater::pcCreateDynamicPatchPrimitive(
 {
     unsigned int uiNumX = (uiPointsX - 1) / uiStep + 1;
     unsigned int uiNumZ = (uiPointsZ - 1) / uiStep + 1;
-    pcRedPrimitive* pPrim = pcRedPrimitive::Create(D3DPT_TRIANGLESTRIP, FORMAT, sizeof(T),
+    pcRedPrimitive* pPrim = pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, FORMAT, sizeof(T),
                                                    uiNumX * uiNumZ,
                                                    2 * ((uiNumX - 1) * uiNumZ + uiNumX) - 4,
                                                    false);
@@ -373,7 +367,7 @@ pcRedPrimitive* RedWater::pcCreateStaticPatchPrimitive(
     float fStepZ = m_metersPerPatch / (float)(uiPointsZ - 1);
     float fX = 0.0f;
     pcRedPrimitive* pPrim = pcRedPrimitive::Create(
-        D3DPT_TRIANGLESTRIP, FORMAT, sizeof(T),
+        RED_PT_TRIANGLESTRIP, FORMAT, sizeof(T),
         uiPointsX * uiPointsZ,
         2 * ((uiPointsX - 1) * uiPointsZ + uiPointsX) - 4, true);
     T* pVert = (T*)pPrim->BeginVertexData();
@@ -508,7 +502,7 @@ void RedWater::pcRenderDistortionRing(pcRedShader* pShader, const PblVector3& vW
     PblBox box;
     box._vMin = vWorldMin;
     box._vMax = vWorldMax;
-    pcRedPrimitive* pPrim = pcRedPrimitive::Create(D3DPT_TRIANGLESTRIP, FORMAT, sizeof(T),
+    pcRedPrimitive* pPrim = pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, FORMAT, sizeof(T),
                                                    82, 0, false);
     pPrim->SetBoundingBox(box);
     CompressedPos::SetBoundingBox(box);
@@ -698,7 +692,7 @@ void RedWater::pcRenderDistortionWakeRing(pcRedShader* pShader, const PblVector3
     PblBox box;
     box._vMin = vWorldMin;
     box._vMax = vWorldMax;
-    pcRedPrimitive* pPrim = pcRedPrimitive::Create(D3DPT_TRIANGLESTRIP, FORMAT, sizeof(T),
+    pcRedPrimitive* pPrim = pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, FORMAT, sizeof(T),
                                                    uiNumVertices, 0, false);
     pPrim->m_bbox = box;
     CompressedPos::SetBoundingBox(box);
@@ -932,7 +926,7 @@ void RedWater::pcRenderWakeRing(pcRedShader* pShader, const PblVector3& vWorldMi
     PblBox box;
     box._vMin = vWorldMin;
     box._vMax = vWorldMax;
-    pcRedPrimitive* pPrim = pcRedPrimitive::Create(D3DPT_TRIANGLESTRIP, FORMAT, sizeof(T),
+    pcRedPrimitive* pPrim = pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, FORMAT, sizeof(T),
                                                    uiNumVertices, 0, false);
     pPrim->m_bbox = box;
     CompressedPos::SetBoundingBox(box);
@@ -1062,7 +1056,7 @@ void RedWater::pcRenderSplash(
     }
 
     PblBox box(vWorldMin, vWorldMax);
-    pcRedPrimitive* pPrim = pcRedPrimitive::Create(D3DPT_TRIANGLESTRIP, FORMAT, sizeof(T),
+    pcRedPrimitive* pPrim = pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, FORMAT, sizeof(T),
                                                    2 * iNumSegments + 2, 0, false);
     pPrim->SetBoundingBox(box);
     CompressedPos::SetBoundingBox(box);
@@ -1214,7 +1208,7 @@ void RedWater::PlatformCleanup()
         {
             if (m_aVisibilityCache[i].pVisibilityQuery)
             {
-                m_aVisibilityCache[i].pVisibilityQuery->Release();
+                RedRenderer::pcQueryRelease(m_aVisibilityCache[i].pVisibilityQuery);
             }
         }
         delete[] m_aVisibilityCache;
@@ -1619,7 +1613,7 @@ void* RedWater::PlatformReadCustomPatch(PblFileChunk* pChunk)
         if (pVertexBuffer && pIndexBuffer && (uiVertexFormat & 0xFFFF0FFF) == 0x222)
         {
             pcRedPrimitive* pPrimitive = pcRedPrimitive::Create(
-                D3DPT_TRIANGLESTRIP, uiNumIndices - 2, uiVertexFormat, uiNumVertices,
+                RED_PT_TRIANGLESTRIP, uiNumIndices - 2, uiVertexFormat, uiNumVertices,
                 uiStartVertex, pVertexBuffer, uiStartIndex, pIndexBuffer);
             pPrimitive->m_bbox = bbox;
             pIndexBuffer->Release();
@@ -1716,7 +1710,7 @@ void RedWater::PlatformRenderUnderWaterView(PblVector3* pVerts, int iNumVerts)
     }
 
     pcRedPrimitive* pPrimitive =
-        pcRedPrimitive::Create(D3DPT_TRIANGLEFAN, 3, sizeof(ScreenVertex), iNumVerts, 0, false);
+        pcRedPrimitive::Create(RED_PT_TRIANGLEFAN, 3, sizeof(ScreenVertex), iNumVerts, 0, false);
     ScreenVertex* pOut = (ScreenVertex*)pPrimitive->BeginVertexData();
     if (!pOut)
     {
@@ -1843,12 +1837,12 @@ void RedWater::pcAccumulateNormalMap()
     float fTime = m_waterTimeStamp.GetElapsed();
 
     RedTexture* pOldTarget = RedRenderer::pcGetRenderTarget();
-    IDirect3DSurface9* pOldDepth = RedRenderer::pcGetDepthTarget();
+    RedDepthSurface* pOldDepth = RedRenderer::pcGetDepthTarget();
     RedViewport viewport;
     RedRenderer::pcGetViewport(viewport);
     RedRenderer::pcSetRenderTarget(RedRenderer::pcGetBuffer(PC_BUFFER_TEMP), 0);
     RedRenderer::pcSetViewport(viewport);
-    RedRenderer::pcClear(D3DCLEAR_TARGET, RedColor::BLACK, 1.0f, 0);
+    RedRenderer::pcClear(RED_CLEAR_TARGET, RedColor::BLACK, 1.0f, 0);
 
     RedTextureTransform transform;
     transform.m_bTransform = 1;
@@ -2120,7 +2114,7 @@ void RedWater::pcReset(ResetFlagsT eFlags)
     {
         if (m_aVisibilityCache[i].pVisibilityQuery)
         {
-            m_aVisibilityCache[i].pVisibilityQuery->Release();
+            RedRenderer::pcQueryRelease(m_aVisibilityCache[i].pVisibilityQuery);
             m_aVisibilityCache[i].pVisibilityQuery = 0;
         }
     }
@@ -2336,7 +2330,7 @@ void RedWater::pcRenderRing(pcRedShader* pShader, const PblVector3& vWorldMin,
     PblBox box;
     box._vMin = vWorldMin;
     box._vMax = vWorldMax;
-    pcRedPrimitive* pPrim = pcRedPrimitive::Create(D3DPT_TRIANGLESTRIP, FORMAT, sizeof(T),
+    pcRedPrimitive* pPrim = pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, FORMAT, sizeof(T),
                                                    82, 0, false);
     pPrim->SetBoundingBox(box);
     CompressedPos::SetBoundingBox(box);

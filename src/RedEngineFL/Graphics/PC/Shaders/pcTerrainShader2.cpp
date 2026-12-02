@@ -499,7 +499,7 @@ void pcTerrainShader2::Render_Prog1(const RenderItem* pItem, unsigned int uiPass
             RedColorValue color = pItem->pLightingState->pProjectedLight->m_color;
             const bool bShadowCaster = (pItem->pLightingState->pProjectedLight->m_uiFlags >> 1) & 1;
             color.a = (float)bShadowCaster;
-            RedRenderer::pcGetDevice()->SetPixelShaderConstantF(1, &color.r, 1);
+            dx::StateManager_DX::GetInstance().SetPixelShaderConstantF(1, &color.r, 1);
         }
         else
         {

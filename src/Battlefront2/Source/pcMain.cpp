@@ -1,6 +1,5 @@
 #include <windows.h>
 
-#include <d3d9.h>
 #include <process.h>
 #include <stdlib.h>
 #include <string.h>
@@ -716,9 +715,7 @@ int __stdcall GameWinMain(HINSTANCE hInstance, HINSTANCE, char* lpCmdLine, int)
         Snd::File::SystemOpen(0x7FFFFFFF);
         Snd::Globals::smAlloc = malloc;
         Snd::Globals::smFree = free;
-        IDirect3D9* pD3D = Direct3DCreate9(D3D_SDK_VERSION);
-        RedVideoConfig::VidMode_Init(pD3D);
-        pD3D->Release();
+        RedVideoConfig::VidMode_InitProbe();
         Snd::File::SystemClose();
         return 0;
     }

@@ -66,15 +66,16 @@ static void __cdecl ShadowQuadReset(ResetFlagsT eFlags)
     }
     if (eFlags & RESETFLAGS_CREATE_RESOURCES)
     {
-        const D3DPRESENT_PARAMETERS& pp = RedRenderer::pcGetPresentParameters();
+        RedSurfaceInfo present;
+        RedRenderer::pcGetPresentInfo(present);
         if (!pQuad->m_pShadowTex &&
-            !DisplayLogic::ShadowQuadSharesSky(pp.BackBufferWidth, pp.BackBufferHeight,
-                                               (unsigned int)pp.MultiSampleType,
+            !DisplayLogic::ShadowQuadSharesSky(present.uiWidth, present.uiHeight,
+                                               (unsigned int)present.eMultiSample,
                                                RedVideoConfig::VidMode_IsDriverMultisampling(),
                                                pSky->m_uiWidth, pSky->m_uiHeight))
         {
             pQuad->m_pShadowTex = new RedTexture(pSky->m_uiWidth, pSky->m_uiHeight, pSky->m_format,
-                                                 1, D3DUSAGE_RENDERTARGET, D3DPOOL_DEFAULT, 0);
+                                                 1, RED_USAGE_RENDERTARGET, RED_POOL_DEFAULT, 0);
         }
     }
 }
@@ -166,7 +167,7 @@ void pcShadowQuadRenderable::Init()
     m_pScreenShader = (pcClearShader*)pcRedShader::Create(
         kuiClearShader, 3, 0, 0, 0x80000, RedColor::WHITE, RedColor::BLACK, 32.0f);
 
-    m_pPrimitive = pcRedPrimitive::Create(D3DPT_TRIANGLESTRIP, 2, 0xc, 4, 0, true);
+    m_pPrimitive = pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, 2, 0xc, 4, 0, true);
     PblVector3* pVerts = (PblVector3*)m_pPrimitive->BeginVertexData();
     if (!pVerts)
     {
@@ -179,32 +180,22 @@ void pcShadowQuadRenderable::Init()
     pVerts[3] = PblVector3(1.0f, 1.0f, 1.0f);
     m_pPrimitive->EndVertexData();
 
-    IDirect3DSurface9* pBackBuffer;
-    IDirect3DSurface9* pBufferSurface;
-    RedRenderer::pcGetDevice()->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO,
-                                              &pBackBuffer);
-    ((IDirect3DTexture9*)(RedRenderer::pcGetBuffer(PC_BUFFER_SKY))->m_pTexture)
-        ->GetSurfaceLevel(0, &pBufferSurface);
+    RedSurfaceInfo backInfo;
+    RedSurfaceInfo bufferInfo;
+    RedRenderer::pcGetSurfaceInfo(RedRenderer::pcGetBuffer(PC_BUFFER_SKY), backInfo, bufferInfo);
 
-    D3DSURFACE_DESC backDesc;
-    D3DSURFACE_DESC bufferDesc;
-    pBackBuffer->GetDesc(&backDesc);
-    pBufferSurface->GetDesc(&bufferDesc);
-    pBackBuffer->Release();
-    pBufferSurface->Release();
-
-    if (DisplayLogic::ShadowQuadSharesSky(backDesc.Width, backDesc.Height,
-                                          (unsigned int)backDesc.MultiSampleType,
+    if (DisplayLogic::ShadowQuadSharesSky(backInfo.uiWidth, backInfo.uiHeight,
+                                          (unsigned int)backInfo.eMultiSample,
                                           RedVideoConfig::VidMode_IsDriverMultisampling(),
-                                          bufferDesc.Width, bufferDesc.Height))
+                                          bufferInfo.uiWidth, bufferInfo.uiHeight))
     {
         m_pShadowTex = 0;
     }
     else
     {
-        m_pShadowTex = new RedTexture(bufferDesc.Width, bufferDesc.Height,
-                                      bufferDesc.Format, 1, D3DUSAGE_RENDERTARGET,
-                                      D3DPOOL_DEFAULT, 0);
+        m_pShadowTex = new RedTexture(bufferInfo.uiWidth, bufferInfo.uiHeight,
+                                      bufferInfo.eFormat, 1, RED_USAGE_RENDERTARGET,
+                                      RED_POOL_DEFAULT, 0);
     }
     RedRenderer::pcRegisterResetFunction(&ShadowQuadReset);
 
@@ -244,7 +235,7 @@ void pcShadowQuadRenderable::Render(unsigned int value) const
     RedViewport viewport;
     RedRenderer::pcGetViewport(viewport);
     RedTexture* pSavedTarget = RedRenderer::pcGetRenderTarget();
-    IDirect3DSurface9* pSavedDepth = RedRenderer::pcGetDepthTarget();
+    RedDepthSurface* pSavedDepth = RedRenderer::pcGetDepthTarget();
 
     RedTexture* target = (RedTexture*)m_pShadowTex;
 
@@ -265,9 +256,9 @@ void pcShadowQuadRenderable::Render(unsigned int value) const
         PblVector4{ 0.0f, viewport.fHeight * 0.5f, 0.0f, 0.0f },
         PblVector4{ 0.0f, 0.0f, 0.5f, 0.0f },
         PblVector4{ viewport.fWidth * 0.5f + viewport.fOffsetX +
-                         0.5f / (float)target->m_uiWidth,
+                         RedRenderer::pcHalfPixel() / (float)target->m_uiWidth,
                      viewport.fHeight * 0.5f + viewport.fOffsetY +
-                         0.5f / (float)target->m_uiHeight,
+                         RedRenderer::pcHalfPixel() / (float)target->m_uiHeight,
                      0.0f, 1.0f });
 
     const RedCamera* camera = RedRenderer::GetCamera();
@@ -277,7 +268,7 @@ void pcShadowQuadRenderable::Render(unsigned int value) const
     RedShadowMap::_uiShadowMapWrapMode = 3;
 
     pcRedPrimitive* mesh =
-        pcRedPrimitive::Create(D3DPT_TRIANGLESTRIP, 3, 0x10, 4, 0, false);
+        pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, 3, 0x10, 4, 0, false);
     PblVector4* vertex = (PblVector4*)mesh->BeginVertexData();
     if (!vertex)
     {
@@ -291,7 +282,7 @@ void pcShadowQuadRenderable::Render(unsigned int value) const
     mesh->EndVertexData();
 
     RedRenderer::pcFlush(0);
-    RedRenderer::pcSetRenderState(D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_ALPHA);
+    RedRenderer::pcSetRenderState(RED_RS_COLORWRITEENABLE, RED_COLORWRITEENABLE_ALPHA);
 
     RedRenderer::pcRenderPrimitive(mesh, m_pScreenShader,
                                    gMatrixIdentity,
@@ -311,13 +302,7 @@ void pcShadowQuadRenderable::Render(unsigned int value) const
         RECT source = { (int)left, (int)top, (int)right, (int)bottom };
         RECT dest = { 0, 0, (int)target->m_uiWidth, (int)target->m_uiHeight };
 
-        IDirect3DSurface9* backBuffer;
-        RedRenderer::pcGetDevice()->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &backBuffer);
-        IDirect3DSurface9* surface;
-        ((IDirect3DTexture9*)target->m_pTexture)->GetSurfaceLevel(0, &surface);
-        RedRenderer::pcGetDevice()->StretchRect(backBuffer, &source, surface, &dest, D3DTEXF_NONE);
-        backBuffer->Release();
-        surface->Release();
+        RedRenderer::pcCopyBackBuffer(&source, target, &dest);
 
         RedRenderer::pcRenderPrimitive(mesh,
                                        m_pScreenShader,
@@ -330,5 +315,5 @@ void pcShadowQuadRenderable::Render(unsigned int value) const
     RedRenderer::pcSetRenderTarget(pSavedTarget, pSavedDepth);
     RedRenderer::pcSetViewport(viewport);
     RedRenderer::pcFlush(0);
-    RedRenderer::pcSetRenderState(D3DRS_COLORWRITEENABLE, 0xf);
+    RedRenderer::pcSetRenderState(RED_RS_COLORWRITEENABLE, 0xf);
 }

@@ -268,7 +268,7 @@ int ScriptCB_IsVideoModeSupported(lua_State*)
         }
     }
     bool bIsSupported = RedVideoConfig::VidMode_Usable(
-        iWidth, iHeight, (D3DMULTISAMPLE_TYPE)dwMultisampleType, dwMultisampleQuality);
+        iWidth, iHeight, (RedMultiSampleType)dwMultisampleType, dwMultisampleQuality);
     LuaHelper::PushBool(bIsSupported);
     return 1;
 }
@@ -299,7 +299,7 @@ int ScriptCB_IsMultisamplingModeSupported(lua_State*)
         dwMultisampleQuality = LuaHelper::GetInt(2);
     }
     bool bIsSupported = RedVideoConfig::VidMode_MultisamplingModeUseable(
-        (D3DMULTISAMPLE_TYPE)dwMultisampleType, dwMultisampleQuality);
+        (RedMultiSampleType)dwMultisampleType, dwMultisampleQuality);
     LuaHelper::PushBool(bIsSupported);
     return 1;
 }
@@ -320,7 +320,7 @@ int ScriptCB_GetMaxScreenSizeForMultisamplingMode(lua_State*)
     }
     int iWidth = 0, iHeight = 0;
     if (!RedVideoConfig::VidMode_GetMaxScreenSizeForMultisamplingMode(
-        (D3DMULTISAMPLE_TYPE)iType, iQuality, iWidth, iHeight))
+        (RedMultiSampleType)iType, iQuality, iWidth, iHeight))
     {
         lua_pushnil(LuaHelper::mState);
         lua_pushnil(LuaHelper::mState);
@@ -344,7 +344,7 @@ int ScriptCB_GetMaxMultisamplingModeForScreenSize(lua_State*)
     }
     int iWidth = LuaHelper::GetInt(1);
     int iHeight = LuaHelper::GetInt(2);
-    D3DMULTISAMPLE_TYPE eType;
+    RedMultiSampleType eType;
     unsigned long ulQuality;
     bool bIsSupported = RedVideoConfig::VidMode_GetMaxMultisamplingModeForScreenSize(iWidth, iHeight, eType, ulQuality);
     if (!bIsSupported)
@@ -385,7 +385,7 @@ int ScriptCB_GetMultisamplingModeDescription(lua_State*)
     {
         dwMultisampleQuality = LuaHelper::GetInt(2);
     }
-    const char* pcDesc = RedVideoConfig::VidMode_GetMultiSampleDescription((D3DMULTISAMPLE_TYPE)dwMultisampleType, dwMultisampleQuality);
+    const char* pcDesc = RedVideoConfig::VidMode_GetMultiSampleDescription((RedMultiSampleType)dwMultisampleType, dwMultisampleQuality);
     if (pcDesc && *pcDesc && *pcDesc != 'U')
     {
         LuaHelper::PushString(pcDesc);
@@ -625,7 +625,7 @@ int ScriptCB_FillResolutionTable(lua_State* L)
         usLabel[255] = 0;
 
         if (!RedVideoConfig::VidMode_Usable(modes[i].w, modes[i].h,
-                                            (D3DMULTISAMPLE_TYPE)iMultiSample,
+                                            (RedMultiSampleType)iMultiSample,
                                             iMultiSampleQuality))
         {
             continue;
@@ -703,7 +703,7 @@ int ScriptCB_FillMultisampleTable(lua_State* L)
         const int iQuality = (int)aEntries[i].uiQuality;
         unsigned short const* pusLabel;
         unsigned short usDesc[34];
-        if (iType == D3DMULTISAMPLE_NONE)
+        if (iType == RED_MULTISAMPLE_NONE)
         {
             char acKey[256];
             _snprintf(acKey, 255, "common.off");
@@ -881,7 +881,7 @@ int ScriptCB_SetPCVideoOptions(lua_State* L)
     opts.mGraphicsTier = (int)afArg[1] - 1;
     opts.textureDetail = (QualityT)((int)afArg[2] - 1);
     opts.textureQuality = (TextureQualityT)((int)afArg[3] - 1);
-    D3DMULTISAMPLE_TYPE eMultiSample = (D3DMULTISAMPLE_TYPE)(int)afArg[4];
+    RedMultiSampleType eMultiSample = (RedMultiSampleType)(int)afArg[4];
     unsigned long ulMultiSampleQuality = (int)afArg[5];
     opts.waterQuality = (QualityT)((int)afArg[6] - 1);
     opts.terrainQuality = (QualityT)((int)afArg[7] - 1);
@@ -943,7 +943,7 @@ int ScriptCB_SetPCVideoOptions(lua_State* L)
     if (!RedVideoConfig::VidMode_Usable(pProfile->mPCOptions.mResolutionX, pProfile->mPCOptions.mResolutionY,
                                         eMultiSample, ulMultiSampleQuality))
     {
-        eMultiSample = D3DMULTISAMPLE_NONE;
+        eMultiSample = RED_MULTISAMPLE_NONE;
         ulMultiSampleQuality = 0;
     }
 

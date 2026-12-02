@@ -1,7 +1,6 @@
 #pragma once
 
 #include <stddef.h>
-#include <d3d9.h>
 #include "FLEffect.h"
 #include "PebbleFL/Common/PblConfig.h"
 #include "RedEngineFL/Interface/RedInterfaceScreen.h"
@@ -48,12 +47,12 @@ private:
 
     void InitGammaRampDisplay();
 
-    void UpdateDisplay(D3DGAMMARAMP& ramp);
+    void UpdateDisplay(RedGammaRamp& ramp);
 
 public:
     float m_level[3];
     float m_levelInternal[3];
-    D3DGAMMARAMP m_gammaRamp;
+    RedGammaRamp m_gammaRamp;
     RedScreenGroupElement m_graph;
     RedVectorElement m_red;
     RedVectorElement m_green;

@@ -177,7 +177,7 @@ struct tPCOpt
     unsigned short mResolutionY;
     bool mWindowed;
     bool mVSync;
-    D3DMULTISAMPLE_TYPE mMultiSample;
+    RedMultiSampleType mMultiSample;
     unsigned long mMultiSampleQuality;
     RenderOptionsT renderOptions;
     char mJoinIp[32];

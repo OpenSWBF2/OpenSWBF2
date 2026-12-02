@@ -409,7 +409,7 @@ void RedDebug::_DrawRadius(const Radius& radius)
     const float fHalfHeight = radius._fHeight * 0.5f;
 
     pcRedPrimitive* pPrimitive = pcRedPrimitive::Create(
-        D3DPT_TRIANGLESTRIP, 0x1082, 12, 66, 0, false);
+        RED_PT_TRIANGLESTRIP, 0x1082, 12, 66, 0, false);
     const PblBox bounds(vMin, vMax);
     pPrimitive->SetBoundingBox(bounds);
     CompressedPos::SetBoundingBox(bounds);
@@ -449,7 +449,7 @@ void RedDebug::_DrawSolidOBB(const SolidOBB& obb)
     const PblVector3 vMin(-512.0f, -512.0f, -512.0f);
     const PblVector3 vMax(512.0f, 512.0f, 512.0f);
     pcRedPrimitive* pPrimitive = pcRedPrimitive::Create(
-        D3DPT_TRIANGLESTRIP, 0x1082, 12, 10, 0, false);
+        RED_PT_TRIANGLESTRIP, 0x1082, 12, 10, 0, false);
     const PblBox bounds(vMin, vMax);
     pPrimitive->m_bbox = bounds;
     CompressedPos::s_vMin = vMin;
@@ -501,7 +501,7 @@ void RedDebug::RedDebugRenderable::Render(unsigned int) const
         bounds._vMin = bounds._vMin - vOne;
 
         pcRedPrimitive* pPrimitive =
-            pcRedPrimitive::Create(D3DPT_LINELIST, 0x1082, 12, uiNumLines * 2, 0, false);
+            pcRedPrimitive::Create(RED_PT_LINELIST, 0x1082, 12, uiNumLines * 2, 0, false);
         pPrimitive->SetBoundingBox(bounds);
         CompressedPos::SetBoundingBox(bounds);
 

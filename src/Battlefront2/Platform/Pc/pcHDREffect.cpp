@@ -37,20 +37,12 @@ void HDREffect::PlatformInit()
     m_glowThreshold = 0.5f;
     m_glowFactor = 1.0f;
 
-    IDirect3DSurface9* pBackBuffer;
-    RedRenderer::pcGetDevice()->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &pBackBuffer);
-    IDirect3DSurface9* pBufferSurface;
-    ((IDirect3DTexture9*)(RedRenderer::pcGetBuffer(PC_BUFFER_SKY))->m_pTexture)
-        ->GetSurfaceLevel(0, &pBufferSurface);
-    D3DSURFACE_DESC backDesc;
-    pBackBuffer->GetDesc(&backDesc);
-    D3DSURFACE_DESC bufferDesc;
-    pBufferSurface->GetDesc(&bufferDesc);
-    pBackBuffer->Release();
-    pBufferSurface->Release();
+    RedSurfaceInfo backInfo;
+    RedSurfaceInfo bufferInfo;
+    RedRenderer::pcGetSurfaceInfo(RedRenderer::pcGetBuffer(PC_BUFFER_SKY), backInfo, bufferInfo);
 
-    s_glowTextures[0] = new RedTexture(bufferDesc.Width, bufferDesc.Height, bufferDesc.Format,
-                                       1, D3DUSAGE_RENDERTARGET, D3DPOOL_DEFAULT, 0);
+    s_glowTextures[0] = new RedTexture(bufferInfo.uiWidth, bufferInfo.uiHeight, bufferInfo.eFormat,
+                                       1, RED_USAGE_RENDERTARGET, RED_POOL_DEFAULT, 0);
     s_glowTextures[1] = RedRenderer::pcGetBuffer(PC_BUFFER_SKY);
     RedRenderer::pcRegisterResetFunction(&GlowReset);
 }
@@ -93,18 +85,18 @@ void HDREffect::Render(unsigned int value) const
     black.a = 0xff;
 
     RedTexture* pOldTarget = RedRenderer::pcGetRenderTarget();
-    IDirect3DSurface9* pOldDepth = RedRenderer::pcGetDepthTarget();
+    RedDepthSurface* pOldDepth = RedRenderer::pcGetDepthTarget();
     RedViewport oldViewport;
     RedRenderer::pcGetViewport(oldViewport);
     RedRenderer::pcSetRenderTarget(s_glowTextures[0], 0);
-    RedRenderer::pcClear(D3DCLEAR_TARGET, black, 1.0f, 0);
+    RedRenderer::pcClear(RED_CLEAR_TARGET, black, 1.0f, 0);
     RedRenderer::pcSetRenderTarget(pOldTarget, pOldDepth);
     RedRenderer::pcSetViewport(oldViewport);
 
     pcCopyBackBuffer(s_glowTextures[1]);
 
     pcRedPrimitive* pPrimitive =
-        pcRedPrimitive::Create(D3DPT_TRIANGLESTRIP, 0x201, 16, 4, 0, false);
+        pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, 0x201, 16, 4, 0, false);
     float* pVerts = (float*)pPrimitive->BeginVertexData();
     if (!pVerts)
     {
@@ -139,12 +131,12 @@ void HDREffect::Render(unsigned int value) const
     pOldDepth = RedRenderer::pcGetDepthTarget();
     RedRenderer::pcGetViewport(oldViewport);
     RedRenderer::pcSetRenderTarget(s_glowTextures[1], 0);
-    RedRenderer::pcClear(D3DCLEAR_TARGET, black, 1.0f, 0);
+    RedRenderer::pcClear(RED_CLEAR_TARGET, black, 1.0f, 0);
     RedRenderer::pcSetRenderTarget(pOldTarget, pOldDepth);
     RedRenderer::pcSetViewport(oldViewport);
 
     pcRedPrimitive* pBloom =
-        pcRedPrimitive::Create(D3DPT_TRIANGLESTRIP, 0x201, 16, 4, 0, false);
+        pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, 0x201, 16, 4, 0, false);
     pVerts = (float*)pBloom->BeginVertexData();
     if (!pVerts)
     {
@@ -190,7 +182,7 @@ void HDREffect::Render(unsigned int value) const
     }
     pBloom->Release();
 
-    pPrimitive = pcRedPrimitive::Create(D3DPT_TRIANGLESTRIP, 0x201, 16, 4, 0, false);
+    pPrimitive = pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, 0x201, 16, 4, 0, false);
     pVerts = (float*)pPrimitive->BeginVertexData();
     if (!pVerts)
     {
@@ -225,15 +217,7 @@ void HDREffect::Render(unsigned int value) const
 // FUNCTION: SWBF2 0x00419950
 void HDREffect::pcCopyBackBuffer(const RedTexture* pTexture) const
 {
-    IDirect3DSurface9* pBackBuffer;
-    RedRenderer::pcGetDevice()->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &pBackBuffer);
-    IDirect3DSurface9* pSurface;
-    ((IDirect3DTexture9*)pTexture->m_pTexture)->GetSurfaceLevel(0, &pSurface);
-    D3DSURFACE_DESC desc;
-    pSurface->GetDesc(&desc);
     float left, top, right, bottom;
     RedRenderer::pcGetViewportExtents(left, top, right, bottom);
-    RedRenderer::pcGetDevice()->StretchRect(pBackBuffer, 0, pSurface, 0, D3DTEXF_NONE);
-    pBackBuffer->Release();
-    pSurface->Release();
+    RedRenderer::pcCopyBackBuffer(0, pTexture, 0);
 }

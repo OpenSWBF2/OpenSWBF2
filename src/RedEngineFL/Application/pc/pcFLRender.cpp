@@ -283,21 +283,21 @@ RedTexture* FLRenderer::m_reflectionRenderTarget;
 namespace FLRenderer
 {
 // GLOBAL: SWBF2 0x008f6dfc
-IDirect3DSurface9* m_reflectionDepthBuffer;
+RedDepthSurface* m_reflectionDepthBuffer;
 }
 namespace FLRenderer
 {
 // GLOBAL: SWBF2 0x008f6e00
-IDirect3DSurface9* m_FarSceneDepthBuffer;
+RedDepthSurface* m_FarSceneDepthBuffer;
 }
 // GLOBAL: SWBF2 0x008f6ed0
 unsigned int FLRenderer::m_numCurFrameReflections;
 // GLOBAL: SWBF2 0x008f6ed4
 RedTexture* FLRenderer::m_previousFrameTex;
 // GLOBAL: SWBF2 0x008f6ed8
-_D3DFORMAT FLRenderer::m_formatReflectionTarget_Medium;
+RedFormat FLRenderer::m_formatReflectionTarget_Medium;
 // GLOBAL: SWBF2 0x008f6edc
-_D3DFORMAT FLRenderer::m_formatReflectionDepth_Medium;
+RedFormat FLRenderer::m_formatReflectionDepth_Medium;
 // GLOBAL: SWBF2 0x008f6ff0
 RedColor FLRenderer::m_colorFog;
 namespace FLRenderer
@@ -476,23 +476,23 @@ void FLRenderer::Init(bool bUberMode)
 
     if (!g_bNoRender)
     {
-        m_previousFrameTex = new RedTexture(512, 256, D3DFMT_A8R8G8B8, 1,
-                                            D3DUSAGE_RENDERTARGET, D3DPOOL_DEFAULT, 0);
+        m_previousFrameTex = new RedTexture(512, 256, RED_FMT_A8R8G8B8, 1,
+                                            RED_USAGE_RENDERTARGET, RED_POOL_DEFAULT, 0);
 
-        if (RedRenderer::pcCheckDepthStencilMatch(D3DFMT_R5G6B5, D3DFMT_D24S8))
+        if (RedRenderer::pcCheckDepthStencilMatch(RED_FMT_R5G6B5, RED_FMT_D24S8))
         {
-            m_formatReflectionTarget_Medium = D3DFMT_R5G6B5;
-            m_formatReflectionDepth_Medium = D3DFMT_D24S8;
+            m_formatReflectionTarget_Medium = RED_FMT_R5G6B5;
+            m_formatReflectionDepth_Medium = RED_FMT_D24S8;
         }
-        else if (RedRenderer::pcCheckDepthStencilMatch(D3DFMT_R5G6B5, D3DFMT_D16))
+        else if (RedRenderer::pcCheckDepthStencilMatch(RED_FMT_R5G6B5, RED_FMT_D16))
         {
-            m_formatReflectionTarget_Medium = D3DFMT_R5G6B5;
-            m_formatReflectionDepth_Medium = D3DFMT_D16;
+            m_formatReflectionTarget_Medium = RED_FMT_R5G6B5;
+            m_formatReflectionDepth_Medium = RED_FMT_D16;
         }
         else
         {
-            m_formatReflectionTarget_Medium = D3DFMT_A8R8G8B8;
-            m_formatReflectionDepth_Medium = D3DFMT_D16;
+            m_formatReflectionTarget_Medium = RED_FMT_A8R8G8B8;
+            m_formatReflectionDepth_Medium = RED_FMT_D16;
         }
     }
     else
@@ -572,16 +572,8 @@ void FLRenderer::Cleanup()
 
     delete m_reflectionRenderTarget;
     m_reflectionRenderTarget = 0;
-    if (FLRenderer::m_reflectionDepthBuffer)
-    {
-        FLRenderer::m_reflectionDepthBuffer->Release();
-        FLRenderer::m_reflectionDepthBuffer = 0;
-    }
-    if (FLRenderer::m_FarSceneDepthBuffer)
-    {
-        FLRenderer::m_FarSceneDepthBuffer->Release();
-        FLRenderer::m_FarSceneDepthBuffer = 0;
-    }
+    RedRenderer::pcReleaseDepthSurface(FLRenderer::m_reflectionDepthBuffer);
+    RedRenderer::pcReleaseDepthSurface(FLRenderer::m_FarSceneDepthBuffer);
     delete m_previousFrameTex;
     m_previousFrameTex = 0;
 
@@ -749,16 +741,8 @@ void FLRenderer::pcReset(ResetFlagsT flags)
 {
     if (flags & RESETFLAGS_FREE_RESOURCES)
     {
-        if (FLRenderer::m_reflectionDepthBuffer)
-        {
-            FLRenderer::m_reflectionDepthBuffer->Release();
-            FLRenderer::m_reflectionDepthBuffer = 0;
-        }
-        if (FLRenderer::m_FarSceneDepthBuffer)
-        {
-            FLRenderer::m_FarSceneDepthBuffer->Release();
-            FLRenderer::m_FarSceneDepthBuffer = 0;
-        }
+        RedRenderer::pcReleaseDepthSurface(FLRenderer::m_reflectionDepthBuffer);
+        RedRenderer::pcReleaseDepthSurface(FLRenderer::m_FarSceneDepthBuffer);
     }
 }
 
@@ -885,7 +869,7 @@ void FLRenderer::AddReflectionObject(char reflectionID, const PblBox& box, bool 
 // FUNCTION: SWBF2 0x006bba80
 void FLRenderer::CaptureFrame(unsigned int uiView)
 {
-    if (!(RedRenderer::pcGetDeviceCaps().DevCaps2 & D3DDEVCAPS2_CAN_STRETCHRECT_FROM_TEXTURES))
+    if (!RedRenderer::pcCanStretchFromTextures())
     {
         return;
     }
@@ -911,14 +895,7 @@ void FLRenderer::CaptureFrame(unsigned int uiView)
     rcDest.bottom = (LONG)((m_Viewport[uiView].fHeight + m_Viewport[uiView].fOffsetY) *
                            (float)m_previousFrameTex->m_uiHeight);
 
-    IDirect3DSurface9* pBackBuffer;
-    RedRenderer::pcGetDevice()->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &pBackBuffer);
-    IDirect3DSurface9* pTarget;
-    ((IDirect3DTexture9*)m_previousFrameTex->m_pTexture)->GetSurfaceLevel(0, &pTarget);
-    RedRenderer::pcGetDevice()->StretchRect(pBackBuffer, &rcSource, pTarget, &rcDest,
-                                            D3DTEXF_NONE);
-    pBackBuffer->Release();
-    pTarget->Release();
+    RedRenderer::pcCopyBackBuffer(&rcSource, m_previousFrameTex, &rcDest);
 }
 
 // TEMPLATE: SWBF2 0x006bbe40
@@ -1312,7 +1289,7 @@ void FLRenderer::Render()
     }
     if (!g_bNoRender)
     {
-        RedRenderer::pcClear(D3DCLEAR_TARGET, RedColor(RedRenderer::pcGetClearColor(), 0), 1.0f, 0);
+        RedRenderer::pcClear(RED_CLEAR_TARGET, RedColor(RedRenderer::pcGetClearColor(), 0), 1.0f, 0);
         RedRenderer::SetFogColor(m_colorFog);
         RedRenderer::SetFogRange(fl_fog_start, fl_fog_end);
         RedRenderer::SetWorldFogRange(FLRenderer::m_fWorldFogStart, FLRenderer::m_fWorldFogEnd);
@@ -1362,7 +1339,7 @@ void FLRenderer::Render()
                 RenderReflections();
                 RenderFarScene(mView);
                 _RenderableLists[RENDERABLE_PREWORLD].Render();
-                RedRenderer::pcClear(D3DCLEAR_ZBUFFER | D3DCLEAR_STENCIL, RedColor::BLACK, 1.0f,
+                RedRenderer::pcClear(RED_CLEAR_ZBUFFER | RED_CLEAR_STENCIL, RedColor::BLACK, 1.0f,
                                      pcStencilShadowShader::s_stencilRef);
                 RedRenderer::BeginScene();
                 RedRenderer::pcSetNearScene(true);
@@ -1402,7 +1379,7 @@ void FLRenderer::Render()
                 _RenderableLists[RENDERABLE_POSTTRANSPARENT].Render();
                 _RenderableLists[RENDERABLE_PREFIRSTPERSON].Render();
                 RedRenderer::Flush();
-                RedRenderer::pcClear(D3DCLEAR_ZBUFFER | D3DCLEAR_STENCIL, RedColor::BLACK, 1.0f,
+                RedRenderer::pcClear(RED_CLEAR_ZBUFFER | RED_CLEAR_STENCIL, RedColor::BLACK, 1.0f,
                                      pcStencilShadowShader::s_stencilRef);
 
                 if (fZoom != 1.0f)
@@ -1446,7 +1423,7 @@ void FLRenderer::Render()
             {
                 RedRenderer::pcSetViewport(m_Viewport[mView]);
                 RedRenderer::SetCamera(m_pViewCamera[mView]);
-                RedRenderer::pcClear(D3DCLEAR_ZBUFFER | D3DCLEAR_STENCIL, RedColor::BLACK, 1.0f,
+                RedRenderer::pcClear(RED_CLEAR_ZBUFFER | RED_CLEAR_STENCIL, RedColor::BLACK, 1.0f,
                                      pcStencilShadowShader::s_stencilRef);
             }
 
@@ -1533,18 +1510,17 @@ void FLRenderer::RenderFarScene(unsigned int uiView)
     RedViewport oldViewport;
     RedRenderer::pcGetViewport(oldViewport);
     RedTexture* pOldTarget = RedRenderer::pcGetRenderTarget();
-    IDirect3DSurface9* pOldDepth = RedRenderer::pcGetDepthTarget();
+    RedDepthSurface* pOldDepth = RedRenderer::pcGetDepthTarget();
 
     RedTexture* pSky = RedRenderer::pcGetBuffer(PC_BUFFER_SKY);
     if (!FLRenderer::m_FarSceneDepthBuffer)
     {
-        RedRenderer::pcGetDevice()->CreateDepthStencilSurface(
-            pSky->m_uiWidth, pSky->m_uiHeight, D3DFMT_D24S8, D3DMULTISAMPLE_NONE, 0, TRUE,
-            &FLRenderer::m_FarSceneDepthBuffer, 0);
+        RedRenderer::pcCreateDepthSurface(pSky->m_uiWidth, pSky->m_uiHeight,
+                                          &FLRenderer::m_FarSceneDepthBuffer);
     }
     RedRenderer::pcSetRenderTarget(pSky, FLRenderer::m_FarSceneDepthBuffer);
     RedRenderer::pcSetViewport(oldViewport);
-    RedRenderer::pcClear(D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER | D3DCLEAR_STENCIL, RedColor::BLACK,
+    RedRenderer::pcClear(RED_CLEAR_TARGET | RED_CLEAR_ZBUFFER | RED_CLEAR_STENCIL, RedColor::BLACK,
                          1.0f, pcStencilShadowShader::s_stencilRef);
 
     float fFogStart, fFogEnd;
@@ -1617,25 +1593,20 @@ void FLRenderer::RenderReflections()
         return;
     }
 
-    if (m_reflectionRenderTarget && m_reflectionRenderTarget->m_format != D3DFMT_A8R8G8B8)
+    if (m_reflectionRenderTarget && m_reflectionRenderTarget->m_format != RED_FMT_A8R8G8B8)
     {
         delete m_reflectionRenderTarget;
         m_reflectionRenderTarget = 0;
-        if (FLRenderer::m_reflectionDepthBuffer)
-        {
-            FLRenderer::m_reflectionDepthBuffer->Release();
-            FLRenderer::m_reflectionDepthBuffer = 0;
-        }
+        RedRenderer::pcReleaseDepthSurface(FLRenderer::m_reflectionDepthBuffer);
     }
     if (!m_reflectionRenderTarget)
     {
-        m_reflectionRenderTarget = new RedTexture(512, 256, D3DFMT_A8R8G8B8, 1,
-                                                  D3DUSAGE_RENDERTARGET, D3DPOOL_DEFAULT, 0);
+        m_reflectionRenderTarget = new RedTexture(512, 256, RED_FMT_A8R8G8B8, 1,
+                                                  RED_USAGE_RENDERTARGET, RED_POOL_DEFAULT, 0);
     }
     if (!FLRenderer::m_reflectionDepthBuffer)
     {
-        RedRenderer::pcGetDevice()->CreateDepthStencilSurface(
-            512, 256, D3DFMT_D24S8, D3DMULTISAMPLE_NONE, 0, TRUE, &FLRenderer::m_reflectionDepthBuffer, 0);
+        RedRenderer::pcCreateDepthSurface(512, 256, &FLRenderer::m_reflectionDepthBuffer);
     }
 
     bool bShadowMap = RedShadowMap::IsShadowMapEnabled();
@@ -1649,9 +1620,9 @@ void FLRenderer::RenderReflections()
     RedViewport oldViewport;
     RedRenderer::pcGetViewport(oldViewport);
     RedTexture* pOldTarget = RedRenderer::pcGetRenderTarget();
-    IDirect3DSurface9* pOldDepth = RedRenderer::pcGetDepthTarget();
+    RedDepthSurface* pOldDepth = RedRenderer::pcGetDepthTarget();
     RedRenderer::pcSetRenderTarget(m_reflectionRenderTarget, FLRenderer::m_reflectionDepthBuffer);
-    RedRenderer::pcClear(D3DCLEAR_ZBUFFER | D3DCLEAR_STENCIL, RedColor::BLACK, 0.0f,
+    RedRenderer::pcClear(RED_CLEAR_ZBUFFER | RED_CLEAR_STENCIL, RedColor::BLACK, 0.0f,
                          pcStencilShadowShader::s_stencilRef);
 
     const RedCamera* pCamera = RedRenderer::GetCamera();
@@ -1919,7 +1890,7 @@ void RenderViewTransition(int iView)
     if (sViewTransitions[iView].overlayColor.a > 0)
     {
         pcRedPrimitive* pPrimitive =
-            pcRedPrimitive::Create(D3DPT_TRIANGLESTRIP, 0x203, 24, 4, 0, false);
+            pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, 0x203, 24, 4, 0, false);
         float* pVerts = (float*)pPrimitive->BeginVertexData();
         if (!pVerts)
         {
@@ -1963,11 +1934,11 @@ void RenderViewTransition(int iView)
     }
 
     if (sViewTransitions[iView].blurColor.a > 0 &&
-        (RedRenderer::pcGetDeviceCaps().DevCaps2 & D3DDEVCAPS2_CAN_STRETCHRECT_FROM_TEXTURES) &&
+        RedRenderer::pcCanStretchFromTextures() &&
         RedRenderer::pcGetRenderOptions().motionBlur)
     {
         pcRedPrimitive* pPrimitive =
-            pcRedPrimitive::Create(D3DPT_TRIANGLESTRIP, 0x403, 32, 4, 0, false);
+            pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, 0x403, 32, 4, 0, false);
         float* pVerts = (float*)pPrimitive->BeginVertexData();
         if (!pVerts)
         {
@@ -2029,7 +2000,7 @@ RedTexture* FLRenderer::pcGetPreviousFrameTexture()
 // FUNCTION: SWBF2 0x006bf890
 void FLRenderer::pcUpdateRefractionBuffer()
 {
-    if (!(RedRenderer::pcGetDeviceCaps().DevCaps2 & D3DDEVCAPS2_CAN_STRETCHRECT_FROM_TEXTURES))
+    if (!RedRenderer::pcCanStretchFromTextures())
     {
         return;
     }
@@ -2051,15 +2022,8 @@ void FLRenderer::pcUpdateRefractionBuffer()
     destRect.right = RedRenderer::pcGetBuffer(PC_BUFFER_REFRACTION)->m_uiWidth;
     destRect.bottom = RedRenderer::pcGetBuffer(PC_BUFFER_REFRACTION)->m_uiHeight;
 
-    IDirect3DSurface9* pBackBuffer;
-    RedRenderer::pcGetDevice()->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &pBackBuffer);
-    IDirect3DSurface9* pSurface;
-    ((IDirect3DTexture9*)RedRenderer::pcGetBuffer(PC_BUFFER_REFRACTION)->m_pTexture)
-        ->GetSurfaceLevel(0, &pSurface);
-    RedRenderer::pcGetDevice()->StretchRect(pBackBuffer, &srcRect, pSurface, &destRect,
-                                            D3DTEXF_NONE);
-    pBackBuffer->Release();
-    pSurface->Release();
+    RedRenderer::pcCopyBackBuffer(&srcRect, RedRenderer::pcGetBuffer(PC_BUFFER_REFRACTION),
+                                  &destRect);
 }
 
 namespace FLRenderer

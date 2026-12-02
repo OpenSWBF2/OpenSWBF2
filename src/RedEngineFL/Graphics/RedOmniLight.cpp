@@ -35,7 +35,7 @@ RedOmniLight::RedOmniLight(const PblVector3& pos, float fRadius, const RedColorV
     : RedLight(TYPE_POINT), m_mProjection(gMatrixIdentity), m_bProjectionDirty(true)
 {
     memset(&m_d3dLight, 0, sizeof(m_d3dLight));
-    m_d3dLight.Type = D3DLIGHT_POINT;
+    m_d3dLight.Type = RED_LIGHT_POINT;
     m_d3dLight.Range = 1.0f;
     m_d3dLight.Falloff = 1.0f;
     m_d3dLight.Attenuation2 = 1.0f;
@@ -83,7 +83,7 @@ void RedOmniLight::SetColor(const RedColorValue& color)
 void RedOmniLight::SetPosition(const PblVector3& pos)
 {
     m_pos = pos;
-    m_d3dLight.Position = *(const D3DVECTOR*)&pos;
+    m_d3dLight.Position = *(const D3DXVECTOR3*)&pos;
     m_bProjectionDirty = true;
 }
 

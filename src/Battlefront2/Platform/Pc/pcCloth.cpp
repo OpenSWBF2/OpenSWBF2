@@ -63,7 +63,7 @@ void EntityCloth::PlatformRender(unsigned char ucViewport, RedColor color, unsig
     const unsigned int uiNumParticles = mData->m_uiNumParticles;
     const unsigned int uiNumIndices = mData->m_uiNumTriangles * 3 * 2;
     pcRedPrimitive* pPrimitive =
-        pcRedPrimitive::Create(D3DPT_TRIANGLELIST, 0x222, sizeof(ClothVertex),
+        pcRedPrimitive::Create(RED_PT_TRIANGLELIST, 0x222, sizeof(ClothVertex),
                                (unsigned short)(uiNumParticles * 2),
                                (unsigned short)uiNumIndices, false);
 

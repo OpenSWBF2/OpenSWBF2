@@ -283,13 +283,16 @@ TEST_CASE_NAMED(FWindowPinsTest3, "Unit::WindowPins::shadow quad reset source pi
 {
     std::string sQuadRaw;
     std::string sTextureRaw;
+    std::string sRendererRaw;
     if (!ReadSource("src/RedEngineFL/Application/pc/pcShadowQuadRenderable.cpp", sQuadRaw) ||
-        !ReadSource("src/RedEngineFL/Graphics/PC/pcRedTexture.cpp", sTextureRaw))
+        !ReadSource("src/RedEngineFL/Graphics/PC/pcRedTexture.cpp", sTextureRaw) ||
+        !ReadSource("src/RedEngineFL/Graphics/PC/pcRedRenderer.cpp", sRendererRaw))
     {
         SkipCase("source files not found");
     }
     const std::string sQuad = StripCr(sQuadRaw);
     const std::string sTexture = StripCr(sTextureRaw);
+    const std::string sRenderer = StripCr(sRendererRaw);
 
     const std::string sInit = FunctionBody(sQuad, "void pcShadowQuadRenderable::Init()");
     const std::string sCleanup = FunctionBody(sQuad, "void pcShadowQuadRenderable::Cleanup()");
@@ -304,18 +307,27 @@ TEST_CASE_NAMED(FWindowPinsTest3, "Unit::WindowPins::shadow quad reset source pi
     size_t uiFree = sReset.find("if (eFlags & RESETFLAGS_FREE_RESOURCES)");
     size_t uiDelete = sReset.find("delete pQuad->m_pShadowTex;");
     size_t uiCreate = sReset.find("if (eFlags & RESETFLAGS_CREATE_RESOURCES)");
-    size_t uiRule = sReset.find("DisplayLogic::ShadowQuadSharesSky(pp.BackBufferWidth, pp.BackBufferHeight,");
+    size_t uiPresent = sReset.find("RedRenderer::pcGetPresentInfo(present);");
+    size_t uiRule = sReset.find("DisplayLogic::ShadowQuadSharesSky(present.uiWidth, present.uiHeight,");
     size_t uiNew = sReset.find("new RedTexture(pSky->m_uiWidth, pSky->m_uiHeight,");
     REQUIRE(uiFree != std::string::npos);
     REQUIRE(uiDelete != std::string::npos);
     REQUIRE(uiCreate != std::string::npos);
+    REQUIRE(uiPresent != std::string::npos);
     REQUIRE(uiRule != std::string::npos);
     REQUIRE(uiNew != std::string::npos);
     CHECK(uiFree < uiDelete);
     CHECK(uiDelete < uiCreate);
-    CHECK(uiCreate < uiRule);
+    CHECK(uiCreate < uiPresent);
+    CHECK(uiPresent < uiRule);
     CHECK(uiRule < uiNew);
-    CHECK(Has(sReset, "(unsigned int)pp.MultiSampleType,"));
+    CHECK(Has(sReset, "(unsigned int)present.eMultiSample,"));
+
+    const std::string sPresent = FunctionBody(sRenderer, "void RedRenderer::pcGetPresentInfo(");
+    REQUIRE(!sPresent.empty());
+    CHECK(Has(sPresent, "kOut.uiWidth = m_d3dpp.BackBufferWidth;"));
+    CHECK(Has(sPresent, "kOut.uiHeight = m_d3dpp.BackBufferHeight;"));
+    CHECK(Has(sPresent, "kOut.eMultiSample = m_d3dpp.MultiSampleType;"));
 
     const std::string sTexReset = FunctionBody(sTexture, "void RedTexture::pcReset(");
     REQUIRE(!sTexReset.empty());
@@ -983,11 +995,34 @@ TEST_CASE_NAMED(FWindowPinsTest12, "Unit::WindowPins::gamma pass source pins", "
     CHECK(Has(sEnable, "pcSetGammaRamp(m_gammaRamp)"));
 
     const char* apcForbidden[] = {"pcSetRenderState", "pcSetTexture", "pcSetSamplerState",
-                                  "pcLoadPixelShader", "StateManager"};
+                                  "pcLoadPixelShader"};
     for (size_t i = 0; i < sizeof(apcForbidden) / sizeof(apcForbidden[0]); ++i)
     {
         CHECK(!Has(sPass, apcForbidden[i]));
     }
+    CHECK(!Has(sPass, "StateManager_DX*"));
+    CHECK(CountOf(sPass, "StateManager_DX") ==
+          2 * CountOf(sPass, "dx::StateManager_DX& rSM = dx::StateManager_DX::GetInstance();\n") +
+              CountOf(sPass, "StateManager_DX::GetInstance().") + CountOf(sPass, "StateManager_DX.h\""));
+    const char* apcReceiver[] = {"rSM.", "StateManager_DX::GetInstance()."};
+    size_t uiCalls = 0;
+    for (size_t i = 0; i < sizeof(apcReceiver) / sizeof(apcReceiver[0]); ++i)
+    {
+        const std::string sReceiver = apcReceiver[i];
+        for (size_t uiAt = sPass.find(sReceiver); uiAt != std::string::npos;
+             uiAt = sPass.find(sReceiver, uiAt + 1))
+        {
+            const size_t uiName = uiAt + sReceiver.size();
+            const size_t uiOpen = sPass.find('(', uiName);
+            REQUIRE(uiOpen != std::string::npos);
+            const std::string sMember = sPass.substr(uiName, uiOpen - uiName);
+            INFO("gamma pass calls StateManager_DX::" << sMember);
+            CHECK((sMember.compare(0, 6, "Direct") == 0 || sMember == "StretchRect" ||
+                   sMember == "SetViewport"));
+            ++uiCalls;
+        }
+    }
+    CHECK(uiCalls > 0);
     const std::string sReset =
         FunctionBody(sPass, "static void __cdecl GammaReset(ResetFlagsT eFlags)\n{");
     REQUIRE(!sReset.empty());
@@ -1322,7 +1357,15 @@ TEST_CASE_NAMED(FWindowPinsTest20, "Unit::WindowPins::hardware cursor source pin
     REQUIRE(!sBuild.empty());
     CHECK(Has(sBuild, "g_bNoRender"));
     CHECK(Has(sBuild, "Cursor mode=%s image=skipped"));
-    CHECK(Has(sMouse, "D3DPOOL_SCRATCH"));
+    const std::string sReadCursor = FunctionBody(sMouse, "static const char* ReadCursorTexture(");
+    REQUIRE(!sReadCursor.empty());
+    CHECK(Has(sReadCursor, "pTexture->pcReadArgb(uiWidth, uiHeight, CopyCursorRows)"));
+    std::string sTextureRaw;
+    REQUIRE(ReadSource("src/RedEngineFL/Graphics/PC/pcRedTexture.cpp", sTextureRaw));
+    const std::string sReadArgb =
+        FunctionBody(StripCr(sTextureRaw), "const char* RedTexture::pcReadArgb(");
+    REQUIRE(!sReadArgb.empty());
+    CHECK(Has(sReadArgb, "D3DPOOL_SCRATCH"));
     CHECK(Has(sMouse, "kCursorSrcMax"));
     CHECK(Has(sMouse, "xHotspot = 0"));
     CHECK(CountOf(sMouse, "DestroyIcon((HICON)shCursor);") == 2);

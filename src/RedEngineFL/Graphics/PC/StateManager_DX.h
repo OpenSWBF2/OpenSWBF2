@@ -160,6 +160,100 @@ public:
                                                startIndex, primCount);
     }
 
+    HRESULT SetPixelShaderConstantF(UINT StartRegister, const float* pConstantData,
+                                    UINT Vector4fCount)
+    {
+        return m_pD3DDev->SetPixelShaderConstantF(StartRegister, pConstantData, Vector4fCount);
+    }
+    HRESULT SetVertexShaderConstantF(UINT StartRegister, const float* pConstantData,
+                                     UINT Vector4fCount)
+    {
+        return m_pD3DDev->SetVertexShaderConstantF(StartRegister, pConstantData, Vector4fCount);
+    }
+    HRESULT SetVertexDeclaration(IDirect3DVertexDeclaration9* pDecl)
+    {
+        return m_pD3DDev->SetVertexDeclaration(pDecl);
+    }
+    HRESULT SetViewport(const D3DVIEWPORT9* pViewport)
+    {
+        return m_pD3DDev->SetViewport(pViewport);
+    }
+    HRESULT SetRenderTarget(DWORD RenderTargetIndex, IDirect3DSurface9* pRenderTarget)
+    {
+        return m_pD3DDev->SetRenderTarget(RenderTargetIndex, pRenderTarget);
+    }
+    HRESULT SetDepthStencilSurface(IDirect3DSurface9* pNewZStencil)
+    {
+        return m_pD3DDev->SetDepthStencilSurface(pNewZStencil);
+    }
+    HRESULT GetRenderTarget(DWORD RenderTargetIndex, IDirect3DSurface9** ppRenderTarget)
+    {
+        return m_pD3DDev->GetRenderTarget(RenderTargetIndex, ppRenderTarget);
+    }
+    HRESULT GetDepthStencilSurface(IDirect3DSurface9** ppZStencilSurface)
+    {
+        return m_pD3DDev->GetDepthStencilSurface(ppZStencilSurface);
+    }
+    HRESULT GetBackBuffer(UINT iSwapChain, UINT iBackBuffer, D3DBACKBUFFER_TYPE Type,
+                          IDirect3DSurface9** ppBackBuffer)
+    {
+        return m_pD3DDev->GetBackBuffer(iSwapChain, iBackBuffer, Type, ppBackBuffer);
+    }
+    HRESULT StretchRect(IDirect3DSurface9* pSourceSurface, const RECT* pSourceRect,
+                        IDirect3DSurface9* pDestSurface, const RECT* pDestRect,
+                        D3DTEXTUREFILTERTYPE Filter)
+    {
+        return m_pD3DDev->StretchRect(pSourceSurface, pSourceRect, pDestSurface, pDestRect, Filter);
+    }
+    HRESULT ColorFill(IDirect3DSurface9* pSurface, const RECT* pRect, D3DCOLOR color)
+    {
+        return m_pD3DDev->ColorFill(pSurface, pRect, color);
+    }
+    HRESULT CreateQuery(D3DQUERYTYPE Type, IDirect3DQuery9** ppQuery)
+    {
+        return m_pD3DDev->CreateQuery(Type, ppQuery);
+    }
+    HRESULT IssueQuery(IDirect3DQuery9* pQuery, DWORD dwIssueFlags)
+    {
+        return pQuery->Issue(dwIssueFlags);
+    }
+    HRESULT GetQueryData(IDirect3DQuery9* pQuery, void* pData, DWORD dwSize, DWORD dwGetDataFlags)
+    {
+        return pQuery->GetData(pData, dwSize, dwGetDataFlags);
+    }
+    HRESULT DirectSetRenderState(D3DRENDERSTATETYPE State, DWORD Value)
+    {
+        return m_pD3DDev->SetRenderState(State, Value);
+    }
+    HRESULT DirectSetSamplerState(DWORD Sampler, D3DSAMPLERSTATETYPE Type, DWORD Value)
+    {
+        return m_pD3DDev->SetSamplerState(Sampler, Type, Value);
+    }
+    HRESULT DirectSetTexture(DWORD Stage, IDirect3DBaseTexture9* pTexture)
+    {
+        return m_pD3DDev->SetTexture(Stage, pTexture);
+    }
+    HRESULT DirectSetTextureStageState(DWORD Stage, D3DTEXTURESTAGESTATETYPE Type, DWORD Value)
+    {
+        return m_pD3DDev->SetTextureStageState(Stage, Type, Value);
+    }
+    HRESULT DirectSetVertexShader(IDirect3DVertexShader9* pShader)
+    {
+        return m_pD3DDev->SetVertexShader(pShader);
+    }
+    HRESULT DirectSetPixelShader(IDirect3DPixelShader9* pShader)
+    {
+        return m_pD3DDev->SetPixelShader(pShader);
+    }
+    HRESULT DirectSetFVF(DWORD FVF)
+    {
+        return m_pD3DDev->SetFVF(FVF);
+    }
+    void DirectSetGammaRamp(UINT iSwapChain, DWORD Flags, const D3DGAMMARAMP* pRamp)
+    {
+        m_pD3DDev->SetGammaRamp(iSwapChain, Flags, pRamp);
+    }
+
     StateManagerState m_BackupState;
     StateManagerState m_ChipState;
     StateManagerState m_CurrentState;

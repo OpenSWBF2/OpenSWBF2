@@ -57,7 +57,7 @@ void FlashyTextElement::RenderBitmap(const PblMatrix& mContext, const RedColor& 
     m_pInterfaceBitmapShader->m_materialFlags &= ~0x40u;
 
     pcRedPrimitive* pPrimitive = pcRedPrimitive::Create(
-        D3DPT_TRIANGLESTRIP, 0x202, sizeof(FlashyVertexT), 4, 0, false);
+        RED_PT_TRIANGLESTRIP, 0x202, sizeof(FlashyVertexT), 4, 0, false);
 
     void* pVertexData = pPrimitive->BeginVertexData();
     if (!pVertexData)
