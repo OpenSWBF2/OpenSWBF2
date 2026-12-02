@@ -159,9 +159,6 @@
     <ClCompile Include="Graphics\PC\Shaders\pcStencilShadowShader.cpp">
       <Filter>Graphics\PC\Shaders</Filter>
     </ClCompile>
-    <ClCompile Include="Graphics\PC\Shaders\pcTerrainShader.cpp">
-      <Filter>Graphics\PC\Shaders</Filter>
-    </ClCompile>
     <ClCompile Include="Graphics\PC\Shaders\pcTerrainShader2.cpp">
       <Filter>Graphics\PC\Shaders</Filter>
     </ClCompile>
@@ -435,6 +432,9 @@
     <ClCompile Include="Graphics\PC\pcDisplayLogic.cpp">
       <Filter>Graphics\PC</Filter>
     </ClCompile>
+    <ClCompile Include="Graphics\PC\pcRenderTier.cpp">
+      <Filter>Graphics\PC</Filter>
+    </ClCompile>
     <ClCompile Include="Graphics\PC\pcGammaPass.cpp">
       <Filter>Graphics\PC</Filter>
     </ClCompile>
@@ -564,9 +564,6 @@
       <Filter>Graphics\PC\Shaders</Filter>
     </ClInclude>
     <ClInclude Include="Graphics\PC\Shaders\pcStencilShadowShader.h">
-      <Filter>Graphics\PC\Shaders</Filter>
-    </ClInclude>
-    <ClInclude Include="Graphics\PC\Shaders\pcTerrainShader.h">
       <Filter>Graphics\PC\Shaders</Filter>
     </ClInclude>
     <ClInclude Include="Graphics\PC\Shaders\pcTerrainShader2.h">
@@ -885,6 +882,9 @@
       <Filter>Graphics\PC</Filter>
     </ClInclude>
     <ClInclude Include="Graphics\PC\pcDisplayLogic.h">
+      <Filter>Graphics\PC</Filter>
+    </ClInclude>
+    <ClInclude Include="Graphics\PC\pcRenderTier.h">
       <Filter>Graphics\PC</Filter>
     </ClInclude>
     <ClInclude Include="Graphics\PC\pcGammaPass.h">

@@ -1444,8 +1444,6 @@ public:
 
     static void __cdecl internalRenderProg1(RenderItem* pItem, unsigned int uiFlags,
                                             unsigned int uiPass);
-    static void __cdecl internalRenderFixed(RenderItem* pItem, unsigned int uiFlags,
-                                            unsigned int uiPass);
 
     // GLOBAL: SWBF2 0x007fbea8
     // internalRenderFunc

@@ -53,18 +53,10 @@ private:
     virtual void _StaticInit() const;
 
 public:
-    unsigned int GetState_Fixed(const RenderItem*) const;
     unsigned int GetState_Prog1(const RenderItem*) const;
-    unsigned int GetState_Prog2(const RenderItem*) const;
-    void Begin_Fixed(unsigned int uiState, unsigned int uiPass) const;
     void Begin_Prog1(unsigned int uiState, unsigned int uiPass) const;
-    void Begin_Prog2(unsigned int uiState, unsigned int uiPass) const;
-    void End_Fixed(unsigned int, unsigned int) const;
     void End_Prog1(unsigned int, unsigned int) const;
-    void End_Prog2(unsigned int, unsigned int) const;
-    void Render_Fixed(const RenderItem* pItem, unsigned int uiPass) const;
     void Render_Prog1(const RenderItem* pItem, unsigned int uiPass) const;
-    void Render_Prog2(const RenderItem* pItem, unsigned int uiPass) const;
 
     pcRedVertexFormat* m_pVertexFormat;
     RedTexture* m_reflectionMap;

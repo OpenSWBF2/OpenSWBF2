@@ -54,29 +54,6 @@ pcRainShader::pcRainShader(unsigned int uiFlags,
     _Init(uiFlags, pParams, uiNumParams, uiMaterialFlags, color0, color1, fArg7);
 }
 
-// FUNCTION: SWBF2 0x00704de0
-void pcRainShader::Begin_Fixed(unsigned int, unsigned int) const
-{
-    RedRenderer::pcSetRenderState(D3DRS_COLORVERTEX, TRUE);
-    RedRenderer::pcSetRenderState(D3DRS_DIFFUSEMATERIALSOURCE, D3DMCS_COLOR1);
-    RedRenderer::pcSetRenderState(D3DRS_AMBIENTMATERIALSOURCE, D3DMCS_COLOR1);
-    RedRenderer::pcSetCullMode(PCREDCULL_NONE);
-    RedRenderer::pcSetRenderState(D3DRS_ZWRITEENABLE, FALSE);
-    RedRenderer::pcSetRenderState(D3DRS_ALPHABLENDENABLE, TRUE);
-    RedRenderer::pcSetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
-    RedRenderer::pcSetRenderState(D3DRS_ALPHATESTENABLE, FALSE);
-    RedRenderer::pcSetRenderState(D3DRS_FOGENABLE, FALSE);
-    RedRenderer::pcSetTexture(0, 0);
-    RedRenderer::pcSetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_MODULATE);
-    RedRenderer::pcSetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_DIFFUSE);
-    RedRenderer::pcSetTextureStageState(0, D3DTSS_COLORARG2, D3DTA_TFACTOR);
-    RedRenderer::pcSetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_MODULATE);
-    RedRenderer::pcSetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_DIFFUSE);
-    RedRenderer::pcSetTextureStageState(0, D3DTSS_ALPHAARG2, D3DTA_TFACTOR);
-    RedRenderer::pcSetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_DISABLE);
-    RedRenderer::pcSetTextureStageState(1, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
-}
-
 // FUNCTION: SWBF2 0x00704eb0
 void pcRainShader::Begin_Prog1(unsigned int, unsigned int) const
 {
@@ -87,11 +64,6 @@ void pcRainShader::Begin_Prog1(unsigned int, unsigned int) const
     RedRenderer::pcSetRenderState(D3DRS_ALPHATESTENABLE, FALSE);
     RedRenderer::pcSetRenderState(D3DRS_FOGENABLE, FALSE);
     RedRenderer::pcSetTexture(0, 0);
-}
-
-// FUNCTION: SWBF2 0x00704f20
-void pcRainShader::End_Fixed(unsigned int, unsigned int) const
-{
 }
 
 // FUNCTION: SWBF2 0x00704f30
@@ -105,70 +77,10 @@ RenderPhaseT pcRainShader::GetRenderPhase(const RenderItem*, unsigned int) const
     return RENDERPHASE_TRANSPARENT;
 }
 
-// FUNCTION: SWBF2 0x00704f90
-unsigned int pcRainShader::GetState_Fixed(const RenderItem*) const
-{
-    return 0;
-}
-
 // FUNCTION: SWBF2 0x00704fa0
 unsigned int pcRainShader::GetState_Prog1(const RenderItem*) const
 {
     return 0;
-}
-
-// FUNCTION: SWBF2 0x00704fb0
-void pcRainShader::InitFixedFunctionShaderDef() const
-{
-    // GLOBAL: SWBF2 0x00784af8
-    static const pcRedShaderDef::FixedFunctionStateT aFFStates[1] =
-    {
-        { 1, { 0x21, 0x00, 0x00, 0x00 } },
-    };
-
-    GetShaderDef()->InitFixedFunction(4, 1, aFFStates);
-}
-
-// FUNCTION: SWBF2 0x00704fd0
-void pcRainShader::Render_Fixed(const RenderItem* pItem, unsigned int) const
-{
-    if (m_uiMaterialFlags & 0x40)
-    {
-        RedRenderer::pcSetRenderState(D3DRS_DESTBLEND, D3DBLEND_ONE);
-    }
-    else
-    {
-        RedRenderer::pcSetRenderState(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
-    }
-
-    RedColor color = pItem->tweakColor;
-
-    float fNear, fFar, fWidth, fHeight;
-    RedRenderer::GetCamera()->GetFrustum(fNear, fFar, fWidth, fHeight);
-    float fMinX, fMinY, fMaxX, fMaxY;
-    RedRenderer::pcGetViewportExtents(fMinX, fMinY, fMaxX, fMaxY);
-    const float fPixelsPerUnit = (fMaxX - fMinX) * fNear / fWidth;
-
-    const PblMatrix& camAxes = RedRenderer::GetCamera()->GetMatrix();
-    const PblMatrix& obj = *pItem->pmObjWorld;
-    const PblMatrix& camPos = RedRenderer::GetCamera()->GetMatrix();
-    const float fDepth = DotProduct(camPos.GetTranslation() - obj.GetTranslation(),
-                                    camAxes.GetZAxis());
-
-    const float fLineWidth = m_fLineWidth * fPixelsPerUnit;
-    float fScale = m_fMaxPixelWidth;
-    if (!(fLineWidth > fScale * fDepth))
-    {
-        fScale = fLineWidth / fDepth;
-    }
-
-    const float fAlpha = color.a * fScale;
-    color.a = fAlpha > 255.0f ? 0xff : (unsigned char)(int)fAlpha;
-
-    RedRenderer::pcSetRenderState(D3DRS_TEXTUREFACTOR,
-                                  D3DCOLOR_ARGB(color.a, color.r, color.g, color.b));
-    RedRenderer::pcLoadFormat(m_pVertexFormat);
-    pItem->pPrim->Draw();
 }
 
 // FUNCTION: SWBF2 0x00705130
@@ -245,15 +157,6 @@ void pcRainShader::_Init(unsigned int uiFlags,
 // FUNCTION: SWBF2 0x007053c0
 void pcRainShader::_InitPipelineFuncArray()
 {
-    GetStateFuncArray[PIPELINE_FIXED] =
-        (GetStateFuncT)(&pcRainShader::GetState_Fixed);
-    BeginFuncArray[PIPELINE_FIXED] =
-        (BeginFuncT)(&pcRainShader::Begin_Fixed);
-    EndFuncArray[PIPELINE_FIXED] =
-        (EndFuncT)(&pcRainShader::End_Fixed);
-    RenderFuncArray[PIPELINE_FIXED] =
-        (RenderFuncT)(&pcRainShader::Render_Fixed);
-
     GetStateFuncArray[PIPELINE_PROG1] =
         (GetStateFuncT)(&pcRainShader::GetState_Prog1);
     BeginFuncArray[PIPELINE_PROG1] =

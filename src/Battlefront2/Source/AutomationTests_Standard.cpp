@@ -9,20 +9,28 @@
 #include "GameLoop.h"
 #include "GameMovie.h"
 #include "GameState.h"
+#include "LuaCallbacks_PC.h"
 #include "LuaHelper.h"
 #include "LuaSaveItems.h"
 #include "NetSetup.h"
 #include "PauseMenu.h"
 #include "RiderLink.h"
 #include "SimDigest.h"
+#include "SkyManager.h"
 #include "pcCrash.h"
 #include "Battlefront2/Platform/Pc/pcProgress.h"
+#include "PebbleFL/Common/PblChunk.h"
+#include "PebbleFL/Common/PblFile.h"
 #include "PebbleFL/Common/PblHashTable.h"
+#include "PebbleFL/Common/PblMatrix.h"
 #include "RedEngineFL/Application/pc/pcWindow.h"
 #include "RedEngineFL/Graphics/PC/pcDisplayLogic.h"
 #include "RedEngineFL/Graphics/PC/pcGammaPass.h"
 #include "RedEngineFL/Graphics/PC/pcRedAutoSettings.h"
+#include "RedEngineFL/Graphics/PC/pcRedPrimitive.h"
 #include "RedEngineFL/Graphics/PC/pcRedRenderer.h"
+#include "RedEngineFL/Graphics/PC/pcRedShader.h"
+#include "RedEngineFL/Graphics/PC/Shaders/pcTerrainShader2.h"
 #include "RedEngineFL/Memory/RedMemory.h"
 #include "RedEngineFL/Memory/RedMemoryMi.h"
 #include "RedEngineFL/Memory/RedMemoryPool.h"
@@ -376,6 +384,263 @@ bool FGameRenderGammaTest::RunTest(char const* pcParameters)
                   strcmp(GammaPass::TestReason(), "norender") == 0);
     }
     return TestEqual("parameters", pcParameters, "");
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGameRenderTierTest, "Game.Render.Tier", EAutomationTestFlags::ProductFilter)
+
+bool FGameRenderTierTest::RunTest(char const* pcParameters)
+{
+    static char const* const sapcKeys[] = {"pipeline"};
+    if (!KnownKeys(*this, pcParameters, sapcKeys, sizeof(sapcKeys) / sizeof(sapcKeys[0])))
+    {
+        return false;
+    }
+    char acWanted[8];
+    if (!FindParam(pcParameters, "pipeline", acWanted, sizeof(acWanted)))
+    {
+        AddError("parameter pipeline is missing");
+        return false;
+    }
+    const PipelineT ePipeline = RedRenderer::pcGetRenderCaps().pipeline;
+    TestFalse("the renderer runs the fixed-function pipeline", ePipeline == PIPELINE_FIXED);
+    CheckCount(*this, pcParameters, "pipeline", (unsigned int)ePipeline);
+    lua_State* L = LuaHelper::mState;
+    const int iTop = lua_gettop(L);
+    const int iPushed = Lua_Callbacks::ScriptCB_IsPCVideoFixedFunction(L);
+    TestEqual("values pushed by ScriptCB_IsPCVideoFixedFunction", iPushed, 1);
+    TestFalse("ScriptCB_IsPCVideoFixedFunction answered true", lua_toboolean(L, -1) != 0);
+    lua_pop(L, 1);
+    TestEqual("Lua stack after ScriptCB_IsPCVideoFixedFunction", lua_gettop(L), iTop);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGameRenderTierDeviceDefTest, "Game.Render.TierDeviceDef", EAutomationTestFlags::ProductFilter)
+
+bool FGameRenderTierDeviceDefTest::RunTest(char const* pcParameters)
+{
+    if (!*pcParameters)
+    {
+        AddError("Game.Render.TierDeviceDef needs the device.def path");
+        return false;
+    }
+    char const* pcDefault = RedAutoSettings::sDeviceDefPath;
+    const int iGeneration = RedAutoSettings::sHardwareGeneration;
+    RedAutoSettings::sDeviceDefPath = pcParameters;
+    RenderCapsT kCaps = RedRenderer::pcGetRenderCaps();
+    RedRenderCapOverrides::_LoadVendorDeviceRenderCapOverrides();
+    RedRenderCapOverrides::_ApplyVendorDeviceRenderCapOverrides(kCaps);
+    RedAutoSettings::_LoadVendorDeviceOverrides();
+    TestEqual("pipeline after device.def pipeline=fixed", (int)kCaps.pipeline,
+              (int)RedRenderer::pcGetRenderCaps().pipeline);
+    TestEqual("generation after device.def generation=1", RedAutoSettings::sHardwareGeneration, 2);
+    RedAutoSettings::sDeviceDefPath = pcDefault;
+    RedAutoSettings::sHardwareGeneration = iGeneration;
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGameRenderTierSkyTest, "Game.Render.TierSky", EAutomationTestFlags::ProductFilter)
+
+bool FGameRenderTierSkyTest::RunTest(char const* pcParameters)
+{
+    if (!*pcParameters)
+    {
+        AddError("Game.Render.TierSky needs the sky chunk path");
+        return false;
+    }
+    for (int i = 0; i < 2; ++i)
+    {
+        PblFile kFile;
+        if (!kFile.Open(pcParameters, true, false, true))
+        {
+            AddError("cannot open the sky chunk %s", pcParameters);
+            return false;
+        }
+        PblFileChunk kChunk(&kFile);
+        SkyManager::Read(kChunk);
+        kFile.Close();
+    }
+    TestTrue("the terrain shader is on after sky OldTerrainShader 1", pcTerrainShader2::IsEnabled());
+    return true;
+}
+
+namespace
+{
+
+unsigned int suTierShaderBegins;
+unsigned int suTierShaderRenders;
+
+class TierTestShader : public pcRedShader
+{
+public:
+    TierTestShader()
+    {
+        GetStateFunc = 0;
+        BeginFunc = 0;
+        EndFunc = 0;
+        RenderFunc = 0;
+    }
+
+    static unsigned int Hash()
+    {
+        return PblHash("TierTest");
+    }
+
+    static void Register()
+    {
+        static TierTestShader sFactory;
+        static bool sbRegistered;
+        if (!sbRegistered)
+        {
+            sbRegistered = true;
+            saGetState[PIPELINE_PROG1] = (GetStateFuncT)&TierTestShader::GetState_Prog1;
+            saBegin[PIPELINE_PROG1] = (BeginFuncT)&TierTestShader::Begin_Prog1;
+            saEnd[PIPELINE_PROG1] = (EndFuncT)&TierTestShader::End_Prog1;
+            saRender[PIPELINE_PROG1] = (RenderFuncT)&TierTestShader::Render_Prog1;
+            _Register(Hash(), &sFactory);
+        }
+    }
+
+    virtual RenderPhaseT GetRenderPhase(const RenderItem*, unsigned int) const
+    {
+        return RENDERPHASE_OPAQUE;
+    }
+
+    virtual unsigned int GetID(unsigned int uiState) const
+    {
+        return Def().m_states[uiState].uiID;
+    }
+
+    virtual unsigned int GetRenderTypeHash() const
+    {
+        return Hash();
+    }
+
+    virtual void Bind()
+    {
+        _BindPipeline(saGetState, saBegin, saEnd, saRender);
+    }
+
+    unsigned int GetState_Prog1(const RenderItem*) const
+    {
+        return 0;
+    }
+
+    void Begin_Prog1(unsigned int, unsigned int) const
+    {
+        ++suTierShaderBegins;
+    }
+
+    void End_Prog1(unsigned int, unsigned int) const
+    {
+    }
+
+    void Render_Prog1(const RenderItem*, unsigned int) const
+    {
+        ++suTierShaderRenders;
+    }
+
+protected:
+    virtual pcRedShader* _Create(unsigned int, const unsigned int*, unsigned int, unsigned int, const RedColor&,
+                                 const RedColor&, float) const
+    {
+        TierTestShader* pShader = new TierTestShader;
+        pShader->Bind();
+        return pShader;
+    }
+
+    virtual void _Read(PblFileChunk& chunk) const
+    {
+        while (!chunk.IsDone())
+        {
+            PblFileChunk child = chunk.ReadNextChild();
+            if (child._iId == CHUNK_ID('N', 'A', 'M', 'E'))
+            {
+                Def().Read(chunk);
+            }
+        }
+    }
+
+    virtual pcRedShaderDef* GetShaderDef() const
+    {
+        return &Def();
+    }
+
+private:
+    static pcRedShaderDef& Def()
+    {
+        static pcRedShaderDef sDef("TierTest");
+        return sDef;
+    }
+
+    static GetStateFuncT saGetState[MAX_PIPELINES];
+    static BeginFuncT saBegin[MAX_PIPELINES];
+    static EndFuncT saEnd[MAX_PIPELINES];
+    static RenderFuncT saRender[MAX_PIPELINES];
+};
+
+pcRedShader::GetStateFuncT TierTestShader::saGetState[MAX_PIPELINES];
+pcRedShader::BeginFuncT TierTestShader::saBegin[MAX_PIPELINES];
+pcRedShader::EndFuncT TierTestShader::saEnd[MAX_PIPELINES];
+pcRedShader::RenderFuncT TierTestShader::saRender[MAX_PIPELINES];
+
+pcRedShader* CreateTierTestShader()
+{
+    return pcRedShader::Create(TierTestShader::Hash(), 0x203, 0, 0, 0, RedColor::WHITE, RedColor::BLACK, 32.0f);
+}
+
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGameRenderTierShaderPipeTest, "Game.Render.TierShaderPipe", EAutomationTestFlags::ProductFilter)
+
+bool FGameRenderTierShaderPipeTest::RunTest(char const* pcParameters)
+{
+    static char const* const sapcKeys[] = {"file", "waiting"};
+    if (!KnownKeys(*this, pcParameters, sapcKeys, sizeof(sapcKeys) / sizeof(sapcKeys[0])))
+    {
+        return false;
+    }
+    char acFile[260];
+    char acWaiting[4];
+    if (!FindParam(pcParameters, "file", acFile, sizeof(acFile)) ||
+        !FindParam(pcParameters, "waiting", acWaiting, sizeof(acWaiting)))
+    {
+        AddError("Game.Render.TierShaderPipe needs file:<path>,waiting:<0|1>, got \"%s\"", pcParameters);
+        return false;
+    }
+    TierTestShader::Register();
+    suTierShaderBegins = 0;
+    suTierShaderRenders = 0;
+    pcRedShader* apShaders[2] = {0, 0};
+    if (strcmp(acWaiting, "1") == 0)
+    {
+        apShaders[1] = CreateTierTestShader();
+    }
+    for (int i = 0; i < 2; ++i)
+    {
+        PblFile kFile;
+        if (!kFile.Open(acFile, true, false, true))
+        {
+            AddError("cannot open the shader chunk %s", acFile);
+            return false;
+        }
+        PblFileChunk kChunk(&kFile);
+        pcRedShader::Read(kChunk);
+        kFile.Close();
+    }
+    apShaders[0] = CreateTierTestShader();
+    pcRedPrimitive* pPrim = pcRedPrimitive::Create(D3DPT_TRIANGLESTRIP, 0x203, 24, 4, 0, false);
+    for (int i = 0; i < 2; ++i)
+    {
+        if (apShaders[i])
+        {
+            RedRenderer::pcRenderPrimitive(pPrim, apShaders[i], gMatrixIdentity, RedColor::WHITE, 0x200, 0, 0, 0);
+            apShaders[i]->Release();
+        }
+    }
+    pPrim->Release();
+    TestEqual("draws begun with a refused pipe-0 definition", (int)suTierShaderBegins, 0);
+    TestEqual("draws rendered with a refused pipe-0 definition", (int)suTierShaderRenders, 0);
+    return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGameInputCursorTest, "Game.Input.Cursor", EAutomationTestFlags::ProductFilter)

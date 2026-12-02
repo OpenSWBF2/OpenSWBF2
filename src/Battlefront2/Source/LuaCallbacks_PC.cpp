@@ -999,7 +999,7 @@ int ScriptCB_SetPCBrightnessContrast(lua_State* L)
 // FUNCTION: SWBF2 0x0059ab80
 int ScriptCB_IsPCVideoFixedFunction(lua_State* L)
 {
-    LuaHelper::PushBool(RedRenderer::pcGetRenderCaps().pipeline == PIPELINE_FIXED);
+    LuaHelper::PushBool(false);
     return 1;
 }
 

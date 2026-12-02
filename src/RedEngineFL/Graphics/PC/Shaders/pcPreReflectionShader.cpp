@@ -53,16 +53,6 @@ pcPreReflectionShader::pcPreReflectionShader(unsigned int uiFlags,
     _Init(uiFlags, pParams, uiNumParams, uiMaterialFlags, color0, color1, fArg7);
 }
 
-// FUNCTION: SWBF2 0x0070b140
-void pcPreReflectionShader::Begin_Fixed(unsigned int, unsigned int) const
-{
-    RedRenderer::pcSetCullMode(PCREDCULL_NONE);
-    RedRenderer::pcSetRenderState(D3DRS_FOGENABLE, FALSE);
-    RedRenderer::pcSetRenderState(D3DRS_ZFUNC, D3DCMP_ALWAYS);
-    RedRenderer::pcSetRenderState(D3DRS_ZWRITEENABLE, TRUE);
-    RedRenderer::pcSetRenderState(D3DRS_COLORWRITEENABLE, 0);
-}
-
 // FUNCTION: SWBF2 0x0070b180
 void pcPreReflectionShader::Begin_Prog1(unsigned int, unsigned int) const
 {
@@ -71,11 +61,6 @@ void pcPreReflectionShader::Begin_Prog1(unsigned int, unsigned int) const
     RedRenderer::pcSetRenderState(D3DRS_ZFUNC, D3DCMP_ALWAYS);
     RedRenderer::pcSetRenderState(D3DRS_ZWRITEENABLE, TRUE);
     RedRenderer::pcSetRenderState(D3DRS_COLORWRITEENABLE, 0);
-}
-
-// FUNCTION: SWBF2 0x0070b1e0
-void pcPreReflectionShader::End_Fixed(unsigned int, unsigned int) const
-{
 }
 
 // FUNCTION: SWBF2 0x0070b1f0
@@ -89,35 +74,10 @@ RenderPhaseT pcPreReflectionShader::GetRenderPhase(const RenderItem*, unsigned i
     return RENDERPHASE_OPAQUE;
 }
 
-// FUNCTION: SWBF2 0x0070b250
-unsigned int pcPreReflectionShader::GetState_Fixed(const RenderItem*) const
-{
-    return 1;
-}
-
 // FUNCTION: SWBF2 0x0070b260
 unsigned int pcPreReflectionShader::GetState_Prog1(const RenderItem*) const
 {
     return 1;
-}
-
-// FUNCTION: SWBF2 0x0070b270
-void pcPreReflectionShader::InitFixedFunctionShaderDef() const
-{
-    // GLOBAL: SWBF2 0x00785090
-    static const pcRedShaderDef::FixedFunctionStateT aFFStates[1] =
-    {
-        { 1, { 0x11, 0x00, 0x00, 0x00 } },
-    };
-
-    GetShaderDef()->InitFixedFunction(0, 1, aFFStates);
-}
-
-// FUNCTION: SWBF2 0x0070b290
-void pcPreReflectionShader::Render_Fixed(const RenderItem* pItem, unsigned int) const
-{
-    RedRenderer::pcLoadFormat(m_pVertexFormat);
-    pItem->pPrim->Draw();
 }
 
 // FUNCTION: SWBF2 0x0070b2b0
@@ -156,15 +116,6 @@ void pcPreReflectionShader::_Init(unsigned int uiFlags,
 // FUNCTION: SWBF2 0x0070b390
 void pcPreReflectionShader::_InitPipelineFuncArray()
 {
-    GetStateFuncArray[PIPELINE_FIXED] =
-        (GetStateFuncT)(&pcPreReflectionShader::GetState_Fixed);
-    BeginFuncArray[PIPELINE_FIXED] =
-        (BeginFuncT)(&pcPreReflectionShader::Begin_Fixed);
-    EndFuncArray[PIPELINE_FIXED] =
-        (EndFuncT)(&pcPreReflectionShader::End_Fixed);
-    RenderFuncArray[PIPELINE_FIXED] =
-        (RenderFuncT)(&pcPreReflectionShader::Render_Fixed);
-
     GetStateFuncArray[PIPELINE_PROG1] =
         (GetStateFuncT)(&pcPreReflectionShader::GetState_Prog1);
     BeginFuncArray[PIPELINE_PROG1] =

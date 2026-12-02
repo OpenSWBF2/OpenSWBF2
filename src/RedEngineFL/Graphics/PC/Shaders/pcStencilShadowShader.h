@@ -57,13 +57,9 @@ private:
     void RenderVolume(const RenderItem* pItem, unsigned int uiPass) const;
 
 public:
-    unsigned int GetState_Fixed(const RenderItem*) const;
     unsigned int GetState_Prog1(const RenderItem* pItem) const;
-    void Begin_Fixed(unsigned int, unsigned int uiPass) const;
     void Begin_Prog1(unsigned int, unsigned int uiPass) const;
-    void End_Fixed(unsigned int, unsigned int) const;
     void End_Prog1(unsigned int, unsigned int) const;
-    void Render_Fixed(const RenderItem* pItem, unsigned int uiPass) const;
     void Render_Prog1(const RenderItem* pItem, unsigned int uiPass) const;
 
     pcRedVertexFormat* m_pVertexFormat;

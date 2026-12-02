@@ -17,7 +17,6 @@
 void __cdecl PblTraceP(const char* Format, ...);
 
 class PblMatrix;
-extern PblMatrix gMatrixIdentity;
 
 // GLOBAL: SWBF2 0x009c95a8
 // pcZPrepassShader::s_uiID
@@ -62,45 +61,6 @@ pcZPrepassShader::pcZPrepassShader(unsigned int uiFlags,
           color0, color1, fSpecularPower);
 }
 
-// FUNCTION: SWBF2 0x00702530
-void pcZPrepassShader::Begin_Fixed(unsigned int uiState, unsigned int) const
-{
-    RedRenderer::pcSetRenderState(D3DRS_COLORWRITEENABLE, 0);
-    RedRenderer::pcSetRenderState(D3DRS_ZWRITEENABLE, TRUE);
-    RedRenderer::pcSetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
-    if (uiState == 1)
-    {
-        RedRenderer::pcSetRenderState(D3DRS_ALPHATESTENABLE, TRUE);
-        RedRenderer::pcSetRenderState(D3DRS_ALPHAFUNC, D3DCMP_GREATER);
-        RedRenderer::pcSetRenderState(D3DRS_ALPHAREF, 0x7f);
-        RedRenderer::pcSetSamplerState(0, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
-        RedRenderer::pcSetSamplerState(0, D3DSAMP_MINFILTER, D3DTEXF_LINEAR);
-        RedRenderer::pcSetSamplerState(0, D3DSAMP_MIPFILTER, D3DTEXF_LINEAR);
-        RedRenderer::pcSetSamplerState(0, D3DSAMP_ADDRESSU, D3DTADDRESS_WRAP);
-        RedRenderer::pcSetSamplerState(0, D3DSAMP_ADDRESSV, D3DTADDRESS_WRAP);
-        RedRenderer::pcSetTextureStageState(0, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_COUNT2);
-        RedRenderer::pcSetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_MODULATE);
-        RedRenderer::pcSetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_DIFFUSE);
-        RedRenderer::pcSetTextureStageState(0, D3DTSS_COLORARG2, D3DTA_TEXTURE);
-        RedRenderer::pcSetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_MODULATE);
-        RedRenderer::pcSetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_DIFFUSE);
-        RedRenderer::pcSetTextureStageState(0, D3DTSS_ALPHAARG2, D3DTA_TEXTURE);
-        RedRenderer::pcSetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_DISABLE);
-        RedRenderer::pcSetTextureStageState(1, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
-    }
-    else
-    {
-        RedRenderer::pcSetTexture(0, 0);
-        RedRenderer::pcSetRenderState(D3DRS_ALPHATESTENABLE, FALSE);
-        RedRenderer::pcSetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_SELECTARG1);
-        RedRenderer::pcSetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_CURRENT);
-        RedRenderer::pcSetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
-        RedRenderer::pcSetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_CURRENT);
-        RedRenderer::pcSetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_DISABLE);
-        RedRenderer::pcSetTextureStageState(1, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
-    }
-}
-
 // FUNCTION: SWBF2 0x00702680
 void pcZPrepassShader::Begin_Prog1(unsigned int uiState, unsigned int) const
 {
@@ -125,11 +85,6 @@ void pcZPrepassShader::Begin_Prog1(unsigned int uiState, unsigned int) const
     }
 }
 
-// FUNCTION: SWBF2 0x00702740
-void pcZPrepassShader::End_Fixed(unsigned int, unsigned int) const
-{
-}
-
 // FUNCTION: SWBF2 0x00702750
 void pcZPrepassShader::End_Prog1(unsigned int, unsigned int) const
 {
@@ -141,64 +96,10 @@ RenderPhaseT pcZPrepassShader::GetRenderPhase(const RenderItem*, unsigned int) c
     return RENDERPHASE_OPAQUE;
 }
 
-// FUNCTION: SWBF2 0x007027b0
-unsigned int pcZPrepassShader::GetState_Fixed(const RenderItem*) const
-{
-    return m_material.diffuseMapHash != 0;
-}
-
 // FUNCTION: SWBF2 0x007027c0
 unsigned int pcZPrepassShader::GetState_Prog1(const RenderItem*) const
 {
     return m_material.diffuseMapHash != 0;
-}
-
-// FUNCTION: SWBF2 0x007027d0
-void pcZPrepassShader::InitFixedFunctionShaderDef() const
-{
-    // GLOBAL: SWBF2 0x00784828
-    static const pcRedShaderDef::FixedFunctionStateT aFFStates[2] =
-    {
-        { 1, { 0x21, 0x00, 0x00, 0x00 } },
-        { 1, { 0x21, 0x00, 0x00, 0x00 } },
-    };
-
-    GetShaderDef()->InitFixedFunction(0x28, 2, aFFStates);
-}
-
-// FUNCTION: SWBF2 0x007027f0
-void pcZPrepassShader::Render_Fixed(const RenderItem* pItem, unsigned int) const
-{
-    const unsigned int uiRVF = pItem->pPrim->m_vertexFormat->m_uiVertexBufferRVF;
-    RedRenderer::pcSetCullMode((pcRedCullT)(~(m_material.materialFlags >> 15) & 2));
-    if (pItem->uiShaderState == 1)
-    {
-        if (uiRVF & 0x80)
-        {
-            RedRenderer::pcSetRenderState(D3DRS_COLORVERTEX, TRUE);
-            RedRenderer::pcSetRenderState(D3DRS_EMISSIVEMATERIALSOURCE, D3DMCS_MATERIAL);
-            RedRenderer::pcSetRenderState(D3DRS_DIFFUSEMATERIALSOURCE, D3DMCS_COLOR1);
-            RedRenderer::pcSetRenderState(D3DRS_AMBIENTMATERIALSOURCE, D3DMCS_COLOR1);
-        }
-        else
-        {
-            RedRenderer::pcSetRenderState(D3DRS_COLORVERTEX, FALSE);
-        }
-        RedTexture* pTexture = RedTexture::Find(m_material.diffuseMapHash);
-        const RedTextureTransform& transform = m_material.diffuseTexTransform;
-        PblMatrix mTransform = gMatrixIdentity;
-        mTransform.SetXAxis(transform(0, 0), transform(0, 1), 0.0f, 0.0f);
-        mTransform.SetYAxis(transform(1, 0), transform(1, 1), 0.0f, 0.0f);
-        mTransform.SetZAxis(transform(3, 0), transform(3, 1), 1.0f, 0.0f);
-        RedRenderer::pcSetTexture(0, pTexture);
-        RedRenderer::pcFFSetTextureTransform(0, mTransform);
-    }
-    else
-    {
-        RedRenderer::pcSetRenderState(D3DRS_COLORVERTEX, FALSE);
-    }
-    RedRenderer::pcLoadFormat(m_pVertexInputFormat);
-    pItem->pPrim->Draw();
 }
 
 // FUNCTION: SWBF2 0x007029d0
@@ -264,15 +165,6 @@ void pcZPrepassShader::_Init(unsigned int uiFlags,
 // FUNCTION: SWBF2 0x00702bf0
 void pcZPrepassShader::_InitPipelineFuncArray()
 {
-    GetStateFuncArray[PIPELINE_FIXED] =
-        (GetStateFuncT)(&pcZPrepassShader::GetState_Fixed);
-    BeginFuncArray[PIPELINE_FIXED] =
-        (BeginFuncT)(&pcZPrepassShader::Begin_Fixed);
-    EndFuncArray[PIPELINE_FIXED] =
-        (EndFuncT)(&pcZPrepassShader::End_Fixed);
-    RenderFuncArray[PIPELINE_FIXED] =
-        (RenderFuncT)(&pcZPrepassShader::Render_Fixed);
-
     GetStateFuncArray[PIPELINE_PROG1] =
         (GetStateFuncT)(&pcZPrepassShader::GetState_Prog1);
     BeginFuncArray[PIPELINE_PROG1] =

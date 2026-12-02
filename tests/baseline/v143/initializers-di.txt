@@ -692,212 +692,207 @@
 691	??__Es_pcSpecularLightingShaderLinked@@YAXXZ	void __cdecl `dynamic initializer for 's_pcSpecularLightingShaderLinked''(void)	pcRedShader.obj
 692	??__Es_pcStencilShadowShaderLinked@@YAXXZ	void __cdecl `dynamic initializer for 's_pcStencilShadowShaderLinked''(void)	pcRedShader.obj
 693	??__Es_pcTerrainShader2Linked@@YAXXZ	void __cdecl `dynamic initializer for 's_pcTerrainShader2Linked''(void)	pcRedShader.obj
-694	??__Es_pcTerrainShaderLinked@@YAXXZ	void __cdecl `dynamic initializer for 's_pcTerrainShaderLinked''(void)	pcRedShader.obj
-695	??__Es_pcWaterShaderLinked@@YAXXZ	void __cdecl `dynamic initializer for 's_pcWaterShaderLinked''(void)	pcRedShader.obj
-696	??__Es_pcZPrepassShaderLinked@@YAXXZ	void __cdecl `dynamic initializer for 's_pcZPrepassShaderLinked''(void)	pcRedShader.obj
-697	??__EsCustomRenderPresets@RedAutoSettings@@YAXXZ	void __cdecl RedAutoSettings::`dynamic initializer for 'sCustomRenderPresets''(void)	pcRedAutoSettings.obj
-698	??__E?m_aLightingStatePool@RedRenderer@@2PAURedLightingState@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static struct RedLightingState * RedRenderer::m_aLightingStatePool''(void)	pcRedRenderer.obj
-699	??__E?m_colorFog@RedRenderer@@2VRedColor@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class RedColor RedRenderer::m_colorFog''(void)	pcRedRenderer.obj
-700	??__E?m_opaqueQueues@RedRenderer@@2V?$Vector@VSortHeap@RedRenderer@@V?$BaseArray@VSortHeap@RedRenderer@@V?$TNewArrayAlloc@VSortHeap@RedRenderer@@@util@@@util@@@util@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class util::Vector<class RedRenderer::SortHeap,class util::BaseArray<class RedRenderer::SortHeap,class util::TNewArrayAlloc<class RedRenderer::SortHeap> > > RedRenderer::m_opaqueQueues''(void)	pcRedRenderer.obj
-701	??__E?m_posttransparentItems@RedRenderer@@2V?$TransparentHeap@PAURenderItem@@I@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class TransparentHeap<struct RenderItem *,unsigned int> RedRenderer::m_posttransparentItems''(void)	pcRedRenderer.obj
-702	??__E?m_preShadowTransparentItems@RedRenderer@@2V?$TransparentHeap@PAURenderItem@@I@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class TransparentHeap<struct RenderItem *,unsigned int> RedRenderer::m_preShadowTransparentItems''(void)	pcRedRenderer.obj
-703	??__E?m_renderItemPool@RedRenderer@@2PAURenderItem@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static struct RenderItem * RedRenderer::m_renderItemPool''(void)	pcRedRenderer.obj
-704	??__E?m_transparentItems@RedRenderer@@2V?$TransparentHeap@PAURenderItem@@I@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class TransparentHeap<struct RenderItem *,unsigned int> RedRenderer::m_transparentItems''(void)	pcRedRenderer.obj
-705	??__E?s_textureHashTable@RedTexture@@2V?$PblHashTable@VRedTexture@@$0BAAA@@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class PblHashTable<class RedTexture,4096> RedTexture::s_textureHashTable''(void)	pcRedTexture.obj
-706	??__EsDynamicVertexBufferHashTable@@YAXXZ	void __cdecl `dynamic initializer for 'sDynamicVertexBufferHashTable''(void)	pcRedVertexBuffer.obj
-707	??__EsStaticVertexBufferHashTable@@YAXXZ	void __cdecl `dynamic initializer for 'sStaticVertexBufferHashTable''(void)	pcRedVertexBuffer.obj
-708	??__E?s_Factory@pcClearShader@@0V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcClearShader pcClearShader::s_Factory''(void)	pcClearShader.obj
-709	??__E?s_shaderDef@pcClearShader@@0VpcRedShaderDef@@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcRedShaderDef pcClearShader::s_shaderDef''(void)	pcClearShader.obj
-710	??__E?s_uiRenderTypeHash@pcClearShader@@0IA@@YAXXZ	void __cdecl `dynamic initializer for 'private: static unsigned int pcClearShader::s_uiRenderTypeHash''(void)	pcClearShader.obj
-711	??__E?s_Factory@pcDecalShader@@0V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcDecalShader pcDecalShader::s_Factory''(void)	pcDecalShader.obj
-712	??__E?s_shaderDef@pcDecalShader@@0VpcRedShaderDef@@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcRedShaderDef pcDecalShader::s_shaderDef''(void)	pcDecalShader.obj
-713	??__E?s_uiRenderTypeHash@pcDecalShader@@0IA@@YAXXZ	void __cdecl `dynamic initializer for 'private: static unsigned int pcDecalShader::s_uiRenderTypeHash''(void)	pcDecalShader.obj
-714	??__EkuiLinearRamp@@YAXXZ	void __cdecl `dynamic initializer for 'kuiLinearRamp''(void)	pcDecalShader.obj
-715	??__E?s_Factory@pcFilterCopyShader@@0V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcFilterCopyShader pcFilterCopyShader::s_Factory''(void)	pcFilterCopyShader.obj
-716	??__E?s_shaderDef@pcFilterCopyShader@@0VpcRedShaderDef@@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcRedShaderDef pcFilterCopyShader::s_shaderDef''(void)	pcFilterCopyShader.obj
-717	??__E?s_uiRenderTypeHash@pcFilterCopyShader@@0IA@@YAXXZ	void __cdecl `dynamic initializer for 'private: static unsigned int pcFilterCopyShader::s_uiRenderTypeHash''(void)	pcFilterCopyShader.obj
-718	??__E?s_Factory@pcFlareShader@@0V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcFlareShader pcFlareShader::s_Factory''(void)	pcFlareShader.obj
-719	??__E?s_shaderDef@pcFlareShader@@0VpcRedShaderDef@@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcRedShaderDef pcFlareShader::s_shaderDef''(void)	pcFlareShader.obj
-720	??__E?s_uiRenderTypeHash@pcFlareShader@@0IA@@YAXXZ	void __cdecl `dynamic initializer for 'private: static unsigned int pcFlareShader::s_uiRenderTypeHash''(void)	pcFlareShader.obj
-721	??__E?s_Factory@pcHDRShader@@0V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcHDRShader pcHDRShader::s_Factory''(void)	pcHDRShader.obj
-722	??__E?s_shaderDef@pcHDRShader@@0VpcRedShaderDef@@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcRedShaderDef pcHDRShader::s_shaderDef''(void)	pcHDRShader.obj
-723	??__E?s_uiRenderTypeHash@pcHDRShader@@0IA@@YAXXZ	void __cdecl `dynamic initializer for 'private: static unsigned int pcHDRShader::s_uiRenderTypeHash''(void)	pcHDRShader.obj
-724	??__E?s_Factory@pcInterfaceShader@@0V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcInterfaceShader pcInterfaceShader::s_Factory''(void)	pcInterfaceShader.obj
-725	??__E?s_shaderDef@pcInterfaceShader@@0VpcRedShaderDef@@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcRedShaderDef pcInterfaceShader::s_shaderDef''(void)	pcInterfaceShader.obj
-726	??__E?s_uiRenderTypeHash@pcInterfaceShader@@0IA@@YAXXZ	void __cdecl `dynamic initializer for 'private: static unsigned int pcInterfaceShader::s_uiRenderTypeHash''(void)	pcInterfaceShader.obj
-727	??__E?s_Factory@pcLightBeamShader@@0V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcLightBeamShader pcLightBeamShader::s_Factory''(void)	pcLightBeamShader.obj
-728	??__E?s_shaderDef@pcLightBeamShader@@0VpcRedShaderDef@@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcRedShaderDef pcLightBeamShader::s_shaderDef''(void)	pcLightBeamShader.obj
-729	??__E?s_uiRenderTypeHash@pcLightBeamShader@@0IA@@YAXXZ	void __cdecl `dynamic initializer for 'private: static unsigned int pcLightBeamShader::s_uiRenderTypeHash''(void)	pcLightBeamShader.obj
-730	??__EkuiLinearRamp@@YAXXZ	void __cdecl `dynamic initializer for 'kuiLinearRamp''(void)	pcLightBeamShader.obj
-731	??__E?s_Factory@pcNormalMapAdderShader@@0V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcNormalMapAdderShader pcNormalMapAdderShader::s_Factory''(void)	pcNormalMapAdderShader.obj
-732	??__E?s_shaderDef@pcNormalMapAdderShader@@0VpcRedShaderDef@@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcRedShaderDef pcNormalMapAdderShader::s_shaderDef''(void)	pcNormalMapAdderShader.obj
-733	??__E?s_uiRenderTypeHash@pcNormalMapAdderShader@@0IA@@YAXXZ	void __cdecl `dynamic initializer for 'private: static unsigned int pcNormalMapAdderShader::s_uiRenderTypeHash''(void)	pcNormalMapAdderShader.obj
-734	??__EkuiHemisphereNormalizationMap@@YAXXZ	void __cdecl `dynamic initializer for 'kuiHemisphereNormalizationMap''(void)	pcNormalMapAdderShader.obj
-735	??__E?s_Factory@pcNormalShader@@0V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcNormalShader pcNormalShader::s_Factory''(void)	pcNormalShader.obj
-736	??__E?s_shaderDef@pcNormalShader@@0VpcRedShaderDef@@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcRedShaderDef pcNormalShader::s_shaderDef''(void)	pcNormalShader.obj
-737	??__E?s_uiRenderTypeHash@pcNormalShader@@0IA@@YAXXZ	void __cdecl `dynamic initializer for 'private: static unsigned int pcNormalShader::s_uiRenderTypeHash''(void)	pcNormalShader.obj
-738	??__EkuiLinearRamp@@YAXXZ	void __cdecl `dynamic initializer for 'kuiLinearRamp''(void)	pcNormalShader.obj
-739	??__E?s_Factory@pcOceanShader@@0V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcOceanShader pcOceanShader::s_Factory''(void)	pcOceanShader.obj
-740	??__E?s_shaderDef@pcOceanShader@@0VpcRedShaderDef@@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcRedShaderDef pcOceanShader::s_shaderDef''(void)	pcOceanShader.obj
-741	??__E?s_uiRenderTypeHash@pcOceanShader@@0IA@@YAXXZ	void __cdecl `dynamic initializer for 'private: static unsigned int pcOceanShader::s_uiRenderTypeHash''(void)	pcOceanShader.obj
-742	??__EkuiCubeNormalizationMap@@YAXXZ	void __cdecl `dynamic initializer for 'kuiCubeNormalizationMap''(void)	pcOceanShader.obj
-743	??__EkuiLinearRamp@@YAXXZ	void __cdecl `dynamic initializer for 'kuiLinearRamp''(void)	pcOceanShader.obj
-744	??__E?s_Factory@pcParticleShader@@0V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcParticleShader pcParticleShader::s_Factory''(void)	pcParticleShader.obj
-745	??__E?s_shaderDef@pcParticleShader@@0VpcRedShaderDef@@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcRedShaderDef pcParticleShader::s_shaderDef''(void)	pcParticleShader.obj
-746	??__E?s_uiRenderTypeHash@pcParticleShader@@0IA@@YAXXZ	void __cdecl `dynamic initializer for 'private: static unsigned int pcParticleShader::s_uiRenderTypeHash''(void)	pcParticleShader.obj
-747	??__EkuiLinearRamp@@YAXXZ	void __cdecl `dynamic initializer for 'kuiLinearRamp''(void)	pcParticleShader.obj
-748	??__E?s_Factory@pcPerPixelDiffuseLightingShader@@0V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcPerPixelDiffuseLightingShader pcPerPixelDiffuseLightingShader::s_Factory''(void)	pcPerPixelDiffuseLightingShader.obj
-749	??__E?s_shaderDef@pcPerPixelDiffuseLightingShader@@0VpcRedShaderDef@@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcRedShaderDef pcPerPixelDiffuseLightingShader::s_shaderDef''(void)	pcPerPixelDiffuseLightingShader.obj
-750	??__E?s_uiRenderTypeHash@pcPerPixelDiffuseLightingShader@@0IA@@YAXXZ	void __cdecl `dynamic initializer for 'private: static unsigned int pcPerPixelDiffuseLightingShader::s_uiRenderTypeHash''(void)	pcPerPixelDiffuseLightingShader.obj
-751	??__Es_uiDefaultSpotLightMapHash@@YAXXZ	void __cdecl `dynamic initializer for 's_uiDefaultSpotLightMapHash''(void)	pcPerPixelDiffuseLightingShader.obj
-752	??__Es_uiLightVolumeMapHash@@YAXXZ	void __cdecl `dynamic initializer for 's_uiLightVolumeMapHash''(void)	pcPerPixelDiffuseLightingShader.obj
-753	??__Es_uiNormalizationCubeMapHash@@YAXXZ	void __cdecl `dynamic initializer for 's_uiNormalizationCubeMapHash''(void)	pcPerPixelDiffuseLightingShader.obj
-754	??__E?s_Factory@pcPerVertexDiffuseLightingShader@@0V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcPerVertexDiffuseLightingShader pcPerVertexDiffuseLightingShader::s_Factory''(void)	pcPerVertexDiffuseLightingShader.obj
-755	??__E?s_shaderDef@pcPerVertexDiffuseLightingShader@@0VpcRedShaderDef@@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcRedShaderDef pcPerVertexDiffuseLightingShader::s_shaderDef''(void)	pcPerVertexDiffuseLightingShader.obj
-756	??__E?s_uiRenderTypeHash@pcPerVertexDiffuseLightingShader@@0IA@@YAXXZ	void __cdecl `dynamic initializer for 'private: static unsigned int pcPerVertexDiffuseLightingShader::s_uiRenderTypeHash''(void)	pcPerVertexDiffuseLightingShader.obj
-757	??__E?s_Factory@pcPreReflectionShader@@0V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcPreReflectionShader pcPreReflectionShader::s_Factory''(void)	pcPreReflectionShader.obj
-758	??__E?s_shaderDef@pcPreReflectionShader@@0VpcRedShaderDef@@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcRedShaderDef pcPreReflectionShader::s_shaderDef''(void)	pcPreReflectionShader.obj
-759	??__E?s_uiRenderTypeHash@pcPreReflectionShader@@0IA@@YAXXZ	void __cdecl `dynamic initializer for 'private: static unsigned int pcPreReflectionShader::s_uiRenderTypeHash''(void)	pcPreReflectionShader.obj
-760	??__E?s_Factory@pcRainShader@@0V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcRainShader pcRainShader::s_Factory''(void)	pcRainShader.obj
-761	??__E?s_shaderDef@pcRainShader@@0VpcRedShaderDef@@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcRedShaderDef pcRainShader::s_shaderDef''(void)	pcRainShader.obj
-762	??__E?s_uiRenderTypeHash@pcRainShader@@0IA@@YAXXZ	void __cdecl `dynamic initializer for 'private: static unsigned int pcRainShader::s_uiRenderTypeHash''(void)	pcRainShader.obj
-763	??__E?s_Factory@pcRefractionShader@@0V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcRefractionShader pcRefractionShader::s_Factory''(void)	pcRefractionShader.obj
-764	??__E?s_shaderDef@pcRefractionShader@@0VpcRedShaderDef@@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcRedShaderDef pcRefractionShader::s_shaderDef''(void)	pcRefractionShader.obj
-765	??__E?s_uiRenderTypeHash@pcRefractionShader@@0IA@@YAXXZ	void __cdecl `dynamic initializer for 'private: static unsigned int pcRefractionShader::s_uiRenderTypeHash''(void)	pcRefractionShader.obj
-766	??__EkuiLinearRamp@@YAXXZ	void __cdecl `dynamic initializer for 'kuiLinearRamp''(void)	pcRefractionShader.obj
-767	??__E?s_Factory@pcSampleShader@@0V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcSampleShader pcSampleShader::s_Factory''(void)	pcSampleShader.obj
-768	??__E?s_shaderDef@pcSampleShader@@0VpcRedShaderDef@@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcRedShaderDef pcSampleShader::s_shaderDef''(void)	pcSampleShader.obj
-769	??__E?s_uiRenderTypeHash@pcSampleShader@@0IA@@YAXXZ	void __cdecl `dynamic initializer for 'private: static unsigned int pcSampleShader::s_uiRenderTypeHash''(void)	pcSampleShader.obj
-770	??__E?s_Factory@pcShadowQuadShader@@0V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcShadowQuadShader pcShadowQuadShader::s_Factory''(void)	pcShadowQuadShader.obj
-771	??__E?s_shaderDef@pcShadowQuadShader@@0VpcRedShaderDef@@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcRedShaderDef pcShadowQuadShader::s_shaderDef''(void)	pcShadowQuadShader.obj
-772	??__E?s_uiRenderTypeHash@pcShadowQuadShader@@0IA@@YAXXZ	void __cdecl `dynamic initializer for 'private: static unsigned int pcShadowQuadShader::s_uiRenderTypeHash''(void)	pcShadowQuadShader.obj
-773	??__E?s_Factory@pcShieldShader@@0V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcShieldShader pcShieldShader::s_Factory''(void)	pcShieldShader.obj
-774	??__E?s_shaderDef@pcShieldShader@@0VpcRedShaderDef@@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcRedShaderDef pcShieldShader::s_shaderDef''(void)	pcShieldShader.obj
-775	??__E?s_uiRenderTypeHash@pcShieldShader@@0IA@@YAXXZ	void __cdecl `dynamic initializer for 'private: static unsigned int pcShieldShader::s_uiRenderTypeHash''(void)	pcShieldShader.obj
-776	??__EkuiLinearRamp@@YAXXZ	void __cdecl `dynamic initializer for 'kuiLinearRamp''(void)	pcShieldShader.obj
-777	??__EkuiSpecularSpotMap@@YAXXZ	void __cdecl `dynamic initializer for 'kuiSpecularSpotMap''(void)	pcShieldShader.obj
-778	??__E?s_Factory@pcSkyFogShader@@0V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcSkyFogShader pcSkyFogShader::s_Factory''(void)	pcSkyFogShader.obj
-779	??__E?s_shaderDef@pcSkyFogShader@@0VpcRedShaderDef@@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcRedShaderDef pcSkyFogShader::s_shaderDef''(void)	pcSkyFogShader.obj
-780	??__E?s_uiRenderTypeHash@pcSkyFogShader@@0IA@@YAXXZ	void __cdecl `dynamic initializer for 'private: static unsigned int pcSkyFogShader::s_uiRenderTypeHash''(void)	pcSkyFogShader.obj
-781	??__E?s_Factory@pcSpecularLightingShader@@0V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcSpecularLightingShader pcSpecularLightingShader::s_Factory''(void)	pcSpecularLightingShader.obj
-782	??__E?s_shaderDef@pcSpecularLightingShader@@0VpcRedShaderDef@@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcRedShaderDef pcSpecularLightingShader::s_shaderDef''(void)	pcSpecularLightingShader.obj
-783	??__E?s_uiRenderTypeHash@pcSpecularLightingShader@@0IA@@YAXXZ	void __cdecl `dynamic initializer for 'private: static unsigned int pcSpecularLightingShader::s_uiRenderTypeHash''(void)	pcSpecularLightingShader.obj
-784	??__EkfSpecSizeInvDefault@@YAXXZ	void __cdecl `dynamic initializer for 'kfSpecSizeInvDefault''(void)	pcSpecularLightingShader.obj
-785	??__Es_uiLightVolumeMapHash@@YAXXZ	void __cdecl `dynamic initializer for 's_uiLightVolumeMapHash''(void)	pcSpecularLightingShader.obj
-786	??__Es_uiNormalizationCubeMapHash@@YAXXZ	void __cdecl `dynamic initializer for 's_uiNormalizationCubeMapHash''(void)	pcSpecularLightingShader.obj
-787	??__Es_uiSpecularCubeMapHash@@YAXXZ	void __cdecl `dynamic initializer for 's_uiSpecularCubeMapHash''(void)	pcSpecularLightingShader.obj
-788	??__Es_uiSpecularSpotMapHash@@YAXXZ	void __cdecl `dynamic initializer for 's_uiSpecularSpotMapHash''(void)	pcSpecularLightingShader.obj
-789	??__E?s_Factory@pcStencilShadowShader@@0V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcStencilShadowShader pcStencilShadowShader::s_Factory''(void)	pcStencilShadowShader.obj
-790	??__E?s_shaderDef@pcStencilShadowShader@@0VpcRedShaderDef@@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcRedShaderDef pcStencilShadowShader::s_shaderDef''(void)	pcStencilShadowShader.obj
-791	??__E?s_uiRenderTypeHash@pcStencilShadowShader@@0IA@@YAXXZ	void __cdecl `dynamic initializer for 'private: static unsigned int pcStencilShadowShader::s_uiRenderTypeHash''(void)	pcStencilShadowShader.obj
-792	??__E?s_Factory@pcTerrainShader@@0V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcTerrainShader pcTerrainShader::s_Factory''(void)	pcTerrainShader.obj
-793	??__E?s_shaderDef@pcTerrainShader@@0VpcRedShaderDef@@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcRedShaderDef pcTerrainShader::s_shaderDef''(void)	pcTerrainShader.obj
-794	??__E?s_uiRenderTypeHash@pcTerrainShader@@0IA@@YAXXZ	void __cdecl `dynamic initializer for 'private: static unsigned int pcTerrainShader::s_uiRenderTypeHash''(void)	pcTerrainShader.obj
-795	??__EkuiLinearRamp@@YAXXZ	void __cdecl `dynamic initializer for 'kuiLinearRamp''(void)	pcTerrainShader.obj
-796	??__E?s_Factory@pcTerrainShader2@@0V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcTerrainShader2 pcTerrainShader2::s_Factory''(void)	pcTerrainShader2.obj
-797	??__E?s_shaderDef@pcTerrainShader2@@0VpcRedShaderDef@@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcRedShaderDef pcTerrainShader2::s_shaderDef''(void)	pcTerrainShader2.obj
-798	??__E?s_uiRenderTypeHash@pcTerrainShader2@@0IA@@YAXXZ	void __cdecl `dynamic initializer for 'private: static unsigned int pcTerrainShader2::s_uiRenderTypeHash''(void)	pcTerrainShader2.obj
-799	??__E?s_Factory@pcWaterShader@@0V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcWaterShader pcWaterShader::s_Factory''(void)	pcWaterShader.obj
-800	??__E?s_shaderDef@pcWaterShader@@0VpcRedShaderDef@@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcRedShaderDef pcWaterShader::s_shaderDef''(void)	pcWaterShader.obj
-801	??__E?s_uiRenderTypeHash@pcWaterShader@@0IA@@YAXXZ	void __cdecl `dynamic initializer for 'private: static unsigned int pcWaterShader::s_uiRenderTypeHash''(void)	pcWaterShader.obj
-802	??__EkuiCubeNormalizationMap@@YAXXZ	void __cdecl `dynamic initializer for 'kuiCubeNormalizationMap''(void)	pcWaterShader.obj
-803	??__EkuiLinearRamp@@YAXXZ	void __cdecl `dynamic initializer for 'kuiLinearRamp''(void)	pcWaterShader.obj
-804	??__E?s_Factory@pcZPrepassShader@@0V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcZPrepassShader pcZPrepassShader::s_Factory''(void)	pcZPrepassShader.obj
-805	??__E?s_shaderDef@pcZPrepassShader@@0VpcRedShaderDef@@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcRedShaderDef pcZPrepassShader::s_shaderDef''(void)	pcZPrepassShader.obj
-806	??__E?s_uiRenderTypeHash@pcZPrepassShader@@0IA@@YAXXZ	void __cdecl `dynamic initializer for 'private: static unsigned int pcZPrepassShader::s_uiRenderTypeHash''(void)	pcZPrepassShader.obj
-807	??__E?BLACK@RedAmbientLight@@2V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class RedAmbientLight RedAmbientLight::BLACK''(void)	RedAmbientLight.obj
-808	??__E?WHITE@RedAmbientLight@@2V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class RedAmbientLight RedAmbientLight::WHITE''(void)	RedAmbientLight.obj
-809	??__E?BLACK@RedDirectionalLight@@2V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class RedDirectionalLight RedDirectionalLight::BLACK''(void)	RedDirectionalLight.obj
-810	??__E?_HashTable@RedModel@@2V?$PblHashTable@VRedModel@@$0EAA@@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class PblHashTable<class RedModel,1024> RedModel::_HashTable''(void)	RedModel.obj
-811	??__E?BLACK@RedOmniLight@@2V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class RedOmniLight RedOmniLight::BLACK''(void)	RedOmniLight.obj
-812	??__E?sMemoryPool@RedOmniLight@@2VMemoryPool@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class MemoryPool RedOmniLight::sMemoryPool''(void)	RedOmniLight.obj
-813	??__E?sMemoryPool@Entry@RedShadingPose@@2VMemoryPool@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class MemoryPool RedShadingPose::Entry::sMemoryPool''(void)	RedShadingState.obj
-814	??__E?sMemoryPool@RedShadingState@@2VMemoryPool@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class MemoryPool RedShadingState::sMemoryPool''(void)	RedShadingState.obj
-815	??__E?_HashTable@RedSkeleton@@2V?$PblHashTable@VRedSkeleton@@$0CAA@@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class PblHashTable<class RedSkeleton,512> RedSkeleton::_HashTable''(void)	RedSkeleton.obj
-816	??__E?BLACK@RedSpotLight@@2V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class RedSpotLight RedSpotLight::BLACK''(void)	RedSpotLight.obj
-817	??__E?rttiHashRed3DModelAnimator@Red3DModelAnimator@@2VPblHash@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class PblHash Red3DModelAnimator::rttiHashRed3DModelAnimator''(void)	Red3DModelAnimator.obj
-818	??__E?s_fontHashTable@RedFont@@2V?$PblHashTable@VRedFont@@$0BA@@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class PblHashTable<class RedFont,16> RedFont::s_fontHashTable''(void)	RedFont.obj
-819	??__E?s_fCotHalfFOVx@RedHotSpot@@2MA@@YAXXZ	void __cdecl `dynamic initializer for 'public: static float RedHotSpot::s_fCotHalfFOVx''(void)	RedHotSpot.obj
-820	??__E?s_fCotHalfFOVy@RedHotSpot@@2MA@@YAXXZ	void __cdecl `dynamic initializer for 'public: static float RedHotSpot::s_fCotHalfFOVy''(void)	RedHotSpot.obj
-821	??__ESQRT3@@YAXXZ	void __cdecl `dynamic initializer for 'SQRT3''(void)	RedHotSpot.obj
-822	??__E?sAllObjectsList@RedInterfaceElement@@2V?$PblHashTable@VRedInterfaceElement@@$0IAAA@@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class PblHashTable<class RedInterfaceElement,32768> RedInterfaceElement::sAllObjectsList''(void)	RedInterfaceElement.obj
-823	??__E?sSQRT3@RedInterfaceScreen@@2MA@@YAXXZ	void __cdecl `dynamic initializer for 'public: static float RedInterfaceScreen::sSQRT3''(void)	RedInterfaceScreen.obj
-824	??__E?s_directionalLight@RedInterfaceScreen@@2PAVRedDirectionalLight@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class RedDirectionalLight * RedInterfaceScreen::s_directionalLight''(void)	RedInterfaceScreen.obj
-825	??__E?s_lightingState@RedInterfaceScreen@@2URedLightingState@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static struct RedLightingState RedInterfaceScreen::s_lightingState''(void)	RedInterfaceScreen.obj
-826	??__E?s_screenFull@RedInterfaceScreen@@2V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class RedInterfaceScreen RedInterfaceScreen::s_screenFull''(void)	RedInterfaceScreen.obj
-827	??__E?sfHeight@RedInterfaceScreen@@2MA@@YAXXZ	void __cdecl `dynamic initializer for 'public: static float RedInterfaceScreen::sfHeight''(void)	RedInterfaceScreen.obj
-828	??__E?sfWidth@RedInterfaceScreen@@2MA@@YAXXZ	void __cdecl `dynamic initializer for 'public: static float RedInterfaceScreen::sfWidth''(void)	RedInterfaceScreen.obj
-829	??__EshadowBlobRandom@@YAXXZ	void __cdecl `dynamic initializer for 'shadowBlobRandom''(void)	RedShadowBlob.obj
-830	??__E?s_aPoints@RedVectorElement@@2PAUPoint@1@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static struct RedVectorElement::Point * RedVectorElement::s_aPoints''(void)	RedVectorElement.obj
-831	??__EdisplayableSuballoc_@pvs@@YAXXZ	void __cdecl pvs::`dynamic initializer for 'displayableSuballoc_''(void)	Portal.obj
-832	??__Eg_BackFaceCull@@YAXXZ	void __cdecl `dynamic initializer for 'g_BackFaceCull''(void)	Portal.obj
-833	??__Eg_DebugDraw@@YAXXZ	void __cdecl `dynamic initializer for 'g_DebugDraw''(void)	Portal.obj
-834	??__Eg_Enable@@YAXXZ	void __cdecl `dynamic initializer for 'g_Enable''(void)	Portal.obj
-835	??__Eg_ProximityTest@@YAXXZ	void __cdecl `dynamic initializer for 'g_ProximityTest''(void)	Portal.obj
-836	??__Eg_SaveCam@@YAXXZ	void __cdecl `dynamic initializer for 'g_SaveCam''(void)	Portal.obj
-837	??__E?_HashTable@RedAnimation@@2V?$PblHashTable@VRedAnimation@@$0EAA@@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class PblHashTable<class RedAnimation,1024> RedAnimation::_HashTable''(void)	RedAnimation.obj
-838	??__EsMasterLocalizeHash@@YAXXZ	void __cdecl `dynamic initializer for 'sMasterLocalizeHash''(void)	RedLocalizeDB.obj
-839	??__E?sList@RedRegionFactory@@2VPblListSingle@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class PblListSingle RedRegionFactory::sList''(void)	RedRegion.obj
-840	??__E?sRegionFactory@RedRegionFactory@@2V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class RedRegionFactory RedRegionFactory::sRegionFactory''(void)	RedRegion.obj
-841	??__EgStackAllocator_@?A0x5c82e19c@util@@YAXXZ	void __cdecl util::`anonymous namespace'::`dynamic initializer for 'gStackAllocator_''(void)	Allocator.obj
-842	??__EgStaticAllocator_@?A0x5c82e19c@util@@YAXXZ	void __cdecl util::`anonymous namespace'::`dynamic initializer for 'gStaticAllocator_''(void)	Allocator.obj
-843	??__Eglobals@util@@YAXXZ	void __cdecl util::`dynamic initializer for 'globals''(void)	Globals.obj
-844	??__Em_joysticks@RedInputManager@@YAXXZ	void __cdecl RedInputManager::`dynamic initializer for 'm_joysticks''(void)	pcRedInputManager.obj
-845	??__Em_keyboards@RedInputManager@@YAXXZ	void __cdecl RedInputManager::`dynamic initializer for 'm_keyboards''(void)	pcRedInputManager.obj
-846	??__Em_mouses@RedInputManager@@YAXXZ	void __cdecl RedInputManager::`dynamic initializer for 'm_mouses''(void)	pcRedInputManager.obj
-847	??__EgLCDPanels@@YAXXZ	void __cdecl `dynamic initializer for 'gLCDPanels''(void)	pcRedLogitechLCD.obj
-848	??__E?sRandom@Properties@RedMovie@@2VPblRandom@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class PblRandom RedMovie::Properties::sRandom''(void)	RedMovie.obj
-849	??__E?smFreeList@Bus@Snd@@2VFreeList@2@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class Snd::FreeList Snd::Bus::smFreeList''(void)	sndbus.obj
-850	??__E?smRootBus@Bus@Snd@@2V12@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class Snd::Bus Snd::Bus::smRootBus''(void)	sndbus.obj
-851	??__E?smListeners@EngineBase@Snd@@2PAVListener@2@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class Snd::Listener * Snd::EngineBase::smListeners''(void)	sndenginebase.obj
-852	??__E?smSoundRAMAllocator@EngineBase@Snd@@2VMemoryBitmap@2@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class Snd::MemoryBitmap Snd::EngineBase::smSoundRAMAllocator''(void)	sndenginebase.obj
-853	??__E?smVoiceVirtualManager@EngineBase@Snd@@2VVoiceVirtualManager@2@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class Snd::VoiceVirtualManager Snd::EngineBase::smVoiceVirtualManager''(void)	sndenginebase.obj
-854	??__E?smFileList@File@Snd@@2VPblListDoubleSorted@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class PblListDoubleSorted Snd::File::smFileList''(void)	sndfile.obj
-855	??__E?smQueuedCommands@File@Snd@@2VSemaphore@2@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class Snd::Semaphore Snd::File::smQueuedCommands''(void)	sndfile.obj
-856	??__E?smQueuedFileOpList@File@Snd@@2VPblListDoubleSorted@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class PblListDoubleSorted Snd::File::smQueuedFileOpList''(void)	sndfile.obj
-857	??__E?smQueuedFileOpListLock@File@Snd@@2VSemaphore@2@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class Snd::Semaphore Snd::File::smQueuedFileOpListLock''(void)	sndfile.obj
-858	??__EsndRandom@Snd@@YAXXZ	void __cdecl Snd::`dynamic initializer for 'sndRandom''(void)	sndglobals.obj
-859	??__E?smFreeList@I3DL2ReverbPreset@Snd@@2VFreeList@2@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class Snd::FreeList Snd::I3DL2ReverbPreset::smFreeList''(void)	sndi3dl2reverbpreset.obj
-860	??__E?smList@I3DL2ReverbPreset@Snd@@2VPblListSingle@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class PblListSingle Snd::I3DL2ReverbPreset::smList''(void)	sndi3dl2reverbpreset.obj
-861	??__E?smFreeList@Node@ObjectList@Snd@@2VFreeList@3@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class Snd::FreeList Snd::ObjectList::Node::smFreeList''(void)	sndobjectlist.obj
-862	??__E?smFreeList@ObjectWeight@Snd@@2VFreeList@2@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class Snd::FreeList Snd::ObjectWeight::smFreeList''(void)	sndobjectweightlist.obj
-863	??__E?smFreeList@ControlPoint@ParameterGraph@Snd@@2VFreeList@3@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class Snd::FreeList Snd::ParameterGraph::ControlPoint::smFreeList''(void)	sndparametergraph.obj
-864	??__E?smFreeList@ParameterGraph@Snd@@2VFreeList@2@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class Snd::FreeList Snd::ParameterGraph::smFreeList''(void)	sndparametergraph.obj
-865	??__E?smParameterGraphs@ParameterGraph@Snd@@2VPblListSingle@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class PblListSingle Snd::ParameterGraph::smParameterGraphs''(void)	sndparametergraph.obj
-866	??__E?smSampleBankList@SampleBankBase@Snd@@2VPblListSingle@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class PblListSingle Snd::SampleBankBase::smSampleBankList''(void)	sndsamplebankbase.obj
-867	??__E?smFreeList@Properties@Sound@Snd@@2VFreeList@3@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class Snd::FreeList Snd::Sound::Properties::smFreeList''(void)	sndsound.obj
-868	??__E?smPropertyList@Properties@Sound@Snd@@2VPblListSingle@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class PblListSingle Snd::Sound::Properties::smPropertyList''(void)	sndsound.obj
-869	??__E?smSoundList@Sound@Snd@@2VPblListSingle@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class PblListSingle Snd::Sound::smSoundList''(void)	sndsound.obj
-870	??__E?smSource3Ds@Sound@Snd@@2PAVSource3D@2@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class Snd::Source3D * Snd::Sound::smSource3Ds''(void)	sndsound.obj
-871	??__E?smActiveList@FireForgetLayer@SoundLayered@Snd@@2VPblListDouble@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class PblListDouble Snd::SoundLayered::FireForgetLayer::smActiveList''(void)	sndsoundlayered.obj
-872	??__E?smFreeList@Layer@Properties@SoundLayered@Snd@@2VFreeList@4@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class Snd::FreeList Snd::SoundLayered::Properties::Layer::smFreeList''(void)	sndsoundlayered.obj
-873	??__E?smFreeList@Properties@SoundLayered@Snd@@2VFreeList@3@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class Snd::FreeList Snd::SoundLayered::Properties::smFreeList''(void)	sndsoundlayered.obj
-874	??__E?smFreeList@SoundLayer@SoundLayered@Snd@@2VFreeList@3@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class Snd::FreeList Snd::SoundLayered::SoundLayer::smFreeList''(void)	sndsoundlayered.obj
-875	??__E?smInactiveList@FireForgetLayer@SoundLayered@Snd@@2VPblListDouble@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class PblListDouble Snd::SoundLayered::FireForgetLayer::smInactiveList''(void)	sndsoundlayered.obj
-876	??__E?smPropertyList@Properties@SoundLayered@Snd@@2VPblListSingle@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class PblListSingle Snd::SoundLayered::Properties::smPropertyList''(void)	sndsoundlayered.obj
-877	??__E?smSoundLayeredList@SoundLayered@Snd@@2VPblListDouble@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class PblListDouble Snd::SoundLayered::smSoundLayeredList''(void)	sndsoundlayered.obj
-878	??__E?smFreeList@Layer@SoundParameterized@Snd@@2VFreeList@3@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class Snd::FreeList Snd::SoundParameterized::Layer::smFreeList''(void)	sndsoundparameterized.obj
-879	??__E?smFreeList@Properties@Controller@SoundParameterized@Snd@@2VFreeList@4@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class Snd::FreeList Snd::SoundParameterized::Controller::Properties::smFreeList''(void)	sndsoundparameterized.obj
-880	??__E?smFreeList@Properties@Layer@SoundParameterized@Snd@@2VFreeList@4@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class Snd::FreeList Snd::SoundParameterized::Layer::Properties::smFreeList''(void)	sndsoundparameterized.obj
-881	??__E?smFreeList@Properties@SoundParameterized@Snd@@2VFreeList@3@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class Snd::FreeList Snd::SoundParameterized::Properties::smFreeList''(void)	sndsoundparameterized.obj
-882	??__E?smPropertyList@Properties@SoundParameterized@Snd@@2VPblListSingle@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class PblListSingle Snd::SoundParameterized::Properties::smPropertyList''(void)	sndsoundparameterized.obj
-883	??__E?smSoundParameterizedList@SoundParameterized@Snd@@2VPblListDouble@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class PblListDouble Snd::SoundParameterized::smSoundParameterizedList''(void)	sndsoundparameterized.obj
-884	??__E?smFireForget@SoundStream@Snd@@0PAVFireForget@12@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class Snd::SoundStream::FireForget * Snd::SoundStream::smFireForget''(void)	sndsoundstream.obj
-885	??__E?smFree@SoundStream@Snd@@0VPblListDoubleSorted@@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class PblListDoubleSorted Snd::SoundStream::smFree''(void)	sndsoundstream.obj
-886	??__E?smFreeList@Properties@SoundStream@Snd@@2VFreeList@3@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class Snd::FreeList Snd::SoundStream::Properties::smFreeList''(void)	sndsoundstream.obj
-887	??__E?smFreeList@SoundStream@Snd@@0VFreeList@2@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class Snd::FreeList Snd::SoundStream::smFreeList''(void)	sndsoundstream.obj
-888	??__E?smList@SoundStream@Snd@@0VPblListSingle@@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class PblListSingle Snd::SoundStream::smList''(void)	sndsoundstream.obj
-889	??__E?smPropertyList@Properties@SoundStream@Snd@@2VPblListSingle@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class PblListSingle Snd::SoundStream::Properties::smPropertyList''(void)	sndsoundstream.obj
-890	??__E?smQueue@SoundStream@Snd@@0PAVPblListDoubleSorted@@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class PblListDoubleSorted * Snd::SoundStream::smQueue''(void)	sndsoundstream.obj
-891	??__E?smDefaultSpace@Space@Snd@@2V12@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class Snd::Space Snd::Space::smDefaultSpace''(void)	sndspace.obj
-892	??__E?smFreeList@Connected@Space@Snd@@2VFreeList@3@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class Snd::FreeList Snd::Space::Connected::smFreeList''(void)	sndspace.obj
-893	??__E?smFreeList@Space@Snd@@2VFreeList@2@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class Snd::FreeList Snd::Space::smFreeList''(void)	sndspace.obj
-894	??__E?smSpaceList@Space@Snd@@2VPblListSingle@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class PblListSingle Snd::Space::smSpaceList''(void)	sndspace.obj
-895	??__E?smInfoList@Info@StreamBase@Snd@@2VPblListSingle@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class PblListSingle Snd::StreamBase::Info::smInfoList''(void)	sndstreambase.obj
-896	??__E?smList@DSBuffer@Snd@@0VPblListDouble@@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class PblListDouble Snd::DSBuffer::smList''(void)	snddsbuffer.obj
-897	??__E?smRendererList@DSBufferRenderer@Snd@@2VPblListSingle@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class PblListSingle Snd::DSBufferRenderer::smRendererList''(void)	snddsbufferrenderer.obj
-898	??__E?smDummySecBuffer@Engine@Snd@@2VDSBuffer@2@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class Snd::DSBuffer Snd::Engine::smDummySecBuffer''(void)	sndengine.obj
-899	??__E_smHighLowPass@@YAXXZ	void __cdecl `dynamic initializer for '_smHighLowPass''(void)	sndengine.obj
-900	??__EsmEngineUpdater@@YAXXZ	void __cdecl `dynamic initializer for 'smEngineUpdater''(void)	sndengine.obj
-901	??__EsndEngineThreadUpdate@Snd@@YAXXZ	void __cdecl Snd::`dynamic initializer for 'sndEngineThreadUpdate''(void)	sndengine.obj
-902	??__EkuiDummyRootHash@@YAXXZ	void __cdecl `dynamic initializer for 'kuiDummyRootHash''(void)	ZephyrSkeleton.obj
+694	??__Es_pcWaterShaderLinked@@YAXXZ	void __cdecl `dynamic initializer for 's_pcWaterShaderLinked''(void)	pcRedShader.obj
+695	??__Es_pcZPrepassShaderLinked@@YAXXZ	void __cdecl `dynamic initializer for 's_pcZPrepassShaderLinked''(void)	pcRedShader.obj
+696	??__EsCustomRenderPresets@RedAutoSettings@@YAXXZ	void __cdecl RedAutoSettings::`dynamic initializer for 'sCustomRenderPresets''(void)	pcRedAutoSettings.obj
+697	??__E?m_aLightingStatePool@RedRenderer@@2PAURedLightingState@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static struct RedLightingState * RedRenderer::m_aLightingStatePool''(void)	pcRedRenderer.obj
+698	??__E?m_colorFog@RedRenderer@@2VRedColor@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class RedColor RedRenderer::m_colorFog''(void)	pcRedRenderer.obj
+699	??__E?m_opaqueQueues@RedRenderer@@2V?$Vector@VSortHeap@RedRenderer@@V?$BaseArray@VSortHeap@RedRenderer@@V?$TNewArrayAlloc@VSortHeap@RedRenderer@@@util@@@util@@@util@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class util::Vector<class RedRenderer::SortHeap,class util::BaseArray<class RedRenderer::SortHeap,class util::TNewArrayAlloc<class RedRenderer::SortHeap> > > RedRenderer::m_opaqueQueues''(void)	pcRedRenderer.obj
+700	??__E?m_posttransparentItems@RedRenderer@@2V?$TransparentHeap@PAURenderItem@@I@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class TransparentHeap<struct RenderItem *,unsigned int> RedRenderer::m_posttransparentItems''(void)	pcRedRenderer.obj
+701	??__E?m_preShadowTransparentItems@RedRenderer@@2V?$TransparentHeap@PAURenderItem@@I@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class TransparentHeap<struct RenderItem *,unsigned int> RedRenderer::m_preShadowTransparentItems''(void)	pcRedRenderer.obj
+702	??__E?m_renderItemPool@RedRenderer@@2PAURenderItem@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static struct RenderItem * RedRenderer::m_renderItemPool''(void)	pcRedRenderer.obj
+703	??__E?m_transparentItems@RedRenderer@@2V?$TransparentHeap@PAURenderItem@@I@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class TransparentHeap<struct RenderItem *,unsigned int> RedRenderer::m_transparentItems''(void)	pcRedRenderer.obj
+704	??__E?s_textureHashTable@RedTexture@@2V?$PblHashTable@VRedTexture@@$0BAAA@@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class PblHashTable<class RedTexture,4096> RedTexture::s_textureHashTable''(void)	pcRedTexture.obj
+705	??__EsDynamicVertexBufferHashTable@@YAXXZ	void __cdecl `dynamic initializer for 'sDynamicVertexBufferHashTable''(void)	pcRedVertexBuffer.obj
+706	??__EsStaticVertexBufferHashTable@@YAXXZ	void __cdecl `dynamic initializer for 'sStaticVertexBufferHashTable''(void)	pcRedVertexBuffer.obj
+707	??__E?s_Factory@pcClearShader@@0V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcClearShader pcClearShader::s_Factory''(void)	pcClearShader.obj
+708	??__E?s_shaderDef@pcClearShader@@0VpcRedShaderDef@@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcRedShaderDef pcClearShader::s_shaderDef''(void)	pcClearShader.obj
+709	??__E?s_uiRenderTypeHash@pcClearShader@@0IA@@YAXXZ	void __cdecl `dynamic initializer for 'private: static unsigned int pcClearShader::s_uiRenderTypeHash''(void)	pcClearShader.obj
+710	??__E?s_Factory@pcDecalShader@@0V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcDecalShader pcDecalShader::s_Factory''(void)	pcDecalShader.obj
+711	??__E?s_shaderDef@pcDecalShader@@0VpcRedShaderDef@@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcRedShaderDef pcDecalShader::s_shaderDef''(void)	pcDecalShader.obj
+712	??__E?s_uiRenderTypeHash@pcDecalShader@@0IA@@YAXXZ	void __cdecl `dynamic initializer for 'private: static unsigned int pcDecalShader::s_uiRenderTypeHash''(void)	pcDecalShader.obj
+713	??__EkuiLinearRamp@@YAXXZ	void __cdecl `dynamic initializer for 'kuiLinearRamp''(void)	pcDecalShader.obj
+714	??__E?s_Factory@pcFilterCopyShader@@0V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcFilterCopyShader pcFilterCopyShader::s_Factory''(void)	pcFilterCopyShader.obj
+715	??__E?s_shaderDef@pcFilterCopyShader@@0VpcRedShaderDef@@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcRedShaderDef pcFilterCopyShader::s_shaderDef''(void)	pcFilterCopyShader.obj
+716	??__E?s_uiRenderTypeHash@pcFilterCopyShader@@0IA@@YAXXZ	void __cdecl `dynamic initializer for 'private: static unsigned int pcFilterCopyShader::s_uiRenderTypeHash''(void)	pcFilterCopyShader.obj
+717	??__E?s_Factory@pcFlareShader@@0V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcFlareShader pcFlareShader::s_Factory''(void)	pcFlareShader.obj
+718	??__E?s_shaderDef@pcFlareShader@@0VpcRedShaderDef@@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcRedShaderDef pcFlareShader::s_shaderDef''(void)	pcFlareShader.obj
+719	??__E?s_uiRenderTypeHash@pcFlareShader@@0IA@@YAXXZ	void __cdecl `dynamic initializer for 'private: static unsigned int pcFlareShader::s_uiRenderTypeHash''(void)	pcFlareShader.obj
+720	??__E?s_Factory@pcHDRShader@@0V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcHDRShader pcHDRShader::s_Factory''(void)	pcHDRShader.obj
+721	??__E?s_shaderDef@pcHDRShader@@0VpcRedShaderDef@@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcRedShaderDef pcHDRShader::s_shaderDef''(void)	pcHDRShader.obj
+722	??__E?s_uiRenderTypeHash@pcHDRShader@@0IA@@YAXXZ	void __cdecl `dynamic initializer for 'private: static unsigned int pcHDRShader::s_uiRenderTypeHash''(void)	pcHDRShader.obj
+723	??__E?s_Factory@pcInterfaceShader@@0V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcInterfaceShader pcInterfaceShader::s_Factory''(void)	pcInterfaceShader.obj
+724	??__E?s_shaderDef@pcInterfaceShader@@0VpcRedShaderDef@@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcRedShaderDef pcInterfaceShader::s_shaderDef''(void)	pcInterfaceShader.obj
+725	??__E?s_uiRenderTypeHash@pcInterfaceShader@@0IA@@YAXXZ	void __cdecl `dynamic initializer for 'private: static unsigned int pcInterfaceShader::s_uiRenderTypeHash''(void)	pcInterfaceShader.obj
+726	??__E?s_Factory@pcLightBeamShader@@0V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcLightBeamShader pcLightBeamShader::s_Factory''(void)	pcLightBeamShader.obj
+727	??__E?s_shaderDef@pcLightBeamShader@@0VpcRedShaderDef@@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcRedShaderDef pcLightBeamShader::s_shaderDef''(void)	pcLightBeamShader.obj
+728	??__E?s_uiRenderTypeHash@pcLightBeamShader@@0IA@@YAXXZ	void __cdecl `dynamic initializer for 'private: static unsigned int pcLightBeamShader::s_uiRenderTypeHash''(void)	pcLightBeamShader.obj
+729	??__EkuiLinearRamp@@YAXXZ	void __cdecl `dynamic initializer for 'kuiLinearRamp''(void)	pcLightBeamShader.obj
+730	??__E?s_Factory@pcNormalMapAdderShader@@0V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcNormalMapAdderShader pcNormalMapAdderShader::s_Factory''(void)	pcNormalMapAdderShader.obj
+731	??__E?s_shaderDef@pcNormalMapAdderShader@@0VpcRedShaderDef@@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcRedShaderDef pcNormalMapAdderShader::s_shaderDef''(void)	pcNormalMapAdderShader.obj
+732	??__E?s_uiRenderTypeHash@pcNormalMapAdderShader@@0IA@@YAXXZ	void __cdecl `dynamic initializer for 'private: static unsigned int pcNormalMapAdderShader::s_uiRenderTypeHash''(void)	pcNormalMapAdderShader.obj
+733	??__EkuiHemisphereNormalizationMap@@YAXXZ	void __cdecl `dynamic initializer for 'kuiHemisphereNormalizationMap''(void)	pcNormalMapAdderShader.obj
+734	??__E?s_Factory@pcNormalShader@@0V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcNormalShader pcNormalShader::s_Factory''(void)	pcNormalShader.obj
+735	??__E?s_shaderDef@pcNormalShader@@0VpcRedShaderDef@@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcRedShaderDef pcNormalShader::s_shaderDef''(void)	pcNormalShader.obj
+736	??__E?s_uiRenderTypeHash@pcNormalShader@@0IA@@YAXXZ	void __cdecl `dynamic initializer for 'private: static unsigned int pcNormalShader::s_uiRenderTypeHash''(void)	pcNormalShader.obj
+737	??__EkuiLinearRamp@@YAXXZ	void __cdecl `dynamic initializer for 'kuiLinearRamp''(void)	pcNormalShader.obj
+738	??__E?s_Factory@pcOceanShader@@0V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcOceanShader pcOceanShader::s_Factory''(void)	pcOceanShader.obj
+739	??__E?s_shaderDef@pcOceanShader@@0VpcRedShaderDef@@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcRedShaderDef pcOceanShader::s_shaderDef''(void)	pcOceanShader.obj
+740	??__E?s_uiRenderTypeHash@pcOceanShader@@0IA@@YAXXZ	void __cdecl `dynamic initializer for 'private: static unsigned int pcOceanShader::s_uiRenderTypeHash''(void)	pcOceanShader.obj
+741	??__EkuiCubeNormalizationMap@@YAXXZ	void __cdecl `dynamic initializer for 'kuiCubeNormalizationMap''(void)	pcOceanShader.obj
+742	??__EkuiLinearRamp@@YAXXZ	void __cdecl `dynamic initializer for 'kuiLinearRamp''(void)	pcOceanShader.obj
+743	??__E?s_Factory@pcParticleShader@@0V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcParticleShader pcParticleShader::s_Factory''(void)	pcParticleShader.obj
+744	??__E?s_shaderDef@pcParticleShader@@0VpcRedShaderDef@@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcRedShaderDef pcParticleShader::s_shaderDef''(void)	pcParticleShader.obj
+745	??__E?s_uiRenderTypeHash@pcParticleShader@@0IA@@YAXXZ	void __cdecl `dynamic initializer for 'private: static unsigned int pcParticleShader::s_uiRenderTypeHash''(void)	pcParticleShader.obj
+746	??__EkuiLinearRamp@@YAXXZ	void __cdecl `dynamic initializer for 'kuiLinearRamp''(void)	pcParticleShader.obj
+747	??__E?s_Factory@pcPerPixelDiffuseLightingShader@@0V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcPerPixelDiffuseLightingShader pcPerPixelDiffuseLightingShader::s_Factory''(void)	pcPerPixelDiffuseLightingShader.obj
+748	??__E?s_shaderDef@pcPerPixelDiffuseLightingShader@@0VpcRedShaderDef@@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcRedShaderDef pcPerPixelDiffuseLightingShader::s_shaderDef''(void)	pcPerPixelDiffuseLightingShader.obj
+749	??__E?s_uiRenderTypeHash@pcPerPixelDiffuseLightingShader@@0IA@@YAXXZ	void __cdecl `dynamic initializer for 'private: static unsigned int pcPerPixelDiffuseLightingShader::s_uiRenderTypeHash''(void)	pcPerPixelDiffuseLightingShader.obj
+750	??__Es_uiDefaultSpotLightMapHash@@YAXXZ	void __cdecl `dynamic initializer for 's_uiDefaultSpotLightMapHash''(void)	pcPerPixelDiffuseLightingShader.obj
+751	??__Es_uiLightVolumeMapHash@@YAXXZ	void __cdecl `dynamic initializer for 's_uiLightVolumeMapHash''(void)	pcPerPixelDiffuseLightingShader.obj
+752	??__Es_uiNormalizationCubeMapHash@@YAXXZ	void __cdecl `dynamic initializer for 's_uiNormalizationCubeMapHash''(void)	pcPerPixelDiffuseLightingShader.obj
+753	??__E?s_Factory@pcPerVertexDiffuseLightingShader@@0V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcPerVertexDiffuseLightingShader pcPerVertexDiffuseLightingShader::s_Factory''(void)	pcPerVertexDiffuseLightingShader.obj
+754	??__E?s_shaderDef@pcPerVertexDiffuseLightingShader@@0VpcRedShaderDef@@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcRedShaderDef pcPerVertexDiffuseLightingShader::s_shaderDef''(void)	pcPerVertexDiffuseLightingShader.obj
+755	??__E?s_uiRenderTypeHash@pcPerVertexDiffuseLightingShader@@0IA@@YAXXZ	void __cdecl `dynamic initializer for 'private: static unsigned int pcPerVertexDiffuseLightingShader::s_uiRenderTypeHash''(void)	pcPerVertexDiffuseLightingShader.obj
+756	??__E?s_Factory@pcPreReflectionShader@@0V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcPreReflectionShader pcPreReflectionShader::s_Factory''(void)	pcPreReflectionShader.obj
+757	??__E?s_shaderDef@pcPreReflectionShader@@0VpcRedShaderDef@@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcRedShaderDef pcPreReflectionShader::s_shaderDef''(void)	pcPreReflectionShader.obj
+758	??__E?s_uiRenderTypeHash@pcPreReflectionShader@@0IA@@YAXXZ	void __cdecl `dynamic initializer for 'private: static unsigned int pcPreReflectionShader::s_uiRenderTypeHash''(void)	pcPreReflectionShader.obj
+759	??__E?s_Factory@pcRainShader@@0V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcRainShader pcRainShader::s_Factory''(void)	pcRainShader.obj
+760	??__E?s_shaderDef@pcRainShader@@0VpcRedShaderDef@@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcRedShaderDef pcRainShader::s_shaderDef''(void)	pcRainShader.obj
+761	??__E?s_uiRenderTypeHash@pcRainShader@@0IA@@YAXXZ	void __cdecl `dynamic initializer for 'private: static unsigned int pcRainShader::s_uiRenderTypeHash''(void)	pcRainShader.obj
+762	??__E?s_Factory@pcRefractionShader@@0V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcRefractionShader pcRefractionShader::s_Factory''(void)	pcRefractionShader.obj
+763	??__E?s_shaderDef@pcRefractionShader@@0VpcRedShaderDef@@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcRedShaderDef pcRefractionShader::s_shaderDef''(void)	pcRefractionShader.obj
+764	??__E?s_uiRenderTypeHash@pcRefractionShader@@0IA@@YAXXZ	void __cdecl `dynamic initializer for 'private: static unsigned int pcRefractionShader::s_uiRenderTypeHash''(void)	pcRefractionShader.obj
+765	??__EkuiLinearRamp@@YAXXZ	void __cdecl `dynamic initializer for 'kuiLinearRamp''(void)	pcRefractionShader.obj
+766	??__E?s_Factory@pcSampleShader@@0V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcSampleShader pcSampleShader::s_Factory''(void)	pcSampleShader.obj
+767	??__E?s_shaderDef@pcSampleShader@@0VpcRedShaderDef@@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcRedShaderDef pcSampleShader::s_shaderDef''(void)	pcSampleShader.obj
+768	??__E?s_uiRenderTypeHash@pcSampleShader@@0IA@@YAXXZ	void __cdecl `dynamic initializer for 'private: static unsigned int pcSampleShader::s_uiRenderTypeHash''(void)	pcSampleShader.obj
+769	??__E?s_Factory@pcShadowQuadShader@@0V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcShadowQuadShader pcShadowQuadShader::s_Factory''(void)	pcShadowQuadShader.obj
+770	??__E?s_shaderDef@pcShadowQuadShader@@0VpcRedShaderDef@@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcRedShaderDef pcShadowQuadShader::s_shaderDef''(void)	pcShadowQuadShader.obj
+771	??__E?s_uiRenderTypeHash@pcShadowQuadShader@@0IA@@YAXXZ	void __cdecl `dynamic initializer for 'private: static unsigned int pcShadowQuadShader::s_uiRenderTypeHash''(void)	pcShadowQuadShader.obj
+772	??__E?s_Factory@pcShieldShader@@0V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcShieldShader pcShieldShader::s_Factory''(void)	pcShieldShader.obj
+773	??__E?s_shaderDef@pcShieldShader@@0VpcRedShaderDef@@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcRedShaderDef pcShieldShader::s_shaderDef''(void)	pcShieldShader.obj
+774	??__E?s_uiRenderTypeHash@pcShieldShader@@0IA@@YAXXZ	void __cdecl `dynamic initializer for 'private: static unsigned int pcShieldShader::s_uiRenderTypeHash''(void)	pcShieldShader.obj
+775	??__EkuiLinearRamp@@YAXXZ	void __cdecl `dynamic initializer for 'kuiLinearRamp''(void)	pcShieldShader.obj
+776	??__EkuiSpecularSpotMap@@YAXXZ	void __cdecl `dynamic initializer for 'kuiSpecularSpotMap''(void)	pcShieldShader.obj
+777	??__E?s_Factory@pcSkyFogShader@@0V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcSkyFogShader pcSkyFogShader::s_Factory''(void)	pcSkyFogShader.obj
+778	??__E?s_shaderDef@pcSkyFogShader@@0VpcRedShaderDef@@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcRedShaderDef pcSkyFogShader::s_shaderDef''(void)	pcSkyFogShader.obj
+779	??__E?s_uiRenderTypeHash@pcSkyFogShader@@0IA@@YAXXZ	void __cdecl `dynamic initializer for 'private: static unsigned int pcSkyFogShader::s_uiRenderTypeHash''(void)	pcSkyFogShader.obj
+780	??__E?s_Factory@pcSpecularLightingShader@@0V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcSpecularLightingShader pcSpecularLightingShader::s_Factory''(void)	pcSpecularLightingShader.obj
+781	??__E?s_shaderDef@pcSpecularLightingShader@@0VpcRedShaderDef@@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcRedShaderDef pcSpecularLightingShader::s_shaderDef''(void)	pcSpecularLightingShader.obj
+782	??__E?s_uiRenderTypeHash@pcSpecularLightingShader@@0IA@@YAXXZ	void __cdecl `dynamic initializer for 'private: static unsigned int pcSpecularLightingShader::s_uiRenderTypeHash''(void)	pcSpecularLightingShader.obj
+783	??__EkfSpecSizeInvDefault@@YAXXZ	void __cdecl `dynamic initializer for 'kfSpecSizeInvDefault''(void)	pcSpecularLightingShader.obj
+784	??__Es_uiLightVolumeMapHash@@YAXXZ	void __cdecl `dynamic initializer for 's_uiLightVolumeMapHash''(void)	pcSpecularLightingShader.obj
+785	??__Es_uiNormalizationCubeMapHash@@YAXXZ	void __cdecl `dynamic initializer for 's_uiNormalizationCubeMapHash''(void)	pcSpecularLightingShader.obj
+786	??__Es_uiSpecularCubeMapHash@@YAXXZ	void __cdecl `dynamic initializer for 's_uiSpecularCubeMapHash''(void)	pcSpecularLightingShader.obj
+787	??__Es_uiSpecularSpotMapHash@@YAXXZ	void __cdecl `dynamic initializer for 's_uiSpecularSpotMapHash''(void)	pcSpecularLightingShader.obj
+788	??__E?s_Factory@pcStencilShadowShader@@0V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcStencilShadowShader pcStencilShadowShader::s_Factory''(void)	pcStencilShadowShader.obj
+789	??__E?s_shaderDef@pcStencilShadowShader@@0VpcRedShaderDef@@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcRedShaderDef pcStencilShadowShader::s_shaderDef''(void)	pcStencilShadowShader.obj
+790	??__E?s_uiRenderTypeHash@pcStencilShadowShader@@0IA@@YAXXZ	void __cdecl `dynamic initializer for 'private: static unsigned int pcStencilShadowShader::s_uiRenderTypeHash''(void)	pcStencilShadowShader.obj
+791	??__E?s_Factory@pcTerrainShader2@@0V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcTerrainShader2 pcTerrainShader2::s_Factory''(void)	pcTerrainShader2.obj
+792	??__E?s_shaderDef@pcTerrainShader2@@0VpcRedShaderDef@@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcRedShaderDef pcTerrainShader2::s_shaderDef''(void)	pcTerrainShader2.obj
+793	??__E?s_uiRenderTypeHash@pcTerrainShader2@@0IA@@YAXXZ	void __cdecl `dynamic initializer for 'private: static unsigned int pcTerrainShader2::s_uiRenderTypeHash''(void)	pcTerrainShader2.obj
+794	??__E?s_Factory@pcWaterShader@@0V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcWaterShader pcWaterShader::s_Factory''(void)	pcWaterShader.obj
+795	??__E?s_shaderDef@pcWaterShader@@0VpcRedShaderDef@@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcRedShaderDef pcWaterShader::s_shaderDef''(void)	pcWaterShader.obj
+796	??__E?s_uiRenderTypeHash@pcWaterShader@@0IA@@YAXXZ	void __cdecl `dynamic initializer for 'private: static unsigned int pcWaterShader::s_uiRenderTypeHash''(void)	pcWaterShader.obj
+797	??__EkuiCubeNormalizationMap@@YAXXZ	void __cdecl `dynamic initializer for 'kuiCubeNormalizationMap''(void)	pcWaterShader.obj
+798	??__EkuiLinearRamp@@YAXXZ	void __cdecl `dynamic initializer for 'kuiLinearRamp''(void)	pcWaterShader.obj
+799	??__E?s_Factory@pcZPrepassShader@@0V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcZPrepassShader pcZPrepassShader::s_Factory''(void)	pcZPrepassShader.obj
+800	??__E?s_shaderDef@pcZPrepassShader@@0VpcRedShaderDef@@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class pcRedShaderDef pcZPrepassShader::s_shaderDef''(void)	pcZPrepassShader.obj
+801	??__E?s_uiRenderTypeHash@pcZPrepassShader@@0IA@@YAXXZ	void __cdecl `dynamic initializer for 'private: static unsigned int pcZPrepassShader::s_uiRenderTypeHash''(void)	pcZPrepassShader.obj
+802	??__E?BLACK@RedAmbientLight@@2V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class RedAmbientLight RedAmbientLight::BLACK''(void)	RedAmbientLight.obj
+803	??__E?WHITE@RedAmbientLight@@2V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class RedAmbientLight RedAmbientLight::WHITE''(void)	RedAmbientLight.obj
+804	??__E?BLACK@RedDirectionalLight@@2V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class RedDirectionalLight RedDirectionalLight::BLACK''(void)	RedDirectionalLight.obj
+805	??__E?_HashTable@RedModel@@2V?$PblHashTable@VRedModel@@$0EAA@@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class PblHashTable<class RedModel,1024> RedModel::_HashTable''(void)	RedModel.obj
+806	??__E?BLACK@RedOmniLight@@2V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class RedOmniLight RedOmniLight::BLACK''(void)	RedOmniLight.obj
+807	??__E?sMemoryPool@RedOmniLight@@2VMemoryPool@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class MemoryPool RedOmniLight::sMemoryPool''(void)	RedOmniLight.obj
+808	??__E?sMemoryPool@Entry@RedShadingPose@@2VMemoryPool@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class MemoryPool RedShadingPose::Entry::sMemoryPool''(void)	RedShadingState.obj
+809	??__E?sMemoryPool@RedShadingState@@2VMemoryPool@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class MemoryPool RedShadingState::sMemoryPool''(void)	RedShadingState.obj
+810	??__E?_HashTable@RedSkeleton@@2V?$PblHashTable@VRedSkeleton@@$0CAA@@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class PblHashTable<class RedSkeleton,512> RedSkeleton::_HashTable''(void)	RedSkeleton.obj
+811	??__E?BLACK@RedSpotLight@@2V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class RedSpotLight RedSpotLight::BLACK''(void)	RedSpotLight.obj
+812	??__E?rttiHashRed3DModelAnimator@Red3DModelAnimator@@2VPblHash@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class PblHash Red3DModelAnimator::rttiHashRed3DModelAnimator''(void)	Red3DModelAnimator.obj
+813	??__E?s_fontHashTable@RedFont@@2V?$PblHashTable@VRedFont@@$0BA@@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class PblHashTable<class RedFont,16> RedFont::s_fontHashTable''(void)	RedFont.obj
+814	??__E?s_fCotHalfFOVx@RedHotSpot@@2MA@@YAXXZ	void __cdecl `dynamic initializer for 'public: static float RedHotSpot::s_fCotHalfFOVx''(void)	RedHotSpot.obj
+815	??__E?s_fCotHalfFOVy@RedHotSpot@@2MA@@YAXXZ	void __cdecl `dynamic initializer for 'public: static float RedHotSpot::s_fCotHalfFOVy''(void)	RedHotSpot.obj
+816	??__ESQRT3@@YAXXZ	void __cdecl `dynamic initializer for 'SQRT3''(void)	RedHotSpot.obj
+817	??__E?sAllObjectsList@RedInterfaceElement@@2V?$PblHashTable@VRedInterfaceElement@@$0IAAA@@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class PblHashTable<class RedInterfaceElement,32768> RedInterfaceElement::sAllObjectsList''(void)	RedInterfaceElement.obj
+818	??__E?sSQRT3@RedInterfaceScreen@@2MA@@YAXXZ	void __cdecl `dynamic initializer for 'public: static float RedInterfaceScreen::sSQRT3''(void)	RedInterfaceScreen.obj
+819	??__E?s_directionalLight@RedInterfaceScreen@@2PAVRedDirectionalLight@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class RedDirectionalLight * RedInterfaceScreen::s_directionalLight''(void)	RedInterfaceScreen.obj
+820	??__E?s_lightingState@RedInterfaceScreen@@2URedLightingState@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static struct RedLightingState RedInterfaceScreen::s_lightingState''(void)	RedInterfaceScreen.obj
+821	??__E?s_screenFull@RedInterfaceScreen@@2V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class RedInterfaceScreen RedInterfaceScreen::s_screenFull''(void)	RedInterfaceScreen.obj
+822	??__E?sfHeight@RedInterfaceScreen@@2MA@@YAXXZ	void __cdecl `dynamic initializer for 'public: static float RedInterfaceScreen::sfHeight''(void)	RedInterfaceScreen.obj
+823	??__E?sfWidth@RedInterfaceScreen@@2MA@@YAXXZ	void __cdecl `dynamic initializer for 'public: static float RedInterfaceScreen::sfWidth''(void)	RedInterfaceScreen.obj
+824	??__EshadowBlobRandom@@YAXXZ	void __cdecl `dynamic initializer for 'shadowBlobRandom''(void)	RedShadowBlob.obj
+825	??__E?s_aPoints@RedVectorElement@@2PAUPoint@1@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static struct RedVectorElement::Point * RedVectorElement::s_aPoints''(void)	RedVectorElement.obj
+826	??__EdisplayableSuballoc_@pvs@@YAXXZ	void __cdecl pvs::`dynamic initializer for 'displayableSuballoc_''(void)	Portal.obj
+827	??__Eg_BackFaceCull@@YAXXZ	void __cdecl `dynamic initializer for 'g_BackFaceCull''(void)	Portal.obj
+828	??__Eg_DebugDraw@@YAXXZ	void __cdecl `dynamic initializer for 'g_DebugDraw''(void)	Portal.obj
+829	??__Eg_Enable@@YAXXZ	void __cdecl `dynamic initializer for 'g_Enable''(void)	Portal.obj
+830	??__Eg_ProximityTest@@YAXXZ	void __cdecl `dynamic initializer for 'g_ProximityTest''(void)	Portal.obj
+831	??__Eg_SaveCam@@YAXXZ	void __cdecl `dynamic initializer for 'g_SaveCam''(void)	Portal.obj
+832	??__E?_HashTable@RedAnimation@@2V?$PblHashTable@VRedAnimation@@$0EAA@@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class PblHashTable<class RedAnimation,1024> RedAnimation::_HashTable''(void)	RedAnimation.obj
+833	??__EsMasterLocalizeHash@@YAXXZ	void __cdecl `dynamic initializer for 'sMasterLocalizeHash''(void)	RedLocalizeDB.obj
+834	??__E?sList@RedRegionFactory@@2VPblListSingle@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class PblListSingle RedRegionFactory::sList''(void)	RedRegion.obj
+835	??__E?sRegionFactory@RedRegionFactory@@2V1@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class RedRegionFactory RedRegionFactory::sRegionFactory''(void)	RedRegion.obj
+836	??__EgStackAllocator_@?A0x5c82e19c@util@@YAXXZ	void __cdecl util::`anonymous namespace'::`dynamic initializer for 'gStackAllocator_''(void)	Allocator.obj
+837	??__EgStaticAllocator_@?A0x5c82e19c@util@@YAXXZ	void __cdecl util::`anonymous namespace'::`dynamic initializer for 'gStaticAllocator_''(void)	Allocator.obj
+838	??__Eglobals@util@@YAXXZ	void __cdecl util::`dynamic initializer for 'globals''(void)	Globals.obj
+839	??__Em_joysticks@RedInputManager@@YAXXZ	void __cdecl RedInputManager::`dynamic initializer for 'm_joysticks''(void)	pcRedInputManager.obj
+840	??__Em_keyboards@RedInputManager@@YAXXZ	void __cdecl RedInputManager::`dynamic initializer for 'm_keyboards''(void)	pcRedInputManager.obj
+841	??__Em_mouses@RedInputManager@@YAXXZ	void __cdecl RedInputManager::`dynamic initializer for 'm_mouses''(void)	pcRedInputManager.obj
+842	??__EgLCDPanels@@YAXXZ	void __cdecl `dynamic initializer for 'gLCDPanels''(void)	pcRedLogitechLCD.obj
+843	??__E?sRandom@Properties@RedMovie@@2VPblRandom@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class PblRandom RedMovie::Properties::sRandom''(void)	RedMovie.obj
+844	??__E?smFreeList@Bus@Snd@@2VFreeList@2@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class Snd::FreeList Snd::Bus::smFreeList''(void)	sndbus.obj
+845	??__E?smRootBus@Bus@Snd@@2V12@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class Snd::Bus Snd::Bus::smRootBus''(void)	sndbus.obj
+846	??__E?smListeners@EngineBase@Snd@@2PAVListener@2@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class Snd::Listener * Snd::EngineBase::smListeners''(void)	sndenginebase.obj
+847	??__E?smSoundRAMAllocator@EngineBase@Snd@@2VMemoryBitmap@2@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class Snd::MemoryBitmap Snd::EngineBase::smSoundRAMAllocator''(void)	sndenginebase.obj
+848	??__E?smVoiceVirtualManager@EngineBase@Snd@@2VVoiceVirtualManager@2@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class Snd::VoiceVirtualManager Snd::EngineBase::smVoiceVirtualManager''(void)	sndenginebase.obj
+849	??__E?smFileList@File@Snd@@2VPblListDoubleSorted@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class PblListDoubleSorted Snd::File::smFileList''(void)	sndfile.obj
+850	??__E?smQueuedCommands@File@Snd@@2VSemaphore@2@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class Snd::Semaphore Snd::File::smQueuedCommands''(void)	sndfile.obj
+851	??__E?smQueuedFileOpList@File@Snd@@2VPblListDoubleSorted@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class PblListDoubleSorted Snd::File::smQueuedFileOpList''(void)	sndfile.obj
+852	??__E?smQueuedFileOpListLock@File@Snd@@2VSemaphore@2@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class Snd::Semaphore Snd::File::smQueuedFileOpListLock''(void)	sndfile.obj
+853	??__EsndRandom@Snd@@YAXXZ	void __cdecl Snd::`dynamic initializer for 'sndRandom''(void)	sndglobals.obj
+854	??__E?smFreeList@I3DL2ReverbPreset@Snd@@2VFreeList@2@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class Snd::FreeList Snd::I3DL2ReverbPreset::smFreeList''(void)	sndi3dl2reverbpreset.obj
+855	??__E?smList@I3DL2ReverbPreset@Snd@@2VPblListSingle@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class PblListSingle Snd::I3DL2ReverbPreset::smList''(void)	sndi3dl2reverbpreset.obj
+856	??__E?smFreeList@Node@ObjectList@Snd@@2VFreeList@3@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class Snd::FreeList Snd::ObjectList::Node::smFreeList''(void)	sndobjectlist.obj
+857	??__E?smFreeList@ObjectWeight@Snd@@2VFreeList@2@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class Snd::FreeList Snd::ObjectWeight::smFreeList''(void)	sndobjectweightlist.obj
+858	??__E?smFreeList@ControlPoint@ParameterGraph@Snd@@2VFreeList@3@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class Snd::FreeList Snd::ParameterGraph::ControlPoint::smFreeList''(void)	sndparametergraph.obj
+859	??__E?smFreeList@ParameterGraph@Snd@@2VFreeList@2@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class Snd::FreeList Snd::ParameterGraph::smFreeList''(void)	sndparametergraph.obj
+860	??__E?smParameterGraphs@ParameterGraph@Snd@@2VPblListSingle@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class PblListSingle Snd::ParameterGraph::smParameterGraphs''(void)	sndparametergraph.obj
+861	??__E?smSampleBankList@SampleBankBase@Snd@@2VPblListSingle@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class PblListSingle Snd::SampleBankBase::smSampleBankList''(void)	sndsamplebankbase.obj
+862	??__E?smFreeList@Properties@Sound@Snd@@2VFreeList@3@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class Snd::FreeList Snd::Sound::Properties::smFreeList''(void)	sndsound.obj
+863	??__E?smPropertyList@Properties@Sound@Snd@@2VPblListSingle@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class PblListSingle Snd::Sound::Properties::smPropertyList''(void)	sndsound.obj
+864	??__E?smSoundList@Sound@Snd@@2VPblListSingle@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class PblListSingle Snd::Sound::smSoundList''(void)	sndsound.obj
+865	??__E?smSource3Ds@Sound@Snd@@2PAVSource3D@2@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class Snd::Source3D * Snd::Sound::smSource3Ds''(void)	sndsound.obj
+866	??__E?smActiveList@FireForgetLayer@SoundLayered@Snd@@2VPblListDouble@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class PblListDouble Snd::SoundLayered::FireForgetLayer::smActiveList''(void)	sndsoundlayered.obj
+867	??__E?smFreeList@Layer@Properties@SoundLayered@Snd@@2VFreeList@4@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class Snd::FreeList Snd::SoundLayered::Properties::Layer::smFreeList''(void)	sndsoundlayered.obj
+868	??__E?smFreeList@Properties@SoundLayered@Snd@@2VFreeList@3@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class Snd::FreeList Snd::SoundLayered::Properties::smFreeList''(void)	sndsoundlayered.obj
+869	??__E?smFreeList@SoundLayer@SoundLayered@Snd@@2VFreeList@3@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class Snd::FreeList Snd::SoundLayered::SoundLayer::smFreeList''(void)	sndsoundlayered.obj
+870	??__E?smInactiveList@FireForgetLayer@SoundLayered@Snd@@2VPblListDouble@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class PblListDouble Snd::SoundLayered::FireForgetLayer::smInactiveList''(void)	sndsoundlayered.obj
+871	??__E?smPropertyList@Properties@SoundLayered@Snd@@2VPblListSingle@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class PblListSingle Snd::SoundLayered::Properties::smPropertyList''(void)	sndsoundlayered.obj
+872	??__E?smSoundLayeredList@SoundLayered@Snd@@2VPblListDouble@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class PblListDouble Snd::SoundLayered::smSoundLayeredList''(void)	sndsoundlayered.obj
+873	??__E?smFreeList@Layer@SoundParameterized@Snd@@2VFreeList@3@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class Snd::FreeList Snd::SoundParameterized::Layer::smFreeList''(void)	sndsoundparameterized.obj
+874	??__E?smFreeList@Properties@Controller@SoundParameterized@Snd@@2VFreeList@4@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class Snd::FreeList Snd::SoundParameterized::Controller::Properties::smFreeList''(void)	sndsoundparameterized.obj
+875	??__E?smFreeList@Properties@Layer@SoundParameterized@Snd@@2VFreeList@4@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class Snd::FreeList Snd::SoundParameterized::Layer::Properties::smFreeList''(void)	sndsoundparameterized.obj
+876	??__E?smFreeList@Properties@SoundParameterized@Snd@@2VFreeList@3@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class Snd::FreeList Snd::SoundParameterized::Properties::smFreeList''(void)	sndsoundparameterized.obj
+877	??__E?smPropertyList@Properties@SoundParameterized@Snd@@2VPblListSingle@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class PblListSingle Snd::SoundParameterized::Properties::smPropertyList''(void)	sndsoundparameterized.obj
+878	??__E?smSoundParameterizedList@SoundParameterized@Snd@@2VPblListDouble@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class PblListDouble Snd::SoundParameterized::smSoundParameterizedList''(void)	sndsoundparameterized.obj
+879	??__E?smFireForget@SoundStream@Snd@@0PAVFireForget@12@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class Snd::SoundStream::FireForget * Snd::SoundStream::smFireForget''(void)	sndsoundstream.obj
+880	??__E?smFree@SoundStream@Snd@@0VPblListDoubleSorted@@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class PblListDoubleSorted Snd::SoundStream::smFree''(void)	sndsoundstream.obj
+881	??__E?smFreeList@Properties@SoundStream@Snd@@2VFreeList@3@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class Snd::FreeList Snd::SoundStream::Properties::smFreeList''(void)	sndsoundstream.obj
+882	??__E?smFreeList@SoundStream@Snd@@0VFreeList@2@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class Snd::FreeList Snd::SoundStream::smFreeList''(void)	sndsoundstream.obj
+883	??__E?smList@SoundStream@Snd@@0VPblListSingle@@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class PblListSingle Snd::SoundStream::smList''(void)	sndsoundstream.obj
+884	??__E?smPropertyList@Properties@SoundStream@Snd@@2VPblListSingle@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class PblListSingle Snd::SoundStream::Properties::smPropertyList''(void)	sndsoundstream.obj
+885	??__E?smQueue@SoundStream@Snd@@0PAVPblListDoubleSorted@@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class PblListDoubleSorted * Snd::SoundStream::smQueue''(void)	sndsoundstream.obj
+886	??__E?smDefaultSpace@Space@Snd@@2V12@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class Snd::Space Snd::Space::smDefaultSpace''(void)	sndspace.obj
+887	??__E?smFreeList@Connected@Space@Snd@@2VFreeList@3@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class Snd::FreeList Snd::Space::Connected::smFreeList''(void)	sndspace.obj
+888	??__E?smFreeList@Space@Snd@@2VFreeList@2@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class Snd::FreeList Snd::Space::smFreeList''(void)	sndspace.obj
+889	??__E?smSpaceList@Space@Snd@@2VPblListSingle@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class PblListSingle Snd::Space::smSpaceList''(void)	sndspace.obj
+890	??__E?smInfoList@Info@StreamBase@Snd@@2VPblListSingle@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class PblListSingle Snd::StreamBase::Info::smInfoList''(void)	sndstreambase.obj
+891	??__E?smList@DSBuffer@Snd@@0VPblListDouble@@A@@YAXXZ	void __cdecl `dynamic initializer for 'private: static class PblListDouble Snd::DSBuffer::smList''(void)	snddsbuffer.obj
+892	??__E?smRendererList@DSBufferRenderer@Snd@@2VPblListSingle@@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class PblListSingle Snd::DSBufferRenderer::smRendererList''(void)	snddsbufferrenderer.obj
+893	??__E?smDummySecBuffer@Engine@Snd@@2VDSBuffer@2@A@@YAXXZ	void __cdecl `dynamic initializer for 'public: static class Snd::DSBuffer Snd::Engine::smDummySecBuffer''(void)	sndengine.obj
+894	??__E_smHighLowPass@@YAXXZ	void __cdecl `dynamic initializer for '_smHighLowPass''(void)	sndengine.obj
+895	??__EsmEngineUpdater@@YAXXZ	void __cdecl `dynamic initializer for 'smEngineUpdater''(void)	sndengine.obj
+896	??__EsndEngineThreadUpdate@Snd@@YAXXZ	void __cdecl Snd::`dynamic initializer for 'sndEngineThreadUpdate''(void)	sndengine.obj
+897	??__EkuiDummyRootHash@@YAXXZ	void __cdecl `dynamic initializer for 'kuiDummyRootHash''(void)	ZephyrSkeleton.obj

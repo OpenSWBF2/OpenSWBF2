@@ -58,11 +58,6 @@ pcHDRShader::pcHDRShader(unsigned int uiFlags,
     _Init(uiFlags, pParams, uiNumParams, uiMaterialFlags, color0, color1, fArg7);
 }
 
-// FUNCTION: SWBF2 0x00713a30
-void pcHDRShader::Begin_Fixed(unsigned int, unsigned int) const
-{
-}
-
 // FUNCTION: SWBF2 0x00713a40
 void pcHDRShader::Begin_Prog1(unsigned int, unsigned int) const
 {
@@ -97,11 +92,6 @@ void pcHDRShader::Begin_Prog1(unsigned int, unsigned int) const
     RedRenderer::pcSetSamplerState(3, D3DSAMP_MIPFILTER, D3DTEXF_POINT);
 }
 
-// FUNCTION: SWBF2 0x00713ba0
-void pcHDRShader::End_Fixed(unsigned int, unsigned int) const
-{
-}
-
 // FUNCTION: SWBF2 0x00713bb0
 void pcHDRShader::End_Prog1(unsigned int, unsigned int) const
 {
@@ -117,33 +107,10 @@ RenderPhaseT pcHDRShader::GetRenderPhase(const RenderItem*, unsigned int) const
     return RENDERPHASE_OPAQUE;
 }
 
-// FUNCTION: SWBF2 0x00713c30
-unsigned int pcHDRShader::GetState_Fixed(const RenderItem*) const
-{
-    return m_state;
-}
-
 // FUNCTION: SWBF2 0x00713c40
 unsigned int pcHDRShader::GetState_Prog1(const RenderItem*) const
 {
     return m_state;
-}
-
-// FUNCTION: SWBF2 0x00713c50
-void pcHDRShader::InitFixedFunctionShaderDef() const
-{
-    // GLOBAL: SWBF2 0x00785790
-    static const pcRedShaderDef::FixedFunctionStateT aFFStates[1] =
-    {
-        { 1, { 0x11, 0x00, 0x00, 0x00 } },
-    };
-
-    GetShaderDef()->InitFixedFunction(0, 1, aFFStates);
-}
-
-// FUNCTION: SWBF2 0x00713c70
-void pcHDRShader::Render_Fixed(const RenderItem*, unsigned int) const
-{
 }
 
 // FUNCTION: SWBF2 0x00713c80
@@ -248,15 +215,6 @@ void pcHDRShader::_Init(unsigned int uiFlags,
 // FUNCTION: SWBF2 0x007140d0
 void pcHDRShader::_InitPipelineFuncArray()
 {
-    GetStateFuncArray[PIPELINE_FIXED] =
-        (GetStateFuncT)(&pcHDRShader::GetState_Fixed);
-    BeginFuncArray[PIPELINE_FIXED] =
-        (BeginFuncT)(&pcHDRShader::Begin_Fixed);
-    EndFuncArray[PIPELINE_FIXED] =
-        (EndFuncT)(&pcHDRShader::End_Fixed);
-    RenderFuncArray[PIPELINE_FIXED] =
-        (RenderFuncT)(&pcHDRShader::Render_Fixed);
-
     GetStateFuncArray[PIPELINE_PROG1] =
         (GetStateFuncT)(&pcHDRShader::GetState_Prog1);
     BeginFuncArray[PIPELINE_PROG1] =

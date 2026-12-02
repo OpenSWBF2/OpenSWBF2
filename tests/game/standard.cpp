@@ -43,6 +43,59 @@ void RunStandardMission(const char* pcName, const std::string& sArgs, unsigned i
     CheckStandardRun(kRun, pcName, uSoak);
 }
 
+void Put32(std::string& sOut, unsigned int uValue)
+{
+    sOut.append((const char*)&uValue, 4);
+}
+
+std::string Chunk(const char* pcId, const std::string& sBody)
+{
+    std::string sOut(pcId, 4);
+    Put32(sOut, (unsigned int)sBody.size());
+    sOut += sBody;
+    sOut.append((4 - sBody.size() % 4) % 4, '\0');
+    return sOut;
+}
+
+std::string ConfigData(unsigned int uId, const std::string& sArgs, unsigned char ucArgs)
+{
+    std::string sBody;
+    Put32(sBody, uId);
+    sBody += (char)ucArgs;
+    sBody += sArgs;
+    Put32(sBody, 0);
+    return Chunk("DATA", sBody);
+}
+
+std::string TierSkyChunk()
+{
+    std::string sName;
+    Put32(sName, 0);
+    const float fOn = 1.0f;
+    const std::string sOldTerrain = ConfigData(0x89796252u, std::string((const char*)&fOn, 4), 1);
+    return Chunk("sky_", Chunk("NAME", sName) + ConfigData(0x06C0D3E6u, std::string(), 0) + Chunk("SCOP", sOldTerrain));
+}
+
+std::string TierShaderChunk()
+{
+    std::string sInfo;
+    Put32(sInfo, 1);
+    sInfo += '\0';
+    std::string sPipe;
+    Put32(sPipe, 0);
+    Put32(sPipe, 1);
+    Put32(sPipe, 0);
+    Put32(sPipe, 0);
+    return Chunk("SHDR", Chunk("RTYP", std::string("TierTest", 9)) + Chunk("NAME", std::string("tiertest.xml", 13)) +
+                             Chunk("INFO", sInfo) + Chunk("PIPE", Chunk("INFO", sPipe)));
+}
+
+void ExpectNoStateRefusal(const GameRun& kRun, const char* pcName)
+{
+    CHECK_MESSAGE(LineCount(kRun.Result(), "LogRender", RedLog::Warning, "has 0 states") == 0,
+                  pcName << ": a refused pipe-0 definition also logged a state refusal");
+}
+
 bool SteamRunning()
 {
     bool bProcess = false;
@@ -107,6 +160,64 @@ TEST_CASE_NAMED(FStandardTest2, "Game::Standard::heapcap", "[ProductFilter][Stan
     CheckStandardRun(kRun, "heapcap", 0);
     std::string sWhy;
     CHECK_MESSAGE(CompareSameRun(ReadRunLog(kRun), ReadRunLog(kRef), sWhy), "heapcap against geo1c_con: " << sWhy);
+}
+
+TEST_CASE_NAMED(FStandardTest26, "Game::Standard::fixedfunction", "[ProductFilter][Standard]")
+{
+    GameRun kRun("fixedfunction");
+    kRun.AddArg(StandardArgs("fixedfunction", Mission(kStandard, "-fixedfunction")));
+    AddStandardTests(kRun);
+    kRun.AddInGameTest("Game.Render.Tier", "pipeline:1");
+    kRun.AddExpectedMessagePlain("-fixedfunction was removed, using the programmable pipeline", RedLog::Warning,
+                                 EAutomationExpectedMessageFlags::Exact, 1);
+    kRun.Start();
+    kRun.Wait();
+    CheckStandardRun(kRun, "fixedfunction", 0);
+}
+
+TEST_CASE_NAMED(FStandardTest27, "Game::Standard::tier-sources", "[ProductFilter][Standard]")
+{
+    GameRun kRun("tier-sources");
+    kRun.AddArg(StandardArgs("tier-sources", Mission(kStandard, "-crashtest lowcaps -soakturns 1")));
+    kRun.WriteWorkerFile("tier-device.def",
+                         "Vendor:0000 TierTest\r\nDevice:TierTest 0000\r\n\tPipeline=fixed\r\n\tGeneration=1\r\n");
+    kRun.WriteWorkerFile("tier-sky.chunk", TierSkyChunk());
+    kRun.WriteWorkerFile("tier-shader.chunk", TierShaderChunk());
+    AddStandardTests(kRun);
+    kRun.AddInGameTest("Game.Render.Tier", "pipeline:1");
+    kRun.AddInGameTest("Game.Render.TierDeviceDef", "tier-device.def");
+    kRun.AddInGameTest("Game.Render.TierSky", "tier-sky.chunk");
+    kRun.AddInGameTest("Game.Render.TierShaderPipe", "file:tier-shader.chunk,waiting:0");
+    kRun.AddExpectedMessagePlain("render tier: device caps vs 0xfffe0100 ps 0xffff0100 with 64 vertex shader constants are "
+                                 "below shader model 1.1, using the programmable pipeline",
+                                 RedLog::Warning, EAutomationExpectedMessageFlags::Exact, 1);
+    kRun.AddExpectedMessagePlain("render tier: device.def pipeline=fixed ignored, using the programmable pipeline",
+                                 RedLog::Warning, EAutomationExpectedMessageFlags::Exact, 1);
+    kRun.AddExpectedMessagePlain("render tier: device.def generation=1 raised to 2", RedLog::Warning,
+                                 EAutomationExpectedMessageFlags::Exact, 1);
+    kRun.AddExpectedMessagePlain("render tier: sky OldTerrainShader 1 ignored, using the terrain shader", RedLog::Warning,
+                                 EAutomationExpectedMessageFlags::Exact, 1);
+    kRun.AddExpectedMessagePlain("declares pipeline 0, refused", RedLog::Warning, EAutomationExpectedMessageFlags::Contains,
+                                 1);
+    kRun.Start();
+    kRun.Wait();
+    CheckStandardRun(kRun, "tier-sources", 1);
+    ExpectNoStateRefusal(kRun, "tier-sources");
+}
+
+TEST_CASE_NAMED(FStandardTest28, "Game::Standard::tier-shader-waiting", "[ProductFilter][Standard]")
+{
+    GameRun kRun("tier-shader-waiting");
+    kRun.AddArg(StandardArgs("tier-shader-waiting", Mission(kStandard, "-soakturns 1")));
+    kRun.WriteWorkerFile("tier-shader.chunk", TierShaderChunk());
+    AddStandardTests(kRun);
+    kRun.AddInGameTest("Game.Render.TierShaderPipe", "file:tier-shader.chunk,waiting:1");
+    kRun.AddExpectedMessagePlain("declares pipeline 0, refused", RedLog::Warning, EAutomationExpectedMessageFlags::Contains,
+                                 1);
+    kRun.Start();
+    kRun.Wait();
+    CheckStandardRun(kRun, "tier-shader-waiting", 1);
+    ExpectNoStateRefusal(kRun, "tier-shader-waiting");
 }
 
 TEST_CASE_NAMED(FStandardTest3, "Game::Standard::sound-on", "[ProductFilter][Standard]")

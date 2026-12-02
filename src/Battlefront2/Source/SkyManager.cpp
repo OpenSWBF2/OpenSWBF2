@@ -9,6 +9,7 @@
 #include "PropModelMesh.h"
 #include "RedEngineFL/Application/pc/pcFLRender.h"
 #include "RedEngineFL/Graphics/PC/Shaders/pcTerrainShader2.h"
+#include "RedEngineFL/Graphics/PC/pcRenderTier.h"
 
 namespace SkyManager
 {
@@ -104,7 +105,7 @@ void SkyManager::ReadSkyInfo_(PblConfig& config, PblConfig::Data& data)
     case 0x89796252u: /* "OldTerrainShader" */
         if (data.GetNumArgs() == 1)
         {
-            pcTerrainShader2::SetEnabled(!data.GetBoolArg(0));
+            pcTerrainShader2::SetEnabled(!RenderTier::OldTerrainShader(data.GetBoolArg(0)));
         }
         break;
     case 0x91B20CC9u: /* "PropClusterFadeAdj" */

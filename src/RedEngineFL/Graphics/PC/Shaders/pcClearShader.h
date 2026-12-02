@@ -50,6 +50,7 @@ public:
 private:
 
     virtual void _StaticInit() const;
+    virtual void InitFixedFunctionShaderDef() const;
 
 
 

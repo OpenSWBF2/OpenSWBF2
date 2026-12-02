@@ -109,11 +109,6 @@ pcPerPixelDiffuseLightingShader::pcPerPixelDiffuseLightingShader(unsigned int ui
     _BindPipeline(GetStateFuncArray, BeginFuncArray, EndFuncArray, RenderFuncArray);
 }
 
-// FUNCTION: SWBF2 0x007116c0
-void pcPerPixelDiffuseLightingShader::Begin_Fixed(unsigned int, unsigned int) const
-{
-}
-
 // FUNCTION: SWBF2 0x007116d0
 void pcPerPixelDiffuseLightingShader::Begin_Prog1(unsigned int uiState, unsigned int uiPass) const
 {
@@ -170,11 +165,6 @@ void pcPerPixelDiffuseLightingShader::Begin_Prog1(unsigned int uiState, unsigned
     RedRenderer::pcSetSamplerState(3, D3DSAMP_MIPFILTER, D3DTEXF_LINEAR);
 }
 
-// FUNCTION: SWBF2 0x00711880
-void pcPerPixelDiffuseLightingShader::End_Fixed(unsigned int, unsigned int) const
-{
-}
-
 // FUNCTION: SWBF2 0x00711890
 void pcPerPixelDiffuseLightingShader::End_Prog1(unsigned int, unsigned int) const
 {
@@ -184,12 +174,6 @@ void pcPerPixelDiffuseLightingShader::End_Prog1(unsigned int, unsigned int) cons
 RenderPhaseT pcPerPixelDiffuseLightingShader::GetRenderPhase(const RenderItem*, unsigned int) const
 {
     return RENDERPHASE_OPAQUE;
-}
-
-// FUNCTION: SWBF2 0x007118f0
-unsigned int pcPerPixelDiffuseLightingShader::GetState_Fixed(const RenderItem*) const
-{
-    return 0;
 }
 
 // FUNCTION: SWBF2 0x00711900
@@ -222,24 +206,6 @@ unsigned int pcPerPixelDiffuseLightingShader::GetState_Prog1(const RenderItem* p
         iState += 3;
     }
     return iState;
-}
-
-// FUNCTION: SWBF2 0x00711970
-void pcPerPixelDiffuseLightingShader::InitFixedFunctionShaderDef() const
-{
-    // GLOBAL: SWBF2 0x007855e8
-    static const pcRedShaderDef::FixedFunctionStateT aFFStates[2] =
-    {
-        { 1, { 0x21, 0x00, 0x00, 0x00 } },
-        { 1, { 0x21, 0x00, 0x00, 0x00 } },
-    };
-
-    GetShaderDef()->InitFixedFunction(0x28, 2, aFFStates);
-}
-
-// FUNCTION: SWBF2 0x00711990
-void pcPerPixelDiffuseLightingShader::Render_Fixed(const RenderItem*, unsigned int) const
-{
 }
 
 // FUNCTION: SWBF2 0x007119a0
@@ -553,15 +519,6 @@ pcRedShader* pcPerPixelDiffuseLightingShader::_Create(unsigned int uiFlags,
 // FUNCTION: SWBF2 0x00712460
 void pcPerPixelDiffuseLightingShader::_InitPipelineFuncArray()
 {
-    GetStateFuncArray[PIPELINE_FIXED] =
-        (GetStateFuncT)(&pcPerPixelDiffuseLightingShader::GetState_Fixed);
-    BeginFuncArray[PIPELINE_FIXED] =
-        (BeginFuncT)(&pcPerPixelDiffuseLightingShader::Begin_Fixed);
-    EndFuncArray[PIPELINE_FIXED] =
-        (EndFuncT)(&pcPerPixelDiffuseLightingShader::End_Fixed);
-    RenderFuncArray[PIPELINE_FIXED] =
-        (RenderFuncT)(&pcPerPixelDiffuseLightingShader::Render_Fixed);
-
     GetStateFuncArray[PIPELINE_PROG1] =
         (GetStateFuncT)(&pcPerPixelDiffuseLightingShader::GetState_Prog1);
     BeginFuncArray[PIPELINE_PROG1] =

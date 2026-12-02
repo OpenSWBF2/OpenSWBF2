@@ -48,21 +48,15 @@ private:
     // FUNCTION: SWBF2 0x00702330
     virtual void _StaticInit() const;
 
-    // FUNCTION: SWBF2 0x00701b30
-
     // FUNCTION: SWBF2 0x00702120
 
     // FUNCTION: SWBF2 0x00701ae0
 
 public:
 
-    unsigned int GetState_Fixed(const RenderItem*) const;
     unsigned int GetState_Prog1(const RenderItem*) const;
-    void Begin_Fixed(unsigned int, unsigned int) const;
     void Begin_Prog1(unsigned int, unsigned int) const;
-    void End_Fixed(unsigned int, unsigned int) const;
     void End_Prog1(unsigned int, unsigned int) const;
-    void Render_Fixed(const RenderItem*, unsigned int) const;
     void Render_Prog1(const RenderItem*, unsigned int) const;
 
     unsigned int GetTexture() const { return m_textureHash; }

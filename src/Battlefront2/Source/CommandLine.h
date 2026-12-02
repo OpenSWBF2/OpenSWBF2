@@ -21,6 +21,8 @@ bool NoVictoryActive();
 
 bool TestOnlyArgIgnored(int i, char const** ppcName);
 
+bool FixedFunctionArgIgnored();
+
 bool SaveTestNameOk(char const* pcName);
 
 extern char gGamespyAutoName[32];

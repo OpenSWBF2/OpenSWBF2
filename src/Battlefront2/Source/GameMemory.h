@@ -3,7 +3,7 @@
 namespace GameMemory
 {
 
-const unsigned int kArenaSize = sizeof(void*) == 8 ? 0x54D2160 : 0x4000000;
+const unsigned int kArenaSize = sizeof(void*) == 8 ? 0x54E2160 : 0x4000000;
 const unsigned int kApplicationHeapSize = sizeof(void*) == 8 ? 0x1560010 : 0xF40000;
 const unsigned int kGamespyHeapSize = 0x200000;
 const unsigned int kLuaHeapSize = sizeof(void*) == 8 ? 0x1570000 : 0x1000000;
