@@ -13,6 +13,8 @@ class PblFileChunk;
 
 #include "pcRedRenderer.h"
 
+class RedTextureSurface;
+
 class RedTexture
 {
 public:
@@ -27,6 +29,7 @@ public:
 
     unsigned int GetName() const { return m_uiNameHash; }
     IDirect3DBaseTexture9* pcGetD3DTexture() const { return m_pTexture; }
+    bool pcHasDeviceTexture() const { return m_pTexture != 0; }
 
     static const RedTexture* GetFirst();
     static const RedTexture* GetLast();
@@ -81,6 +84,24 @@ public:
     static void pcReset(ResetFlagsT eFlags);
 
     static bool pcDefaultPoolCreated();
+
+    static RedTexture* pcCreateFromBits(unsigned int uiWidth, unsigned int uiHeight,
+                                        const void* pBits, unsigned int uiBytes,
+                                        unsigned int uiNameHash);
+
+    bool pcGetLevelSize(unsigned int& uiWidth, unsigned int& uiHeight) const;
+
+    const char* pcReadArgb(unsigned int uiWidth, unsigned int uiHeight,
+                           void (*pfnRows)(const void* pBits, int iPitch, unsigned int uiWidth,
+                                           unsigned int uiHeight)) const;
+
+    RedTextureSurface* pcAcquireSurface() const;
+
+    static bool pcLockSurface(RedTextureSurface* pSurface, void*& pBits, int& iPitch);
+
+    static void pcUnlockSurface(RedTextureSurface* pSurface);
+
+    static void pcReleaseSurface(RedTextureSurface* pSurface);
 
     unsigned int m_uiLastFrameUsed;
     unsigned int m_uiNameHash;

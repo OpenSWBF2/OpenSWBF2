@@ -48,7 +48,7 @@ pcRedPrimitive* sCreateGrapplingHookGeometry(const PblBox& box, const PblVector3
                             const PblVector3& vWaveDirection, const PblVector3& vOffset,
                             float fWaveHeight, float fWaveLength, bool bWavy, float fLength)
 {
-    pcRedPrimitive* pPrimitive = pcRedPrimitive::Create(D3DPT_TRIANGLESTRIP, 0x282, sizeof(CableVertex),
+    pcRedPrimitive* pPrimitive = pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, 0x282, sizeof(CableVertex),
                                                          2 * iSegments + 2, 0, false);
     pPrimitive->m_bbox = box;
     CableVertex* pVertices = (CableVertex*)pPrimitive->BeginVertexData();
@@ -94,7 +94,7 @@ pcRedPrimitive* sCreateGrapplingHookCompressedGeometry(const PblBox& box, const 
                            const PblVector3& vWaveDirection, const PblVector3& vOffset,
                            float fWaveHeight, float fWaveLength, bool bWavy, float fLength)
 {
-    pcRedPrimitive* pPrimitive = pcRedPrimitive::Create(D3DPT_TRIANGLESTRIP, 0x9282, sizeof(CableCompressedVertex),
+    pcRedPrimitive* pPrimitive = pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, 0x9282, sizeof(CableCompressedVertex),
                                                          2 * iSegments + 2, 0, false);
     pPrimitive->m_bbox = box;
 

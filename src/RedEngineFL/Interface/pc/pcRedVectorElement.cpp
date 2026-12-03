@@ -71,7 +71,7 @@ void RedVectorElement::RenderUsingContext(const PblMatrix& mContext,
     }
 
     pcRedPrimitive* pPrimitive = pcRedPrimitive::Create(
-        D3DPT_LINESTRIP, 0x82, sizeof(Point), m_uiNumVertices, 0, false);
+        RED_PT_LINESTRIP, 0x82, sizeof(Point), m_uiNumVertices, 0, false);
 
     void* pVertexData = pPrimitive->BeginVertexData();
     if (!pVertexData)

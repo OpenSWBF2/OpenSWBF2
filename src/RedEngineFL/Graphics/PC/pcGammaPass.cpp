@@ -176,10 +176,9 @@ static void Fallback(HRESULT hr, const char* pcReason)
     spcTestReason = pcReason;
 #endif
     sePath = DisplayLogic::kGammaRamp;
-    IDirect3DDevice9* pDevice = RedRenderer::pcGetDevice();
-    if (pDevice)
+    if (dx::localInstance_)
     {
-        pDevice->SetGammaRamp(0, 0, &sRamp);
+        dx::StateManager_DX::GetInstance().DirectSetGammaRamp(0, 0, &sRamp);
     }
 }
 
@@ -257,10 +256,9 @@ void GammaPass::Route(const D3DGAMMARAMP& ramp, bool bNoRender, bool bTestKind, 
     }
     if (sePath == DisplayLogic::kGammaRamp)
     {
-        IDirect3DDevice9* pDevice = RedRenderer::pcGetDevice();
-        if (pDevice)
+        if (dx::localInstance_)
         {
-            pDevice->SetGammaRamp(0, 0, &sRamp);
+            dx::StateManager_DX::GetInstance().DirectSetGammaRamp(0, 0, &sRamp);
         }
         return;
     }
@@ -297,7 +295,8 @@ void GammaPass::Draw()
     }
     sStateBlock->Capture();
     HRESULT hr =
-        pDevice->StretchRect(RedRenderer::m_pBackBufferSurface, 0, sCopySurface, 0, D3DTEXF_NONE);
+        dx::StateManager_DX::GetInstance().StretchRect(RedRenderer::m_pBackBufferSurface, 0, sCopySurface, 0,
+                                                       D3DTEXF_NONE);
     if (SUCCEEDED(hr))
     {
         hr = pDevice->BeginScene();
@@ -324,43 +323,44 @@ void GammaPass::Draw()
 
 static HRESULT DrawQuad(IDirect3DDevice9* pDevice)
 {
-    pDevice->SetRenderState(D3DRS_ZENABLE, FALSE);
-    pDevice->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
-    pDevice->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
-    pDevice->SetRenderState(D3DRS_ALPHATESTENABLE, FALSE);
-    pDevice->SetRenderState(D3DRS_STENCILENABLE, FALSE);
-    pDevice->SetRenderState(D3DRS_FOGENABLE, FALSE);
-    pDevice->SetRenderState(D3DRS_SCISSORTESTENABLE, FALSE);
-    pDevice->SetRenderState(D3DRS_SRGBWRITEENABLE, FALSE);
-    pDevice->SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);
-    pDevice->SetRenderState(D3DRS_CLIPPLANEENABLE, 0);
-    pDevice->SetRenderState(D3DRS_COLORWRITEENABLE, 0xF);
-    pDevice->SetRenderState(D3DRS_FILLMODE, D3DFILL_SOLID);
+    dx::StateManager_DX& rSM = dx::StateManager_DX::GetInstance();
+    rSM.DirectSetRenderState(D3DRS_ZENABLE, FALSE);
+    rSM.DirectSetRenderState(D3DRS_ZWRITEENABLE, FALSE);
+    rSM.DirectSetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
+    rSM.DirectSetRenderState(D3DRS_ALPHATESTENABLE, FALSE);
+    rSM.DirectSetRenderState(D3DRS_STENCILENABLE, FALSE);
+    rSM.DirectSetRenderState(D3DRS_FOGENABLE, FALSE);
+    rSM.DirectSetRenderState(D3DRS_SCISSORTESTENABLE, FALSE);
+    rSM.DirectSetRenderState(D3DRS_SRGBWRITEENABLE, FALSE);
+    rSM.DirectSetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);
+    rSM.DirectSetRenderState(D3DRS_CLIPPLANEENABLE, 0);
+    rSM.DirectSetRenderState(D3DRS_COLORWRITEENABLE, 0xF);
+    rSM.DirectSetRenderState(D3DRS_FILLMODE, D3DFILL_SOLID);
     for (DWORD dwStage = 0; dwStage < 2; ++dwStage)
     {
-        pDevice->SetSamplerState(dwStage, D3DSAMP_MINFILTER, D3DTEXF_POINT);
-        pDevice->SetSamplerState(dwStage, D3DSAMP_MAGFILTER, D3DTEXF_POINT);
-        pDevice->SetSamplerState(dwStage, D3DSAMP_MIPFILTER, D3DTEXF_NONE);
-        pDevice->SetSamplerState(dwStage, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
-        pDevice->SetSamplerState(dwStage, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
-        pDevice->SetSamplerState(dwStage, D3DSAMP_SRGBTEXTURE, 0);
+        rSM.DirectSetSamplerState(dwStage, D3DSAMP_MINFILTER, D3DTEXF_POINT);
+        rSM.DirectSetSamplerState(dwStage, D3DSAMP_MAGFILTER, D3DTEXF_POINT);
+        rSM.DirectSetSamplerState(dwStage, D3DSAMP_MIPFILTER, D3DTEXF_NONE);
+        rSM.DirectSetSamplerState(dwStage, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
+        rSM.DirectSetSamplerState(dwStage, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
+        rSM.DirectSetSamplerState(dwStage, D3DSAMP_SRGBTEXTURE, 0);
     }
-    pDevice->SetTexture(0, sCopyTexture);
-    pDevice->SetTexture(1, sLutTexture);
-    pDevice->SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 0);
-    pDevice->SetTextureStageState(0, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE);
-    pDevice->SetVertexShader(0);
-    pDevice->SetPixelShader(sPixelShader);
-    pDevice->SetFVF(D3DFVF_XYZRHW | D3DFVF_TEX1);
+    rSM.DirectSetTexture(0, sCopyTexture);
+    rSM.DirectSetTexture(1, sLutTexture);
+    rSM.DirectSetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 0);
+    rSM.DirectSetTextureStageState(0, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE);
+    rSM.DirectSetVertexShader(0);
+    rSM.DirectSetPixelShader(sPixelShader);
+    rSM.DirectSetFVF(D3DFVF_XYZRHW | D3DFVF_TEX1);
     const D3DPRESENT_PARAMETERS& pp = RedRenderer::pcGetPresentParameters();
     D3DVIEWPORT9 vp = {0, 0, pp.BackBufferWidth, pp.BackBufferHeight, 0.0f, 1.0f};
-    pDevice->SetViewport(&vp);
-    const float fW = (float)pp.BackBufferWidth - 0.5f;
-    const float fH = (float)pp.BackBufferHeight - 0.5f;
+    rSM.SetViewport(&vp);
+    const float fW = (float)pp.BackBufferWidth - RedRenderer::pcHalfPixel();
+    const float fH = (float)pp.BackBufferHeight - RedRenderer::pcHalfPixel();
     const float afVerts[4][6] = {
-        {-0.5f, -0.5f, 0.0f, 1.0f, 0.0f, 0.0f},
-        {fW, -0.5f, 0.0f, 1.0f, 1.0f, 0.0f},
-        {-0.5f, fH, 0.0f, 1.0f, 0.0f, 1.0f},
+        {-RedRenderer::pcHalfPixel(), -RedRenderer::pcHalfPixel(), 0.0f, 1.0f, 0.0f, 0.0f},
+        {fW, -RedRenderer::pcHalfPixel(), 0.0f, 1.0f, 1.0f, 0.0f},
+        {-RedRenderer::pcHalfPixel(), fH, 0.0f, 1.0f, 0.0f, 1.0f},
         {fW, fH, 0.0f, 1.0f, 1.0f, 1.0f}};
     const HRESULT hr = pDevice->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, afVerts, 24);
     const HRESULT hrEnd = pDevice->EndScene();

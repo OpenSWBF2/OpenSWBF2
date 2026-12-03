@@ -1,4 +1,3 @@
-#include <d3d9.h>
 #include <string.h>
 
 #include "RedFont.h"
@@ -2336,17 +2335,8 @@ void RedFont::Init()
     s_SpecialFont->SetNextFont(0);
     s_SpecialFont->CreateCustom(GetMagicCharFontData());
 
-    IDirect3DTexture9* pTexture;
-    RedRenderer::pcGetDevice()->CreateTexture(0x100, 0x80, 1, 0, D3DFMT_A4R4G4B4,
-                                             D3DPOOL_MANAGED, &pTexture, 0);
-
-    D3DLOCKED_RECT lr;
-    pTexture->LockRect(0, &lr, 0, 0);
-    memcpy(lr.pBits, s_pcSystemFontBitmapData, 0x10000);
-    pTexture->UnlockRect(0);
-
-    s_systemFontTexture = new RedTexture(pTexture, 0x274E1290 /* "Font" */);
-    pTexture->Release();
+    s_systemFontTexture = RedTexture::pcCreateFromBits(0x100, 0x80, s_pcSystemFontBitmapData,
+                                                       0x10000, 0x274E1290 /* "Font" */);
 
     new RedFixedWidthFont("systemfont", s_systemFontTexture, 0x10, 0x15, 0x12, 0xa0);
 }

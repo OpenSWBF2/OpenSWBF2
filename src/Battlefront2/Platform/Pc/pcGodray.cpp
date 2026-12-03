@@ -128,13 +128,13 @@ void GodrayManager::PlatformRender(unsigned int uiRenderFlags) const
     pcRedPrimitive* pPrim;
     if (RedRenderer::pcGetGeometryMode())
     {
-        pPrim = pcRedPrimitive::Create(D3DPT_TRIANGLESTRIP, 0x9282, sizeof(GodrayVertex::VertexC),
+        pPrim = pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, 0x9282, sizeof(GodrayVertex::VertexC),
                                             uiNumVertices, uiNumIndices, false);
         CompressedPos::SetBoundingBox(bbox);
     }
     else
     {
-        pPrim = pcRedPrimitive::Create(D3DPT_TRIANGLESTRIP, 0x282, sizeof(GodrayVertex::VertexU),
+        pPrim = pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, 0x282, sizeof(GodrayVertex::VertexU),
                                             uiNumVertices, uiNumIndices, false);
     }
     pPrim->m_bbox = bbox;

@@ -1,7 +1,6 @@
 #pragma once
 
 #include <stddef.h>
-#include <d3d9.h>
 #include "RedLight.h"
 #include "PebbleFL/Common/PblMatrix.h"
 
@@ -50,7 +49,7 @@ public:
     PblVector3 m_vDirection;
     unsigned int m_uiRegionName;
     RedRegion* m_boundingRegion;
-    D3DLIGHT9 m_d3dLight;
+    RedLightData m_d3dLight;
     mutable PblMatrix m_mProjection;
     mutable bool m_bProjectionDirty;
     float m_fProjTexOffsetU;

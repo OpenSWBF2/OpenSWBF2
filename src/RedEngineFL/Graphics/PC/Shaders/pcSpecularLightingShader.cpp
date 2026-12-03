@@ -365,7 +365,7 @@ void pcSpecularLightingShader::PerPixelLighting(const RenderItem* pItem, unsigne
         const RedColorValue& white = RedColorValue::WHITE;
         lightConstants[2] = RedColorValue(lightConstants[0].r * white.r, lightConstants[0].g * white.g,
                                   lightConstants[0].b * white.b, lightConstants[0].a * white.a);
-        RedRenderer::pcGetDevice()->SetPixelShaderConstantF(0, &lightConstants[0].r, 3);
+        dx::StateManager_DX::GetInstance().SetPixelShaderConstantF(0, &lightConstants[0].r, 3);
         pItem->pPrim->Draw();
         return;
     }
@@ -387,7 +387,7 @@ void pcSpecularLightingShader::PerPixelLighting(const RenderItem* pItem, unsigne
         const float fFactor = pLighting->pDirectionalFactor[i];
         lightConstants[2] = RedColorValue(pLight->m_color.r * fFactor, pLight->m_color.g * fFactor,
                                   pLight->m_color.b * fFactor, pLight->m_color.a * fFactor);
-        RedRenderer::pcGetDevice()->SetPixelShaderConstantF(0, &lightConstants[0].r, 3);
+        dx::StateManager_DX::GetInstance().SetPixelShaderConstantF(0, &lightConstants[0].r, 3);
         pItem->pPrim->Draw();
     }
 
@@ -404,7 +404,7 @@ void pcSpecularLightingShader::PerPixelLighting(const RenderItem* pItem, unsigne
         RedRenderer::pcUnlockVertexShaderConstants(pRegs);
 
         lightConstants[2] = pLight->m_color;
-        RedRenderer::pcGetDevice()->SetPixelShaderConstantF(0, &lightConstants[0].r, 3);
+        dx::StateManager_DX::GetInstance().SetPixelShaderConstantF(0, &lightConstants[0].r, 3);
         pItem->pPrim->Draw();
     }
 
@@ -421,7 +421,7 @@ void pcSpecularLightingShader::PerPixelLighting(const RenderItem* pItem, unsigne
         RedRenderer::pcUnlockVertexShaderConstants(pRegs);
 
         lightConstants[2] = pLight->m_color;
-        RedRenderer::pcGetDevice()->SetPixelShaderConstantF(0, &lightConstants[0].r, 3);
+        dx::StateManager_DX::GetInstance().SetPixelShaderConstantF(0, &lightConstants[0].r, 3);
         pItem->pPrim->Draw();
     }
 }
@@ -462,7 +462,7 @@ void pcSpecularLightingShader::PerVertexLighting(const RenderItem* pItem, unsign
             if (iLight >= iMaxLights)
             {
                 RedRenderer::pcUnlockVertexShaderConstants(pRegs);
-                RedRenderer::pcGetDevice()->SetPixelShaderConstantF(0, &lightConstants[0].r, iMaxLights + 2);
+                dx::StateManager_DX::GetInstance().SetPixelShaderConstantF(0, &lightConstants[0].r, iMaxLights + 2);
                 pItem->pPrim->Draw();
                 pRegs = RedRenderer::pcLockVertexShaderConstants(42, 4);
                 iLight = 0;
@@ -486,7 +486,7 @@ void pcSpecularLightingShader::PerVertexLighting(const RenderItem* pItem, unsign
             if (iLight >= iMaxLights)
             {
                 RedRenderer::pcUnlockVertexShaderConstants(pRegs);
-                RedRenderer::pcGetDevice()->SetPixelShaderConstantF(0, &lightConstants[0].r, iMaxLights + 2);
+                dx::StateManager_DX::GetInstance().SetPixelShaderConstantF(0, &lightConstants[0].r, iMaxLights + 2);
                 pItem->pPrim->Draw();
                 pRegs = RedRenderer::pcLockVertexShaderConstants(42, 4);
                 iLight = 0;
@@ -510,7 +510,7 @@ void pcSpecularLightingShader::PerVertexLighting(const RenderItem* pItem, unsign
             if (iLight >= iMaxLights)
             {
                 RedRenderer::pcUnlockVertexShaderConstants(pRegs);
-                RedRenderer::pcGetDevice()->SetPixelShaderConstantF(0, &lightConstants[0].r, iMaxLights + 2);
+                dx::StateManager_DX::GetInstance().SetPixelShaderConstantF(0, &lightConstants[0].r, iMaxLights + 2);
                 pItem->pPrim->Draw();
                 pRegs = RedRenderer::pcLockVertexShaderConstants(42, 4);
                 iLight = 0;
@@ -549,7 +549,7 @@ void pcSpecularLightingShader::PerVertexLighting(const RenderItem* pItem, unsign
         {
             lightConstants[2 + i] = RedColorValue::BLACK;
         }
-        RedRenderer::pcGetDevice()->SetPixelShaderConstantF(0, &lightConstants[0].r, iMaxLights + 2);
+        dx::StateManager_DX::GetInstance().SetPixelShaderConstantF(0, &lightConstants[0].r, iMaxLights + 2);
         pItem->pPrim->Draw();
     }
 

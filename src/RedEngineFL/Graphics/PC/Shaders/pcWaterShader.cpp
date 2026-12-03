@@ -161,9 +161,9 @@ void pcWaterShader::Render_Prog1(const RenderItem* pItem, unsigned int uiPass) c
             RedRenderer::pcSetTexture(2, pItem->uiShaderState == 1 ? m_bumpMap1 : 0);
             RedRenderer::pcSetTexture(3, m_reflectionMap);
         }
-        RedRenderer::pcGetDevice()->SetPixelShaderConstantF(0, &s_refractionColor.r, 1);
-        RedRenderer::pcGetDevice()->SetPixelShaderConstantF(1, &s_reflectionColor.r, 1);
-        RedRenderer::pcGetDevice()->SetPixelShaderConstantF(2, &s_fresnelMinMax.r, 1);
+        dx::StateManager_DX::GetInstance().SetPixelShaderConstantF(0, &s_refractionColor.r, 1);
+        dx::StateManager_DX::GetInstance().SetPixelShaderConstantF(1, &s_reflectionColor.r, 1);
+        dx::StateManager_DX::GetInstance().SetPixelShaderConstantF(2, &s_fresnelMinMax.r, 1);
         break;
 
     case 4:
@@ -186,11 +186,11 @@ void pcWaterShader::Render_Prog1(const RenderItem* pItem, unsigned int uiPass) c
 
             const float afBlend[4] = { m_normalMapBlend, m_normalMapBlend,
                                        m_normalMapBlend, m_normalMapBlend };
-            RedRenderer::pcGetDevice()->SetPixelShaderConstantF(3, afBlend, 1);
+            dx::StateManager_DX::GetInstance().SetPixelShaderConstantF(3, afBlend, 1);
         }
-        RedRenderer::pcGetDevice()->SetPixelShaderConstantF(0, &s_refractionColor.r, 1);
-        RedRenderer::pcGetDevice()->SetPixelShaderConstantF(1, &s_reflectionColor.r, 1);
-        RedRenderer::pcGetDevice()->SetPixelShaderConstantF(2, &s_fresnelMinMax.r, 1);
+        dx::StateManager_DX::GetInstance().SetPixelShaderConstantF(0, &s_refractionColor.r, 1);
+        dx::StateManager_DX::GetInstance().SetPixelShaderConstantF(1, &s_reflectionColor.r, 1);
+        dx::StateManager_DX::GetInstance().SetPixelShaderConstantF(2, &s_fresnelMinMax.r, 1);
         break;
 
     case 8:
@@ -216,10 +216,10 @@ void pcWaterShader::Render_Prog1(const RenderItem* pItem, unsigned int uiPass) c
                                    m_diffuseMapBlend, m_diffuseMapBlend,
                                    m_specularMaskBlend, m_specularMaskBlend,
                                    m_specularMaskBlend, m_specularMaskBlend };
-        RedRenderer::pcGetDevice()->SetPixelShaderConstantF(3, afBlend, 2);
-        RedRenderer::pcGetDevice()->SetPixelShaderConstantF(0, &s_refractionColor.r, 1);
-        RedRenderer::pcGetDevice()->SetPixelShaderConstantF(1, &s_reflectionColor.r, 1);
-        RedRenderer::pcGetDevice()->SetPixelShaderConstantF(2, &s_fresnelMinMax.r, 1);
+        dx::StateManager_DX::GetInstance().SetPixelShaderConstantF(3, afBlend, 2);
+        dx::StateManager_DX::GetInstance().SetPixelShaderConstantF(0, &s_refractionColor.r, 1);
+        dx::StateManager_DX::GetInstance().SetPixelShaderConstantF(1, &s_reflectionColor.r, 1);
+        dx::StateManager_DX::GetInstance().SetPixelShaderConstantF(2, &s_fresnelMinMax.r, 1);
         break;
     }
     }

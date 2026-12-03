@@ -148,7 +148,7 @@ void pcInterfaceShader::Render_Prog1(const RenderItem* pItem, unsigned int) cons
 
         const RedColorValue shadowColor(
             RedColor(RedColor::BLACK, (unsigned char)(pItem->tweakColor.a >> 1)));
-        RedRenderer::pcGetDevice()->SetPixelShaderConstantF(0, &shadowColor.r, 1);
+        dx::StateManager_DX::GetInstance().SetPixelShaderConstantF(0, &shadowColor.r, 1);
         pItem->pPrim->Draw();
     }
 
@@ -166,7 +166,7 @@ void pcInterfaceShader::Render_Prog1(const RenderItem* pItem, unsigned int) cons
     color.y = c.g * (1.0f / 255.0f);
     color.z = c.b * (1.0f / 255.0f);
     color.w = c.a * (1.0f / 255.0f);
-    RedRenderer::pcGetDevice()->SetPixelShaderConstantF(0, &color.x, 1);
+    dx::StateManager_DX::GetInstance().SetPixelShaderConstantF(0, &color.x, 1);
     pItem->pPrim->Draw();
 }
 

@@ -37,7 +37,7 @@ void LoadDisplay::PlatformRenderTexture(unsigned int uiTextureHash, float x0, fl
     }
 
     pcRedPrimitive* pPrimitive =
-        pcRedPrimitive::Create(D3DPT_TRIANGLESTRIP, 0x203, 24, 4, 0, false);
+        pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, 0x203, 24, 4, 0, false);
     float* pVerts = (float*)pPrimitive->BeginVertexData();
     if (!pVerts)
     {

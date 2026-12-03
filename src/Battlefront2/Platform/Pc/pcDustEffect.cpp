@@ -160,13 +160,13 @@ void DustEffectRenderData::Begin() const
 
     if (RedRenderer::pcGetGeometryMode() == GEOMETRYMODE_COMPRESSED)
     {
-        m_pPrimitive = pcRedPrimitive::Create(D3DPT_TRIANGLELIST, 0x9282, 16,
+        m_pPrimitive = pcRedPrimitive::Create(RED_PT_TRIANGLELIST, 0x9282, 16,
                                               m_pClass->mNumParticles * 4, m_pClass->mNumParticles * 6, false);
         CompressedPos::SetBoundingBox(sBox);
     }
     else
     {
-        m_pPrimitive = pcRedPrimitive::Create(D3DPT_TRIANGLELIST, 0x282, 24,
+        m_pPrimitive = pcRedPrimitive::Create(RED_PT_TRIANGLELIST, 0x282, 24,
                                               m_pClass->mNumParticles * 4, m_pClass->mNumParticles * 6, false);
     }
     m_pPrimitive->m_bbox = sBox;

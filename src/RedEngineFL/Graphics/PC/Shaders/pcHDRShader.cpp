@@ -146,7 +146,7 @@ void pcHDRShader::Render_Prog1(const RenderItem* pItem, unsigned int) const
         RedColorValue(m_glowFactor, m_glowFactor, m_glowFactor, m_bloomWeight),
         RedColorValue(1.0f, 1.0f, 1.0f, m_glowFactor)
     };
-    RedRenderer::pcGetDevice()->SetPixelShaderConstantF(0, &pixelShaderConstants[0].r, 3);
+    dx::StateManager_DX::GetInstance().SetPixelShaderConstantF(0, &pixelShaderConstants[0].r, 3);
 
     if (m_state == HDR_MODE_SCALEANDBLOOM)
     {
@@ -164,7 +164,7 @@ void pcHDRShader::Render_Prog1(const RenderItem* pItem, unsigned int) const
     else
     {
         RedTexture* pOldTarget = RedRenderer::pcGetRenderTarget();
-        IDirect3DSurface9* pOldDepth = RedRenderer::pcGetDepthTarget();
+        RedDepthSurface* pOldDepth = RedRenderer::pcGetDepthTarget();
         RedViewport viewport;
         RedRenderer::pcGetViewport(viewport);
 

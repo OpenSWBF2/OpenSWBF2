@@ -36,7 +36,7 @@ RedSpotLight::RedSpotLight(const RedColorValue& color, const PblVector3& vDirect
 {
 
     memset(&m_d3dLight, 0, sizeof(m_d3dLight));
-    m_d3dLight.Type = D3DLIGHT_SPOT;
+    m_d3dLight.Type = RED_LIGHT_SPOT;
     m_d3dLight.Range = 1.0f;
     m_d3dLight.Falloff = 1.0f;
     m_d3dLight.Attenuation2 = 1.0f;
@@ -113,7 +113,7 @@ bool RedSpotLight::IsVisible(const RedCamera* pCamera) const
 void RedSpotLight::SetColor(const RedColorValue& color)
 {
     m_color = color;
-    m_d3dLight.Diffuse = *(const D3DCOLORVALUE*)&color;
+    m_d3dLight.Diffuse = *(const RedColorValue*)&color;
     float fScale = (m_fRadius * 0.5f) * (m_fRadius * 0.5f);
     m_d3dLight.Diffuse.r = fScale * m_d3dLight.Diffuse.r;
     m_d3dLight.Diffuse.g *= fScale;
@@ -136,7 +136,7 @@ void RedSpotLight::SetDirection(const PblVector3& vDirection)
         m_vDirection = Normalize(vDirection);
     }
 
-    m_d3dLight.Direction = *(const D3DVECTOR*)&m_vDirection;
+    m_d3dLight.Direction = *(const D3DXVECTOR3*)&m_vDirection;
     m_bProjectionDirty = true;
 }
 
@@ -171,7 +171,7 @@ void RedSpotLight::SetOuterConeAngle(float fAngle)
 void RedSpotLight::SetPosition(const PblVector3& vPosition)
 {
     m_vPos = vPosition;
-    m_d3dLight.Position = *(const D3DVECTOR*)&vPosition;
+    m_d3dLight.Position = *(const D3DXVECTOR3*)&vPosition;
     m_bProjectionDirty = true;
 }
 

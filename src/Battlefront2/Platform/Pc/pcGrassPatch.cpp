@@ -453,10 +453,10 @@ void GrassPatchRenderable::Begin()
         m_pPrimitiveFar = 0;
     }
 
-    m_pPrimitive = pcRedPrimitive::Create(D3DPT_TRIANGLELIST, uiPrimCount, uiVertexFormat, uiNumVertices,
+    m_pPrimitive = pcRedPrimitive::Create(RED_PT_TRIANGLELIST, uiPrimCount, uiVertexFormat, uiNumVertices,
                                           uiStartVertex, m_pVB, m_startIndexForward, m_pIBForward);
     m_pPrimitive->m_bbox = sBox;
-    m_pPrimitiveFar = pcRedPrimitive::Create(D3DPT_TRIANGLELIST, uiPrimCount, uiVertexFormat, uiNumVertices,
+    m_pPrimitiveFar = pcRedPrimitive::Create(RED_PT_TRIANGLELIST, uiPrimCount, uiVertexFormat, uiNumVertices,
                                              uiStartVertex, m_pVB, m_startIndexReverse, m_pIBReverse);
     m_pPrimitiveFar->m_bbox = sBox;
 

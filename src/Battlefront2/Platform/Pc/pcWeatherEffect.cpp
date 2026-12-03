@@ -354,7 +354,7 @@ void FogCloudEffect::Render(unsigned int value) const
     if (usIndex > 2)
     {
         pcRedPrimitive* pPrimitive = pcRedPrimitive::Create(
-            D3DPT_TRIANGLESTRIP, usIndex - 2, RedRenderer::pcGetGeometryMode() ? 0x9282 : 0x282,
+            RED_PT_TRIANGLESTRIP, usIndex - 2, RedRenderer::pcGetGeometryMode() ? 0x9282 : 0x282,
             usVertex, uiStartVertex, pVertexBuffer, uiStartIndex, pIndexBuffer);
         pPrimitive->m_bbox = bbox;
         RedRenderer::pcRenderPrimitive(pPrimitive,
@@ -444,13 +444,13 @@ void PrecipitationEffect::Render(unsigned int value) const
         unsigned short usNumVertices = (unsigned short)(usNumParticles * 2);
         if (eGeometryMode)
         {
-            pPrimitive = pcRedPrimitive::Create(D3DPT_LINELIST, 0x1082, sizeof(UntexturedVertex::VertexC),
+            pPrimitive = pcRedPrimitive::Create(RED_PT_LINELIST, 0x1082, sizeof(UntexturedVertex::VertexC),
                                                 usNumVertices, 0, false);
             CompressedPos::SetBoundingBox(box);
         }
         else
         {
-            pPrimitive = pcRedPrimitive::Create(D3DPT_LINELIST, 0x82, sizeof(UntexturedVertex::VertexU),
+            pPrimitive = pcRedPrimitive::Create(RED_PT_LINELIST, 0x82, sizeof(UntexturedVertex::VertexU),
                                                 usNumVertices, 0, false);
         }
         pPrimitive->m_bbox = box;
@@ -521,13 +521,13 @@ void PrecipitationEffect::Render(unsigned int value) const
         unsigned short usNumIndices = (unsigned short)(usNumParticles * 6 - 2);
         if (eGeometryMode)
         {
-            pPrimitive = pcRedPrimitive::Create(D3DPT_TRIANGLESTRIP, 0x9282, sizeof(TexturedVertex::VertexC),
+            pPrimitive = pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, 0x9282, sizeof(TexturedVertex::VertexC),
                                                 usNumVertices, usNumIndices, false);
             CompressedPos::SetBoundingBox(box);
         }
         else
         {
-            pPrimitive = pcRedPrimitive::Create(D3DPT_TRIANGLESTRIP, 0x282, sizeof(TexturedVertex::VertexU),
+            pPrimitive = pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, 0x282, sizeof(TexturedVertex::VertexU),
                                                 usNumVertices, usNumIndices, false);
         }
         pPrimitive->m_bbox = box;

@@ -152,7 +152,7 @@ void pcNormalMapAdderShader::Render_Prog1(const RenderItem* pItem, unsigned int)
         RedRenderer::pcSetSamplerState(1, D3DSAMP_MIPFILTER, D3DTEXF_LINEAR);
         RedRenderer::pcSetTexture(1, m_normalMap2);
         const D3DXVECTOR4 blend(m_blend, m_blend, m_blend, m_blend);
-        RedRenderer::pcGetDevice()->SetPixelShaderConstantF(3, &blend.x, 1);
+        dx::StateManager_DX::GetInstance().SetPixelShaderConstantF(3, &blend.x, 1);
     }
     else
     {

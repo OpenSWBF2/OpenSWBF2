@@ -45,7 +45,7 @@ void ScreenFilterEffect::PlatformRender(unsigned int) const
 {
     unsigned int uiViewport = FLRenderer::GetCurrentViewport();
     pcRedPrimitive* pPrimitive =
-        pcRedPrimitive::Create(D3DPT_TRIANGLESTRIP, 0x203, 24, 4, 0, false);
+        pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, 0x203, 24, 4, 0, false);
     ScreenVertex* pVerts = (ScreenVertex*)pPrimitive->BeginVertexData();
     if (!pVerts)
     {

@@ -236,12 +236,12 @@ void DropShadowRenderable::Render(unsigned int value) const
     pcRedPrimitive* pPrimitive;
     if (RedRenderer::pcGetGeometryMode())
     {
-        pPrimitive = pcRedPrimitive::Create(D3DPT_TRIANGLESTRIP, 0x8282, sizeof(DropShadowVertex::VertexC),
+        pPrimitive = pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, 0x8282, sizeof(DropShadowVertex::VertexC),
                                             usNumVertices, usNumIndices, false);
     }
     else
     {
-        pPrimitive = pcRedPrimitive::Create(D3DPT_TRIANGLESTRIP, 0x282, sizeof(DropShadowVertex::VertexU),
+        pPrimitive = pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, 0x282, sizeof(DropShadowVertex::VertexU),
                                             usNumVertices, usNumIndices, false);
     }
     pPrimitive->SetBoundingBox(box);

@@ -79,7 +79,7 @@ void SkyFogRenderable::Init()
     ((pcSkyFogShader*)m_pShader)->SetTexture(
         RedRenderer::pcGetBuffer(PC_BUFFER_SKY));
 
-    m_pPrimitive = pcRedPrimitive::Create(D3DPT_TRIANGLESTRIP, 0x202, 0x14, 4,
+    m_pPrimitive = pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, 0x202, 0x14, 4,
                                           0, true);
     PblBox box(-1.0f, -1.0f, -1.0f, 1.0f, 1.0f, 1.0f);
     m_pPrimitive->m_bbox = box;
@@ -149,7 +149,7 @@ void SkyDome::Render(unsigned int value) const
     const RedCamera* pCamera = RedRenderer::GetCamera();
     float fNear, fFar, fWidth, fHeight;
     pCamera->GetFrustum(fNear, fFar, fWidth, fHeight);
-    RedRenderer::pcSetRenderState(D3DRS_ZENABLE, D3DZB_FALSE);
+    RedRenderer::pcSetRenderState(RED_RS_ZENABLE, RED_ZB_FALSE);
 
     if (mNumDomeModels > 0)
     {
@@ -221,7 +221,7 @@ void SkyDome::Render(unsigned int value) const
                 {
                     RedRenderer::pcSetUserNearClipPlaneEnable(bNearClip);
                     RedRenderer::Flush();
-                    RedRenderer::pcSetRenderState(D3DRS_ZENABLE, D3DZB_TRUE);
+                    RedRenderer::pcSetRenderState(RED_RS_ZENABLE, RED_ZB_TRUE);
                     RedRenderer::SetFogEnable(bFogEnable);
                     return;
                 }
@@ -245,7 +245,7 @@ void SkyDome::Render(unsigned int value) const
         RedRenderer::Flush();
     }
 
-    RedRenderer::pcSetRenderState(D3DRS_ZENABLE, D3DZB_TRUE);
+    RedRenderer::pcSetRenderState(RED_RS_ZENABLE, RED_ZB_TRUE);
     RedRenderer::SetFogEnable(bFogEnable);
 
     float fFarSceneRange = FLRenderer::GetFarSceneRange();

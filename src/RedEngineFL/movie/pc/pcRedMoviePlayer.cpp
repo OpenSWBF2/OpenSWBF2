@@ -99,8 +99,8 @@ RedTexture* RedMoviePlayer::AllocTexture(const unsigned int uiNameHash,
                                          const unsigned char ucFlags)
 {
     int iOldHeap = RedSetCurrentHeap(GetInfo()->GetRedHeap());
-    RedTexture* pTexture = new RedTexture(uiWidth, uiHeight, D3DFMT_X8R8G8B8, 1, 0,
-                                          D3DPOOL_MANAGED, uiNameHash);
+    RedTexture* pTexture = new RedTexture(uiWidth, uiHeight, RED_FMT_X8R8G8B8, 1, 0,
+                                          RED_POOL_MANAGED, uiNameHash);
     RedSetCurrentHeap(iOldHeap);
     return pTexture;
 }
@@ -354,33 +354,32 @@ void RedMoviePlayer::Update()
                 if (iResult == kMovieFrameReady && kFrame.iWidth == (int)mPlayback->mHeader.uWidth &&
                     kFrame.iHeight == (int)mPlayback->mHeader.uHeight)
                 {
-                    IDirect3DSurface9* pSurface = 0;
-                    HRESULT hrSurface = ((IDirect3DTexture9*)pTexture->m_pTexture)->GetSurfaceLevel(0, &pSurface);
+                    RedTextureSurface* pSurface = pTexture->pcAcquireSurface();
 #ifdef OPENSWBF2_TEST
-                    if (SUCCEEDED(hrSurface) && gMovieFault == kMovieFaultSurface)
+                    if (pSurface && gMovieFault == kMovieFaultSurface)
                     {
-                        pSurface->Release();
+                        RedTexture::pcReleaseSurface(pSurface);
                         pSurface = 0;
-                        hrSurface = D3DERR_INVALIDCALL;
                     }
 #endif
-                    if (SUCCEEDED(hrSurface))
+                    if (pSurface)
                     {
-                        D3DLOCKED_RECT rect;
-                        if (SUCCEEDED(pSurface->LockRect(&rect, 0, 0)))
+                        void* pBits;
+                        int iPitch;
+                        if (RedTexture::pcLockSurface(pSurface, pBits, iPitch))
                         {
                             ConvertYuv420ToXrgb(kFrame.apPlane[0], kFrame.aiStride[0], kFrame.apPlane[1],
                                                 kFrame.aiStride[1], kFrame.apPlane[2], kFrame.aiStride[2],
                                                 kFrame.iWidth, kFrame.iHeight, kFrame.bFullRange,
-                                                (unsigned char*)rect.pBits, rect.Pitch);
+                                                (unsigned char*)pBits, iPitch);
 #ifdef OPENSWBF2_TEST
-                            RedMovieTestFrame(mPlayback, rect.pBits, rect.Pitch);
+                            RedMovieTestFrame(mPlayback, pBits, iPitch);
 #endif
                             TextureComplete(pTexture);
                             ++mPlayback->muShown;
-                            pSurface->UnlockRect();
+                            RedTexture::pcUnlockSurface(pSurface);
                         }
-                        pSurface->Release();
+                        RedTexture::pcReleaseSurface(pSurface);
                     }
                     if (mPlayback->muFrameNum < mPlayback->mHeader.uFrames)
                     {

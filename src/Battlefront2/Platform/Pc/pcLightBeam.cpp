@@ -390,12 +390,12 @@ void LightBeamEffect::RenderLightBeam(const LightBeam* pBeam, unsigned int uiFla
         pcRedPrimitive* pPrimitive;
         if (RedRenderer::pcGetGeometryMode() == GEOMETRYMODE_COMPRESSED)
         {
-            pPrimitive = pcRedPrimitive::Create(D3DPT_TRIANGLESTRIP, 0x1082, sizeof(VertexC), 22, 38, false);
+            pPrimitive = pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, 0x1082, sizeof(VertexC), 22, 38, false);
             CompressedPos::SetBoundingBox(box);
         }
         else
         {
-            pPrimitive = pcRedPrimitive::Create(D3DPT_TRIANGLESTRIP, 0x82, sizeof(VertexU), 22, 38, false);
+            pPrimitive = pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, 0x82, sizeof(VertexU), 22, 38, false);
         }
         pPrimitive->m_bbox = box;
         unsigned short* pIndices = pPrimitive->BeginIndexData();
@@ -521,12 +521,12 @@ void LightBeamEffect::RenderLightBeam(const LightBeam* pBeam, unsigned int uiFla
         pcRedPrimitive* pPrimitive;
         if (RedRenderer::pcGetGeometryMode() == GEOMETRYMODE_COMPRESSED)
         {
-            pPrimitive = pcRedPrimitive::Create(D3DPT_TRIANGLESTRIP, 0x1082, sizeof(VertexC), 33, 66, false);
+            pPrimitive = pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, 0x1082, sizeof(VertexC), 33, 66, false);
             CompressedPos::SetBoundingBox(box);
         }
         else
         {
-            pPrimitive = pcRedPrimitive::Create(D3DPT_TRIANGLESTRIP, 0x82, sizeof(VertexU), 33, 66, false);
+            pPrimitive = pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, 0x82, sizeof(VertexU), 33, 66, false);
         }
         pPrimitive->m_bbox = box;
         unsigned short* pIndices = pPrimitive->BeginIndexData();

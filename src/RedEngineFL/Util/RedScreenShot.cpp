@@ -197,27 +197,13 @@ float gamma_correction = 1.2f;
 // FUNCTION: SWBF2 0x006f3730
 void GPUSync()
 {
-    IDirect3DQuery9* pQuery;
-    RedRenderer::pcGetDevice()->CreateQuery(D3DQUERYTYPE_EVENT, &pQuery);
-    if (pQuery)
-    {
-        pQuery->Issue(D3DISSUE_END);
-        BOOL bData;
-        while (pQuery->GetData(&bData, sizeof(bData), D3DGETDATA_FLUSH) == S_FALSE)
-        {
-            Sleep(0);
-        }
-        pQuery->Release();
-    }
+    RedRenderer::pcWaitForGpu();
 }
 
 // FUNCTION: SWBF2 0x006f37a0
 void GetFrameBufferDimensions(unsigned int& uiWidth, unsigned int& uiHeight)
 {
-    D3DDISPLAYMODE mode;
-    RedRenderer::pcGetDevice()->GetDisplayMode(0, &mode);
-    uiWidth = mode.Width;
-    uiHeight = mode.Height;
+    RedRenderer::pcGetDisplayModeSize(uiWidth, uiHeight);
 }
 
 // FUNCTION: SWBF2 0x006f37f0
@@ -283,28 +269,19 @@ void AccumulateFrameBuffer(Accumulator<Pixel>& accum)
 {
     GPUSync();
 
-    D3DDISPLAYMODE mode;
-    RedRenderer::pcGetDevice()->GetDisplayMode(0, &mode);
-    IDirect3DSurface9* pSurface;
-    RedRenderer::pcGetDevice()->CreateOffscreenPlainSurface(mode.Width, mode.Height, D3DFMT_A8R8G8B8,
-                                                            D3DPOOL_SYSTEMMEM, &pSurface, NULL);
-    RedRenderer::pcGetDevice()->GetFrontBufferData(0, pSurface);
+    RedLockedImage kImage;
+    RedRenderer::pcLockFrontBuffer(kImage);
 
-    D3DSURFACE_DESC desc;
-    pSurface->GetDesc(&desc);
-    D3DLOCKED_RECT rect;
-    pSurface->LockRect(&rect, NULL, D3DLOCK_READONLY);
-
-    for (unsigned short y = 0; y < desc.Height; ++y)
+    for (unsigned short y = 0; y < kImage.uiHeight; ++y)
     {
-        const unsigned int* pRow = (const unsigned int*)((unsigned char*)rect.pBits + rect.Pitch * y);
-        for (unsigned short x = 0; x < desc.Width; ++x)
+        const unsigned int* pRow = (const unsigned int*)((unsigned char*)kImage.pBits + kImage.iPitch * y);
+        for (unsigned short x = 0; x < kImage.uiWidth; ++x)
         {
             const unsigned char ucBlue = (unsigned char)pRow[x];
             const unsigned int uColor = pRow[x];
             const unsigned char ucGreen = (unsigned char)(uColor >> 8);
             const unsigned char ucRed = (unsigned char)(uColor >> 16);
-            int iIndex = x + desc.Width * y;
+            int iIndex = x + kImage.uiWidth * y;
             Pixel pixel = accum.Get(iIndex);
             pixel.r += ucRed / 255.0f;
             pixel.g += ucGreen / 255.0f;
@@ -313,8 +290,7 @@ void AccumulateFrameBuffer(Accumulator<Pixel>& accum)
         }
     }
 
-    pSurface->UnlockRect();
-    pSurface->Release();
+    RedRenderer::pcUnlockFrontBuffer(kImage);
 }
 
 }

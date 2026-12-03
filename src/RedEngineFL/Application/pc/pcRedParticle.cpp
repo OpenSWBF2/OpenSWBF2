@@ -653,12 +653,12 @@ void RedParticleRenderer::RenderAll()
         pcRedPrimitive* pPrimitive;
         if (cache.m_blendMode == BLEND_BLUR)
         {
-            pPrimitive = pcRedPrimitive::Create(D3DPT_TRIANGLELIST, 0x2a2, sizeof(BlurParticleVertexT),
+            pPrimitive = pcRedPrimitive::Create(RED_PT_TRIANGLELIST, 0x2a2, sizeof(BlurParticleVertexT),
                                                 cache.m_numVerts, cache.m_numIndices, false);
         }
         else
         {
-            pPrimitive = pcRedPrimitive::Create(D3DPT_TRIANGLELIST, 0x282, sizeof(ParticleVertexT),
+            pPrimitive = pcRedPrimitive::Create(RED_PT_TRIANGLELIST, 0x282, sizeof(ParticleVertexT),
                                                 cache.m_numVerts, cache.m_numIndices, false);
         }
         void* pVertices = pPrimitive->BeginVertexData();

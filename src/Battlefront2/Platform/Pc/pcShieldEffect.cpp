@@ -159,15 +159,15 @@ void ShieldEffectClass::PlatformInit()
 
         if (RedRenderer::pcGetRenderCaps().pipeline == PIPELINE_FIXED)
         {
-            m_pPrim = pcRedPrimitive::Create(D3DPT_TRIANGLESTRIP, 0xA2, sizeof(DroidekaVertexU), 13 * 33, 801, true);
+            m_pPrim = pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, 0xA2, sizeof(DroidekaVertexU), 13 * 33, 801, true);
         }
         else if (RedRenderer::pcGetGeometryMode())
         {
-            m_pPrim = pcRedPrimitive::Create(D3DPT_TRIANGLESTRIP, 0xD222, sizeof(ShieldVertexC), 13 * 33, 801, true);
+            m_pPrim = pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, 0xD222, sizeof(ShieldVertexC), 13 * 33, 801, true);
         }
         else
         {
-            m_pPrim = pcRedPrimitive::Create(D3DPT_TRIANGLESTRIP, 0x222, sizeof(ShieldVertexU), 13 * 33, 801, true);
+            m_pPrim = pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, 0x222, sizeof(ShieldVertexU), 13 * 33, 801, true);
         }
 
         if (RedRenderer::pcGetRenderCaps().pipeline == PIPELINE_FIXED)
@@ -315,11 +315,11 @@ void ShieldEffectClass::PlatformInit()
 
         if (RedRenderer::pcGetGeometryMode())
         {
-            m_pPrim = pcRedPrimitive::Create(D3DPT_TRIANGLESTRIP, 0xD222, sizeof(ShieldVertexC), 16 * 33, 1023, true);
+            m_pPrim = pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, 0xD222, sizeof(ShieldVertexC), 16 * 33, 1023, true);
         }
         else
         {
-            m_pPrim = pcRedPrimitive::Create(D3DPT_TRIANGLESTRIP, 0x222, sizeof(ShieldVertexU), 16 * 33, 1023, true);
+            m_pPrim = pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, 0x222, sizeof(ShieldVertexU), 16 * 33, 1023, true);
         }
 
         PblBox box(m_fRadius * -1.01f, PblMath::Sin(fStep * 3.0f) * m_fHeight * -1.01f, m_fRadius * -1.01f,

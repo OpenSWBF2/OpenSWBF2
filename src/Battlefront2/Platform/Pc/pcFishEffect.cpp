@@ -136,7 +136,7 @@ pcRedPrimitive* FishParticle::CreateCompressedGeometry(PblVector3* pVertices, Te
     float fExtent = mType.mSize * 2.0f * 0.5f;
 
     PblBox boundingBox(-fExtent, -fExtent, -fExtent, fExtent, fExtent, fExtent);
-    pcRedPrimitive* pPrimitive = pcRedPrimitive::Create(D3DPT_TRIANGLESTRIP, 0x9282,
+    pcRedPrimitive* pPrimitive = pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, 0x9282,
                                                         sizeof(FishCompressedVertex), 40, 0, false);
     pPrimitive->SetBoundingBox(boundingBox);
     CompressedPos::SetBoundingBox(boundingBox);
@@ -271,7 +271,7 @@ pcRedPrimitive* FishParticle::CreateGeometry(PblVector3* pVertices, TexCoord* pT
 {
     float fishBodySize = mType.mSize * 0.5f;
 
-    pcRedPrimitive* pPrimitive = pcRedPrimitive::Create(D3DPT_TRIANGLESTRIP, 0x282,
+    pcRedPrimitive* pPrimitive = pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, 0x282,
                                                         sizeof(FishVertex), 40, 0, false);
     FishVertex* pVerts = (FishVertex*)pPrimitive->BeginVertexData();
     if (pVerts)

@@ -278,7 +278,7 @@ void RedGlyphCacheElement::RenderUsingContext(const PblMatrix& mContext,
         }
 
         pcRedPrimitive* pPrimitive = pcRedPrimitive::Create(
-            D3DPT_TRIANGLELIST, 0x202, sizeof(GlyphVertexT), uiNumGlyphs * 6, 0,
+            RED_PT_TRIANGLELIST, 0x202, sizeof(GlyphVertexT), uiNumGlyphs * 6, 0,
             false);
 
         char* pVertexData = (char*)pPrimitive->BeginVertexData();

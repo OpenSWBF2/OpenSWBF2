@@ -320,7 +320,7 @@ void pcPerPixelDiffuseLightingShader::Render_Prog1(const RenderItem* pItem, unsi
             if (iLight >= iMaxLights)
             {
                 RedRenderer::pcUnlockVertexShaderConstants(pRegs);
-                RedRenderer::pcGetDevice()->SetPixelShaderConstantF(0, &colors[0].r, iMaxLights);
+                dx::StateManager_DX::GetInstance().SetPixelShaderConstantF(0, &colors[0].r, iMaxLights);
                 pItem->pPrim->Draw();
                 RedRenderer::pcSetRenderState(D3DRS_ALPHABLENDENABLE, TRUE);
                 RedRenderer::pcSetFogForBlendMode(RedRenderer::FOGFORBLEND_ADD);
@@ -358,7 +358,7 @@ void pcPerPixelDiffuseLightingShader::Render_Prog1(const RenderItem* pItem, unsi
             if (iLight >= iMaxLights)
             {
                 RedRenderer::pcUnlockVertexShaderConstants(pRegs);
-                RedRenderer::pcGetDevice()->SetPixelShaderConstantF(0, &colors[0].r, iMaxLights);
+                dx::StateManager_DX::GetInstance().SetPixelShaderConstantF(0, &colors[0].r, iMaxLights);
                 pItem->pPrim->Draw();
                 RedRenderer::pcSetRenderState(D3DRS_ALPHABLENDENABLE, TRUE);
                 RedRenderer::pcSetFogForBlendMode(RedRenderer::FOGFORBLEND_ADD);
@@ -379,7 +379,7 @@ void pcPerPixelDiffuseLightingShader::Render_Prog1(const RenderItem* pItem, unsi
             {
                 colors[i] = black;
             }
-            RedRenderer::pcGetDevice()->SetPixelShaderConstantF(0, &colors[0].r, iMaxLights);
+            dx::StateManager_DX::GetInstance().SetPixelShaderConstantF(0, &colors[0].r, iMaxLights);
             pItem->pPrim->Draw();
         }
         return;
@@ -427,7 +427,7 @@ void pcPerPixelDiffuseLightingShader::Render_Prog1(const RenderItem* pItem, unsi
         }
         RedRenderer::pcSetTexture(2, RedTexture::Find(uiSpotMapHash));
         RedRenderer::pcSetTextureStageState(2, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_PROJECTED);
-        RedRenderer::pcGetDevice()->SetPixelShaderConstantF(0, &colors[0].r, 1);
+        dx::StateManager_DX::GetInstance().SetPixelShaderConstantF(0, &colors[0].r, 1);
         pItem->pPrim->Draw();
     }
 
@@ -499,7 +499,7 @@ void pcPerPixelDiffuseLightingShader::Render_Prog1(const RenderItem* pItem, unsi
         return;
     }
 
-    RedRenderer::pcGetDevice()->SetPixelShaderConstantF(0, &colors[0].r, 1);
+    dx::StateManager_DX::GetInstance().SetPixelShaderConstantF(0, &colors[0].r, 1);
     pItem->pPrim->Draw();
 }
 

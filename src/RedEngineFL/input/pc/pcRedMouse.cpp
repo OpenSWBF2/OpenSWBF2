@@ -6,7 +6,6 @@
 #include "RedEngineFL/Interface/RedInterfaceScreen.h"
 #include "RedEngineFL/Interface/RedBitmapElement.h"
 #include "RedEngineFL/Graphics/PC/pcDisplayLogic.h"
-#include "PebbleFL/pc/pcD3dxMath.h"
 #include "RedEngineFL/Graphics/PC/pcRedRenderer.h"
 #include "RedEngineFL/Graphics/PC/pcRedTexture.h"
 #include "RedEngineFL/Graphics/PC/pcDisplaySettings.h"
@@ -141,10 +140,20 @@ static void WantedSize(unsigned int& uiW, unsigned int& uiH)
                              (unsigned int)kRc.bottom, uiW, uiH);
 }
 
+static void CopyCursorRows(const void* pBits, int iPitch, unsigned int uiWidth,
+                           unsigned int uiHeight)
+{
+    for (unsigned int y = 0; y < uiHeight; y++)
+    {
+        memcpy(&sauiSrc[y * uiWidth], (unsigned char*)pBits + iPitch * y,
+               uiWidth * sizeof(unsigned int));
+    }
+}
+
 static const char* ReadCursorTexture(unsigned int uiTextureHash)
 {
     const RedTexture* pTexture = RedTexture::Find(uiTextureHash);
-    if (!pTexture || !pTexture->m_pTexture)
+    if (!pTexture || !pTexture->pcHasDeviceTexture())
     {
         return "notexture";
     }
@@ -152,54 +161,24 @@ static const char* ReadCursorTexture(unsigned int uiTextureHash)
     {
         return "type";
     }
-    IDirect3DTexture9* pTex = (IDirect3DTexture9*)pTexture->m_pTexture;
-    D3DSURFACE_DESC kDesc;
-    if (FAILED(pTex->GetLevelDesc(0, &kDesc)))
+    unsigned int uiWidth;
+    unsigned int uiHeight;
+    if (!pTexture->pcGetLevelSize(uiWidth, uiHeight))
     {
         return "readback";
     }
-    if (kDesc.Width == 0 || kDesc.Height == 0 || kDesc.Width > kCursorSrcMax
-        || kDesc.Height > kCursorSrcMax)
+    if (uiWidth == 0 || uiHeight == 0 || uiWidth > kCursorSrcMax
+        || uiHeight > kCursorSrcMax)
     {
         return "size";
     }
-    IDirect3DDevice9* pDevice = RedRenderer::pcGetDevice();
-    if (!pDevice)
-    {
-        return "readback";
-    }
 
-    const char* pcReason = "readback";
-    IDirect3DSurface9* pSrc = 0;
-    IDirect3DSurface9* pDst = 0;
-    if (SUCCEEDED(pTex->GetSurfaceLevel(0, &pSrc))
-        && SUCCEEDED(pDevice->CreateOffscreenPlainSurface(kDesc.Width, kDesc.Height,
-                                                          D3DFMT_A8R8G8B8, D3DPOOL_SCRATCH,
-                                                          &pDst, 0))
-        && SUCCEEDED(D3DXLoadSurfaceFromSurface(pDst, 0, 0, pSrc, 0, 0, D3DX_FILTER_NONE, 0)))
+    const char* pcReason = pTexture->pcReadArgb(uiWidth, uiHeight, CopyCursorRows);
+    if (!pcReason)
     {
-        D3DLOCKED_RECT kLr;
-        if (SUCCEEDED(pDst->LockRect(&kLr, 0, D3DLOCK_READONLY)))
-        {
-            for (unsigned int y = 0; y < kDesc.Height; y++)
-            {
-                memcpy(&sauiSrc[y * kDesc.Width], (unsigned char*)kLr.pBits + kLr.Pitch * y,
-                       kDesc.Width * sizeof(unsigned int));
-            }
-            pDst->UnlockRect();
-            suiSrcW = kDesc.Width;
-            suiSrcH = kDesc.Height;
-            sbHaveSrc = true;
-            pcReason = 0;
-        }
-    }
-    if (pDst)
-    {
-        pDst->Release();
-    }
-    if (pSrc)
-    {
-        pSrc->Release();
+        suiSrcW = uiWidth;
+        suiSrcH = uiHeight;
+        sbHaveSrc = true;
     }
     return pcReason;
 }

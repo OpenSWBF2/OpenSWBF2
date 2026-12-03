@@ -14,7 +14,7 @@ class UnderWaterRenderable;
 class pcRedPrimitive;
 class pcRedShader;
 
-struct IDirect3DQuery9;
+class RedQuery;
 enum ResetFlagsT;
 
 struct WaterVertex;
@@ -49,7 +49,7 @@ public:
         short x;
         short z;
         unsigned short uiVisibilityID;
-        IDirect3DQuery9* pVisibilityQuery;
+        RedQuery* pVisibilityQuery;
     };
 
     struct WaterCustomPatch

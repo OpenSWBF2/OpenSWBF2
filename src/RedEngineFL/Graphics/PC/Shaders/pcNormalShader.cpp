@@ -657,7 +657,7 @@ void pcNormalShader::Render_Prog1(const RenderItem* pItem, unsigned int) const
         RedColorValue pixelShaderConstant;
         pixelShaderConstant.b = bTransparent ? 1.0f : 0.0f;
         pixelShaderConstant.a = bFlag10 ? 1.0f : 0.0f;
-        RedRenderer::pcGetDevice()->SetPixelShaderConstantF(0, &pixelShaderConstant.r, 1);
+        dx::StateManager_DX::GetInstance().SetPixelShaderConstantF(0, &pixelShaderConstant.r, 1);
     }
     else if (bSeparate)
     {
@@ -669,14 +669,14 @@ void pcNormalShader::Render_Prog1(const RenderItem* pItem, unsigned int) const
         RedColorValue pixelShaderConstant;
         pixelShaderConstant.b = bTransparent ? 1.0f : 0.0f;
         pixelShaderConstant.a = bFlag10 ? 1.0f : 0.0f;
-        RedRenderer::pcGetDevice()->SetPixelShaderConstantF(0, &pixelShaderConstant.r, 1);
+        dx::StateManager_DX::GetInstance().SetPixelShaderConstantF(0, &pixelShaderConstant.r, 1);
     }
     else
     {
         RedColorValue pixelShaderConstant;
         pixelShaderConstant.b = 0.0f;
         pixelShaderConstant.a = bFlag10 ? 1.0f : 0.0f;
-        RedRenderer::pcGetDevice()->SetPixelShaderConstantF(0, &pixelShaderConstant.r, 1);
+        dx::StateManager_DX::GetInstance().SetPixelShaderConstantF(0, &pixelShaderConstant.r, 1);
         RedRenderer::pcSetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
         RedRenderer::pcSetRenderState(D3DRS_ZWRITEENABLE, (pItem->flags & 0x20) ? FALSE : TRUE);
         RedRenderer::pcSetFogForBlendMode(RedRenderer::FOGFORBLEND_NORMAL);
@@ -759,7 +759,7 @@ void pcNormalShader::Render_Prog1(const RenderItem* pItem, unsigned int) const
         RedRenderer::pcSetTexture(2, RedTexture::Find(pItem->pLightingState->pProjectedLight->m_uiProjTexHash));
         RedColorValue light(pItem->pLightingState->pProjectedLight->GetColor());
         light.a = (float)(int)pItem->pLightingState->pProjectedLight->IsShadowCaster();
-        RedRenderer::pcGetDevice()->SetPixelShaderConstantF(1, &light.r, 1);
+        dx::StateManager_DX::GetInstance().SetPixelShaderConstantF(1, &light.r, 1);
     }
     else
     {

@@ -411,7 +411,7 @@ void pcRefractionShader::Render_Prog1(const RenderItem* pItem, unsigned int) con
             RedRenderer::pcSetTexture(3, 0);
             psConst[1] = RedColorValue::BLACK;
         }
-        RedRenderer::pcGetDevice()->SetPixelShaderConstantF(0, &psConst[0].r, 2);
+        dx::StateManager_DX::GetInstance().SetPixelShaderConstantF(0, &psConst[0].r, 2);
     }
 
     RedRenderer::pcLoadFormat(m_pVertexInputFormat);

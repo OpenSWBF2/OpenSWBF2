@@ -46,7 +46,7 @@ void MotionBlurEffect::PlatformRender(unsigned int) const
     {
         return;
     }
-    if (!(RedRenderer::pcGetDeviceCaps().DevCaps2 & D3DDEVCAPS2_CAN_STRETCHRECT_FROM_TEXTURES))
+    if (!RedRenderer::pcCanStretchFromTextures())
     {
         return;
     }
@@ -56,7 +56,7 @@ void MotionBlurEffect::PlatformRender(unsigned int) const
     }
 
     pcRedPrimitive* pPrimitive =
-        pcRedPrimitive::Create(D3DPT_TRIANGLESTRIP, 0x403, 32, 4, 0, false);
+        pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, 0x403, 32, 4, 0, false);
     MotionBlurVertex* pVerts = (MotionBlurVertex*)pPrimitive->BeginVertexData();
     if (!pVerts)
     {

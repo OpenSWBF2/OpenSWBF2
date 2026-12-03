@@ -110,7 +110,7 @@ void pcSampleShader::Render_Prog1(const RenderItem* pItem, unsigned int) const
                         0.0f, 1.0f);
     RedRenderer::pcUnlockVertexShaderConstants(pRegs);
 
-    RedRenderer::pcGetDevice()->SetPixelShaderConstantF(0, &m_scale.r, 1);
+    dx::StateManager_DX::GetInstance().SetPixelShaderConstantF(0, &m_scale.r, 1);
     RedRenderer::pcSetTexture(0, m_inputTexture);
     RedRenderer::pcLoadFormat(m_pVertexFormat);
     pItem->pPrim->Draw();

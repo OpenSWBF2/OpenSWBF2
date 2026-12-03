@@ -2737,9 +2737,9 @@ RedTexture* RedRenderer::pcGetBuffer(pcBufferT eBuffer)
 }
 
 // FUNCTION: SWBF2 0x006b84d0
-IDirect3DSurface9* RedRenderer::pcGetDepthTarget()
+RedDepthSurface* RedRenderer::pcGetDepthTarget()
 {
-    return m_curDepthTarget;
+    return (RedDepthSurface*)m_curDepthTarget;
 }
 
 // FUNCTION: SWBF2 0x006b84e0
@@ -3405,10 +3405,10 @@ void RedRenderer::pcRenderPrimitive(pcRedPrimitive* pPrim, pcRedShader* pShader,
                         }
                         else
                         {
-                            pQuery->Issue(D3DISSUE_BEGIN);
+                            dx::StateManager_DX::GetInstance().IssueQuery(pQuery, D3DISSUE_BEGIN);
                             internalRenderZPrepassProg1(
                                 pItem, key.opaque.material);
-                            pItem->pVisibilityQuery->Issue(D3DISSUE_END);
+                            dx::StateManager_DX::GetInstance().IssueQuery(pItem->pVisibilityQuery, D3DISSUE_END);
                         }
                     }
                     else
@@ -3654,6 +3654,33 @@ extern bool sWaitForFrameQuery;
 static_assert(DisplayLogic::kIntervalDefault == D3DPRESENT_INTERVAL_DEFAULT, "interval default");
 static_assert(DisplayLogic::kIntervalTwo == D3DPRESENT_INTERVAL_TWO, "interval two");
 static_assert(DisplayLogic::kIntervalImmediate == D3DPRESENT_INTERVAL_IMMEDIATE, "interval immediate");
+
+static_assert(sizeof(RedLightData) == sizeof(D3DLIGHT9), "light size");
+static_assert(offsetof(RedLightData, Type) == offsetof(D3DLIGHT9, Type), "light Type");
+static_assert(offsetof(RedLightData, Diffuse) == offsetof(D3DLIGHT9, Diffuse), "light Diffuse");
+static_assert(offsetof(RedLightData, Specular) == offsetof(D3DLIGHT9, Specular), "light Specular");
+static_assert(offsetof(RedLightData, Ambient) == offsetof(D3DLIGHT9, Ambient), "light Ambient");
+static_assert(offsetof(RedLightData, Position) == offsetof(D3DLIGHT9, Position), "light Position");
+static_assert(offsetof(RedLightData, Direction) == offsetof(D3DLIGHT9, Direction), "light Direction");
+static_assert(offsetof(RedLightData, Range) == offsetof(D3DLIGHT9, Range), "light Range");
+static_assert(offsetof(RedLightData, Falloff) == offsetof(D3DLIGHT9, Falloff), "light Falloff");
+static_assert(offsetof(RedLightData, Attenuation0) == offsetof(D3DLIGHT9, Attenuation0),
+              "light Attenuation0");
+static_assert(offsetof(RedLightData, Attenuation1) == offsetof(D3DLIGHT9, Attenuation1),
+              "light Attenuation1");
+static_assert(offsetof(RedLightData, Attenuation2) == offsetof(D3DLIGHT9, Attenuation2),
+              "light Attenuation2");
+static_assert(offsetof(RedLightData, Theta) == offsetof(D3DLIGHT9, Theta), "light Theta");
+static_assert(offsetof(RedLightData, Phi) == offsetof(D3DLIGHT9, Phi), "light Phi");
+static_assert(sizeof(RedLightType) == sizeof(D3DLIGHTTYPE), "light type size");
+static_assert(RED_LIGHT_POINT == D3DLIGHT_POINT, "light point");
+static_assert(RED_LIGHT_SPOT == D3DLIGHT_SPOT, "light spot");
+static_assert(RED_LIGHT_DIRECTIONAL == D3DLIGHT_DIRECTIONAL, "light directional");
+static_assert(RED_LIGHT_FORCE_DWORD == D3DLIGHT_FORCE_DWORD, "light force dword");
+static_assert(sizeof(RedGammaRamp) == sizeof(D3DGAMMARAMP), "gamma ramp size");
+static_assert(offsetof(RedGammaRamp, red) == offsetof(D3DGAMMARAMP, red), "gamma ramp red");
+static_assert(offsetof(RedGammaRamp, green) == offsetof(D3DGAMMARAMP, green), "gamma ramp green");
+static_assert(offsetof(RedGammaRamp, blue) == offsetof(D3DGAMMARAMP, blue), "gamma ramp blue");
 
 static unsigned long sPresentIntervals = 0;
 static bool sbWarnedVsyncFallback = false;
@@ -3922,7 +3949,7 @@ void RedRenderer::Init()
 
     if (!g_bNoRender)
     {
-        m_pd3dDevice->CreateQuery(D3DQUERYTYPE_EVENT, &m_pd3dQuery);
+        dx::StateManager_DX::GetInstance().CreateQuery(D3DQUERYTYPE_EVENT, &m_pd3dQuery);
     }
     else
     {
@@ -4519,8 +4546,8 @@ void RedRenderer::internalInitOcclusionQuery()
 
     for (int iQuery = 0; iQuery < 4048; iQuery++)
     {
-        RedRenderer::pcGetDevice()->CreateQuery(D3DQUERYTYPE_OCCLUSION,
-                                                &RedRenderer::m_pVisibility[iQuery]);
+        dx::StateManager_DX::GetInstance().CreateQuery(D3DQUERYTYPE_OCCLUSION,
+                                                       &RedRenderer::m_pVisibility[iQuery]);
     }
 
     PblBox bbox;
@@ -4721,9 +4748,9 @@ static void NoteInitApplied(bool bApplied)
     sStagedTag.bValid = false;
 }
 
-void RedRenderer::pcSetGammaRamp(const D3DGAMMARAMP& ramp)
+void RedRenderer::pcSetGammaRamp(const RedGammaRamp& ramp)
 {
-    GammaPass::Route(ramp, g_bNoRender, IsGammaKind(GetResetScript().eKind),
+    GammaPass::Route(*reinterpret_cast<const D3DGAMMARAMP*>(&ramp), g_bNoRender, IsGammaKind(GetResetScript().eKind),
                      m_renderCaps.pipeline == PIPELINE_PROG2);
 }
 
@@ -5021,7 +5048,7 @@ void RedRenderer::internalReset()
 
         if (!g_bNoRender)
         {
-            m_pd3dDevice->CreateQuery(D3DQUERYTYPE_EVENT, &m_pd3dQuery);
+            dx::StateManager_DX::GetInstance().CreateQuery(D3DQUERYTYPE_EVENT, &m_pd3dQuery);
         }
         else
         {
@@ -5236,8 +5263,8 @@ void RedRenderer::internalResetState()
                         D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER | D3DCLEAR_STENCIL,
                         dwClear, 1.0f, 0);
 
-    m_pd3dDevice->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &m_pBackBufferSurface);
-    m_pd3dDevice->GetDepthStencilSurface(&m_pDepthSurface);
+    dx::StateManager_DX::GetInstance().GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &m_pBackBufferSurface);
+    dx::StateManager_DX::GetInstance().GetDepthStencilSurface(&m_pDepthSurface);
     m_curDepthTarget = m_pDepthSurface;
 
     m_viewport.Width = m_d3dpp.BackBufferWidth;
@@ -5419,7 +5446,7 @@ void RedRenderer::pcSetRenderState(D3DRENDERSTATETYPE eState, unsigned long ulVa
 void RedRenderer::pcSetViewport(const RedViewport& rViewport)
 {
     IDirect3DSurface9* pTarget;
-    m_pd3dDevice->GetRenderTarget(0, &pTarget);
+    dx::StateManager_DX::GetInstance().GetRenderTarget(0, &pTarget);
 
     D3DSURFACE_DESC desc;
     pTarget->GetDesc(&desc);
@@ -5434,7 +5461,7 @@ void RedRenderer::pcSetViewport(const RedViewport& rViewport)
 
     *(RedViewport*)&RedRenderer::m_normalizedViewport = rViewport;
 
-    m_pd3dDevice->SetViewport(&m_viewport);
+    dx::StateManager_DX::GetInstance().SetViewport(&m_viewport);
 }
 
 // FUNCTION: SWBF2 0x006b9f00
@@ -5448,7 +5475,7 @@ inline void pcRedVertexShaderConstants::Update()
 {
     if (m_iMaxConstantSet >= m_iMinConstantSet)
     {
-        RedRenderer::pcGetDevice()->SetVertexShaderConstantF(
+        dx::StateManager_DX::GetInstance().SetVertexShaderConstantF(
             m_iMinConstantSet,
             m_Registers[m_iMinConstantSet].component,
             m_iMaxConstantSet - m_iMinConstantSet + 1);
@@ -6038,7 +6065,7 @@ bool RedRenderer::BeginFrame()
     if (sWaitForFrameQuery && m_pd3dQuery)
     {
         BOOL bData;
-        while (m_pd3dQuery->GetData(&bData, sizeof(bData), D3DGETDATA_FLUSH) == S_FALSE)
+        while (dx::StateManager_DX::GetInstance().GetQueryData(m_pd3dQuery, &bData, sizeof(bData), D3DGETDATA_FLUSH) == S_FALSE)
         {
             Sleep(0);
         }
@@ -6414,8 +6441,8 @@ void RedRenderer::EndFrame()
     bool bPresented = false;
     if (EnsureShellStretch(sShellActive))
     {
-        hr = m_pd3dDevice->StretchRect(m_pBackBufferSurface, 0, sShellSurface, 0,
-                                       sShellLinear ? D3DTEXF_LINEAR : D3DTEXF_NONE);
+        hr = dx::StateManager_DX::GetInstance().StretchRect(m_pBackBufferSurface, 0, sShellSurface, 0,
+                                                            sShellLinear ? D3DTEXF_LINEAR : D3DTEXF_NONE);
         if (SUCCEEDED(hr))
         {
             hr = sShellChain->Present(0, 0, 0, 0, 0);
@@ -6449,7 +6476,7 @@ void RedRenderer::EndFrame()
     sLastPresentTicks = now;
     if (m_pd3dQuery && hr != D3DERR_DEVICELOST)
     {
-        m_pd3dQuery->Issue(D3DISSUE_END);
+        dx::StateManager_DX::GetInstance().IssueQuery(m_pd3dQuery, D3DISSUE_END);
     }
     if (sApplyPhase == DisplayLogic::kApplyAwaitPresent)
     {
@@ -6637,9 +6664,9 @@ void RedRenderer::FlushOcclusionQueries()
         OcclusionQueryT& rQuery = m_occlusionQueries[i];
         pItem->pmObjWorld = &rQuery.worldMat;
         pItem->pPrim = m_occlusionQueryShapes[rQuery.shape];
-        rQuery.pVisibilityQuery->Issue(D3DISSUE_BEGIN);
+        dx::StateManager_DX::GetInstance().IssueQuery(rQuery.pVisibilityQuery, D3DISSUE_BEGIN);
         internalRenderZPrepassProg1(pItem, sortId.o_shaderID);
-        rQuery.pVisibilityQuery->Issue(D3DISSUE_END);
+        dx::StateManager_DX::GetInstance().IssueQuery(rQuery.pVisibilityQuery, D3DISSUE_END);
     }
     RedRenderer::m_occlusionQueryFlushOffset = sOcclusionQuerySubmitIndex - uiBase;
     --RedRenderer::m_curRenderItemOffset;
@@ -6733,7 +6760,7 @@ bool RedRenderer::GetOcclusionQueryPixelCount(unsigned int uiQuery, unsigned int
     {
         return false;
     }
-    if (m_occlusionQueries[uiQuery].pVisibilityQuery->GetData(&uiPixelCount, sizeof(uiPixelCount), 0) == S_OK)
+    if (dx::StateManager_DX::GetInstance().GetQueryData(m_occlusionQueries[uiQuery].pVisibilityQuery, &uiPixelCount, sizeof(uiPixelCount), 0) == S_OK)
     {
         return true;
     }
@@ -7752,7 +7779,7 @@ void RedRenderer::pcLoadFormat(const pcRedVertexFormat* pFormat)
     {
         return;
     }
-    m_pd3dDevice->SetVertexDeclaration(pFormat->m_pVertexDeclaration);
+    dx::StateManager_DX::GetInstance().SetVertexDeclaration(pFormat->m_pVertexDeclaration);
     RedRenderer::m_curFormat = pFormat;
 }
 
@@ -7931,7 +7958,7 @@ void RedRenderer::internalRenderFromHeap(HEAP& heap)
     if (pItem->pVisibilityQuery)
     {
         unsigned int uiPixels;
-        if (pItem->pVisibilityQuery->GetData(&uiPixels, sizeof(uiPixels), 0) == S_OK && uiPixels == 0)
+        if (dx::StateManager_DX::GetInstance().GetQueryData(pItem->pVisibilityQuery, &uiPixels, sizeof(uiPixels), 0) == S_OK && uiPixels == 0)
         {
             pItem->Free();
             return;
@@ -7949,9 +7976,9 @@ void RedRenderer::internalRenderFromHeap(HEAP& heap)
         }
         else
         {
-            pItem->pVisibilityQuery->Issue(D3DISSUE_BEGIN);
+            dx::StateManager_DX::GetInstance().IssueQuery(pItem->pVisibilityQuery, D3DISSUE_BEGIN);
             internalRenderZPrepassProg1(pItem, sortId.o_shaderID);
-            pItem->pVisibilityQuery->Issue(D3DISSUE_END);
+            dx::StateManager_DX::GetInstance().IssueQuery(pItem->pVisibilityQuery, D3DISSUE_END);
         }
         pItem->flags = uiFlags & ~0x1000;
         return;
@@ -8168,8 +8195,9 @@ void RedRenderer::pcSetImmediateMode(int iValue)
 }
 
 // FUNCTION: SWBF2 0x006b9650
-void RedRenderer::pcSetRenderTarget(RedTexture* pTarget, IDirect3DSurface9* pDepth)
+void RedRenderer::pcSetRenderTarget(RedTexture* pTarget, RedDepthSurface* pDepthSurface)
 {
+    IDirect3DSurface9* pDepth = (IDirect3DSurface9*)pDepthSurface;
     // GLOBAL: SWBF2 0x00772314
     static const RedViewport s_fullViewport = { 0.0f, 0.0f, 1.0f, 1.0f };
 
@@ -8217,8 +8245,8 @@ void RedRenderer::pcSetRenderTarget(RedTexture* pTarget, IDirect3DSurface9* pDep
         pSurface = m_pBackBufferSurface;
         m_curRenderTarget = 0;
     }
-    m_pd3dDevice->SetRenderTarget(0, pSurface);
-    m_pd3dDevice->SetDepthStencilSurface(pDepth);
+    dx::StateManager_DX::GetInstance().SetRenderTarget(0, pSurface);
+    dx::StateManager_DX::GetInstance().SetDepthStencilSurface(pDepth);
     pSurface->Release();
     pcSetViewport(s_fullViewport);
 }
@@ -8232,6 +8260,203 @@ void RedRenderer::pcSetUserNearClipPlaneEnable(bool bEnable)
     }
     RedRenderer::m_userNearClipPlaneEnable = bEnable;
     internalUpdateSceneConstants();
+}
+
+void RedRenderer::pcCreateDepthSurface(unsigned int uiWidth, unsigned int uiHeight,
+                                       RedDepthSurface** ppOut)
+{
+    RedRenderer::pcGetDevice()->CreateDepthStencilSurface(
+        uiWidth, uiHeight, D3DFMT_D24S8, D3DMULTISAMPLE_NONE, 0, TRUE,
+        (IDirect3DSurface9**)ppOut, 0);
+}
+
+void RedRenderer::pcReleaseDepthSurface(RedDepthSurface*& pSurface)
+{
+    if (pSurface)
+    {
+        ((IDirect3DSurface9*)pSurface)->Release();
+        pSurface = 0;
+    }
+}
+
+void RedRenderer::pcGetSurfaceInfo(const RedTexture* pBuffer, RedSurfaceInfo& kBack,
+                                   RedSurfaceInfo& kBuffer)
+{
+    IDirect3DSurface9* pBackBuffer;
+    dx::StateManager_DX::GetInstance().GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &pBackBuffer);
+    IDirect3DSurface9* pBufferSurface;
+    ((IDirect3DTexture9*)pBuffer->m_pTexture)->GetSurfaceLevel(0, &pBufferSurface);
+    D3DSURFACE_DESC backDesc;
+    pBackBuffer->GetDesc(&backDesc);
+    D3DSURFACE_DESC bufferDesc;
+    pBufferSurface->GetDesc(&bufferDesc);
+    pBackBuffer->Release();
+    pBufferSurface->Release();
+
+    kBack.uiWidth = backDesc.Width;
+    kBack.uiHeight = backDesc.Height;
+    kBack.eFormat = backDesc.Format;
+    kBack.eMultiSample = backDesc.MultiSampleType;
+    kBuffer.uiWidth = bufferDesc.Width;
+    kBuffer.uiHeight = bufferDesc.Height;
+    kBuffer.eFormat = bufferDesc.Format;
+    kBuffer.eMultiSample = bufferDesc.MultiSampleType;
+}
+
+void RedRenderer::pcGetPresentInfo(RedSurfaceInfo& kOut)
+{
+    kOut.uiWidth = m_d3dpp.BackBufferWidth;
+    kOut.uiHeight = m_d3dpp.BackBufferHeight;
+    kOut.eFormat = m_d3dpp.BackBufferFormat;
+    kOut.eMultiSample = m_d3dpp.MultiSampleType;
+}
+
+bool RedRenderer::pcCanStretchFromTextures()
+{
+    return (m_deviceCaps.DevCaps2 & D3DDEVCAPS2_CAN_STRETCHRECT_FROM_TEXTURES) != 0;
+}
+
+void RedRenderer::pcCopyBackBuffer(const RECT* pSrc, const RedTexture* pDest,
+                                   const RECT* pDestRect)
+{
+    IDirect3DSurface9* pBackBuffer;
+    dx::StateManager_DX::GetInstance().GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &pBackBuffer);
+    IDirect3DSurface9* pSurface;
+    ((IDirect3DTexture9*)pDest->m_pTexture)->GetSurfaceLevel(0, &pSurface);
+    dx::StateManager_DX::GetInstance().StretchRect(pBackBuffer, pSrc, pSurface, pDestRect,
+                                                   D3DTEXF_NONE);
+    pBackBuffer->Release();
+    pSurface->Release();
+}
+
+void RedRenderer::pcCopyBackBufferRects(const RedTexture* pDest, const RECT* pSrc,
+                                        const RECT* pDst, int iCount)
+{
+    IDirect3DSurface9* pBackBuffer;
+    dx::StateManager_DX::GetInstance().GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &pBackBuffer);
+    IDirect3DSurface9* pSampleSurface;
+    ((IDirect3DTexture9*)pDest->m_pTexture)->GetSurfaceLevel(0, &pSampleSurface);
+    dx::StateManager_DX::GetInstance().ColorFill(pSampleSurface, 0, RedColor(0, 0, 0, 0));
+    for (int i = 0; i < iCount; i++)
+    {
+        dx::StateManager_DX::GetInstance().StretchRect(pBackBuffer, &pSrc[i], pSampleSurface,
+                                                       &pDst[i], D3DTEXF_NONE);
+    }
+    pBackBuffer->Release();
+    pSampleSurface->Release();
+}
+
+void RedRenderer::pcCopyRenderTarget(const RECT* pSrc, const RedTexture* pSun,
+                                     const RECT* pSunRect, const RedTexture* pSample,
+                                     const RECT* pSampleRect, bool bCopySample)
+{
+    IDirect3DSurface9* pSource;
+    IDirect3DSurface9* pSunSurface;
+    IDirect3DSurface9* pSampleSurface;
+    dx::StateManager_DX::GetInstance().GetRenderTarget(0, &pSource);
+    ((IDirect3DTexture9*)pSun->pcGetD3DTexture())->GetSurfaceLevel(0, &pSunSurface);
+    ((IDirect3DTexture9*)pSample->pcGetD3DTexture())->GetSurfaceLevel(0, &pSampleSurface);
+    dx::StateManager_DX::GetInstance().StretchRect(pSource, pSrc, pSunSurface, pSunRect,
+                                                   D3DTEXF_NONE);
+    if (bCopySample)
+    {
+        dx::StateManager_DX::GetInstance().StretchRect(pSource, pSrc, pSampleSurface,
+                                                       pSampleRect, D3DTEXF_NONE);
+    }
+    pSource->Release();
+    pSunSurface->Release();
+    pSampleSurface->Release();
+}
+
+void RedRenderer::pcQueryBegin(RedQuery*& pQuery)
+{
+    if (!pQuery)
+    {
+        dx::StateManager_DX::GetInstance().CreateQuery(D3DQUERYTYPE_OCCLUSION,
+                                                       (IDirect3DQuery9**)&pQuery);
+    }
+    dx::StateManager_DX::GetInstance().IssueQuery((IDirect3DQuery9*)pQuery, D3DISSUE_BEGIN);
+}
+
+bool RedRenderer::pcQuerySupported()
+{
+    return dx::StateManager_DX::GetInstance().CreateQuery(D3DQUERYTYPE_OCCLUSION, 0) == D3D_OK;
+}
+
+bool RedRenderer::pcQueryResult(RedQuery* pQuery, unsigned int& uiValue)
+{
+    return dx::StateManager_DX::GetInstance().GetQueryData((IDirect3DQuery9*)pQuery, &uiValue,
+                                                           sizeof(uiValue), 0) == D3D_OK;
+}
+
+void RedRenderer::pcQueryEnd(RedQuery* pQuery)
+{
+    dx::StateManager_DX::GetInstance().IssueQuery((IDirect3DQuery9*)pQuery, D3DISSUE_END);
+}
+
+void RedRenderer::pcQueryRelease(RedQuery* pQuery)
+{
+    ((IDirect3DQuery9*)pQuery)->Release();
+}
+
+void RedRenderer::pcWaitForGpu()
+{
+    IDirect3DQuery9* pQuery;
+    dx::StateManager_DX::GetInstance().CreateQuery(D3DQUERYTYPE_EVENT, &pQuery);
+    if (pQuery)
+    {
+        dx::StateManager_DX::GetInstance().IssueQuery(pQuery, D3DISSUE_END);
+        BOOL bData;
+        while (dx::StateManager_DX::GetInstance().GetQueryData(pQuery, &bData, sizeof(bData),
+                                                               D3DGETDATA_FLUSH) == S_FALSE)
+        {
+            Sleep(0);
+        }
+        pQuery->Release();
+    }
+}
+
+void RedRenderer::pcGetDisplayModeSize(unsigned int& uiWidth, unsigned int& uiHeight)
+{
+    D3DDISPLAYMODE mode;
+    RedRenderer::pcGetDevice()->GetDisplayMode(0, &mode);
+    uiWidth = mode.Width;
+    uiHeight = mode.Height;
+}
+
+void RedRenderer::pcLockFrontBuffer(RedLockedImage& kImage)
+{
+    D3DDISPLAYMODE mode;
+    RedRenderer::pcGetDevice()->GetDisplayMode(0, &mode);
+    IDirect3DSurface9* pSurface;
+    RedRenderer::pcGetDevice()->CreateOffscreenPlainSurface(mode.Width, mode.Height, D3DFMT_A8R8G8B8,
+                                                            D3DPOOL_SYSTEMMEM, &pSurface, NULL);
+    RedRenderer::pcGetDevice()->GetFrontBufferData(0, pSurface);
+
+    D3DSURFACE_DESC desc;
+    pSurface->GetDesc(&desc);
+    D3DLOCKED_RECT rect;
+    pSurface->LockRect(&rect, NULL, D3DLOCK_READONLY);
+
+    kImage.pBits = rect.pBits;
+    kImage.iPitch = rect.Pitch;
+    kImage.uiWidth = desc.Width;
+    kImage.uiHeight = desc.Height;
+    kImage.pSurface = (RedLockedSurface*)pSurface;
+}
+
+void RedRenderer::pcUnlockFrontBuffer(RedLockedImage& kImage)
+{
+    IDirect3DSurface9* pSurface = (IDirect3DSurface9*)kImage.pSurface;
+    pSurface->UnlockRect();
+    pSurface->Release();
+}
+
+void RedRenderer::pcGetAdapterIds(unsigned long& ulVendor, unsigned long& ulDevice)
+{
+    const D3DADAPTER_IDENTIFIER9& identifier = RedRenderer::pcGetAdaptorIdentifier();
+    ulVendor = identifier.VendorId;
+    ulDevice = identifier.DeviceId;
 }
 
 // LIBRARY: SWBF2 0x006ac57c

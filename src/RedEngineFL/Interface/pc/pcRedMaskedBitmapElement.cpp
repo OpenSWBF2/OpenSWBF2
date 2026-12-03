@@ -84,7 +84,7 @@ void RedMaskedBitmapElement::RenderUsingContext(const PblMatrix& mContext,
     }
 
     pcRedPrimitive* pPrimitive = pcRedPrimitive::Create(
-        D3DPT_TRIANGLESTRIP, 0x402, sizeof(BitmapVertexT), 4, 0, false);
+        RED_PT_TRIANGLESTRIP, 0x402, sizeof(BitmapVertexT), 4, 0, false);
 
     void* pVertexData = pPrimitive->BeginVertexData();
     if (!pVertexData)

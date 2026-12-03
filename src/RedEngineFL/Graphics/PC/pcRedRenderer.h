@@ -903,6 +903,28 @@ extern unsigned int gAdapter;
 #include "RedEngineFL/Graphics/RedMaterial.h"
 #include "PebbleFL/Common/PblVector.h"
 
+typedef D3DMULTISAMPLE_TYPE RedMultiSampleType;
+const D3DMULTISAMPLE_TYPE RED_MULTISAMPLE_NONE = D3DMULTISAMPLE_NONE;
+typedef _D3DFORMAT RedFormat;
+const decltype(D3DFMT_A8R8G8B8) RED_FMT_A8R8G8B8 = D3DFMT_A8R8G8B8;
+const decltype(D3DFMT_X8R8G8B8) RED_FMT_X8R8G8B8 = D3DFMT_X8R8G8B8;
+const decltype(D3DFMT_R5G6B5) RED_FMT_R5G6B5 = D3DFMT_R5G6B5;
+const decltype(D3DFMT_D24S8) RED_FMT_D24S8 = D3DFMT_D24S8;
+const decltype(D3DFMT_D16) RED_FMT_D16 = D3DFMT_D16;
+const decltype(D3DUSAGE_RENDERTARGET) RED_USAGE_RENDERTARGET = D3DUSAGE_RENDERTARGET;
+const decltype(D3DPOOL_DEFAULT) RED_POOL_DEFAULT = D3DPOOL_DEFAULT;
+const decltype(D3DPOOL_MANAGED) RED_POOL_MANAGED = D3DPOOL_MANAGED;
+const decltype(D3DCLEAR_TARGET) RED_CLEAR_TARGET = D3DCLEAR_TARGET;
+const decltype(D3DCLEAR_ZBUFFER) RED_CLEAR_ZBUFFER = D3DCLEAR_ZBUFFER;
+const decltype(D3DCLEAR_STENCIL) RED_CLEAR_STENCIL = D3DCLEAR_STENCIL;
+const decltype(D3DRS_ZENABLE) RED_RS_ZENABLE = D3DRS_ZENABLE;
+const decltype(D3DRS_COLORWRITEENABLE) RED_RS_COLORWRITEENABLE = D3DRS_COLORWRITEENABLE;
+const decltype(D3DZB_FALSE) RED_ZB_FALSE = D3DZB_FALSE;
+const decltype(D3DZB_TRUE) RED_ZB_TRUE = D3DZB_TRUE;
+const decltype(D3DCOLORWRITEENABLE_ALPHA) RED_COLORWRITEENABLE_ALPHA = D3DCOLORWRITEENABLE_ALPHA;
+const decltype(D3DPRESENT_INTERVAL_TWO) RED_PRESENT_INTERVAL_TWO = D3DPRESENT_INTERVAL_TWO;
+const decltype(D3DPRESENT_INTERVAL_IMMEDIATE) RED_PRESENT_INTERVAL_IMMEDIATE = D3DPRESENT_INTERVAL_IMMEDIATE;
+
 struct DisplayRequestTag
 {
     bool bValid;
@@ -955,6 +977,26 @@ union SortIdT
  
 
 class RedTexture;
+class RedDepthSurface;
+class RedQuery;
+class RedLockedSurface;
+
+struct RedLockedImage
+{
+    void* pBits;
+    int iPitch;
+    unsigned int uiWidth;
+    unsigned int uiHeight;
+    RedLockedSurface* pSurface;
+};
+
+struct RedSurfaceInfo
+{
+    unsigned int uiWidth;
+    unsigned int uiHeight;
+    RedFormat eFormat;
+    RedMultiSampleType eMultiSample;
+};
 
 class PblTimeBase;
 
@@ -1416,7 +1458,7 @@ public:
                                    unsigned int uiClientH, bool bVSync,
                                    D3DMULTISAMPLE_TYPE msType, unsigned long ulMSQuality);
 
-    static void pcSetGammaRamp(const D3DGAMMARAMP& ramp);
+    static void pcSetGammaRamp(const RedGammaRamp& ramp);
 
     static void pcSetShellActive(bool bShell);
 
@@ -1561,13 +1603,40 @@ public:
 
     static void pcGetViewportExtents(float& fMinX, float& fMinY, float& fMaxX, float& fMaxY);
 
+    static float pcHalfPixel() { return 0.5f; }
+
     static void pcClear(unsigned int uiFlags, RedColor color, float fZ, unsigned int uiStencil);
 
     static const D3DPRESENT_PARAMETERS& pcGetPresentParameters();
     static RedTexture* pcGetRenderTarget();
-    static IDirect3DSurface9* pcGetDepthTarget();
+    static RedDepthSurface* pcGetDepthTarget();
     static void pcGetViewport(RedViewport& rViewport);
-    static void pcSetRenderTarget(RedTexture* pTarget, IDirect3DSurface9* pDepth);
+    static void pcSetRenderTarget(RedTexture* pTarget, RedDepthSurface* pDepth);
+
+    static void pcCreateDepthSurface(unsigned int uiWidth, unsigned int uiHeight,
+                                     RedDepthSurface** ppOut);
+    static void pcReleaseDepthSurface(RedDepthSurface*& pSurface);
+    static void pcGetSurfaceInfo(const RedTexture* pBuffer, RedSurfaceInfo& kBack,
+                                 RedSurfaceInfo& kBuffer);
+    static void pcGetPresentInfo(RedSurfaceInfo& kOut);
+    static bool pcCanStretchFromTextures();
+    static void pcCopyBackBuffer(const RECT* pSrc, const RedTexture* pDest,
+                                 const RECT* pDestRect);
+    static void pcCopyBackBufferRects(const RedTexture* pDest, const RECT* pSrc,
+                                      const RECT* pDst, int iCount);
+    static void pcCopyRenderTarget(const RECT* pSrc, const RedTexture* pSun,
+                                   const RECT* pSunRect, const RedTexture* pSample,
+                                   const RECT* pSampleRect, bool bCopySample);
+    static void pcQueryBegin(RedQuery*& pQuery);
+    static bool pcQuerySupported();
+    static bool pcQueryResult(RedQuery* pQuery, unsigned int& uiValue);
+    static void pcQueryEnd(RedQuery* pQuery);
+    static void pcQueryRelease(RedQuery* pQuery);
+    static void pcWaitForGpu();
+    static void pcGetDisplayModeSize(unsigned int& uiWidth, unsigned int& uiHeight);
+    static void pcLockFrontBuffer(RedLockedImage& kImage);
+    static void pcUnlockFrontBuffer(RedLockedImage& kImage);
+    static void pcGetAdapterIds(unsigned long& ulVendor, unsigned long& ulDevice);
 
     static RedTexture* pcGetBuffer(pcBufferT eBuffer);
 

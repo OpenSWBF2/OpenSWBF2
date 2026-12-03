@@ -45,7 +45,7 @@ protected:
 public:
     PblVector3 m_pos;
     float m_radius;
-    D3DLIGHT9 m_d3dLight;
+    RedLightData m_d3dLight;
     float m_fRadiusInv;
     float m_fRadiusInvSq;
     mutable PblMatrix m_mProjection;

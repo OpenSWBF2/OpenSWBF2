@@ -85,12 +85,12 @@ void LightsaberTrailEffect::RenderLightsaberTrail(const LightsaberTrail* pTrail,
     pcRedPrimitive* pPrim;
     if (iGeometryMode == GEOMETRYMODE_COMPRESSED)
     {
-        pPrim = pcRedPrimitive::Create(D3DPT_TRIANGLESTRIP, 0x1082, sizeof(VertexC), uiNumVerts, 0, false);
+        pPrim = pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, 0x1082, sizeof(VertexC), uiNumVerts, 0, false);
         CompressedPos::SetBoundingBox(bbox);
     }
     else
     {
-        pPrim = pcRedPrimitive::Create(D3DPT_TRIANGLESTRIP, 0x82, sizeof(VertexU), uiNumVerts, 0, false);
+        pPrim = pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, 0x82, sizeof(VertexU), uiNumVerts, 0, false);
     }
     pPrim->m_bbox = bbox;
     RedColor colorEdge = colorTrail;

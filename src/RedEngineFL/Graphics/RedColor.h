@@ -1,7 +1,5 @@
 #pragma once
 
-#include <d3d9.h>
-
 class RedColor
 {
 public:
@@ -122,11 +120,6 @@ public:
                         (unsigned char)(int)(a * 255.0f));
     }
 
-    operator D3DCOLORVALUE() const
-    {
-        return *reinterpret_cast<const D3DCOLORVALUE*>(this);
-    }
-
     float r;
     float g;
     float b;
@@ -146,5 +139,12 @@ inline RedColorValue::RedColorValue(const RedColor& color)
     b = color.b * kInv255;
     a = color.a * kInv255;
 }
+
+struct RedGammaRamp
+{
+    unsigned short red[256];
+    unsigned short green[256];
+    unsigned short blue[256];
+};
 
  

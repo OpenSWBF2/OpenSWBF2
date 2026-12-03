@@ -841,7 +841,7 @@ void TerrainRenderable::Read(PblFileChunk& chunk)
                 if (apIB[uiPass])
                 {
                     patch.apPrim[uiPass] = pcRedPrimitive::Create(
-                        D3DPT_TRIANGLESTRIP, auiNumIndices[uiPass] - 2, auiFormat[uiPass], auiNumVertices[uiPass],
+                        RED_PT_TRIANGLESTRIP, auiNumIndices[uiPass] - 2, auiFormat[uiPass], auiNumVertices[uiPass],
                         auiStartVertex[uiPass], apVB[uiPass], auiStartIndex[uiPass], apIB[uiPass]);
                     apVB[uiPass]->Release();
                     apIB[uiPass]->Release();
@@ -849,7 +849,7 @@ void TerrainRenderable::Read(PblFileChunk& chunk)
                 else
                 {
                     patch.apPrim[uiPass] = pcRedPrimitive::Create(
-                        D3DPT_TRIANGLESTRIP, uiDefaultNumIndices - 2, auiFormat[uiPass], auiNumVertices[uiPass],
+                        RED_PT_TRIANGLESTRIP, uiDefaultNumIndices - 2, auiFormat[uiPass], auiNumVertices[uiPass],
                         auiStartVertex[uiPass], apVB[uiPass], uiDefaultStartIndex, m_pIBDefault);
                     apVB[uiPass]->Release();
                 }
@@ -969,14 +969,14 @@ void TerrainRenderable::Read(PblFileChunk& chunk)
 
                             if (pIB)
                             {
-                                m_aLowResPatches[iNumLowResPatches].pPrim = pcRedPrimitive::Create(D3DPT_TRIANGLESTRIP, uiNumIndices - 2, uiFormat,
+                                m_aLowResPatches[iNumLowResPatches].pPrim = pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, uiNumIndices - 2, uiFormat,
                                                                         uiNumVertices, uiStartVertex, pVB, uiStartIndex,
                                                                         pIB);
                                 pIB->Release();
                             }
                             else
                             {
-                                m_aLowResPatches[iNumLowResPatches].pPrim = pcRedPrimitive::Create(D3DPT_TRIANGLESTRIP, uiSharedNumIndices - 2,
+                                m_aLowResPatches[iNumLowResPatches].pPrim = pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, uiSharedNumIndices - 2,
                                                                         uiFormat, uiNumVertices, uiStartVertex, pVB,
                                                                         uiSharedStartIndex, pSharedIB);
                             }

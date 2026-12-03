@@ -138,16 +138,16 @@ void EmitRing(VERTEX*& pVertices, const PblVector3& vPosition, float, float, flo
 // FUNCTION: SWBF2 0x0042d8b0
 void SunFlareEffect::Init()
 {
-    s_sampleTex = new RedTexture(16, 16, D3DFMT_A8R8G8B8, 1, D3DUSAGE_RENDERTARGET,
-                                 D3DPOOL_DEFAULT, 0);
-    s_intensityTex = new RedTexture(2, 2, D3DFMT_A8R8G8B8, 1, D3DUSAGE_RENDERTARGET,
-                                    D3DPOOL_DEFAULT, 0);
+    s_sampleTex = new RedTexture(16, 16, RED_FMT_A8R8G8B8, 1, RED_USAGE_RENDERTARGET,
+                                 RED_POOL_DEFAULT, 0);
+    s_intensityTex = new RedTexture(2, 2, RED_FMT_A8R8G8B8, 1, RED_USAGE_RENDERTARGET,
+                                    RED_POOL_DEFAULT, 0);
     s_pClearShader = (pcClearShader*)pcRedShader::Create(
         0x5c6e1222 /* "clear" */, 0x203, 0, 0, 0x80000, RedColor::WHITE, RedColor::BLACK, 32.0f);
 
     if (RedRenderer::pcGetGeometryMode() == GEOMETRYMODE_UNCOMPRESSED)
     {
-        s_samplePoints = pcRedPrimitive::Create(D3DPT_POINTLIST, 2, 12, 256, 0, true);
+        s_samplePoints = pcRedPrimitive::Create(RED_PT_POINTLIST, 2, 12, 256, 0, true);
         float* v = (float*)s_samplePoints->BeginVertexData();
         if (!v)
         {
@@ -180,7 +180,7 @@ void SunFlareEffect::Init()
     }
     else
     {
-        s_samplePoints = pcRedPrimitive::Create(D3DPT_POINTLIST, 0x9282, 8, 256, 0, true);
+        s_samplePoints = pcRedPrimitive::Create(RED_PT_POINTLIST, 0x9282, 8, 256, 0, true);
         s_samplePoints->m_bbox = PblBox(0.0f, 0.0f, 0.0f, 15.0f, 15.0f, 0.0f);
         CompressedPos::SetBoundingBox(PblBox(0.0f, 0.0f, 0.0f, 15.0f, 15.0f, 0.0f));
         CompressedPos* v = (CompressedPos*)s_samplePoints->BeginVertexData();
@@ -468,8 +468,8 @@ SunFlare::SunFlare()
     _sunHaloSize[0] = 0.0f;
     _sunHaloSize[1] = 5.0f;
     _sunHaloSize[2] = 40.0f;
-    m_sunTex = new RedTexture(256, 256, D3DFMT_A8R8G8B8, 1, D3DUSAGE_RENDERTARGET,
-                              D3DPOOL_DEFAULT, 0);
+    m_sunTex = new RedTexture(256, 256, RED_FMT_A8R8G8B8, 1, RED_USAGE_RENDERTARGET,
+                              RED_POOL_DEFAULT, 0);
 }
 
 // SYNTHETIC: SWBF2 0x0042e320
@@ -485,8 +485,8 @@ SunFlare::SunFlare(const SunFlare& that)
     , _iNumFlareOuts(that._iNumFlareOuts)
     , _flareEnable(that._flareEnable)
 {
-    m_sunTex = new RedTexture(256, 256, D3DFMT_A8R8G8B8, 1, D3DUSAGE_RENDERTARGET,
-                              D3DPOOL_DEFAULT, 0);
+    m_sunTex = new RedTexture(256, 256, RED_FMT_A8R8G8B8, 1, RED_USAGE_RENDERTARGET,
+                              RED_POOL_DEFAULT, 0);
 }
 
 // SYNTHETIC: SWBF2 0x00433dd8
@@ -643,7 +643,7 @@ void SunFlare::RenderSunAndHalo(unsigned int uiPass) const
     const int iNumVertices = pVertices - pBase;
     pBuffer->Unlock();
 
-    pcRedPrimitive* pPrimitive = pcRedPrimitive::Create(D3DPT_TRIANGLESTRIP, iNumVertices - 2, RVF,
+    pcRedPrimitive* pPrimitive = pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, iNumVertices - 2, RVF,
                                                         iNumVertices, uiStart, pBuffer, 0, 0);
     pPrimitive->m_bbox = s_boundingBox;
     RedRenderer::pcRenderPrimitive(pPrimitive, s_pSunAndHaloShader,
@@ -681,22 +681,15 @@ bool CreateTextures(RedTexture* pTexture, const PblVector3& vPosition, float fSi
     float scaleY = 1.0f;
     if (bSunAndHalo)
     {
-        IDirect3DSurface9* pBack;
-        IDirect3DSurface9* pSky;
-        RedRenderer::pcGetDevice()->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &pBack);
-        ((IDirect3DTexture9*)RedRenderer::pcGetBuffer(PC_BUFFER_SKY)->pcGetD3DTexture())->GetSurfaceLevel(0, &pSky);
-        D3DSURFACE_DESC backDesc, skyDesc;
-        pBack->GetDesc(&backDesc);
-        pSky->GetDesc(&skyDesc);
-        pBack->Release();
-        pSky->Release();
-        if (backDesc.Width != skyDesc.Width)
+        RedSurfaceInfo backInfo, skyInfo;
+        RedRenderer::pcGetSurfaceInfo(RedRenderer::pcGetBuffer(PC_BUFFER_SKY), backInfo, skyInfo);
+        if (backInfo.uiWidth != skyInfo.uiWidth)
         {
-            scaleX = (float)backDesc.Width / (float)skyDesc.Width;
+            scaleX = (float)backInfo.uiWidth / (float)skyInfo.uiWidth;
         }
-        if (backDesc.Height != skyDesc.Height)
+        if (backInfo.uiHeight != skyInfo.uiHeight)
         {
-            scaleY = (float)backDesc.Height / (float)skyDesc.Height;
+            scaleY = (float)backInfo.uiHeight / (float)skyInfo.uiHeight;
         }
     }
     if (sourceWidth > (float)pTexture->GetWidth() || sourceHeight > (float)pTexture->GetHeight())
@@ -730,7 +723,7 @@ bool CreateTextures(RedTexture* pTexture, const PblVector3& vPosition, float fSi
     rect.maxX = sourceWidth * scaleX / (float)pTexture->GetWidth();
     rect.maxY = sourceHeight * scaleY / (float)pTexture->GetHeight();
 
-    pcRedPrimitive* pClear = pcRedPrimitive::Create(D3DPT_TRIANGLESTRIP, 515, sizeof(SampleVertex), 4, 0, false);
+    pcRedPrimitive* pClear = pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, 515, sizeof(SampleVertex), 4, 0, false);
     SampleVertex* pClearV = (SampleVertex*)pClear->BeginVertexData();
     if (!pClearV)
     {
@@ -748,7 +741,7 @@ bool CreateTextures(RedTexture* pTexture, const PblVector3& vPosition, float fSi
                                    gMatrixIdentity, transparent, 0x200, 0, 0, 0);
     pClear->Release();
 
-    pcRedPrimitive* pDisc = pcRedPrimitive::Create(D3DPT_TRIANGLESTRIP, RVF,
+    pcRedPrimitive* pDisc = pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, RVF,
                                                    sizeof(VERTEX), 42, 0, false);
     pDisc->SetBoundingBox(s_boundingBox);
     CompressedPos::SetBoundingBox(s_boundingBox);
@@ -774,7 +767,7 @@ bool CreateTextures(RedTexture* pTexture, const PblVector3& vPosition, float fSi
 
     if (!bSunAndHalo && FLRenderer::GetFarSceneRange() > FLRenderer::GetNearSceneFadeStart())
     {
-        pcRedPrimitive* pFade = pcRedPrimitive::Create(D3DPT_TRIANGLESTRIP, 515, sizeof(SampleVertex), 4, 0, false);
+        pcRedPrimitive* pFade = pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, 515, sizeof(SampleVertex), 4, 0, false);
         SampleVertex* pFadeV = (SampleVertex*)pFade->BeginVertexData();
         if (!pFadeV)
         {
@@ -801,7 +794,7 @@ bool CreateTextures(RedTexture* pTexture, const PblVector3& vPosition, float fSi
     if (bSunAndHalo || FLRenderer::GetNearSceneFadeStart() >= FLRenderer::GetFarSceneRange())
     {
         RedTexture* pOld = RedRenderer::pcGetRenderTarget();
-        IDirect3DSurface9* pDepth = RedRenderer::pcGetDepthTarget();
+        RedDepthSurface* pDepth = RedRenderer::pcGetDepthTarget();
         RedViewport viewport;
         RedRenderer::pcGetViewport(viewport);
         RedRenderer::pcSetRenderTarget(pTexture, pDepth);
@@ -811,24 +804,13 @@ bool CreateTextures(RedTexture* pTexture, const PblVector3& vPosition, float fSi
         RedRenderer::pcSetViewport(viewport);
     }
 
-    IDirect3DSurface9* pSource;
-    IDirect3DSurface9* pSun;
-    IDirect3DSurface9* pSample;
-    RedRenderer::pcGetDevice()->GetRenderTarget(0, &pSource);
-    ((IDirect3DTexture9*)pTexture->pcGetD3DTexture())->GetSurfaceLevel(0, &pSun);
-    ((IDirect3DTexture9*)s_sampleTex->pcGetD3DTexture())->GetSurfaceLevel(0, &pSample);
-    RedRenderer::pcGetDevice()->StretchRect(pSource, &source, pSun, &dest, D3DTEXF_NONE);
-    if (!bSunAndHalo)
-    {
-        RECT sampleDest = { 0, 0, 16, 16 };
-        RedRenderer::pcGetDevice()->StretchRect(pSource, &source, pSample, &sampleDest,
-                                                D3DTEXF_NONE);
-    }
-    pSource->Release(); pSun->Release(); pSample->Release();
+    RECT sampleDest = { 0, 0, 16, 16 };
+    RedRenderer::pcCopyRenderTarget(&source, pTexture, &dest, s_sampleTex, &sampleDest,
+                                    !bSunAndHalo);
     if (!bSunAndHalo)
     {
         RedTexture* pOld = RedRenderer::pcGetRenderTarget();
-        IDirect3DSurface9* pDepth = RedRenderer::pcGetDepthTarget();
+        RedDepthSurface* pDepth = RedRenderer::pcGetDepthTarget();
         RedViewport viewport;
         RedRenderer::pcGetViewport(viewport);
         RedRenderer::pcSetRenderTarget(s_intensityTex, 0);
@@ -896,7 +878,7 @@ void RenderFlareOuts(RedTexture* pTexture, const PblVector3& vPosition, float fS
     }
     const unsigned int vertexCount = pVertex - pBase;
     pBuffer->Unlock();
-    pcRedPrimitive* pPrimitive = pcRedPrimitive::Create(D3DPT_TRIANGLELIST,
+    pcRedPrimitive* pPrimitive = pcRedPrimitive::Create(RED_PT_TRIANGLELIST,
                                                          vertexCount / 3, RVF, vertexCount,
                                                          startVertex, pBuffer, 0, 0);
     pPrimitive->m_bbox = s_boundingBox;
@@ -929,7 +911,7 @@ void SunFlare::RenderSunRings(const PblVector3& vPosition, float fSize, float fT
     EmitSunRings(pVertices, vPosition, fSize, fTexU, fTexV);
     const int iNumVertices = pVertices - pBase;
     pBuffer->Unlock();
-    pcRedPrimitive* pPrimitive = pcRedPrimitive::Create(D3DPT_TRIANGLESTRIP,
+    pcRedPrimitive* pPrimitive = pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP,
         iNumVertices - 2, RVF, iNumVertices, uiStart, pBuffer, 0, 0);
     pPrimitive->m_bbox = s_boundingBox;
     RedRenderer::pcRenderPrimitive(pPrimitive, s_pRingShader,

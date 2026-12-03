@@ -20,7 +20,7 @@ RedDirectionalLight::RedDirectionalLight(const PblVector3& vDirection,
       m_fProjTexTileU(1.0f), m_fProjTexTileV(1.0f)
 {
     memset(&m_d3dLight, 0, sizeof(m_d3dLight));
-    m_d3dLight.Type = D3DLIGHT_DIRECTIONAL;
+    m_d3dLight.Type = RED_LIGHT_DIRECTIONAL;
 
     SetColor(color);
     SetDirection(vDirection);
@@ -122,7 +122,7 @@ void RedDirectionalLight::SetDirection(const PblVector3& vDirection)
         m_vDirection = Normalize(vDirection);
     }
 
-    m_d3dLight.Direction = *(const D3DVECTOR*)&m_vDirection;
+    m_d3dLight.Direction = *(const D3DXVECTOR3*)&m_vDirection;
     m_bProjectionDirty = true;
 }
 

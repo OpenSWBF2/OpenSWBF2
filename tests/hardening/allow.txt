@@ -182,7 +182,7 @@ src\RedEngineFL\Memory\RedMemoryPool.cpp|(char**)((char*)mPool + (mCount - 1) * 
 src\RedEngineFL\Memory\RedMemoryPool.cpp|(char**)((char*)mFree + i * mSize)|x64:fixed:WIDTH-04 rounds mSize up to sizeof(void*) in the constructor and Create so every block holds the char* link
 src\RedEngineFL\Memory\RedMemoryPool.cpp|(char**)((char*)mFree + (mGrow - 1) * mSize)|x64:fixed:WIDTH-04 rounds mSize up to sizeof(void*) in the constructor and Create so every block holds the char* link
 src\RedEngineFL\Util\RedLocalizeDB.cpp|(FLLocalizeEntry*)((char*)pEntry + pEntry->mEntryLen)|x64:safe:byte length stored in the file record
-src\RedEngineFL\Util\RedScreenShot.cpp|(const unsigned int*)((unsigned char*)rect.pBits + rect.Pitch * y)|x64:safe:D3D row pitch in bytes inside the locked surface
+src\RedEngineFL\Util\RedScreenShot.cpp|(const unsigned int*)((unsigned char*)kImage.pBits + kImage.iPitch * y)|x64:safe:D3D row pitch in bytes inside the locked surface
 src\SoundFL\source\sndbufferio.cpp|(void*)(mOffset + (char*)mBuffer)|x64:safe:byte offset or sizeof(T) step inside one allocation sized with sizeof
 src\SoundFL\source\sndsamplebankbase.cpp|(Sample*)((char*)pMemory + sizeof(SampleBank))|x64:safe:byte offset or sizeof(T) step inside one allocation sized with sizeof
 src\SoundFL\source\sndsamplebankbase.cpp|(void*)(GetBaseAddress() - uiSize + uiRAMSize)|x64:safe:uintptr_t sample RAM address minus a byte count inside the one sample RAM block

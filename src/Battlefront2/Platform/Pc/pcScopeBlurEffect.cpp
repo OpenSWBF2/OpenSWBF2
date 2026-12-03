@@ -51,8 +51,8 @@ void ScopeBlurEffect::PlatformInit()
         0x5c6e1222 /* "clear" */, 0x403, 0, 0, 4, RedColor::WHITE, RedColor::BLACK, 32.0f);
     m_pFilterShader = (pcFilterCopyShader*)pcRedShader::Create(
         0xfb9eb106 /* "FilterCopy" */, 0x202, 0, 0, 0, RedColor::WHITE, RedColor::BLACK, 32.0f);
-    m_pBlurTexture = new RedTexture(256, 256, D3DFMT_A8R8G8B8, 1, D3DUSAGE_RENDERTARGET,
-                                    D3DPOOL_DEFAULT, 0);
+    m_pBlurTexture = new RedTexture(256, 256, RED_FMT_A8R8G8B8, 1, RED_USAGE_RENDERTARGET,
+                                    RED_POOL_DEFAULT, 0);
 }
 
 // FUNCTION: SWBF2 0x00426880
@@ -91,12 +91,12 @@ void ScopeBlurEffect::Render(unsigned int value) const
     RedViewport viewport;
     pcRedPrimitive* pPrimitive;
 
-    if ((RedRenderer::pcGetDeviceCaps().DevCaps2 & D3DDEVCAPS2_CAN_STRETCHRECT_FROM_TEXTURES) &&
+    if (RedRenderer::pcCanStretchFromTextures() &&
         RedRenderer::pcGetRenderOptions().distortion)
     {
         pcCopyBackBuffer();
 
-        pPrimitive = pcRedPrimitive::Create(D3DPT_TRIANGLESTRIP, 0x202, 20, 4, 0, false);
+        pPrimitive = pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, 0x202, 20, 4, 0, false);
         FilterVertex* pFilterVerts = (FilterVertex*)pPrimitive->BeginVertexData();
         if (!pFilterVerts)
         {
@@ -141,7 +141,7 @@ void ScopeBlurEffect::Render(unsigned int value) const
 
     m_pClearShader->m_pAlphaMaskTex = RedTexture::Find(0xF745F270 /* "blurmask" */);
 
-    pPrimitive = pcRedPrimitive::Create(D3DPT_TRIANGLESTRIP, 0x403, 32, 4, 0, false);
+    pPrimitive = pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, 0x403, 32, 4, 0, false);
     BlurVertex* pVerts = (BlurVertex*)pPrimitive->BeginVertexData();
     if (!pVerts)
     {
@@ -187,12 +187,5 @@ void ScopeBlurEffect::pcCopyBackBuffer() const
     destRect.right = m_pBlurTexture->GetWidth();
     destRect.bottom = m_pBlurTexture->GetHeight();
 
-    IDirect3DSurface9* pBackBuffer;
-    RedRenderer::pcGetDevice()->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &pBackBuffer);
-    IDirect3DSurface9* pSurface;
-    ((IDirect3DTexture9*)m_pBlurTexture->m_pTexture)->GetSurfaceLevel(0, &pSurface);
-    RedRenderer::pcGetDevice()->StretchRect(pBackBuffer, &srcRect, pSurface, &destRect,
-                                            D3DTEXF_NONE);
-    pBackBuffer->Release();
-    pSurface->Release();
+    RedRenderer::pcCopyBackBuffer(&srcRect, m_pBlurTexture, &destRect);
 }

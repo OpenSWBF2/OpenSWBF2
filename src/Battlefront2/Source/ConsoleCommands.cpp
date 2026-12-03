@@ -12,9 +12,11 @@ int __cdecl DumpHardware(RedConsole* pConsole, unsigned int uiArgc, char const* 
 // FUNCTION: SWBF2 0x00483220
 int __cdecl DumpHardware(RedConsole* pConsole, unsigned int, char const*)
 {
-    D3DADAPTER_IDENTIFIER9 identifier = RedRenderer::pcGetAdaptorIdentifier();
-    pConsole->PrintfMsg("Vendor Id 0x%X\n", identifier.VendorId);
-    pConsole->PrintfMsg("Device Id 0x%X\n", identifier.DeviceId);
+    unsigned long ulVendor;
+    unsigned long ulDevice;
+    RedRenderer::pcGetAdapterIds(ulVendor, ulDevice);
+    pConsole->PrintfMsg("Vendor Id 0x%X\n", ulVendor);
+    pConsole->PrintfMsg("Device Id 0x%X\n", ulDevice);
     if (RedAutoSettings::DeviceOptionsFound())
     {
         pConsole->PrintfMsg("Device match found in device.def ... override options used \n");

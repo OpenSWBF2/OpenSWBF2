@@ -904,3 +904,80 @@ TEST_CASE_NAMED(FHardeningSourceTest22, "Unit::Hardening::d3dx-sdk-include", "[E
     CHECK(RowPasses("d3dx-sdk-include", kGoodIn, sDetail));
     CHECK(sDetail.empty());
 }
+
+TEST_CASE_NAMED(FHardeningSourceTest23, "Unit::Hardening::d3d9-seam", "[EngineFilter]")
+{
+    const std::vector<std::string> kPlanted = {"RedRenderer::pcGetDevice()->Clear(0, 0, 0, 0, 1.0f, 0);",
+                                               "IDirect3DSurface9* pSurface;",
+                                               "LPDIRECT3DTEXTURE9 pTexture;",
+                                               "D3DXLoadSurfaceFromSurface(0, 0, 0, 0, 0, 0, 0, 0);",
+                                               "D3DCAPS9 kCaps;",
+                                               "_D3DFORMAT eFormat;",
+                                               "D3DSURFACE_DESC kDesc;",
+                                               "pcRedPrimitive::Create(D3DPT_TRIANGLESTRIP, 4);",
+                                               "D3DVECTOR vPos;",
+                                               "if (!pTexture->m_pTexture)",
+                                               "kTexture.m_pTexture = 0;",
+                                               "rSM.m_pD3DDev->Present(0, 0, 0, 0);",
+                                               "dx::StateManager_DX::GetInstance().DirectSetFVF(0);",
+                                               "RedRenderer::m_pD3D->Release();",
+                                               "uiWidth = RedRenderer::m_d3dpp.BackBufferWidth;",
+                                               "uiWidth = RedRenderer::m_d3dppLast.BackBufferWidth;",
+                                               "uiVendor = RedRenderer::m_adaptorIdentifier.VendorId;",
+                                               "uiCaps = RedRenderer::m_deviceCaps.MaxTextureWidth;",
+                                               "uiX = RedRenderer::m_viewport.X;",
+                                               "RedRenderer::m_pBackBufferSurface->Release();",
+                                               "RedRenderer::m_pDepthSurface->Release();",
+                                               "RedRenderer::m_curDepthTarget->Release();",
+                                               "RedRenderer::m_curStream[0]->Release();",
+                                               "RedRenderer::m_pVisibility[0]->Release();",
+                                               "RedRenderer::m_pd3dQuery->Release();",
+                                               "kStream.m_pStreamData->Release();",
+                                               "kState.m_PixelShader->Release();",
+                                               "kState.m_VertexShader->Release();",
+                                               "kState.m_VertexShaderDecl->Release();",
+                                               "kState.m_Textures[0]->Release();",
+                                               "pPixelShader->m_pD3DPixelShader->Release();",
+                                               "pVertexShader->m_pD3DVertexShader->Release();",
+                                               "pFormat->m_pVertexDeclaration->Release();",
+                                               "uiCaps = rSM.capabilities_.MaxTextureWidth;",
+                                               "pVertexBuffer->m_buffer->Release();",
+                                               "uiSize = kIndexBuffer.m_desc.Size;",
+                                               "#include <d3d9.h>",
+                                               "#  include \"d3d9types.h\"",
+                                               "#include <D3D9Caps.h>",
+                                               "uiCaps = RedRenderer::pcGetDeviceCaps().MaxTextureWidth;",
+                                               "uiWidth = RedRenderer::pcGetPresentParameters().BackBufferWidth;",
+                                               "uiVendor = RedRenderer::pcGetAdaptorIdentifier().VendorId;",
+                                               "pTexture->pcGetD3DTexture()->Release();",
+                                               "RedRenderer::internalGetD3DVisibilityQuery()->Release();",
+                                               "RedRenderer::CreateFakeD3D();",
+                                               "RedRenderer::CreateFakeDevice();",
+                                               "RedRenderer::m_pd3dDevice->Present(0, 0, 0, 0);",
+                                               "pObject = Direct3DCreate9(32);",
+                                               "D3DXCheckTextureRequirements(0, 0, 0, 0, 0, 0, 0);",
+                                               "if (hr == D3D_OK)"};
+    Hardening::MemoryTree kTree;
+    kTree.Add("src\\RedEngineFL\\Graphics\\PC\\a.cpp", Content(kPlanted));
+    kTree.Add("src\\FFmpegFL\\libavutil\\pixfmt.h", Content(kPlanted));
+    kTree.Add("src\\PebbleFL\\pc\\pcD3dxMath.h",
+              Content({"#include <d3d9.h>", "struct D3DXVECTOR3 : public D3DVECTOR",
+                       "struct D3DXMATRIX : public D3DMATRIX"}));
+    kTree.Add("src\\Battlefront2\\Source\\b.cpp",
+              Content({"#include <windows.h>", "#include \"PebbleFL/pc/pcD3dxMath.h\"", "D3DXVECTOR3 v;", "D3DXMATRIX m;", "DisplayLogic::D3DWindowed(m);",
+                       "pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, 4);", ": m_pTexture(pTexture)",
+                       "return m_pTexture;", "if (!pTexture->pcHasDeviceTexture())",
+                       "RedRenderer::pcSetGammaRamp(kRamp);", "delete[] m_buffer;",
+                       "m_desc = kDesc;", "m_viewportScale = 1.0f;", "m_pD3DDevice2 = 0;"}));
+    Hardening::MemoryTree kBad = kTree;
+    kBad.Add("src\\Battlefront2\\Source\\a.cpp", Content(kPlanted));
+    std::vector<int> kAllLines;
+    for (size_t i = 0; i < kPlanted.size(); ++i)
+    {
+        kAllLines.push_back((int)i + 1);
+    }
+    CHECK(RowDetail("d3d9-seam", Input(kBad)) == LineHits("src\\Battlefront2\\Source\\a.cpp", kAllLines));
+    std::string sDetail;
+    CHECK(RowPasses("d3d9-seam", Input(kTree), sDetail));
+    CHECK(sDetail.empty());
+}

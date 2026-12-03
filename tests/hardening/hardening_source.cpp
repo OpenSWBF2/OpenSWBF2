@@ -369,7 +369,7 @@ std::vector<RegexRowDef> BuildRegexRows()
          R"rx(__fastcall\s*\*?\s*(?:\w+::)*\w*\s*\)?\s*\(\s*(?:const\s+)?\w+\s*\*\s*\w*\s*,\s*int\s*,\s*unsigned\b)rx",
          R"rx(__fastcall\s+(?:\w+::)*\w+\s*\((?=[^(){};]*\)\s*\{)\s*(?:(?:const\s+)?[\w:]+(?:\s+(?:int|char|short|long))?(?:\s*[*&]+\s*|\s+)(?!(?:int|char|short|long|const)\b)\w+\s*,\s*int|int\s*,\s*(?:const\s+)?[\w:]+(?:\s+(?:int|char|short|long))?(?:\s*[*&]+\s*|\s+)(?!(?:int|char|short|long|const)\b)\w+)\s*[,)])rx"}));
     kRows.push_back(Row(
-        "d3dx-decl", R"rx(\\src\\(?!PebbleFL\\pc\\(?:pcD3dxLink(?:X64|X86)?\.cpp|pcD3dxMath\.h)$))rx", false, 0, 0,
+        "d3dx-decl", R"rx(\\src\\(?!(?:PebbleFL\\pc\\(?:pcD3dxLink(?:X64|X86)?\.cpp|pcD3dxMath\.h)|RedEngineFL\\Graphics\\PC\\pcRedTexture\.cpp)$))rx", false, 0, 0,
         {R"rx(extern\s*"C"[^;{}]*?\bD3DX\w*\s*\()rx",
          R"rx((?:\b_{1,2}stdcall|\bWINAPI|\bAPIENTRY|\bCALLBACK|\bSTDMETHODCALLTYPE|\bSTDAPICALLTYPE|\bNTAPI|\bPASCAL)\b(?:\s|/\*.*?\*/)*(?:(?:const\s+)?[\w:]+(?:\s*\*+\s*|\s+)(?:/\*.*?\*/\s*)*)?D3DX\w*\s*\()rx"}));
     kRows.push_back(Row("d3dx-sdk-include", 0, true, 0, "D3dxSdkIncludeAllow",
@@ -419,6 +419,21 @@ std::vector<RegexRowDef> BuildRegexRows()
          R"rx([!=]=\s*(?:\w+(?:\(\s*\))?(?:\.|->))*(?:\w+::)?GetHandleId\s*\()rx",
          R"rx((?:&&|\|\||\b(?:if|while)\s*\(|!)\s*(?:\w+(?:\(\s*\))?(?:\.|->))*(?:\w+::)?GetHandleId\s*\(\s*\)\s*(?:\)|&&|\|\||\?))rx",
          R"rx(\bGameObjectHandleId\b)rx"}));
+    RegexRowDef kSeam = Row(
+        "d3d9-seam", R"rx(\\src\\(?!RedEngineFL\\Graphics\\PC\\))rx", false, 0, 0,
+        {R"rx(\bpcGet(?:Device|DeviceCaps|PresentParameters|AdaptorIdentifier|D3DTexture)\b|\binternalGetD3DVisibilityQuery\b|\bCreateFake(?:D3D|Device)\b|\bm_pd3dDevice\b|\bI?Direct3D\w*|\bLPDIRECT3D\w*|\bD3DX(?:CheckTextureRequirements|LoadSurfaceFromSurface)\b|(?:->|\.)m_pTexture\b)rx",
+         R"rx(\bm_(?:pD3DDev|pD3D|d3dpp|d3dppLast|adaptorIdentifier|deviceCaps|viewport|pBackBufferSurface|pDepthSurface|curDepthTarget|curStream|pVisibility|pd3dQuery|pStreamData|PixelShader|VertexShader|VertexShaderDecl|Textures|pD3DPixelShader|pD3DVertexShader|pVertexDeclaration)\b|\bcapabilities_\b|\bStateManager_DX\b|(?:->|\.)m_(?:buffer|desc)\b)rx",
+         R"rx(\b_?D3D(?!X|VECTOR\b|MATRIX\b)[A-Z0-9]+\b)rx", R"rx(\bD3D[A-Z0-9]*_\w+)rx"});
+    RegexRuleDef kMathBase;
+    kMathBase.pPath = Path(R"rx(\\src\\(?!PebbleFL\\pc\\pcD3dxMath\.h$))rx");
+    kMathBase.pPattern = std::make_shared<RegexPattern>(R"rx(\bD3D(?:VECTOR|MATRIX)\b)rx", false);
+    kSeam.kRules.push_back(kMathBase);
+    RegexRuleDef kInclude;
+    kInclude.pPath = kMathBase.pPath;
+    kInclude.pPattern =
+        std::make_shared<RegexPattern>(R"rx((?i)#\s*include\s*[<"][^>"]*\bd3d9(?:types|caps)?\.h\s*[>"])rx", false);
+    kSeam.kRules.push_back(kInclude);
+    kRows.push_back(kSeam);
     return kRows;
 }
 
@@ -1528,6 +1543,7 @@ const SourceRowDef kSourceRows[] = {
     {"galaxy-factory-seam", 0},
     {"steamid-abi", 0},
     {"handle-raw", 0},
+    {"d3d9-seam", 0},
     {"char-spacer", RunCharSpacer},
     {"offset-hack", RunOffsetHack},
     {"allow-x64-verdict", RunAllowVerdict},
