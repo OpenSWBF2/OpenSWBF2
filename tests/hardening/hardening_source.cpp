@@ -1518,6 +1518,123 @@ bool RunUploadExcludes(const SourceInput& kIn, std::vector<std::string>& kHits, 
     return true;
 }
 
+bool WhollyInsideTest(const std::string& sCode)
+{
+    std::vector<std::string> kLines;
+    size_t uStart = 0;
+    while (uStart <= sCode.size())
+    {
+        size_t uEnd = sCode.find('\n', uStart);
+        if (uEnd == std::string::npos)
+        {
+            uEnd = sCode.size();
+        }
+        const std::string sLine = CollapseSpace(TrimSpace(sCode.substr(uStart, uEnd - uStart)));
+        if (!sLine.empty())
+        {
+            kLines.push_back(sLine);
+        }
+        uStart = uEnd + 1;
+    }
+    if (kLines.size() < 2 || kLines.front() != "#ifdef OPENSWBF2_TEST" || kLines.back() != "#endif")
+    {
+        return false;
+    }
+    int iDepth = 0;
+    for (size_t i = 0; i < kLines.size(); ++i)
+    {
+        const std::string& sLine = kLines[i];
+        if (iDepth == 0 && i != 0)
+        {
+            return false;
+        }
+        if (sLine.compare(0, 3, "#if") == 0 || sLine.compare(0, 4, "# if") == 0)
+        {
+            ++iDepth;
+        }
+        else if (sLine.compare(0, 6, "#endif") == 0 || sLine.compare(0, 7, "# endif") == 0)
+        {
+            --iDepth;
+        }
+        else if (iDepth == 1 && (sLine.compare(0, 3, "#el") == 0 || sLine.compare(0, 4, "# el") == 0))
+        {
+            return false;
+        }
+    }
+    return iDepth == 0;
+}
+
+bool RunShaderBytecode(const SourceInput& kIn, std::vector<std::string>& kHits, std::string& sError)
+{
+    static const RegexPattern kCreate(R"rx(\bCreate(?:Vertex|Pixel)Shader\b)rx", false);
+    static const RegexPattern kCreateFromOffset(R"rx(\bpfnCreate(?:Vertex|Pixel)\s*\([^;]*\buiOffset\b)rx", false);
+    static const char* const kpcTestOnly = "src\\RedEngineFL\\Graphics\\PC\\pcRetailShaderPrograms.cpp";
+    static const char* const kapcNamers[] = {"src\\RedEngineFL\\Graphics\\PC\\pcGammaPass.cpp",
+                                             "src\\RedEngineFL\\Graphics\\PC\\pcRedPixelShader.cpp",
+                                             "src\\RedEngineFL\\Graphics\\PC\\pcRedRenderer.cpp",
+                                             "src\\RedEngineFL\\Graphics\\PC\\pcRedRenderer.h",
+                                             "src\\RedEngineFL\\Graphics\\PC\\pcRedVertexShader.cpp", kpcTestOnly};
+    const size_t uNamers = sizeof(kapcNamers) / sizeof(kapcNamers[0]);
+    std::vector<TextFile> kFiles;
+    if (!SourceTree(kIn, "src", true, kFiles, sError))
+    {
+        return false;
+    }
+    std::vector<bool> kSeen(uNamers, false);
+    for (size_t f = 0; f < kFiles.size(); ++f)
+    {
+        std::string sCode;
+        if (!BlankComments(kFiles[f].sText, sCode, sError))
+        {
+            sError = kFiles[f].sRel + ": " + sError;
+            return false;
+        }
+        if (_stricmp(kFiles[f].sRel.c_str(), kpcTestOnly) != 0)
+        {
+            RegexMatcher kChunkBytes(kCreateFromOffset, sCode);
+            while (kChunkBytes.FindNext())
+            {
+                kHits.push_back(kFiles[f].sRel + ":" +
+                                std::to_string(LineAt(sCode, kChunkBytes.GetMatchBeginning())) +
+                                " passes chunk bytes at an offset to a program create function");
+            }
+        }
+        RegexMatcher kMatcher(kCreate, sCode);
+        if (!kMatcher.FindNext())
+        {
+            continue;
+        }
+        size_t uNamer = 0;
+        while (uNamer < uNamers && _stricmp(kFiles[f].sRel.c_str(), kapcNamers[uNamer]) != 0)
+        {
+            ++uNamer;
+        }
+        if (uNamer == uNamers)
+        {
+            kHits.push_back(kFiles[f].sRel + ":" + std::to_string(LineAt(sCode, kMatcher.GetMatchBeginning())) +
+                            " creates a shader program outside the listed files");
+            continue;
+        }
+        kSeen[uNamer] = true;
+        if (_stricmp(kFiles[f].sRel.c_str(), kpcTestOnly) != 0)
+        {
+            continue;
+        }
+        if (!WhollyInsideTest(sCode))
+        {
+            kHits.push_back(kFiles[f].sRel + " is not wholly inside #ifdef OPENSWBF2_TEST");
+        }
+    }
+    for (size_t i = 0; i < uNamers; ++i)
+    {
+        if (!kSeen[i])
+        {
+            kHits.push_back(std::string(kapcNamers[i]) + " is listed and creates no shader program");
+        }
+    }
+    return true;
+}
+
 typedef bool (*RowFn)(const SourceInput& kIn, std::vector<std::string>& kHits, std::string& sError);
 
 struct SourceRowDef
@@ -1555,6 +1672,7 @@ const SourceRowDef kSourceRows[] = {
     {"steam-api64-pins", RunSteamApi64Pins},
     {"ascii-scanned", RunAsciiScanned},
     {"upload-excludes", RunUploadExcludes},
+    {"shader-bytecode-test-only", RunShaderBytecode},
 };
 
 }

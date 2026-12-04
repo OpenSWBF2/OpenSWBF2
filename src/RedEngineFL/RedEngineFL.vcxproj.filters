@@ -198,6 +198,15 @@
     <ClCompile Include="Graphics\PC\pcRedTexture.cpp">
       <Filter>Graphics\PC</Filter>
     </ClCompile>
+    <ClCompile Include="Graphics\PC\pcRedTextureChunk.cpp">
+      <Filter>Graphics\PC</Filter>
+    </ClCompile>
+    <ClCompile Include="Graphics\PC\pcShaderChunk.cpp">
+      <Filter>Graphics\PC</Filter>
+    </ClCompile>
+    <ClCompile Include="Graphics\PC\pcShaderPrograms.cpp">
+      <Filter>Graphics\PC</Filter>
+    </ClCompile>
     <ClCompile Include="Application\pc\pcRedFootprint.cpp">
       <Filter>Application\pc</Filter>
     </ClCompile>
@@ -435,6 +444,9 @@
     <ClCompile Include="Graphics\PC\pcRenderTier.cpp">
       <Filter>Graphics\PC</Filter>
     </ClCompile>
+    <ClCompile Include="Graphics\PC\pcRetailShaderPrograms.cpp">
+      <Filter>Graphics\PC</Filter>
+    </ClCompile>
     <ClCompile Include="Graphics\PC\pcGammaPass.cpp">
       <Filter>Graphics\PC</Filter>
     </ClCompile>
@@ -606,6 +618,27 @@
       <Filter>Graphics\PC</Filter>
     </ClInclude>
     <ClInclude Include="Graphics\PC\pcRedTexture.h">
+      <Filter>Graphics\PC</Filter>
+    </ClInclude>
+    <ClInclude Include="Graphics\PC\pcRedTextureChunk.h">
+      <Filter>Graphics\PC</Filter>
+    </ClInclude>
+    <ClInclude Include="Graphics\PC\pcShaderChunk.h">
+      <Filter>Graphics\PC</Filter>
+    </ClInclude>
+    <ClInclude Include="Graphics\PC\pcShaderPrograms.h">
+      <Filter>Graphics\PC</Filter>
+    </ClInclude>
+    <ClInclude Include="Graphics\PC\pcShaderFlush.h">
+      <Filter>Graphics\PC</Filter>
+    </ClInclude>
+    <ClInclude Include="Graphics\PC\pcShaderVariant.h">
+      <Filter>Graphics\PC</Filter>
+    </ClInclude>
+    <ClInclude Include="Graphics\PC\pcLightStages.h">
+      <Filter>Graphics\PC</Filter>
+    </ClInclude>
+    <ClInclude Include="Graphics\PC\pcClearClip.h">
       <Filter>Graphics\PC</Filter>
     </ClInclude>
     <ClInclude Include="Graphics\PC\pcRedVertexBuffer.h">

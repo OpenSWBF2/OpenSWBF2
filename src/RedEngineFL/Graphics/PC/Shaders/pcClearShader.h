@@ -64,6 +64,8 @@ public:
 
     void SetBlendMode(BlendModeT mode) { m_blendMode = mode; }
 
+    bool BindPrograms() const;
+
     pcRedVertexFormat* m_pVertexFormat;
     RedTexture* m_pTex;
     RedTexture* m_pAlphaMaskTex;

@@ -2,6 +2,12 @@
 
 class PblFileChunk;
 
+namespace pcRedTextureChunk
+{
+struct InfoT;
+struct LockT;
+}
+
 #ifndef SWBF2_GRAPHICS_PC_PCREDTEXTURE_H
 #define SWBF2_GRAPHICS_PC_PCREDTEXTURE_H
 
@@ -50,9 +56,9 @@ public:
 
     static bool pcIsLuminosityFormat(_D3DFORMAT format);
 
-    void pcReadFormat(PblFileChunk& chunk, _D3DFORMAT format);
+    bool pcReadFormat(const pcRedTextureChunk::InfoT& rInfo);
 
-    void pcReadLevel(PblFileChunk& chunk, unsigned int uiSkip, int iFace);
+    bool pcReadLevel(unsigned int uiFace, unsigned int uiLevel, pcRedTextureChunk::LockT& rLock);
 
     enum pcRedTextureTypeT
     {

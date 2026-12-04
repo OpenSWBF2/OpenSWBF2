@@ -7,82 +7,60 @@
 namespace
 {
 
-const char* kCapsWarning = "render tier: device caps";
+const char* kCapsError = "render tier: device caps";
 const char* kPipeWarning = "render tier: shader definition 0x1234abcd declares pipeline 0, refused";
 
-struct Caps
-{
-    unsigned long ulVertexShader;
-    unsigned long ulPixelShader;
-    unsigned long ulConstants;
-};
-
-Caps Floored(unsigned long ulVertexShader, unsigned long ulPixelShader, unsigned long ulConstants)
-{
-    Caps kCaps = {ulVertexShader, ulPixelShader, ulConstants};
-    RenderTier::FloorCaps(kCaps.ulVertexShader, kCaps.ulPixelShader, kCaps.ulConstants);
-    return kCaps;
 }
 
-}
-
-TEST_CASE_NAMED(FRenderTierTest1, "Unit::RenderTier::caps at shader model 1.1 select prog1 silently", "[SmokeFilter]")
+TEST_CASE_NAMED(FRenderTierTest1, "Unit::RenderTier::caps at shader model 3 are accepted silently and select prog2", "[SmokeFilter]")
 {
     RenderTier::ResetWarnings();
     LogCapture kLog;
-    const Caps kCaps = Floored(0xFFFE0101, 0xFFFF0101, 96);
-    CHECK(kCaps.ulVertexShader == 0xFFFE0101);
-    CHECK(kCaps.ulPixelShader == 0xFFFF0101);
-    CHECK(kCaps.ulConstants == 96);
-    CHECK(RenderTier::PipelineFromCaps(kCaps.ulPixelShader) == RenderTier::kPipeProg1);
-    CHECK(kLog.Count(kCapsWarning) == 0);
+    CHECK(RenderTier::AcceptCaps(0xFFFE0300, 0xFFFF0300, 256));
+    CHECK(RenderTier::AcceptCaps(0xFFFE0300, 0xFFFF0300, 8192));
+    CHECK(RenderTier::AcceptCaps(0xFFFE0300, 0xFFFF0300, 97));
+    CHECK(RenderTier::PipelineFromCaps(0xFFFF0300) == RenderTier::kPipeProg2);
+    CHECK(kLog.Count(kCapsError) == 0);
 }
 
-TEST_CASE_NAMED(FRenderTierTest2, "Unit::RenderTier::caps with ps 2.0 select prog2 silently", "[SmokeFilter]")
+TEST_CASE_NAMED(FRenderTierTest2, "Unit::RenderTier::caps below shader model 3 are refused with one Error and are not raised", "[SmokeFilter]")
 {
     RenderTier::ResetWarnings();
+    AddExpectedErrorPlain("render tier: device caps vs 0xfffe0200 ps 0xffff0200 with 256 vertex shader constants are "
+                          "below shader model 3, the renderer cannot start",
+                          EAutomationExpectedMessageFlags::Exact, 1);
     LogCapture kLog;
-    const Caps kCaps = Floored(0xFFFE0101, 0xFFFF0200, 96);
-    CHECK(kCaps.ulPixelShader == 0xFFFF0200);
-    CHECK(RenderTier::PipelineFromCaps(kCaps.ulPixelShader) == RenderTier::kPipeProg2);
-    CHECK(kLog.Count(kCapsWarning) == 0);
+    CHECK_FALSE(RenderTier::AcceptCaps(0xFFFE0200, 0xFFFF0200, 256));
+    CHECK_FALSE(RenderTier::AcceptCaps(0xFFFE0200, 0xFFFF0200, 256));
+    CHECK_FALSE(RenderTier::AcceptCaps(0xFFFE0101, 0xFFFF0101, 96));
+    CHECK(kLog.Count(kCapsError) == 1);
 }
 
-TEST_CASE_NAMED(FRenderTierTest3, "Unit::RenderTier::caps below the floor are raised to it and select prog1 with one Warning", "[SmokeFilter]")
+TEST_CASE_NAMED(FRenderTierTest3, "Unit::RenderTier::a vertex or pixel version or constant count below the floor alone refuses the caps", "[SmokeFilter]")
 {
-    RenderTier::ResetWarnings();
+    AddExpectedError("render tier: device caps", EAutomationExpectedMessageFlags::Contains, 3);
     LogCapture kLog;
-    const Caps kFirst = Floored(0xFFFE0000, 0xFFFF0000, 0);
-    const Caps kSecond = Floored(0xFFFE0000, 0xFFFF0000, 0);
-    CHECK(kFirst.ulVertexShader == 0xFFFE0101);
-    CHECK(kFirst.ulPixelShader == 0xFFFF0101);
-    CHECK(kFirst.ulConstants == 0x60);
-    CHECK(kSecond.ulVertexShader == 0xFFFE0101);
-    CHECK(RenderTier::PipelineFromCaps(kFirst.ulPixelShader) == RenderTier::kPipeProg1);
-    CHECK(kLog.Count(kCapsWarning) == 1);
-    CHECK(kLog.Count("render tier: device caps vs 0xfffe0000 ps 0xffff0000 with 0 vertex shader constants are below "
-                     "shader model 1.1, using the programmable pipeline") == 1);
+    RenderTier::ResetWarnings();
+    CHECK_FALSE(RenderTier::AcceptCaps(0xFFFE0200, 0xFFFF0300, 256));
+    RenderTier::ResetWarnings();
+    CHECK_FALSE(RenderTier::AcceptCaps(0xFFFE0300, 0xFFFF0200, 256));
+    RenderTier::ResetWarnings();
+    CHECK_FALSE(RenderTier::AcceptCaps(0xFFFE0300, 0xFFFF0300, 96));
+    CHECK(kLog.Count(kCapsError) == 3);
 }
 
-TEST_CASE_NAMED(FRenderTierTest4, "Unit::RenderTier::caps below the floor with ps 2.0 keep ps 2.0 and select prog2 with one Warning", "[SmokeFilter]")
+TEST_CASE_NAMED(FRenderTierTest4, "Unit::RenderTier::shader model 3 caps are accepted and shader model 1 caps are refused",
+                "[SmokeFilter]")
 {
     RenderTier::ResetWarnings();
+    AddExpectedErrorPlain("render tier: device caps vs 0xfffe0100 ps 0xffff0100 with 64 vertex shader constants are "
+                          "below shader model 3, the renderer cannot start",
+                          EAutomationExpectedMessageFlags::Exact, 1);
     LogCapture kLog;
-    const Caps kCaps = Floored(0xFFFE0000, 0xFFFF0200, 0);
-    CHECK(kCaps.ulVertexShader == 0xFFFE0101);
-    CHECK(kCaps.ulPixelShader == 0xFFFF0200);
-    CHECK(kCaps.ulConstants == 0x60);
-    CHECK(RenderTier::PipelineFromCaps(kCaps.ulPixelShader) == RenderTier::kPipeProg2);
-    CHECK(kLog.Count(kCapsWarning) == 1);
-}
-
-TEST_CASE_NAMED(FRenderTierTest5, "Unit::RenderTier::fake device caps select prog1 and prog2 silently", "[SmokeFilter]")
-{
-    RenderTier::ResetWarnings();
-    LogCapture kLog;
-    CHECK(RenderTier::PipelineFromCaps(Floored(0xFFFE0101, 0xFFFF0101, 96).ulPixelShader) == RenderTier::kPipeProg1);
-    CHECK(RenderTier::PipelineFromCaps(Floored(0xFFFE0101, 0xFFFF0200, 96).ulPixelShader) == RenderTier::kPipeProg2);
-    CHECK(kLog.Count(kCapsWarning) == 0);
+    CHECK(RenderTier::AcceptCaps(0xFFFE0300, 0xFFFF0300, 256));
+    CHECK(kLog.Count(kCapsError) == 0);
+    CHECK_FALSE(RenderTier::AcceptCaps(0xFFFE0100, 0xFFFF0100, 64));
+    CHECK(kLog.Count(kCapsError) == 1);
 }
 
 TEST_CASE_NAMED(FRenderTierTest6, "Unit::RenderTier::device.def fixed or unknown pipeline is refused with one Warning", "[SmokeFilter]")
@@ -124,17 +102,15 @@ TEST_CASE_NAMED(FRenderTierTest9, "Unit::RenderTier::device.def generation 2 to 
     CHECK(kLog.Count("render tier:") == 0);
 }
 
-TEST_CASE_NAMED(FRenderTierTest10, "Unit::RenderTier::the caps Warning does not depend on which floor runs first", "[SmokeFilter]")
+TEST_CASE_NAMED(FRenderTierTest10, "Unit::RenderTier::the caps Error does not depend on which check runs first", "[SmokeFilter]")
 {
     RenderTier::ResetWarnings();
+    AddExpectedError("render tier: device caps", EAutomationExpectedMessageFlags::Contains, 1);
     LogCapture kLog;
     CHECK(RenderTier::FloorGeneration(1) == 2);
-    const Caps kCaps = Floored(0xFFFE0000, 0xFFFF0000, 0);
-    const Caps kReread = Floored(kCaps.ulVertexShader, kCaps.ulPixelShader, kCaps.ulConstants);
-    CHECK(kReread.ulVertexShader >= 0xFFFE0101);
-    CHECK(kReread.ulPixelShader >= 0xFFFF0101);
-    CHECK(kReread.ulConstants >= 0x60);
-    CHECK(kLog.Count(kCapsWarning) == 1);
+    CHECK_FALSE(RenderTier::AcceptCaps(0xFFFE0000, 0xFFFF0000, 0));
+    CHECK_FALSE(RenderTier::AcceptCaps(0xFFFE0000, 0xFFFF0000, 0));
+    CHECK(kLog.Count(kCapsError) == 1);
     CHECK(kLog.Count("render tier: device.def generation=1 raised to 2") == 1);
 }
 
@@ -181,17 +157,18 @@ TEST_CASE_NAMED(FRenderTierTest14, "Unit::RenderTier::shader definition with pip
 TEST_CASE_NAMED(FRenderTierTest15, "Unit::RenderTier::ResetWarnings re-arms every source", "[SmokeFilter]")
 {
     RenderTier::ResetWarnings();
+    AddExpectedError("render tier: device caps", EAutomationExpectedMessageFlags::Contains, 2);
     LogCapture kLog;
     for (int i = 0; i < 2; ++i)
     {
         RenderTier::ResetWarnings();
-        Floored(0xFFFE0000, 0xFFFF0000, 0);
+        RenderTier::AcceptCaps(0xFFFE0000, 0xFFFF0000, 0);
         RenderTier::AcceptDevicePipeline(RenderTier::kPipeFixed, "fixed");
         RenderTier::FloorGeneration(1);
         RenderTier::OldTerrainShader(true);
         RenderTier::AcceptShaderPipe(0, 0x1234ABCDu);
     }
-    CHECK(kLog.Count(kCapsWarning) == 2);
+    CHECK(kLog.Count(kCapsError) == 2);
     CHECK(kLog.Count("render tier: device.def pipeline=") == 2);
     CHECK(kLog.Count("render tier: device.def generation=") == 2);
     CHECK(kLog.Count("render tier: sky OldTerrainShader") == 2);

@@ -1,4 +1,5 @@
 #include "pcRedTexture.h"
+#include "pcRedTextureChunk.h"
 
 #include "PebbleFL/pc/pcD3dxMath.h"
 #include <string.h>
@@ -7,6 +8,7 @@
 #include "PebbleFL/Common/PblFile.h"
 #include "PebbleFL/Common/PblUnicode.h"
 #include "RedEngineFL/Util/RedLocalizeDB.h"
+#include "RedEngineFL/Util/RedLog.h"
 
 #define D3DX_FILTER_NONE (1 << 0)
 
@@ -19,6 +21,39 @@ HRESULT WINAPI D3DXLoadSurfaceFromSurface(LPDIRECT3DSURFACE9 pDestSurface, const
                                           const PALETTEENTRY* pSrcPalette, const RECT* pSrcRect, DWORD uFilter,
                                           D3DCOLOR uColorKey);
 }
+
+static_assert(pcRedTextureChunk::FORMAT_UNKNOWN == D3DFMT_UNKNOWN, "format unknown");
+static_assert(pcRedTextureChunk::FORMAT_R8G8B8 == D3DFMT_R8G8B8, "format r8g8b8");
+static_assert(pcRedTextureChunk::FORMAT_A8R8G8B8 == D3DFMT_A8R8G8B8, "format a8r8g8b8");
+static_assert(pcRedTextureChunk::FORMAT_X8R8G8B8 == D3DFMT_X8R8G8B8, "format x8r8g8b8");
+static_assert(pcRedTextureChunk::FORMAT_R5G6B5 == D3DFMT_R5G6B5, "format r5g6b5");
+static_assert(pcRedTextureChunk::FORMAT_X1R5G5B5 == D3DFMT_X1R5G5B5, "format x1r5g5b5");
+static_assert(pcRedTextureChunk::FORMAT_A1R5G5B5 == D3DFMT_A1R5G5B5, "format a1r5g5b5");
+static_assert(pcRedTextureChunk::FORMAT_A4R4G4B4 == D3DFMT_A4R4G4B4, "format a4r4g4b4");
+static_assert(pcRedTextureChunk::FORMAT_R3G3B2 == D3DFMT_R3G3B2, "format r3g3b2");
+static_assert(pcRedTextureChunk::FORMAT_A8 == D3DFMT_A8, "format a8");
+static_assert(pcRedTextureChunk::FORMAT_A8R3G3B2 == D3DFMT_A8R3G3B2, "format a8r3g3b2");
+static_assert(pcRedTextureChunk::FORMAT_X4R4G4B4 == D3DFMT_X4R4G4B4, "format x4r4g4b4");
+static_assert(pcRedTextureChunk::FORMAT_A2B10G10R10 == D3DFMT_A2B10G10R10, "format a2b10g10r10");
+static_assert(pcRedTextureChunk::FORMAT_A8B8G8R8 == D3DFMT_A8B8G8R8, "format a8b8g8r8");
+static_assert(pcRedTextureChunk::FORMAT_X8B8G8R8 == D3DFMT_X8B8G8R8, "format x8b8g8r8");
+static_assert(pcRedTextureChunk::FORMAT_G16R16 == D3DFMT_G16R16, "format g16r16");
+static_assert(pcRedTextureChunk::FORMAT_A2R10G10B10 == D3DFMT_A2R10G10B10, "format a2r10g10b10");
+static_assert(pcRedTextureChunk::FORMAT_A16B16G16R16 == D3DFMT_A16B16G16R16, "format a16b16g16r16");
+static_assert(pcRedTextureChunk::FORMAT_L8 == D3DFMT_L8, "format l8");
+static_assert(pcRedTextureChunk::FORMAT_A8L8 == D3DFMT_A8L8, "format a8l8");
+static_assert(pcRedTextureChunk::FORMAT_A4L4 == D3DFMT_A4L4, "format a4l4");
+static_assert(pcRedTextureChunk::FORMAT_L16 == D3DFMT_L16, "format l16");
+static_assert(pcRedTextureChunk::FORMAT_V8U8 == D3DFMT_V8U8, "format v8u8");
+static_assert(pcRedTextureChunk::FORMAT_DXT1 == D3DFMT_DXT1, "format dxt1");
+static_assert(pcRedTextureChunk::FORMAT_DXT2 == D3DFMT_DXT2, "format dxt2");
+static_assert(pcRedTextureChunk::FORMAT_DXT3 == D3DFMT_DXT3, "format dxt3");
+static_assert(pcRedTextureChunk::FORMAT_DXT4 == D3DFMT_DXT4, "format dxt4");
+static_assert(pcRedTextureChunk::FORMAT_DXT5 == D3DFMT_DXT5, "format dxt5");
+static_assert(pcRedTextureChunk::TYPE_TEXTURE == RedTexture::PC_REDTEXTURE_TYPE_TEXTURE, "type texture");
+static_assert(pcRedTextureChunk::TYPE_CUBEMAP == RedTexture::PC_REDTEXTURE_TYPE_CUBEMAP, "type cubemap");
+static_assert(pcRedTextureChunk::TYPE_VOLUME == RedTexture::PC_REDTEXTURE_TYPE_VOLUME, "type volume");
+static_assert(sizeof(_D3DFORMAT) == sizeof(unsigned int), "format list element");
 
 extern bool g_bNoRender;
 
@@ -92,7 +127,7 @@ RedTexture::RedTexture()
 // FUNCTION: SWBF2 0x006ba140
 RedTexture::~RedTexture()
 {
-    if (m_uiNameHash)
+    if (m_uiNameHash && s_textureHashTable.Find(m_uiNameHash) == this)
     {
         s_textureHashTable.Remove(m_uiNameHash);
     }
@@ -176,63 +211,124 @@ RedTexture* RedTexture::Read(PblFileChunk& chunk)
     return pTexture;
 }
 
+namespace
+{
+
+struct TextureReadT
+{
+    RedTexture* pTexture;
+    PblFile* pFile;
+    int iBase;
+    int iFileSize;
+    bool bResult;
+};
+
+bool ReadChunkBytes(void* pUser, unsigned int uiOffset, void* pBuffer, unsigned int uiBytes)
+{
+    TextureReadT* pRead = (TextureReadT*)pUser;
+    if (uiOffset > 0x7FFFFFFFu || uiBytes > 0x7FFFFFFFu ||
+        (long long)pRead->iBase + uiOffset + uiBytes > (long long)pRead->iFileSize)
+    {
+        return false;
+    }
+    pRead->pFile->Seek(pRead->iBase + (int)uiOffset, PblFile::SeekFromStart);
+    pRead->pFile->ReadData(pBuffer, (int)uiBytes);
+    return true;
+}
+
+void ReadChunkName(void* pUser, const char* pcName)
+{
+    TextureReadT* pRead = (TextureReadT*)pUser;
+    char acName[pcRedTextureChunk::MAX_NAME];
+    if (!pcRedTextureChunk::LocalizedName(pcName, kLOCALIZE_TEXTURE_PREFIX, RedLocalizeDB::GetLanguageStr(), acName,
+                                          sizeof(acName)))
+    {
+        pRead->bResult = false;
+    }
+
+    pRead->pTexture->m_uiNameHash = PblHash(acName);
+}
+
+unsigned int ChooseChunkFormat(void*, const unsigned int* auiFormats, int iNumFormats)
+{
+    return (unsigned int)RedTexture::pcChooseFormat((const _D3DFORMAT*)auiFormats, iNumFormats);
+}
+
+bool CreateChunkTexture(void* pUser, const pcRedTextureChunk::InfoT& rInfo)
+{
+    return ((TextureReadT*)pUser)->pTexture->pcReadFormat(rInfo);
+}
+
+bool LockChunkLevel(void* pUser, unsigned int uiFace, unsigned int uiLevel, pcRedTextureChunk::LockT& rLock)
+{
+    return ((TextureReadT*)pUser)->pTexture->pcReadLevel(uiFace, uiLevel, rLock);
+}
+
+void UnlockChunkLevel(void* pUser, unsigned int uiFace, unsigned int uiLevel)
+{
+    RedTexture* pTexture = ((TextureReadT*)pUser)->pTexture;
+    if (pTexture->m_type == RedTexture::PC_REDTEXTURE_TYPE_VOLUME)
+    {
+        ((IDirect3DVolumeTexture9*)pTexture->m_pTexture)->UnlockBox(uiLevel);
+    }
+    else if (pTexture->m_type == RedTexture::PC_REDTEXTURE_TYPE_CUBEMAP)
+    {
+        ((IDirect3DCubeTexture9*)pTexture->m_pTexture)->UnlockRect((D3DCUBEMAP_FACES)uiFace, uiLevel);
+    }
+    else if (pTexture->m_type == RedTexture::PC_REDTEXTURE_TYPE_TEXTURE)
+    {
+        ((IDirect3DTexture9*)pTexture->m_pTexture)->UnlockRect(uiLevel);
+    }
+}
+
+void ReleaseChunkTexture(void* pUser)
+{
+    RedTexture* pTexture = ((TextureReadT*)pUser)->pTexture;
+    if (pTexture->m_pTexture)
+    {
+        pTexture->m_pTexture->Release();
+        pTexture->m_pTexture = 0;
+    }
+}
+
+}
+
 // FUNCTION: SWBF2 0x006ba3b0
 bool RedTexture::_Read(PblFileChunk& chunk)
 {
-    _D3DFORMAT format = (_D3DFORMAT)0;
-    bool bResult = true;
+    TextureReadT read;
+    read.pTexture = this;
+    read.pFile = chunk._pFile;
+    read.iBase = chunk._iEnd - chunk._iSize;
+    read.iFileSize = chunk._pFile->GetSize();
+    read.bResult = true;
 
-    while (!chunk.IsDone())
+    const QualityT textureDetail = RedRenderer::pcGetRenderOptions().textureDetail;
+    pcRedTextureChunk::FuncsT funcs;
+    funcs.pfnRead = &ReadChunkBytes;
+    funcs.pfnName = &ReadChunkName;
+    funcs.pfnChooseFormat = &ChooseChunkFormat;
+    funcs.pfnCreate = &CreateChunkTexture;
+    funcs.pfnLock = &LockChunkLevel;
+    funcs.pfnUnlock = &UnlockChunkLevel;
+    funcs.pfnRelease = &ReleaseChunkTexture;
+    funcs.pUser = &read;
+    funcs.uiSkipLimit =
+        textureDetail == QUALITY_HIGH ? 0 : (textureDetail == QUALITY_LOW ? 0x40000 : 0x80000);
+
+    pcRedTextureChunk::ResultT result;
+    const char* pcRefusal = 0;
+    const bool bRead = pcRedTextureChunk::Read(chunk._iSize > 0 ? (unsigned int)chunk._iSize : 0, funcs, result,
+                                               pcRefusal);
+    chunk._iNext = chunk._iEnd;
+    if (!bRead)
     {
-        PblFileChunk child = chunk.ReadNextChild();
-        switch (child._iId)
-        {
-        case 0x454D414Eu:
-        {
-            char acName[256];
-            child.ReadString(acName, 256);
-
-            const size_t uiPrefix = strlen(kLOCALIZE_TEXTURE_PREFIX);
-            if (!_strnicmp(acName, kLOCALIZE_TEXTURE_PREFIX, uiPrefix))
-            {
-                const char* pcLanguage = RedLocalizeDB::GetLanguageStr();
-                const size_t uiLanguage = strlen(pcLanguage);
-                char* pcRest = acName + uiPrefix;
-                if (_strnicmp(pcRest, pcLanguage, uiLanguage))
-                {
-                    bResult = false;
-                }
-                else
-                {
-                    char acTemp[256];
-                    strlcpy(acTemp, pcRest + uiLanguage + 1, 256);
-                    strlcpy(acName, acTemp, 256);
-                }
-            }
-
-            m_uiNameHash = PblHash(acName);
-            break;
-        }
-
-        case 0x4F464E49u:
-        {
-            _D3DFORMAT aFormats[10];
-            const int iNumFormats = child._pFile->Read32();
-            for (int i = 0; i < iNumFormats; i++)
-            {
-                aFormats[i] = (_D3DFORMAT)child._pFile->Read32();
-            }
-            format = pcChooseFormat(aFormats, iNumFormats);
-            break;
-        }
-
-        case 0x5F544D46u:
-            pcReadFormat(child, format);
-            break;
-        }
+        LOG(LogRender, Warning, "Texture 0x%08X refused: %s", m_uiNameHash, pcRefusal);
+        return false;
     }
+    m_sizeInBytes += result.uiSizeInBytes;
 
-    return bResult;
+    return read.bResult;
 }
 
 // FUNCTION: SWBF2 0x006ba590
@@ -364,44 +460,8 @@ _D3DFORMAT RedTexture::pcChooseFormat(const _D3DFORMAT* aFormats, int iNumFormat
 // FUNCTION: SWBF2 0x006ba720
 int RedTexture::pcGetBytesFromFormat(_D3DFORMAT format)
 {
-    switch (format)
-    {
-    case D3DFMT_A16B16G16R16:
-        return 8;
-
-    case D3DFMT_A8R8G8B8:
-    case D3DFMT_X8R8G8B8:
-    case D3DFMT_A2B10G10R10:
-    case D3DFMT_A8B8G8R8:
-    case D3DFMT_X8B8G8R8:
-    case D3DFMT_G16R16:
-    case D3DFMT_A2R10G10B10:
-        return 4;
-
-    case D3DFMT_R8G8B8:
-        return 3;
-
-    case D3DFMT_R5G6B5:
-    case D3DFMT_X1R5G5B5:
-    case D3DFMT_A1R5G5B5:
-    case D3DFMT_A4R4G4B4:
-    case D3DFMT_A8R3G3B2:
-    case D3DFMT_X4R4G4B4:
-    case D3DFMT_A8L8:
-    case D3DFMT_L16:
-        return 2;
-
-    case D3DFMT_R3G3B2:
-    case D3DFMT_A8:
-    case D3DFMT_L8:
-    case D3DFMT_A4L4:
-        return 1;
-
-    default:
-        return 0;
-    }
+    return pcRedTextureChunk::BytesFromFormat((unsigned int)format);
 }
-
 // FUNCTION: SWBF2 0x006ba7c0
 void RedTexture::pcInit(unsigned int uiWidth, unsigned int uiHeight, _D3DFORMAT format,
                         unsigned int uiLevels, unsigned int uiUsage, _D3DPOOL pool,
@@ -511,8 +571,7 @@ void RedTexture::pcInit(IDirect3DBaseTexture9* pTexture, unsigned int uiNameHash
 // FUNCTION: SWBF2 0x006ba980
 bool RedTexture::pcIsCompressedFormat(_D3DFORMAT format)
 {
-    return format == D3DFMT_DXT1 || format == D3DFMT_DXT2 || format == D3DFMT_DXT3
-        || format == D3DFMT_DXT4 || format == D3DFMT_DXT5;
+    return pcRedTextureChunk::IsCompressedFormat((unsigned int)format);
 }
 
 // FUNCTION: SWBF2 0x006ba9c0
@@ -533,256 +592,89 @@ bool RedTexture::pcIsLuminosityFormat(_D3DFORMAT format)
 }
 
 // FUNCTION: SWBF2 0x006baa30
-void RedTexture::pcReadFormat(PblFileChunk& chunk, _D3DFORMAT format)
+bool RedTexture::pcReadFormat(const pcRedTextureChunk::InfoT& rInfo)
 {
-    int iFace = -1;
-    unsigned int uiSkip = 0;
+    m_format = (_D3DFORMAT)rInfo.uiFormat;
+    m_uiWidth = rInfo.uiWidth;
+    m_uiHeight = rInfo.uiHeight;
+    m_uiDepth = rInfo.uiDepth;
+    m_uiNumMipMaps = rInfo.uiNumMipMaps;
+    m_type = (pcRedTextureTypeT)rInfo.uiType;
 
-    while (!chunk.IsDone())
+    HRESULT hr;
+    if (m_type == PC_REDTEXTURE_TYPE_VOLUME)
     {
-        PblFileChunk child = chunk.ReadNextChild();
-        switch (child._iId)
-        {
-        case CHUNK_ID('I', 'N', 'F', 'O'):
-        {
-            const _D3DFORMAT fileFormat = (_D3DFORMAT)child._pFile->Read32();
-            if (fileFormat != format)
-            {
-                return;
-            }
-
-            m_format = fileFormat;
-            m_uiWidth = child._pFile->Read16();
-            m_uiHeight = child._pFile->Read16();
-            m_uiDepth = child._pFile->Read16();
-            const int iNumMipMaps = child._pFile->Read16();
-            const unsigned int uiFlags = child._pFile->Read32();
-            m_type = (pcRedTextureTypeT)(uiFlags & 0xff);
-            const unsigned int uiBias = (uiFlags >> 8) & 0xff;
-
-            const QualityT textureDetail = RedRenderer::pcGetRenderOptions().textureDetail;
-            if (iNumMipMaps == 1 || textureDetail == QUALITY_HIGH)
-            {
-                uiSkip = 0;
-            }
-            else
-            {
-                unsigned int uiSize = m_uiWidth * m_uiDepth * m_uiHeight;
-                if (m_format == D3DFMT_DXT1)
-                {
-                    uiSize >>= 1;
-                }
-                else if (!pcIsCompressedFormat(m_format))
-                {
-                    uiSize *= pcGetBytesFromFormat(m_format);
-                }
-
-                const unsigned int uiLimit = (textureDetail == QUALITY_LOW) ? 0x40000 : 0x80000;
-                for (uiSize >>= uiBias; uiSize > uiLimit; uiSize >>= 2)
-                {
-                    uiSkip++;
-                }
-            }
-
-            if (uiSkip > (unsigned int)(iNumMipMaps - 1))
-            {
-                uiSkip = iNumMipMaps - 1;
-            }
-
-            m_uiWidth >>= uiSkip;
-            m_uiNumMipMaps = iNumMipMaps - uiSkip;
-            if (m_uiWidth < 1)
-            {
-                m_uiWidth = 1;
-            }
-            m_uiHeight >>= uiSkip;
-            if (m_uiHeight < 1)
-            {
-                m_uiHeight = 1;
-            }
-            m_uiDepth >>= uiSkip;
-            if (m_uiDepth < 1)
-            {
-                m_uiDepth = 1;
-            }
-
-            HRESULT hr;
-            if (m_type == PC_REDTEXTURE_TYPE_VOLUME)
-            {
-                IDirect3DVolumeTexture9* pVolume;
-                hr = RedRenderer::pcGetDevice()->CreateVolumeTexture(
-                    m_uiWidth, m_uiHeight, m_uiDepth, m_uiNumMipMaps, 0, m_format,
-                    D3DPOOL_MANAGED, &pVolume, 0);
-                m_pTexture = pVolume;
-            }
-            else if (m_type == PC_REDTEXTURE_TYPE_CUBEMAP)
-            {
-                IDirect3DCubeTexture9* pCube;
-                hr = RedRenderer::pcGetDevice()->CreateCubeTexture(
-                    m_uiWidth, m_uiNumMipMaps, 0, m_format, D3DPOOL_MANAGED, &pCube, 0);
-                m_pTexture = pCube;
-            }
-            else if (m_type == PC_REDTEXTURE_TYPE_TEXTURE)
-            {
-                IDirect3DTexture9* pTexture;
-                hr = RedRenderer::pcGetDevice()->CreateTexture(
-                    m_uiWidth, m_uiHeight, m_uiNumMipMaps, 0, m_format, D3DPOOL_MANAGED,
-                    &pTexture, 0);
-                m_pTexture = pTexture;
-            }
-            else
-            {
-                break;
-            }
-
-            if (FAILED(hr))
-            {
-                return;
-            }
-            break;
-        }
-
-        case CHUNK_ID('F', 'A', 'C', 'E'):
-            ++iFace;
-            while (!child.IsDone())
-            {
-                PblFileChunk level = child.ReadNextChild();
-                if (level._iId == CHUNK_ID('L', 'V', 'L', '_'))
-                {
-                    pcReadLevel(level, uiSkip, iFace);
-                }
-            }
-            break;
-        }
+        IDirect3DVolumeTexture9* pVolume = 0;
+        hr = RedRenderer::pcGetDevice()->CreateVolumeTexture(
+            m_uiWidth, m_uiHeight, m_uiDepth, m_uiNumMipMaps, 0, m_format,
+            D3DPOOL_MANAGED, &pVolume, 0);
+        m_pTexture = pVolume;
     }
+    else if (m_type == PC_REDTEXTURE_TYPE_CUBEMAP)
+    {
+        IDirect3DCubeTexture9* pCube = 0;
+        hr = RedRenderer::pcGetDevice()->CreateCubeTexture(
+            m_uiWidth, m_uiNumMipMaps, 0, m_format, D3DPOOL_MANAGED, &pCube, 0);
+        m_pTexture = pCube;
+    }
+    else if (m_type == PC_REDTEXTURE_TYPE_TEXTURE)
+    {
+        IDirect3DTexture9* pTexture = 0;
+        hr = RedRenderer::pcGetDevice()->CreateTexture(
+            m_uiWidth, m_uiHeight, m_uiNumMipMaps, 0, m_format, D3DPOOL_MANAGED,
+            &pTexture, 0);
+        m_pTexture = pTexture;
+    }
+    else
+    {
+        return false;
+    }
+
+    return !FAILED(hr);
 }
 
 // FUNCTION: SWBF2 0x006bacb0
-void RedTexture::pcReadLevel(PblFileChunk& chunk, unsigned int uiSkip, int iFace)
+bool RedTexture::pcReadLevel(unsigned int uiFace, unsigned int uiLevel, pcRedTextureChunk::LockT& rLock)
 {
-    int iSize = 0;
-    unsigned int uiLevel = 0;
+    rLock.pBits = 0;
+    rLock.iRowPitch = 0;
+    rLock.iSlicePitch = 0;
 
-    while (!chunk.IsDone())
+    if (m_type == PC_REDTEXTURE_TYPE_VOLUME)
     {
-        PblFileChunk child = chunk.ReadNextChild();
-        switch (child._iId)
+        D3DLOCKED_BOX box;
+        if (FAILED(((IDirect3DVolumeTexture9*)m_pTexture)->LockBox(uiLevel, &box, 0, 0)))
         {
-        case CHUNK_ID('I', 'N', 'F', 'O'):
-        {
-            const unsigned int uiFileLevel = child._pFile->Read32();
-            iSize = child._pFile->Read32();
-            if (uiFileLevel < uiSkip)
-            {
-                return;
-            }
-            uiLevel = uiFileLevel - uiSkip;
-            break;
+            return false;
         }
+        rLock.pBits = box.pBits;
+        rLock.iRowPitch = box.RowPitch;
+        rLock.iSlicePitch = box.SlicePitch;
+        return true;
+    }
 
-        case CHUNK_ID('B', 'O', 'D', 'Y'):
+    D3DLOCKED_RECT rect;
+    if (m_type == PC_REDTEXTURE_TYPE_CUBEMAP)
+    {
+        if (FAILED(((IDirect3DCubeTexture9*)m_pTexture)->LockRect((D3DCUBEMAP_FACES)uiFace, uiLevel, &rect, 0, 0)))
         {
-            if (m_type == PC_REDTEXTURE_TYPE_VOLUME)
-            {
-                IDirect3DVolumeTexture9* pVolume = (IDirect3DVolumeTexture9*)m_pTexture;
-                D3DLOCKED_BOX box;
-                D3DVOLUME_DESC desc;
-                pVolume->LockBox(uiLevel, &box, 0, 0);
-                pVolume->GetLevelDesc(uiLevel, &desc);
-
-                const bool bCompressed = pcIsCompressedFormat(desc.Format);
-                const int iRowBytes = bCompressed ? 0 : pcGetBytesFromFormat(desc.Format) * desc.Width;
-                const int iSliceBytes =
-                    bCompressed ? 0 : pcGetBytesFromFormat(desc.Format) * desc.Height * desc.Width;
-
-                if ((box.SlicePitch && iSliceBytes % box.SlicePitch)
-                    || (box.RowPitch && iRowBytes % box.RowPitch))
-                {
-                    char* pSlice = (char*)box.pBits;
-                    for (unsigned int z = 0; z < desc.Depth; z++)
-                    {
-                        m_sizeInBytes += desc.Height * iRowBytes;
-                        char* pRow = pSlice;
-                        for (unsigned int y = 0; y < desc.Height; y++)
-                        {
-                            child._pFile->ReadData(pRow, iRowBytes);
-                            pRow += box.RowPitch;
-                        }
-                        pSlice += box.SlicePitch;
-                    }
-                }
-                else
-                {
-                    m_sizeInBytes += iSize;
-                    child._pFile->ReadData(box.pBits, iSize);
-                }
-
-                pVolume->UnlockBox(uiLevel);
-            }
-            else if (m_type == PC_REDTEXTURE_TYPE_CUBEMAP)
-            {
-                IDirect3DCubeTexture9* pCube = (IDirect3DCubeTexture9*)m_pTexture;
-                D3DLOCKED_RECT rect;
-                D3DSURFACE_DESC desc;
-                pCube->LockRect((D3DCUBEMAP_FACES)iFace, uiLevel, &rect, 0, 0);
-                pCube->GetLevelDesc(uiLevel, &desc);
-
-                const int iRowBytes = pcIsCompressedFormat(desc.Format)
-                                          ? 0
-                                          : pcGetBytesFromFormat(desc.Format) * desc.Width;
-
-                if (rect.Pitch && iRowBytes % rect.Pitch)
-                {
-                    m_sizeInBytes += iRowBytes * desc.Height;
-                    char* pRow = (char*)rect.pBits;
-                    for (unsigned int y = 0; y < desc.Height; y++)
-                    {
-                        child._pFile->ReadData(pRow, iRowBytes);
-                        pRow += rect.Pitch;
-                    }
-                }
-                else
-                {
-                    child._pFile->ReadData(rect.pBits, iSize);
-                    m_sizeInBytes += iSize;
-                }
-
-                pCube->UnlockRect((D3DCUBEMAP_FACES)iFace, uiLevel);
-            }
-            else if (m_type == PC_REDTEXTURE_TYPE_TEXTURE)
-            {
-                IDirect3DTexture9* pTexture = (IDirect3DTexture9*)m_pTexture;
-                D3DLOCKED_RECT rect;
-                D3DSURFACE_DESC desc;
-                pTexture->LockRect(uiLevel, &rect, 0, 0);
-                pTexture->GetLevelDesc(uiLevel, &desc);
-
-                const int iRowBytes = pcIsCompressedFormat(desc.Format)
-                                          ? 0
-                                          : pcGetBytesFromFormat(desc.Format) * desc.Width;
-
-                if (rect.Pitch && iRowBytes % rect.Pitch)
-                {
-                    m_sizeInBytes += iRowBytes * desc.Height;
-                    char* pRow = (char*)rect.pBits;
-                    for (unsigned int y = 0; y < desc.Height; y++)
-                    {
-                        child._pFile->ReadData(pRow, iRowBytes);
-                        pRow += rect.Pitch;
-                    }
-                }
-                else
-                {
-                    child._pFile->ReadData(rect.pBits, iSize);
-                    m_sizeInBytes += iSize;
-                }
-
-                pTexture->UnlockRect(uiLevel);
-            }
-            break;
-        }
+            return false;
         }
     }
+    else if (m_type == PC_REDTEXTURE_TYPE_TEXTURE)
+    {
+        if (FAILED(((IDirect3DTexture9*)m_pTexture)->LockRect(uiLevel, &rect, 0, 0)))
+        {
+            return false;
+        }
+    }
+    else
+    {
+        return false;
+    }
+    rLock.pBits = rect.pBits;
+    rLock.iRowPitch = rect.Pitch;
+    return true;
 }
 
 // FUNCTION: SWBF2 0x006bafd0

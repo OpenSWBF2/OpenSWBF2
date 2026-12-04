@@ -24,8 +24,19 @@ class pcRedShaderDef;
 class pcRedVertexFormat;
 class pcRedVertexShader;
 struct RedMaterial;
+
+namespace pcShaderPrograms
+{
+struct ProgramT;
+}
 struct RedShaderData;
 struct RenderItem;
+
+namespace pcShaderChunk
+{
+struct DescT;
+struct StateT;
+}
 
 class PblMatrix;
 class pcRedPrimitive;
@@ -91,7 +102,7 @@ class pcRedShaderDef
 {
 public:
 
-    enum { MAX_PASSES = 4 };
+    enum { MAX_PASSES = 4, SLOT_ENTRIES = 256 };
 
     pcRedShaderDef();
     pcRedShaderDef(const char* pcName);
@@ -123,6 +134,11 @@ public:
                            const FixedFunctionStateT* const pStates);
 
     void BindOnRead(pcRedShader* pShader);
+
+    bool InitNamedPrograms(const pcShaderPrograms::ProgramT* const* apVertex, unsigned int uiVertex,
+                           const pcShaderPrograms::ProgramT* const* apPixel, unsigned int uiPixel);
+
+    bool DrawsNamedPrograms() const;
 
     void LoadVertexAndPixelShader(unsigned int uiState, unsigned int uiPass,
                                   unsigned int uiVertexShader) const;
@@ -156,11 +172,12 @@ public:
 
 private:
 
-    void ReadPipeline(PblFileChunk& chunk, unsigned int uiNumPipelines);
+    bool ReadPipeline(const pcShaderChunk::DescT& rDesc, const unsigned char* pBytes, const char*& rpcRefusal);
 
-    void ReadState(PblFileChunk& chunk);
+    bool ReadState(const pcShaderChunk::StateT& rState, unsigned int uiState);
 
 public:
+    const char* m_pcName;
     unsigned int m_uiNameHash;
     StateT* m_states;
     unsigned int m_uiNumStates;
@@ -173,6 +190,14 @@ public:
     unsigned int m_uiNumShadersToBind;
     pcRedShader** m_apShadersToBind;
     bool m_bStateRefused;
+    unsigned char m_aucFingerprint[32];
+    bool m_bHlsl;
+
+#ifdef OPENSWBF2_TEST
+    const char* BoundSource() const;
+
+    static unsigned int s_uiNullBinds;
+#endif
 
 
     static unsigned int s_IDCount;
@@ -323,6 +348,10 @@ FACTORY_SLOTS = 256
 ;
 
     static PblHashTable<const pcRedShader, FACTORY_SLOTS> s_ShaderFactoryByRenderType;
+
+    static const pcRedShaderDef* FindDef(unsigned int uiRenderTypeHash);
+
+    static void __cdecl RefuseMissingDefinitions();
 
 
 protected:

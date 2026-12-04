@@ -935,6 +935,7 @@ STDMETHODIMP FakeD3DCubeTexture::LockRect(D3DCUBEMAP_FACES, UINT,
                                               * length * 4];
     }
     pLockedRect->pBits = bits;
+    pLockedRect->Pitch = length * 4;
     return 0;
 }
 
@@ -1312,11 +1313,9 @@ STDMETHODIMP FakeD3DDevice::GetDepthStencilSurface(
 STDMETHODIMP FakeD3DDevice::GetDeviceCaps(D3DCAPS9* pCaps)
 {
     const bool bLowCaps = strcmp(pcCrash::GetCrashTest(), "lowcaps") == 0;
-    pCaps->VertexShaderVersion = bLowCaps ? D3DVS_VERSION(1, 0) : D3DVS_VERSION(1, 1);
-    pCaps->PixelShaderVersion =
-        bLowCaps ? D3DPS_VERSION(1, 0)
-                 : (IsGammaKind(GetResetScript().eKind) ? D3DPS_VERSION(2, 0) : D3DPS_VERSION(1, 1));
-    pCaps->MaxVertexShaderConst = bLowCaps ? 64 : 96;
+    pCaps->VertexShaderVersion = bLowCaps ? D3DVS_VERSION(1, 0) : D3DVS_VERSION(3, 0);
+    pCaps->PixelShaderVersion = bLowCaps ? D3DPS_VERSION(1, 0) : D3DPS_VERSION(3, 0);
+    pCaps->MaxVertexShaderConst = bLowCaps ? 64 : 256;
     pCaps->MaxTextureWidth = 2048;
     pCaps->MaxTextureHeight = 2048;
     if (GetResetScript().eKind == kResetKindShellStretch)
@@ -4217,8 +4216,14 @@ void RedRenderer::internalSetupCaps()
     m_pd3dDevice->GetDeviceCaps(&m_deviceCaps);
 
     internalRenderFunc = internalRenderProg1;
-    RenderTier::FloorCaps(m_deviceCaps.VertexShaderVersion, m_deviceCaps.PixelShaderVersion,
-                          m_deviceCaps.MaxVertexShaderConst);
+    if (!RenderTier::AcceptCaps(m_deviceCaps.VertexShaderVersion, m_deviceCaps.PixelShaderVersion,
+                                m_deviceCaps.MaxVertexShaderConst))
+    {
+        RedWarning::DialogBoxMessage("This graphics device does not support shader model 3 (vertex shader 0x%lx, "
+                                     "pixel shader 0x%lx). The Direct3D 9 renderer needs it.",
+                                     m_deviceCaps.VertexShaderVersion, m_deviceCaps.PixelShaderVersion);
+        pcCrash::Exit(1);
+    }
     m_renderCaps.pipeline = (PipelineT)RenderTier::PipelineFromCaps(m_deviceCaps.PixelShaderVersion);
     m_renderCaps.geometry = GEOMETRYMODE_COMPRESSED;
     m_renderCaps.skinning = SKINNING_HARDWARE;
@@ -5462,6 +5467,7 @@ void RedRenderer::pcSetViewport(const RedViewport& rViewport)
     *(RedViewport*)&RedRenderer::m_normalizedViewport = rViewport;
 
     dx::StateManager_DX::GetInstance().SetViewport(&m_viewport);
+    dx::StateManager_DX::GetInstance().HoldViewport(m_viewport);
 }
 
 // FUNCTION: SWBF2 0x006b9f00
@@ -6052,6 +6058,149 @@ RedPacingState RedGetPacingState()
     kState.bWaitQuery = sWaitForFrameQuery;
     kState.pcTimer = FrameLimiter::KindName(FrameLimiter::Kind());
     return kState;
+}
+
+RedShaderConstantsProbe RedProbeShaderConstants(unsigned int uiRenderTypeHash)
+{
+    static const D3DRENDERSTATETYPE kaeRender[] = { D3DRS_FOGCOLOR,        D3DRS_FOGENABLE, D3DRS_TEXTUREFACTOR,
+                                                    D3DRS_ALPHATESTENABLE, D3DRS_ALPHAREF,  D3DRS_ALPHAFUNC };
+    static const unsigned long kaulRender[] = { 0xFF406080, TRUE, 0x80FF4020, TRUE, 0x7F, D3DCMP_GREATER };
+    static const D3DTEXTURESTAGESTATETYPE kaeBump[] = { D3DTSS_BUMPENVMAT00, D3DTSS_BUMPENVMAT01,
+                                                        D3DTSS_BUMPENVMAT10, D3DTSS_BUMPENVMAT11 };
+    static const float kafBump[] = { 0.25f, -0.5f, 0.75f, 2.0f };
+    const unsigned int kuiRender = sizeof(kaeRender) / sizeof(kaeRender[0]);
+
+    RedShaderConstantsProbe kProbe;
+    memset(&kProbe, 0, sizeof(kProbe));
+    const pcRedShaderDef* pDef = pcRedShader::FindDef(uiRenderTypeHash);
+    IDirect3DDevice9* pDevice = RedRenderer::pcGetDevice();
+    if (g_bNoRender || !pDevice || !pDef || pDef->m_uiNumStates == 0)
+    {
+        return kProbe;
+    }
+
+    dx::StateManager_DX& rSM = dx::StateManager_DX::GetInstance();
+    const pcRedVertexShader* pVertexBefore = RedRenderer::m_curVertexShader;
+    const pcRedPixelShader* pPixelBefore = RedRenderer::m_curPixelShader;
+    const bool bHlslBefore = rSM.GetHlslPrograms();
+    unsigned long aulRenderBefore[kuiRender];
+    unsigned long aulBumpBefore[4];
+    for (unsigned int i = 0; i < kuiRender; ++i)
+    {
+        aulRenderBefore[i] = RedRenderer::m_curRenderStateMode[kaeRender[i]];
+    }
+    for (unsigned int i = 0; i < 4; ++i)
+    {
+        aulBumpBefore[i] = RedRenderer::m_curTextureStageState[3][kaeBump[i]];
+    }
+    const unsigned long ulFlagsBefore1 = RedRenderer::m_curTextureStageState[1][D3DTSS_TEXTURETRANSFORMFLAGS];
+    const unsigned long ulFlagsBefore3 = RedRenderer::m_curTextureStageState[3][D3DTSS_TEXTURETRANSFORMFLAGS];
+
+    pDef->LoadVertexAndPixelShader(0, 0, 0);
+    kProbe.bHlsl = rSM.GetHlslPrograms();
+    for (unsigned int i = 0; i < kuiRender; ++i)
+    {
+        RedRenderer::pcSetRenderState(kaeRender[i], kaulRender[i]);
+    }
+    for (unsigned int i = 0; i < 4; ++i)
+    {
+        unsigned long ulBits;
+        memcpy(&ulBits, &kafBump[i], sizeof(ulBits));
+        RedRenderer::pcSetTextureStageState(3, kaeBump[i], ulBits);
+    }
+    RedRenderer::pcSetTextureStageState(1, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_PROJECTED);
+    RedRenderer::pcSetTextureStageState(3, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_PROJECTED);
+    rSM.FlushState();
+    bool bRead = SUCCEEDED(pDevice->GetPixelShaderConstantF(8, kProbe.afConstants[0], 8));
+    bRead = SUCCEEDED(pDevice->GetRenderState(D3DRS_ALPHATESTENABLE, &kProbe.ulDeviceAlphaTest)) && bRead;
+    kProbe.ulHeldAlphaTest = rSM.m_CurrentState.m_RenderStates[D3DRS_ALPHATESTENABLE];
+
+    RedRenderer::pcSetRenderState(D3DRS_ALPHATESTENABLE, FALSE);
+    rSM.FlushState();
+    float afTestOff[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+    bRead = SUCCEEDED(pDevice->GetPixelShaderConstantF(9, afTestOff, 1)) && bRead;
+    kProbe.fReferenceTestOff = afTestOff[1];
+
+    for (unsigned int i = 0; i < kuiRender; ++i)
+    {
+        RedRenderer::pcSetRenderState(kaeRender[i], aulRenderBefore[i]);
+    }
+    for (unsigned int i = 0; i < 4; ++i)
+    {
+        RedRenderer::pcSetTextureStageState(3, kaeBump[i], aulBumpBefore[i]);
+    }
+    RedRenderer::pcSetTextureStageState(1, D3DTSS_TEXTURETRANSFORMFLAGS, ulFlagsBefore1);
+    RedRenderer::pcSetTextureStageState(3, D3DTSS_TEXTURETRANSFORMFLAGS, ulFlagsBefore3);
+    RedRenderer::pcLoadVertexShader(pVertexBefore);
+    RedRenderer::pcLoadPixelShader(pPixelBefore);
+    rSM.SetHlslPrograms(bHlslBefore);
+    rSM.FlushState();
+    kProbe.bProbed = bRead;
+    return kProbe;
+}
+
+RedShaderVariantProbe RedProbeShaderVariant(unsigned int uiRenderTypeHash, unsigned int uiState, unsigned int uiPass,
+                                            unsigned int uiSlot, unsigned int uiStage)
+{
+    RedShaderVariantProbe kProbe;
+    memset(&kProbe, 0, sizeof(kProbe));
+    const pcRedShaderDef* pDef = pcRedShader::FindDef(uiRenderTypeHash);
+    RedTexture* apTextures[3] = { RedTexture::Find(PblHash("white")), RedTexture::Find(PblHash("cube_normalizationmap")),
+                                  RedTexture::Find(PblHash("attenuation_volume")) };
+    IDirect3DDevice9* pDevice = RedRenderer::pcGetDevice();
+    if (!pDef || !pDef->m_bHlsl || uiState >= pDef->m_uiNumStates || uiPass >= pDef->m_states[uiState].uiNumPasses ||
+        uiStage >= pcShaderVariant::NUM_STAGES || !apTextures[0] || !apTextures[1] || !apTextures[2] || !pDevice ||
+        g_bNoRender)
+    {
+        return kProbe;
+    }
+
+    dx::StateManager_DX& rSM = dx::StateManager_DX::GetInstance();
+    const pcRedVertexShader* pVertexBefore = RedRenderer::m_curVertexShader;
+    const pcRedPixelShader* pPixelBefore = RedRenderer::m_curPixelShader;
+    const bool bHlslBefore = rSM.GetHlslPrograms();
+    RedTexture* apBefore[pcShaderVariant::NUM_STAGES];
+    for (unsigned int i = 0; i < pcShaderVariant::NUM_STAGES; ++i)
+    {
+        apBefore[i] = RedRenderer::m_curSetTextures[i];
+        RedRenderer::pcSetTexture(i, apTextures[0]);
+    }
+
+    pDef->LoadVertexAndPixelShader(uiState, uiPass, uiSlot);
+    const pcRedPixelShader* pProgram = RedRenderer::m_curPixelShader;
+    kProbe.bHlsl = rSM.GetHlslPrograms();
+    kProbe.uiVariants = pProgram ? pProgram->m_uiNumVariants : 0;
+    bool bRead = pProgram != 0;
+    for (unsigned int t = 0; t < 3 && bRead; ++t)
+    {
+        RedRenderer::pcSetTexture(uiStage, apTextures[t]);
+        rSM.FlushState();
+        IDirect3DPixelShader9* pBound = 0;
+        bRead = SUCCEEDED(pDevice->GetPixelShader(&pBound)) && pBound != 0;
+        kProbe.aiVariant[t] = -1;
+        for (unsigned int v = 0; bRead && v < pProgram->m_uiNumVariants; ++v)
+        {
+            if (pProgram->Variant(v) == pBound)
+            {
+                kProbe.aiVariant[t] = (int)v;
+            }
+        }
+        if (pBound)
+        {
+            pBound->Release();
+        }
+    }
+
+    for (unsigned int i = 0; i < pcShaderVariant::NUM_STAGES; ++i)
+    {
+        RedRenderer::pcSetTexture(i, apBefore[i]);
+    }
+    RedRenderer::pcLoadVertexShader(pVertexBefore);
+    RedRenderer::pcLoadPixelShader(pPixelBefore);
+    rSM.SetHlslPrograms(bHlslBefore);
+    rSM.FlushState();
+    kProbe.bProbed = bRead;
+    return kProbe;
 }
 #endif
 
@@ -6989,6 +7138,98 @@ void dx::StateManager_DX::SetPixelShader(IDirect3DPixelShader9* pShader)
     }
 }
 
+void dx::StateManager_DX::SelectPixelVariant_()
+{
+    const pcRedPixelShader* pProgram = RedRenderer::m_curPixelShader;
+    if (!pProgram || pProgram->m_uiNumVariants == 0)
+    {
+        return;
+    }
+    int iVariant = pcShaderVariant::Select(m_uiTextureTypes, pProgram->Signatures(), pProgram->m_uiNumVariants,
+                                           pProgram->SignatureStride());
+    if (iVariant < 0)
+    {
+        iVariant = 0;
+        const int iStage = pcShaderVariant::FirstMismatch(m_uiTextureTypes, pProgram->m_uiSignature);
+        if (iStage >= 0 && (pProgram->m_ucWarnedStages & (1 << iStage)) == 0)
+        {
+            pProgram->m_ucWarnedStages |= (unsigned char)(1 << iStage);
+            const unsigned char* pucHash = pProgram->m_aucHash;
+            LOG(LogRender, Warning,
+                "pixel program %02x%02x%02x%02x%02x%02x%02x%02x has no variant for a %s texture on stage %d, "
+                "it draws with its default variant",
+                pucHash[0], pucHash[1], pucHash[2], pucHash[3], pucHash[4], pucHash[5], pucHash[6], pucHash[7],
+                pcShaderVariant::TypeName(pcShaderVariant::StageType(m_uiTextureTypes, (unsigned int)iStage)), iStage);
+        }
+    }
+    SetPixelShader(pProgram->Variant((unsigned int)iVariant));
+}
+
+void dx::StateManager_DX::FlushClearViewport_()
+{
+    const pcRedVertexShader* pProgram = RedRenderer::m_curVertexShader;
+    if (!pProgram || pProgram->m_ucClearSets == 0)
+    {
+        return;
+    }
+    float afConstant[4];
+    pcClearClip::Constant(m_HeldViewport.X, m_HeldViewport.Y, m_HeldViewport.Width, m_HeldViewport.Height, afConstant);
+    if (m_bForce || !m_bClearConstantValid || memcmp(m_afClearConstant, afConstant, sizeof(afConstant)) != 0)
+    {
+        m_pD3DDev->SetVertexShaderConstantF(pcClearClip::REGISTER, afConstant, 1);
+        memcpy(m_afClearConstant, afConstant, sizeof(afConstant));
+        m_bClearConstantValid = true;
+    }
+#ifdef OPENSWBF2_TEST
+    if (m_bClearStateLogged)
+    {
+        return;
+    }
+    const char* pcWhy = 0;
+    D3DVIEWPORT9 kDevice;
+    memset(&kDevice, 0, sizeof(kDevice));
+    IDirect3DSurface9* pTarget = 0;
+    D3DSURFACE_DESC kTarget;
+    memset(&kTarget, 0, sizeof(kTarget));
+    if (FAILED(m_pD3DDev->GetViewport(&kDevice)) || FAILED(m_pD3DDev->GetRenderTarget(0, &pTarget)) || !pTarget)
+    {
+        pcWhy = "the device viewport or target cannot be read";
+    }
+    else
+    {
+        pTarget->GetDesc(&kTarget);
+        pTarget->Release();
+        if (kDevice.X != m_HeldViewport.X || kDevice.Y != m_HeldViewport.Y || kDevice.Width != m_HeldViewport.Width ||
+            kDevice.Height != m_HeldViewport.Height)
+        {
+            pcWhy = "the device viewport is not the one the renderer holds";
+        }
+        else if (kDevice.MinZ != 0.0f || kDevice.MaxZ != 1.0f)
+        {
+            pcWhy = "the depth range is not 0 to 1";
+        }
+        else if (m_CurrentState.m_RenderStates[D3DRS_ZENABLE] != D3DZB_FALSE ||
+                 m_CurrentState.m_RenderStates[D3DRS_ZWRITEENABLE] != FALSE)
+        {
+            pcWhy = "the depth test or depth write is on";
+        }
+        else if (pProgram->m_ucClearSets > 1 && (kDevice.X != 0 || kDevice.Y != 0 || kDevice.Width != kTarget.Width ||
+                                                 kDevice.Height != kTarget.Height))
+        {
+            pcWhy = "a textured quad is drawn under a viewport smaller than the target";
+        }
+    }
+    if (pcWhy)
+    {
+        m_bClearStateLogged = true;
+        LOG(LogRender, Error,
+            "clear shader: %s (held viewport %lu,%lu %lux%lu, device %lu,%lu %lux%lu depth %g..%g, target %ux%u)", pcWhy,
+            m_HeldViewport.X, m_HeldViewport.Y, m_HeldViewport.Width, m_HeldViewport.Height, kDevice.X, kDevice.Y,
+            kDevice.Width, kDevice.Height, kDevice.MinZ, kDevice.MaxZ, kTarget.Width, kTarget.Height);
+    }
+#endif
+}
+
 // FUNCTION: SWBF2 0x006b3d20
 void dx::StateManager_DX::SetStreamSource(unsigned int uiStream, IDirect3DVertexBuffer9* pStreamData,
                                           unsigned int uiOffset, unsigned int uiStride)
@@ -7686,11 +7927,11 @@ void RedRenderer::pcLoadVertexShader(const pcRedVertexShader* pShader)
     }
     if (stateManagerEnabled_)
     {
-        dx::StateManager_DX::GetInstance().SetVertexShader(pShader ? pShader->m_pD3DVertexShader : 0);
+        dx::StateManager_DX::GetInstance().SetVertexShader(pShader ? pShader->GetBound() : 0);
     }
     else
     {
-        m_pd3dDevice->SetVertexShader(pShader ? pShader->m_pD3DVertexShader : 0);
+        m_pd3dDevice->SetVertexShader(pShader ? pShader->GetBound() : 0);
     }
     RedRenderer::m_curVertexShader = pShader;
 }
@@ -7704,11 +7945,11 @@ void RedRenderer::pcLoadPixelShader(const pcRedPixelShader* pShader)
     }
     if (stateManagerEnabled_)
     {
-        dx::StateManager_DX::GetInstance().SetPixelShader(pShader ? pShader->m_pD3DPixelShader : 0);
+        dx::StateManager_DX::GetInstance().SetPixelShader(pShader ? pShader->GetBound() : 0);
     }
     else
     {
-        m_pd3dDevice->SetPixelShader(pShader ? pShader->m_pD3DPixelShader : 0);
+        m_pd3dDevice->SetPixelShader(pShader ? pShader->GetBound() : 0);
     }
     RedRenderer::m_curPixelShader = pShader;
 }
@@ -7827,6 +8068,7 @@ void RedRenderer::pcSetTexture(unsigned int uiStage, const RedTexture* pTexture)
     if (stateManagerEnabled_)
     {
         dx::StateManager_DX::GetInstance().SetTexture(uiStage, pTexture ? pTexture->m_pTexture : 0);
+        dx::StateManager_DX::GetInstance().SetTextureType(uiStage, pTexture && pTexture->m_pTexture ? pTexture->m_type : 0);
     }
     else
     {

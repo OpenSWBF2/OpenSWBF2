@@ -586,6 +586,7 @@
     <ClCompile Include="src\PebbleFL\Common\PblQuaternion.cpp" />
     <ClCompile Include="src\PebbleFL\Common\PblRandom.cpp" />
     <ClCompile Include="src\PebbleFL\Common\PblRegion.cpp" />
+    <ClCompile Include="src\PebbleFL\Common\PblSha256.cpp" />
     <ClCompile Include="src\PebbleFL\Common\PblTime.cpp" />
     <ClCompile Include="src\PebbleFL\Common\PblTimeBase.cpp" />
     <ClCompile Include="src\PebbleFL\Common\PblTrace.cpp" />
@@ -1132,6 +1133,7 @@
     <ClInclude Include="src\PebbleFL\Common\PblRandom.h" />
     <ClInclude Include="src\PebbleFL\Common\PblRef.h" />
     <ClInclude Include="src\PebbleFL\Common\PblRegion.h" />
+    <ClInclude Include="src\PebbleFL\Common\PblSha256.h" />
     <ClInclude Include="src\PebbleFL\Common\PblRtti.h" />
     <ClInclude Include="src\PebbleFL\Common\PblTime.h" />
     <ClInclude Include="src\PebbleFL\Common\PblTimeBase.h" />

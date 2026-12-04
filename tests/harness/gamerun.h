@@ -59,6 +59,7 @@ public:
     void SeedWorkerFolder(const char* pcFolder, const std::string& sFromDir);
     void KeepWorkerFolder(const char* pcFolder);
     static bool HasInGameTests();
+    static std::string FilterProblem(const std::string& sFilter);
     void AddInGameTest(const char* pcName, const std::string& sParameters = std::string());
 
     void AddExpectedError(const char* pcPattern,

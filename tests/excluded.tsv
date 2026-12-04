@@ -31,6 +31,11 @@ Game::Standard::movie-texture-reject	a rendered run needs -handsoff, which only 
 Game::Standard::movie-surface-fail	a rendered run needs -handsoff, which only Test and Asan honour, and the movie switches are Test switches; Asan runs no rendered case		Release,Debug,Asan
 Game::Standard::movie-skip	a rendered run needs -handsoff, which only Test and Asan honour, and the movie switches are Test switches; Asan runs no rendered case		Release,Debug,Asan
 Game::Standard::render-sound-on	a rendered run needs -handsoff, which only Test and Asan honour; Asan runs no rendered case		Release,Debug,Asan
+Game::Standard::shader-source	a rendered run needs -handsoff, which only Test and Asan honour; Asan runs no rendered case		Release,Debug,Asan
+Game::Standard::shader-fog-order	a rendered run needs -handsoff, which only Test and Asan honour; Asan runs no rendered case		Release,Debug,Asan
+Game::Standard::shader-source-retail	a rendered run needs -handsoff, which only Test and Asan honour, and -retailshaders is a Test switch; Asan runs no rendered case		Release,Debug,Asan
+Game::Standard::shader-no-definition	a rendered run needs -handsoff, which only Test and Asan honour, and -crashtest shadertype is a Test switch; Asan runs no rendered case		Release,Debug,Asan
+Game::Standard::shader-mod-chunk	a rendered run needs -handsoff, which only Test and Asan honour, and the chunks are read by an in-game test; Asan runs no rendered case		Release,Debug,Asan
 Game::SaveCross::save-cross-load	-savetest is a Test switch		Release,Debug,Asan
 Game::Crash::crash-delayload	Win32 delay-load case: it omits steam_api.dll; on x64 crash-delayload-x64 omits steam_api64.dll	Win64	
 Game::Crash::crash-delayload-x64	x64 delay-load case: it omits steam_api64.dll; on Win32 crash-delayload omits steam_api.dll	Win32	

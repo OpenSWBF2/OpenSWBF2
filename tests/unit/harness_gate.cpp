@@ -982,7 +982,7 @@ TEST_CASE_NAMED(FGateRunTest18, "Unit::Gate::the step table is valid", "[EngineF
         "all-Release",       "all-Test-short",  "savecross-Test",   "luac-compare",      "x87-inventory",
         "capture-collect",   "capture-map",     "debug-digests",    "verify-v143",       "verify-v143-Win64",
         "hardening-source",  "build-luac-Win32", "build-luac-Win64", "laa-compare",     "riderlink-fuzz-Asan",
-        "riderlink-Debug",   "t1-Release"};
+        "riderlink-Debug",   "t1-Release",      "chunk-fuzz-Asan"};
     CHECK(kTable.kSteps.size() == sizeof(kOld) / sizeof(kOld[0]));
     for (size_t i = 0; i < sizeof(kOld) / sizeof(kOld[0]); ++i)
     {

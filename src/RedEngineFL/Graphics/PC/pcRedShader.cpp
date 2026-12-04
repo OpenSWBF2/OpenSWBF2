@@ -1,6 +1,7 @@
 #include "pcRedShader.h"
 
 #include "RedEngineFL/Memory/engineAlloc.h"
+#include "RedEngineFL/Memory/RedMemory.h"
 
 #include "pcRedRenderer.h"
 #include "pcRenderTier.h"
@@ -13,10 +14,18 @@
 #include "PebbleFL/Common/PblFile.h"
 #include "pcRedPixelShader.h"
 #include "pcRedVertexShader.h"
+#include "pcShaderChunk.h"
+#include "pcShaderPrograms.h"
+#include "pcShaderVariant.h"
 
 #pragma init_seg(lib)
 
 void __cdecl PblTraceP(const char* Format, ...);
+extern bool g_bNoRender;
+
+static_assert(pcShaderChunk::MAX_PASSES <= pcRedShaderDef::MAX_PASSES, "a parsed state fits a definition state");
+static_assert(pcShaderChunk::MAX_SLOTS < pcRedShaderDef::SLOT_ENTRIES, "every parsed slot has a table entry");
+static_assert(pcRedShaderDef::SLOT_ENTRIES == 1u << 8, "the table holds every value of an 8-bit slot index");
 
 // GLOBAL: SWBF2 0x007f4fe8
 // pcRedShaderDef::s_IDCount
@@ -30,7 +39,8 @@ pcRedShader::pcRedShader()
 
 // FUNCTION: SWBF2 0x006ac5e0
 pcRedShaderDef::pcRedShaderDef(const char* pcName)
-    : m_uiNameHash(PblHash(pcName))
+    : m_pcName(pcName)
+    , m_uiNameHash(PblHash(pcName))
     , m_uiNumStates(0)
     , m_uiVertexFormatSupport(0)
     , m_supportedPipeline(PIPELINE_FIXED)
@@ -41,11 +51,13 @@ pcRedShaderDef::pcRedShaderDef(const char* pcName)
     m_uiNumShadersToBind = 0;
     m_apShadersToBind = 0;
     m_bStateRefused = false;
+    m_bHlsl = false;
 }
 
 // FUNCTION: SWBF2 0x006ac640
 pcRedShaderDef::pcRedShaderDef()
-    : m_uiNameHash(0)
+    : m_pcName(0)
+    , m_uiNameHash(0)
     , m_uiNumStates(0)
     , m_uiVertexFormatSupport(0)
     , m_supportedPipeline(PIPELINE_FIXED)
@@ -56,6 +68,7 @@ pcRedShaderDef::pcRedShaderDef()
     m_uiNumShadersToBind = 0;
     m_apShadersToBind = 0;
     m_bStateRefused = false;
+    m_bHlsl = false;
 }
 
 // FUNCTION: SWBF2 0x006ac6a0
@@ -180,13 +193,30 @@ void pcRedShaderDef::LoadVertexAndPixelShader(unsigned int uiState, unsigned int
 {
     if (m_supportedPipeline == PIPELINE_FIXED)
     {
+        if (DrawsNamedPrograms())
+        {
+            return;
+        }
         RedRenderer::pcLoadVertexShader(0);
         RedRenderer::pcLoadPixelShader(0);
+        dx::StateManager_DX::GetInstance().SetHlslPrograms(false);
+#ifdef OPENSWBF2_TEST
+        ++s_uiNullBinds;
+#endif
     }
     else
     {
         RedRenderer::pcLoadVertexShader(m_states[uiState].pass[uiPass].apVertexShaders[uiVertexShader]);
         RedRenderer::pcLoadPixelShader(m_states[uiState].pass[uiPass].pPixelShader);
+        bool bHlsl = m_bHlsl && m_states[uiState].pass[uiPass].pPixelShader != 0;
+#ifdef OPENSWBF2_TEST
+        bHlsl = bHlsl && !RenderTier::RetailShaders();
+        s_uiNullBinds += m_states[uiState].pass[uiPass].apVertexShaders[uiVertexShader] == 0 ||
+                                 m_states[uiState].pass[uiPass].pPixelShader == 0
+                             ? 1
+                             : 0;
+#endif
+        dx::StateManager_DX::GetInstance().SetHlslPrograms(bHlsl);
     }
 }
 
@@ -212,6 +242,22 @@ void __cdecl pcRedShader::Read(PblFileChunk& chunk)
             if (RedRenderer::pcGetRenderCaps().pipeline != PIPELINE_FIXED)
             {
                 pFactory->_Read(chunk);
+                const pcRedShaderDef* pDef = pFactory->GetShaderDef();
+                if (pDef && pDef->m_uiNumStates)
+                {
+                    unsigned int uiVertexPrograms = 0;
+                    unsigned int uiPixelPrograms = 0;
+                    for (unsigned int i = 0; i < pDef->m_uiVertexShaderPoolSize; ++i)
+                    {
+                        uiVertexPrograms += pDef->m_vertexShaderPool[i] ? 1 : 0;
+                    }
+                    for (unsigned int i = 0; i < pDef->m_uiPixelShaderPoolSize; ++i)
+                    {
+                        uiPixelPrograms += pDef->m_pixelShaderPool[i] ? 1 : 0;
+                    }
+                    LOG(LogRender, Inform, "Shader definition %.63s: %s, %u vertex programs, %u pixel programs",
+                        acName, pDef->m_bHlsl ? "hlsl" : "retail", uiVertexPrograms, uiPixelPrograms);
+                }
             }
         }
         else
@@ -221,23 +267,322 @@ void __cdecl pcRedShader::Read(PblFileChunk& chunk)
     }
 }
 
+const pcRedShaderDef* pcRedShader::FindDef(unsigned int uiRenderTypeHash)
+{
+    const pcRedShader* pFactory = s_ShaderFactoryByRenderType.Find(uiRenderTypeHash);
+    return pFactory ? pFactory->GetShaderDef() : 0;
+}
+
+void __cdecl pcRedShader::RefuseMissingDefinitions()
+{
+    if (g_bNoRender)
+    {
+        return;
+    }
+    for (PblHashTable<const pcRedShader, FACTORY_SLOTS>::Itor it = s_ShaderFactoryByRenderType.Begin();
+         it != s_ShaderFactoryByRenderType.End(); ++it)
+    {
+        const pcRedShader* pFactory = it;
+        pcRedShaderDef* pDef = pFactory->GetShaderDef();
+        if (pDef->m_uiNameHash == 0 || pDef->m_uiNumStates != 0 || pDef->m_bStateRefused)
+        {
+            continue;
+        }
+        pDef->m_bStateRefused = true;
+        LOG(LogRender, Warning, "Render type 0x%08X has no shader definition (%s), its shaders draw nothing",
+            pFactory->GetRenderTypeHash(), pDef->m_pcName ? pDef->m_pcName : "unnamed");
+    }
+}
+
+#ifdef OPENSWBF2_TEST
+unsigned int pcRedShaderDef::s_uiNullBinds;
+
+const char* pcRedShaderDef::BoundSource() const
+{
+    if (m_supportedPipeline == PIPELINE_FIXED && m_vertexShaderPool != 0)
+    {
+        return RenderTier::RetailShaders() ? "retail" : "hlsl";
+    }
+    if (m_uiNumStates == 0)
+    {
+        return "none";
+    }
+    unsigned int uiPrograms = 0;
+    unsigned int uiRetail = 0;
+    for (unsigned int i = 0; i < m_uiVertexShaderPoolSize; ++i)
+    {
+        const pcRedVertexShader* pShader = m_vertexShaderPool[i];
+        if (pShader)
+        {
+            ++uiPrograms;
+            uiRetail += !m_bHlsl || pShader->GetBound() != pShader->m_pD3DVertexShader ? 1 : 0;
+        }
+    }
+    for (unsigned int i = 0; i < m_uiPixelShaderPoolSize; ++i)
+    {
+        const pcRedPixelShader* pShader = m_pixelShaderPool[i];
+        if (pShader)
+        {
+            ++uiPrograms;
+            uiRetail += !m_bHlsl || pShader->GetBound() != pShader->m_pD3DPixelShader ? 1 : 0;
+        }
+    }
+    if (uiPrograms == 0)
+    {
+        return "none";
+    }
+    if (uiRetail == 0)
+    {
+        return "hlsl";
+    }
+    return uiRetail == uiPrograms ? "retail" : "mixed";
+}
+#endif
+
+namespace
+{
+
+void* CreateVertexProgram(void*, const unsigned char* pBytes, unsigned int uiSize)
+{
+    pcRedVertexShader* pShader = new pcRedVertexShader;
+    if (pShader && !pShader->Read(pBytes, uiSize))
+    {
+        delete pShader;
+        pShader = 0;
+    }
+    return pShader;
+}
+
+void* CreatePixelProgram(void*, const unsigned char* pBytes, unsigned int uiSize)
+{
+    pcRedPixelShader* pShader = new pcRedPixelShader;
+    if (pShader && !pShader->Read(pBytes, uiSize))
+    {
+        delete pShader;
+        pShader = 0;
+    }
+    return pShader;
+}
+
+void ReleaseProgram(void*, void* pProgram, bool bVertex)
+{
+    if (bVertex)
+    {
+        delete (pcRedVertexShader*)pProgram;
+    }
+    else
+    {
+        delete (pcRedPixelShader*)pProgram;
+    }
+}
+
+bool FindEmbeddedProgram(void*, const unsigned char* pucHash, bool bVertex, pcShaderChunk::SubstituteT& rSubstitute)
+{
+    const pcShaderPrograms::ProgramT* pProgram = pcShaderPrograms::Find(pucHash);
+    if (!pProgram || (pProgram->eKind == pcShaderPrograms::KIND_VERTEX) != bVertex)
+    {
+        return false;
+    }
+    rSubstitute.pBytes = pProgram->pBytes;
+    rSubstitute.uiSize = pProgram->uiSize;
+    return true;
+}
+
+bool CreateVariants(const pcShaderChunk::DescT& rDesc, pcRedPixelShader** ppPixelPool)
+{
+    for (unsigned int i = 0; i < rDesc.uiNumPixelPrograms; ++i)
+    {
+        pcRedPixelShader* pShader = ppPixelPool[i];
+        if (!pShader)
+        {
+            continue;
+        }
+        const unsigned char* pucHash = rDesc.pPixelPrograms[i].aucHash;
+        const pcShaderPrograms::ProgramT* apVariant[pcShaderVariant::MAX_VARIANTS + 1];
+        const unsigned int uiVariants =
+            pcShaderPrograms::FindVariants(pucHash, apVariant, pcShaderVariant::MAX_VARIANTS + 1);
+        memcpy(pShader->m_aucHash, pucHash, sizeof(pShader->m_aucHash));
+        if (uiVariants < 2)
+        {
+            continue;
+        }
+        if (uiVariants > pcShaderVariant::MAX_VARIANTS)
+        {
+            return false;
+        }
+        const unsigned char* apBytes[pcShaderVariant::MAX_VARIANTS];
+        unsigned int auiSizes[pcShaderVariant::MAX_VARIANTS];
+        for (unsigned int v = 0; v < uiVariants; ++v)
+        {
+            apBytes[v] = apVariant[v]->pBytes;
+            auiSizes[v] = apVariant[v]->uiSize;
+        }
+        if (!pShader->CreateVariants(apBytes, auiSizes, uiVariants))
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool CreatePools(const pcShaderChunk::DescT& rDesc, const unsigned char* pBytes,
+                 const pcShaderChunk::CreateFuncsT& rFuncs, pcRedVertexShader** ppVertexPool,
+                 pcRedPixelShader** ppPixelPool, const char*& rpcRefusal)
+{
+    if (!pcShaderChunk::CreatePrograms(rDesc, &FindEmbeddedProgram, 0, rFuncs, (void**)ppVertexPool,
+                                       (void**)ppPixelPool, rpcRefusal))
+    {
+        return false;
+    }
+    const char* pcFailed = CreateVariants(rDesc, ppPixelPool) ? 0 : "variant program create failed";
+#ifdef OPENSWBF2_TEST
+    bool bRetail = true;
+    for (unsigned int i = 0; i < rDesc.uiNumPixelPrograms && bRetail; ++i)
+    {
+        const pcShaderChunk::ProgramT& rProgram = rDesc.pPixelPrograms[i];
+        bRetail = !ppPixelPool[i] || ppPixelPool[i]->ReadRetail(pBytes + rProgram.uiOffset, rProgram.uiSize);
+    }
+    for (unsigned int i = 0; i < rDesc.uiNumVertexPrograms && bRetail; ++i)
+    {
+        const pcShaderChunk::ProgramT& rProgram = rDesc.pVertexPrograms[i];
+        bRetail = !ppVertexPool[i] || ppVertexPool[i]->ReadRetail(pBytes + rProgram.uiOffset, rProgram.uiSize);
+    }
+    if (!bRetail && !pcFailed)
+    {
+        pcFailed = "retail program create failed";
+    }
+#endif
+    if (pcFailed)
+    {
+        for (unsigned int i = 0; i < rDesc.uiNumPixelPrograms; ++i)
+        {
+            delete ppPixelPool[i];
+            ppPixelPool[i] = 0;
+        }
+        for (unsigned int i = 0; i < rDesc.uiNumVertexPrograms; ++i)
+        {
+            delete ppVertexPool[i];
+            ppVertexPool[i] = 0;
+        }
+        rpcRefusal = pcFailed;
+        return false;
+    }
+    return true;
+}
+
+}
+
+bool pcRedShaderDef::DrawsNamedPrograms() const
+{
+#ifdef OPENSWBF2_TEST
+    if (RenderTier::RetailShaders())
+    {
+        return false;
+    }
+#endif
+    return m_supportedPipeline == PIPELINE_FIXED && m_vertexShaderPool != 0;
+}
+
+bool pcRedShaderDef::InitNamedPrograms(const pcShaderPrograms::ProgramT* const* apVertex, unsigned int uiVertex,
+                                       const pcShaderPrograms::ProgramT* const* apPixel, unsigned int uiPixel)
+{
+    if (m_vertexShaderPool != 0)
+    {
+        return true;
+    }
+    if (g_bNoRender)
+    {
+        return false;
+    }
+    pcRedVertexShader** ppVertexPool = new pcRedVertexShader*[uiVertex];
+    pcRedPixelShader** ppPixelPool = new pcRedPixelShader*[uiPixel];
+    bool bCreated = true;
+    for (unsigned int i = 0; i < uiVertex; ++i)
+    {
+        const pcShaderPrograms::ProgramT* pProgram = apVertex[i];
+        ppVertexPool[i] = pProgram && pProgram->eKind == pcShaderPrograms::KIND_VERTEX
+                              ? (pcRedVertexShader*)CreateVertexProgram(0, pProgram->pBytes, pProgram->uiSize)
+                              : 0;
+        bCreated = bCreated && ppVertexPool[i] != 0;
+    }
+    for (unsigned int i = 0; i < uiPixel; ++i)
+    {
+        const pcShaderPrograms::ProgramT* pProgram = apPixel[i];
+        ppPixelPool[i] = pProgram && pProgram->eKind == pcShaderPrograms::KIND_PIXEL
+                             ? (pcRedPixelShader*)CreatePixelProgram(0, pProgram->pBytes, pProgram->uiSize)
+                             : 0;
+        bCreated = bCreated && ppPixelPool[i] != 0;
+    }
+    if (!bCreated)
+    {
+        for (unsigned int i = 0; i < uiVertex; ++i)
+        {
+            delete ppVertexPool[i];
+        }
+        for (unsigned int i = 0; i < uiPixel; ++i)
+        {
+            delete ppPixelPool[i];
+        }
+        delete[] ppVertexPool;
+        delete[] ppPixelPool;
+        return false;
+    }
+    m_vertexShaderPool = ppVertexPool;
+    m_uiVertexShaderPoolSize = uiVertex;
+    m_pixelShaderPool = ppPixelPool;
+    m_uiPixelShaderPoolSize = uiPixel;
+    m_bHlsl = true;
+    return true;
+}
+
 // FUNCTION: SWBF2 0x006acb60
 void pcRedShaderDef::Read(PblFileChunk& chunk)
 {
-    unsigned int uiNumPipelines = 0;
-    while (!chunk.IsDone())
+    PblFile* pFile = chunk._pFile;
+    pFile->Seek(chunk._iNext, PblFile::SeekFromStart);
+    pFile->SeekAlign(4);
+    const int iStart = pFile->Tell();
+    const unsigned int uiSize = chunk._iEnd > iStart ? (unsigned int)(chunk._iEnd - iStart) : 0;
+    chunk._iNext = chunk._iEnd;
+    const char* pcRefusal = chunk._iEnd > pFile->GetSize() ? "chunk past the end of the file" : 0;
+
+    int iHeap = __RedTempHeap;
+    unsigned char* pBytes = 0;
+    if (uiSize && !pcRefusal)
     {
-        PblFileChunk child = chunk.ReadNextChild();
-        switch (child._iId)
+        if (iHeap >= 0)
         {
-        case CHUNK_ID('P', 'I', 'P', 'E'):
-            ReadPipeline(child, uiNumPipelines);
-            break;
-        case CHUNK_ID('I', 'N', 'F', 'O'):
-            uiNumPipelines = (unsigned int)child._pFile->Read32();
-            m_uiVertexFormatSupport = child._pFile->Read8();
-            break;
+            pBytes = (unsigned char*)RedTryAllocFromHeap(iHeap, uiSize);
         }
+        if (!pBytes)
+        {
+            iHeap = __RedCurrHeap;
+            pBytes = (unsigned char*)RedTryAllocFromHeap(iHeap, uiSize);
+        }
+    }
+
+    if (pBytes)
+    {
+        memset(pBytes, 0, uiSize);
+        pFile->ReadData(pBytes, (int)uiSize);
+
+        pcShaderChunk::DescT desc;
+        pcShaderChunk::Init(desc);
+        if (pcShaderChunk::Parse(pBytes, uiSize, desc, pcRefusal) && desc.bHasPipe)
+        {
+            ReadPipeline(desc, pBytes, pcRefusal);
+        }
+        pcShaderChunk::Free(desc);
+        RedFreeToHeap(iHeap, pBytes, 0);
+    }
+    else if (uiSize && !pcRefusal)
+    {
+        pcRefusal = "out of memory";
+    }
+
+    if (pcRefusal)
+    {
+        LOG(LogRender, Warning, "Shader definition 0x%08X refused: %s", m_uiNameHash, pcRefusal);
     }
 
     if (m_uiNumShadersToBind && m_uiNumStates)
@@ -254,125 +599,136 @@ void pcRedShaderDef::Read(PblFileChunk& chunk)
 }
 
 // FUNCTION: SWBF2 0x006acc20
-void pcRedShaderDef::ReadPipeline(PblFileChunk& chunk, unsigned int)
+bool pcRedShaderDef::ReadPipeline(const pcShaderChunk::DescT& rDesc, const unsigned char* pBytes,
+                                  const char*& rpcRefusal)
 {
-    while (!chunk.IsDone())
+    unsigned int uiUnmatched = 0;
+    const char* pcNoHlsl = 0;
+    if (!pcShaderChunk::AcceptPrograms(rDesc, &FindEmbeddedProgram, 0, uiUnmatched, pcNoHlsl))
     {
-        PblFileChunk child = chunk.ReadNextChild();
-        switch (child._iId)
+        if (m_uiNumStates == 0)
         {
-        case CHUNK_ID('I', 'N', 'F', 'O'):
-        {
-            const unsigned int uiPipeline = (unsigned int)child._pFile->Read32();
-            if (!RenderTier::AcceptShaderPipe(uiPipeline, m_uiNameHash))
-            {
-                m_bStateRefused = true;
-                return;
-            }
-            const PipelineT eCaps = RedRenderer::pcGetRenderCaps().pipeline;
-            if (eCaps == PIPELINE_FIXED || (eCaps == PIPELINE_PROG1 && uiPipeline >= PIPELINE_PROG2))
-            {
-                return;
-            }
+            m_bStateRefused = true;
+        }
+        LOG(LogRender, Warning,
+            "Shader definition %s refused: %u of the programs its passes use have no HLSL, shader programs from a "
+            ".lvl are not loaded",
+            m_pcName ? m_pcName : "unnamed", uiUnmatched);
+        return false;
+    }
+    if (!RenderTier::AcceptShaderPipe(rDesc.uiPipeline, m_uiNameHash))
+    {
+        m_bStateRefused = true;
+        return true;
+    }
+    const PipelineT eCaps = RedRenderer::pcGetRenderCaps().pipeline;
+    if (eCaps == PIPELINE_FIXED || (eCaps == PIPELINE_PROG1 && rDesc.uiPipeline >= PIPELINE_PROG2))
+    {
+        return true;
+    }
+    if (!rDesc.bHasPrograms)
+    {
+        return true;
+    }
 
-            m_supportedPipeline = (PipelineT)uiPipeline;
-            m_uiNumStates = (unsigned int)child._pFile->Read32();
-            m_uiVertexShaderPoolSize = (unsigned int)child._pFile->Read32();
-            m_uiPixelShaderPoolSize = (unsigned int)child._pFile->Read32();
-            m_states = new StateT[m_uiNumStates];
-            m_pixelShaderPool = new pcRedPixelShader*[m_uiPixelShaderPoolSize];
-            m_vertexShaderPool = new pcRedVertexShader*[m_uiVertexShaderPoolSize];
-            break;
-        }
-        case CHUNK_ID('S', 'T', 'A', 'T'):
-            ReadState(child);
-            break;
-        case CHUNK_ID('P', 'S', 'P', '_'):
+    if (m_uiNumStates)
+    {
+        if (pcShaderChunk::DecideSecondChunk(m_aucFingerprint, rDesc) == pcShaderChunk::SECOND_CHUNK_SKIP)
         {
-            int i = 0;
-            while (!child.IsDone())
-            {
-                PblFileChunk program = child.ReadNextChild();
-                if (program._iId == CHUNK_ID('P', 'S', '_', '_'))
-                {
-                    m_pixelShaderPool[i] = new pcRedPixelShader;
-                    m_pixelShaderPool[i]->Read(program);
-                    ++i;
-                }
-            }
-            break;
+            return true;
         }
-        case CHUNK_ID('V', 'S', 'P', '_'):
+        rpcRefusal = "a different definition is already loaded";
+        return false;
+    }
+
+    StateT* pStates = new StateT[rDesc.uiNumStates];
+    pcRedPixelShader** ppPixelPool = new pcRedPixelShader*[rDesc.uiNumPixelPrograms];
+    pcRedVertexShader** ppVertexPool = new pcRedVertexShader*[rDesc.uiNumVertexPrograms];
+    pcShaderChunk::CreateFuncsT funcs;
+    funcs.pfnCreateVertex = &CreateVertexProgram;
+    funcs.pfnCreatePixel = &CreatePixelProgram;
+    funcs.pfnRelease = &ReleaseProgram;
+    funcs.pUser = 0;
+    if (!pStates || !ppPixelPool || !ppVertexPool)
+    {
+        rpcRefusal = "out of memory";
+    }
+    const bool bHlsl = pcShaderChunk::HasSubstitutes(rDesc, &FindEmbeddedProgram, 0);
+    if (rpcRefusal || !CreatePools(rDesc, pBytes, funcs, ppVertexPool, ppPixelPool, rpcRefusal))
+    {
+        delete[] pStates;
+        delete[] ppPixelPool;
+        delete[] ppVertexPool;
+        return false;
+    }
+    memset(pStates, 0, rDesc.uiNumStates * sizeof(StateT));
+
+    m_supportedPipeline = (PipelineT)rDesc.uiPipeline;
+    m_uiVertexFormatSupport = rDesc.uiVertexFormatSupport;
+    m_uiNumStates = rDesc.uiNumStates;
+    m_uiVertexShaderPoolSize = rDesc.uiNumVertexPrograms;
+    m_uiPixelShaderPoolSize = rDesc.uiNumPixelPrograms;
+    m_states = pStates;
+    m_pixelShaderPool = ppPixelPool;
+    m_vertexShaderPool = ppVertexPool;
+
+    bool bCommitted = true;
+    for (unsigned int uiOrder = 0; uiOrder < m_uiNumStates && bCommitted; ++uiOrder)
+    {
+        for (unsigned int i = 0; i < m_uiNumStates && bCommitted; ++i)
         {
-            int i = 0;
-            while (!child.IsDone())
+            if (rDesc.pStates[i].uiOrder == uiOrder)
             {
-                PblFileChunk program = child.ReadNextChild();
-                if (program._iId == CHUNK_ID('V', 'S', '_', '_'))
-                {
-                    m_vertexShaderPool[i] = new pcRedVertexShader;
-                    m_vertexShaderPool[i]->Read(program);
-                    ++i;
-                }
+                bCommitted = ReadState(rDesc.pStates[i], i);
             }
-            break;
-        }
         }
     }
+    if (!bCommitted)
+    {
+        pcRedShader** apShadersToBind = m_apShadersToBind;
+        const unsigned int uiNumShadersToBind = m_uiNumShadersToBind;
+        m_apShadersToBind = 0;
+        m_uiNumShadersToBind = 0;
+        Reset();
+        m_apShadersToBind = apShadersToBind;
+        m_uiNumShadersToBind = uiNumShadersToBind;
+        rpcRefusal = "out of memory";
+        return false;
+    }
+
+    m_bHlsl = bHlsl;
+    m_bStateRefused = false;
+    pcShaderChunk::Fingerprint(rDesc, m_aucFingerprint);
+    return true;
 }
 
 // FUNCTION: SWBF2 0x006ace30
-void pcRedShaderDef::ReadState(PblFileChunk& chunk)
+bool pcRedShaderDef::ReadState(const pcShaderChunk::StateT& rState, unsigned int uiState)
 {
-    unsigned int iState = -1;
-    unsigned int iPass = -1;
-    while (!chunk.IsDone())
+    StateT& rOut = m_states[uiState];
+    rOut.uiID = ++s_IDCount;
+    for (unsigned int uiPass = 0; uiPass < rState.uiNumPasses; ++uiPass)
     {
-        PblFileChunk child = chunk.ReadNextChild();
-        switch (child._iId)
+        const pcShaderChunk::PassT& rPass = rState.aPass[uiPass];
+        PassT& rOutPass = rOut.pass[uiPass];
+        rOutPass.uiPassCaps = rPass.uiPassCaps;
+        rOutPass.apVertexShaders = new pcRedVertexShader*[pcRedShaderDef::SLOT_ENTRIES];
+        if (!rOutPass.apVertexShaders)
         {
-        case CHUNK_ID('P', 'A', 'S', 'S'):
-            while (!child.IsDone())
-            {
-                PblFileChunk item = child.ReadNextChild();
-                switch (item._iId)
-                {
-                case CHUNK_ID('P', 'V', 'S', '_'):
-                {
-                    const unsigned int iSlot = item._pFile->Read32();
-                    const unsigned int iProgram = item._pFile->Read32();
-                    m_states[iState].pass[iPass].apVertexShaders[iSlot] = m_vertexShaderPool[iProgram];
-                    break;
-                }
-
-                case CHUNK_ID('P', 'P', 'S', '_'):
-                    m_states[iState].pass[iPass].pPixelShader =
-                        m_pixelShaderPool[item._pFile->Read32()];
-                    break;
-
-                case CHUNK_ID('I', 'N', 'F', 'O'):
-                {
-                    ++iPass;
-                    m_states[iState].pass[iPass] = PassT();
-                    m_states[iState].pass[iPass].uiPassCaps = (unsigned int)item._pFile->Read32();
-                    m_states[iState].pass[iPass].apVertexShaders = new pcRedVertexShader*[255];
-                    memset(m_states[iState].pass[iPass].apVertexShaders, 0, 255 * sizeof(pcRedVertexShader*));
-                    break;
-                }
-                }
-            }
-            break;
-
-        case CHUNK_ID('I', 'N', 'F', 'O'):
+            return false;
+        }
+        rOut.uiNumPasses = uiPass + 1;
+        for (unsigned int uiSlot = 0; uiSlot < pcRedShaderDef::SLOT_ENTRIES; ++uiSlot)
         {
-            iState = child._pFile->Read32();
-            const unsigned int uiNumPasses = (unsigned int)child._pFile->Read32();
-            m_states[iState].uiNumPasses = uiNumPasses;
-            m_states[iState].uiID = ++s_IDCount;
-            break;
+            const unsigned int uiProgram =
+                uiSlot < pcShaderChunk::MAX_SLOTS ? rPass.auiVertexProgram[uiSlot] : pcShaderChunk::NO_PROGRAM;
+            rOutPass.apVertexShaders[uiSlot] =
+                uiProgram == pcShaderChunk::NO_PROGRAM ? 0 : m_vertexShaderPool[uiProgram];
         }
-        }
+        rOutPass.pPixelShader =
+            rPass.uiPixelProgram == pcShaderChunk::NO_PROGRAM ? 0 : m_pixelShaderPool[rPass.uiPixelProgram];
     }
+    return true;
 }
 
 // FUNCTION: SWBF2 0x006ad020
@@ -409,6 +765,7 @@ void pcRedShaderDef::Reset()
     m_uiNumShadersToBind = 0;
     m_apShadersToBind = 0;
     m_bStateRefused = false;
+    m_bHlsl = false;
 }
 
 // FUNCTION: SWBF2 0x006ad150

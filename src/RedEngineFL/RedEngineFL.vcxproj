@@ -58,6 +58,7 @@
     <ClCompile Include="Graphics\PC\pcDisplaySettings.cpp" />
     <ClCompile Include="Graphics\PC\pcDisplayLogic.cpp" />
     <ClCompile Include="Graphics\PC\pcRenderTier.cpp" />
+    <ClCompile Include="Graphics\PC\pcRetailShaderPrograms.cpp" />
     <ClCompile Include="Graphics\PC\pcGammaPass.cpp" />
     <ClCompile Include="Application\pc\pcFrameLimiter.cpp" />
     <ClCompile Include="Application\pc\pcWindow.cpp" />
@@ -72,6 +73,11 @@
     <ClCompile Include="Graphics\PC\pcRedSegment.cpp" />
     <ClCompile Include="Graphics\PC\pcRedStencilShadow.cpp" />
     <ClCompile Include="Graphics\PC\pcRedTexture.cpp" />
+    <ClCompile Include="Graphics\PC\pcRedTextureChunk.cpp" />
+    <ClCompile Include="Graphics\PC\pcShaderChunk.cpp" />
+    <ClCompile Include="Graphics\PC\pcShaderPrograms.cpp">
+      <AdditionalIncludeDirectories>$(ShaderIncludeDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
     <ClCompile Include="Graphics\PC\pcRedVertexBuffer.cpp" />
     <ClCompile Include="Graphics\PC\pcRedVertexCache.cpp" />
     <ClCompile Include="Graphics\PC\pcRedVertexFormat.cpp" />
@@ -213,6 +219,13 @@
     <ClInclude Include="Graphics\PC\pcRedShader.h" />
     <ClInclude Include="Graphics\PC\pcRedStencilShadow.h" />
     <ClInclude Include="Graphics\PC\pcRedTexture.h" />
+    <ClInclude Include="Graphics\PC\pcRedTextureChunk.h" />
+    <ClInclude Include="Graphics\PC\pcShaderChunk.h" />
+    <ClInclude Include="Graphics\PC\pcShaderPrograms.h" />
+    <ClInclude Include="Graphics\PC\pcShaderFlush.h" />
+    <ClInclude Include="Graphics\PC\pcShaderVariant.h" />
+    <ClInclude Include="Graphics\PC\pcLightStages.h" />
+    <ClInclude Include="Graphics\PC\pcClearClip.h" />
     <ClInclude Include="Graphics\PC\pcRedVertexBuffer.h" />
     <ClInclude Include="Graphics\PC\pcRedVertexFormat.h" />
     <ClInclude Include="Graphics\PC\pcRedVertexShader.h" />
@@ -324,4 +337,5 @@
     <None Include="Graphics\PC\pcGammaPass.hlsl" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <Import Project="..\..\OpenSWBF2.Shaders.props" />
 </Project>

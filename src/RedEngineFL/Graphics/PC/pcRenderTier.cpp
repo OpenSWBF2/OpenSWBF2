@@ -9,9 +9,10 @@ static bool sWarned[kSourceCount];
 static unsigned int sauPipeWarned[256];
 static unsigned int suPipeWarned;
 
-const unsigned long kulFloorVertexShader = 0xFFFE0101;
-const unsigned long kulFloorPixelShader = 0xFFFF0101;
-const unsigned long kulFloorVertexShaderConst = 0x60;
+const unsigned long kulFloorVertexShader = 0xFFFE0300;
+const unsigned long kulFloorPixelShader = 0xFFFF0300;
+const unsigned long kulHighestVertexShaderConst = 96;
+const unsigned long kulFloorVertexShaderConst = kulHighestVertexShaderConst + 1;
 
 bool WarnOnce(Source eSource)
 {
@@ -32,33 +33,22 @@ void ResetWarnings()
     suPipeWarned = 0;
 }
 
-void FloorCaps(unsigned long& ulVertexShaderVersion, unsigned long& ulPixelShaderVersion,
-               unsigned long& ulMaxVertexShaderConst)
+bool AcceptCaps(unsigned long ulVertexShaderVersion, unsigned long ulPixelShaderVersion,
+                unsigned long ulMaxVertexShaderConst)
 {
     if (ulVertexShaderVersion >= kulFloorVertexShader && ulPixelShaderVersion >= kulFloorPixelShader &&
         ulMaxVertexShaderConst >= kulFloorVertexShaderConst)
     {
-        return;
+        return true;
     }
     if (WarnOnce(kSourceCaps))
     {
-        LOG(LogRender, Warning,
+        LOG(LogRender, Error,
             "render tier: device caps vs 0x%08lx ps 0x%08lx with %lu vertex shader constants are "
-            "below shader model 1.1, using the programmable pipeline",
+            "below shader model 3, the renderer cannot start",
             ulVertexShaderVersion, ulPixelShaderVersion, ulMaxVertexShaderConst);
     }
-    if (ulVertexShaderVersion < kulFloorVertexShader)
-    {
-        ulVertexShaderVersion = kulFloorVertexShader;
-    }
-    if (ulPixelShaderVersion < kulFloorPixelShader)
-    {
-        ulPixelShaderVersion = kulFloorPixelShader;
-    }
-    if (ulMaxVertexShaderConst < kulFloorVertexShaderConst)
-    {
-        ulMaxVertexShaderConst = kulFloorVertexShaderConst;
-    }
+    return false;
 }
 
 int PipelineFromCaps(unsigned long ulPixelShaderVersion)
@@ -129,5 +119,31 @@ bool AcceptShaderPipe(unsigned int uiPipe, unsigned int uiNameHash)
         uiNameHash);
     return false;
 }
+
+static FogOrder sFogOrder = kePcFogOrderDefault;
+
+void SetFogOrder(FogOrder eOrder)
+{
+    sFogOrder = eOrder;
+}
+
+FogOrder GetFogOrder()
+{
+    return sFogOrder;
+}
+
+#ifdef OPENSWBF2_TEST
+static bool sRetailShaders;
+
+void SetRetailShaders(bool bRetail)
+{
+    sRetailShaders = bRetail;
+}
+
+bool RetailShaders()
+{
+    return sRetailShaders;
+}
+#endif
 
 }

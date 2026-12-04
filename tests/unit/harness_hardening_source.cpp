@@ -981,3 +981,77 @@ TEST_CASE_NAMED(FHardeningSourceTest23, "Unit::Hardening::d3d9-seam", "[EngineFi
     CHECK(RowPasses("d3d9-seam", Input(kTree), sDetail));
     CHECK(sDetail.empty());
 }
+
+TEST_CASE_NAMED(FHardeningSourceTest24, "Unit::Hardening::shader-bytecode-test-only", "[EngineFilter]")
+{
+    const char* const pcRetail = "src\\RedEngineFL\\Graphics\\PC\\pcRetailShaderPrograms.cpp";
+    const std::vector<std::string> kRetail = {"#ifdef OPENSWBF2_TEST", "", "bool ReadRetail()", "{",
+                                              "    return pDevice->CreateVertexShader(pBytes, &pShader) == 0;", "}",
+                                              "", "#endif"};
+    Hardening::MemoryTree kTree;
+    kTree.Add("src\\RedEngineFL\\Graphics\\PC\\pcGammaPass.cpp", Content({"hr = pDevice->CreatePixelShader(kPS, &p);"}));
+    kTree.Add("src\\RedEngineFL\\Graphics\\PC\\pcRedPixelShader.cpp",
+              Content({"int a;", "hr = pcGetDevice()->CreatePixelShader((const DWORD*)pBytes, &m_pD3DPixelShader);"}));
+    kTree.Add("src\\RedEngineFL\\Graphics\\PC\\pcRedVertexShader.cpp",
+              Content({"hr = pcGetDevice()->CreateVertexShader((const DWORD*)pBytes, &m_pD3DVertexShader);"}));
+    kTree.Add("src\\RedEngineFL\\Graphics\\PC\\pcRedRenderer.cpp",
+              Content({"STDMETHODIMP FakeD3DDevice::CreatePixelShader(CONST DWORD*, IDirect3DPixelShader9**)"}));
+    kTree.Add("src\\RedEngineFL\\Graphics\\PC\\pcRedRenderer.h", Content({"STDMETHOD(CreateVertexShader)(CONST DWORD*);"}));
+    kTree.Add(pcRetail, Content(kRetail));
+    kTree.Add("src\\Battlefront2\\Source\\a.cpp", Content({"// CreateVertexShader", "int CreateVertexShaders;"}));
+    std::string sDetail;
+    CHECK(RowPasses("shader-bytecode-test-only", Input(kTree), sDetail));
+    CHECK(sDetail.empty());
+
+    Hardening::MemoryTree kPlanted = kTree;
+    kPlanted.Add("src\\RedEngineFL\\Graphics\\PC\\pcRedShader.cpp",
+                 Content({"int a;", "", "pDevice->CreateVertexShader((const DWORD*)(pBytes + uiOffset), &pShader);"}));
+    CHECK(RowDetail("shader-bytecode-test-only", Input(kPlanted)) ==
+          "src\\RedEngineFL\\Graphics\\PC\\pcRedShader.cpp:3 creates a shader program outside the listed files");
+
+    Hardening::MemoryTree kOpen = kTree;
+    kOpen.Add(pcRetail, Content({"bool ReadRetail()", "{", "    return pDevice->CreatePixelShader(pBytes, &p) == 0;", "}"}));
+    CHECK(RowDetail("shader-bytecode-test-only", Input(kOpen)) ==
+          std::string(pcRetail) + " is not wholly inside #ifdef OPENSWBF2_TEST");
+
+    Hardening::MemoryTree kElse = kTree;
+    std::vector<std::string> kElseLines = kRetail;
+    kElseLines.insert(kElseLines.end() - 1, {"#else", "bool Other() { return pDevice->CreatePixelShader(b, &p) == 0; }"});
+    kElse.Add(pcRetail, Content(kElseLines));
+    CHECK(RowDetail("shader-bytecode-test-only", Input(kElse)) ==
+          std::string(pcRetail) + " is not wholly inside #ifdef OPENSWBF2_TEST");
+
+    Hardening::MemoryTree kTail = kTree;
+    std::vector<std::string> kTailLines = kRetail;
+    kTailLines.push_back("bool Other() { return pDevice->CreatePixelShader(b, &p) == 0; }");
+    kTail.Add(pcRetail, Content(kTailLines));
+    CHECK(RowDetail("shader-bytecode-test-only", Input(kTail)) ==
+          std::string(pcRetail) + " is not wholly inside #ifdef OPENSWBF2_TEST");
+
+    Hardening::MemoryTree kEarly = kTree;
+    kEarly.Add(pcRetail, Content({"#ifdef OPENSWBF2_TEST", "#endif",
+                                  "bool Leak() { return pDevice->CreatePixelShader(b, &p) == 0; }", "#ifdef SOMETHING",
+                                  "#endif"}));
+    CHECK(RowDetail("shader-bytecode-test-only", Input(kEarly)) ==
+          std::string(pcRetail) + " is not wholly inside #ifdef OPENSWBF2_TEST");
+
+    Hardening::MemoryTree kNested = kTree;
+    std::vector<std::string> kNestedLines = kRetail;
+    kNestedLines.insert(kNestedLines.end() - 1, {"#ifdef SOMETHING", "int a;", "#else", "int b;", "#endif"});
+    kNested.Add(pcRetail, Content(kNestedLines));
+    CHECK(RowPasses("shader-bytecode-test-only", Input(kNested), sDetail));
+
+    Hardening::MemoryTree kOffset = kTree;
+    kOffset.Add("src\\RedEngineFL\\Graphics\\PC\\pcShaderChunk.cpp",
+                Content({"int a;", "apPixelPrograms[i] = rFuncs.pfnCreatePixel(rFuncs.pUser,",
+                         "    pBytes + rProgram.uiOffset, rProgram.uiSize);",
+                         "apVertexPrograms[i] = rFuncs.pfnCreateVertex(rFuncs.pUser, substitute.pBytes, uiSize);"}));
+    CHECK(RowDetail("shader-bytecode-test-only", Input(kOffset)) ==
+          "src\\RedEngineFL\\Graphics\\PC\\pcShaderChunk.cpp:2 passes chunk bytes at an offset to a program create "
+          "function");
+
+    Hardening::MemoryTree kStale = kTree;
+    kStale.Add("src\\RedEngineFL\\Graphics\\PC\\pcGammaPass.cpp", Content({"int a;"}));
+    CHECK(RowDetail("shader-bytecode-test-only", Input(kStale)) ==
+          "src\\RedEngineFL\\Graphics\\PC\\pcGammaPass.cpp is listed and creates no shader program");
+}

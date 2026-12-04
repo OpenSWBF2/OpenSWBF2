@@ -10,7 +10,12 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "pcRenderTier.h"
+#include "pcShaderFlush.h"
+#include "pcShaderVariant.h"
+#include "pcClearClip.h"
 #include "RedEngineFL/Memory/RedMemory.h"
+#include "RedEngineFL/Util/RedLog.h"
 #include "RedEngineFL/Util/ext/Globals.h"
 #include "RedEngineFL/Util/ext/basevector.h"
 #include "RedEngineFL/Util/ext/types.h"
@@ -144,6 +149,35 @@ public:
 
     void FlushState();
     void FlushStateEx_();
+    void FlushShaderState_();
+    void SelectPixelVariant_();
+    void FlushClearViewport_();
+
+    void HoldViewport(const D3DVIEWPORT9& rViewport)
+    {
+        m_HeldViewport = rViewport;
+    }
+
+    void SetTextureType(unsigned long ulStage, unsigned int uiType)
+    {
+        if (ulStage < pcShaderVariant::NUM_STAGES)
+        {
+            m_uiTextureTypes = pcShaderVariant::WithStage(m_uiTextureTypes, ulStage, uiType);
+        }
+    }
+    unsigned int GetTextureTypes() const
+    {
+        return m_uiTextureTypes;
+    }
+
+    void SetHlslPrograms(bool bHlsl)
+    {
+        m_bHlslPrograms = bHlsl;
+    }
+    bool GetHlslPrograms() const
+    {
+        return m_bHlslPrograms;
+    }
 
     long DrawPrimitive(D3DPRIMITIVETYPE PrimitiveType, unsigned int StartVertex,
                        unsigned int PrimitiveCount)
@@ -163,6 +197,11 @@ public:
     HRESULT SetPixelShaderConstantF(UINT StartRegister, const float* pConstantData,
                                     UINT Vector4fCount)
     {
+        if (StartRegister < pcShaderFlush::FIRST_CONSTANT + pcShaderFlush::NUM_CONSTANTS &&
+            StartRegister + Vector4fCount > pcShaderFlush::FIRST_CONSTANT)
+        {
+            m_bShaderConstantsValid = false;
+        }
         return m_pD3DDev->SetPixelShaderConstantF(StartRegister, pConstantData, Vector4fCount);
     }
     HRESULT SetVertexShaderConstantF(UINT StartRegister, const float* pConstantData,
@@ -269,7 +308,19 @@ public:
     char pad_40932[2];
     IDirect3DDevice9* m_pD3DDev;
     D3DCAPS9 capabilities_;
+    bool m_bHlslPrograms;
+    bool m_bShaderConstantsValid;
+    bool m_bAlphaFunctionLogged;
+    float m_afShaderConstants[pcShaderFlush::NUM_CONSTANTS][4];
+    unsigned int m_uiTextureTypes;
+    D3DVIEWPORT9 m_HeldViewport;
+    float m_afClearConstant[4];
+    bool m_bClearConstantValid;
+    bool m_bClearStateLogged;
 };
+
+static_assert(pcShaderFlush::COMPARE_GREATER == D3DCMP_GREATER && pcShaderFlush::COMPARE_ALWAYS == D3DCMP_ALWAYS,
+              "pcShaderFlush names the Direct3D compare functions by value");
 
 extern StateManager_DX* localInstance_;
 
@@ -336,6 +387,10 @@ inline void dx::StateManager_DX::FlushStateEx_()
         for (int i = 0; i < renderStates_.GetSize(); ++i)
         {
             const NVStateID& rId = renderStates_[i];
+            if (rId.m_RenderStateType == D3DRS_ALPHATESTENABLE)
+            {
+                continue;
+            }
             m_pD3DDev->SetRenderState(rId.m_RenderStateType,
                                       m_CurrentState.m_RenderStates[rId.m_RenderStateType]);
             m_ChipState.m_RenderStates[rId.m_RenderStateType] =
@@ -370,8 +425,9 @@ inline void dx::StateManager_DX::FlushStateEx_()
         for (int i = 0; i < renderStates_.GetSize(); ++i)
         {
             const NVStateID& rId = renderStates_[i];
-            if (m_ChipState.m_RenderStates[rId.m_RenderStateType] !=
-                m_CurrentState.m_RenderStates[rId.m_RenderStateType])
+            if (rId.m_RenderStateType != D3DRS_ALPHATESTENABLE &&
+                m_ChipState.m_RenderStates[rId.m_RenderStateType] !=
+                    m_CurrentState.m_RenderStates[rId.m_RenderStateType])
             {
                 m_pD3DDev->SetRenderState(rId.m_RenderStateType,
                                           m_CurrentState.m_RenderStates[rId.m_RenderStateType]);
@@ -416,9 +472,64 @@ inline void dx::StateManager_DX::FlushStateEx_()
     }
 }
 
+inline void dx::StateManager_DX::FlushShaderState_()
+{
+    const unsigned long* pulStates = m_CurrentState.m_RenderStates;
+    const pcShaderFlush::AlphaTestT kAlpha =
+        pcShaderFlush::AlphaTest(m_bHlslPrograms, pulStates[D3DRS_ALPHATESTENABLE], pulStates[D3DRS_ALPHAREF],
+                                 pulStates[D3DRS_ALPHAFUNC]);
+    if (m_bForce || m_ChipState.m_RenderStates[D3DRS_ALPHATESTENABLE] != kAlpha.ulDeviceEnable)
+    {
+        m_pD3DDev->SetRenderState(D3DRS_ALPHATESTENABLE, kAlpha.ulDeviceEnable);
+        m_ChipState.m_RenderStates[D3DRS_ALPHATESTENABLE] = kAlpha.ulDeviceEnable;
+    }
+    if (!m_bHlslPrograms)
+    {
+        return;
+    }
+    if (!kAlpha.bFunctionKnown && !m_bAlphaFunctionLogged)
+    {
+        m_bAlphaFunctionLogged = true;
+        LOG(LogRender, Error,
+            "alpha test function %lu is neither GREATER nor ALWAYS, the device tests alpha for HLSL programs",
+            pulStates[D3DRS_ALPHAFUNC]);
+    }
+
+    pcShaderFlush::StateT kState;
+    kState.ulFogColor = pulStates[D3DRS_FOGCOLOR];
+    kState.ulFogEnable = pulStates[D3DRS_FOGENABLE];
+    kState.bFogThenClamp = RenderTier::GetFogOrder() == RenderTier::PC_FOG_THEN_CLAMP;
+    kState.ulTextureFactor = pulStates[D3DRS_TEXTUREFACTOR];
+    for (unsigned int i = 0; i < pcShaderFlush::NUM_STAGES; ++i)
+    {
+        const unsigned long* pulStage = m_CurrentState.m_TextureStates[i];
+        kState.abProjected[i] = (pulStage[D3DTSS_TEXTURETRANSFORMFLAGS] & D3DTTFF_PROJECTED) != 0;
+        kState.aulBumpMatrix[i][0] = pulStage[D3DTSS_BUMPENVMAT00];
+        kState.aulBumpMatrix[i][1] = pulStage[D3DTSS_BUMPENVMAT01];
+        kState.aulBumpMatrix[i][2] = pulStage[D3DTSS_BUMPENVMAT10];
+        kState.aulBumpMatrix[i][3] = pulStage[D3DTSS_BUMPENVMAT11];
+    }
+    float afConstants[pcShaderFlush::NUM_CONSTANTS][4];
+    pcShaderFlush::Constants(kState, kAlpha.fReference, afConstants);
+    for (unsigned int i = 0; i < pcShaderFlush::NUM_CONSTANTS; ++i)
+    {
+        if (m_bForce || !m_bShaderConstantsValid ||
+            memcmp(m_afShaderConstants[i], afConstants[i], sizeof(afConstants[i])) != 0)
+        {
+            m_pD3DDev->SetPixelShaderConstantF(pcShaderFlush::FIRST_CONSTANT + i, afConstants[i], 1);
+            memcpy(m_afShaderConstants[i], afConstants[i], sizeof(afConstants[i]));
+        }
+    }
+    m_bShaderConstantsValid = true;
+}
+
 // FUNCTION: SWBF2 0x006adb60
 inline void dx::StateManager_DX::FlushState()
 {
+    if (m_bHlslPrograms)
+    {
+        SelectPixelVariant_();
+    }
     FlushStateEx_();
 
     for (NVStateID* pState = m_DirtyStates.Begin(); pState != m_DirtyStates.End(); ++pState)
@@ -512,6 +623,9 @@ inline void dx::StateManager_DX::FlushState()
             break;
         }
     }
+
+    FlushShaderState_();
+    FlushClearViewport_();
 
     m_DirtyStates.SetSize(0);
     renderStates_.SetSize(0);

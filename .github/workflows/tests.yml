@@ -30,11 +30,11 @@ jobs:
           clean: true
       - name: ASan T1, corpus, link fuzz, Standard and Dedicated smoke
         shell: cmd
-        run: call tests\gate.cmd -Tier phase -Platform Win32 -Step t1-Asan,standard-Asan,dedicated-Asan,corpus-Asan,riderlink-fuzz-Asan
+        run: call tests\gate.cmd -Tier phase -Platform Win32 -Step t1-Asan,standard-Asan,dedicated-Asan,corpus-Asan,riderlink-fuzz-Asan,chunk-fuzz-Asan
       - name: ASan T1, corpus, link fuzz, Standard, Dedicated and Boot smoke on Win64
         if: ${{ !cancelled() }}
         shell: cmd
-        run: call tests\gate.cmd -Tier phase -Platform Win64 -Step t1-Asan,standard-Asan,dedicated-Asan,corpus-Asan,riderlink-fuzz-Asan,boot-Asan
+        run: call tests\gate.cmd -Tier phase -Platform Win64 -Step t1-Asan,standard-Asan,dedicated-Asan,corpus-Asan,riderlink-fuzz-Asan,chunk-fuzz-Asan,boot-Asan
       - name: Clean staged output
         if: always()
         shell: cmd

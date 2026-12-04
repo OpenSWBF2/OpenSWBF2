@@ -7,6 +7,7 @@
 #include "RedEngineFL/Graphics/PC/pcRedPrimitive.h"
 #include "RedEngineFL/Graphics/PC/pcRedVertexFormat.h"
 #include "RedEngineFL/Graphics/PC/pcRedTexture.h"
+#include "RedEngineFL/Graphics/PC/pcLightStages.h"
 #include "RedEngineFL/Graphics/RedMaterial.h"
 #include "RedEngineFL/Graphics/RedTextureTransform.h"
 #include "RedEngineFL/Graphics/RedLight.h"
@@ -208,6 +209,109 @@ unsigned int pcPerPixelDiffuseLightingShader::GetState_Prog1(const RenderItem* p
     return iState;
 }
 
+namespace
+{
+
+struct PerPixelBatchT
+{
+    const RenderItem* pItem;
+    const RedLightingState* pLighting;
+    bool bVertexLit;
+    RedColorValue* pColors;
+    pcRedVertexShaderConstantRegister* pRegs;
+
+    bool AddLight(bool bOmni, int iIndex, int iLight)
+    {
+        if (!bOmni)
+        {
+            const RedDirectionalLight* pLight = pLighting->pDirectionalLights[iIndex];
+            if (pLight->m_uiProjTexHash)
+            {
+                return false;
+            }
+            if (pLight->IsStatic() && bVertexLit)
+            {
+                return false;
+            }
+
+            const float fFactor = pLighting->pDirectionalFactor[iIndex];
+            pColors[iLight] = RedColorValue(pLight->m_color.r * fFactor, pLight->m_color.g * fFactor,
+                                            pLight->m_color.b * fFactor, pLight->m_color.a * fFactor);
+            pRegs[21 + 2 * iLight].component[0] = pLight->m_vDirection.x;
+            pRegs[21 + 2 * iLight].component[1] = pLight->m_vDirection.y;
+            pRegs[21 + 2 * iLight].component[2] = pLight->m_vDirection.z;
+            pRegs[21 + 2 * iLight].component[3] = 0.0f;
+            pRegs[22 + 2 * iLight].SetFloats(1.0f, 0.0f, 0.0f, 1.0f);
+            return true;
+        }
+
+        const RedOmniLight* pLight = pLighting->pOmniLights[iIndex];
+        if (pLight->m_uiProjTexHash)
+        {
+            return false;
+        }
+        if (pLight->IsStatic() && bVertexLit)
+        {
+            return false;
+        }
+
+        pColors[iLight] = pLight->m_color;
+        pRegs[21 + 2 * iLight].component[0] = pLight->m_pos.x;
+        pRegs[21 + 2 * iLight].component[1] = pLight->m_pos.y;
+        pRegs[21 + 2 * iLight].component[2] = pLight->m_pos.z;
+        pRegs[21 + 2 * iLight].component[3] = 1.0f;
+        pRegs[22 + 2 * iLight].SetFloats(pLight->m_fRadiusInv * 0.5f, 0.5f, 0.0f, 1.0f);
+        return true;
+    }
+
+    void BindLight(int iLight, bool bOmni)
+    {
+        RedRenderer::pcSetTexture(iLight,
+                                  RedTexture::Find(bOmni ? s_uiLightVolumeMapHash : s_uiNormalizationCubeMapHash));
+    }
+
+    void Flush(int iMaxLights)
+    {
+        const RedColorValue& black = RedColorValue::BLACK;
+        RedRenderer::pcUnlockVertexShaderConstants(pRegs);
+        dx::StateManager_DX::GetInstance().SetPixelShaderConstantF(0, &pColors[0].r, iMaxLights);
+        pItem->pPrim->Draw();
+        RedRenderer::pcSetRenderState(D3DRS_ALPHABLENDENABLE, TRUE);
+        RedRenderer::pcSetFogForBlendMode(RedRenderer::FOGFORBLEND_ADD);
+        pRegs = RedRenderer::pcLockVertexShaderConstants(19, 8);
+        pRegs[19].component[0] = black.r;
+        pRegs[19].component[1] = black.g;
+        pRegs[19].component[2] = black.b;
+        pRegs[19].component[3] = 0.0f;
+    }
+
+    void EndLights()
+    {
+        RedRenderer::pcUnlockVertexShaderConstants(pRegs);
+    }
+
+    void PadColors(int iLight, int iMaxLights)
+    {
+        for (int i = iLight; i < iMaxLights; i++)
+        {
+            pColors[i] = RedColorValue::BLACK;
+        }
+    }
+
+    void BindUnused(unsigned int uiStage)
+    {
+        RedRenderer::pcSetTexture(uiStage, RedTexture::Find(s_uiNormalizationCubeMapHash));
+    }
+
+    void Draw(int iMaxLights)
+    {
+        dx::StateManager_DX::GetInstance().SetPixelShaderConstantF(0, &pColors[0].r, iMaxLights);
+        pItem->pPrim->Draw();
+    }
+};
+
+}
+
 // FUNCTION: SWBF2 0x007119a0
 void pcPerPixelDiffuseLightingShader::Render_Prog1(const RenderItem* pItem, unsigned int uiPass) const
 {
@@ -253,8 +357,6 @@ void pcPerPixelDiffuseLightingShader::Render_Prog1(const RenderItem* pItem, unsi
     RedRenderer::pcSetCullMode((pMaterial->materialFlags & 0x10000) ? PCREDCULL_NONE : PCREDCULL_BACK);
 
     const RedLightingState* pLighting = pItem->pLightingState;
-    int iLight = 0;
-    int iNumPasses = 0;
     const bool bVertexLit = (pItem->pPrim->m_vertexFormat->m_uiVertexBufferRVF & 0x100) != 0;
     const int iMaxLights = MAX_LIGHTS_PER_STATE[pItem->uiShaderState];
     RedRenderer::pcSetRenderState(D3DRS_ZWRITEENABLE, (pItem->flags & 0x20) == 0);
@@ -294,94 +396,13 @@ void pcPerPixelDiffuseLightingShader::Render_Prog1(const RenderItem* pItem, unsi
             pRegs[20].component[3] = black.a;
         }
 
-        for (int i = 0; i < pLighting->numDirectionalLights; i++)
-        {
-            const RedDirectionalLight* pLight = pLighting->pDirectionalLights[i];
-            if (pLight->m_uiProjTexHash)
-            {
-                continue;
-            }
-            if (pLight->IsStatic() && bVertexLit)
-            {
-                continue;
-            }
-
-            const float fFactor = pLighting->pDirectionalFactor[i];
-            colors[iLight] = RedColorValue(pLight->m_color.r * fFactor, pLight->m_color.g * fFactor,
-                                           pLight->m_color.b * fFactor, pLight->m_color.a * fFactor);
-            pRegs[21 + 2 * iLight].component[0] = pLight->m_vDirection.x;
-            pRegs[21 + 2 * iLight].component[1] = pLight->m_vDirection.y;
-            pRegs[21 + 2 * iLight].component[2] = pLight->m_vDirection.z;
-            pRegs[21 + 2 * iLight].component[3] = 0.0f;
-            pRegs[22 + 2 * iLight].SetFloats(1.0f, 0.0f, 0.0f, 1.0f);
-            iLight++;
-            RedRenderer::pcSetTexture(iLight, RedTexture::Find(s_uiNormalizationCubeMapHash));
-
-            if (iLight >= iMaxLights)
-            {
-                RedRenderer::pcUnlockVertexShaderConstants(pRegs);
-                dx::StateManager_DX::GetInstance().SetPixelShaderConstantF(0, &colors[0].r, iMaxLights);
-                pItem->pPrim->Draw();
-                RedRenderer::pcSetRenderState(D3DRS_ALPHABLENDENABLE, TRUE);
-                RedRenderer::pcSetFogForBlendMode(RedRenderer::FOGFORBLEND_ADD);
-                pRegs = RedRenderer::pcLockVertexShaderConstants(19, 8);
-                pRegs[19].component[0] = black.r;
-                pRegs[19].component[1] = black.g;
-                pRegs[19].component[2] = black.b;
-                pRegs[19].component[3] = 0.0f;
-                iLight = 0;
-                iNumPasses++;
-            }
-        }
-
-        for (int i = 0; i < pLighting->numOmniLights; i++)
-        {
-            const RedOmniLight* pLight = pLighting->pOmniLights[i];
-            if (pLight->m_uiProjTexHash)
-            {
-                continue;
-            }
-            if (pLight->IsStatic() && bVertexLit)
-            {
-                continue;
-            }
-
-            colors[iLight] = pLight->m_color;
-            pRegs[21 + 2 * iLight].component[0] = pLight->m_pos.x;
-            pRegs[21 + 2 * iLight].component[1] = pLight->m_pos.y;
-            pRegs[21 + 2 * iLight].component[2] = pLight->m_pos.z;
-            pRegs[21 + 2 * iLight].component[3] = 1.0f;
-            pRegs[22 + 2 * iLight].SetFloats(pLight->m_fRadiusInv * 0.5f, 0.5f, 0.0f, 1.0f);
-            iLight++;
-            RedRenderer::pcSetTexture(iLight, RedTexture::Find(s_uiLightVolumeMapHash));
-
-            if (iLight >= iMaxLights)
-            {
-                RedRenderer::pcUnlockVertexShaderConstants(pRegs);
-                dx::StateManager_DX::GetInstance().SetPixelShaderConstantF(0, &colors[0].r, iMaxLights);
-                pItem->pPrim->Draw();
-                RedRenderer::pcSetRenderState(D3DRS_ALPHABLENDENABLE, TRUE);
-                RedRenderer::pcSetFogForBlendMode(RedRenderer::FOGFORBLEND_ADD);
-                pRegs = RedRenderer::pcLockVertexShaderConstants(19, 8);
-                pRegs[19].component[0] = black.r;
-                pRegs[19].component[1] = black.g;
-                pRegs[19].component[2] = black.b;
-                pRegs[19].component[3] = 0.0f;
-                iLight = 0;
-                iNumPasses++;
-            }
-        }
-
-        RedRenderer::pcUnlockVertexShaderConstants(pRegs);
-        if (iLight > 0 || iNumPasses == 0)
-        {
-            for (int i = iLight; i < iMaxLights; i++)
-            {
-                colors[i] = black;
-            }
-            dx::StateManager_DX::GetInstance().SetPixelShaderConstantF(0, &colors[0].r, iMaxLights);
-            pItem->pPrim->Draw();
-        }
+        PerPixelBatchT kBatch;
+        kBatch.pItem = pItem;
+        kBatch.pLighting = pLighting;
+        kBatch.bVertexLit = bVertexLit;
+        kBatch.pColors = colors;
+        kBatch.pRegs = pRegs;
+        pcLightStages::PerPixelPass0(kBatch, pLighting->numDirectionalLights, pLighting->numOmniLights, iMaxLights);
         return;
     }
 

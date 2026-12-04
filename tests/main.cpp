@@ -10,6 +10,7 @@
 #include <string.h>
 
 #include "testutil.h"
+#include "shader_census.h"
 #include "harness/gamerun.h"
 #include "harness/runner.h"
 #include "RedEngineFL/Util/RedWarning.h"
@@ -260,6 +261,10 @@ int main(int argc, char** argv)
         if (strcmp(argv[i], "--repin") == 0)
         {
             return RepinMain(argc, argv);
+        }
+        if (strcmp(argv[i], "--shader-census") == 0)
+        {
+            return ShaderCensusMain(argc, argv);
         }
         if (strcmp(argv[i], "--memdiff") == 0)
         {

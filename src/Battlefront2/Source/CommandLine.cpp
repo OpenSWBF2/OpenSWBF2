@@ -5,6 +5,7 @@
 #include <string.h>
 #include "GameMovie.h"
 #include "RedEngineFL/Graphics/PC/pcDisplaySettings.h"
+#include "RedEngineFL/Graphics/PC/pcRenderTier.h"
 #include "pcCrash.h"
 #include "RedEngineFL/Util/RedLog.h"
 #include "RedEngineFL/Util/RedWarning.h"
@@ -525,6 +526,10 @@ void ParseCommandLine(int iArgc, char** const apcArgv)
     gMovieFault = 0;
     gAutoTestRequested = false;
     gAutoTestFilter[0] = 0;
+    RenderTier::SetFogOrder(RenderTier::kePcFogOrderDefault);
+#ifdef OPENSWBF2_TEST
+    RenderTier::SetRetailShaders(false);
+#endif
     gMissionOnCommandLine = false;
     sbNoVictoryNetLogged = false;
     suTestOnlyIgnored = 0;
@@ -840,6 +845,36 @@ void ParseCommandLine(int iArgc, char** const apcArgv)
             NoteTestOnlyArg(3);
             continue;
         }
+
+        if (_stricmp(apcArgv[i] + 1, "fogorder") == 0)
+        {
+            const char* pcValue = i + 1 < iArgc && apcArgv[i + 1][0] != '-' ? apcArgv[i + 1] : 0;
+            if (pcValue)
+            {
+                ++i;
+            }
+            if (pcValue && _stricmp(pcValue, "fogthenclamp") == 0)
+            {
+                RenderTier::SetFogOrder(RenderTier::PC_FOG_THEN_CLAMP);
+            }
+            else if (pcValue && _stricmp(pcValue, "clampthenfog") == 0)
+            {
+                RenderTier::SetFogOrder(RenderTier::PC_CLAMP_THEN_FOG);
+            }
+            else
+            {
+                LOG(LogCore, Warning, "-fogorder needs fogthenclamp or clampthenfog, ignored");
+            }
+            continue;
+        }
+
+#ifdef OPENSWBF2_TEST
+        if (_stricmp(apcArgv[i] + 1, "retailshaders") == 0)
+        {
+            RenderTier::SetRetailShaders(true);
+            continue;
+        }
+#endif
 
         if (_stricmp(apcArgv[i] + 1, "handsoff") == 0)
         {
