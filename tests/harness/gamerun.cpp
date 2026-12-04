@@ -9,6 +9,7 @@
 #include "harness/minidump.h"
 #include "testutil.h"
 #include "Battlefront2/Platform/Pc/pcProgress.h"
+#include "Battlefront2/Source/CommandLine.h"
 
 namespace
 {
@@ -449,6 +450,17 @@ bool GameRun::HasInGameTests()
     return Context().sConfig == "Test" || Context().sConfig == "Asan";
 }
 
+std::string GameRun::FilterProblem(const std::string& sFilter)
+{
+    const size_t uiLimit = sizeof(gAutoTestFilter);
+    if (sFilter.size() < uiLimit)
+    {
+        return std::string();
+    }
+    return "the -autotest filter is " + std::to_string(sFilter.size()) + " characters and the game holds fewer than " +
+           std::to_string(uiLimit);
+}
+
 void GameRun::AddInGameTest(const char* pcName, const std::string& sParameters)
 {
     if (!HasInGameTests())
@@ -557,6 +569,11 @@ void GameRun::Start()
     }
     if (!mInGameFilter.empty())
     {
+        const std::string sProblem = FilterProblem(mInGameFilter);
+        if (!sProblem.empty())
+        {
+            HarnessError(("game run " + mName + ": " + sProblem).c_str());
+        }
         AddArg("-autotest \"" + mInGameFilter + "\"");
         mInGameFilter.clear();
     }

@@ -1,5 +1,6 @@
 #include "third_party/doctest/doctest.h"
 #include "harness/tags.h"
+#include "harness/gamerun.h"
 
 #include <string.h>
 #include <string>
@@ -8,6 +9,7 @@
 #include "Battlefront2/Source/CommandLine.h"
 #include "Battlefront2/Source/GameLoop.h"
 #include "Battlefront2/Source/NetGame.h"
+#include "RedEngineFL/Graphics/PC/pcRenderTier.h"
 
 #include "testutil.h"
 
@@ -117,6 +119,50 @@ TEST_CASE_NAMED(FCommandLineTest23, "Unit::CommandLine::command line reports -fi
     CHECK(FixedFunctionArgIgnored());
     Parse("geo1c_con");
     CHECK_FALSE(FixedFunctionArgIgnored());
+}
+
+TEST_CASE_NAMED(FCommandLineTest24, "Unit::CommandLine::command line -retailshaders sets the retail shader flag in Test builds only", "[EngineFilter]")
+{
+    Parse("-retailshaders geo1c_con");
+    CHECK(Mission() == "geo1c_con");
+#ifdef OPENSWBF2_TEST
+    CHECK(RenderTier::RetailShaders());
+    Parse("geo1c_con -RetailShaders");
+    CHECK(Mission() == "geo1c_con");
+    CHECK(RenderTier::RetailShaders());
+    Parse("geo1c_con");
+    CHECK_FALSE(RenderTier::RetailShaders());
+#endif
+}
+
+TEST_CASE_NAMED(FCommandLineTest25, "Unit::CommandLine::command line -fogorder takes fogthenclamp or clampthenfog and keeps the default otherwise", "[EngineFilter]")
+{
+    CHECK(RenderTier::kePcFogOrderDefault == RenderTier::PC_FOG_THEN_CLAMP);
+    {
+        LogCapture capture;
+        Parse("-fogorder clampthenfog geo1c_con");
+        CHECK(Mission() == "geo1c_con");
+        CHECK(RenderTier::GetFogOrder() == RenderTier::PC_CLAMP_THEN_FOG);
+        Parse("geo1c_con");
+        CHECK(RenderTier::GetFogOrder() == RenderTier::kePcFogOrderDefault);
+        Parse("-fogorder clampthenfog geo1c_con -FogOrder FogThenClamp");
+        CHECK(Mission() == "geo1c_con");
+        CHECK(RenderTier::GetFogOrder() == RenderTier::PC_FOG_THEN_CLAMP);
+        Parse("geo1c_con -fogorder CLAMPTHENFOG");
+        CHECK(RenderTier::GetFogOrder() == RenderTier::PC_CLAMP_THEN_FOG);
+        CHECK(capture.Count("-fogorder needs") == 0);
+    }
+    const char* apcBad[] = { "-fogorder clamp geo1c_con", "geo1c_con -fogorder", "-fogorder -movielocal geo1c_con",
+        "-fogorder 1 geo1c_con" };
+    for (int n = 0; n < (int)(sizeof(apcBad) / sizeof(apcBad[0])); ++n)
+    {
+        CAPTURE(n);
+        LogCapture capture;
+        Parse(apcBad[n]);
+        CHECK(Mission() == "geo1c_con");
+        CHECK(RenderTier::GetFogOrder() == RenderTier::kePcFogOrderDefault);
+        CHECK(capture.Count("-fogorder needs fogthenclamp or clampthenfog, ignored") == 1);
+    }
 }
 
 TEST_CASE_NAMED(FCommandLineTest3, "Unit::CommandLine::command line -digestdetail takes a turn in Test builds and keeps it out of the mission name", "[EngineFilter]")
@@ -668,3 +714,14 @@ TEST_CASE_NAMED(FCommandLineTestAutoTestFilter, "Unit::CommandLine::-autotest se
     CHECK_FALSE(AutomationTest::Select("*=0123456789abcdef", "Harness.AutoTest.Pass", acParameters, sizeof(acParameters)));
 }
 #endif
+
+TEST_CASE_NAMED(FCommandLineTestAutoTestFilterLimit,
+                "Unit::CommandLine::the harness refuses an -autotest filter the game cannot hold", "[EngineFilter]")
+{
+    const size_t uiLimit = sizeof(gAutoTestFilter);
+    CHECK(GameRun::FilterProblem(std::string(uiLimit - 1, 'a')).empty());
+    const std::string sAtLimit = GameRun::FilterProblem(std::string(uiLimit, 'a'));
+    CHECK(sAtLimit.find(std::to_string(uiLimit) + " characters") != std::string::npos);
+    CHECK(sAtLimit.find("fewer than " + std::to_string(uiLimit)) != std::string::npos);
+    CHECK(GameRun::FilterProblem(std::string(uiLimit + 34, 'a')).find(std::to_string(uiLimit + 34)) != std::string::npos);
+}

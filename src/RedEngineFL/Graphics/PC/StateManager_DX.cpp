@@ -269,6 +269,10 @@ void StateManagerState::ResetState()
 // FUNCTION: SWBF2 0x006b4130
 void StateManager_DX::ResetAndCaptureStates()
 {
+    m_bShaderConstantsValid = false;
+    m_uiTextureTypes = 0;
+    m_bClearConstantValid = false;
+
     m_CurrentState.ResetState();
     m_CopyState.ResetState();
     m_ChipState.ResetState();
@@ -291,6 +295,15 @@ StateManager_DX::StateManager_DX(IDirect3DDevice9* pD3DDev)
     m_ChipState.ResetState();
 
     m_bForce = false;
+    m_bHlslPrograms = false;
+    m_bShaderConstantsValid = false;
+    m_uiTextureTypes = 0;
+    memset(&m_HeldViewport, 0, sizeof(m_HeldViewport));
+    memset(m_afClearConstant, 0, sizeof(m_afClearConstant));
+    m_bClearConstantValid = false;
+    m_bClearStateLogged = false;
+    m_bAlphaFunctionLogged = false;
+    memset(m_afShaderConstants, 0, sizeof(m_afShaderConstants));
 }
 
 // FUNCTION: SWBF2 0x00715c90

@@ -30,6 +30,7 @@
 #include "RedEngineFL/Graphics/PC/pcRedPrimitive.h"
 #include "RedEngineFL/Graphics/PC/pcRedRenderer.h"
 #include "RedEngineFL/Graphics/PC/pcRedShader.h"
+#include "RedEngineFL/Graphics/PC/pcRedTexture.h"
 #include "RedEngineFL/Graphics/PC/Shaders/pcTerrainShader2.h"
 #include "RedEngineFL/Memory/RedMemory.h"
 #include "RedEngineFL/Memory/RedMemoryMi.h"
@@ -463,6 +464,141 @@ bool FGameRenderTierSkyTest::RunTest(char const* pcParameters)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGameRenderShaderSourceTest, "Game.Render.ShaderSource", EAutomationTestFlags::ProductFilter)
+
+bool FGameRenderShaderSourceTest::RunTest(char const* pcParameters)
+{
+    static char const* const sapcTypes[] = {
+        "sample", "shadowquad", "filtercopy", "hdr", "skyfog", "interface", "flare", "rain", "lightbeam",
+        "prereflection", "particle", "decal", "shield", "ocean", "zprepass", "normalmapadder", "water", "terrain2",
+        "clear", "refraction", "normal", "stencilshadow", "pervertexdiffuselighting", "perpixeldiffuselighting",
+        "specularlighting" };
+    const bool bRetail = strcmp(pcParameters, "retail") == 0;
+    if (!bRetail && strcmp(pcParameters, "hlsl") != 0)
+    {
+        AddError("Game.Render.ShaderSource parameter %s is not hlsl or retail", pcParameters);
+        return false;
+    }
+    unsigned int uNamed = 0;
+    unsigned int uSourceHlsl = 0;
+    unsigned int uBoundHlsl = 0;
+    for (size_t i = 0; i < sizeof(sapcTypes) / sizeof(sapcTypes[0]); ++i)
+    {
+        const pcRedShaderDef* pDef = pcRedShader::FindDef(PblHash(sapcTypes[i]));
+        if (!pDef)
+        {
+            continue;
+        }
+        char const* pcBound = pDef->BoundSource();
+        LOG(LogRender, Inform, "ShaderSource %s source=%s bound=%s", sapcTypes[i], pDef->m_bHlsl ? "hlsl" : "retail",
+            pcBound);
+        TestEqual(sapcTypes[i], pcBound, pDef->m_bHlsl && !bRetail ? "hlsl" : "retail");
+        ++uNamed;
+        uSourceHlsl += pDef->m_bHlsl ? 1 : 0;
+        uBoundHlsl += strcmp(pcBound, "hlsl") == 0 ? 1 : 0;
+    }
+    LOG(LogRender, Inform, "ShaderSources mode=%s named=%u source_hlsl=%u bound_hlsl=%u", pcParameters, uNamed,
+        uSourceHlsl, uBoundHlsl);
+    TestTrue("Game.Render.ShaderSource found a definition", uNamed != 0);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGameRenderShaderConstantsTest, "Game.Render.ShaderConstants", EAutomationTestFlags::ProductFilter)
+
+bool FGameRenderShaderConstantsTest::RunTest(char const* pcParameters)
+{
+    char acType[64];
+    char acSource[16];
+    char acOrder[16];
+    acOrder[0] = 0;
+    const int iFields = sscanf(pcParameters, "%63[^:]:%15[^:]:%15[^:]", acType, acSource, acOrder);
+    const bool bHlsl = iFields >= 2 && strcmp(acSource, "hlsl") == 0;
+    const bool bFogThenClamp = strcmp(acOrder, "fogthenclamp") == 0;
+    if (iFields < 2 || (!bHlsl && strcmp(acSource, "retail") != 0) ||
+        (bHlsl && !bFogThenClamp && strcmp(acOrder, "clampthenfog") != 0))
+    {
+        AddError("Game.Render.ShaderConstants parameter %s is not type:retail or "
+                 "type:hlsl:fogthenclamp|clampthenfog", pcParameters);
+        return false;
+    }
+
+    const RedShaderConstantsProbe kProbe = RedProbeShaderConstants(PblHash(acType));
+    const float (*pafC)[4] = kProbe.afConstants;
+    LOG(LogRender, Inform,
+        "ShaderConstants %s hlsl=%d c8=(%g,%g,%g,%g) c9=(%g,%g) c10=(%g,%g,%g,%g) deviceAlphaTest=%lu "
+        "heldAlphaTest=%lu testOff=%g",
+        acType, kProbe.bHlsl ? 1 : 0, pafC[0][0], pafC[0][1], pafC[0][2], pafC[0][3], pafC[1][0], pafC[1][1],
+        pafC[2][0], pafC[2][1], pafC[2][2], pafC[2][3], kProbe.ulDeviceAlphaTest, kProbe.ulHeldAlphaTest,
+        kProbe.fReferenceTestOff);
+    if (!TestTrue("the shader constants were read back from the device", kProbe.bProbed))
+    {
+        return false;
+    }
+    TestTrue("the recorded alpha test is the game's", kProbe.ulHeldAlphaTest == 1);
+    TestTrue("the bound pair is of the expected source", kProbe.bHlsl == bHlsl);
+    if (!bHlsl)
+    {
+        TestTrue("the device tests alpha for a retail pair", kProbe.ulDeviceAlphaTest == 1);
+        return true;
+    }
+
+    TestTrue("the device alpha test is off for an HLSL pair", kProbe.ulDeviceAlphaTest == 0);
+    TestTrue("c8 is the fog colour and the fog enable",
+             pafC[0][0] == 64.0f / 255.0f && pafC[0][1] == 96.0f / 255.0f && pafC[0][2] == 128.0f / 255.0f &&
+                 pafC[0][3] == 1.0f);
+    TestTrue("c9.x is the fog order of the run", pafC[1][0] == (bFogThenClamp ? 1.0f : 0.0f));
+    TestTrue("c9.y is (127 + 0.5) / 255", pafC[1][1] == 0.5f);
+    TestTrue("c9.z and c9.w are 0", pafC[1][2] == 0.0f && pafC[1][3] == 0.0f);
+    TestTrue("c9.y is -1 with the alpha test off", kProbe.fReferenceTestOff == -1.0f);
+    TestTrue("c10 flags stages 1 and 3",
+             pafC[2][0] == 0.0f && pafC[2][1] == 1.0f && pafC[2][2] == 0.0f && pafC[2][3] == 1.0f);
+    TestTrue("c14 is the bump matrix of stage 3",
+             pafC[6][0] == 0.25f && pafC[6][1] == -0.5f && pafC[6][2] == 0.75f && pafC[6][3] == 2.0f);
+    TestTrue("c15 is the texture factor",
+             pafC[7][0] == 1.0f && pafC[7][1] == 64.0f / 255.0f && pafC[7][2] == 32.0f / 255.0f &&
+                 pafC[7][3] == 128.0f / 255.0f);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGameRenderShaderVariantTest, "Game.Render.ShaderVariant", EAutomationTestFlags::ProductFilter)
+
+bool FGameRenderShaderVariantTest::RunTest(char const* pcParameters)
+{
+    char acType[64];
+    unsigned int uiState = 0;
+    unsigned int uiPass = 0;
+    unsigned int uiSlot = 0;
+    unsigned int uiStage = 0;
+    if (sscanf(pcParameters, "%63[^:]:%u:%u:%u:%u", acType, &uiState, &uiPass, &uiSlot, &uiStage) != 5)
+    {
+        AddError("Game.Render.ShaderVariant parameter %s is not type:state:pass:slot:stage", pcParameters);
+        return false;
+    }
+
+    const RedShaderVariantProbe kProbe = RedProbeShaderVariant(PblHash(acType), uiState, uiPass, uiSlot, uiStage);
+    LOG(LogRender, Inform, "ShaderVariant %s hlsl=%d variants=%u 2d=%d cube=%d volume=%d", acType, kProbe.bHlsl ? 1 : 0,
+        kProbe.uiVariants, kProbe.aiVariant[0], kProbe.aiVariant[1], kProbe.aiVariant[2]);
+    if (!TestTrue("the bound pixel program was read back from the device", kProbe.bProbed))
+    {
+        return false;
+    }
+    TestTrue("the pair is an HLSL pair", kProbe.bHlsl);
+    TestTrue("the program has a 2D and a cube variant", kProbe.uiVariants == 2);
+    TestTrue("a 2D texture binds the default variant", kProbe.aiVariant[0] == 0);
+    TestTrue("a cube texture binds the cube variant", kProbe.aiVariant[1] == 1);
+    TestTrue("a volume texture binds the default variant", kProbe.aiVariant[2] == 0);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGameRenderShaderNullBindsTest, "Game.Render.ShaderNullBinds", EAutomationTestFlags::ProductFilter)
+
+bool FGameRenderShaderNullBindsTest::RunTest(char const*)
+{
+    LOG(LogRender, Inform, "ShaderNullBinds count=%u", pcRedShaderDef::s_uiNullBinds);
+    TestTrue("no pass was bound with a null vertex or pixel program", pcRedShaderDef::s_uiNullBinds == 0);
+    return true;
+}
+
 namespace
 {
 
@@ -588,6 +724,17 @@ pcRedShader* CreateTierTestShader()
     return pcRedShader::Create(TierTestShader::Hash(), 0x203, 0, 0, 0, RedColor::WHITE, RedColor::BLACK, 32.0f);
 }
 
+pcRedShader* DrawTierTestShader()
+{
+    suTierShaderBegins = 0;
+    suTierShaderRenders = 0;
+    pcRedShader* pShader = CreateTierTestShader();
+    pcRedPrimitive* pPrim = pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, 0x203, 24, 4, 0, false);
+    RedRenderer::pcRenderPrimitive(pPrim, pShader, gMatrixIdentity, RedColor::WHITE, 0x200, 0, 0, 0);
+    pPrim->Release();
+    return pShader;
+}
+
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGameRenderTierShaderPipeTest, "Game.Render.TierShaderPipe", EAutomationTestFlags::ProductFilter)
@@ -641,6 +788,166 @@ bool FGameRenderTierShaderPipeTest::RunTest(char const* pcParameters)
     TestEqual("draws begun with a refused pipe-0 definition", (int)suTierShaderBegins, 0);
     TestEqual("draws rendered with a refused pipe-0 definition", (int)suTierShaderRenders, 0);
     return true;
+}
+
+void RegisterShaderTypeTest()
+{
+    if (strcmp(pcCrash::GetCrashTest(), "shadertype") == 0)
+    {
+        TierTestShader::Register();
+    }
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGameRenderShaderNoDefinitionTest, "Game.Render.ShaderNoDefinition", EAutomationTestFlags::ProductFilter)
+
+bool FGameRenderShaderNoDefinitionTest::RunTest(char const* pcParameters)
+{
+    const pcRedShaderDef* pDef = pcRedShader::FindDef(TierTestShader::Hash());
+    if (!TestTrue("-crashtest shadertype registered the render type", pDef != 0))
+    {
+        return false;
+    }
+    TestEqual("states of a type with no definition", (int)pDef->m_uiNumStates, 0);
+    pcRedShader* pShader = DrawTierTestShader();
+    TestEqual("draws begun with no definition", (int)suTierShaderBegins, 0);
+    TestEqual("draws rendered with no definition", (int)suTierShaderRenders, 0);
+    pShader->Release();
+    return TestEqual("parameters", pcParameters, "");
+}
+
+namespace
+{
+
+bool ReadShaderChunkFile(FAutomationTestBase& rTest, char const* pcParameters, char const* pcKey)
+{
+    char acFile[260];
+    if (!FindParam(pcParameters, pcKey, acFile, sizeof(acFile)))
+    {
+        rTest.AddError("Game.Render.ShaderModChunk needs %s:<path>, got \"%s\"", pcKey, pcParameters);
+        return false;
+    }
+    PblFile kFile;
+    if (!kFile.Open(acFile, true, false, true))
+    {
+        rTest.AddError("cannot open the shader chunk %s", acFile);
+        return false;
+    }
+    PblFileChunk kChunk(&kFile);
+    pcRedShader::Read(kChunk);
+    kFile.Close();
+    return true;
+}
+
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGameRenderShaderModChunkTest, "Game.Render.ShaderModChunk", EAutomationTestFlags::ProductFilter)
+
+bool FGameRenderShaderModChunkTest::RunTest(char const* pcParameters)
+{
+    static char const* const sapcKeys[] = {"first", "second", "retail"};
+    if (!KnownKeys(*this, pcParameters, sapcKeys, sizeof(sapcKeys) / sizeof(sapcKeys[0])))
+    {
+        return false;
+    }
+    TierTestShader::Register();
+    const pcRedShaderDef* pSample = pcRedShader::FindDef(PblHash("sample"));
+    const pcRedShaderDef* pTier = pcRedShader::FindDef(TierTestShader::Hash());
+    if (!TestTrue("the sample and TierTest render types are registered", pSample != 0 && pTier != 0))
+    {
+        return false;
+    }
+    const unsigned int uSampleStates = pSample->m_uiNumStates;
+    TestTrue("the retail sample definition is loaded", uSampleStates != 0);
+    TestEqual("TierTest states before any chunk", (int)pTier->m_uiNumStates, 0);
+
+    if (!ReadShaderChunkFile(*this, pcParameters, "first"))
+    {
+        return false;
+    }
+    const unsigned int uFirstStates = pTier->m_uiNumStates;
+    pcRedShader* pFirst = DrawTierTestShader();
+    const unsigned int uFirstBegins = suTierShaderBegins;
+    const unsigned int uFirstRenders = suTierShaderRenders;
+
+    if (!ReadShaderChunkFile(*this, pcParameters, "second"))
+    {
+        return false;
+    }
+    const unsigned int uSecondStates = pSample->m_uiNumStates;
+    char const* pcSampleBound = pSample->BoundSource();
+
+    if (!ReadShaderChunkFile(*this, pcParameters, "retail") || !ReadShaderChunkFile(*this, pcParameters, "retail"))
+    {
+        return false;
+    }
+    const unsigned int uRetailStates = pTier->m_uiNumStates;
+    char const* pcTierBound = pTier->BoundSource();
+    pcRedShader* pLast = DrawTierTestShader();
+    pFirst->Release();
+    pLast->Release();
+
+    LOG(LogRender, Inform,
+        "ShaderModChunk first states=%u begins=%u renders=%u second states=%u/%u bound=%s retail states=%u bound=%s "
+        "begins=%u renders=%u",
+        uFirstStates, uFirstBegins, uFirstRenders, uSecondStates, uSampleStates, pcSampleBound, uRetailStates,
+        pcTierBound, suTierShaderBegins, suTierShaderRenders);
+    TestEqual("states after a chunk with a program that has no HLSL", (int)uFirstStates, 0);
+    TestEqual("draws begun after the refused chunk", (int)uFirstBegins, 0);
+    TestEqual("draws rendered after the refused chunk", (int)uFirstRenders, 0);
+    TestEqual("sample states after its refused chunk", (int)uSecondStates, (int)uSampleStates);
+    TestEqual("sample source after its refused chunk", pcSampleBound, "hlsl");
+    TestEqual("states after the retail chunk under another render type", (int)uRetailStates, (int)uSampleStates);
+    TestEqual("source of the retail chunk under another render type", pcTierBound, "hlsl");
+    TestEqual("draws begun with the retail chunk", (int)suTierShaderBegins, 1);
+    TestEqual("draws rendered with the retail chunk", (int)suTierShaderRenders, 1);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGameRenderChunkRefusalsTest, "Game.Render.ChunkRefusals", EAutomationTestFlags::ProductFilter)
+
+bool FGameRenderChunkRefusalsTest::RunTest(char const* pcParameters)
+{
+    static char const* const sapcKeys[] = {"shader", "texture"};
+    if (!KnownKeys(*this, pcParameters, sapcKeys, sizeof(sapcKeys) / sizeof(sapcKeys[0])))
+    {
+        return false;
+    }
+    char acShader[260];
+    char acTexture[260];
+    if (!FindParam(pcParameters, "shader", acShader, sizeof(acShader)) ||
+        !FindParam(pcParameters, "texture", acTexture, sizeof(acTexture)))
+    {
+        AddError("Game.Render.ChunkRefusals needs shader:<path>,texture:<path>, got \"%s\"", pcParameters);
+        return false;
+    }
+    TierTestShader::Register();
+    PblFile kShaderFile;
+    if (!kShaderFile.Open(acShader, true, false, true))
+    {
+        AddError("cannot open the shader chunk %s", acShader);
+        return false;
+    }
+    PblFileChunk kShaderChunk(&kShaderFile);
+    pcRedShader::Read(kShaderChunk);
+    kShaderFile.Close();
+
+    RedTexture* pWhite = RedTexture::Find(PblHash("white"));
+    if (!TestTrue("the level holds the texture white", pWhite != 0))
+    {
+        return false;
+    }
+    PblFile kTextureFile;
+    if (!kTextureFile.Open(acTexture, true, false, true))
+    {
+        AddError("cannot open the texture chunk %s", acTexture);
+        return false;
+    }
+    PblFileChunk kTextureChunk(&kTextureFile);
+    const RedTexture* pRefused = RedTexture::Read(kTextureChunk);
+    kTextureFile.Close();
+    TestTrue("the refused texture chunk named white is not stored", pRefused == 0);
+    return TestTrue("white is still the loaded texture after a refused chunk of that name",
+                    RedTexture::Find(PblHash("white")) == pWhite);
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGameInputCursorTest, "Game.Input.Cursor", EAutomationTestFlags::ProductFilter)

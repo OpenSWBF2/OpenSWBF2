@@ -5,6 +5,7 @@
 #include "RedEngineFL/Memory/engineAlloc.h"
 
 #include "pcRedRenderer.h"
+#include "pcRenderTier.h"
 
 // FUNCTION: SWBF2 0x00714220
 pcRedVertexFormat::pcRedVertexFormat()
@@ -157,9 +158,13 @@ IDirect3DVertexDeclaration9* pcRedVertexFormat::CreateVertexDeclaration(
                 aElements[0].Offset = 0;
 
                 aElements[0].UsageIndex = 0;
-                aElements[0].Usage = (usInComponents == 4)
-                                         ? D3DDECLUSAGE_POSITIONT
-                                         : D3DDECLUSAGE_POSITION;
+                aElements[0].Usage = D3DDECLUSAGE_POSITION;
+#ifdef OPENSWBF2_TEST
+                if (usInComponents == 4 && RenderTier::RetailShaders())
+                {
+                    aElements[0].Usage = D3DDECLUSAGE_POSITIONT;
+                }
+#endif
                 uiCount = 1;
             }
             usOffset = (unsigned short)(usBufComponents * 4);

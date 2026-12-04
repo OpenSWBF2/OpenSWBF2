@@ -1614,6 +1614,9 @@
     <ClCompile Include="src\PebbleFL\Common\PblRegion.cpp">
       <Filter>src\PebbleFL\Common</Filter>
     </ClCompile>
+    <ClCompile Include="src\PebbleFL\Common\PblSha256.cpp">
+      <Filter>src\PebbleFL\Common</Filter>
+    </ClCompile>
     <ClCompile Include="src\PebbleFL\Common\PblTime.cpp">
       <Filter>src\PebbleFL\Common</Filter>
     </ClCompile>
@@ -3261,6 +3264,9 @@
       <Filter>src\PebbleFL\Common</Filter>
     </ClInclude>
     <ClInclude Include="src\PebbleFL\Common\PblRegion.h">
+      <Filter>src\PebbleFL\Common</Filter>
+    </ClInclude>
+    <ClInclude Include="src\PebbleFL\Common\PblSha256.h">
       <Filter>src\PebbleFL\Common</Filter>
     </ClInclude>
     <ClInclude Include="src\PebbleFL\Common\PblRtti.h">

@@ -96,6 +96,7 @@
 #include "RedEngineFL/Application/pc/pcRedParticle.h"
 #include "RedEngineFL/Graphics/PC/pcRedAutoSettings.h"
 #include "RedEngineFL/Graphics/PC/pcRedRenderer.h"
+#include "RedEngineFL/Graphics/PC/pcRedShader.h"
 #include "RedEngineFL/Interface/RedFont.h"
 #include "RedEngineFL/Interface/RedGlyphCacheElement.h"
 #include "RedEngineFL/Util/RedWarning.h"
@@ -1233,6 +1234,7 @@ void GameState::ShellState::Enter()
     LoadDisplay::Instance()->End();
     ShellLoop::PostLoad();
     RedHeapCapCloseWindow();
+    pcRedShader::RefuseMissingDefinitions();
 
     PlayerProfile::tProfile* pProfile = PlayerProfile::GetCurProfile();
     if (pProfile)
@@ -1289,6 +1291,7 @@ void GameState::ShellState::Exit()
 
 #ifdef OPENSWBF2_TEST
 extern double gSoundClockTime;
+void RegisterShaderTypeTest();
 #endif
 
 extern bool gThreadIsEven;
@@ -1338,12 +1341,14 @@ void GameState::MissionState::Enter()
     LOG(LogSim, Inform, "Mission enter rand=%u/%u snd=%.3f handle=%u even=%d luagc=%d",
         PblRandom::_Global._uiSeed, PblRandom::_Sim._uiSeed, gSoundClockTime, PblHandled::GetNextHandleId(),
         (int)gThreadIsEven, Lua_Callbacks::GetPeriodicLuaGCCount());
+    RegisterShaderTypeTest();
 #endif
     gDisableNetworkOnCleanup = false;
     PreStateInit(true);
     GameLoop::Init();
     GameLoop::PostLoad();
     RedHeapCapCloseWindow();
+    pcRedShader::RefuseMissingDefinitions();
 
     if (gMemoryPoolErrors == true)
     {

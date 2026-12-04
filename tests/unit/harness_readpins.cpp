@@ -102,6 +102,12 @@ const RawOpenAllow kRawOpenAllow[] = {
     {"unit\\save_round_trip.cpp", "TempSaveDir", "a temp save folder"},
     {"unit\\save_round_trip.cpp", "ReadFileBytes", "save files in a temp save folder"},
     {"unit\\save_round_trip.cpp", "WriteFileBytes", "writes save files in a temp save folder"},
+    {"unit\\shader_chunk.cpp", "FShaderChunkTest1", "writes a new corpus file"},
+    {"unit\\shader_chunk.cpp", "FShaderChunkTest5", "writes the --fuzz-out file"},
+    {"unit\\shader_chunk_corpus.cpp", "ReadCore", "GameData core.lvl"},
+    {"unit\\texture_chunk.cpp", "SaveFile", "writes a new corpus file or the --fuzz-out file"},
+    {"unit\\texture_chunk_corpus.cpp", "ListLevelFiles", "GameData lvl folders"},
+    {"unit\\texture_chunk_corpus.cpp", "WalkFile", "GameData lvl files"},
 };
 
 bool IdentChar(char c)

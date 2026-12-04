@@ -1819,6 +1819,27 @@ struct RedPacingState
     const char* pcTimer;
 };
 RedPacingState RedGetPacingState();
+
+struct RedShaderConstantsProbe
+{
+    bool bProbed;
+    bool bHlsl;
+    float afConstants[8][4];
+    float fReferenceTestOff;
+    unsigned long ulDeviceAlphaTest;
+    unsigned long ulHeldAlphaTest;
+};
+RedShaderConstantsProbe RedProbeShaderConstants(unsigned int uiRenderTypeHash);
+
+struct RedShaderVariantProbe
+{
+    bool bProbed;
+    bool bHlsl;
+    unsigned int uiVariants;
+    int aiVariant[3];
+};
+RedShaderVariantProbe RedProbeShaderVariant(unsigned int uiRenderTypeHash, unsigned int uiState, unsigned int uiPass,
+                                            unsigned int uiSlot, unsigned int uiStage);
 #endif
 
 #endif

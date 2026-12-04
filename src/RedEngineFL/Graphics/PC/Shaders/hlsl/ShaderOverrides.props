@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <ShaderReady Include="sample" />
+    <ShaderReady Include="shadowquad" />
+    <ShaderReady Include="filtercopy" />
+    <ShaderReady Include="hdr" />
+    <ShaderReady Include="skyfog" />
+    <ShaderReady Include="interface" />
+    <ShaderReady Include="flare" />
+    <ShaderReady Include="rain" />
+    <ShaderReady Include="lightbeam" />
+    <ShaderReady Include="prereflection" />
+    <ShaderReady Include="particle" />
+    <ShaderReady Include="decal" />
+    <ShaderReady Include="shield" />
+    <ShaderReady Include="ocean" />
+    <ShaderReady Include="zprepass" />
+    <ShaderReady Include="normalmapadder" />
+    <ShaderReady Include="water" />
+    <ShaderReady Include="Terrain2" />
+    <ShaderReady Include="refraction" />
+    <ShaderReady Include="normal" />
+    <ShaderReady Include="stencilshadow" />
+    <ShaderReady Include="pervertexdiffuselighting" />
+    <ShaderReady Include="specularlighting" />
+    <ShaderReady Include="perpixeldiffuselighting" />
+    <ShaderProgramOverride Include="7b9bf89d93a1215843d15db854ec2fa4a815883b5ba7e6b85e4cac0583ef61f0" Source="shadowquad.hlsl" Entry="ps_s0_p0" />
+    <ShaderVariant Include="a177193ab4df9b9723122a2d87a92b7fd7b704e2f909d88e221a6c14508cafe7" Types="2d,2d,2d,2d" />
+    <ShaderVariant Include="a177193ab4df9b9723122a2d87a92b7fd7b704e2f909d88e221a6c14508cafe7" Types="2d,2d,cube,2d" Defines="TEX2=CUBE" />
+    <ShaderVariant Include="e73e7288ed1198a7e1a56fff69f0199daeb87315c5c12f8234aabc26d17bd738" Types="-,2d,-,2d" />
+    <ShaderVariant Include="e73e7288ed1198a7e1a56fff69f0199daeb87315c5c12f8234aabc26d17bd738" Types="-,2d,-,cube" Defines="TEX3=CUBE" />
+    <ShaderVariant Include="c8146bcfb6eaf4b49d9e6eec9a85ca96c439d511c898ab18a35c2d753d577f73" Types="2d,2d,-,2d" />
+    <ShaderVariant Include="c8146bcfb6eaf4b49d9e6eec9a85ca96c439d511c898ab18a35c2d753d577f73" Types="2d,2d,-,cube" Defines="TEX3=CUBE" />
+    <ShaderVariant Include="eae241472e00f551010b830b71214ddb59afcdf93427f511d789996eda0f6fd7" Types="-,2d,2d,2d" />
+    <ShaderVariant Include="eae241472e00f551010b830b71214ddb59afcdf93427f511d789996eda0f6fd7" Types="-,2d,2d,cube" Defines="TEX3=CUBE" />
+    <ShaderVariant Include="2c4d34fe67cdb8177ef1e1e01c1a8219c2112c4d4a1a6292cd6ed512c1d121bb" Types="2d,2d,2d,2d" />
+    <ShaderVariant Include="2c4d34fe67cdb8177ef1e1e01c1a8219c2112c4d4a1a6292cd6ed512c1d121bb" Types="2d,2d,2d,cube" Defines="TEX3=CUBE" />
+    <ShaderVariant Include="509dc96e0508f1152dc774972e81888aada16c17cd00a061941c80533984f711" Types="2d,2d,2d,-" />
+    <ShaderVariant Include="509dc96e0508f1152dc774972e81888aada16c17cd00a061941c80533984f711" Types="2d,2d,cube,-" Defines="TEX2=CUBE" />
+    <ShaderVariant Include="a78c6c74a184e9945d5627474c79315b703b5802ceb7ce4e1cd9c53e053f0e53" Types="2d,2d,2d,-" />
+    <ShaderVariant Include="a78c6c74a184e9945d5627474c79315b703b5802ceb7ce4e1cd9c53e053f0e53" Types="2d,2d,cube,-" Defines="TEX2=CUBE" />
+    <ShaderVariant Include="434317694a7241c08fbfc2807bcc2b8c8b33d843efd6ed4e3488f6b804a314ee" Types="2d,2d,2d,-" />
+    <ShaderVariant Include="434317694a7241c08fbfc2807bcc2b8c8b33d843efd6ed4e3488f6b804a314ee" Types="2d,2d,cube,-" Defines="TEX2=CUBE" />
+    <ShaderVariant Include="76d7137f14acc6a50bf6d206eb7b6a16a89696849daf459bb8345b6d13612be3" Types="2d,2d,2d,-" />
+    <ShaderVariant Include="76d7137f14acc6a50bf6d206eb7b6a16a89696849daf459bb8345b6d13612be3" Types="2d,2d,cube,-" Defines="TEX2=CUBE" />
+    <ShaderVariant Include="e65e1f93e0ed3328716fbbbf95e0ef684b858fbc3fac29248eced2d387c02db9" Types="2d,2d,2d,2d" />
+    <ShaderVariant Include="e65e1f93e0ed3328716fbbbf95e0ef684b858fbc3fac29248eced2d387c02db9" Types="2d,2d,cube,2d" Defines="TEX2=CUBE" />
+    <ShaderVariant Include="214f7fffc3c19d26ad06dbed5e279d02959d39a340be58558530a7f2f4efa7f5" Types="2d,2d,2d,2d" />
+    <ShaderVariant Include="214f7fffc3c19d26ad06dbed5e279d02959d39a340be58558530a7f2f4efa7f5" Types="2d,2d,cube,2d" Defines="TEX2=CUBE" />
+    <ShaderVariant Include="643fe53e63c33d5a383b97bf7930f02a19cf2da851d1517619016a75fd13ad84" Types="2d,2d,2d,2d" />
+    <ShaderVariant Include="643fe53e63c33d5a383b97bf7930f02a19cf2da851d1517619016a75fd13ad84" Types="2d,2d,cube,2d" Defines="TEX2=CUBE" />
+    <ShaderVariant Include="92f08a3279409c2e459e487c71060bf7f1806f2b4acae0703b520640a884331c" Types="2d,2d,2d,2d" />
+    <ShaderVariant Include="92f08a3279409c2e459e487c71060bf7f1806f2b4acae0703b520640a884331c" Types="2d,2d,cube,2d" Defines="TEX2=CUBE" />
+    <ShaderVariant Include="c89a14287c37e94d00fad96ec6a3b66d8b7fd59ad701496bb2a75abb53bf924d" Types="2d,2d,2d,2d" />
+    <ShaderVariant Include="c89a14287c37e94d00fad96ec6a3b66d8b7fd59ad701496bb2a75abb53bf924d" Types="2d,cube,2d,2d" Defines="TEX1=CUBE" />
+    <ShaderVariant Include="c89a14287c37e94d00fad96ec6a3b66d8b7fd59ad701496bb2a75abb53bf924d" Types="2d,2d,cube,2d" Defines="TEX2=CUBE" />
+    <ShaderVariant Include="c89a14287c37e94d00fad96ec6a3b66d8b7fd59ad701496bb2a75abb53bf924d" Types="2d,2d,2d,cube" Defines="TEX3=CUBE" />
+    <ShaderVariant Include="53e6e1199ccb2083c95670a7a7f213cb4a3279780a965423d3b96c7b58c0f008" Types="2d,2d,2d,-" />
+    <ShaderVariant Include="53e6e1199ccb2083c95670a7a7f213cb4a3279780a965423d3b96c7b58c0f008" Types="2d,2d,cube,-" Defines="TEX2=CUBE" />
+    <ShaderVariant Include="98773f9be63b053032c93d6cac5500cfac32df26df6604eb47d19d4cfb424d51" Types="2d,2d,-,-" />
+    <ShaderVariant Include="98773f9be63b053032c93d6cac5500cfac32df26df6604eb47d19d4cfb424d51" Types="2d,cube,-,-" Defines="TEX1=CUBE" />
+    <ShaderVariant Include="5764d7d3ae56667803f89013b2931a60d97312e05be456567b70d41b7d4fb785" Types="2d,-,-,2d" />
+    <ShaderVariant Include="5764d7d3ae56667803f89013b2931a60d97312e05be456567b70d41b7d4fb785" Types="2d,-,-,cube" Defines="TEX3=CUBE" />
+    <ShaderVariant Include="63ebc9cfcd46671fbff0dc9de20d6dc08a690dda77b20c7576ca449aef54dd8e" Types="cube,cube,cube,cube" Defines="TEX0=CUBE;TEX1=CUBE;TEX2=CUBE;TEX3=CUBE" />
+    <ShaderVariant Include="63ebc9cfcd46671fbff0dc9de20d6dc08a690dda77b20c7576ca449aef54dd8e" Types="cube,volume,cube,cube" Defines="TEX0=CUBE;TEX1=VOLUME;TEX2=CUBE;TEX3=CUBE" />
+    <ShaderVariant Include="63ebc9cfcd46671fbff0dc9de20d6dc08a690dda77b20c7576ca449aef54dd8e" Types="cube,cube,volume,cube" Defines="TEX0=CUBE;TEX1=CUBE;TEX2=VOLUME;TEX3=CUBE" />
+    <ShaderVariant Include="63ebc9cfcd46671fbff0dc9de20d6dc08a690dda77b20c7576ca449aef54dd8e" Types="cube,volume,volume,cube" Defines="TEX0=CUBE;TEX1=VOLUME;TEX2=VOLUME;TEX3=CUBE" />
+    <ShaderVariant Include="63ebc9cfcd46671fbff0dc9de20d6dc08a690dda77b20c7576ca449aef54dd8e" Types="cube,cube,cube,volume" Defines="TEX0=CUBE;TEX1=CUBE;TEX2=CUBE;TEX3=VOLUME" />
+    <ShaderVariant Include="63ebc9cfcd46671fbff0dc9de20d6dc08a690dda77b20c7576ca449aef54dd8e" Types="cube,cube,volume,volume" Defines="TEX0=CUBE;TEX1=CUBE;TEX2=VOLUME;TEX3=VOLUME" />
+    <ShaderVariant Include="63ebc9cfcd46671fbff0dc9de20d6dc08a690dda77b20c7576ca449aef54dd8e" Types="cube,volume,volume,volume" Defines="TEX0=CUBE;TEX1=VOLUME;TEX2=VOLUME;TEX3=VOLUME" />
+    <ShaderVariant Include="63ebc9cfcd46671fbff0dc9de20d6dc08a690dda77b20c7576ca449aef54dd8e" Types="2d,cube,cube,cube" Defines="TEX0=2D;TEX1=CUBE;TEX2=CUBE;TEX3=CUBE" />
+    <ShaderVariant Include="63ebc9cfcd46671fbff0dc9de20d6dc08a690dda77b20c7576ca449aef54dd8e" Types="2d,volume,cube,cube" Defines="TEX0=2D;TEX1=VOLUME;TEX2=CUBE;TEX3=CUBE" />
+    <ShaderVariant Include="63ebc9cfcd46671fbff0dc9de20d6dc08a690dda77b20c7576ca449aef54dd8e" Types="2d,cube,volume,cube" Defines="TEX0=2D;TEX1=CUBE;TEX2=VOLUME;TEX3=CUBE" />
+    <ShaderVariant Include="63ebc9cfcd46671fbff0dc9de20d6dc08a690dda77b20c7576ca449aef54dd8e" Types="2d,volume,volume,cube" Defines="TEX0=2D;TEX1=VOLUME;TEX2=VOLUME;TEX3=CUBE" />
+    <ShaderVariant Include="63ebc9cfcd46671fbff0dc9de20d6dc08a690dda77b20c7576ca449aef54dd8e" Types="2d,cube,cube,volume" Defines="TEX0=2D;TEX1=CUBE;TEX2=CUBE;TEX3=VOLUME" />
+    <ShaderVariant Include="63ebc9cfcd46671fbff0dc9de20d6dc08a690dda77b20c7576ca449aef54dd8e" Types="2d,cube,volume,volume" Defines="TEX0=2D;TEX1=CUBE;TEX2=VOLUME;TEX3=VOLUME" />
+    <ShaderVariant Include="63ebc9cfcd46671fbff0dc9de20d6dc08a690dda77b20c7576ca449aef54dd8e" Types="2d,volume,volume,volume" Defines="TEX0=2D;TEX1=VOLUME;TEX2=VOLUME;TEX3=VOLUME" />
+    <ShaderVariant Include="0ad9414c5ea47243e0d63d6bff5d376e67602695e005f342b515983496f92824" Types="cube,cube,cube,-" Defines="TEX0=CUBE;TEX1=CUBE;TEX2=CUBE" />
+    <ShaderVariant Include="0ad9414c5ea47243e0d63d6bff5d376e67602695e005f342b515983496f92824" Types="cube,volume,cube,-" Defines="TEX0=CUBE;TEX1=VOLUME;TEX2=CUBE" />
+    <ShaderVariant Include="0ad9414c5ea47243e0d63d6bff5d376e67602695e005f342b515983496f92824" Types="cube,cube,volume,-" Defines="TEX0=CUBE;TEX1=CUBE;TEX2=VOLUME" />
+    <ShaderVariant Include="0ad9414c5ea47243e0d63d6bff5d376e67602695e005f342b515983496f92824" Types="cube,volume,volume,-" Defines="TEX0=CUBE;TEX1=VOLUME;TEX2=VOLUME" />
+    <ShaderVariant Include="0ad9414c5ea47243e0d63d6bff5d376e67602695e005f342b515983496f92824" Types="2d,cube,cube,-" Defines="TEX0=2D;TEX1=CUBE;TEX2=CUBE" />
+    <ShaderVariant Include="0ad9414c5ea47243e0d63d6bff5d376e67602695e005f342b515983496f92824" Types="2d,volume,cube,-" Defines="TEX0=2D;TEX1=VOLUME;TEX2=CUBE" />
+    <ShaderVariant Include="0ad9414c5ea47243e0d63d6bff5d376e67602695e005f342b515983496f92824" Types="2d,cube,volume,-" Defines="TEX0=2D;TEX1=CUBE;TEX2=VOLUME" />
+    <ShaderVariant Include="0ad9414c5ea47243e0d63d6bff5d376e67602695e005f342b515983496f92824" Types="2d,volume,volume,-" Defines="TEX0=2D;TEX1=VOLUME;TEX2=VOLUME" />
+    <ShaderVariant Include="4a52da9ad65fabf8c8554af5bbf9398e4954f48a0a38491366f4b599ed2a9c9c" Types="cube,cube,-,-" Defines="TEX0=CUBE;TEX1=CUBE" />
+    <ShaderVariant Include="4a52da9ad65fabf8c8554af5bbf9398e4954f48a0a38491366f4b599ed2a9c9c" Types="cube,volume,-,-" Defines="TEX0=CUBE;TEX1=VOLUME" />
+    <ShaderVariant Include="4a52da9ad65fabf8c8554af5bbf9398e4954f48a0a38491366f4b599ed2a9c9c" Types="2d,cube,-,-" Defines="TEX0=2D;TEX1=CUBE" />
+    <ShaderVariant Include="4a52da9ad65fabf8c8554af5bbf9398e4954f48a0a38491366f4b599ed2a9c9c" Types="2d,volume,-,-" Defines="TEX0=2D;TEX1=VOLUME" />
+    <ShaderVariant Include="6ad68eb980fb50fe4f01ad50842cd62c49a1d1926dc900b1fc5bda90b43ab4ac" Types="cube,volume,2d,-" Defines="TEX0=CUBE;TEX1=VOLUME;TEX2=2D" />
+    <ShaderVariant Include="6ad68eb980fb50fe4f01ad50842cd62c49a1d1926dc900b1fc5bda90b43ab4ac" Types="cube,cube,2d,-" Defines="TEX0=CUBE;TEX1=CUBE;TEX2=2D" />
+    <ShaderVariant Include="6ad68eb980fb50fe4f01ad50842cd62c49a1d1926dc900b1fc5bda90b43ab4ac" Types="cube,volume,cube,-" Defines="TEX0=CUBE;TEX1=VOLUME;TEX2=CUBE" />
+    <ShaderVariant Include="6ad68eb980fb50fe4f01ad50842cd62c49a1d1926dc900b1fc5bda90b43ab4ac" Types="2d,volume,2d,-" Defines="TEX0=2D;TEX1=VOLUME;TEX2=2D" />
+    <ShaderVariant Include="6ad68eb980fb50fe4f01ad50842cd62c49a1d1926dc900b1fc5bda90b43ab4ac" Types="2d,cube,2d,-" Defines="TEX0=2D;TEX1=CUBE;TEX2=2D" />
+    <ShaderVariant Include="6ad68eb980fb50fe4f01ad50842cd62c49a1d1926dc900b1fc5bda90b43ab4ac" Types="2d,volume,cube,-" Defines="TEX0=2D;TEX1=VOLUME;TEX2=CUBE" />
+    <ShaderNamed Include="clear_vs0" Kind="vs" Source="clear.hlsl" Entry="vs_clear" Defines="CLEAR_SETS=0" />
+    <ShaderNamed Include="clear_vs1" Kind="vs" Source="clear.hlsl" Entry="vs_clear" Defines="CLEAR_SETS=1" />
+    <ShaderNamed Include="clear_vs2" Kind="vs" Source="clear.hlsl" Entry="vs_clear" Defines="CLEAR_SETS=2" />
+    <ShaderNamed Include="clear_ps_factor" Kind="ps" Source="clear.hlsl" Entry="ps_clear_factor" />
+    <ShaderNamed Include="clear_ps_texture" Kind="ps" Source="clear.hlsl" Entry="ps_clear_texture" />
+    <ShaderNamed Include="clear_ps_texture_constant" Kind="ps" Source="clear.hlsl" Entry="ps_clear_texture_constant" />
+    <ShaderNamed Include="clear_ps_mask" Kind="ps" Source="clear.hlsl" Entry="ps_clear_mask" />
+    <ShaderNamed Include="clear_ps_texture_mask" Kind="ps" Source="clear.hlsl" Entry="ps_clear_texture_mask" />
+  </ItemGroup>
+</Project>

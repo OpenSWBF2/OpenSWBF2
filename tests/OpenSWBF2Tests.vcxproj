@@ -89,6 +89,7 @@
     <ClCompile Include="..\src\PebbleFL\Common\PblQuaternion.cpp" />
     <ClCompile Include="..\src\PebbleFL\Common\PblRandom.cpp" />
     <ClCompile Include="..\src\PebbleFL\Common\PblRegion.cpp" />
+    <ClCompile Include="..\src\PebbleFL\Common\PblSha256.cpp" />
     <ClCompile Include="..\src\Battlefront2\Source\CommandLine.cpp" />
     <ClCompile Include="..\src\Battlefront2\Source\AutomationTest.cpp" />
     <ClCompile Include="..\src\Battlefront2\Source\RiderLinkProtocol.cpp" />
@@ -114,6 +115,11 @@
     <ClCompile Include="..\src\RedEngineFL\Graphics\PC\pcDisplaySettings.cpp" />
     <ClCompile Include="..\src\RedEngineFL\Graphics\PC\pcDisplayLogic.cpp" />
     <ClCompile Include="..\src\RedEngineFL\Graphics\PC\pcRenderTier.cpp" />
+    <ClCompile Include="..\src\RedEngineFL\Graphics\PC\pcShaderChunk.cpp" />
+    <ClCompile Include="..\src\RedEngineFL\Graphics\PC\pcShaderPrograms.cpp">
+      <AdditionalIncludeDirectories>$(ShaderIncludeDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <ClCompile Include="..\src\RedEngineFL\Graphics\PC\pcRedTextureChunk.cpp" />
     <ClCompile Include="..\src\Battlefront2\Source\pcAddrSpace.cpp" />
     <ClCompile Include="..\src\Battlefront2\Platform\Pc\pcColorRamp.cpp" />
     <ClCompile Include="..\src\Battlefront2\Platform\Pc\pcMathStartup.cpp" Condition="'$(Platform)'=='Win32'" />
@@ -218,6 +224,13 @@
     <ClCompile Include="..\src\RedEngineFL\Application\RedTerrain.cpp" />
     <ClCompile Include="main.cpp" />
     <ClCompile Include="testutil.cpp" />
+    <ClCompile Include="shader_bytecode.cpp" />
+    <ClCompile Include="shader_census.cpp">
+      <AdditionalIncludeDirectories>$(ShaderIncludeDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <ClCompile Include="shader_static.cpp">
+      <AdditionalIncludeDirectories>$(ShaderIncludeDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
     <ClCompile Include="harness\*.cpp" />
     <ClCompile Include="gate\*.cpp" Exclude="gate\gate_main.cpp" />
     <ClCompile Include="tables\*.cpp" />
@@ -228,8 +241,10 @@
     </ClCompile>
     <ClCompile Include="nettest.cpp" />
     <ClCompile Include="stubs\*.cpp" />
-    <ClCompile Include="unit\*.cpp" Exclude="unit\movie_corpus.cpp;unit\fma3_x64.cpp;unit\d3dx_ref_win32.cpp;unit\d3dx_ref_x64.cpp;unit\d3dx_x87_win32.cpp;unit\d3dx_x87_x64.cpp;unit\d3dx_pc24_win32.cpp;unit\crt_trig_ref_win32.cpp;unit\crt_trig_ref_strict_win32.cpp;unit\crt_trig_ref_x64.cpp" />
+    <ClCompile Include="unit\*.cpp" Exclude="unit\movie_corpus.cpp;unit\texture_chunk_corpus.cpp;unit\shader_chunk_corpus.cpp;unit\fma3_x64.cpp;unit\d3dx_ref_win32.cpp;unit\d3dx_ref_x64.cpp;unit\d3dx_x87_win32.cpp;unit\d3dx_x87_x64.cpp;unit\d3dx_pc24_win32.cpp;unit\crt_trig_ref_win32.cpp;unit\crt_trig_ref_strict_win32.cpp;unit\crt_trig_ref_x64.cpp" />
     <ClCompile Include="unit\movie_corpus.cpp" Condition="'$(Configuration)'=='Asan'" />
+    <ClCompile Include="unit\texture_chunk_corpus.cpp" Condition="'$(Configuration)'=='Asan'" />
+    <ClCompile Include="unit\shader_chunk_corpus.cpp" Condition="'$(Configuration)'=='Asan'" />
     <ClCompile Include="unit\fma3_x64.cpp" Condition="'$(Platform)'=='x64'" />
     <ClCompile Include="unit\d3dx_ref_win32.cpp" Condition="'$(Platform)'=='Win32'" />
     <ClCompile Include="unit\d3dx_ref_x64.cpp" Condition="'$(Platform)'=='x64'" />
@@ -271,6 +286,59 @@
     </ProjectReference>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <Import Project="..\OpenSWBF2.Shaders.props" />
+  <ItemDefinitionGroup>
+    <ShaderPlanted>
+      <SourceFile>$(MSBuildProjectDirectory)\fixtures\shaders\planted.hlsl</SourceFile>
+    </ShaderPlanted>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ShaderInput Include="$(MSBuildProjectDirectory)\fixtures\shaders\planted.hlsl" />
+    <ShaderPlanted Include="vs_interp_full" Kind="vs" />
+    <ShaderPlanted Include="vs_interp_short" Kind="vs" />
+    <ShaderPlanted Include="ps_interp" Kind="ps" />
+    <ShaderPlanted Include="vs_interp_xy" Kind="vs" />
+    <ShaderPlanted Include="ps_interp_2d" Kind="ps" />
+    <ShaderPlanted Include="ps_interp_z" Kind="ps" />
+    <ShaderPlanted Include="ps_interp_divide" Kind="ps" />
+    <ShaderPlanted Include="ps_interp_cube" Kind="ps" />
+    <ShaderPlanted Include="vs_position_left" Kind="vs" />
+    <ShaderPlanted Include="vs_position_right" Kind="vs" />
+    <ShaderPlanted Include="vs_position_mad" Kind="vs" />
+    <ShaderPlanted Include="ps_register_stray" Kind="ps" />
+    <ShaderPlanted Include="ps_sampler_stray" Kind="ps" />
+    <ShaderPlanted Include="vs_contract_good" Kind="vs" />
+    <ShaderPlanted Include="vs_contract_fog_zero" Kind="vs" />
+    <ShaderPlanted Include="vs_contract_fog_one" Kind="vs" />
+    <ShaderPlanted Include="vs_contract_fog_saturated" Kind="vs" />
+    <ShaderPlanted Include="vs_contract_color_unsaturated" Kind="vs" />
+    <ShaderPlanted Include="vs_contract_no_fog" Kind="vs" />
+    <ShaderPlanted Include="vs_contract_color_one_sided" Kind="vs" />
+    <ShaderPlanted Include="vs_contract_color_min_only" Kind="vs" />
+    <ShaderPlanted Include="vs_contract_color_explicit_lit" Kind="vs" />
+    <ShaderPlanted Include="vs_contract_color_wrong_guard" Kind="vs" />
+    <ShaderPlanted Include="vs_light_two" Kind="vs" />
+    <ShaderPlanted Include="vs_clear_no_offset" Kind="vs" />
+    <ShaderPlanted Include="ps_discard_good" Kind="ps" />
+    <ShaderPlanted Include="ps_discard_constant_alpha" Kind="ps" />
+    <ShaderPlanted Include="ps_discard_none" Kind="ps" />
+    <ShaderPlanted Include="ps_discard_keeps_equal" Kind="ps" />
+    <ShaderPlanted Include="ps_discard_unclamped_alpha" Kind="ps" />
+    <ShaderPlanted Include="ps_discard_zero_alpha" Kind="ps" />
+    <ShaderPlanted Include="ps_discard_bare_constant" Kind="ps" />
+    <ShaderPlanted Include="ps_discard_bare_sampled" Kind="ps" />
+    <ShaderPlanted Include="ps_discard_select" Kind="ps" />
+    <ShaderPlanted Include="ps_discard_select_unsaturated" Kind="ps" />
+    <ShaderPlanted Include="ps_discard_select_constant" Kind="ps" />
+    <ShaderPlanted Include="vs_deps_good" Kind="vs" />
+    <ShaderPlanted Include="vs_deps_dropped" Kind="vs" />
+    <ShaderPlanted Include="vs_deps_window" Kind="vs" />
+    <ShaderPlanted Include="ps_deps_retail" Kind="ps" />
+    <ShaderPlanted Include="ps_deps_fogged" Kind="ps" />
+    <ShaderPlanted Include="ps_deps_stray" Kind="ps" />
+    <ShaderPlanted Include="ps_projected_follows" Kind="ps" />
+    <ShaderPlanted Include="ps_projected_no_flag" Kind="ps" />
+  </ItemGroup>
   <ImportGroup Label="ExtensionTargets">
     <Import Project="$(VCTargetsPath)\BuildCustomizations\masm.targets" />
   </ImportGroup>

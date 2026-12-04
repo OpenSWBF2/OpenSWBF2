@@ -45,6 +45,14 @@ change.
 `corpus generate netwire` regenerates the files when `OPENSWBF2_GEN_CORPUS=1`. The `fuzz netwire readers` case mutates these files with its own seeds and pinned checksums.
 
 
+## shdr
+
+The body of one `SHDR` chunk (its child chunks `RTYP`, `NAME`, `INFO`, `PIPE`), as `pcShaderChunk::Parse` takes it. Each file breaks one rule of the reader and is named after it; `Unit::ShaderChunk::corpus <name>` expects the refusal text listed for the file in `tests\unit\shader_chunk.cpp`. The files are written from scratch bytes by the builders in that file (`OPENSWBF2_GEN_CORPUS=1` with `Unit::ShaderChunk::corpus files match their builders`), never cut from a retail file, and the same test checks they still match.
+
+## texture
+
+The body of one `tex_` chunk (`NAME`, the format list `INFO`, `FMT_`), as `pcRedTextureChunk::Read` walks it. Each file is named after the rule it breaks and `Unit::TextureChunk::corpus <name>` expects the refusal text listed in `tests\unit\texture_chunk.cpp`; `body-munge-short` is the one accepted file, a compressed level of `max(1, w*h/16)` blocks as the retail munge tool writes it, which is shorter than the Direct3D level. The files are written from scratch bytes by the builders in that file (`OPENSWBF2_GEN_CORPUS=1` with `Unit::TextureChunk::corpus files match their builders`).
+
 ## floatparse
 
 Text data, not `.bin`: one token per line, CRLF, tab between the token and the fields, a space

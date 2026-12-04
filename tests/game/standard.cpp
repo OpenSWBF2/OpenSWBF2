@@ -8,6 +8,8 @@
 #include "harness/gamerun.h"
 #include "game/standard_case.h"
 #include "testutil.h"
+#include "gate/gate_keys.h"
+#include "RedEngineFL/Graphics/PC/pcShaderChunk.h"
 
 namespace
 {
@@ -90,10 +92,33 @@ std::string TierShaderChunk()
                              Chunk("INFO", sInfo) + Chunk("PIPE", Chunk("INFO", sPipe)));
 }
 
+std::string TruncatedShaderChunk()
+{
+    std::string sChunk = TierShaderChunk();
+    unsigned int uSize = 0;
+    memcpy(&uSize, &sChunk[4], 4);
+    uSize += 64;
+    memcpy(&sChunk[4], &uSize, 4);
+    return sChunk;
+}
+
+std::string RefusedWhiteChunk()
+{
+    std::string sFormats;
+    Put32(sFormats, 11);
+    return Chunk("tex_", Chunk("NAME", std::string("white", 6)) + Chunk("INFO", sFormats));
+}
+
 void ExpectNoStateRefusal(const GameRun& kRun, const char* pcName)
 {
     CHECK_MESSAGE(LineCount(kRun.Result(), "LogRender", RedLog::Warning, "has 0 states") == 0,
                   pcName << ": a refused pipe-0 definition also logged a state refusal");
+}
+
+void ExpectNoMissingDefinition(const GameRun& kRun, const char* pcName)
+{
+    CHECK_MESSAGE(LineCount(kRun.Result(), "LogRender", RedLog::Warning, "has no shader definition") == 0,
+                  pcName << ": a render type was reported as having no shader definition");
 }
 
 bool SteamRunning()
@@ -136,6 +161,7 @@ TEST_CASE_NAMED(FStandardTest1, "Game::Standard::geo1c_con", "[ProductFilter][St
     kRun.Start();
     kRun.Wait();
     CheckStandardRun(kRun, kStandard, 0);
+    ExpectNoMissingDefinition(kRun, kStandard);
 }
 
 TEST_CASE_NAMED(FStandardTest2, "Game::Standard::heapcap", "[ProductFilter][Standard]")
@@ -167,7 +193,7 @@ TEST_CASE_NAMED(FStandardTest26, "Game::Standard::fixedfunction", "[ProductFilte
     GameRun kRun("fixedfunction");
     kRun.AddArg(StandardArgs("fixedfunction", Mission(kStandard, "-fixedfunction")));
     AddStandardTests(kRun);
-    kRun.AddInGameTest("Game.Render.Tier", "pipeline:1");
+    kRun.AddInGameTest("Game.Render.Tier", "pipeline:2");
     kRun.AddExpectedMessagePlain("-fixedfunction was removed, using the programmable pipeline", RedLog::Warning,
                                  EAutomationExpectedMessageFlags::Exact, 1);
     kRun.Start();
@@ -178,19 +204,22 @@ TEST_CASE_NAMED(FStandardTest26, "Game::Standard::fixedfunction", "[ProductFilte
 TEST_CASE_NAMED(FStandardTest27, "Game::Standard::tier-sources", "[ProductFilter][Standard]")
 {
     GameRun kRun("tier-sources");
-    kRun.AddArg(StandardArgs("tier-sources", Mission(kStandard, "-crashtest lowcaps -soakturns 1")));
+    kRun.AddArg(StandardArgs("tier-sources", Mission(kStandard, "-soakturns 1")));
     kRun.WriteWorkerFile("tier-device.def",
                          "Vendor:0000 TierTest\r\nDevice:TierTest 0000\r\n\tPipeline=fixed\r\n\tGeneration=1\r\n");
     kRun.WriteWorkerFile("tier-sky.chunk", TierSkyChunk());
     kRun.WriteWorkerFile("tier-shader.chunk", TierShaderChunk());
+    kRun.WriteWorkerFile("truncated-shader.chunk", TruncatedShaderChunk());
+    kRun.WriteWorkerFile("refused-white.chunk", RefusedWhiteChunk());
     AddStandardTests(kRun);
-    kRun.AddInGameTest("Game.Render.Tier", "pipeline:1");
+    kRun.AddInGameTest("Game.Render.Tier", "pipeline:2");
     kRun.AddInGameTest("Game.Render.TierDeviceDef", "tier-device.def");
     kRun.AddInGameTest("Game.Render.TierSky", "tier-sky.chunk");
     kRun.AddInGameTest("Game.Render.TierShaderPipe", "file:tier-shader.chunk,waiting:0");
-    kRun.AddExpectedMessagePlain("render tier: device caps vs 0xfffe0100 ps 0xffff0100 with 64 vertex shader constants are "
-                                 "below shader model 1.1, using the programmable pipeline",
-                                 RedLog::Warning, EAutomationExpectedMessageFlags::Exact, 1);
+    kRun.AddInGameTest("Game.Render.ChunkRefusals", "shader:truncated-shader.chunk,texture:refused-white.chunk");
+    kRun.AddExpectedMessagePlain("refused: chunk past the end of the file", RedLog::Warning,
+                                 EAutomationExpectedMessageFlags::Contains, 1);
+    kRun.AddExpectedMessagePlain("refused: format count", RedLog::Warning, EAutomationExpectedMessageFlags::Contains, 1);
     kRun.AddExpectedMessagePlain("render tier: device.def pipeline=fixed ignored, using the programmable pipeline",
                                  RedLog::Warning, EAutomationExpectedMessageFlags::Exact, 1);
     kRun.AddExpectedMessagePlain("render tier: device.def generation=1 raised to 2", RedLog::Warning,
@@ -203,6 +232,21 @@ TEST_CASE_NAMED(FStandardTest27, "Game::Standard::tier-sources", "[ProductFilter
     kRun.Wait();
     CheckStandardRun(kRun, "tier-sources", 1);
     ExpectNoStateRefusal(kRun, "tier-sources");
+}
+
+TEST_CASE_NAMED(FStandardTest31, "Game::Standard::sm3-floor", "[ProductFilter][Standard]")
+{
+    GameRun kRun("sm3-floor");
+    kRun.AddArg(StandardArgs("sm3-floor", Mission(kStandard, "-crashtest lowcaps")));
+    kRun.ExpectFatal();
+    kRun.ExpectExitCode(1);
+    kRun.ExpectDumps(0);
+    kRun.AddExpectedErrorPlain("render tier: device caps vs 0xfffe0100 ps 0xffff0100 with 64 vertex shader constants are "
+                               "below shader model 3, the renderer cannot start",
+                               EAutomationExpectedMessageFlags::Exact, 1);
+    kRun.AddExpectedMessage("^FATAL: initialization failed, exiting with code 1", EAutomationExpectedMessageFlags::Contains, 1);
+    kRun.Start();
+    kRun.Wait();
 }
 
 TEST_CASE_NAMED(FStandardTest28, "Game::Standard::tier-shader-waiting", "[ProductFilter][Standard]")
@@ -477,4 +521,252 @@ TEST_CASE_NAMED(FStandardTest25, "Game::Standard::render-sound-on", "[ProductFil
     kRun.Start();
     kRun.Wait();
     CheckStandardRun(kRun, "render-sound-on", 300);
+}
+
+namespace
+{
+const char* const kapcHlslTypes[] = { "sample",
+                                       "shadowquad",
+                                       "filtercopy",
+                                       "hdr",
+                                       "skyfog",
+                                       "interface",
+                                       "flare",
+                                       "rain",
+                                       "lightbeam",
+                                       "prereflection",
+                                       "particle",
+                                       "decal",
+                                       "shield",
+                                       "ocean",
+                                       "zprepass",
+                                       "normalmapadder",
+                                       "water",
+                                       "terrain2",
+                                       "clear",
+                                       "refraction",
+                                       "normal",
+                                       "stencilshadow",
+                                       "pervertexdiffuselighting",
+                                       "perpixeldiffuselighting",
+                                       "specularlighting" };
+
+void AddShaderSourceTest(GameRun& rRun, bool bRetailBound)
+{
+    const std::string sBound = bRetailBound ? "retail" : "hlsl";
+    const size_t uiTypes = sizeof(kapcHlslTypes) / sizeof(kapcHlslTypes[0]);
+    for (size_t i = 0; i < uiTypes; ++i)
+    {
+        rRun.AddExpectedMessagePlain(
+            ("ShaderSource " + std::string(kapcHlslTypes[i]) + " source=hlsl bound=" + sBound).c_str(), RedLog::Inform,
+            EAutomationExpectedMessageFlags::Exact, 1);
+    }
+    rRun.AddInGameTest("Game.Render.ShaderSource", sBound);
+    rRun.AddExpectedMessagePlain(("ShaderSources mode=" + sBound + " named=" + std::to_string(uiTypes) +
+                                  " source_hlsl=" + std::to_string(uiTypes) + " bound_hlsl=" +
+                                  std::to_string(bRetailBound ? 0 : uiTypes))
+                                     .c_str(),
+                                 RedLog::Inform, EAutomationExpectedMessageFlags::Exact, 1);
+}
+}
+
+TEST_CASE_NAMED(FStandardTest29, "Game::Standard::shader-source", "[ProductFilter][Standard]")
+{
+    GameRun kRun("shader-source");
+    kRun.AddArg(StandardArgs("shader-source", std::string(kStandard) + " " + RenderTail() + " -win -handsoff -soakturns 300"));
+    AddStandardTests(kRun);
+    AddShaderSourceTest(kRun, false);
+    kRun.AddInGameTest("Game.Render.ShaderConstants", "sample:hlsl:fogthenclamp");
+    kRun.AddExpectedMessagePlain("ShaderConstants sample hlsl=1 ", RedLog::Inform, EAutomationExpectedMessageFlags::Contains,
+                                 1);
+    kRun.AddInGameTest("Game.Render.ShaderVariant", "terrain2:1:1:128:2");
+    kRun.AddExpectedMessagePlain("ShaderVariant terrain2 hlsl=1 variants=2 2d=0 cube=1 volume=0", RedLog::Inform,
+                                 EAutomationExpectedMessageFlags::Exact, 1);
+    kRun.AddExpectedMessagePlain("has no variant for a volume texture on stage 2", RedLog::Warning,
+                                 EAutomationExpectedMessageFlags::Contains, 1);
+    kRun.AddInGameTest("Game.Render.ShaderNullBinds");
+    kRun.AddExpectedMessagePlain("ShaderNullBinds count=0", RedLog::Inform, EAutomationExpectedMessageFlags::Exact, 1);
+    kRun.Start();
+    kRun.Wait();
+    CheckStandardRun(kRun, "shader-source", 300);
+    ExpectNoMissingDefinition(kRun, "shader-source");
+}
+
+TEST_CASE_NAMED(FStandardTest30, "Game::Standard::shader-source-retail", "[ProductFilter][Standard]")
+{
+    GameRun kRun("shader-source-retail");
+    kRun.AddArg(StandardArgs("shader-source-retail",
+                             std::string(kStandard) + " " + RenderTail() + " -win -handsoff -retailshaders -soakturns 300"));
+    AddStandardTests(kRun);
+    AddShaderSourceTest(kRun, true);
+    kRun.AddInGameTest("Game.Render.ShaderConstants", "sample:retail");
+    kRun.AddExpectedMessagePlain("ShaderConstants sample hlsl=0 ", RedLog::Inform, EAutomationExpectedMessageFlags::Contains,
+                                 1);
+    kRun.Start();
+    kRun.Wait();
+    CheckStandardRun(kRun, "shader-source-retail", 300);
+}
+
+TEST_CASE_NAMED(FStandardTest32, "Game::Standard::shader-fog-order", "[ProductFilter][Standard]")
+{
+    GameRun kRun("shader-fog-order");
+    kRun.AddArg(StandardArgs("shader-fog-order", std::string(kStandard) + " " + RenderTail() +
+                                                     " -win -handsoff -fogorder clampthenfog -soakturns 300"));
+    AddStandardTests(kRun);
+    kRun.AddInGameTest("Game.Render.ShaderConstants", "sample:hlsl:clampthenfog");
+    kRun.AddExpectedMessagePlain("ShaderConstants sample hlsl=1 ", RedLog::Inform, EAutomationExpectedMessageFlags::Contains,
+                                 1);
+    kRun.Start();
+    kRun.Wait();
+    CheckStandardRun(kRun, "shader-fog-order", 300);
+}
+
+TEST_CASE_NAMED(FStandardTest33, "Game::Standard::shader-no-definition", "[ProductFilter][Standard]")
+{
+    GameRun kRun("shader-no-definition");
+    kRun.AddArg(StandardArgs("shader-no-definition", std::string(kStandard) + " " + RenderTail() +
+                                                         " -win -handsoff -crashtest shadertype -soakturns 300"));
+    AddStandardTests(kRun);
+    kRun.AddInGameTest("Game.Render.ShaderNoDefinition");
+    kRun.AddExpectedMessagePlain("Render type 0x0E4E3F41 has no shader definition (TierTest), its shaders draw nothing",
+                                 RedLog::Warning, EAutomationExpectedMessageFlags::Exact, 1);
+    kRun.Start();
+    kRun.Wait();
+    CheckStandardRun(kRun, "shader-no-definition", 300);
+    CHECK_MESSAGE(LineCount(kRun.Result(), "LogRender", RedLog::Warning, "has 0 states") == 0,
+                  "shader-no-definition: a type with no definition logged a state refusal at a draw");
+}
+
+namespace
+{
+
+unsigned int Get32(const std::string& sBytes, size_t uAt)
+{
+    unsigned int uValue = 0;
+    memcpy(&uValue, sBytes.data() + uAt, 4);
+    return uValue;
+}
+
+bool NextChunk(const std::string& sBytes, size_t& ruAt, std::string& rsId, std::string& rsBody)
+{
+    ruAt = (ruAt + 3) & ~(size_t)3;
+    if (ruAt + 8 > sBytes.size())
+    {
+        return false;
+    }
+    const size_t uSize = Get32(sBytes, ruAt + 4);
+    if (uSize > sBytes.size() - ruAt - 8)
+    {
+        return false;
+    }
+    rsId = sBytes.substr(ruAt, 4);
+    rsBody = sBytes.substr(ruAt + 8, uSize);
+    ruAt += 8 + uSize;
+    return true;
+}
+
+struct RetailShaderT
+{
+    std::string sRenderType;
+    std::string sName;
+    std::string sRest;
+};
+
+bool RetailSampleShader(RetailShaderT& rShader)
+{
+    std::vector<unsigned char> kFile;
+    if (!Gate::ReadFileBytes(std::string(FindGameDataRoot()) + "\\data\\_lvl_pc\\core.lvl", kFile) || kFile.size() < 8)
+    {
+        return false;
+    }
+    const std::string sLevel((const char*)&kFile[0] + 8, kFile.size() - 8);
+    std::string sId;
+    std::string sBody;
+    for (size_t uAt = 0; NextChunk(sLevel, uAt, sId, sBody);)
+    {
+        if (sId != "SHDR")
+        {
+            continue;
+        }
+        size_t uChild = 0;
+        std::string sChildId;
+        if (!NextChunk(sBody, uChild, sChildId, rShader.sRenderType) || sChildId != "RTYP" ||
+            _stricmp(rShader.sRenderType.c_str(), "sample") != 0)
+        {
+            continue;
+        }
+        if (!NextChunk(sBody, uChild, sChildId, rShader.sName) || sChildId != "NAME")
+        {
+            return false;
+        }
+        uChild = (uChild + 3) & ~(size_t)3;
+        rShader.sRest = sBody.substr(uChild);
+        return true;
+    }
+    return false;
+}
+
+bool ChangePixelProgram(std::string& rsRest)
+{
+    pcShaderChunk::DescT kDesc;
+    pcShaderChunk::Init(kDesc);
+    const char* pcRefusal = 0;
+    bool bChanged = false;
+    if (pcShaderChunk::Parse((const unsigned char*)rsRest.data(), (unsigned int)rsRest.size(), kDesc, pcRefusal) &&
+        kDesc.bHasPrograms && kDesc.uiNumStates && kDesc.pStates[0].uiNumPasses &&
+        kDesc.pStates[0].aPass[0].uiPixelProgram != pcShaderChunk::NO_PROGRAM)
+    {
+        const pcShaderChunk::ProgramT& rProgram = kDesc.pPixelPrograms[kDesc.pStates[0].aPass[0].uiPixelProgram];
+        const size_t uSource = rProgram.uiOffset + rProgram.uiSize - 8;
+        const unsigned int uToken = Get32(rsRest, uSource);
+        if ((uToken & 0xF0000000u) == 0xA0000000u && (uToken & 0x7FFu) < 7)
+        {
+            rsRest[uSource] = (char)(rsRest[uSource] + 1);
+            bChanged = true;
+        }
+    }
+    pcShaderChunk::Free(kDesc);
+    return bChanged;
+}
+
+std::string ShaderChunk(const std::string& sRenderType, const RetailShaderT& rShader, const std::string& sRest)
+{
+    return Chunk("SHDR", Chunk("RTYP", sRenderType) + Chunk("NAME", rShader.sName) + sRest);
+}
+
+}
+
+TEST_CASE_NAMED(FStandardTest34, "Game::Standard::shader-mod-chunk", "[ProductFilter][Standard]")
+{
+    REQUIRE_GAMEDATA();
+    RetailShaderT kRetail;
+    REQUIRE_MESSAGE(RetailSampleShader(kRetail), "the sample SHDR chunk was not found in the retail core.lvl");
+    std::string sChanged = kRetail.sRest;
+    REQUIRE_MESSAGE(ChangePixelProgram(sChanged),
+                    "the last source of the sample pixel program is not a constant register below c7");
+    REQUIRE(sChanged.size() == kRetail.sRest.size());
+    REQUIRE(sChanged != kRetail.sRest);
+
+    GameRun kRun("shader-mod-chunk");
+    kRun.AddArg(StandardArgs("shader-mod-chunk", std::string(kStandard) + " " + RenderTail() + " -win -handsoff -soakturns 300"));
+    kRun.WriteWorkerFile("mod-first.chunk", ShaderChunk(std::string("TierTest", 9), kRetail, sChanged));
+    kRun.WriteWorkerFile("mod-second.chunk", ShaderChunk(kRetail.sRenderType, kRetail, sChanged));
+    kRun.WriteWorkerFile("mod-retail.chunk", ShaderChunk(std::string("TierTest", 9), kRetail, kRetail.sRest));
+    AddStandardTests(kRun);
+    kRun.AddInGameTest("Game.Render.ShaderModChunk", "first:mod-first.chunk,second:mod-second.chunk,retail:mod-retail.chunk");
+    kRun.AddExpectedMessagePlain("Shader definition TierTest refused: 1 of the programs its passes use have no HLSL, "
+                                 "shader programs from a .lvl are not loaded",
+                                 RedLog::Warning, EAutomationExpectedMessageFlags::Exact, 1);
+    kRun.AddExpectedMessagePlain("Shader definition sample_shader.xml refused: 1 of the programs its passes use have no "
+                                 "HLSL, shader programs from a .lvl are not loaded",
+                                 RedLog::Warning, EAutomationExpectedMessageFlags::Exact, 1);
+    kRun.Start();
+    kRun.Wait();
+    CheckStandardRun(kRun, "shader-mod-chunk", 300);
+    CHECK_MESSAGE(LineCount(kRun.Result(), "LogRender", RedLog::Warning, "no HLSL") == 2,
+                  "shader-mod-chunk: the two refused chunks did not log exactly two Warnings");
+    CHECK_MESSAGE(LineCount(kRun.Result(), "LogRender", RedLog::Warning, "has 0 states") == 0,
+                  "shader-mod-chunk: a refused chunk also logged a state refusal at a draw");
+    CHECK_MESSAGE(LineCount(kRun.Result(), "LogRender", RedLog::Warning, "refused: a different definition") == 0,
+                  "shader-mod-chunk: the retail chunk read a second time was not skipped");
 }

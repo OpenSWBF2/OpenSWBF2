@@ -1092,6 +1092,37 @@ TEST_CASE_NAMED(FHardeningBinaryTest19, "Unit::Hardening::import-delay-modules f
     CHECK_MESSAGE(Passes(kRows, "import-delay-modules"), Find(kRows, "import-delay-modules")->sDetail);
 }
 
+TEST_CASE_NAMED(FHardeningBinaryTest31, "Unit::Hardening::a shader compiler import fails the import rows", "[EngineFilter]")
+{
+    const std::string sD3dx = kImpGood +
+                              "\n    d3dx9_43.dll\n             1404C3DB0 Import Address Table\n\n                     "
+                              "     B7 D3DXLoadSurfaceFromSurface\n                           7 "
+                              "D3DXCheckTextureRequirements\n\n    WS2_32.dll\n                   0 Ordinal 23\n";
+    const std::string sStatic = sD3dx + "\n    D3DCOMPILER_47.dll\n                   0 D3DCompile\n";
+    const std::string sDelay = Replace(kImpDelay, "    steam_api.dll\n", "    D3DCOMPILER_47.dll\n");
+    const std::string sFunction = Replace(sD3dx, "7 D3DXCheckTextureRequirements\n",
+                                          "7 D3DXCheckTextureRequirements\n                          2A D3DXCompileShader\n");
+    const char* const apcPlatforms[] = {"Win32", "Win64"};
+    for (const char* pcPlatform : apcPlatforms)
+    {
+        CAPTURE(pcPlatform);
+        const std::vector<BinaryRow> kGood = Imports(sD3dx, pcPlatform);
+        const std::vector<BinaryRow> kStatic = Imports(sStatic, pcPlatform);
+        const std::vector<BinaryRow> kDelay = Imports(sDelay, pcPlatform);
+        const std::vector<BinaryRow> kFunction = Imports(sFunction, pcPlatform);
+        CHECK_MESSAGE(Passes(kGood, "import-modules"), Find(kGood, "import-modules")->sDetail);
+        CHECK_MESSAGE(Passes(kGood, "import-delay-modules"), Find(kGood, "import-delay-modules")->sDetail);
+        CHECK_MESSAGE(Passes(kGood, "d3dx-imports"), Find(kGood, "d3dx-imports")->sDetail);
+        CHECK(!Passes(kStatic, "import-modules"));
+        CHECK(Find(kStatic, "import-modules")->sDetail == "imports outside the allow list: d3dcompiler_47.dll");
+        CHECK(!Passes(kDelay, "import-delay-modules"));
+        CHECK(Find(kDelay, "import-delay-modules")->sDetail ==
+              "delay imports outside the allow list: d3dcompiler_47.dll");
+        CHECK(!Passes(kFunction, "d3dx-imports"));
+        CHECK(Find(kFunction, "d3dx-imports")->sDetail == "extra: D3DXCompileShader");
+    }
+}
+
 TEST_CASE_NAMED(FHardeningBinaryTest20, "Unit::Hardening::fma3-off", "[EngineFilter]")
 {
     const std::vector<std::string> kHeap = {"Startup_RedInitHeap:", "  0000000140355560: sub         rsp,48h",
