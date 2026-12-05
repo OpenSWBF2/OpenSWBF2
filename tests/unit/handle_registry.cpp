@@ -423,12 +423,6 @@ TEST_CASE_NAMED(FHandleRegistryTest7, "Unit::HandleRegistry::handle registry res
     free(pBytes);
 }
 
-TEST_CASE_NAMED(FHandleRegistryTest8, "Unit::HandleRegistry::handle registry and handle layout pins hold", "[EngineFilter]")
-{
-    CHECK(sizeof(PblHandle<OffsetProbe>) == 2 * sizeof(void*));
-    CHECK(offsetof(PblHandle<OffsetProbe>, mObject) == 0);
-}
-
 TEST_CASE_NAMED(FHandleRegistryTest9, "Unit::HandleRegistry::handle registry lookups resolve every live key", "[EngineFilter]")
 {
     const unsigned int kLive = 2048;

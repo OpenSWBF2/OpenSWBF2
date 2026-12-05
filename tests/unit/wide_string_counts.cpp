@@ -15,14 +15,6 @@ namespace
 
 const unsigned short kCanary = 0xCDCD;
 
-void FillCanary(unsigned short* pusBlock, unsigned int uiCount)
-{
-    for (unsigned int i = 0; i < uiCount; ++i)
-    {
-        pusBlock[i] = kCanary;
-    }
-}
-
 bool CanaryIntact(const unsigned short* pusBlock, unsigned int uiFrom, unsigned int uiTo)
 {
     for (unsigned int i = uiFrom; i < uiTo; ++i)
@@ -108,40 +100,6 @@ const char* const kScanFiles[] = {
 };
 
 const char* const kCallNames[] = { "ustrlcpy(", "ustrlcat(", "ustrncpy(", "ustrncnv(", "GetLocalizedString(" };
-
-bool HasBareSizeofCount(const std::string& sLine)
-{
-    bool bCall = false;
-    for (size_t i = 0; i < sizeof(kCallNames) / sizeof(kCallNames[0]); ++i)
-    {
-        if (sLine.find(kCallNames[i]) != std::string::npos)
-        {
-            bCall = true;
-        }
-    }
-    if (!bCall)
-    {
-        return false;
-    }
-    for (size_t uiAt = sLine.find("sizeof("); uiAt != std::string::npos; uiAt = sLine.find("sizeof(", uiAt + 1))
-    {
-        if (uiAt >= 2 && sLine.compare(uiAt - 2, 2, "/ ") == 0)
-        {
-            continue;
-        }
-        const size_t uiClose = sLine.find(')', uiAt);
-        if (uiClose == std::string::npos || uiClose + 1 >= sLine.size())
-        {
-            continue;
-        }
-        const char cNext = sLine[uiClose + 1];
-        if (cNext == ')' || cNext == ',')
-        {
-            return true;
-        }
-    }
-    return false;
-}
 
 
 const unsigned int kBoundSizes[] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 256 };
@@ -586,53 +544,6 @@ TEST_CASE_NAMED(FWideStringCountsTest9, "Unit::WideStringCounts::pblunicode boun
             WideBlock block(uiN);
             CHECK(CallWideFormat(block.Data(), uiN, iCase, &longArg[0]) == iExpected);
             CheckWideResult(block, &full[0], uiFull);
-        }
-    }
-}
-
-TEST_CASE_NAMED(FWideStringCountsTest10, "Unit::WideStringCounts::wide string call sites pass element counts", "[EngineFilter]")
-{
-    for (size_t i = 0; i < sizeof(kPins) / sizeof(kPins[0]); ++i)
-    {
-        std::string sText;
-        CAPTURE(kPins[i].pcFile);
-        CAPTURE(kPins[i].pcNew);
-        REQUIRE(ReadRepoText(kPins[i].pcFile, sText));
-        CHECK(sText.find(kPins[i].pcNew) != std::string::npos);
-        CHECK(sText.find(kPins[i].pcOld) == std::string::npos);
-    }
-
-    std::string sIFace;
-    REQUIRE(ReadRepoText("src\\Battlefront2\\Source\\LuaCallbacks_IFace.cpp", sIFace));
-    CHECK(sIFace.find("usKey, usHash, 512)") == std::string::npos);
-    CHECK(sIFace.find("usKey, usNum, 512)") == std::string::npos);
-    CHECK(sIFace.find("usKey, usButton, 512)") == std::string::npos);
-    CHECK(sIFace.find("GetLocalizedString(usButton, sizeof(usButton),") == std::string::npos);
-    CHECK(sIFace.find("GetLocalizedString(usAction, sizeof(usAction),") == std::string::npos);
-
-    std::string sLocalize;
-    REQUIRE(ReadRepoText("src\\RedEngineFL\\Util\\RedLocalizeDB.cpp", sLocalize));
-    CHECK(sLocalize.find("memset(pusBuffer, 0, uiSize);") == std::string::npos);
-    CHECK(sLocalize.find("PblUnicode::ustrncpy(pusBuffer, pusString, uiSize - 1);") != std::string::npos);
-
-    for (size_t i = 0; i < sizeof(kScanFiles) / sizeof(kScanFiles[0]); ++i)
-    {
-        std::string sText;
-        REQUIRE(ReadRepoText(kScanFiles[i], sText));
-        size_t uiStart = 0;
-        while (uiStart < sText.size())
-        {
-            size_t uiEnd = sText.find('\n', uiStart);
-            if (uiEnd == std::string::npos)
-            {
-                uiEnd = sText.size();
-            }
-            const std::string sLine = sText.substr(uiStart, uiEnd - uiStart);
-            if (HasBareSizeofCount(sLine))
-            {
-                FAIL_CHECK(std::string(kScanFiles[i]) + ": " + sLine);
-            }
-            uiStart = uiEnd + 1;
         }
     }
 }

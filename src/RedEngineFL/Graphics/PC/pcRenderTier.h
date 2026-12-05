@@ -29,7 +29,7 @@ bool AcceptDevicePipeline(int iPipe, const char* pcValue);
 
 int FloorGeneration(int iGeneration);
 
-bool OldTerrainShader(bool bRequested);
+void WarnOldTerrainShader(bool bRequested);
 
 bool AcceptShaderPipe(unsigned int uiPipe, unsigned int uiNameHash);
 

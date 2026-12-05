@@ -346,7 +346,7 @@ unsigned short pcNormalShader::GetShaderChain(pcRedShader** const ppOut, unsigne
         UpdateAnimation();
     }
 
-    if (RedRenderer::pcGetRenderCaps().pipeline == PIPELINE_FIXED || !RedRenderer::pcIsNearScene() ||
+    if (!RedRenderer::pcIsNearScene() ||
         (pItem->flags & 0x10220010))
     {
         ppOut[0] = this;

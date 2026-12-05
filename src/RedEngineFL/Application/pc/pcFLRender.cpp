@@ -1293,14 +1293,7 @@ void FLRenderer::Render()
         RedRenderer::SetFogColor(m_colorFog);
         RedRenderer::SetFogRange(fl_fog_start, fl_fog_end);
         RedRenderer::SetWorldFogRange(FLRenderer::m_fWorldFogStart, FLRenderer::m_fWorldFogEnd);
-        if (RedRenderer::pcGetRenderCaps().pipeline == PIPELINE_FIXED)
-        {
-            RedRenderer::SetFogEnable(fl_fog_end > fl_fog_start);
-        }
-        else
-        {
-            RedRenderer::SetFogEnable(FLRenderer::m_fWorldFogStart > FLRenderer::m_fWorldFogEnd || fl_fog_end > fl_fog_start);
-        }
+        RedRenderer::SetFogEnable(FLRenderer::m_fWorldFogStart > FLRenderer::m_fWorldFogEnd || fl_fog_end > fl_fog_start);
 
         for (mView = 0; mView < mViewCount; mView++)
         {
@@ -1535,14 +1528,7 @@ void FLRenderer::RenderFarScene(unsigned int uiView)
     RedRenderer::SetFogColor(m_colorFog);
     RedRenderer::SetFogRange(fl_fog_start, fl_fog_end);
     RedRenderer::SetWorldFogRange(FLRenderer::m_fWorldFogStart, FLRenderer::m_fWorldFogEnd);
-    if (RedRenderer::pcGetRenderCaps().pipeline == PIPELINE_FIXED)
-    {
-        RedRenderer::SetFogEnable(fl_fog_end > fl_fog_start);
-    }
-    else
-    {
-        RedRenderer::SetFogEnable(FLRenderer::m_fWorldFogStart > FLRenderer::m_fWorldFogEnd || fl_fog_end > fl_fog_start);
-    }
+    RedRenderer::SetFogEnable(FLRenderer::m_fWorldFogStart > FLRenderer::m_fWorldFogEnd || fl_fog_end > fl_fog_start);
 
     float fNearSceneStart = RedRenderer::pcGetNearSceneStart();
     float fNearSceneEnd = RedRenderer::pcGetNearSceneEnd();
@@ -2052,8 +2038,7 @@ void FLRenderer::AddRenderable(Renderable* renderable, RENDERABLE_PHASE phase, i
     else if (!list)
     {
         bucket->Add(renderable, value);
-        if (renderable->HasReflection() &&
-            RedRenderer::pcGetRenderCaps().pipeline)
+        if (renderable->HasReflection())
         {
             unsigned int count = FLRenderer::m_numPotentialReflections;
             FLRenderer::m_potentialReflections[count] = renderable;
@@ -2084,10 +2069,6 @@ void FLRenderer::RemoveRenderable(Renderable* renderable)
     renderable->_RenderableNode._pList->Remove(&renderable->_RenderableNode);
 
     if (!renderable->HasReflection())
-    {
-        return;
-    }
-    if (!RedRenderer::pcGetRenderCaps().pipeline)
     {
         return;
     }

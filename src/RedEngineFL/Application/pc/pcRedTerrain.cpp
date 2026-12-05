@@ -16,7 +16,7 @@
 #include "RedEngineFL/Graphics/RedCamera.h"
 #include "RedEngineFL/Graphics/RedColor.h"
 #include "RedEngineFL/Graphics/RedLight.h"
-#include "RedEngineFL/Util/RedCommandConsole.h"
+#include "RedEngineFL/Util/RedLog.h"
 #include "RedEngineFL/Application/RedTerrain.h"
 #include "pcFLRender.h"
 
@@ -26,17 +26,10 @@
 class TerrainRenderable : public Renderable
 {
 public:
-    struct LowResPatch
-    {
-        pcRedPrimitive* pPrim;
-        PblBox bbox;
-    };
-
     struct Patch
     {
-        unsigned int uiNumPasses;
-        pcRedPrimitive** apPrim;
-        pcTerrainShader2** apShader2;
+        pcRedPrimitive* pPrim;
+        pcTerrainShader2* pShader2;
         short iHeightMin;
         short iHeightMax;
     };
@@ -74,18 +67,10 @@ public:
     static int _CalcPatchX(float fX);
     static int _CalcPatchZ(float fZ);
 
-    void _RenderLowRes(unsigned int uiFlags) const;
-
     Patch* m_aPatches;
-    LowResPatch* m_aLowResPatches;
     pcRedIndexBuffer* m_pIBDefault;
-    pcTerrainShader2* m_pFarShader2;
     bool m_bEnableFarDetail;
     float m_fFarTerrainMaxDistance;
-    float m_fLowResMapSize;
-    int m_iLowResPatchSize;
-    int m_iLowResPatchesPerDimension;
-    float m_fLowResPointsPerMeter;
     float m_fDetailMaxDistance;
     bool m_bEnablePixelLighting;
     bool m_bBumpTextureAvailable;
@@ -114,77 +99,8 @@ void RedTerrain::SetBumpSpecularTexture(unsigned int, float)
 {
 }
 
-// FUNCTION: SWBF2 0x006d60e0
-void TerrainRenderable::_RenderLowRes(unsigned int uiFlags) const
-{
-    if (m_fFarTerrainMaxDistance <= 0.0f)
-    {
-        return;
-    }
-
-    const RedCamera* pCurrent = RedRenderer::GetCamera();
-    RedCamera camera(*pCurrent);
-    float fZoom = pCurrent->GetZoom();
-    float fNear, fFar, fWidth, fHeight;
-    pCurrent->GetFrustum(fNear, fFar, fWidth, fHeight);
-    camera.SetZoom(fZoom);
-    float fFarPlane = m_fFarTerrainMaxDistance;
-    camera.SetNearFarPlane(fZoom * (uiFlags & 0x200000 ? FLRenderer::GetNearPlane()
-                                                       : FLRenderer::GetNearSceneFadeStart()),
-                           fFarPlane);
-
-    int xStart = 0;
-    int xEnd = m_iLowResPatchesPerDimension;
-    int xStep = 1;
-    if (-pCurrent->GetMatrix().m[2][0] < 0.0f)
-    {
-        xStart = m_iLowResPatchesPerDimension - 1;
-        xEnd = -1;
-        xStep = -1;
-    }
-    int zStart = 0;
-    int zEnd = m_iLowResPatchesPerDimension;
-    int zStep = 1;
-    if (-pCurrent->GetMatrix().m[2][2] < 0.0f)
-    {
-        zStart = m_iLowResPatchesPerDimension - 1;
-        zEnd = -1;
-        zStep = -1;
-    }
-    for (int z = zStart; z != zEnd; z += zStep)
-    {
-        for (int x = xStart; x != xEnd; x += xStep)
-        {
-            const LowResPatch& patch = m_aLowResPatches[x + z * m_iLowResPatchesPerDimension];
-            if (!patch.pPrim)
-            {
-                continue;
-            }
-            const PblVector3& vMin = patch.bbox._vMin;
-            const PblVector3& vMax = patch.bbox._vMax;
-            PblVector3 vExtent = (vMax - vMin) * 0.5f;
-            PblVector3 vCenter = (vMax + vMin) * 0.5f;
-            if (camera.ClassifyAABox(vCenter, vExtent) == RedCamera::VISIBILITY_NONE)
-            {
-                continue;
-            }
-            if (pcTerrainShader2::IsEnabled())
-            {
-                RedRenderer::pcRenderPrimitive(patch.pPrim,
-                                               m_pFarShader2,
-                                               gMatrixIdentity,
-                                               RedColor::WHITE,
-                                               uiFlags | 0x1000000, 0, 0, 0);
-            }
-        }
-    }
-}
-
 // GLOBAL: SWBF2 0x007df330
 bool bTerrainEnable = true;
-
-// GLOBAL: SWBF2 0x007df331
-bool bForceFullDetail = true;
 
 // SYNTHETIC: SWBF2 0x004081a0
 // `dynamic initializer for '_TerrainRenderable''
@@ -194,10 +110,6 @@ bool bForceFullDetail = true;
 // GLOBAL: SWBF2 0x00998240
 // _TerrainRenderable
 TerrainRenderable _TerrainRenderable;
-
-// SYNTHETIC: SWBF2 0x004081c0
-// `dynamic initializer for 'cvForceFullDetail''
-static RedCommandConsole cvForceFullDetail("terrain.ForceFullDetail", MultiVar(&bForceFullDetail));
 
 // FUNCTION: SWBF2 0x006d34f0
 TerrainRenderable::TerrainRenderable()
@@ -233,8 +145,7 @@ void TerrainRenderable::Activate()
         m_eQuality = eQuality;
         m_bEnableBumpMapping = bBumpMapping;
         RedTerrain::RenderDetail = eQuality > QUALITY_LOW;
-        _InitPixelLighting(RedRenderer::pcGetRenderCaps().pipeline != PIPELINE_FIXED &&
-                           m_eQuality == QUALITY_HIGH);
+        _InitPixelLighting(m_eQuality == QUALITY_HIGH);
     }
 }
 
@@ -248,8 +159,7 @@ void TerrainRenderable::_SetQuality()
         m_eQuality = eQuality;
         m_bEnableBumpMapping = bBumpMapping;
         RedTerrain::RenderDetail = eQuality > QUALITY_LOW;
-        _InitPixelLighting(RedRenderer::pcGetRenderCaps().pipeline != PIPELINE_FIXED &&
-                           m_eQuality == QUALITY_HIGH);
+        _InitPixelLighting(m_eQuality == QUALITY_HIGH);
     }
 }
 
@@ -272,45 +182,22 @@ void TerrainRenderable::Deinit()
     {
         for (int i = 0; i < RedTerrain::_iNumPatches; ++i)
         {
-            for (unsigned int j = 0; j < m_aPatches[i].uiNumPasses; ++j)
+            if (m_aPatches[i].pPrim)
             {
-                if (m_aPatches[i].apPrim[j])
-                {
-                    m_aPatches[i].apPrim[j]->Release();
-                }
-                if (m_aPatches[i].apShader2[j])
-                {
-                    m_aPatches[i].apShader2[j]->Release();
-                }
+                m_aPatches[i].pPrim->Release();
             }
-            delete[] m_aPatches[i].apPrim;
-            delete[] m_aPatches[i].apShader2;
+            if (m_aPatches[i].pShader2)
+            {
+                m_aPatches[i].pShader2->Release();
+            }
         }
         delete[] m_aPatches;
         m_aPatches = 0;
-    }
-    if (m_aLowResPatches)
-    {
-        int iNum = m_iLowResPatchesPerDimension * m_iLowResPatchesPerDimension;
-        for (int i = 0; i < iNum; ++i)
-        {
-            if (m_aLowResPatches[i].pPrim)
-            {
-                m_aLowResPatches[i].pPrim->Release();
-            }
-        }
-        delete[] m_aLowResPatches;
-        m_aLowResPatches = 0;
     }
     if (m_pIBDefault)
     {
         m_pIBDefault->Release();
         m_pIBDefault = 0;
-    }
-    if (m_pFarShader2)
-    {
-        m_pFarShader2->Release();
-        m_pFarShader2 = 0;
     }
     if (m_pPrePixelLightingShader2)
     {
@@ -323,14 +210,9 @@ void TerrainRenderable::Deinit()
 void TerrainRenderable::Init()
 {
     m_aPatches = 0;
-    m_aLowResPatches = 0;
     m_pIBDefault = 0;
     m_pPrePixelLightingShader2 = 0;
     m_fDetailMaxDistance = 32.0f;
-    m_fLowResMapSize = 0.0f;
-    m_iLowResPatchSize = 0;
-    m_iLowResPatchesPerDimension = 0;
-    m_fLowResPointsPerMeter = 0.0f;
     m_bEnablePixelLighting = false;
     m_bBumpTextureAvailable = false;
     m_bEnableFarDetail = false;
@@ -363,11 +245,6 @@ void TerrainRenderable::Render(unsigned int value) const
     const RedCamera* pCamera = RedRenderer::GetCamera();
     if (!RedRenderer::pcIsNearScene() || (uiFlags & 0x20000))
     {
-        if (!bForceFullDetail && !pcTerrainShader2::IsEnabled())
-        {
-            _RenderLowRes(uiFlags);
-            return;
-        }
         RedCamera farCamera(*pCamera);
         float fZoom = pCamera->GetZoom();
         float fFarDistance = m_fFarTerrainMaxDistance;
@@ -465,10 +342,6 @@ void TerrainRenderable::Render(unsigned int value) const
                                          RedShadowMap::_vShadowMapTransformW);
     }
 
-    if (RedRenderer::pcGetRenderCaps().pipeline == PIPELINE_FIXED)
-    {
-        uiFlags |= 0x800;
-    }
     if (!m_bEnablePixelLighting)
     {
         RedRenderer::SetLightingState(*RedLight::GetLightingState(true));
@@ -494,7 +367,7 @@ void TerrainRenderable::Render(unsigned int value) const
             Patch& patch = m_aPatches[iZ * RedTerrain::_iPatchesPerDimension + iX];
             float fX = RedTerrain::_CalcWorldPosX(
                 (RedTerrain::_iPatchPointsPerDimension >> 1) + (iX << RedTerrain::_iPatchPointsPerDimensionLog2));
-            if (!patch.apPrim[0])
+            if (!patch.pPrim)
             {
                 continue;
             }
@@ -526,11 +399,11 @@ void TerrainRenderable::Render(unsigned int value) const
             if (m_bEnablePixelLighting)
             {
                 RedRenderer::SetLightingState(
-                    *RedLight::GetLightingState(patch.apPrim[0]->m_bbox, 4, true, true, false));
+                    *RedLight::GetLightingState(patch.pPrim->m_bbox, 4, true, true, false));
             }
 
-            RedRenderer::pcRenderPrimitive(patch.apPrim[0],
-                                           patch.apShader2[0],
+            RedRenderer::pcRenderPrimitive(patch.pPrim,
+                                           patch.pShader2,
                                            gMatrixIdentity,
                                            RedColor::WHITE,
                                            uiFlags | 0x1000000, 0, 0, 0);
@@ -607,10 +480,6 @@ void TerrainRenderable::_Reset()
 {
     Deinit();
     m_fDetailMaxDistance = 32.0f;
-    m_fLowResMapSize = 0.0f;
-    m_iLowResPatchSize = 0;
-    m_iLowResPatchesPerDimension = 0;
-    m_fLowResPointsPerMeter = 0.0f;
     m_bEnablePixelLighting = false;
     m_bEnableFarDetail = false;
     m_eQuality = (QualityT)-1;
@@ -622,7 +491,7 @@ void TerrainRenderable::Read(PblFileChunk& chunk)
     _Reset();
     pcTerrainShader2::_InitMaps((float)RedTerrain::_iPointsPerDimension * RedTerrain::_fMetersPerPoint);
 
-    m_aPatches = new Patch[RedTerrain::_iNumPatches];
+    m_aPatches = new Patch[RedTerrain::_iNumPatches]();
     RedTerrain::AdjustTerrainMemoryUsage(RedTerrain::_iNumPatches * sizeof(Patch));
 
     for (int i = 0; i < RedTerrain::_iNumLayers; ++i)
@@ -697,9 +566,9 @@ void TerrainRenderable::Read(PblFileChunk& chunk)
     int iPatch = 0;
     unsigned int uiDefaultStartIndex = 0;
     unsigned int uiDefaultNumIndices = 0;
-    PblBox lowResBox;
+    const char* pcRefusal = 0;
 
-    while (!chunk.IsDone())
+    while (!pcRefusal && !chunk.IsDone())
     {
         PblFileChunk child = chunk.ReadNextChild();
 
@@ -723,22 +592,28 @@ void TerrainRenderable::Read(PblFileChunk& chunk)
         }
         case CHUNK_ID('P', 'T', 'C', 'H'):
         {
+            if (iPatch >= RedTerrain::_iNumPatches)
+            {
+                pcRefusal = "more patches than the terrain has";
+                break;
+            }
+
             unsigned int auiLayer[4] = { 0, 0, 0, 0 };
-            unsigned int auiFormat[3] = { 0, 0, 0 };
-            unsigned int auiNumVertices[3] = { 0, 0, 0 };
-            unsigned int auiStartVertex[3] = { 0, 0, 0 };
-            pcRedVertexBuffer* apVB[3] = { 0, 0, 0 };
-            unsigned int auiNumIndices[3] = { 0, 0, 0 };
-            pcRedIndexBuffer* apIB[3] = { 0, 0, 0 };
-            unsigned int auiStartIndex[3] = { 0, 0, 0 };
+            unsigned int uiFormat = 0;
+            unsigned int uiNumVertices = 0;
+            unsigned int uiStartVertex = 0;
+            pcRedVertexBuffer* pVB = 0;
+            unsigned int uiNumIndices = 0;
+            pcRedIndexBuffer* pIB = 0;
+            unsigned int uiStartIndex = 0;
             unsigned int uiNumLayers = 0;
-            unsigned int uiNumPasses = 0;
+            bool bInfo = false;
             int iNumVB = 0;
             int iNumUncompressedVB = 0;
             int iHeightShift = 0;
             Patch& patch = m_aPatches[iPatch];
 
-            while (!child.IsDone())
+            while (!pcRefusal && !child.IsDone())
             {
                 PblFileChunk leaf = child.ReadNextChild();
                 switch (leaf._iId)
@@ -746,6 +621,11 @@ void TerrainRenderable::Read(PblFileChunk& chunk)
                 case CHUNK_ID('I', 'N', 'F', 'O'):
                 {
                     uiNumLayers = leaf.Read8();
+                    if (uiNumLayers > sizeof(auiLayer) / sizeof(auiLayer[0]))
+                    {
+                        pcRefusal = "patch with more than 4 layers";
+                        break;
+                    }
                     for (unsigned char j = 0; j < uiNumLayers; ++j)
                     {
                         unsigned char uiLayer = leaf.Read8();
@@ -754,18 +634,8 @@ void TerrainRenderable::Read(PblFileChunk& chunk)
                             auiLayer[j] = uiLayer;
                         }
                     }
-                    if (RedRenderer::pcGetRenderCaps().pipeline == PIPELINE_FIXED && uiNumLayers > 2)
-                    {
-                        uiNumPasses = uiNumLayers - 1;
-                    }
-                    else
-                    {
-                        uiNumPasses = 1;
-                    }
-                    patch.uiNumPasses = uiNumPasses;
-                    patch.apPrim = new pcRedPrimitive*[uiNumPasses];
-                    RedTerrain::AdjustTerrainMemoryUsage(uiNumPasses * sizeof(pcRedPrimitive));
-                    patch.apShader2 = new pcTerrainShader2*[uiNumPasses];
+                    bInfo = true;
+                    RedTerrain::AdjustTerrainMemoryUsage(sizeof(pcRedPrimitive));
                     patch.iHeightMin = leaf.Read16();
                     patch.iHeightMax = leaf.Read16();
                     iHeightShift = leaf.Read16();
@@ -773,25 +643,26 @@ void TerrainRenderable::Read(PblFileChunk& chunk)
                 }
                 case CHUNK_ID('V', 'B', 'U', 'F'):
                 {
-                    unsigned int uiNumVertices = leaf.Read32();
+                    unsigned int uiLeafVertices = leaf.Read32();
                     unsigned int uiVertexSize = leaf.Read32();
-                    unsigned int uiFormat = leaf.Read32();
-                    bool bUncompressed = (uiFormat & 0xF000) == 0;
+                    unsigned int uiLeafFormat = leaf.Read32();
+                    bool bUncompressed = (uiLeafFormat & 0xF000) == 0;
                     if (bUncompressed)
                     {
                         ++iNumUncompressedVB;
                     }
                     if ((RedRenderer::pcGetGeometryMode() == GEOMETRYMODE_UNCOMPRESSED) == bUncompressed)
                     {
-                        auiNumVertices[iNumVB] = uiNumVertices;
-                        auiFormat[iNumVB] = uiFormat;
-                        if (uiNumVertices)
+                        if (iNumVB == 0)
                         {
-                            pcRedVertexBuffer* pVB = pcRedVertexBuffer::Create(uiNumVertices, uiVertexSize, true, true);
-                            apVB[iNumVB] = pVB;
-                            leaf.ReadData(pVB->Lock(uiNumVertices, auiStartVertex[iNumVB]),
-                                                  uiNumVertices * uiVertexSize);
-                            pVB->Unlock();
+                            uiNumVertices = uiLeafVertices;
+                            uiFormat = uiLeafFormat;
+                            if (uiNumVertices)
+                            {
+                                pVB = pcRedVertexBuffer::Create(uiNumVertices, uiVertexSize, true, true);
+                                leaf.ReadData(pVB->Lock(uiNumVertices, uiStartVertex), uiNumVertices * uiVertexSize);
+                                pVB->Unlock();
+                            }
                         }
                         ++iNumVB;
                     }
@@ -801,14 +672,26 @@ void TerrainRenderable::Read(PblFileChunk& chunk)
                 {
                     if (iNumVB == iNumUncompressedVB)
                     {
-                        unsigned int uiNumIndices = leaf.Read32();
-                        auiNumIndices[iNumVB - 1] = uiNumIndices;
-                        if (uiNumIndices)
+                        if (iNumVB == 0)
                         {
-                            apIB[iNumVB - 1] = pcRedIndexBuffer::Create(uiNumIndices, true, true);
-                            leaf.ReadData(apIB[iNumVB - 1]->Lock(uiNumIndices, auiStartIndex[iNumVB - 1]),
-                                          uiNumIndices * sizeof(unsigned short));
-                            apIB[iNumVB - 1]->Unlock();
+                            pcRefusal = "index buffer before its vertex buffer";
+                            break;
+                        }
+                        if (iNumVB == 1)
+                        {
+                            if (pIB)
+                            {
+                                pcRefusal = "two index buffers for one vertex buffer";
+                                break;
+                            }
+                            uiNumIndices = leaf.Read32();
+                            if (uiNumIndices)
+                            {
+                                pIB = pcRedIndexBuffer::Create(uiNumIndices, true, true);
+                                leaf.ReadData(pIB->Lock(uiNumIndices, uiStartIndex),
+                                              uiNumIndices * sizeof(unsigned short));
+                                pIB->Unlock();
+                            }
                         }
                     }
                     break;
@@ -816,201 +699,52 @@ void TerrainRenderable::Read(PblFileChunk& chunk)
                 }
             }
 
-            float fSize = (float)RedTerrain::_iPatchPointsPerDimension * RedTerrain::_fMetersPerPoint;
-            float fX = RedTerrain::_CalcWorldPosX(
-                (iPatch & RedTerrain::_iPatchesPerDimensionMask) * RedTerrain::_iPatchPointsPerDimension);
-            float fZ = RedTerrain::_CalcWorldPosZ(
-                (iPatch >> RedTerrain::_iPatchesPerDimensionLog2) * RedTerrain::_iPatchPointsPerDimension);
-            float fHeightMin = (float)patch.iHeightMin;
-            PblVector3 vMin(fX, fHeightMin * RedTerrain::_fHeightScale, fZ);
-            PblVector3 vMax(vMin.x + fSize,
-                            (65535.0f / (float)(1 << iHeightShift) + fHeightMin) * RedTerrain::_fHeightScale,
-                            vMin.z + fSize);
-            PblBox box(vMin, vMax);
-
-            for (unsigned int uiPass = 0; uiPass < uiNumPasses; ++uiPass)
+            const unsigned int uiStripIndices = pIB ? uiNumIndices : uiDefaultNumIndices;
+            if (!pcRefusal && bInfo && pVB && uiStripIndices < 3)
             {
-                RedRenderer::pcGetRenderCaps();
-                if (!apVB[uiPass])
-                {
-                    patch.apPrim[uiPass] = 0;
-                    patch.apShader2[uiPass] = 0;
-                    continue;
-                }
-
-                if (apIB[uiPass])
-                {
-                    patch.apPrim[uiPass] = pcRedPrimitive::Create(
-                        RED_PT_TRIANGLESTRIP, auiNumIndices[uiPass] - 2, auiFormat[uiPass], auiNumVertices[uiPass],
-                        auiStartVertex[uiPass], apVB[uiPass], auiStartIndex[uiPass], apIB[uiPass]);
-                    apVB[uiPass]->Release();
-                    apIB[uiPass]->Release();
-                }
-                else
-                {
-                    patch.apPrim[uiPass] = pcRedPrimitive::Create(
-                        RED_PT_TRIANGLESTRIP, uiDefaultNumIndices - 2, auiFormat[uiPass], auiNumVertices[uiPass],
-                        auiStartVertex[uiPass], apVB[uiPass], uiDefaultStartIndex, m_pIBDefault);
-                    apVB[uiPass]->Release();
-                }
-                patch.apPrim[uiPass]->SetBoundingBox(box);
-
-                if (uiPass)
-                {
-                    patch.apShader2[uiPass] = (pcTerrainShader2*)pcRedShader::Create(
-                        PblHash("Terrain2"), auiFormat[uiPass], &auiLayer[uiPass + 1], 1, 0, RedColor::WHITE,
-                        RedColor::BLACK, 32.0f);
-                }
-                else
-                {
-                    unsigned int uiNumParams =
-                        (RedRenderer::pcGetRenderCaps().pipeline == PIPELINE_FIXED && uiNumLayers >= 2) ? 2 : uiNumLayers;
-                    patch.apShader2[0] = (pcTerrainShader2*)pcRedShader::Create(
-                        PblHash("Terrain2"), auiFormat[0], auiLayer, uiNumParams, 0, RedColor::WHITE,
-                        RedColor::BLACK, 32.0f);
-                }
+                pcRefusal = "patch strip with fewer than 3 indices";
             }
-            ++iPatch;
-            break;
-        }
-        case CHUNK_ID('L', 'O', 'W', 'R'):
-        {
-            while (!child.IsDone())
+            if (!pcRefusal && bInfo && pVB)
             {
-                PblFileChunk sub = child.ReadNextChild();
-                if (sub._iId == CHUNK_ID('I', 'N', 'F', 'O'))
-                {
-                    m_iLowResPatchesPerDimension = sub.Read32();
-                    m_iLowResPatchSize = sub.Read32();
-                    m_fLowResMapSize = sub.ReadFloat();
-                    m_fLowResPointsPerMeter =
-                        (float)(m_iLowResPatchSize * m_iLowResPatchesPerDimension) / m_fLowResMapSize;
-                    float fMinY = sub.ReadFloat();
-                    float fMaxY = sub.ReadFloat();
-                    lowResBox = PblBox(-RedTerrain::_fTerrainCenterX, fMinY, -RedTerrain::_fTerrainCenterZ,
-                                       m_fLowResMapSize - RedTerrain::_fTerrainCenterX, fMaxY,
-                                       m_fLowResMapSize - RedTerrain::_fTerrainCenterZ);
-                    m_aLowResPatches = new LowResPatch[m_iLowResPatchesPerDimension * m_iLowResPatchesPerDimension];
-                    RedTerrain::AdjustTerrainMemoryUsage(
-                        m_iLowResPatchesPerDimension * m_iLowResPatchesPerDimension * sizeof(LowResPatch));
-                }
-                else if (sub._iId == CHUNK_ID('P', 'C', 'H', 'S'))
-                {
-                    pcRedIndexBuffer* pSharedIB = 0;
-                    unsigned int uiSharedStartIndex = 0;
-                    unsigned int uiSharedNumIndices = 0;
-                    int iNumLowResPatches = 0;
-                    while (!sub.IsDone())
-                    {
-                        PblFileChunk lp = sub.ReadNextChild();
-                        if (lp._iId == CHUNK_ID('L', 'P', 'T', 'C'))
-                        {
-                            unsigned int uiFormat = 0;
-                            pcRedIndexBuffer* pIB = 0;
-                            unsigned int uiStartVertex = 0;
-                            unsigned int uiNumVertices = 0;
-                            unsigned int uiStartIndex = 0;
-                            pcRedVertexBuffer* pVB = 0;
-                            unsigned int uiNumIndices = 0;
-                            while (!lp.IsDone())
-                            {
-                                PblFileChunk leaf = lp.ReadNextChild();
-                                switch (leaf._iId)
-                                {
-                                case CHUNK_ID('I', 'N', 'F', 'O'):
-                                {
-                                    float fXMin = leaf.ReadFloat();
-                                    float fXMax = leaf.ReadFloat();
-                                    float fYMin = leaf.ReadFloat();
-                                    float fYMax = leaf.ReadFloat();
-                                    float fZMin = leaf.ReadFloat();
-                                    float fZMax = leaf.ReadFloat();
-                                    m_aLowResPatches[iNumLowResPatches].bbox = PblBox(fXMin, fYMin, fZMin, fXMax, fYMax, fZMax);
-                                    break;
-                                }
-                                case CHUNK_ID('V', 'B', 'U', 'F'):
-                                {
-                                    unsigned int uiCount = leaf.Read32();
-                                    unsigned int uiVertexSize = leaf.Read32();
-                                    unsigned int uiVBFormat = leaf.Read32();
-                                    if (pVB)
-                                    {
-                                        continue;
-                                    }
-                                    if (RedRenderer::pcGetGeometryMode() == GEOMETRYMODE_UNCOMPRESSED &&
-                                        (uiVBFormat & 0xF000))
-                                    {
-                                        continue;
-                                    }
-                                    uiNumVertices = uiCount;
-                                    uiFormat = uiVBFormat;
-                                    if (uiCount)
-                                    {
-                                        pVB = pcRedVertexBuffer::Create(uiCount, uiVertexSize, true, true);
-                                        leaf.ReadData(pVB->Lock(uiCount, uiStartVertex), uiCount * uiVertexSize);
-                                        pVB->Unlock();
-                                    }
-                                    break;
-                                }
-                                case CHUNK_ID('I', 'B', 'U', 'F'):
-                                {
-                                    uiNumIndices = leaf.Read32();
-                                    if (uiNumIndices)
-                                    {
-                                        pIB = pcRedIndexBuffer::Create(uiNumIndices, true, true);
-                                        leaf.ReadData(pIB->Lock(uiNumIndices, uiStartIndex),
-                                                      uiNumIndices * sizeof(unsigned short));
-                                        pIB->Unlock();
-                                    }
-                                    break;
-                                }
-                                }
-                            }
+                float fSize = (float)RedTerrain::_iPatchPointsPerDimension * RedTerrain::_fMetersPerPoint;
+                float fX = RedTerrain::_CalcWorldPosX(
+                    (iPatch & RedTerrain::_iPatchesPerDimensionMask) * RedTerrain::_iPatchPointsPerDimension);
+                float fZ = RedTerrain::_CalcWorldPosZ(
+                    (iPatch >> RedTerrain::_iPatchesPerDimensionLog2) * RedTerrain::_iPatchPointsPerDimension);
+                float fHeightMin = (float)patch.iHeightMin;
+                PblVector3 vMin(fX, fHeightMin * RedTerrain::_fHeightScale, fZ);
+                PblVector3 vMax(vMin.x + fSize,
+                                (65535.0f / (float)(1 << iHeightShift) + fHeightMin) * RedTerrain::_fHeightScale,
+                                vMin.z + fSize);
+                PblBox box(vMin, vMax);
 
-                            if (pIB)
-                            {
-                                m_aLowResPatches[iNumLowResPatches].pPrim = pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, uiNumIndices - 2, uiFormat,
-                                                                        uiNumVertices, uiStartVertex, pVB, uiStartIndex,
-                                                                        pIB);
-                                pIB->Release();
-                            }
-                            else
-                            {
-                                m_aLowResPatches[iNumLowResPatches].pPrim = pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, uiSharedNumIndices - 2,
-                                                                        uiFormat, uiNumVertices, uiStartVertex, pVB,
-                                                                        uiSharedStartIndex, pSharedIB);
-                            }
-                            pVB->Release();
-                            if (m_aLowResPatches[iNumLowResPatches].pPrim)
-                            {
-                                m_aLowResPatches[iNumLowResPatches].pPrim->SetBoundingBox(lowResBox);
-                            }
-                            ++iNumLowResPatches;
-                        }
-                        else if (lp._iId == CHUNK_ID('C', 'O', 'M', 'N'))
-                        {
-                            while (!lp.IsDone())
-                            {
-                                PblFileChunk leaf = lp.ReadNextChild();
-                                if (leaf._iId == CHUNK_ID('I', 'B', 'U', 'F'))
-                                {
-                                    uiSharedNumIndices = leaf.Read32();
-                                    pSharedIB = pcRedIndexBuffer::Create(uiSharedNumIndices, true, true);
-                                    leaf.ReadData(pSharedIB->Lock(uiSharedNumIndices, uiSharedStartIndex),
-                                                  uiSharedNumIndices * sizeof(unsigned short));
-                                    pSharedIB->Unlock();
-                                }
-                            }
-                        }
-                    }
-                }
+                patch.pPrim = pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, uiStripIndices - 2, uiFormat, uiNumVertices,
+                                                     uiStartVertex, pVB, pIB ? uiStartIndex : uiDefaultStartIndex,
+                                                     pIB ? pIB : m_pIBDefault);
+                patch.pPrim->SetBoundingBox(box);
+                patch.pShader2 = (pcTerrainShader2*)pcRedShader::Create(
+                    PblHash("Terrain2"), uiFormat, auiLayer, uiNumLayers, 0, RedColor::WHITE, RedColor::BLACK, 32.0f);
+            }
+            if (pVB)
+            {
+                pVB->Release();
+            }
+            if (pIB)
+            {
+                pIB->Release();
+            }
+            if (!pcRefusal)
+            {
+                ++iPatch;
             }
             break;
         }
         }
     }
 
-    unsigned int uiFarFlags2 = RedRenderer::pcGetGeometryMode() == GEOMETRYMODE_COMPRESSED ? 0x5122 : 0x122;
-    m_pFarShader2 = (pcTerrainShader2*)pcRedShader::Create(PblHash("Terrain2"), uiFarFlags2, 0, 0, 0,
-                                                           RedColor::WHITE, RedColor::BLACK, 32.0f);
+    if (pcRefusal)
+    {
+        LOG(LogRender, Warning, "Terrain refused at patch %d: %s", iPatch, pcRefusal);
+        Deinit();
+    }
 }

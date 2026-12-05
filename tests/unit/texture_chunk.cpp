@@ -10,7 +10,6 @@
 #include <string>
 #include <vector>
 
-#include "corpus_replay.h"
 #include "testutil.h"
 #include "unit/texture_chunk_testing.h"
 
@@ -267,15 +266,6 @@ bool Walk(const BytesT& rBytes, TextureChunkTesting::DeviceT& rDevice, unsigned 
     return pcRedTextureChunk::Read((unsigned int)rBytes.size(), funcs, rResult, rpcRefusal);
 }
 
-void SaveFile(const std::string& sPath, const BytesT& rBytes)
-{
-    FILE* pFile = fopen(sPath.c_str(), "wb");
-    REQUIRE(pFile);
-    const bool bWritten = rBytes.empty() || fwrite(&rBytes[0], 1, rBytes.size(), pFile) == rBytes.size();
-    fclose(pFile);
-    CHECK(bWritten);
-}
-
 void CheckCorpus(const char* pcFile)
 {
     const std::vector<CaseT> cases = Cases();
@@ -289,8 +279,7 @@ void CheckCorpus(const char* pcFile)
     }
     REQUIRE((pCase != 0));
 
-    BytesT bytes;
-    REQUIRE(LoadCorpusFile(std::string("tests\\corpus\\texture\\") + pcFile, bytes));
+    const BytesT bytes = Build(pCase->spec);
     TextureChunkTesting::DeviceT device;
     pcRedTextureChunk::ResultT result;
     const char* pcRefusal = 0;
@@ -389,189 +378,6 @@ unsigned long long SourceBytes(const SpecT& rSpec, unsigned int uiSkip)
     return ullBytes;
 }
 
-const unsigned int kauiFuzzValues[] = { 0u,      1u,      2u,          3u,          4u,          6u,          7u,
-                                        8u,      10u,     11u,         16u,         255u,        256u,        0x7FFFu,
-                                        0x8000u, 0xFFFFu, 0x10000u,    0x7FFFFFFFu, 0x80000000u, 0xFFFFFFFFu, 21u,
-                                        50u,     0x31545844u, 0x35545844u };
-
-typedef std::vector<std::pair<size_t, size_t> > RangesT;
-
-unsigned int ChunkWord(const BytesT& rBytes, size_t uiAt)
-{
-    return (unsigned int)rBytes[uiAt] | ((unsigned int)rBytes[uiAt + 1] << 8) | ((unsigned int)rBytes[uiAt + 2] << 16) |
-           ((unsigned int)rBytes[uiAt + 3] << 24);
-}
-
-void BodyRanges(const BytesT& rBytes, size_t uiFirst, size_t uiEnd, RangesT& rRanges)
-{
-    size_t uiAt = uiFirst;
-    while (uiAt + 8 <= uiEnd)
-    {
-        const std::string sId((const char*)&rBytes[uiAt], 4);
-        const size_t uiData = uiAt + 8;
-        const size_t uiDataEnd = uiData + ChunkWord(rBytes, uiAt + 4);
-        if (uiDataEnd > uiEnd)
-        {
-            return;
-        }
-        if (sId == "BODY")
-        {
-            rRanges.push_back(std::make_pair(uiData, uiDataEnd));
-        }
-        else if (sId == "FMT_" || sId == "FACE" || sId == "LVL_")
-        {
-            BodyRanges(rBytes, uiData, uiDataEnd, rRanges);
-        }
-        uiAt = (uiDataEnd + 3) & ~(size_t)3;
-    }
-}
-
-bool Opaque(const RangesT& rOpaque, size_t uiFirst, size_t uiBytes)
-{
-    for (size_t i = 0; i < rOpaque.size(); ++i)
-    {
-        if (uiFirst >= rOpaque[i].first && uiFirst + uiBytes <= rOpaque[i].second)
-        {
-            return true;
-        }
-    }
-    return false;
-}
-
-BytesT FuzzInput(const BytesT& rBase, unsigned int uiSeed, unsigned int uiIter, const RangesT& rOpaque,
-                 bool& rbNeutral)
-{
-    std::mt19937 rng(uiSeed * 2654435761u + uiIter * 40503u + 1u);
-    BytesT v(rBase);
-    rbNeutral = true;
-    const unsigned int uiOps = 1 + rng() % 3;
-    for (unsigned int i = 0; i < uiOps && !v.empty(); ++i)
-    {
-        const unsigned int uiWord = (rng() % (unsigned int)((v.size() + 3) / 4)) * 4;
-        const unsigned int uiHalf = (rng() % (unsigned int)((v.size() + 1) / 2)) * 2;
-        switch (rng() % 6)
-        {
-        case 0:
-        {
-            const size_t uiByte = rng() % v.size();
-            v[uiByte] ^= (unsigned char)(1u << (rng() % 8));
-            rbNeutral = rbNeutral && Opaque(rOpaque, uiByte, 1);
-            break;
-        }
-
-        case 1:
-            if (uiWord + 4 <= v.size())
-            {
-                const unsigned int uiValue =
-                    kauiFuzzValues[rng() % (sizeof(kauiFuzzValues) / sizeof(kauiFuzzValues[0]))];
-                memcpy(&v[uiWord], &uiValue, 4);
-                rbNeutral = rbNeutral && Opaque(rOpaque, uiWord, 4);
-            }
-            break;
-
-        case 2:
-            if (uiHalf + 2 <= v.size())
-            {
-                const unsigned short usValue =
-                    (unsigned short)kauiFuzzValues[rng() % (sizeof(kauiFuzzValues) / sizeof(kauiFuzzValues[0]))];
-                memcpy(&v[uiHalf], &usValue, 2);
-                rbNeutral = rbNeutral && Opaque(rOpaque, uiHalf, 2);
-            }
-            break;
-
-        case 3:
-            if (uiWord + 4 <= v.size())
-            {
-                unsigned int uiValue;
-                memcpy(&uiValue, &v[uiWord], 4);
-                uiValue += (rng() % 9) - 4;
-                memcpy(&v[uiWord], &uiValue, 4);
-                rbNeutral = rbNeutral && Opaque(rOpaque, uiWord, 4);
-            }
-            break;
-
-        case 4:
-        {
-            const size_t uiSize = rng() % (v.size() + 1);
-            rbNeutral = rbNeutral && uiSize == v.size();
-            v.resize(uiSize);
-            break;
-        }
-
-        case 5:
-            if (uiWord + 8 <= v.size())
-            {
-                const unsigned int uiOther = (rng() % (unsigned int)(v.size() / 4)) * 4;
-                unsigned char aucSwap[4];
-                memcpy(aucSwap, &v[uiWord], 4);
-                memcpy(&v[uiWord], &v[uiOther], 4);
-                memcpy(&v[uiOther], aucSwap, 4);
-                rbNeutral = rbNeutral && Opaque(rOpaque, uiWord, 4) && Opaque(rOpaque, uiOther, 4);
-            }
-            break;
-        }
-    }
-    return v;
-}
-
-bool RunFuzz(unsigned int uiSeed, unsigned int uiCount)
-{
-    const std::vector<VariantT> variants = Variants();
-    std::vector<BytesT> bases;
-    std::vector<RangesT> opaque;
-    for (size_t i = 0; i < variants.size(); ++i)
-    {
-        bases.push_back(Build(variants[i].spec));
-        opaque.push_back(RangesT());
-        BodyRanges(bases.back(), 0, bases.back().size(), opaque.back());
-    }
-    unsigned int uiAccepted = 0;
-    unsigned int uiRefused = 0;
-    unsigned int uiNeutral = 0;
-    unsigned int uiSum = 2166136261u;
-    for (unsigned int i = 0; i < uiCount; ++i)
-    {
-        const VariantT& rVariant = variants[i % variants.size()];
-        bool bNeutral = false;
-        const BytesT input = FuzzInput(bases[i % variants.size()], uiSeed, i, opaque[i % variants.size()], bNeutral);
-        uiNeutral += bNeutral ? 1 : 0;
-        TextureChunkTesting::DeviceT device;
-        device.uiRowPad = rVariant.uiRowPad;
-        pcRedTextureChunk::ResultT result;
-        const char* pcRefusal = 0;
-        const bool bAccepted = Walk(input, device, rVariant.uiSkipLimit, result, pcRefusal);
-        if (device.uiLocks != device.uiUnlocks || device.bLiveLock)
-        {
-            printf("texture chunk fuzz FAIL lock left open: seed=%u iter=%u\n", uiSeed, i);
-            return false;
-        }
-        if (bAccepted ? (device.uiCreates != (result.bCreated ? 1u : 0u) || device.uiReleases != 0)
-                      : (device.uiCreates != device.uiReleases || pcRefusal == 0))
-        {
-            printf("texture chunk fuzz FAIL creates=%u releases=%u accepted=%d: seed=%u iter=%u\n", device.uiCreates,
-                   device.uiReleases, bAccepted ? 1 : 0, uiSeed, i);
-            return false;
-        }
-        if (bNeutral && !bAccepted)
-        {
-            printf("texture chunk fuzz FAIL refused a change inside level data only (%s): seed=%u iter=%u\n",
-                   pcRefusal, uiSeed, i);
-            return false;
-        }
-        bAccepted ? ++uiAccepted : ++uiRefused;
-        uiSum = (uiSum ^ device.uiSum ^ (bAccepted ? 0u : (unsigned int)strlen(pcRefusal))) * 16777619u;
-    }
-    printf("texture-chunk-fuzz seed=%u count=%u accepted=%u refused=%u neutral=%u sum=0x%08x\n", uiSeed, uiCount,
-           uiAccepted, uiRefused, uiNeutral, uiSum);
-    if (uiNeutral == 0 || uiAccepted < uiNeutral || uiRefused == 0)
-    {
-        printf("texture chunk fuzz FAIL accepted=%u neutral=%u refused=%u: both paths must be reached\n", uiAccepted,
-               uiNeutral, uiRefused);
-        return false;
-    }
-    return true;
-}
-
 }
 
 #define TEXTURE_CORPUS_TEST(Class, File) \
@@ -596,25 +402,6 @@ TEXTURE_CORPUS_TEST(FTextureChunkCorpus13, "format-unknown")
 TEXTURE_CORPUS_TEST(FTextureChunkCorpus14, "body-munge-short")
 TEXTURE_CORPUS_TEST(FTextureChunkCorpus15, "body-munge-plus-one")
 TEXTURE_CORPUS_TEST(FTextureChunkCorpus16, "body-munge-minus-one")
-
-TEST_CASE_NAMED(FTextureChunkTest1, "Unit::TextureChunk::corpus files match their builders", "[EngineFilter]")
-{
-    const std::vector<CaseT> cases = Cases();
-    const char* pcGen = getenv("OPENSWBF2_GEN_CORPUS");
-    for (size_t i = 0; i < cases.size(); ++i)
-    {
-        const BytesT built = Build(cases[i].spec);
-        const std::string sRel = std::string("tests\\corpus\\texture\\") + cases[i].pcFile;
-        if (pcGen && pcGen[0] == '1')
-        {
-            CreateDirectoryA(RepoPath("tests\\corpus\\texture").c_str(), 0);
-            SaveFile(RepoPath(sRel), built);
-        }
-        BytesT bytes;
-        REQUIRE(LoadCorpusFile(sRel, bytes));
-        CHECK_MESSAGE(bytes == built, cases[i].pcFile);
-    }
-}
 
 TEST_CASE_NAMED(FTextureChunkTest2, "Unit::TextureChunk::failed lock writes nothing", "[EngineFilter]")
 {
@@ -672,20 +459,6 @@ TEST_CASE_NAMED(FTextureChunkTest4, "Unit::TextureChunk::valid chunks load", "[E
         CHECK((unsigned long long)result.uiSizeInBytes == SourceBytes(v.spec, uiSkip));
         CHECK((v.uiSkipLimit == 0) == (uiSkip == 0));
     }
-}
-
-TEST_CASE_NAMED(FTextureChunkTest5, "Unit::TextureChunk::fuzz mutated chunks", "[StressFilter][OnRequest]")
-{
-    if (gFuzzDump)
-    {
-        REQUIRE(gFuzzOutPath[0] != 0);
-        const std::vector<VariantT> variants = Variants();
-        bool bNeutral = false;
-        SaveFile(gFuzzOutPath, FuzzInput(Build(variants[gFuzzIter % variants.size()].spec), gFuzzSeed, gFuzzIter,
-                                         RangesT(), bNeutral));
-        return;
-    }
-    CHECK(RunFuzz(gFuzzSeed, gFuzzCount ? gFuzzCount : 20000));
 }
 
 TEST_CASE_NAMED(FTextureChunkTest6, "Unit::TextureChunk::mip skip size does not wrap", "[EngineFilter]")

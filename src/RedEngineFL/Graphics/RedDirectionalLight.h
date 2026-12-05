@@ -49,7 +49,6 @@ public:
     PblVector3 m_vDirection;
     unsigned int m_uiRegionName;
     RedRegion* m_boundingRegion;
-    RedLightData m_d3dLight;
     mutable PblMatrix m_mProjection;
     mutable bool m_bProjectionDirty;
     float m_fProjTexOffsetU;

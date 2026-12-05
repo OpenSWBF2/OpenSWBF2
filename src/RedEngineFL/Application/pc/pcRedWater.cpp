@@ -1352,8 +1352,7 @@ void RedWater::PlatformPostReadInit()
         pcWaterShader::SetReflectionColor(m_reflectionColor);
         pcWaterShader::SetFresnelMinMax(m_fresnelMin, m_fresnelMax);
 
-        if (RedRenderer::pcGetRenderCaps().pipeline != PIPELINE_FIXED &&
-            pcDeviceSupportsVisibilityTesting())
+        if (pcDeviceSupportsVisibilityTesting())
         {
             m_aVisibilityCache = new VisibilityCacheEntryT[1024];
             memset(m_aVisibilityCache, 0, 1024 * sizeof(VisibilityCacheEntryT));
@@ -1668,25 +1667,13 @@ void RedWater::PlatformRender(unsigned int uiFlags)
             return;
         }
         UpdateEventCache();
-        if (RedRenderer::pcGetRenderCaps().pipeline == PIPELINE_FIXED)
+        if (RedRenderer::pcGetRenderOptions().waterQuality != QUALITY_LOW)
         {
-            pcRenderWaterPatches();
-            if (RedRenderer::pcGetRenderOptions().waterQuality != QUALITY_LOW)
-            {
-                pcRenderWaterRings();
-                pcRenderWaterSplashes();
-            }
+            pcAccumulateNormalMap();
         }
-        else
-        {
-            if (RedRenderer::pcGetRenderOptions().waterQuality != QUALITY_LOW)
-            {
-                pcAccumulateNormalMap();
-            }
-            pcRenderWaterPatches();
-            pcRenderWaterRings();
-            pcRenderWaterSplashes();
-        }
+        pcRenderWaterPatches();
+        pcRenderWaterRings();
+        pcRenderWaterSplashes();
     }
     else
     {

@@ -1,5 +1,4 @@
 #include <float.h>
-#include <string.h>
 
 #include "RedOmniLight.h"
 #include "RedCamera.h"
@@ -34,12 +33,6 @@ RedOmniLight RedOmniLight::BLACK(PblVector3(0.0f, 0.0f, 0.0f), 0.0f,
 RedOmniLight::RedOmniLight(const PblVector3& pos, float fRadius, const RedColorValue& color)
     : RedLight(TYPE_POINT), m_mProjection(gMatrixIdentity), m_bProjectionDirty(true)
 {
-    memset(&m_d3dLight, 0, sizeof(m_d3dLight));
-    m_d3dLight.Type = RED_LIGHT_POINT;
-    m_d3dLight.Range = 1.0f;
-    m_d3dLight.Falloff = 1.0f;
-    m_d3dLight.Attenuation2 = 1.0f;
-
     SetPosition(pos);
     SetRadius(fRadius);
     SetColor(color);
@@ -70,20 +63,13 @@ bool RedOmniLight::IsVisible(const RedCamera* pCamera) const
 // FUNCTION: SWBF2 0x006eeb60
 void RedOmniLight::SetColor(const RedColorValue& color)
 {
-    float fScale = (m_radius * 0.5f) * (m_radius * 0.5f);
     m_color = color;
-    m_d3dLight.Diffuse = color;
-    m_d3dLight.Diffuse.r *= fScale;
-    m_d3dLight.Diffuse.g *= fScale;
-    m_d3dLight.Diffuse.b *= fScale;
-    m_d3dLight.Specular = m_d3dLight.Diffuse;
 }
 
 // FUNCTION: SWBF2 0x006eebc0
 void RedOmniLight::SetPosition(const PblVector3& pos)
 {
     m_pos = pos;
-    m_d3dLight.Position = *(const D3DXVECTOR3*)&pos;
     m_bProjectionDirty = true;
 }
 
@@ -91,7 +77,6 @@ void RedOmniLight::SetPosition(const PblVector3& pos)
 void RedOmniLight::SetRadius(float fRadius)
 {
     m_radius = fRadius;
-    m_d3dLight.Range = (fRadius * 0.5f) * (fRadius * 0.5f) * fRadius;
     m_fRadiusInv = (fRadius > 0.0f) ? 1.0f / fRadius : FLT_MAX;
     m_fRadiusInvSq = (fRadius > 0.0f) ? m_fRadiusInv * m_fRadiusInv : FLT_MAX;
     m_bProjectionDirty = true;

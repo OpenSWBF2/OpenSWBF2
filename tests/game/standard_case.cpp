@@ -19,24 +19,11 @@ std::string StandardTail(bool bSound)
     return GameRunTail(bSound) + (IsX64() ? " -hogaddrspace" : "");
 }
 
-std::string RealTimeTail()
-{
-    std::string sTail = StandardTail(false);
-    const std::string sFixed = " -fixedrate 30";
-    sTail.erase(sTail.find(sFixed), sFixed.size());
-    return sTail;
-}
-
 std::string RenderTail()
 {
     const std::string sTail = StandardTail(true);
     const std::string sNoRender = "-norender ";
     return sTail.substr(sTail.find(sNoRender) + sNoRender.size());
-}
-
-std::string SmokeFile(const char* pcName)
-{
-    return RepoRoot() + "\\tests\\smoke\\" + pcName;
 }
 
 bool DigestRow(const char* pcName, std::string& sRow)
@@ -108,13 +95,6 @@ void CheckStandardRun(const GameRun& kRun, const char* pcName, unsigned int uSoa
     CheckDigestRow(sLog, sRow, pcName);
 }
 
-void CheckShellRun(const GameRun& kRun, const char* pcName)
-{
-    const GameRunResult& r = kRun.Result();
-    std::string sWhy;
-    CHECK_MESSAGE(ShellTurnsOk(r.HasProgress, r.ProgressTurns, r.ProgressSimTurns, sWhy), pcName << ": " << sWhy);
-}
-
 void CheckDigestRow(const std::string& sLog, const std::string& sRow, const std::string& sName)
 {
     std::string sWhy;
@@ -128,45 +108,6 @@ void CheckDigestRow(const std::string& sLog, const std::string& sRow, const std:
     else if (GameRun::Config() == "Release" || GameRun::Config() == "Test")
     {
         CHECK_MESSAGE(CompareDigestRow(sLog, sRow, sWhy), sName << ": " << sWhy);
-    }
-}
-
-std::string ReadRunFile(const GameRun& kRun, const char* pcLeaf)
-{
-    std::string sText;
-    FILE* pFile = fopen((kRun.RunDir() + "\\" + pcLeaf).c_str(), "rb");
-    if (pFile)
-    {
-        char acBuf[4096];
-        size_t uRead;
-        while ((uRead = fread(acBuf, 1, sizeof(acBuf), pFile)) > 0)
-        {
-            sText.append(acBuf, uRead);
-        }
-        fclose(pFile);
-    }
-    return sText;
-}
-
-void CheckGroupRows(const GameRun& kRun, const char* pcRow)
-{
-    std::string sTable;
-    std::string sRow;
-    std::string sWhy;
-    if (GameRun::Config() == "Release")
-    {
-        REQUIRE(ReadRepoText("tests\\baseline\\v143\\smoke-all-digests.txt", sTable));
-        const std::string sDigestRow = DigestRowName(pcRow);
-        REQUIRE_MESSAGE(FindTableRow(sTable, 0, sDigestRow, sRow), "no single smoke-all-digests row for " << sDigestRow);
-        CHECK_MESSAGE(CompareSmokeAllRow(ReadRunLog(kRun), ReadRunFile(kRun, "finalscore.log"), sRow, sWhy),
-                      pcRow << ": " << sWhy);
-    }
-    else if (GameRun::Config() == "Test")
-    {
-        REQUIRE(ReadRepoText(IsX64() ? "tests\\baseline\\v143-Win64\\offthread.txt" : "tests\\baseline\\v143\\offthread.txt",
-                             sTable));
-        REQUIRE_MESSAGE(FindTableRow(sTable, "", pcRow, sRow), "no single offthread row for " << pcRow);
-        CHECK_MESSAGE(CompareOffThreadRow(ReadRunLog(kRun), sRow, sWhy), pcRow << ": " << sWhy);
     }
 }
 

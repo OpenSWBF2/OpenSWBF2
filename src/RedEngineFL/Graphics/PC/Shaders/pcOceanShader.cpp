@@ -17,8 +17,6 @@
 
 void __cdecl PblTraceP(const char* Format, ...);
 
-static const float kInv255 = 1.0f / 255.0f;
-
 // GLOBAL: SWBF2 0x009ca258
 // pcOceanShader::s_uiID
 unsigned int pcOceanShader::s_uiID;
@@ -276,16 +274,6 @@ void pcOceanShader::_Read(PblFileChunk& chunk) const
 // FUNCTION: SWBF2 0x0070cad0
 void pcOceanShader::_StaticInit() const
 {
-}
-
-static PblMatrix OceanTextureMatrix(const RedTextureTransform& t)
-{
-    PblMatrix m;
-    m.m[0][0] = t(0, 0); m.m[0][1] = t(0, 1); m.m[0][2] = 0.0f; m.m[0][3] = 0.0f;
-    m.m[1][0] = t(1, 0); m.m[1][1] = t(1, 1); m.m[1][2] = 0.0f; m.m[1][3] = 0.0f;
-    m.m[2][0] = t(2, 0); m.m[2][1] = t(2, 1); m.m[2][2] = 0.0f; m.m[2][3] = 0.0f;
-    m.m[3][0] = 0.0f;    m.m[3][1] = 0.0f;    m.m[3][2] = 0.0f; m.m[3][3] = 1.0f;
-    return m;
 }
 
 // GLOBAL: SWBF2 0x009ca290

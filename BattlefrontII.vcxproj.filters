@@ -240,9 +240,6 @@
     <ClCompile Include="src\Battlefront2\Source\AutomationTests_Boot.cpp">
       <Filter>src\Battlefront2\Source</Filter>
     </ClCompile>
-    <ClCompile Include="src\Battlefront2\Source\AutomationTests_Crash.cpp">
-      <Filter>src\Battlefront2\Source</Filter>
-    </ClCompile>
     <ClCompile Include="src\Battlefront2\Source\AutomationTests_Standard.cpp">
       <Filter>src\Battlefront2\Source</Filter>
     </ClCompile>

@@ -44,4 +44,4 @@ The Win64 build runs without GOG Galaxy, so it has no online lobbies; LAN and di
 
 ## Tests
 
-The headless test harness, its gate and the gate tiers are described in `tests\README.md`.
+The test core and its gate are described in `tests\README.md`.

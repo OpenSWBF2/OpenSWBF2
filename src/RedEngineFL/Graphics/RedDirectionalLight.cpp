@@ -1,6 +1,4 @@
-#include "PebbleFL/pc/pcD3dxMath.h"
 #include <math.h>
-#include <string.h>
 
 #include "RedDirectionalLight.h"
 #include "RedEngineFL/Application/pc/pcRedDebug.h"
@@ -19,9 +17,6 @@ RedDirectionalLight::RedDirectionalLight(const PblVector3& vDirection,
       m_bProjectionDirty(true), m_fProjTexOffsetU(1.0f), m_fProjTexOffsetV(1.0f),
       m_fProjTexTileU(1.0f), m_fProjTexTileV(1.0f)
 {
-    memset(&m_d3dLight, 0, sizeof(m_d3dLight));
-    m_d3dLight.Type = RED_LIGHT_DIRECTIONAL;
-
     SetColor(color);
     SetDirection(vDirection);
     _RecalculateProjectionMatrix();
@@ -105,7 +100,6 @@ bool RedDirectionalLight::IsVisible(const RedCamera* pCamera) const
 void RedDirectionalLight::SetColor(const RedColorValue& color)
 {
     m_color = color;
-    m_d3dLight.Diffuse = m_d3dLight.Specular = color;
 }
 
 // FUNCTION: SWBF2 0x006d8fe0
@@ -122,7 +116,6 @@ void RedDirectionalLight::SetDirection(const PblVector3& vDirection)
         m_vDirection = Normalize(vDirection);
     }
 
-    m_d3dLight.Direction = *(const D3DXVECTOR3*)&m_vDirection;
     m_bProjectionDirty = true;
 }
 

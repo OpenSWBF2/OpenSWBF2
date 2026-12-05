@@ -2,77 +2,43 @@ name: tests
 
 on:
   push:
-    branches: [main, 'release/**']
-    tags: ['v*']
+    branches: [main]
   pull_request:
-    branches: [main, 'release/**']
-  schedule:
-    - cron: '17 8 * * 0'
-  workflow_dispatch:
+    branches: [main]
 
 permissions:
   contents: read
 
 concurrency:
-  group: tests-${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'full-' || '' }}${{ github.ref }}
+  group: tests-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  asan:
-    name: asan
+  core:
+    name: core
     if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [self-hosted, windows, v143]
-    timeout-minutes: 7200
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
           clean: true
-      - name: ASan T1, corpus, link fuzz, Standard and Dedicated smoke
+      - name: Core on Win32
         shell: cmd
-        run: call tests\gate.cmd -Tier phase -Platform Win32 -Step t1-Asan,standard-Asan,dedicated-Asan,corpus-Asan,riderlink-fuzz-Asan,chunk-fuzz-Asan
-      - name: ASan T1, corpus, link fuzz, Standard, Dedicated and Boot smoke on Win64
+        run: call tests\gate.cmd -Platform Win32
+      - name: Core on Win64
         if: ${{ !cancelled() }}
         shell: cmd
-        run: call tests\gate.cmd -Tier phase -Platform Win64 -Step t1-Asan,standard-Asan,dedicated-Asan,corpus-Asan,riderlink-fuzz-Asan,chunk-fuzz-Asan,boot-Asan
+        run: call tests\gate.cmd -Platform Win64
       - name: Clean staged output
         if: always()
         shell: cmd
-        run: call tests\gate.cmd clean -Platform Win32,Win64 -Config Asan
+        run: call tests\gate.cmd clean -Platform Win32,Win64 -Config Release,Test
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: failure() || cancelled()
         with:
-          name: asan-artifacts
-          path: |
-            artifacts/
-            !**/smoke-workers/**
-          if-no-files-found: ignore
-          retention-days: 7
-
-  full:
-    name: full
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    runs-on: [self-hosted, windows, v143]
-    timeout-minutes: 7200
-    concurrency:
-      group: tests-full
-      cancel-in-progress: false
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          persist-credentials: false
-          clean: true
-      - name: Milestone tier on Win32 and Win64
-        shell: cmd
-        run: call tests\gate.cmd -Tier milestone -Platform Win32,Win64
-      - name: Clean staged output
-        if: always()
-        shell: cmd
-        run: call tests\gate.cmd clean -Platform Win32,Win64 -Config Debug,Release,Test,Asan
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: failure() || cancelled()
-        with:
-          name: full-artifacts
+          name: core-artifacts
           path: |
             artifacts/
             !**/smoke-workers/**

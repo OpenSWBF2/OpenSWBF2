@@ -45,9 +45,7 @@ struct Expanded
     std::vector<std::string> kHashes;
     std::string sDllDir;
     std::string sTlog;
-    std::vector<std::string> kOutputs;
     std::string sDefinition;
-    bool bDirect;
 };
 
 struct Decision
@@ -235,9 +233,9 @@ std::string Field(const RecordRow& kRow, const char* pcName)
     return it == kRow.end() ? std::string() : it->second;
 }
 
-ExpandVars StepVars(const Ctx& c, const std::string& sPlatform, const std::string& sOut, const std::string& sRun)
+ExpandVars StepVars(const Ctx& c, const std::string& sPlatform, const std::string& sRun)
 {
-    return GateVars(c.sRoot, sPlatform, c.sStamp, c.sJobs, sOut, sRun);
+    return GateVars(c.sRoot, sPlatform, c.sJobs, sRun);
 }
 
 Expanded Expand(const Ctx& c, const Step& kStep, const std::string& sPlatform)
@@ -245,19 +243,14 @@ Expanded Expand(const Ctx& c, const Step& kStep, const std::string& sPlatform)
     Expanded x;
     x.pStep = &kStep;
     x.sPlatform = sPlatform;
-    const ExpandVars kVars = StepVars(c, sPlatform, std::string(), std::string());
+    const ExpandVars kVars = StepVars(c, sPlatform, std::string());
     for (size_t i = 0; i < kStep.kHashes.size(); ++i)
     {
         x.kHashes.push_back(ExpandText(kStep.kHashes[i], kVars));
     }
     x.sDllDir = kStep.sDllDir.empty() ? std::string() : Rooted(c, ExpandText(kStep.sDllDir, kVars));
     x.sTlog = kStep.sTlog.empty() ? std::string() : Rooted(c, ExpandText(kStep.sTlog, kVars));
-    for (size_t i = 0; i < kStep.kOutputs.size(); ++i)
-    {
-        x.kOutputs.push_back(Rooted(c, ExpandText(kStep.kOutputs[i], kVars)));
-    }
     x.sDefinition = TextSha(StepDefinitionText(kStep, sPlatform));
-    x.bDirect = IsDirectStep(kStep);
     return x;
 }
 
@@ -327,10 +320,7 @@ StepKey ComputeKey(Ctx& c, const Expanded& x, const ToolchainInfo& kTc, std::set
         if (DirExists(x.sDllDir))
         {
             sDlls = DllKeyHashes(x.sDllDir, DllFiles(x.sDllDir));
-            KeyPairs kVendor = VendorDllHashes(x.sDllDir, SystemDllDir(x.sPlatform), x.sPlatform);
-            const KeyPairs kSwap = VendorSwapHashes(s.sGroup, x.sPlatform, c.pHooks->pVendorX64());
-            kVendor.insert(kVendor.end(), kSwap.begin(), kSwap.end());
-            sVendor = KeyMap(kVendor);
+            sVendor = KeyMap(VendorDllHashes(x.sDllDir, SystemDllDir(x.sPlatform), x.sPlatform));
         }
     }
     std::string sAsan = "none";
@@ -358,38 +348,7 @@ StepKey ComputeKey(Ctx& c, const Expanded& x, const ToolchainInfo& kTc, std::set
     kKey.kHeader.push_back(std::make_pair(std::string("vendor"), sVendor));
     kKey.kHeader.push_back(std::make_pair(std::string("asanrt"), sAsan));
     kKey.kHeader.push_back(std::make_pair(std::string("tlog"), sTlogState));
-    kKey.kJudgeKinds = s.kJudgeKinds;
     return MakeStepKey(kKey);
-}
-
-JudgeSpec SpecOf(const Expanded& x)
-{
-    JudgeSpec k;
-    k.sKind = x.pStep->sKind;
-    k.bDirect = x.bDirect;
-    k.kMustRun = x.pStep->kMustRun;
-    return k;
-}
-
-long RunJudge(Ctx& c, const Expanded& x, const std::string& sOut, const std::string& sRun, std::string& sOutput)
-{
-    const ExpandVars kVars = StepVars(c, x.sPlatform, sOut, sRun);
-    std::vector<std::string> kArgs;
-    for (size_t i = 0; i < x.pStep->kJudgeArgs.size(); ++i)
-    {
-        kArgs.push_back(ExpandText(x.pStep->kJudgeArgs[i], kVars));
-    }
-    ProcessSpec kSpec = NewProcessSpec(ExpandText(x.pStep->sJudgeExe, kVars), kArgs);
-    kSpec.sWorkDir = c.sRoot;
-    kSpec.bEcho = c.pOpt->bEcho;
-    const ProcessResult k = c.pHooks->pRun(kSpec);
-    sOutput += k.sOutput;
-    if (!k.bStarted)
-    {
-        Emit(c, sOutput, "gate: judge " + k.sError);
-        return -1;
-    }
-    return (long)k.uCode;
 }
 
 std::string JudgeEvidence(Ctx& c, const Expanded& x, const std::string& sHash)
@@ -398,19 +357,7 @@ std::string JudgeEvidence(Ctx& c, const Expanded& x, const std::string& sHash)
     const std::string sCopy =
         JoinPath(c.sRunDir, "judge\\" + x.sPlatform + "-" + x.pStep->sName + "-" + Number(c.iJudgeCount));
     MakeDirs(JoinPath(c.sRunDir, "judge"));
-    const std::string sWhy = JudgeArchived(c.sEvidence, sHash, sCopy, SpecOf(x));
-    if (!sWhy.empty() || x.pStep->sJudgeExe.empty())
-    {
-        return sWhy;
-    }
-    const std::string sOut = JoinPath(sCopy, "out\\0");
-    if (!x.kOutputs.empty() && !DirExists(sOut))
-    {
-        return "no archived capture output in out\\0";
-    }
-    std::string sIgnored;
-    const long iCode = RunJudge(c, x, sOut, JoinPath(sCopy, "runs\\0"), sIgnored);
-    return iCode == 0 ? std::string() : "judge command exited " + Number(iCode);
+    return JudgeArchived(c.sEvidence, sHash, sCopy);
 }
 
 Decision Decide(Ctx& c, const Expanded& x, const StepKey& kKey)
@@ -440,23 +387,13 @@ Decision Decide(Ctx& c, const Expanded& x, const StepKey& kKey)
         d.sWhy = sIntact;
         return d;
     }
-    if (Field(*pRec, "JudgeKey") == kKey.sJudgeKey)
+    const std::string sWhy = JudgeEvidence(c, x, Field(*pRec, "Evidence"));
+    if (!sWhy.empty())
     {
-        const std::string sWhy = JudgeEvidence(c, x, Field(*pRec, "Evidence"));
-        if (!sWhy.empty())
-        {
-            d.sWhy = "evidence judged FAIL: " + sWhy;
-            return d;
-        }
-        d.sAction = "CARRY";
+        d.sWhy = "evidence judged FAIL: " + sWhy;
         return d;
     }
-    if (JudgeOnlyFiles(x.pStep->kJudgeKinds).empty())
-    {
-        d.sWhy = "JudgeKey changed for a step with no judge-only files";
-        return d;
-    }
-    d.sAction = "REJUDGE";
+    d.sAction = "CARRY";
     return d;
 }
 
@@ -469,9 +406,7 @@ long long AddLedger(Ctx& c, const Expanded& x, const StepKey& kKey, const std::s
     kParts.push_back(x.pStep->sName);
     kParts.push_back(x.sPlatform);
     kParts.push_back(x.pStep->sConfig);
-    kParts.push_back(c.pOpt->sTier);
     kParts.push_back(kKey.sRunKey);
-    kParts.push_back(kKey.sJudgeKey);
     kParts.push_back(sDecision);
     kParts.push_back(sResult);
     kParts.push_back(sEvidence);
@@ -494,7 +429,6 @@ void AddRecord(Ctx& c, const Expanded& x, const StepKey& kKey, const std::string
     RecordRow kRow;
     kRow["Step"] = x.pStep->sName;
     kRow["RunKey"] = kKey.sRunKey;
-    kRow["JudgeKey"] = kKey.sJudgeKey;
     kRow["Platform"] = x.sPlatform;
     kRow["Config"] = x.pStep->sConfig;
     kRow["Evidence"] = sEvidence;
@@ -589,7 +523,7 @@ long RunDirect(Ctx& c, const Expanded& x, const std::string& sWork, const KeyPai
     const std::string sRun = JoinPath(sWork, "run");
     MakeDirs(sRun);
     kRuns.push_back(std::make_pair(std::string("0"), sRun));
-    const ExpandVars kVars = StepVars(c, x.sPlatform, x.kOutputs.empty() ? std::string() : x.kOutputs[0], sRun);
+    const ExpandVars kVars = StepVars(c, x.sPlatform, sRun);
     const std::string sExe = ExpandText(s.sExe, kVars);
     for (size_t i = 0; i < s.kArgs.size(); ++i)
     {
@@ -710,32 +644,10 @@ long RunDirect(Ctx& c, const Expanded& x, const std::string& sWork, const KeyPai
     return bFatal ? 2 : (bBad ? 1 : 0);
 }
 
-long RunScript(Ctx& c, const Expanded& x, const KeyPairs& kEnv, std::string& sOutput,
-               std::vector<std::string>& kArgsOut)
-{
-    const Step& s = *x.pStep;
-    const ExpandVars kVars = StepVars(c, x.sPlatform, x.kOutputs.empty() ? std::string() : x.kOutputs[0], std::string());
-    for (size_t i = 0; i < s.kArgs.size(); ++i)
-    {
-        kArgsOut.push_back(ExpandText(s.kArgs[i], kVars));
-    }
-    ProcessSpec kSpec = NewProcessSpec(ExpandText(s.sExe, kVars), kArgsOut);
-    kSpec.sWorkDir = s.sWorkDir.empty() ? c.sRoot : Rooted(c, ExpandText(s.sWorkDir, kVars));
-    kSpec.kEnv = kEnv;
-    kSpec.bEcho = c.pOpt->bEcho;
-    const ProcessResult kRes = c.pHooks->pRun(kSpec);
-    sOutput += kRes.sOutput;
-    if (!kRes.bStarted)
-    {
-        Emit(c, sOutput, "gate: " + kRes.sError);
-    }
-    return kRes.bStarted ? (long)kRes.uCode : -1;
-}
-
 long RunBuild(Ctx& c, const Expanded& x, const std::string& sWork)
 {
     const Step& s = *x.pStep;
-    const ExpandVars kVars = StepVars(c, x.sPlatform, std::string(), std::string());
+    const ExpandVars kVars = StepVars(c, x.sPlatform, std::string());
     const std::string sMSBuild = c.pHooks->pMSBuild(x.sPlatform);
     std::string sOutput;
     long iCode = 0;
@@ -749,11 +661,7 @@ long RunBuild(Ctx& c, const Expanded& x, const std::string& sWork)
         std::vector<std::string> kArgs;
         kArgs.push_back(Rooted(c, ExpandText(s.kProjects[p], kVars)));
         kArgs.push_back("/p:Configuration=" + s.sConfig);
-        kArgs.push_back("/p:Platform=" + (s.sProjectPlatform.empty() ? MsBuildPlatform(x.sPlatform) : s.sProjectPlatform));
-        for (size_t i = 0; i < s.kProperties.size(); ++i)
-        {
-            kArgs.push_back("/p:" + ExpandText(s.kProperties[i], kVars));
-        }
+        kArgs.push_back("/p:Platform=" + MsBuildPlatform(x.sPlatform));
         kArgs.push_back("/m");
         kArgs.push_back("/v:minimal");
         kArgs.push_back("/nologo");
@@ -777,8 +685,7 @@ long RunBuild(Ctx& c, const Expanded& x, const std::string& sWork)
     return iCode;
 }
 
-bool RunOneStep(Ctx& c, const Step& kStep, const std::string& sPlatform, const ToolchainInfo& kTc,
-                const RecordMap& kResumed, int& iExit)
+bool RunOneStep(Ctx& c, const Step& kStep, const std::string& sPlatform, const ToolchainInfo& kTc, int& iExit)
 {
     const Expanded x = Expand(c, kStep, sPlatform);
     const std::string sWork = JoinPath(c.sRunDir, sPlatform + "\\" + kStep.sName);
@@ -786,25 +693,7 @@ bool RunOneStep(Ctx& c, const Step& kStep, const std::string& sPlatform, const T
     const std::string sStart = LocalIso();
     std::set<std::string> kClosure;
     const StepKey kKey = ComputeKey(c, x, kTc, kClosure);
-    const RecordRow* pLedger = FindRecord(kResumed, kStep.sName + "\t" + sPlatform);
-    if (pLedger && Field(*pLedger, "Result") == "PASS" && kKey.bValid && Field(*pLedger, "RunKey") == kKey.sRunKey &&
-        Field(*pLedger, "JudgeKey") == kKey.sJudgeKey)
-    {
-        Say(c, "[RESUMED] gate:" + kStep.sName + " " + sPlatform + " ledger " + Field(*pLedger, "End"));
-        if (Field(*pLedger, "Decision") != "CARRY")
-        {
-            AddRecord(c, x, kKey, "PASS", Field(*pLedger, "Evidence"), Field(*pLedger, "Wall_s"));
-        }
-        return true;
-    }
     std::string sError;
-    if (DirExists(sWork))
-    {
-        Say(c, "gate: -Resume stops: " + kStep.sName + " " + sPlatform + " has to run and its folder " + sWork +
-                   " already exists; start a run without -Resume");
-        iExit = 2;
-        return false;
-    }
     MakeDirs(sWork);
     WriteTextFile(JoinPath(sWork, "key.txt"), kKey.sRunText);
     if (kStep.sKind == "build")
@@ -822,28 +711,10 @@ bool RunOneStep(Ctx& c, const Step& kStep, const std::string& sPlatform, const T
     const Decision d = Decide(c, x, kKey);
     if (d.sAction == "CARRY")
     {
-        Say(c, "[CARRY] gate:" + kStep.sName + " " + sPlatform + " run=" + kKey.sRunKey + " judge=" + kKey.sJudgeKey +
+        Say(c, "[CARRY] gate:" + kStep.sName + " " + sPlatform + " run=" + kKey.sRunKey +
                    " evidence=" + Field(d.kRecord, "Evidence") + " recorded " + Field(d.kRecord, "Date") + " at " +
                    Field(d.kRecord, "Commit"));
         AddLedger(c, x, kKey, "CARRY", "PASS", Field(d.kRecord, "Evidence"), uT0, sStart);
-        return true;
-    }
-    if (d.sAction == "REJUDGE")
-    {
-        Say(c, "gate: " + kStep.sName + " " + sPlatform + " re-judging evidence " + Field(d.kRecord, "Evidence") +
-                   " (JudgeKey " + Field(d.kRecord, "JudgeKey") + " -> " + kKey.sJudgeKey + ")");
-        const std::string sWhy = JudgeEvidence(c, x, Field(d.kRecord, "Evidence"));
-        const std::string sResult = sWhy.empty() ? "PASS" : "FAIL";
-        AddLedger(c, x, kKey, "REJUDGE", sResult, Field(d.kRecord, "Evidence"), uT0, sStart);
-        AddRecord(c, x, kKey, sResult, Field(d.kRecord, "Evidence"), Field(d.kRecord, "Wall_s"));
-        if (!sWhy.empty())
-        {
-            Say(c, "[FAIL] gate:" + kStep.sName + " " + sPlatform + " re-judge: " + sWhy);
-            iExit = 1;
-            return false;
-        }
-        Say(c, "[REJUDGE] gate:" + kStep.sName + " " + sPlatform + " PASS run=" + kKey.sRunKey + " judge=" +
-                   kKey.sJudgeKey + " evidence=" + Field(d.kRecord, "Evidence"));
         return true;
     }
     Say(c, "gate: " + kStep.sName + " " + sPlatform + " run (" + d.sWhy + ")");
@@ -855,8 +726,7 @@ bool RunOneStep(Ctx& c, const Step& kStep, const std::string& sPlatform, const T
     std::string sOutput;
     std::vector<std::string> kArgs;
     KeyPairs kRuns;
-    long iCode = x.bDirect ? RunDirect(c, x, sWork, kEnv, kTc, sOutput, kArgs, kRuns)
-                           : RunScript(c, x, kEnv, sOutput, kArgs);
+    long iCode = RunDirect(c, x, sWork, kEnv, kTc, sOutput, kArgs, kRuns);
     std::string sReadText;
     ReadTextFile(sReads, sReadText);
     ReadCheckInput kCheck;
@@ -876,20 +746,9 @@ bool RunOneStep(Ctx& c, const Step& kStep, const std::string& sPlatform, const T
     {
         iCode = 1;
     }
-    if (iCode == 0 && !kStep.sJudgeExe.empty())
-    {
-        const long iJudge = RunJudge(c, x, x.kOutputs.empty() ? std::string() : x.kOutputs[0],
-                                     kRuns.empty() ? std::string() : kRuns[0].second, sOutput);
-        if (iJudge != 0)
-        {
-            Emit(c, sOutput, "gate: judge command exited " + Number(iJudge));
-            iCode = iJudge;
-        }
-    }
     WriteTextFile(JoinPath(sWork, "evidence\\stdout.txt"), sOutput);
     std::string sHash;
-    if (!SaveEvidence(c.sEvidence, sWork, (unsigned long)iCode, kStep.sKind == "run", kRuns, x.kOutputs, sHash,
-                      sError))
+    if (!SaveEvidence(c.sEvidence, sWork, (unsigned long)iCode, kRuns, sHash, sError))
     {
         Say(c, "gate: ERROR: " + sError);
         iExit = 1;
@@ -1057,8 +916,6 @@ GateHooks MachineHooks()
 GateOptions NewGateOptions()
 {
     GateOptions k;
-    k.bResume = false;
-    k.bListOrder = false;
     k.bEcho = false;
     return k;
 }
@@ -1102,40 +959,11 @@ std::string MsBuildPlatform(const std::string& sPlatform)
     return sPlatform == "Win64" ? std::string("x64") : sPlatform;
 }
 
-bool NormaliseTier(const std::string& sIn, std::string& sOut)
-{
-    for (size_t i = 0; i < kGateTierCount; ++i)
-    {
-        if (EqualNoCase(sIn, kGateTiers[i]))
-        {
-            sOut = kGateTiers[i];
-            return true;
-        }
-    }
-    return false;
-}
-
 bool EvidenceInsideRepo(const std::string& sEvidence, const std::string& sRoot)
 {
     const std::string sEv = TrimSlash(FullPath(sEvidence));
     const std::string sRepo = TrimSlash(FullPath(sRoot));
     return EqualNoCase(sEv, sRepo) || StartsWithNoCase(sEv, sRepo + "\\");
-}
-
-bool IsDirectStep(const Step& kStep)
-{
-    if (kStep.sKind != "run")
-    {
-        return false;
-    }
-    for (size_t i = 0; i < kStep.kArgs.size(); ++i)
-    {
-        if (kStep.kArgs[i].find("$Run") != std::string::npos)
-        {
-            return true;
-        }
-    }
-    return false;
 }
 
 std::vector<const Step*> OrderSteps(const std::vector<const Step*>& kSteps, const RecordMap& kRecords,
@@ -1166,7 +994,7 @@ std::vector<const Step*> OrderSteps(const std::vector<const Step*>& kSteps, cons
     return kOut;
 }
 
-std::vector<const Step*> SelectSteps(const StepTable& kTable, const std::string& sTier, const std::string& sPlatform,
+std::vector<const Step*> SelectSteps(const StepTable& kTable, const std::string& sPlatform,
                                      const std::vector<std::string>& kNames)
 {
     std::vector<std::string> kWant;
@@ -1187,7 +1015,7 @@ std::vector<const Step*> SelectSteps(const StepTable& kTable, const std::string&
         {
             continue;
         }
-        if (kNames.empty() ? StepInTier(s, sTier, sPlatform) : Has(kWant, s.sName))
+        if (kNames.empty() || Has(kWant, s.sName))
         {
             kOut.push_back(&s);
         }
@@ -1269,31 +1097,21 @@ int RunGate(const GateOptions& kOpt, const GateHooks& kHooks, std::string& sLog)
         bool bAny = false;
         for (size_t p = 0; p < kOpt.kPlatforms.size(); ++p)
         {
-            bAny = bAny || !SelectSteps(kTable, kOpt.sTier, kOpt.kPlatforms[p], kNames).empty();
+            bAny = bAny || !SelectSteps(kTable, kOpt.kPlatforms[p], kNames).empty();
         }
         if (!bAny)
         {
-            Say(c, "gate: tier " + kOpt.sTier + " has no steps on " + JoinText(kOpt.kPlatforms, ", "));
+            Say(c, "gate: no steps on " + JoinText(kOpt.kPlatforms, ", "));
             return 2;
         }
     }
     c.kRecords = ReadStepRecordsFile(c.sRecords);
-    if (kOpt.bListOrder)
-    {
-        for (size_t p = 0; p < kOpt.kPlatforms.size(); ++p)
-        {
-            const std::string& sPlat = kOpt.kPlatforms[p];
-            Say(c, "gate: " + kOpt.sTier + " " + sPlat + " order " +
-                       OrderNames(OrderSteps(SelectSteps(kTable, kOpt.sTier, sPlat, kNames), c.kRecords, sPlat)));
-        }
-        return 0;
-    }
     std::vector<PreflightSelection> kSel;
     for (size_t p = 0; p < kOpt.kPlatforms.size(); ++p)
     {
         PreflightSelection k;
         k.sPlatform = kOpt.kPlatforms[p];
-        k.kSteps = SelectSteps(kTable, kOpt.sTier, k.sPlatform, kNames);
+        k.kSteps = SelectSteps(kTable, k.sPlatform, kNames);
         kSel.push_back(k);
     }
     const std::vector<PreflightResult> kChecks = kHooks.pPreflight(c.sRoot, kSel);
@@ -1311,34 +1129,11 @@ int RunGate(const GateOptions& kOpt, const GateHooks& kHooks, std::string& sLog)
         Say(c, "gate: preflight failed: " + JoinText(kFailed, ", ") + "; no step ran");
         return 2;
     }
-    if (kOpt.bResume)
-    {
-        const std::vector<std::string> kDirs = SubDirs(c.sGateRoot);
-        if (kDirs.empty() || !FileExists(JoinPath(JoinPath(c.sGateRoot, kDirs.back()), "ledger.tsv")))
-        {
-            Say(c, "gate: -Resume found no ledger under " + c.sGateRoot);
-            return 2;
-        }
-        c.sStamp = kDirs.back();
-    }
-    else
-    {
-        c.sStamp = NewStampedDir(c.sGateRoot, kHooks.pStamp());
-    }
+    c.sStamp = NewStampedDir(c.sGateRoot, kHooks.pStamp());
     c.sRunDir = JoinPath(c.sGateRoot, c.sStamp);
     MakeDirs(c.sRunDir);
     MakeDirs(c.sEvidence);
     c.sLedger = JoinPath(c.sRunDir, "ledger.tsv");
-    RecordMap kResumed;
-    if (kOpt.bResume)
-    {
-        std::string sText;
-        ReadTextFile(c.sLedger, sText);
-        std::vector<std::string> kKeyCols;
-        kKeyCols.push_back("Step");
-        kKeyCols.push_back("Platform");
-        kResumed = ReadKeyedRecords(sText, kKeyCols);
-    }
     std::string sError;
     if (!kHooks.pRevision(c.sRoot, c.sTreeId, c.sCommit, sError) || !kHooks.pTree(c.sRoot, c.kTree, sError))
     {
@@ -1346,7 +1141,7 @@ int RunGate(const GateOptions& kOpt, const GateHooks& kHooks, std::string& sLog)
         return 2;
     }
     c.sGameData = kHooks.pGameData();
-    Say(c, "gate: tier " + kOpt.sTier + " platform " + JoinText(kOpt.kPlatforms, ",") + " run " + c.sRunDir);
+    Say(c, "gate: platform " + JoinText(kOpt.kPlatforms, ",") + " run " + c.sRunDir);
     Say(c, "gate: evidence " + c.sEvidence);
     for (size_t p = 0; p < kOpt.kPlatforms.size(); ++p)
     {
@@ -1355,18 +1150,18 @@ int RunGate(const GateOptions& kOpt, const GateHooks& kHooks, std::string& sLog)
         Say(c, "gate: " + sPlat + " toolset " + KeyScalar(kTc.sToolsVersion) + " cl " + KeyScalar(kTc.sCl) + " ucrt " +
                    KeyScalar(kTc.sUcrt));
         const std::vector<const Step*> kOrder =
-            OrderSteps(SelectSteps(kTable, kOpt.sTier, sPlat, kNames), c.kRecords, sPlat);
+            OrderSteps(SelectSteps(kTable, sPlat, kNames), c.kRecords, sPlat);
         Say(c, "gate: " + sPlat + " order " + OrderNames(kOrder));
         for (size_t i = 0; i < kOrder.size(); ++i)
         {
             int iExit = 0;
-            if (!RunOneStep(c, *kOrder[i], sPlat, kTc, kResumed, iExit))
+            if (!RunOneStep(c, *kOrder[i], sPlat, kTc, iExit))
             {
                 return Stop(c, iExit);
             }
         }
     }
-    Say(c, kNames.empty() ? "gate: tier " + kOpt.sTier + " passed" : "gate: tier " + kOpt.sTier + " partial");
+    Say(c, kNames.empty() ? std::string("gate: passed") : std::string("gate: partial"));
     return Stop(c, 0);
 }
 

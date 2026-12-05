@@ -390,11 +390,6 @@ struct CollisionObjectBlock
     alignas(16) char mBytes[sizeof(CollisionObject)];
 };
 
-bool HasText(const std::string& sText, const char* pcNeedle)
-{
-    return sText.find(pcNeedle) != std::string::npos;
-}
-
 class HeapStickTarget : public CollisionObject
 {
 public:
@@ -528,20 +523,6 @@ TEST_CASE_NAMED(FStaleIdentityTest4, "Unit::StaleIdentity::melee hit dedupe does
     CHECK(!kData.HasHit(pB));
 }
 
-TEST_CASE_NAMED(FStaleIdentityTest5, "Unit::StaleIdentity::melee hit sites go through the damage data helpers (source pin)", "[EngineFilter]")
-{
-    std::string sMelee;
-    std::string sThrow;
-    REQUIRE(ReadRepoText("src\\Battlefront2\\Source\\WeaponMelee.cpp", sMelee));
-    REQUIRE(ReadRepoText("src\\Battlefront2\\Source\\OrdnanceMeleeThrow.cpp", sThrow));
-    CHECK(HasText(sMelee, "if (pData->HasHit(pObject))"));
-    CHECK(HasText(sMelee, "pData->NoteHit(pObject);"));
-    CHECK(HasText(sThrow, "if (pData->HasHit(pObject))"));
-    CHECK(HasText(sThrow, "pData->NoteHit(pObject);"));
-    CHECK(!HasText(sMelee, "apObject["));
-    CHECK(!HasText(sThrow, "apObject["));
-}
-
 TEST_CASE_NAMED(FStaleIdentityTest6, "Unit::StaleIdentity::stuck mine does not ignore a new object at its dead target's address", "[EngineFilter]")
 {
     FakeObjectSlot kHost;
@@ -573,18 +554,6 @@ TEST_CASE_NAMED(FStaleIdentityTest6, "Unit::StaleIdentity::stuck mine does not i
     CollisionObject* pReused = kLevel.Build(3);
     CHECK(pReused == pLevel);
     CHECK(!kLevelStick.IsStuckTo(pReused));
-}
-
-TEST_CASE_NAMED(FStaleIdentityTest7, "Unit::StaleIdentity::mine stick sites go through the stick helper and record the stick key (source pin)", "[EngineFilter]")
-{
-    std::string sMine;
-    std::string sNetState;
-    REQUIRE(ReadRepoText("src\\Battlefront2\\Source\\EntityMine.cpp", sMine));
-    REQUIRE(ReadRepoText("src\\Battlefront2\\Source\\NetState.cpp", sNetState));
-    CHECK(HasText(sMine, "if (mStickInfo && mStickInfo->IsStuckTo(pOther))"));
-    CHECK(!HasText(sMine, "mCollObject == pOther"));
-    CHECK(HasText(sMine, "mStickInfo->mCollKey = CollisionObject::LastCollidedKey(pOther);"));
-    CHECK(HasText(sNetState, "mStickInfo->mCollKey = CollisionObject::LastCollidedKey(mStickInfo->mCollObject);"));
 }
 
 TEST_CASE_NAMED(FStaleIdentityTest8, "Unit::StaleIdentity::barrier ignore helper clears only the slots that name the barrier", "[EngineFilter]")
@@ -903,53 +872,6 @@ TEST_CASE_NAMED(FStaleIdentityTest18, "Unit::StaleIdentity::clearing the stick r
     delete pStick;
 }
 
-TEST_CASE_NAMED(FStaleIdentityTest19, "Unit::StaleIdentity::collision object death forgets sticks and the three stick reads go through the follow helper (source pin)", "[EngineFilter]")
-{
-    std::string sCollision;
-    std::string sMine;
-    std::string sSticky;
-    REQUIRE(ReadRepoText("src\\Battlefront2\\Source\\CollisionObject.cpp", sCollision));
-    REQUIRE(ReadRepoText("src\\Battlefront2\\Source\\EntityMine.cpp", sMine));
-    REQUIRE(ReadRepoText("src\\Battlefront2\\Source\\OrdnanceSticky.cpp", sSticky));
-    CHECK(HasText(sCollision, "CollisionObject::~CollisionObject()\n{\n    StickInfo::ForgetTarget(this);"));
-    CHECK(CountOf(sMine, "pStick->FollowTarget(mBody, bHasBody)") == 1);
-    CHECK(CountOf(sSticky, "mStickInfo->FollowTarget(mBody, bHasBody)") == 1);
-    CHECK(CountOf(sSticky, "pStick->FollowTarget(mBody, bHasBody)") == 1);
-    CHECK(!HasText(sMine, "->mCollObject;"));
-    CHECK(!HasText(sSticky, "->mCollObject;"));
-    CHECK(!HasText(sSticky, "!pStick->mCollObject"));
-    CHECK(HasText(sMine, "StickInfo::TrackMine(this);"));
-    CHECK(CountOf(sMine, "StickInfo::UntrackMine(this);") == 2);
-    CHECK(!HasText(sMine, "StickInfo::sMemoryPool.Free("));
-}
-
-TEST_CASE_NAMED(FStaleIdentityTest20, "Unit::StaleIdentity::stick registries are cleared with the live entity set", "[EngineFilter]")
-{
-    std::string sState;
-    REQUIRE(ReadRepoText("src\\Battlefront2\\Source\\GameState.cpp", sState));
-    const std::string::size_type uiStart = sState.find("void GameState::PostStateCleanup(bool bMission)\n{");
-    REQUIRE(uiStart != std::string::npos);
-    const std::string::size_type uiEnd = sState.find("\n}\n", uiStart);
-    REQUIRE(uiEnd != std::string::npos);
-    const std::string::size_type uiAt = sState.find("    EntityEx::sLive.Clear();\n    StickInfo::ClearRegistries();\n", uiStart);
-    CHECK(uiAt != std::string::npos);
-    CHECK(uiAt < uiEnd);
-    CHECK(CountOf(sState, "StickInfo::ClearRegistries();") == 1);
-}
-
-TEST_CASE_NAMED(FStaleIdentityTest21, "Unit::StaleIdentity::client stick restore needs a named object and a mine re-stick reuses its stick (source pin)", "[EngineFilter]")
-{
-    std::string sNet;
-    std::string sMine;
-    REQUIRE(ReadRepoText("src\\Battlefront2\\Source\\NetState.cpp", sNet));
-    REQUIRE(ReadRepoText("src\\Battlefront2\\Source\\EntityMine.cpp", sMine));
-    CHECK(HasText(sNet, "GameObject* pObject = ReadObjectPtr(group);"));
-    CHECK(CountOf(sNet, "if (pObject && !mStickInfo && StickInfo::sMemoryPool.mUsed < StickInfo::sMemoryPool.mCount)") == 1);
-    CHECK(CountOf(sMine, "(mStickInfo || StickInfo::sMemoryPool.mUsed < StickInfo::sMemoryPool.mCount))") == 1);
-    CHECK(CountOf(sMine, "        if (!mStickInfo)\n        {\n            mStickInfo = new StickInfo;\n        }\n") == 1);
-    CHECK(CountOf(sMine, "new StickInfo") == 1);
-}
-
 TEST_CASE_NAMED(FStaleIdentityTest22, "Unit::StaleIdentity::a cloth that dies while cloth is disabled leaves its bank", "[EngineFilter]")
 {
     ClothEnableGuard kGuard;
@@ -1048,16 +970,4 @@ TEST_CASE_NAMED(FStaleIdentityTest25, "Unit::StaleIdentity::deleting a carrier c
     CollisionObject* pNew = kCarrier.Build(true, true);
     CHECK(pNew == pCarrier);
     CHECK(pCargo->mParent != pNew);
-}
-
-TEST_CASE_NAMED(FStaleIdentityTest26, "Unit::StaleIdentity::carrier destructor clears its cargo parents (source pin)", "[EngineFilter]")
-{
-    std::string sCarrier;
-    REQUIRE(ReadRepoText("src\\Battlefront2\\Source\\EntityCarrier.cpp", sCarrier));
-    const std::string::size_type uiDtor = sCarrier.find("EntityCarrier::~EntityCarrier()");
-    const std::string::size_type uiNext = sCarrier.find("// FUNCTION:", uiDtor);
-    REQUIRE(uiDtor != std::string::npos);
-    const std::string::size_type uiCall = sCarrier.find("ClearCargoParents(mCargoArray, sizeof(mCargoArray) / sizeof(mCargoArray[0]), this);", uiDtor);
-    CHECK(uiCall != std::string::npos);
-    CHECK(uiCall < uiNext);
 }

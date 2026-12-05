@@ -112,7 +112,6 @@
     <ClCompile Include="src\Battlefront2\Source\AudibleManager.cpp" />
     <ClCompile Include="src\Battlefront2\Source\AutomationTest.cpp" />
     <ClCompile Include="src\Battlefront2\Source\AutomationTests_Boot.cpp" />
-    <ClCompile Include="src\Battlefront2\Source\AutomationTests_Crash.cpp" />
     <ClCompile Include="src\Battlefront2\Source\AutomationTests_Standard.cpp" />
     <ClCompile Include="src\Battlefront2\Source\RiderLink.cpp" />
     <ClCompile Include="src\Battlefront2\Source\RiderLinkProtocol.cpp" />

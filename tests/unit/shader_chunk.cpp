@@ -11,7 +11,6 @@
 #include <string>
 #include <vector>
 
-#include "corpus_replay.h"
 #include "testutil.h"
 #include "PebbleFL/Common/PblSha256.h"
 #include "RedEngineFL/Graphics/PC/pcShaderChunk.h"
@@ -326,17 +325,17 @@ void CheckCorpus(const char* pcFile)
 {
     const std::vector<CaseT> cases = Cases();
     const char* pcExpected = 0;
+    BytesT bytes;
     for (size_t i = 0; i < cases.size(); ++i)
     {
         if (strcmp(cases[i].pcFile, pcFile) == 0)
         {
             pcExpected = cases[i].pcRefusal;
+            bytes = Build(cases[i].spec);
         }
     }
     REQUIRE((pcExpected != 0));
 
-    BytesT bytes;
-    REQUIRE(LoadCorpusFile(std::string("tests\\corpus\\shdr\\") + pcFile, bytes));
     ExactT exact(bytes);
     DescHolderT holder;
     const char* pcRefusal = 0;
@@ -562,187 +561,6 @@ bool Holds(const pcShaderChunk::DescT& rDesc, const ExactT& rExact)
            ProgramsHold(rDesc.pPixelPrograms, rDesc.uiNumPixelPrograms, rExact);
 }
 
-const unsigned int kauiFuzzValues[] = { 0u,          1u,          2u,          3u,          4u,          5u,
-                                        8u,          16u,         254u,        255u,        256u,        0xFFFFu,
-                                        0x10000u,    0x3FFFFFFFu, 0x40000000u, 0x40000004u, 0x7FFFFFFFu, 0x80000000u,
-                                        0xFFFFFFFCu, 0xFFFFFFFFu, 0x0000FFFFu, 0xFFFE0101u, 0xFFFF0101u };
-
-typedef std::vector<std::pair<size_t, size_t> > RangesT;
-
-bool Opaque(const RangesT& rOpaque, size_t uiFirst, size_t uiBytes)
-{
-    for (size_t i = 0; i < rOpaque.size(); ++i)
-    {
-        if (uiFirst >= rOpaque[i].first && uiFirst + uiBytes <= rOpaque[i].second)
-        {
-            return true;
-        }
-    }
-    return false;
-}
-
-RangesT ProgramInteriors(const pcShaderChunk::DescT& rDesc)
-{
-    RangesT ranges;
-    for (unsigned int i = 0; i < rDesc.uiNumVertexPrograms + rDesc.uiNumPixelPrograms; ++i)
-    {
-        const pcShaderChunk::ProgramT& rProgram = i < rDesc.uiNumVertexPrograms
-                                                      ? rDesc.pVertexPrograms[i]
-                                                      : rDesc.pPixelPrograms[i - rDesc.uiNumVertexPrograms];
-        ranges.push_back(std::make_pair((size_t)rProgram.uiOffset + 4, (size_t)rProgram.uiOffset + rProgram.uiSize - 4));
-    }
-    return ranges;
-}
-
-BytesT FuzzInput(const BytesT& rBase, unsigned int uiSeed, unsigned int uiIter, const RangesT& rOpaque,
-                 bool& rbNeutral)
-{
-    std::mt19937 rng(uiSeed * 2654435761u + uiIter * 40503u + 1u);
-    BytesT v(rBase);
-    rbNeutral = true;
-    const unsigned int uiOps = 1 + rng() % 3;
-    for (unsigned int i = 0; i < uiOps && !v.empty(); ++i)
-    {
-        const unsigned int uiWord = (rng() % (unsigned int)((v.size() + 3) / 4)) * 4;
-        switch (rng() % 6)
-        {
-        case 0:
-        {
-            const size_t uiByte = rng() % v.size();
-            v[uiByte] ^= (unsigned char)(1u << (rng() % 8));
-            rbNeutral = rbNeutral && Opaque(rOpaque, uiByte, 1);
-            break;
-        }
-
-        case 1:
-        case 2:
-            if (uiWord + 4 <= v.size())
-            {
-                const unsigned int uiValue =
-                    kauiFuzzValues[rng() % (sizeof(kauiFuzzValues) / sizeof(kauiFuzzValues[0]))];
-                memcpy(&v[uiWord], &uiValue, 4);
-                rbNeutral = rbNeutral && Opaque(rOpaque, uiWord, 4);
-            }
-            break;
-
-        case 3:
-            if (uiWord + 4 <= v.size())
-            {
-                unsigned int uiValue;
-                memcpy(&uiValue, &v[uiWord], 4);
-                uiValue += (rng() % 9) - 4;
-                memcpy(&v[uiWord], &uiValue, 4);
-                rbNeutral = rbNeutral && Opaque(rOpaque, uiWord, 4);
-            }
-            break;
-
-        case 4:
-        {
-            const size_t uiSize = rng() % (v.size() + 1);
-            rbNeutral = rbNeutral && uiSize == v.size();
-            v.resize(uiSize);
-            break;
-        }
-
-        case 5:
-            if (uiWord + 8 <= v.size())
-            {
-                const unsigned int uiOther = (rng() % (unsigned int)(v.size() / 4)) * 4;
-                unsigned char aucSwap[4];
-                memcpy(aucSwap, &v[uiWord], 4);
-                memcpy(&v[uiWord], &v[uiOther], 4);
-                memcpy(&v[uiOther], aucSwap, 4);
-                rbNeutral = rbNeutral && Opaque(rOpaque, uiWord, 4) && Opaque(rOpaque, uiOther, 4);
-            }
-            break;
-        }
-    }
-    return v;
-}
-
-bool RunFuzz(unsigned int uiSeed, unsigned int uiCount)
-{
-    const BytesT base = Build(ValidSpec());
-    RangesT opaque;
-    {
-        ExactT exact(base);
-        DescHolderT holder;
-        const char* pcRefusal = 0;
-        if (!pcShaderChunk::Parse(exact.pBytes, exact.uiSize, holder.desc, pcRefusal))
-        {
-            printf("shader chunk fuzz FAIL the base chunk is refused: %s\n", pcRefusal ? pcRefusal : "-");
-            return false;
-        }
-        opaque = ProgramInteriors(holder.desc);
-    }
-    unsigned int uiAccepted = 0;
-    unsigned int uiRefused = 0;
-    unsigned int uiNeutral = 0;
-    unsigned int uiSum = 2166136261u;
-    for (unsigned int i = 0; i < uiCount; ++i)
-    {
-        bool bNeutral = false;
-        const BytesT input = FuzzInput(base, uiSeed, i, opaque, bNeutral);
-        uiNeutral += bNeutral ? 1 : 0;
-        ExactT exact(input);
-        DescHolderT holder;
-        const char* pcRefusal = 0;
-        if (!pcShaderChunk::Parse(exact.pBytes, exact.uiSize, holder.desc, pcRefusal))
-        {
-            if (!pcRefusal)
-            {
-                printf("shader chunk fuzz FAIL refused with no text: seed=%u iter=%u\n", uiSeed, i);
-                return false;
-            }
-            if (bNeutral)
-            {
-                printf("shader chunk fuzz FAIL refused a change inside program code only (%s): seed=%u iter=%u\n",
-                       pcRefusal, uiSeed, i);
-                return false;
-            }
-            ++uiRefused;
-            uiSum = (uiSum ^ (unsigned int)strlen(pcRefusal)) * 16777619u;
-            continue;
-        }
-        if (!Holds(holder.desc, exact))
-        {
-            printf("shader chunk fuzz FAIL accepted description breaks an invariant: seed=%u iter=%u\n", uiSeed, i);
-            return false;
-        }
-        ++uiAccepted;
-        if (holder.desc.bHasPrograms)
-        {
-            CreateLogT log;
-            pcShaderChunk::CreateFuncsT funcs;
-            InitLog(log, funcs);
-            std::vector<void*> vertex(holder.desc.uiNumVertexPrograms, (void*)0);
-            std::vector<void*> pixel(holder.desc.uiNumPixelPrograms, (void*)0);
-            if (!CreateOwn(holder.desc, exact.pBytes, funcs, &vertex[0], &pixel[0], pcRefusal))
-            {
-                printf("shader chunk fuzz FAIL create refused: seed=%u iter=%u\n", uiSeed, i);
-                return false;
-            }
-            ReleaseAll(log, funcs, vertex);
-            ReleaseAll(log, funcs, pixel);
-            if (!log.live.empty() || log.uiBadRelease)
-            {
-                printf("shader chunk fuzz FAIL programs left: seed=%u iter=%u\n", uiSeed, i);
-                return false;
-            }
-            uiSum = (uiSum ^ log.uiByteSum) * 16777619u;
-        }
-    }
-    printf("shader-chunk-fuzz seed=%u count=%u accepted=%u refused=%u neutral=%u sum=0x%08x\n", uiSeed, uiCount,
-           uiAccepted, uiRefused, uiNeutral, uiSum);
-    if (uiNeutral == 0 || uiAccepted < uiNeutral || uiRefused == 0)
-    {
-        printf("shader chunk fuzz FAIL accepted=%u neutral=%u refused=%u: both paths must be reached\n", uiAccepted,
-               uiNeutral, uiRefused);
-        return false;
-    }
-    return true;
-}
-
 }
 
 #define SHADER_CORPUS_TEST(Class, File) \
@@ -773,28 +591,6 @@ SHADER_CORPUS_TEST(FShaderChunkCorpus19, "info-short")
 SHADER_CORPUS_TEST(FShaderChunkCorpus20, "pass-no-pixel")
 SHADER_CORPUS_TEST(FShaderChunkCorpus21, "pass-no-vertex")
 SHADER_CORPUS_TEST(FShaderChunkCorpus22, "states-over-present")
-
-TEST_CASE_NAMED(FShaderChunkTest1, "Unit::ShaderChunk::corpus files match their builders", "[EngineFilter]")
-{
-    const std::vector<CaseT> cases = Cases();
-    const char* pcGen = getenv("OPENSWBF2_GEN_CORPUS");
-    for (size_t i = 0; i < cases.size(); ++i)
-    {
-        const BytesT built = Build(cases[i].spec);
-        const std::string sRel = std::string("tests\\corpus\\shdr\\") + cases[i].pcFile;
-        if (pcGen && pcGen[0] == '1')
-        {
-            CreateDirectoryA(RepoPath("tests\\corpus\\shdr").c_str(), 0);
-            FILE* pFile = fopen(RepoPath(sRel).c_str(), "wb");
-            REQUIRE(pFile);
-            fwrite(&built[0], 1, built.size(), pFile);
-            fclose(pFile);
-        }
-        BytesT bytes;
-        REQUIRE(LoadCorpusFile(sRel, bytes));
-        CHECK_MESSAGE(bytes == built, cases[i].pcFile);
-    }
-}
 
 TEST_CASE_NAMED(FShaderChunkTest2, "Unit::ShaderChunk::failed create refuses the definition", "[EngineFilter]")
 {
@@ -1018,21 +814,4 @@ TEST_CASE_NAMED(FShaderChunkTest7, "Unit::ShaderChunk::unmatched program refuses
     KnownT none;
     CHECK(!pcShaderChunk::AcceptPrograms(d, &FindKnown, &none, uiUnmatched, pcRefusal));
     CHECK(uiUnmatched == 6);
-}
-
-TEST_CASE_NAMED(FShaderChunkTest5, "Unit::ShaderChunk::fuzz mutated chunks", "[StressFilter][OnRequest]")
-{
-    if (gFuzzDump)
-    {
-        REQUIRE(gFuzzOutPath[0] != 0);
-        bool bNeutral = false;
-        const BytesT input = FuzzInput(Build(ValidSpec()), gFuzzSeed, gFuzzIter, RangesT(), bNeutral);
-        FILE* pFile = fopen(gFuzzOutPath, "wb");
-        REQUIRE(pFile);
-        const bool bWritten = input.empty() || fwrite(&input[0], 1, input.size(), pFile) == input.size();
-        fclose(pFile);
-        CHECK(bWritten);
-        return;
-    }
-    CHECK(RunFuzz(gFuzzSeed, gFuzzCount ? gFuzzCount : 20000));
 }

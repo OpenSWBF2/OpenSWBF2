@@ -29,7 +29,6 @@ struct GameRunResult
     bool Stalled = false;
     bool AsanReport = false;
     std::vector<LogLine> Lines;
-    std::string DisplayIni;
     bool Passed = false;
     std::string Verdict;
 };
@@ -41,25 +40,14 @@ class GameRun
 {
 public:
     explicit GameRun(const char* pcName);
-    GameRun(const char* pcName, const char* pcPlatform, const std::string& sGameDir);
     ~GameRun();
 
     static const std::string& Platform();
     static const std::string& Config();
-    static const std::string& GameDir();
-    static const std::string& Param();
-    static const std::string& Request();
-    static bool LongSoak();
 
     void AddArg(const std::string& sArgs);
     void OmitDll(const char* pcName);
-    void SwapDll(const char* pcTarget, const std::string& sSource);
-    void UseExe(const std::string& sSource);
-    void SetDisplayIni(const std::string& sPath);
     void WriteWorkerFile(const char* pcName, const std::string& sBytes);
-    void SeedWorkerFolder(const char* pcFolder, const std::string& sFromDir);
-    void KeepWorkerFolder(const char* pcFolder);
-    void KeepWorkerFile(const char* pcName);
     static bool HasInGameTests();
     static std::string FilterProblem(const std::string& sFilter);
     void AddInGameTest(const char* pcName, const std::string& sParameters = std::string());
@@ -118,16 +106,10 @@ private:
     std::string mPlatform;
     std::string mGameDir;
     std::vector<std::pair<std::string, std::string> > mWriteFiles;
-    std::vector<std::pair<std::string, std::string> > mSeedFolders;
-    std::vector<std::string> mKeepFolders;
-    std::vector<std::string> mKeepFiles;
     std::string mInGameFilter;
     std::string mRunDir;
     std::string mArgs;
-    std::string mDisplayIni;
     std::vector<std::string> mOmit;
-    std::vector<std::pair<std::string, std::string> > mSwap;
-    std::string mExe;
     ExpectedMessages mMessages;
     RunExpect mExpect;
     std::string mWorkerDir;

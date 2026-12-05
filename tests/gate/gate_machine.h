@@ -40,8 +40,6 @@ extern const char* const kWorkerPlatforms[];
 extern const char* const kWorkerConfigurations[];
 int ProcessorCount();
 int DefaultJobs(int iProcessors);
-bool WorkerPath(const std::string& sRoot, const std::string& sPlatform, const std::string& sConfig,
-                const std::string& sKind, int iIndex, std::string& sPath, std::string& sError);
 std::vector<std::string> SmokeWorkerFiles(const std::string& sPlatform);
 std::string AsanRuntimeName(const std::string& sPlatform);
 std::vector<std::string> FirewallRulePaths(const std::string& sRoot, const std::vector<std::string>& kPlatforms,
@@ -101,7 +99,6 @@ std::string UserEnvText(const std::string& sName);
 std::string VendorX64Dir(UserEnvFn pUser);
 std::string VendorX64Dir();
 void AdoptVendorX64(UserEnvFn pUser);
-KeyPairs VendorSwapHashes(const std::string& sGroup, const std::string& sPlatform, const std::string& sVendorX64);
 
 struct ToolchainFacts
 {

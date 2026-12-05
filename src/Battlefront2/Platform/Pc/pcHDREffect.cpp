@@ -67,10 +67,6 @@ void HDREffect::Render(unsigned int value) const
     {
         return;
     }
-    if (RedRenderer::pcGetRenderCaps().pipeline == PIPELINE_FIXED)
-    {
-        return;
-    }
 
     float fOffset = (1.0f - m_downSizeFactor) * 0.5f;
     float fSpread = (float)m_numBloomPasses * 0.015f * (1.0f - m_downSizeFactor);

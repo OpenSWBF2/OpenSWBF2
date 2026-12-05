@@ -4,7 +4,6 @@
 #include <string.h>
 
 #include "pcRedBackendNull.h"
-#include "pcRedBackendRecord.h"
 
 #define D3DX_FILTER_NONE (1 << 0)
 
@@ -178,7 +177,6 @@ static_assert(RED_PMISCCAPS_PERSTAGECONSTANT == D3DPMISCCAPS_PERSTAGECONSTANT, "
 static_assert(RED_DEVCAPS_HWTRANSFORMANDLIGHT == D3DDEVCAPS_HWTRANSFORMANDLIGHT, "caps hardware transform");
 static_assert(RED_PTEXTURECAPS_NOPROJECTEDBUMPENV == D3DPTEXTURECAPS_NOPROJECTEDBUMPENV,
               "caps no projected bump env");
-static_assert(RED_TEXOPCAPS_BUMPENVMAP == D3DTEXOPCAPS_BUMPENVMAP, "caps bump env map");
 static_assert(RED_TEXOPCAPS_MULTIPLYADD == D3DTEXOPCAPS_MULTIPLYADD, "caps multiply add");
 static_assert(RED_PTFILTERCAPS_MAGFLINEAR == D3DPTFILTERCAPS_MAGFLINEAR, "caps filter mag linear");
 
@@ -347,11 +345,7 @@ void RedSelectBackend(bool bNull)
 
 RedBackend& RedGetBackend()
 {
-#ifdef OPENSWBF2_TEST
-    return RedBackendRecord::Wrap(*spBackend);
-#else
     return *spBackend;
-#endif
 }
 
 static IDirect3DBaseTexture9* D3D9(RedGpuBaseTexture* pTexture)

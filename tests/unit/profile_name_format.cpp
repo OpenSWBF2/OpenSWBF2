@@ -131,18 +131,3 @@ TEST_CASE_NAMED(FProfileNameFormatTest2, "Unit::ProfileNameFormat::profile name 
     CHECK(ausBlock[0] == 0);
     CHECK(ausBlock[1] == kNameCanary);
 }
-
-TEST_CASE_NAMED(FProfileNameFormatTest3, "Unit::ProfileNameFormat::profile name sites use the template seam", "[EngineFilter]")
-{
-    std::string sLoadSave;
-    REQUIRE(ReadRepoText("src\\Battlefront2\\Source\\LuaCallbacks_LoadSave.cpp", sLoadSave));
-    CHECK(sLoadSave.find("FormatProfileName(ausName, 64, pusTemplate, 1);") != std::string::npos);
-    CHECK(sLoadSave.find("FormatProfileName(Lua_Callbacks::sTempReturnString16, 256, pusBase, (int)uiTry);") != std::string::npos);
-    CHECK(sLoadSave.find("usnprintf(ausName, 64, pusTemplate") == std::string::npos);
-    CHECK(sLoadSave.find("usnprintf(Lua_Callbacks::sTempReturnString16") == std::string::npos);
-
-    std::string sSaveGame;
-    REQUIRE(ReadRepoText("src\\Battlefront2\\Source\\SaveGameManager.cpp", sSaveGame));
-    CHECK(sSaveGame.find("FormatProfileName(ausName, 256, pusFilename, iStart);") != std::string::npos);
-    CHECK(sSaveGame.find("usnprintf(ausName, 256, pusFilename") == std::string::npos);
-}

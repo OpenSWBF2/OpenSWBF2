@@ -4,13 +4,6 @@
 
 extern char gCurrentCase[256];
 void WatchdogArm(const char* pcLabel);
-void WatchdogHold(bool bHold);
-
-extern unsigned int gFuzzSeed;
-extern unsigned int gFuzzIter;
-extern unsigned int gFuzzCount;
-extern bool gFuzzDump;
-extern char gFuzzOutPath[260];
 
 const char* FindGameDataRoot();
 
@@ -67,8 +60,6 @@ struct RepoEntry
 };
 
 bool ListRepoFolder(const std::string& sRelDir, const char* pcPattern, std::vector<RepoEntry>& kOut);
-bool RunWin32Child(const char* pcMode, const char* pcPrefix, std::string& sExe, std::string& sOutPath,
-                   std::string& sWhy);
 
 template <class TABLE, class VALUE>
 bool HashStoreNew(TABLE& kTable, unsigned int uiHash, VALUE* pValue)

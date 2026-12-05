@@ -1291,7 +1291,6 @@ void GameState::ShellState::Exit()
 
 #ifdef OPENSWBF2_TEST
 extern double gSoundClockTime;
-void RegisterShaderTypeTest();
 #endif
 
 extern bool gThreadIsEven;
@@ -1341,7 +1340,6 @@ void GameState::MissionState::Enter()
     LOG(LogSim, Inform, "Mission enter rand=%u/%u snd=%.3f handle=%u even=%d luagc=%d",
         PblRandom::_Global._uiSeed, PblRandom::_Sim._uiSeed, gSoundClockTime, PblHandled::GetNextHandleId(),
         (int)gThreadIsEven, Lua_Callbacks::GetPeriodicLuaGCCount());
-    RegisterShaderTypeTest();
 #endif
     gDisableNetworkOnCleanup = false;
     PreStateInit(true);

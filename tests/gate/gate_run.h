@@ -44,11 +44,8 @@ struct GateOptions
     std::string sRoot;
     std::string sEvidence;
     std::string sStepsText;
-    std::string sTier;
     std::vector<std::string> kPlatforms;
     std::vector<std::string> kSteps;
-    bool bResume;
-    bool bListOrder;
     bool bEcho;
 };
 
@@ -57,12 +54,10 @@ int RunGate(const GateOptions& kOpt, const GateHooks& kHooks, std::string& sLog)
 
 bool NormalisePlatforms(const std::vector<std::string>& kIn, std::vector<std::string>& kOut, std::string& sError);
 std::string MsBuildPlatform(const std::string& sPlatform);
-bool NormaliseTier(const std::string& sIn, std::string& sOut);
 bool EvidenceInsideRepo(const std::string& sEvidence, const std::string& sRoot);
-bool IsDirectStep(const Step& kStep);
 std::vector<const Step*> OrderSteps(const std::vector<const Step*>& kSteps, const RecordMap& kRecords,
                                     const std::string& sPlatform);
-std::vector<const Step*> SelectSteps(const StepTable& kTable, const std::string& sTier, const std::string& sPlatform,
+std::vector<const Step*> SelectSteps(const StepTable& kTable, const std::string& sPlatform,
                                      const std::vector<std::string>& kNames);
 
 extern const int kKeepRuns;
