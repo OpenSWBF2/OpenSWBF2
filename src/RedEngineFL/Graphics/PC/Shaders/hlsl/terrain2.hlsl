@@ -1,10 +1,10 @@
 #include "common.hlsli"
 
-sampler2D g_sStage0 : register(ps, s0);
-sampler2D g_sStage1 : register(ps, s1);
-sampler2D g_sStage2 : register(ps, s2);
-sampler2D g_sStage3 : register(ps, s3);
-PsSampler2 g_sProjected : register(ps, s2);
+sampler2D g_sStage0 : register(ps, s0) : register(ps_5_0, t0);
+sampler2D g_sStage1 : register(ps, s1) : register(ps_5_0, t1);
+sampler2D g_sStage2 : register(ps, s2) : register(ps_5_0, t2);
+sampler2D g_sStage3 : register(ps, s3) : register(ps_5_0, t3);
+PsSampler2 g_sProjected : register(ps, s2) : register(ps_5_0, t2);
 
 struct Terrain2BlendVertexT
 {
@@ -46,7 +46,7 @@ float Terrain2Fade(float fViewZ)
     return VsNearSceneFade(fViewZ) * g_vConst1.y + g_vConst1.z;
 }
 
-Terrain2BlendVertexT vs_s0_p0(float4 vPosition : POSITION, float4 vNormal : NORMAL, float4 vColor : COLOR0)
+Terrain2BlendVertexT vs_s0_p0(RED_POS4 vPosition : POSITION, float4 vNormal : NORMAL, float4 vColor : COLOR0)
 {
     Terrain2BlendVertexT kOut;
     float4 vWorld = VsWorld(VsDecompress(vPosition));
@@ -82,7 +82,7 @@ float4 ps_s0_p0(Terrain2BlendVertexT kIn) : COLOR
 }
 
 #if SLOT & 0x80
-Terrain2DetailVertexT vs_s1_p1(float4 vPosition : POSITION, float4 vNormal : NORMAL, float4 vColor : COLOR0)
+Terrain2DetailVertexT vs_s1_p1(RED_POS4 vPosition : POSITION, float4 vNormal : NORMAL, float4 vColor : COLOR0)
 {
     Terrain2DetailVertexT kOut;
     float4 vWorld = VsWorld(VsDecompress(vPosition));

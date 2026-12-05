@@ -12,6 +12,7 @@
 #include "PebbleFL/Common/PblChunk.h"
 #include "PebbleFL/Common/PblCrtHeap.h"
 #include "PebbleFL/Common/PblFile.h"
+#include "pcRedBackendD3D11.h"
 #include "pcRedPixelShader.h"
 #include "pcRedVertexShader.h"
 #include "pcShaderChunk.h"
@@ -464,12 +465,13 @@ bool CreatePools(const pcShaderChunk::DescT& rDesc, const unsigned char* pBytes,
     const char* pcFailed = CreateVariants(rDesc, ppPixelPool) ? 0 : "variant program create failed";
 #ifdef OPENSWBF2_TEST
     bool bRetail = true;
-    for (unsigned int i = 0; i < rDesc.uiNumPixelPrograms && bRetail; ++i)
+    const bool bReadRetail = &RedGetBackend() != &RedGetBackendD3D11();
+    for (unsigned int i = 0; i < rDesc.uiNumPixelPrograms && bRetail && bReadRetail; ++i)
     {
         const pcShaderChunk::ProgramT& rProgram = rDesc.pPixelPrograms[i];
         bRetail = !ppPixelPool[i] || ppPixelPool[i]->ReadRetail(pBytes + rProgram.uiOffset, rProgram.uiSize);
     }
-    for (unsigned int i = 0; i < rDesc.uiNumVertexPrograms && bRetail; ++i)
+    for (unsigned int i = 0; i < rDesc.uiNumVertexPrograms && bRetail && bReadRetail; ++i)
     {
         const pcShaderChunk::ProgramT& rProgram = rDesc.pVertexPrograms[i];
         bRetail = !ppVertexPool[i] || ppVertexPool[i]->ReadRetail(pBytes + rProgram.uiOffset, rProgram.uiSize);

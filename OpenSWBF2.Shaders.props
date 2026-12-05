@@ -52,16 +52,32 @@
         <KindName Condition="'%(_ShaderRow.Kind)' == 'ps'">KIND_PIXEL</KindName>
         <SourceFile Condition="'%(_ShaderRow.SourceFile)' == ''">$(ShaderHlslDir)%(_ShaderRow.Source)</SourceFile>
         <TypesText Condition="'%(_ShaderRow.TypesText)' == ''">0</TypesText>
+        <Sm3Bytes>%(_ShaderRow.Array)</Sm3Bytes>
+        <Sm3Size>sizeof(%(_ShaderRow.Array))</Sm3Size>
+        <Sm5iBytes>0</Sm5iBytes>
+        <Sm5iSize>0</Sm5iSize>
       </_ShaderRow>
+      <_ShaderRow Condition="'%(_ShaderRow.Profile5Only)' == 'true'">
+        <Sm3Bytes>0</Sm3Bytes>
+        <Sm3Size>0</Sm3Size>
+      </_ShaderRow>
+      <_ShaderRow Condition="'%(_ShaderRow.Profile5Only)' != 'true' and '%(_ShaderRow.Kind)' == 'vs'">
+        <Sm5iBytes>%(_ShaderRow.Array)_5i</Sm5iBytes>
+        <Sm5iSize>sizeof(%(_ShaderRow.Array)_5i)</Sm5iSize>
+      </_ShaderRow>
+      <_ShaderSm3Row Include="@(_ShaderRow)" Condition="'%(_ShaderRow.Profile5Only)' != 'true'" />
+      <_ShaderSm5iRow Include="@(_ShaderSm3Row)" Condition="'%(_ShaderSm3Row.Kind)' == 'vs'" />
     </ItemGroup>
   </Target>
-  <Target Name="CompileShaderPrograms" BeforeTargets="ClCompile" DependsOnTargets="SelectShaderPrograms" Inputs="@(ShaderInput)" Outputs="@(_ShaderRow->'$(ShaderOutDir)%(Array).h');$(ShaderOutDir)ShaderProgramArrays.inc;$(ShaderOutDir)ShaderProgramRows.inc;$(ShaderOutDir)ShaderProgramSources.inc">
+  <Target Name="CompileShaderPrograms" BeforeTargets="ClCompile" DependsOnTargets="SelectShaderPrograms" Inputs="@(ShaderInput)" Outputs="@(_ShaderSm3Row->'$(ShaderOutDir)%(Array).h');@(_ShaderRow->'$(ShaderOutDir)%(Array)_5.h');@(_ShaderSm5iRow->'$(ShaderOutDir)%(Array)_5i.h');$(ShaderOutDir)ShaderProgramArrays.inc;$(ShaderOutDir)ShaderProgramRows.inc;$(ShaderOutDir)ShaderProgramSources.inc">
     <Error Condition="!Exists('$(ShaderFxc)')" Text="The shader compiler was not found at $(ShaderFxc)" />
     <Error Condition="'%(_ShaderRow.Identity)' != '' and '%(_ShaderRow.KindName)' == ''" Text="Shader program %(_ShaderRow.Identity) has no Kind of vs or ps" />
     <MakeDir Directories="$(ShaderOutDir)" />
-    <Exec Condition="'%(_ShaderRow.Identity)' != ''" Command="&quot;$(ShaderFxc)&quot; /nologo /T %(_ShaderRow.Kind)_3_0 /E %(_ShaderRow.Entry)%(_ShaderRow.DefineArgs) /Vn %(_ShaderRow.Array) /Fh &quot;$(ShaderOutDir)%(_ShaderRow.Array).h&quot; &quot;%(_ShaderRow.SourceFile)&quot;" StandardOutputImportance="low" />
-    <WriteLinesToFile File="$(ShaderOutDir)ShaderProgramArrays.inc" Lines="@(_ShaderRow->'alignas(4)%0d%0a#include &quot;%(Array).h&quot;')" Overwrite="true" />
-    <WriteLinesToFile File="$(ShaderOutDir)ShaderProgramRows.inc" Lines="@(_ShaderRow->'{ %(Key), %(KindName), %(Array), sizeof(%(Array)), %(TypesText) },')" Overwrite="true" />
-    <WriteLinesToFile File="$(ShaderOutDir)ShaderProgramSources.inc" Lines="@(_ShaderRow->'{ &quot;%(Identity)&quot;, &quot;%(Source)&quot;, &quot;%(Entry)&quot;, &quot;%(DefineArgs)&quot;, %(TypesText) },')" Overwrite="true" />
+    <Exec Condition="'%(_ShaderSm3Row.Identity)' != ''" Command="&quot;$(ShaderFxc)&quot; /nologo /T %(_ShaderSm3Row.Kind)_3_0 /E %(_ShaderSm3Row.Entry)%(_ShaderSm3Row.DefineArgs) /Vn %(_ShaderSm3Row.Array) /Fh &quot;$(ShaderOutDir)%(_ShaderSm3Row.Array).h&quot; &quot;%(_ShaderSm3Row.SourceFile)&quot;" StandardOutputImportance="low" />
+    <Exec Condition="'%(_ShaderRow.Identity)' != ''" Command="&quot;$(ShaderFxc)&quot; /nologo /T %(_ShaderRow.Kind)_5_0 /Gec /D RED_SM5=1 /E %(_ShaderRow.Entry)%(_ShaderRow.DefineArgs) /Vn %(_ShaderRow.Array)_5 /Fh &quot;$(ShaderOutDir)%(_ShaderRow.Array)_5.h&quot; &quot;%(_ShaderRow.SourceFile)&quot;" StandardOutputImportance="low" />
+    <Exec Condition="'%(_ShaderSm5iRow.Identity)' != ''" Command="&quot;$(ShaderFxc)&quot; /nologo /T %(_ShaderSm5iRow.Kind)_5_0 /Gec /D RED_SM5=1 /D RED_SHORT_INPUTS=1 /E %(_ShaderSm5iRow.Entry)%(_ShaderSm5iRow.DefineArgs) /Vn %(_ShaderSm5iRow.Array)_5i /Fh &quot;$(ShaderOutDir)%(_ShaderSm5iRow.Array)_5i.h&quot; &quot;%(_ShaderSm5iRow.SourceFile)&quot;" StandardOutputImportance="low" />
+    <WriteLinesToFile File="$(ShaderOutDir)ShaderProgramArrays.inc" Lines="@(_ShaderSm3Row->'alignas(4)%0d%0a#include &quot;%(Array).h&quot;');@(_ShaderRow->'alignas(4)%0d%0a#include &quot;%(Array)_5.h&quot;');@(_ShaderSm5iRow->'alignas(4)%0d%0a#include &quot;%(Array)_5i.h&quot;')" Overwrite="true" />
+    <WriteLinesToFile File="$(ShaderOutDir)ShaderProgramRows.inc" Lines="@(_ShaderRow->'{ %(Key), %(KindName), %(Sm3Bytes), %(Sm3Size), %(TypesText), %(Array)_5, sizeof(%(Array)_5), %(Sm5iBytes), %(Sm5iSize) },')" Overwrite="true" />
+    <WriteLinesToFile File="$(ShaderOutDir)ShaderProgramSources.inc" Lines="@(_ShaderSm3Row->'{ &quot;%(Identity)&quot;, &quot;%(Source)&quot;, &quot;%(Entry)&quot;, &quot;%(DefineArgs)&quot;, %(TypesText) },')" Overwrite="true" />
   </Target>
 </Project>

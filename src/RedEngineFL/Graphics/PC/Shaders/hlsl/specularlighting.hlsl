@@ -1,10 +1,10 @@
 #include "common.hlsli"
 
-sampler2D g_sStage0 : register(s0);
-PsSampler1 g_sLight1 : register(s1);
-PsSampler2 g_sLight2 : register(s2);
-PsSampler3 g_sLight3 : register(s3);
-samplerCUBE g_sSpecular : register(s3);
+sampler2D g_sStage0 : register(s0) : register(ps_5_0, t0);
+PsSampler1 g_sLight1 : register(s1) : register(ps_5_0, t1);
+PsSampler2 g_sLight2 : register(s2) : register(ps_5_0, t2);
+PsSampler3 g_sLight3 : register(s3) : register(ps_5_0, t3);
+samplerCUBE g_sSpecular : register(s3) : register(ps_5_0, t3);
 float4 g_vSpecularColor : register(ps, c0);
 float4 g_vSpecularWeights : register(ps, c1);
 float4 g_avLightColor[3] : register(ps, c2);
@@ -165,8 +165,8 @@ SpecularSpotT SpecularSpot(float4 vWorld, float3 vWorldNormal, float4 vReflected
     return kSpot;
 }
 
-SpecularVertexLitT vs_s0_p0(float4 vPosition : POSITION, float4 vIndices : BLENDINDICES, float4 vNormal : NORMAL,
-                            float4 vTexCoords : TEXCOORD0)
+SpecularVertexLitT vs_s0_p0(RED_POS4 vPosition : POSITION, float4 vIndices : BLENDINDICES, float4 vNormal : NORMAL,
+                            RED_TEX4 vTexCoords : TEXCOORD0)
 {
     SpecularVertexLitT kOut;
     float4 vWorld = VsWorld(VsObject(vPosition, vIndices));
@@ -177,8 +177,8 @@ SpecularVertexLitT vs_s0_p0(float4 vPosition : POSITION, float4 vIndices : BLEND
     return kOut;
 }
 
-SpecularSpot3T vs_s1_p0(float4 vPosition : POSITION, float4 vIndices : BLENDINDICES, float4 vNormal : NORMAL,
-                        float4 vTexCoords : TEXCOORD0)
+SpecularSpot3T vs_s1_p0(RED_POS4 vPosition : POSITION, float4 vIndices : BLENDINDICES, float4 vNormal : NORMAL,
+                        RED_TEX4 vTexCoords : TEXCOORD0)
 {
     SpecularSpot3T kOut;
     float4 vWorld = VsWorld(VsObject(vPosition, vIndices));
@@ -198,8 +198,8 @@ SpecularSpot3T vs_s1_p0(float4 vPosition : POSITION, float4 vIndices : BLENDINDI
     return kOut;
 }
 
-SpecularSpot2T vs_s2_p0(float4 vPosition : POSITION, float4 vIndices : BLENDINDICES, float4 vNormal : NORMAL,
-                        float4 vTexCoords : TEXCOORD0)
+SpecularSpot2T vs_s2_p0(RED_POS4 vPosition : POSITION, float4 vIndices : BLENDINDICES, float4 vNormal : NORMAL,
+                        RED_TEX4 vTexCoords : TEXCOORD0)
 {
     SpecularSpot2T kOut;
     float4 vWorld = VsWorld(VsObject(vPosition, vIndices));
@@ -216,8 +216,8 @@ SpecularSpot2T vs_s2_p0(float4 vPosition : POSITION, float4 vIndices : BLENDINDI
     return kOut;
 }
 
-SpecularSpot1T vs_s3_p0(float4 vPosition : POSITION, float4 vIndices : BLENDINDICES, float4 vNormal : NORMAL,
-                        float4 vTexCoords : TEXCOORD0)
+SpecularSpot1T vs_s3_p0(RED_POS4 vPosition : POSITION, float4 vIndices : BLENDINDICES, float4 vNormal : NORMAL,
+                        RED_TEX4 vTexCoords : TEXCOORD0)
 {
     SpecularSpot1T kOut;
     float4 vWorld = VsWorld(VsObject(vPosition, vIndices));
@@ -232,9 +232,9 @@ SpecularSpot1T vs_s3_p0(float4 vPosition : POSITION, float4 vIndices : BLENDINDI
     return kOut;
 }
 
-SpecularBumpLightT vs_s4_p0(float4 vPosition : POSITION, float4 vIndices : BLENDINDICES, float4 vNormal : NORMAL,
+SpecularBumpLightT vs_s4_p0(RED_POS4 vPosition : POSITION, float4 vIndices : BLENDINDICES, float4 vNormal : NORMAL,
                             float4 vTangent : TANGENT, float4 vBinormal : BINORMAL,
-                            float4 vTexCoords : TEXCOORD0)
+                            RED_TEX4 vTexCoords : TEXCOORD0)
 {
     SpecularBumpLightT kOut;
     float4 vWorld = VsWorld(VsObject(vPosition, vIndices));
@@ -263,9 +263,9 @@ SpecularBumpLightT vs_s4_p0(float4 vPosition : POSITION, float4 vIndices : BLEND
     return kOut;
 }
 
-SpecularBumpEnvT vs_s5_p0(float4 vPosition : POSITION, float4 vIndices : BLENDINDICES, float4 vNormal : NORMAL,
+SpecularBumpEnvT vs_s5_p0(RED_POS4 vPosition : POSITION, float4 vIndices : BLENDINDICES, float4 vNormal : NORMAL,
                           float4 vTangent : TANGENT, float4 vBinormal : BINORMAL,
-                          float4 vTexCoords : TEXCOORD0)
+                          RED_TEX4 vTexCoords : TEXCOORD0)
 {
     SpecularBumpEnvT kOut;
     float4 vWorld = VsWorld(VsObject(vPosition, vIndices));

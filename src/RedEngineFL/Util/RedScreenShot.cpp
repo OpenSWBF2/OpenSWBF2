@@ -7,6 +7,7 @@
 #include "PebbleFL/Common/PblCrtTrig.h"
 #include "RedEngineFL/Graphics/PC/pcRedRenderer.h"
 #include "RedEngineFL/Memory/RedMemory.h"
+#include "RedEngineFL/Util/RedLog.h"
 #include "PebbleFL/Common/PblRandom.h"
 #include "PebbleFL/Common/PblMath.h"
 #include "RedEngineFL/Application/pc/pcFLRender.h"
@@ -15,6 +16,7 @@
 template <class T>
 Accumulator<T>::Accumulator()
 {
+    m_fileName[0] = 0;
     m_bufferSize = 176128;
     int iHeap = RedSetCurrentHeap(__RedDebugHeap);
     m_buffer = new T[m_bufferSize];
@@ -323,6 +325,18 @@ bool TakeScreenShot()
     }
 
     Accumulator<Pixel>* pAccums = new Accumulator<Pixel>[iNumTiles];
+    bool bBuffers = pAccums != 0;
+    for (int i = 0; bBuffers && i < iNumTiles; ++i)
+    {
+        bBuffers = pAccums[i].m_buffer != 0;
+    }
+    if (!bBuffers)
+    {
+        LOG(LogRender, Warning, "Screenshot refused: no memory for its accumulator buffer");
+        delete[] pAccums;
+        delete[] pSamples;
+        return false;
+    }
     for (int i = 0; i < iNumTiles; ++i)
     {
         if (!pAccums[i].Open())

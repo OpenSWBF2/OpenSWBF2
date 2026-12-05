@@ -1,0 +1,6 @@
+#ifndef SWBF2_GRAPHICS_PC_PCREDFPUPRECISION_H
+#define SWBF2_GRAPHICS_PC_PCREDFPUPRECISION_H
+
+void RedMatchDirect3D9FpuPrecision();
+
+#endif

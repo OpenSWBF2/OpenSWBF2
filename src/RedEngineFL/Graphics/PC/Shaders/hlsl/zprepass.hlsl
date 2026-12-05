@@ -1,6 +1,6 @@
 #include "common.hlsli"
 
-sampler2D g_sDiffuse : register(ps, s0);
+sampler2D g_sDiffuse : register(ps, s0) : register(ps_5_0, t0);
 
 struct ZPrepassVertexT
 {
@@ -16,7 +16,7 @@ struct ZPrepassHardEdgedVertexT
     float fFog : FOG;
 };
 
-ZPrepassVertexT vs_s0_p0(float4 vPosition : POSITION, float4 vIndices : BLENDINDICES)
+ZPrepassVertexT vs_s0_p0(RED_POS4 vPosition : POSITION, float4 vIndices : BLENDINDICES)
 {
     ZPrepassVertexT kOut;
     kOut.vPos = VsProject(VsWorld(VsObject(vPosition, vIndices)));
@@ -24,8 +24,8 @@ ZPrepassVertexT vs_s0_p0(float4 vPosition : POSITION, float4 vIndices : BLENDIND
     return kOut;
 }
 
-ZPrepassHardEdgedVertexT vs_s1_p0(float4 vPosition : POSITION, float4 vIndices : BLENDINDICES,
-                                  float4 vColor : COLOR0, float4 vTexCoords : TEXCOORD0)
+ZPrepassHardEdgedVertexT vs_s1_p0(RED_POS4 vPosition : POSITION, float4 vIndices : BLENDINDICES,
+                                  float4 vColor : COLOR0, RED_TEX4 vTexCoords : TEXCOORD0)
 {
     ZPrepassHardEdgedVertexT kOut;
     kOut.vPos = VsProject(VsWorld(VsObject(vPosition, vIndices)));
@@ -36,12 +36,24 @@ ZPrepassHardEdgedVertexT vs_s1_p0(float4 vPosition : POSITION, float4 vIndices :
     return kOut;
 }
 
-float4 ps_s0_p0(float fFog : FOG) : COLOR
+float4 RED_PS_ENTRY(ps_s0_p0)(float fFog : FOG) : COLOR
 {
     return PsOutput(float4(0.0, 0.0, 0.0, 1.0), fFog);
 }
 
-float4 ps_s1_p0(float4 vColor : COLOR0, float4 vTex0 : TEXCOORD0, float fFog : FOG) : COLOR
+float4 RED_PS_ENTRY(ps_s1_p0)(float4 vColor : COLOR0, float4 vTex0 : TEXCOORD0, float fFog : FOG) : COLOR
 {
     return PsOutput(tex2D(g_sDiffuse, vTex0.xy) * vColor, fFog);
 }
+
+#ifdef RED_SM5
+float4 ps_s0_p0(ZPrepassVertexT kIn) : COLOR
+{
+    return ps_s0_p0_body(kIn.fFog);
+}
+
+float4 ps_s1_p0(ZPrepassHardEdgedVertexT kIn) : COLOR
+{
+    return ps_s1_p0_body(kIn.vColor, kIn.vTex0, kIn.fFog);
+}
+#endif

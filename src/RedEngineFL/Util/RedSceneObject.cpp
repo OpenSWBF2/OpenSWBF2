@@ -175,9 +175,13 @@ void RedSceneObject::UpdateOcclusionQuery(unsigned int uiViewport)
     {
         return;
     }
-    _iFrameNum[FLRenderer::GetCurrentViewport()] = RedRenderer::GetFrameNumber();
     PblMatrix mWorld = gMatrixIdentity;
     mWorld.SetTranslation(vCenter);
-    _uiOcclusionIndex[FLRenderer::GetCurrentViewport()] =
+    const unsigned int uiIndex =
         RedRenderer::SubmitOcclusionQuery(mWorld, OCCLUSION_QUERY_BOX, vExtents, false);
+    if (uiIndex != (unsigned int)-1)
+    {
+        _iFrameNum[FLRenderer::GetCurrentViewport()] = RedRenderer::GetFrameNumber();
+        _uiOcclusionIndex[FLRenderer::GetCurrentViewport()] = uiIndex;
+    }
 }

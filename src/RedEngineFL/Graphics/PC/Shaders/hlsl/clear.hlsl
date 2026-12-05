@@ -2,8 +2,8 @@
 
 float4 g_vClearViewport : register(vs, c96);
 
-sampler2D g_sStage0 : register(s0);
-sampler2D g_sStage1 : register(s1);
+sampler2D g_sStage0 : register(s0) : register(ps_5_0, t0);
+sampler2D g_sStage1 : register(s1) : register(ps_5_0, t1);
 
 #ifndef CLEAR_SETS
 #define CLEAR_SETS 0
@@ -26,7 +26,7 @@ float4 ClearClip(float4 vScreen)
 }
 
 #if CLEAR_SETS == 0
-ClearVertexT vs_clear(float4 vPosition : POSITION)
+ClearVertexT vs_clear(RED_POS4 vPosition : POSITION)
 {
     ClearVertexT kOut;
     kOut.vPos = ClearClip(vPosition);
@@ -36,7 +36,7 @@ ClearVertexT vs_clear(float4 vPosition : POSITION)
     return kOut;
 }
 #elif CLEAR_SETS == 1
-ClearVertexT vs_clear(float4 vPosition : POSITION, float2 vTexCoord0 : TEXCOORD0)
+ClearVertexT vs_clear(RED_POS4 vPosition : POSITION, RED_TEX2 vTexCoord0 : TEXCOORD0)
 {
     ClearVertexT kOut;
     kOut.vPos = ClearClip(vPosition);
@@ -46,7 +46,7 @@ ClearVertexT vs_clear(float4 vPosition : POSITION, float2 vTexCoord0 : TEXCOORD0
     return kOut;
 }
 #else
-ClearVertexT vs_clear(float4 vPosition : POSITION, float2 vTexCoord0 : TEXCOORD0, float2 vTexCoord1 : TEXCOORD1)
+ClearVertexT vs_clear(RED_POS4 vPosition : POSITION, RED_TEX2 vTexCoord0 : TEXCOORD0, RED_TEX2 vTexCoord1 : TEXCOORD1)
 {
     ClearVertexT kOut;
     kOut.vPos = ClearClip(vPosition);

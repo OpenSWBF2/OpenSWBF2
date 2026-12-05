@@ -1,9 +1,10 @@
 #include "pcRedBackendD3D9.h"
 
+#include <float.h>
 #include <stddef.h>
 #include <string.h>
 
-#include "pcRedBackendNull.h"
+#include "RedEngineFL/Util/RedLog.h"
 
 #define D3DX_FILTER_NONE (1 << 0)
 
@@ -177,6 +178,7 @@ static_assert(RED_PMISCCAPS_PERSTAGECONSTANT == D3DPMISCCAPS_PERSTAGECONSTANT, "
 static_assert(RED_DEVCAPS_HWTRANSFORMANDLIGHT == D3DDEVCAPS_HWTRANSFORMANDLIGHT, "caps hardware transform");
 static_assert(RED_PTEXTURECAPS_NOPROJECTEDBUMPENV == D3DPTEXTURECAPS_NOPROJECTEDBUMPENV,
               "caps no projected bump env");
+static_assert(RED_TEXOPCAPS_BUMPENVMAP == D3DTEXOPCAPS_BUMPENVMAP, "caps bump env map");
 static_assert(RED_TEXOPCAPS_MULTIPLYADD == D3DTEXOPCAPS_MULTIPLYADD, "caps multiply add");
 static_assert(RED_PTFILTERCAPS_MAGFLINEAR == D3DPTFILTERCAPS_MAGFLINEAR, "caps filter mag linear");
 
@@ -324,28 +326,10 @@ RED_PRESENT_FIELD(PresentationInterval);
 #undef RED_PRESENT_FIELD
 
 static RedBackendD3D9 sBackendD3D9;
-static RedBackend* spBackend = &sBackendD3D9;
 
 RedBackendD3D9& RedGetBackendD3D9()
 {
     return sBackendD3D9;
-}
-
-void RedSelectBackend(bool bNull)
-{
-    if (bNull)
-    {
-        spBackend = &RedGetBackendNull();
-    }
-    else
-    {
-        spBackend = &sBackendD3D9;
-    }
-}
-
-RedBackend& RedGetBackend()
-{
-    return *spBackend;
 }
 
 static IDirect3DBaseTexture9* D3D9(RedGpuBaseTexture* pTexture)
@@ -894,8 +878,16 @@ long RedBackendD3D9::CreateDevice(unsigned int uiAdapter, void* pWindow, bool bH
 {
     const DWORD dwBehaviorFlags =
         bHardwareVertexProcessing ? D3DCREATE_HARDWARE_VERTEXPROCESSING : D3DCREATE_SOFTWARE_VERTEXPROCESSING;
-    return m_pD3D->CreateDevice(uiAdapter, D3DDEVTYPE_HAL, (HWND)pWindow, dwBehaviorFlags, D3D9(pParams),
-                                &m_pDevice);
+    const HRESULT hr = m_pD3D->CreateDevice(uiAdapter, D3DDEVTYPE_HAL, (HWND)pWindow, dwBehaviorFlags,
+                                            D3D9(pParams), &m_pDevice);
+    if (SUCCEEDED(hr))
+    {
+        D3DADAPTER_IDENTIFIER9 kId;
+        memset(&kId, 0, sizeof(kId));
+        m_pD3D->GetAdapterIdentifier(uiAdapter, 0, &kId);
+        LOG(LogRender, Inform, "Renderer d3d9 adapter %s x87 0x%08x", kId.Description, _controlfp(0, 0));
+    }
+    return hr;
 }
 
 bool RedBackendD3D9::HasDevice()

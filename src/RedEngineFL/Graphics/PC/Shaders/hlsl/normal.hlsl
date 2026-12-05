@@ -1,7 +1,7 @@
 #include "common.hlsli"
 
-sampler2D g_sDiffuse : register(ps, s0);
-sampler2D g_sDetail : register(ps, s1);
+sampler2D g_sDiffuse : register(ps, s0) : register(ps_5_0, t0);
+sampler2D g_sDetail : register(ps, s1) : register(ps_5_0, t1);
 float4 g_vMaterialFlags : register(ps, c0);
 
 struct NormalVertexT
@@ -86,14 +86,14 @@ NormalVertexT NormalOpaque(float4 vPosition, float4 vIndices, float4 vNormal, fl
     return kOut;
 }
 
-NormalVertexT vs_s0_p0(float4 vPosition : POSITION, float4 vIndices : BLENDINDICES, float4 vNormal : NORMAL,
-                       float4 vColor : COLOR0, float4 vTexCoords : TEXCOORD0)
+NormalVertexT vs_s0_p0(RED_POS4 vPosition : POSITION, float4 vIndices : BLENDINDICES, float4 vNormal : NORMAL,
+                       float4 vColor : COLOR0, RED_TEX4 vTexCoords : TEXCOORD0)
 {
     return NormalOpaque(vPosition, vIndices, vNormal, vColor, vTexCoords);
 }
 
-NormalVertexT vs_s2_p0(float4 vPosition : POSITION, float4 vIndices : BLENDINDICES, float4 vNormal : NORMAL,
-                       float4 vColor : COLOR0, float4 vTexCoords : TEXCOORD0)
+NormalVertexT vs_s2_p0(RED_POS4 vPosition : POSITION, float4 vIndices : BLENDINDICES, float4 vNormal : NORMAL,
+                       float4 vColor : COLOR0, RED_TEX4 vTexCoords : TEXCOORD0)
 {
     NormalVertexT kOut;
     float4 vWorld = VsWorld(VsObject(vPosition, vIndices));
@@ -110,15 +110,15 @@ NormalVertexT vs_s2_p0(float4 vPosition : POSITION, float4 vIndices : BLENDINDIC
     return kOut;
 }
 
-NormalVertexT vs_s4_p0(float4 vPosition : POSITION, float4 vIndices : BLENDINDICES, float4 vNormal : NORMAL,
-                       float4 vColor : COLOR0, float4 vTexCoords : TEXCOORD0)
+NormalVertexT vs_s4_p0(RED_POS4 vPosition : POSITION, float4 vIndices : BLENDINDICES, float4 vNormal : NORMAL,
+                       float4 vColor : COLOR0, RED_TEX4 vTexCoords : TEXCOORD0)
 {
     return NormalOpaque(vPosition, vIndices, vNormal, vColor, vTexCoords);
 }
 
-NormalTransparentShadowVertexT vs_s6_p0(float4 vPosition : POSITION, float4 vIndices : BLENDINDICES,
+NormalTransparentShadowVertexT vs_s6_p0(RED_POS4 vPosition : POSITION, float4 vIndices : BLENDINDICES,
                                         float4 vNormal : NORMAL, float4 vColor : COLOR0,
-                                        float4 vTexCoords : TEXCOORD0)
+                                        RED_TEX4 vTexCoords : TEXCOORD0)
 {
     NormalTransparentShadowVertexT kOut;
     float4 vWorld = VsWorld(VsObject(vPosition, vIndices));
@@ -139,8 +139,8 @@ NormalTransparentShadowVertexT vs_s6_p0(float4 vPosition : POSITION, float4 vInd
     return kOut;
 }
 
-NormalShadowVertexT vs_s8_p0(float4 vPosition : POSITION, float4 vIndices : BLENDINDICES, float4 vNormal : NORMAL,
-                             float4 vColor : COLOR0, float4 vTexCoords : TEXCOORD0)
+NormalShadowVertexT vs_s8_p0(RED_POS4 vPosition : POSITION, float4 vIndices : BLENDINDICES, float4 vNormal : NORMAL,
+                             float4 vColor : COLOR0, RED_TEX4 vTexCoords : TEXCOORD0)
 {
     NormalShadowVertexT kOut;
     float4 vWorld = VsWorld(VsObject(vPosition, vIndices));
@@ -160,8 +160,8 @@ NormalShadowVertexT vs_s8_p0(float4 vPosition : POSITION, float4 vIndices : BLEN
     return kOut;
 }
 
-PsSampler2 g_sProjected : register(ps, s2);
-sampler2D g_sShadow : register(ps, s3);
+PsSampler2 g_sProjected : register(ps, s2) : register(ps_5_0, t2);
+sampler2D g_sShadow : register(ps, s3) : register(ps_5_0, t3);
 float4 g_vProjectedLight : register(ps, c1);
 
 float3 NormalDetail(float3 vColor, float4 vDetail)
@@ -275,7 +275,7 @@ float3 NormalProjectedShadowed(NormalShadowVertexT kIn, float4 vDiffuse)
     return (vLit * vDiffuse.rgb) * (1.0 - fShadow);
 }
 
-float4 ps_s6_p0(NormalShadowVertexT kIn) : COLOR
+float4 RED_PS_ENTRY(ps_s6_p0)(NormalShadowVertexT kIn) : COLOR
 {
     float4 vDiffuse = tex2D(g_sDiffuse, kIn.vTex0.xy);
     float4 vDetail = tex2D(g_sDetail, kIn.vTex1.xy);
@@ -283,7 +283,7 @@ float4 ps_s6_p0(NormalShadowVertexT kIn) : COLOR
     return PsOutput(float4(vResult, NormalTransparentAlpha(vDiffuse, kIn.vColor0)), kIn.fFog);
 }
 
-float4 ps_s7_p0(NormalShadowVertexT kIn) : COLOR
+float4 RED_PS_ENTRY(ps_s7_p0)(NormalShadowVertexT kIn) : COLOR
 {
     float4 vDiffuse = tex2D(g_sDiffuse, kIn.vTex0.xy);
     float4 vDetail = tex2D(g_sDetail, kIn.vTex1.xy);
@@ -307,7 +307,7 @@ float4 ps_s9_p0(NormalShadowVertexT kIn) : COLOR
     return PsOutput(float4(vResult, NormalHardEdgedFadeAlpha(vDiffuse, kIn.vColor0)), kIn.fFog);
 }
 
-float4 ps_s10_p0(NormalShadowVertexT kIn) : COLOR
+float4 RED_PS_ENTRY(ps_s10_p0)(NormalShadowVertexT kIn) : COLOR
 {
     float4 vDiffuse = tex2D(g_sDiffuse, kIn.vTex0.xy);
     float4 vDetail = tex2D(g_sDetail, kIn.vTex1.xy);
@@ -315,7 +315,7 @@ float4 ps_s10_p0(NormalShadowVertexT kIn) : COLOR
     return PsOutput(float4(vResult, NormalTransparentAlpha(vDiffuse, kIn.vColor0)), kIn.fFog);
 }
 
-float4 ps_s11_p0(NormalShadowVertexT kIn) : COLOR
+float4 RED_PS_ENTRY(ps_s11_p0)(NormalShadowVertexT kIn) : COLOR
 {
     float4 vDiffuse = tex2D(g_sDiffuse, kIn.vTex0.xy);
     float4 vDetail = tex2D(g_sDetail, kIn.vTex1.xy);
@@ -355,7 +355,7 @@ float4 ps_s15_p0(NormalShadowVertexT kIn) : COLOR
     return PsOutput(float4(NormalDetail(vLit, vDetail), NormalHardEdgedFadeAlpha(vDiffuse, kIn.vColor0)), kIn.fFog);
 }
 
-float4 ps_s16_p0(NormalShadowVertexT kIn) : COLOR
+float4 RED_PS_ENTRY(ps_s16_p0)(NormalShadowVertexT kIn) : COLOR
 {
     float4 vDiffuse = tex2D(g_sDiffuse, kIn.vTex0.xy);
     float4 vDetail = tex2D(g_sDetail, kIn.vTex1.xy);
@@ -363,7 +363,7 @@ float4 ps_s16_p0(NormalShadowVertexT kIn) : COLOR
     return PsOutput(float4(NormalDetail(vLit, vDetail), NormalTransparentAlpha(vDiffuse, kIn.vColor0)), kIn.fFog);
 }
 
-float4 ps_s17_p0(NormalShadowVertexT kIn) : COLOR
+float4 RED_PS_ENTRY(ps_s17_p0)(NormalShadowVertexT kIn) : COLOR
 {
     float4 vDiffuse = tex2D(g_sDiffuse, kIn.vTex0.xy);
     float4 vDetail = tex2D(g_sDetail, kIn.vTex1.xy);
@@ -371,7 +371,7 @@ float4 ps_s17_p0(NormalShadowVertexT kIn) : COLOR
     return PsOutput(float4(NormalDetail(vLit, vDetail), NormalHardEdgedAlpha(vDiffuse, kIn.vColor0)), kIn.fFog);
 }
 
-float4 ps_s18_p0(NormalShadowVertexT kIn) : COLOR
+float4 RED_PS_ENTRY(ps_s18_p0)(NormalShadowVertexT kIn) : COLOR
 {
     float4 vDiffuse = tex2D(g_sDiffuse, kIn.vTex0.xy);
     float4 vDetail = tex2D(g_sDetail, kIn.vTex1.xy);
@@ -379,10 +379,66 @@ float4 ps_s18_p0(NormalShadowVertexT kIn) : COLOR
     return PsOutput(float4(NormalDetail(vLit, vDetail), NormalTransparentAlpha(vDiffuse, kIn.vColor0)), kIn.fFog);
 }
 
-float4 ps_s19_p0(NormalShadowVertexT kIn) : COLOR
+float4 RED_PS_ENTRY(ps_s19_p0)(NormalShadowVertexT kIn) : COLOR
 {
     float4 vDiffuse = tex2D(g_sDiffuse, kIn.vTex0.xy);
     float4 vDetail = tex2D(g_sDetail, kIn.vTex1.xy);
     float3 vLit = (NormalProjected(kIn) * vDiffuse.rgb) * (1.0 - NormalShadow(kIn));
     return PsOutput(float4(NormalDetail(vLit, vDetail), NormalHardEdgedAlpha(vDiffuse, kIn.vColor0)), kIn.fFog);
 }
+
+#ifdef RED_SM5
+NormalShadowVertexT NormalShadowInput(NormalTransparentShadowVertexT kIn)
+{
+    NormalShadowVertexT kOut;
+    kOut.vPos = kIn.vPos;
+    kOut.vColor0 = kIn.vColor0;
+    kOut.vColor1 = kIn.vColor1;
+    kOut.vTex0 = float4(kIn.vTex0, 0.0, 1.0);
+    kOut.vTex1 = float4(kIn.vTex1, 0.0, 1.0);
+    kOut.vTex2 = kIn.vTex2;
+    kOut.vTex3 = kIn.vTex3;
+    kOut.fFog = kIn.fFog;
+    return kOut;
+}
+
+float4 ps_s6_p0(NormalTransparentShadowVertexT kIn) : COLOR
+{
+    return ps_s6_p0_body(NormalShadowInput(kIn));
+}
+
+float4 ps_s7_p0(NormalTransparentShadowVertexT kIn) : COLOR
+{
+    return ps_s7_p0_body(NormalShadowInput(kIn));
+}
+
+float4 ps_s10_p0(NormalTransparentShadowVertexT kIn) : COLOR
+{
+    return ps_s10_p0_body(NormalShadowInput(kIn));
+}
+
+float4 ps_s11_p0(NormalTransparentShadowVertexT kIn) : COLOR
+{
+    return ps_s11_p0_body(NormalShadowInput(kIn));
+}
+
+float4 ps_s16_p0(NormalTransparentShadowVertexT kIn) : COLOR
+{
+    return ps_s16_p0_body(NormalShadowInput(kIn));
+}
+
+float4 ps_s17_p0(NormalTransparentShadowVertexT kIn) : COLOR
+{
+    return ps_s17_p0_body(NormalShadowInput(kIn));
+}
+
+float4 ps_s18_p0(NormalTransparentShadowVertexT kIn) : COLOR
+{
+    return ps_s18_p0_body(NormalShadowInput(kIn));
+}
+
+float4 ps_s19_p0(NormalTransparentShadowVertexT kIn) : COLOR
+{
+    return ps_s19_p0_body(NormalShadowInput(kIn));
+}
+#endif

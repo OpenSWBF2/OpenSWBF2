@@ -22,6 +22,10 @@ struct ProgramT
     const unsigned char* pBytes;
     unsigned int uiSize;
     const char* pcTypes;
+    const unsigned char* pBytes5;
+    unsigned int uiSize5;
+    const unsigned char* pBytes5i;
+    unsigned int uiSize5i;
 };
 
 const ProgramT* Find(const unsigned char* pSha256);
@@ -29,6 +33,8 @@ const ProgramT* Find(const unsigned char* pSha256);
 unsigned int FindVariants(const unsigned char* pSha256, const ProgramT** apOut, unsigned int uiMax);
 
 const ProgramT* FindNamed(const char* pcName);
+
+const ProgramT* FindBySm3(const void* pBytes);
 
 unsigned int Count();
 
