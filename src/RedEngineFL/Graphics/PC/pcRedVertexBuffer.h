@@ -28,7 +28,7 @@ public:
     bool m_shared;
     bool m_flush;
     D3DVERTEXBUFFER_DESC m_desc;
-    IDirect3DVertexBuffer9* m_buffer;
+    RedGpuVertexBuffer* m_buffer;
     PblList<pcRedVertexBuffer>::Node m_listNode;
 
     pcRedVertexBuffer(unsigned int uiMaxVertices, unsigned int uiVertexSize,

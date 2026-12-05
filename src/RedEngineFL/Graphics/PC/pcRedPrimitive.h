@@ -2,17 +2,10 @@
 #define SWBF2_GRAPHICS_PC_PCREDPRIMITIVE_H
 
 #include <stddef.h>
-#include <d3d9.h>
+#include "pcRedBackend.h"
 
 #include "PebbleFL/Common/PblRef.h"
 #include "PebbleFL/Common/PblVector.h"
-
-const decltype(D3DPT_POINTLIST) RED_PT_POINTLIST = D3DPT_POINTLIST;
-const decltype(D3DPT_LINELIST) RED_PT_LINELIST = D3DPT_LINELIST;
-const decltype(D3DPT_LINESTRIP) RED_PT_LINESTRIP = D3DPT_LINESTRIP;
-const decltype(D3DPT_TRIANGLELIST) RED_PT_TRIANGLELIST = D3DPT_TRIANGLELIST;
-const decltype(D3DPT_TRIANGLESTRIP) RED_PT_TRIANGLESTRIP = D3DPT_TRIANGLESTRIP;
-const decltype(D3DPT_TRIANGLEFAN) RED_PT_TRIANGLEFAN = D3DPT_TRIANGLEFAN;
 
 #pragma pack(push, 1)
 struct CompressedPos
@@ -163,14 +156,14 @@ public:
     // SYNTHETIC: SWBF2 0x006ad730
     // pcRedPrimitive::`scalar deleting destructor'
 
-    pcRedPrimitive(D3DPRIMITIVETYPE primType,
+    pcRedPrimitive(RedPrimitiveType primType,
                    unsigned int uiVertexFormat,
                    unsigned int uiVertexSize,
                    unsigned int uiNumVertices,
                    unsigned int uiNumIndices,
                    bool bStatic);
 
-    pcRedPrimitive(D3DPRIMITIVETYPE primType,
+    pcRedPrimitive(RedPrimitiveType primType,
                    unsigned int uiPrimCount,
                    unsigned int uiVertexFormat,
                    unsigned int uiNumVertices,
@@ -179,14 +172,14 @@ public:
                    unsigned int uiStartIndex,
                    pcRedIndexBuffer* pIndexBuffer);
 
-    static pcRedPrimitive* Create(D3DPRIMITIVETYPE primType,
+    static pcRedPrimitive* Create(RedPrimitiveType primType,
                                   unsigned int uiVertexFormat,
                                   unsigned int uiVertexSize,
                                   unsigned int uiNumVertices,
                                   unsigned int uiNumIndices,
                                   bool bStatic);
 
-    static pcRedPrimitive* Create(D3DPRIMITIVETYPE primType,
+    static pcRedPrimitive* Create(RedPrimitiveType primType,
                                   unsigned int uiPrimCount,
                                   unsigned int uiVertexFormat,
                                   unsigned int uiNumVertices,
@@ -206,12 +199,12 @@ public:
 
     void SetBoundingBox(const PblBox& box) { m_bbox = box; }
 
-    static unsigned int GetNumD3DPrimitives(D3DPRIMITIVETYPE primType,
+    static unsigned int GetNumD3DPrimitives(RedPrimitiveType primType,
                                             unsigned int uiNumVertices);
 
     pcRedIndexBuffer* m_indexBuffer;
     pcRedVertexBuffer* m_vertexBuffer;
-    D3DPRIMITIVETYPE m_primType;
+    RedPrimitiveType m_primType;
     unsigned int m_startVertex;
     unsigned int m_startIndex;
     unsigned int m_primCount;

@@ -1,753 +1,8 @@
-#ifndef SWBF2_GRAPHICS_PC_FAKED3D_H
-#define SWBF2_GRAPHICS_PC_FAKED3D_H
+#ifndef SWBF2_GRAPHICS_PC_PCREDRENDERER_H
+#define SWBF2_GRAPHICS_PC_PCREDRENDERER_H
 
 #include <stddef.h>
 #include <d3d9.h>
-
-
-// VTABLE: SWBF2 0x00772700
-class FakeD3D : public IDirect3D9
-{
-public:
-
-    STDMETHOD(QueryInterface)(REFIID riid, void** ppvObj);
-    STDMETHOD_(ULONG, AddRef)();
-    STDMETHOD_(ULONG, Release)();
-
-    STDMETHOD(RegisterSoftwareDevice)(void* pInitializeFunction);
-    STDMETHOD_(UINT, GetAdapterCount)();
-    STDMETHOD(GetAdapterIdentifier)(UINT Adapter, DWORD Flags,
-                                    D3DADAPTER_IDENTIFIER9* pIdentifier);
-    STDMETHOD_(UINT, GetAdapterModeCount)(UINT Adapter, D3DFORMAT Format);
-    STDMETHOD(EnumAdapterModes)(UINT Adapter, D3DFORMAT Format, UINT Mode,
-                                D3DDISPLAYMODE* pMode);
-    STDMETHOD(GetAdapterDisplayMode)(UINT Adapter, D3DDISPLAYMODE* pMode);
-    STDMETHOD(CheckDeviceType)(UINT Adapter, D3DDEVTYPE DevType,
-                               D3DFORMAT AdapterFormat,
-                               D3DFORMAT BackBufferFormat, BOOL bWindowed);
-    STDMETHOD(CheckDeviceFormat)(UINT Adapter, D3DDEVTYPE DeviceType,
-                                 D3DFORMAT AdapterFormat, DWORD Usage,
-                                 D3DRESOURCETYPE RType, D3DFORMAT CheckFormat);
-    STDMETHOD(CheckDeviceMultiSampleType)(UINT Adapter, D3DDEVTYPE DeviceType,
-                                          D3DFORMAT SurfaceFormat,
-                                          BOOL Windowed,
-                                          D3DMULTISAMPLE_TYPE MultiSampleType,
-                                          DWORD* pQualityLevels);
-    STDMETHOD(CheckDepthStencilMatch)(UINT Adapter, D3DDEVTYPE DeviceType,
-                                      D3DFORMAT AdapterFormat,
-                                      D3DFORMAT RenderTargetFormat,
-                                      D3DFORMAT DepthStencilFormat);
-    STDMETHOD(CheckDeviceFormatConversion)(UINT Adapter, D3DDEVTYPE DeviceType,
-                                           D3DFORMAT SourceFormat,
-                                           D3DFORMAT TargetFormat);
-    STDMETHOD(GetDeviceCaps)(UINT Adapter, D3DDEVTYPE DeviceType,
-                             D3DCAPS9* pCaps);
-    STDMETHOD_(HMONITOR, GetAdapterMonitor)(UINT Adapter);
-    STDMETHOD(CreateDevice)(UINT Adapter, D3DDEVTYPE DeviceType,
-                            HWND hFocusWindow, DWORD BehaviorFlags,
-                            D3DPRESENT_PARAMETERS* pPresentationParameters,
-                            IDirect3DDevice9** ppReturnedDeviceInterface);
-};
-
- 
-
- #endif
-
-#ifndef SWBF2_GRAPHICS_PC_FAKED3DCUBETEXTURE_H
-#define SWBF2_GRAPHICS_PC_FAKED3DCUBETEXTURE_H
-
-#include <d3d9.h>
-
-
-// VTABLE: SWBF2 0x007723ec
-class FakeD3DCubeTexture : public IDirect3DCubeTexture9
-{
-public:
-
-    FakeD3DCubeTexture(int edgeLength, int levels)
-        : refCount(1),
-          lockCount(0),
-          length(edgeLength),
-          levels(levels),
-          bits(0)
-    {
-    }
-
-    STDMETHOD(QueryInterface)(REFIID riid, void** ppvObj);
-    STDMETHOD_(ULONG, AddRef)();
-    STDMETHOD_(ULONG, Release)();
-
-    STDMETHOD(GetDevice)(IDirect3DDevice9** ppDevice);
-    STDMETHOD(SetPrivateData)(REFGUID refguid, CONST void* pData,
-                              DWORD SizeOfData, DWORD Flags);
-    STDMETHOD(GetPrivateData)(REFGUID refguid, void* pData,
-                              DWORD* pSizeOfData);
-    STDMETHOD(FreePrivateData)(REFGUID refguid);
-    STDMETHOD_(DWORD, SetPriority)(DWORD PriorityNew);
-    STDMETHOD_(DWORD, GetPriority)();
-    STDMETHOD_(void, PreLoad)();
-    STDMETHOD_(D3DRESOURCETYPE, GetType)();
-
-    STDMETHOD_(DWORD, SetLOD)(DWORD LODNew);
-    STDMETHOD_(DWORD, GetLOD)();
-    STDMETHOD_(DWORD, GetLevelCount)();
-    STDMETHOD(SetAutoGenFilterType)(D3DTEXTUREFILTERTYPE FilterType);
-    STDMETHOD_(D3DTEXTUREFILTERTYPE, GetAutoGenFilterType)();
-
-    STDMETHOD_(void, GenerateMipSubLevels)();
-
-    STDMETHOD(GetLevelDesc)(UINT Level, D3DSURFACE_DESC* pDesc);
-    STDMETHOD(GetCubeMapSurface)(D3DCUBEMAP_FACES FaceType, UINT Level,
-                                 IDirect3DSurface9** ppCubeMapSurface);
-    STDMETHOD(LockRect)(D3DCUBEMAP_FACES FaceType, UINT Level,
-                        D3DLOCKED_RECT* pLockedRect, CONST RECT* pRect,
-                        DWORD Flags);
-    STDMETHOD(UnlockRect)(D3DCUBEMAP_FACES FaceType, UINT Level);
-    STDMETHOD(AddDirtyRect)(D3DCUBEMAP_FACES FaceType,
-                            CONST RECT* pDirtyRect);
-
-    int refCount;
-    int lockCount;
-    int length;
-    int levels;
-    unsigned char* bits;
-};
-
- 
- 
- 
- 
- 
- 
-
- 
-
- #endif
-
-#ifndef SWBF2_GRAPHICS_PC_FAKED3DDEVICE_H
-#define SWBF2_GRAPHICS_PC_FAKED3DDEVICE_H
-
-#include <d3d9.h>
-
-
-// VTABLE: SWBF2 0x00772520
-class FakeD3DDevice : public IDirect3DDevice9
-{
-public:
-
-    FakeD3DDevice() : refCount(1) {}
-
-    STDMETHOD(QueryInterface)(REFIID riid, void** ppvObj);
-    STDMETHOD_(ULONG, AddRef)();
-    STDMETHOD_(ULONG, Release)();
-
-    STDMETHOD(TestCooperativeLevel)();
-    STDMETHOD_(UINT, GetAvailableTextureMem)();
-    STDMETHOD(EvictManagedResources)();
-    STDMETHOD(GetDirect3D)(IDirect3D9** ppD3D9);
-    STDMETHOD(GetDeviceCaps)(D3DCAPS9* pCaps);
-    STDMETHOD(GetDisplayMode)(UINT iSwapChain, D3DDISPLAYMODE* pMode);
-    STDMETHOD(GetCreationParameters)(
-        D3DDEVICE_CREATION_PARAMETERS* pParameters);
-    STDMETHOD(SetCursorProperties)(UINT XHotSpot, UINT YHotSpot,
-                                   IDirect3DSurface9* pCursorBitmap);
-    STDMETHOD_(void, SetCursorPosition)(int X, int Y, DWORD Flags);
-    STDMETHOD_(BOOL, ShowCursor)(BOOL bShow);
-    STDMETHOD(CreateAdditionalSwapChain)(
-        D3DPRESENT_PARAMETERS* pPresentationParameters,
-        IDirect3DSwapChain9** pSwapChain);
-    STDMETHOD(GetSwapChain)(UINT iSwapChain, IDirect3DSwapChain9** pSwapChain);
-    STDMETHOD_(UINT, GetNumberOfSwapChains)();
-    STDMETHOD(Reset)(D3DPRESENT_PARAMETERS* pPresentationParameters);
-    STDMETHOD(Present)(CONST RECT* pSourceRect, CONST RECT* pDestRect,
-                       HWND hDestWindowOverride, CONST RGNDATA* pDirtyRegion);
-    STDMETHOD(GetBackBuffer)(UINT iSwapChain, UINT iBackBuffer,
-                             D3DBACKBUFFER_TYPE Type,
-                             IDirect3DSurface9** ppBackBuffer);
-    STDMETHOD(GetRasterStatus)(UINT iSwapChain,
-                               D3DRASTER_STATUS* pRasterStatus);
-    STDMETHOD(SetDialogBoxMode)(BOOL bEnableDialogs);
-    STDMETHOD_(void, SetGammaRamp)(UINT iSwapChain, DWORD Flags,
-                                   CONST D3DGAMMARAMP* pRamp);
-    STDMETHOD_(void, GetGammaRamp)(UINT iSwapChain, D3DGAMMARAMP* pRamp);
-    STDMETHOD(CreateTexture)(UINT Width, UINT Height, UINT Levels, DWORD Usage,
-                             D3DFORMAT Format, D3DPOOL Pool,
-                             IDirect3DTexture9** ppTexture,
-                             HANDLE* pSharedHandle);
-    STDMETHOD(CreateVolumeTexture)(UINT Width, UINT Height, UINT Depth,
-                                   UINT Levels, DWORD Usage, D3DFORMAT Format,
-                                   D3DPOOL Pool,
-                                   IDirect3DVolumeTexture9** ppVolumeTexture,
-                                   HANDLE* pSharedHandle);
-    STDMETHOD(CreateCubeTexture)(UINT EdgeLength, UINT Levels, DWORD Usage,
-                                 D3DFORMAT Format, D3DPOOL Pool,
-                                 IDirect3DCubeTexture9** ppCubeTexture,
-                                 HANDLE* pSharedHandle);
-    STDMETHOD(CreateVertexBuffer)(UINT Length, DWORD Usage, DWORD FVF,
-                                  D3DPOOL Pool,
-                                  IDirect3DVertexBuffer9** ppVertexBuffer,
-                                  HANDLE* pSharedHandle);
-    STDMETHOD(CreateIndexBuffer)(UINT Length, DWORD Usage, D3DFORMAT Format,
-                                 D3DPOOL Pool,
-                                 IDirect3DIndexBuffer9** ppIndexBuffer,
-                                 HANDLE* pSharedHandle);
-    STDMETHOD(CreateRenderTarget)(UINT Width, UINT Height, D3DFORMAT Format,
-                                  D3DMULTISAMPLE_TYPE MultiSample,
-                                  DWORD MultisampleQuality, BOOL Lockable,
-                                  IDirect3DSurface9** ppSurface,
-                                  HANDLE* pSharedHandle);
-    STDMETHOD(CreateDepthStencilSurface)(UINT Width, UINT Height,
-                                         D3DFORMAT Format,
-                                         D3DMULTISAMPLE_TYPE MultiSample,
-                                         DWORD MultisampleQuality,
-                                         BOOL Discard,
-                                         IDirect3DSurface9** ppSurface,
-                                         HANDLE* pSharedHandle);
-    STDMETHOD(UpdateSurface)(IDirect3DSurface9* pSourceSurface,
-                             CONST RECT* pSourceRect,
-                             IDirect3DSurface9* pDestinationSurface,
-                             CONST POINT* pDestPoint);
-    STDMETHOD(UpdateTexture)(IDirect3DBaseTexture9* pSourceTexture,
-                             IDirect3DBaseTexture9* pDestinationTexture);
-    STDMETHOD(GetRenderTargetData)(IDirect3DSurface9* pRenderTarget,
-                                   IDirect3DSurface9* pDestSurface);
-    STDMETHOD(GetFrontBufferData)(UINT iSwapChain,
-                                  IDirect3DSurface9* pDestSurface);
-    STDMETHOD(StretchRect)(IDirect3DSurface9* pSourceSurface,
-                           CONST RECT* pSourceRect,
-                           IDirect3DSurface9* pDestSurface,
-                           CONST RECT* pDestRect, D3DTEXTUREFILTERTYPE Filter);
-    STDMETHOD(ColorFill)(IDirect3DSurface9* pSurface, CONST RECT* pRect,
-                         D3DCOLOR color);
-    STDMETHOD(CreateOffscreenPlainSurface)(UINT Width, UINT Height,
-                                           D3DFORMAT Format, D3DPOOL Pool,
-                                           IDirect3DSurface9** ppSurface,
-                                           HANDLE* pSharedHandle);
-    STDMETHOD(SetRenderTarget)(DWORD RenderTargetIndex,
-                               IDirect3DSurface9* pRenderTarget);
-    STDMETHOD(GetRenderTarget)(DWORD RenderTargetIndex,
-                               IDirect3DSurface9** ppRenderTarget);
-    STDMETHOD(SetDepthStencilSurface)(IDirect3DSurface9* pNewZStencil);
-    STDMETHOD(GetDepthStencilSurface)(IDirect3DSurface9** ppZStencilSurface);
-    STDMETHOD(BeginScene)();
-    STDMETHOD(EndScene)();
-    STDMETHOD(Clear)(DWORD Count, CONST D3DRECT* pRects, DWORD Flags,
-                     D3DCOLOR Color, float Z, DWORD Stencil);
-    STDMETHOD(SetTransform)(D3DTRANSFORMSTATETYPE State,
-                            CONST D3DMATRIX* pMatrix);
-    STDMETHOD(GetTransform)(D3DTRANSFORMSTATETYPE State, D3DMATRIX* pMatrix);
-    STDMETHOD(MultiplyTransform)(D3DTRANSFORMSTATETYPE, CONST D3DMATRIX*);
-    STDMETHOD(SetViewport)(CONST D3DVIEWPORT9* pViewport);
-    STDMETHOD(GetViewport)(D3DVIEWPORT9* pViewport);
-    STDMETHOD(SetMaterial)(CONST D3DMATERIAL9* pMaterial);
-    STDMETHOD(GetMaterial)(D3DMATERIAL9* pMaterial);
-    STDMETHOD(SetLight)(DWORD Index, CONST D3DLIGHT9*);
-    STDMETHOD(GetLight)(DWORD Index, D3DLIGHT9*);
-    STDMETHOD(LightEnable)(DWORD Index, BOOL Enable);
-    STDMETHOD(GetLightEnable)(DWORD Index, BOOL* pEnable);
-    STDMETHOD(SetClipPlane)(DWORD Index, CONST float* pPlane);
-    STDMETHOD(GetClipPlane)(DWORD Index, float* pPlane);
-    STDMETHOD(SetRenderState)(D3DRENDERSTATETYPE State, DWORD Value);
-    STDMETHOD(GetRenderState)(D3DRENDERSTATETYPE State, DWORD* pValue);
-    STDMETHOD(CreateStateBlock)(D3DSTATEBLOCKTYPE Type,
-                                IDirect3DStateBlock9** ppSB);
-    STDMETHOD(BeginStateBlock)();
-    STDMETHOD(EndStateBlock)(IDirect3DStateBlock9** ppSB);
-    STDMETHOD(SetClipStatus)(CONST D3DCLIPSTATUS9* pClipStatus);
-    STDMETHOD(GetClipStatus)(D3DCLIPSTATUS9* pClipStatus);
-    STDMETHOD(GetTexture)(DWORD Stage, IDirect3DBaseTexture9** ppTexture);
-    STDMETHOD(SetTexture)(DWORD Stage, IDirect3DBaseTexture9* pTexture);
-    STDMETHOD(GetTextureStageState)(DWORD Stage, D3DTEXTURESTAGESTATETYPE Type,
-                                    DWORD* pValue);
-    STDMETHOD(SetTextureStageState)(DWORD Stage, D3DTEXTURESTAGESTATETYPE Type,
-                                    DWORD Value);
-    STDMETHOD(GetSamplerState)(DWORD Sampler, D3DSAMPLERSTATETYPE Type,
-                               DWORD* pValue);
-    STDMETHOD(SetSamplerState)(DWORD Sampler, D3DSAMPLERSTATETYPE Type,
-                               DWORD Value);
-    STDMETHOD(ValidateDevice)(DWORD* pNumPasses);
-    STDMETHOD(SetPaletteEntries)(UINT PaletteNumber,
-                                 CONST PALETTEENTRY* pEntries);
-    STDMETHOD(GetPaletteEntries)(UINT PaletteNumber, PALETTEENTRY* pEntries);
-    STDMETHOD(SetCurrentTexturePalette)(UINT PaletteNumber);
-    STDMETHOD(GetCurrentTexturePalette)(UINT* PaletteNumber);
-    STDMETHOD(SetScissorRect)(CONST RECT* pRect);
-    STDMETHOD(GetScissorRect)(RECT* pRect);
-    STDMETHOD(SetSoftwareVertexProcessing)(BOOL bSoftware);
-    STDMETHOD_(BOOL, GetSoftwareVertexProcessing)();
-    STDMETHOD(SetNPatchMode)(float nSegments);
-    STDMETHOD_(float, GetNPatchMode)();
-    STDMETHOD(DrawPrimitive)(D3DPRIMITIVETYPE PrimitiveType, UINT StartVertex,
-                             UINT PrimitiveCount);
-    STDMETHOD(DrawIndexedPrimitive)(D3DPRIMITIVETYPE, INT BaseVertexIndex,
-                                    UINT MinVertexIndex, UINT NumVertices,
-                                    UINT startIndex, UINT primCount);
-    STDMETHOD(DrawPrimitiveUP)(D3DPRIMITIVETYPE PrimitiveType,
-                               UINT PrimitiveCount,
-                               CONST void* pVertexStreamZeroData,
-                               UINT VertexStreamZeroStride);
-    STDMETHOD(DrawIndexedPrimitiveUP)(D3DPRIMITIVETYPE PrimitiveType,
-                                      UINT MinVertexIndex, UINT NumVertices,
-                                      UINT PrimitiveCount,
-                                      CONST void* pIndexData,
-                                      D3DFORMAT IndexDataFormat,
-                                      CONST void* pVertexStreamZeroData,
-                                      UINT VertexStreamZeroStride);
-    STDMETHOD(ProcessVertices)(UINT SrcStartIndex, UINT DestIndex,
-                               UINT VertexCount,
-                               IDirect3DVertexBuffer9* pDestBuffer,
-                               IDirect3DVertexDeclaration9* pVertexDecl,
-                               DWORD Flags);
-    STDMETHOD(CreateVertexDeclaration)(
-        CONST D3DVERTEXELEMENT9* pVertexElements,
-        IDirect3DVertexDeclaration9** ppDecl);
-    STDMETHOD(SetVertexDeclaration)(IDirect3DVertexDeclaration9* pDecl);
-    STDMETHOD(GetVertexDeclaration)(IDirect3DVertexDeclaration9** ppDecl);
-    STDMETHOD(SetFVF)(DWORD FVF);
-    STDMETHOD(GetFVF)(DWORD* pFVF);
-    STDMETHOD(CreateVertexShader)(CONST DWORD* pFunction,
-                                  IDirect3DVertexShader9** ppShader);
-    STDMETHOD(SetVertexShader)(IDirect3DVertexShader9* pShader);
-    STDMETHOD(GetVertexShader)(IDirect3DVertexShader9** ppShader);
-    STDMETHOD(SetVertexShaderConstantF)(UINT StartRegister,
-                                        CONST float* pConstantData,
-                                        UINT Vector4fCount);
-    STDMETHOD(GetVertexShaderConstantF)(UINT StartRegister,
-                                        float* pConstantData,
-                                        UINT Vector4fCount);
-    STDMETHOD(SetVertexShaderConstantI)(UINT StartRegister,
-                                        CONST int* pConstantData,
-                                        UINT Vector4iCount);
-    STDMETHOD(GetVertexShaderConstantI)(UINT StartRegister, int* pConstantData,
-                                        UINT Vector4iCount);
-    STDMETHOD(SetVertexShaderConstantB)(UINT StartRegister,
-                                        CONST BOOL* pConstantData,
-                                        UINT BoolCount);
-    STDMETHOD(GetVertexShaderConstantB)(UINT StartRegister,
-                                        BOOL* pConstantData, UINT BoolCount);
-    STDMETHOD(SetStreamSource)(UINT StreamNumber,
-                               IDirect3DVertexBuffer9* pStreamData,
-                               UINT OffsetInBytes, UINT Stride);
-    STDMETHOD(GetStreamSource)(UINT StreamNumber,
-                               IDirect3DVertexBuffer9** ppStreamData,
-                               UINT* pOffsetInBytes, UINT* pStride);
-    STDMETHOD(SetStreamSourceFreq)(UINT StreamNumber, UINT Setting);
-    STDMETHOD(GetStreamSourceFreq)(UINT StreamNumber, UINT* pSetting);
-    STDMETHOD(SetIndices)(IDirect3DIndexBuffer9* pIndexData);
-    STDMETHOD(GetIndices)(IDirect3DIndexBuffer9** ppIndexData);
-    STDMETHOD(CreatePixelShader)(CONST DWORD* pFunction,
-                                 IDirect3DPixelShader9** ppShader);
-    STDMETHOD(SetPixelShader)(IDirect3DPixelShader9* pShader);
-    STDMETHOD(GetPixelShader)(IDirect3DPixelShader9** ppShader);
-    STDMETHOD(SetPixelShaderConstantF)(UINT StartRegister,
-                                       CONST float* pConstantData,
-                                       UINT Vector4fCount);
-    STDMETHOD(GetPixelShaderConstantF)(UINT StartRegister,
-                                       float* pConstantData,
-                                       UINT Vector4fCount);
-    STDMETHOD(SetPixelShaderConstantI)(UINT StartRegister,
-                                       CONST int* pConstantData,
-                                       UINT Vector4iCount);
-    STDMETHOD(GetPixelShaderConstantI)(UINT StartRegister, int* pConstantData,
-                                       UINT Vector4iCount);
-    STDMETHOD(SetPixelShaderConstantB)(UINT StartRegister,
-                                       CONST BOOL* pConstantData,
-                                       UINT BoolCount);
-    STDMETHOD(GetPixelShaderConstantB)(UINT StartRegister, BOOL* pConstantData,
-                                       UINT BoolCount);
-    STDMETHOD(DrawRectPatch)(UINT Handle, CONST float* pNumSegs,
-                             CONST D3DRECTPATCH_INFO* pRectPatchInfo);
-    STDMETHOD(DrawTriPatch)(UINT Handle, CONST float* pNumSegs,
-                            CONST D3DTRIPATCH_INFO* pTriPatchInfo);
-    STDMETHOD(DeletePatch)(UINT Handle);
-    STDMETHOD(CreateQuery)(D3DQUERYTYPE Type, IDirect3DQuery9** ppQuery);
-
-    int refCount;
-};
-
- 
- 
-
- 
-
- #endif
-
-#ifndef SWBF2_GRAPHICS_PC_FAKED3DINDEXBUFFER_H
-#define SWBF2_GRAPHICS_PC_FAKED3DINDEXBUFFER_H
-
-#include <d3d9.h>
-
-
-// VTABLE: SWBF2 0x007724cc
-class FakeD3DIndexBuffer : public IDirect3DIndexBuffer9
-{
-public:
-
-    FakeD3DIndexBuffer(unsigned int length)
-        : refCount(1),
-          lockCount(0),
-          len(length),
-          bits(0)
-    {
-    }
-
-    STDMETHOD(QueryInterface)(REFIID riid, void** ppvObj);
-    STDMETHOD_(ULONG, AddRef)();
-    STDMETHOD_(ULONG, Release)();
-
-    STDMETHOD(GetDevice)(IDirect3DDevice9** ppDevice);
-    STDMETHOD(SetPrivateData)(REFGUID refguid, CONST void* pData,
-                              DWORD SizeOfData, DWORD Flags);
-    STDMETHOD(GetPrivateData)(REFGUID refguid, void* pData,
-                              DWORD* pSizeOfData);
-    STDMETHOD(FreePrivateData)(REFGUID refguid);
-    STDMETHOD_(DWORD, SetPriority)(DWORD PriorityNew);
-    STDMETHOD_(DWORD, GetPriority)();
-    STDMETHOD_(void, PreLoad)();
-    STDMETHOD_(D3DRESOURCETYPE, GetType)();
-
-    STDMETHOD(Lock)(UINT OffsetToLock, UINT SizeToLock, void** ppbData,
-                    DWORD Flags);
-    STDMETHOD(Unlock)();
-    STDMETHOD(GetDesc)(D3DINDEXBUFFER_DESC* pDesc);
-
-    int refCount;
-    int lockCount;
-    unsigned int len;
-    unsigned char* bits;
-};
-
- 
- 
- 
- 
- 
-
- 
-
- #endif
-
-#ifndef SWBF2_GRAPHICS_PC_FAKED3DSURFACE_H
-#define SWBF2_GRAPHICS_PC_FAKED3DSURFACE_H
-
-#include <d3d9.h>
-
-
-// VTABLE: SWBF2 0x00772448
-class FakeD3DSurface : public IDirect3DSurface9
-{
-public:
-
-    FakeD3DSurface() : refCount(1), bTracked(false) {}
-
-    STDMETHOD(QueryInterface)(REFIID riid, void** ppvObj);
-    STDMETHOD_(ULONG, AddRef)();
-    STDMETHOD_(ULONG, Release)();
-
-    STDMETHOD(GetDevice)(IDirect3DDevice9** ppDevice);
-    STDMETHOD(SetPrivateData)(REFGUID refguid, CONST void* pData,
-                              DWORD SizeOfData, DWORD Flags);
-    STDMETHOD(GetPrivateData)(REFGUID refguid, void* pData,
-                              DWORD* pSizeOfData);
-    STDMETHOD(FreePrivateData)(REFGUID refguid);
-    STDMETHOD_(DWORD, SetPriority)(DWORD PriorityNew);
-    STDMETHOD_(DWORD, GetPriority)();
-    STDMETHOD_(void, PreLoad)();
-    STDMETHOD_(D3DRESOURCETYPE, GetType)();
-
-    STDMETHOD(GetContainer)(REFIID riid, void** ppContainer);
-    STDMETHOD(GetDesc)(D3DSURFACE_DESC* pDesc);
-    STDMETHOD(LockRect)(D3DLOCKED_RECT* pLockedRect, CONST RECT* pRect,
-                        DWORD Flags);
-    STDMETHOD(UnlockRect)();
-    STDMETHOD(GetDC)(HDC* phdc);
-    STDMETHOD(ReleaseDC)(HDC hdc);
-
-    int refCount;
-    bool bTracked;
-};
-
- 
- 
-
- 
-
- #endif
-
-#ifndef SWBF2_GRAPHICS_PC_FAKED3DTEXTURE_H
-#define SWBF2_GRAPHICS_PC_FAKED3DTEXTURE_H
-
-#include <d3d9.h>
-
-
-// VTABLE: SWBF2 0x00772334
-class FakeD3DTexture : public IDirect3DTexture9
-{
-public:
-
-    FakeD3DTexture(unsigned int width, unsigned int height,
-                   unsigned int format, unsigned long ulUsage, D3DPOOL ePool)
-        : refCount(1),
-          lockCount(0),
-          w(width),
-          h(height),
-          fmt(format),
-          bits(0),
-          usage(ulUsage),
-          pool(ePool)
-    {
-    }
-
-    STDMETHOD(QueryInterface)(REFIID riid, void** ppvObj);
-    STDMETHOD_(ULONG, AddRef)();
-    STDMETHOD_(ULONG, Release)();
-
-    STDMETHOD(GetDevice)(IDirect3DDevice9** ppDevice);
-    STDMETHOD(SetPrivateData)(REFGUID refguid, CONST void* pData,
-                              DWORD SizeOfData, DWORD Flags);
-    STDMETHOD(GetPrivateData)(REFGUID refguid, void* pData,
-                              DWORD* pSizeOfData);
-    STDMETHOD(FreePrivateData)(REFGUID refguid);
-    STDMETHOD_(DWORD, SetPriority)(DWORD PriorityNew);
-    STDMETHOD_(DWORD, GetPriority)();
-    STDMETHOD_(void, PreLoad)();
-    STDMETHOD_(D3DRESOURCETYPE, GetType)();
-
-    STDMETHOD_(DWORD, SetLOD)(DWORD LODNew);
-    STDMETHOD_(DWORD, GetLOD)();
-    STDMETHOD_(DWORD, GetLevelCount)();
-    STDMETHOD(SetAutoGenFilterType)(D3DTEXTUREFILTERTYPE FilterType);
-    STDMETHOD_(D3DTEXTUREFILTERTYPE, GetAutoGenFilterType)();
-
-    STDMETHOD_(void, GenerateMipSubLevels)();
-
-    STDMETHOD(GetLevelDesc)(UINT Level, D3DSURFACE_DESC* pDesc);
-    STDMETHOD(GetSurfaceLevel)(UINT Level,
-                               IDirect3DSurface9** ppSurfaceLevel);
-    STDMETHOD(LockRect)(UINT Level, D3DLOCKED_RECT* pLockedRect,
-                        CONST RECT* pRect, DWORD Flags);
-    STDMETHOD(UnlockRect)(UINT Level);
-    STDMETHOD(AddDirtyRect)(CONST RECT* pDirtyRect);
-
-    int refCount;
-    int lockCount;
-    unsigned int w;
-    unsigned int h;
-    unsigned int fmt;
-    unsigned char* bits;
-    unsigned long usage;
-    D3DPOOL pool;
-};
-
- 
- 
- 
- 
- 
- 
- 
-
- 
-
- #endif
-
-#ifndef SWBF2_GRAPHICS_PC_FAKED3DVERTEXBUFFER_H
-#define SWBF2_GRAPHICS_PC_FAKED3DVERTEXBUFFER_H
-
-#include <d3d9.h>
-
-
-// VTABLE: SWBF2 0x00772490
-class FakeD3DVertexBuffer : public IDirect3DVertexBuffer9
-{
-public:
-
-    FakeD3DVertexBuffer(unsigned int length)
-        : refCount(1),
-          lockCount(0),
-          len(length),
-          bits(0)
-    {
-    }
-
-    STDMETHOD(QueryInterface)(REFIID riid, void** ppvObj);
-    STDMETHOD_(ULONG, AddRef)();
-    STDMETHOD_(ULONG, Release)();
-
-    STDMETHOD(GetDevice)(IDirect3DDevice9** ppDevice);
-    STDMETHOD(SetPrivateData)(REFGUID refguid, CONST void* pData,
-                              DWORD SizeOfData, DWORD Flags);
-    STDMETHOD(GetPrivateData)(REFGUID refguid, void* pData,
-                              DWORD* pSizeOfData);
-    STDMETHOD(FreePrivateData)(REFGUID refguid);
-    STDMETHOD_(DWORD, SetPriority)(DWORD PriorityNew);
-    STDMETHOD_(DWORD, GetPriority)();
-    STDMETHOD_(void, PreLoad)();
-    STDMETHOD_(D3DRESOURCETYPE, GetType)();
-
-    STDMETHOD(Lock)(UINT OffsetToLock, UINT SizeToLock, void** ppbData,
-                    DWORD Flags);
-    STDMETHOD(Unlock)();
-    STDMETHOD(GetDesc)(D3DVERTEXBUFFER_DESC* pDesc);
-
-    int refCount;
-    int lockCount;
-    unsigned int len;
-    unsigned char* bits;
-};
-
- 
- 
- 
- 
- 
-
- 
-
- #endif
-
-#ifndef SWBF2_GRAPHICS_PC_FAKED3DVERTEXDECLARATION_H
-#define SWBF2_GRAPHICS_PC_FAKED3DVERTEXDECLARATION_H
-
-#include <d3d9.h>
-
-
-// VTABLE: SWBF2 0x00772508
-class FakeD3DVertexDeclaration : public IDirect3DVertexDeclaration9
-{
-public:
-
-    FakeD3DVertexDeclaration() : refCount(1) {}
-
-    STDMETHOD(QueryInterface)(REFIID riid, void** ppvObj);
-    STDMETHOD_(ULONG, AddRef)();
-    STDMETHOD_(ULONG, Release)();
-
-    STDMETHOD(GetDevice)(IDirect3DDevice9** ppDevice);
-    STDMETHOD(GetDeclaration)(D3DVERTEXELEMENT9* pElement, UINT* pNumElements);
-
-    int refCount;
-};
-
-class FakeD3DPixelShader : public IDirect3DPixelShader9
-{
-public:
-
-    FakeD3DPixelShader() : refCount(1) {}
-
-    STDMETHOD(QueryInterface)(REFIID riid, void** ppvObj);
-    STDMETHOD_(ULONG, AddRef)();
-    STDMETHOD_(ULONG, Release)();
-
-    STDMETHOD(GetDevice)(IDirect3DDevice9** ppDevice);
-    STDMETHOD(GetFunction)(void* pData, UINT* pSizeOfData);
-
-    int refCount;
-};
-
-class FakeD3DStateBlock : public IDirect3DStateBlock9
-{
-public:
-
-    FakeD3DStateBlock() : refCount(1) {}
-
-    STDMETHOD(QueryInterface)(REFIID riid, void** ppvObj);
-    STDMETHOD_(ULONG, AddRef)();
-    STDMETHOD_(ULONG, Release)();
-
-    STDMETHOD(GetDevice)(IDirect3DDevice9** ppDevice);
-    STDMETHOD(Capture)();
-    STDMETHOD(Apply)();
-
-    int refCount;
-};
-
- 
- 
-
- 
-
- #endif
-
-#ifndef SWBF2_GRAPHICS_PC_FAKED3DVOLUMETEXTURE_H
-#define SWBF2_GRAPHICS_PC_FAKED3DVOLUMETEXTURE_H
-
-#include <d3d9.h>
-
-
-// VTABLE: SWBF2 0x00772390
-class FakeD3DVolumeTexture : public IDirect3DVolumeTexture9
-{
-public:
-
-    FakeD3DVolumeTexture(int width, int height, int depth, int levels,
-                         unsigned int format)
-        : refCount(1),
-          lockCount(0),
-          width(width),
-          height(height),
-          depth(depth),
-          levels(levels),
-          format(format)
-    {
-    }
-
-    STDMETHOD(QueryInterface)(REFIID riid, void** ppvObj);
-    STDMETHOD_(ULONG, AddRef)();
-    STDMETHOD_(ULONG, Release)();
-
-    STDMETHOD(GetDevice)(IDirect3DDevice9** ppDevice);
-    STDMETHOD(SetPrivateData)(REFGUID refguid, CONST void* pData,
-                              DWORD SizeOfData, DWORD Flags);
-    STDMETHOD(GetPrivateData)(REFGUID refguid, void* pData,
-                              DWORD* pSizeOfData);
-    STDMETHOD(FreePrivateData)(REFGUID refguid);
-    STDMETHOD_(DWORD, SetPriority)(DWORD PriorityNew);
-    STDMETHOD_(DWORD, GetPriority)();
-    STDMETHOD_(void, PreLoad)();
-    STDMETHOD_(D3DRESOURCETYPE, GetType)();
-
-    STDMETHOD_(DWORD, SetLOD)(DWORD LODNew);
-    STDMETHOD_(DWORD, GetLOD)();
-    STDMETHOD_(DWORD, GetLevelCount)();
-    STDMETHOD(SetAutoGenFilterType)(D3DTEXTUREFILTERTYPE FilterType);
-    STDMETHOD_(D3DTEXTUREFILTERTYPE, GetAutoGenFilterType)();
-
-    STDMETHOD_(void, GenerateMipSubLevels)();
-
-    STDMETHOD(GetLevelDesc)(UINT Level, D3DVOLUME_DESC* pDesc);
-    STDMETHOD(GetVolumeLevel)(UINT Level, IDirect3DVolume9** ppVolumeLevel);
-    STDMETHOD(LockBox)(UINT Level, D3DLOCKED_BOX* pLockedVolume,
-                       CONST D3DBOX* pBox, DWORD Flags);
-    STDMETHOD(UnlockBox)(UINT Level);
-    STDMETHOD(AddDirtyBox)(CONST D3DBOX* pDirtyBox);
-
-    int refCount;
-    int lockCount;
-    unsigned char* bits;
-    int width;
-    int height;
-    int depth;
-    int levels;
-    unsigned int format;
-};
-
- 
- 
- 
- 
- 
- 
- 
- 
- 
-
- 
-
- #endif
-
-#ifndef SWBF2_GRAPHICS_PC_PCREDRENDERER_H
-#define SWBF2_GRAPHICS_PC_PCREDRENDERER_H
 
 enum QualityT
 {
@@ -903,27 +158,7 @@ extern unsigned int gAdapter;
 #include "RedEngineFL/Graphics/RedMaterial.h"
 #include "PebbleFL/Common/PblVector.h"
 
-typedef D3DMULTISAMPLE_TYPE RedMultiSampleType;
-const D3DMULTISAMPLE_TYPE RED_MULTISAMPLE_NONE = D3DMULTISAMPLE_NONE;
-typedef _D3DFORMAT RedFormat;
-const decltype(D3DFMT_A8R8G8B8) RED_FMT_A8R8G8B8 = D3DFMT_A8R8G8B8;
-const decltype(D3DFMT_X8R8G8B8) RED_FMT_X8R8G8B8 = D3DFMT_X8R8G8B8;
-const decltype(D3DFMT_R5G6B5) RED_FMT_R5G6B5 = D3DFMT_R5G6B5;
-const decltype(D3DFMT_D24S8) RED_FMT_D24S8 = D3DFMT_D24S8;
-const decltype(D3DFMT_D16) RED_FMT_D16 = D3DFMT_D16;
-const decltype(D3DUSAGE_RENDERTARGET) RED_USAGE_RENDERTARGET = D3DUSAGE_RENDERTARGET;
-const decltype(D3DPOOL_DEFAULT) RED_POOL_DEFAULT = D3DPOOL_DEFAULT;
-const decltype(D3DPOOL_MANAGED) RED_POOL_MANAGED = D3DPOOL_MANAGED;
-const decltype(D3DCLEAR_TARGET) RED_CLEAR_TARGET = D3DCLEAR_TARGET;
-const decltype(D3DCLEAR_ZBUFFER) RED_CLEAR_ZBUFFER = D3DCLEAR_ZBUFFER;
-const decltype(D3DCLEAR_STENCIL) RED_CLEAR_STENCIL = D3DCLEAR_STENCIL;
-const decltype(D3DRS_ZENABLE) RED_RS_ZENABLE = D3DRS_ZENABLE;
-const decltype(D3DRS_COLORWRITEENABLE) RED_RS_COLORWRITEENABLE = D3DRS_COLORWRITEENABLE;
-const decltype(D3DZB_FALSE) RED_ZB_FALSE = D3DZB_FALSE;
-const decltype(D3DZB_TRUE) RED_ZB_TRUE = D3DZB_TRUE;
-const decltype(D3DCOLORWRITEENABLE_ALPHA) RED_COLORWRITEENABLE_ALPHA = D3DCOLORWRITEENABLE_ALPHA;
-const decltype(D3DPRESENT_INTERVAL_TWO) RED_PRESENT_INTERVAL_TWO = D3DPRESENT_INTERVAL_TWO;
-const decltype(D3DPRESENT_INTERVAL_IMMEDIATE) RED_PRESENT_INTERVAL_IMMEDIATE = D3DPRESENT_INTERVAL_IMMEDIATE;
+#include "pcRedBackend.h"
 
 struct DisplayRequestTag
 {
@@ -933,7 +168,7 @@ struct DisplayRequestTag
     unsigned short resY;
     bool windowed;
     bool vsync;
-    D3DMULTISAMPLE_TYPE ms;
+    RedMultiSampleType ms;
     unsigned long msq;
     bool bBorderless;
     unsigned int uiRefresh;
@@ -979,16 +214,6 @@ union SortIdT
 class RedTexture;
 class RedDepthSurface;
 class RedQuery;
-class RedLockedSurface;
-
-struct RedLockedImage
-{
-    void* pBits;
-    int iPitch;
-    unsigned int uiWidth;
-    unsigned int uiHeight;
-    RedLockedSurface* pSurface;
-};
 
 struct RedSurfaceInfo
 {
@@ -1294,8 +519,6 @@ public:
     static bool BeginFrame();
     static void BeginScene();
     static void Cleanup();
-    static IDirect3D9* CreateFakeD3D();
-    static IDirect3DDevice9* CreateFakeDevice();
     static void EndFrame();
     static void EndScene();
     static void Flush();
@@ -1330,7 +553,7 @@ public:
     static const PblVector3 TransformWorldPointToProjectionSpace(const PblVector3& vPoint);
 
     static void internalCleanupOcclusionQuery();
-    static IDirect3DQuery9* internalGetD3DVisibilityQuery();
+    static RedGpuQuery* internalGetD3DVisibilityQuery();
     static unsigned int internalGetTransformAndLightingID(unsigned int uiRVF,
                                                           unsigned int uiEnvState,
                                                           unsigned int uiPassCaps);
@@ -1380,8 +603,8 @@ public:
 
     static void pcUnregisterResetFunction(void(__cdecl* pFunction)(ResetFlagsT));
 
-    static bool pcCheckDepthStencilMatch(_D3DFORMAT renderTargetFormat,
-                                         _D3DFORMAT depthStencilFormat);
+    static bool pcCheckDepthStencilMatch(RedFormat renderTargetFormat,
+                                         RedFormat depthStencilFormat);
     static void pcSetClearColor(const RedColor& color);
 
     static RedColor pcGetClearColor();
@@ -1394,9 +617,7 @@ public:
 
     static const D3DADAPTER_IDENTIFIER9& pcGetAdaptorIdentifier();
 
-    static IDirect3DDevice9* pcGetDevice();
-
-    static const D3DCAPS9& pcGetDeviceCaps();
+    static const RedGpuCaps& pcGetDeviceCaps();
 
     static const RenderCapsT& pcGetRenderCaps();
 
@@ -1438,7 +659,7 @@ public:
 
     static void pcSetWaitForFrameQuery(bool bWait);
 
-    static bool pcMultiSampleSupported(unsigned int uiAdapter, D3DMULTISAMPLE_TYPE eType,
+    static bool pcMultiSampleSupported(unsigned int uiAdapter, RedMultiSampleType eType,
                                        unsigned long ulQuality, bool bWindowed);
 
     static void pcGetMultiSampleLevels(unsigned int uiAdapter, bool bWindowed,
@@ -1451,12 +672,12 @@ public:
     static void pcSetDisplayMode(unsigned int uiWidth, unsigned int uiHeight,
                                  DisplayLogic::DisplayMode eMode, unsigned int uiClientW,
                                  unsigned int uiClientH, bool bVSync,
-                                 D3DMULTISAMPLE_TYPE msType, unsigned long ulMSQuality);
+                                 RedMultiSampleType msType, unsigned long ulMSQuality);
 
     static bool pcApplyDisplayMode(unsigned int uiWidth, unsigned int uiHeight,
                                    DisplayLogic::DisplayMode eMode, unsigned int uiClientW,
                                    unsigned int uiClientH, bool bVSync,
-                                   D3DMULTISAMPLE_TYPE msType, unsigned long ulMSQuality);
+                                   RedMultiSampleType msType, unsigned long ulMSQuality);
 
     static void pcSetGammaRamp(const RedGammaRamp& ramp);
 
@@ -1495,10 +716,6 @@ public:
     static TransparentHeap<RenderItem*, unsigned int> m_transparentItems;
     static TransparentHeap<RenderItem*, unsigned int> m_posttransparentItems;
 
-    // GLOBAL: SWBF2 0x007f5948
-    static IDirect3D9* m_pD3D;
-    // GLOBAL: SWBF2 0x007f594c
-    static IDirect3DDevice9* m_pd3dDevice;
     // GLOBAL: SWBF2 0x007f5ecc -- 56 B, and the field/offset pairing is proved
 
     static D3DPRESENT_PARAMETERS m_d3dpp;
@@ -1526,7 +743,7 @@ public:
 
     // GLOBAL: SWBF2 0x007f5950 -- 304 B, D3DCAPS9, an exact size match with
 
-    static D3DCAPS9 m_deviceCaps;
+    static RedGpuCaps m_deviceCaps;
     // GLOBAL: SWBF2 0x007f5f08 -- 32 B, RenderCapsT. Located by the getter's
 
     static RenderCapsT m_renderCaps;
@@ -1569,6 +786,11 @@ public:
     static void internalStateStackInit();
 
     static void pcSetRenderState(D3DRENDERSTATETYPE eState, unsigned long ulValue);
+
+    static void pcSetRenderState(RedRenderState eState, unsigned long ulValue)
+    {
+        pcSetRenderState((D3DRENDERSTATETYPE)eState, ulValue);
+    }
 
     enum FOGFORBLEND_MODE
     {
@@ -1677,15 +899,15 @@ public:
     static bool m_bIsNearScene;
     // GLOBAL: SWBF2 0x007fa02c -- IDirect3DDevice9::GetBackBuffer's out slot
 
-    static IDirect3DSurface9* m_pBackBufferSurface;
+    static RedGpuSurface* m_pBackBufferSurface;
     // GLOBAL: SWBF2 0x007fa030 -- GetDepthStencilSurface's out slot
 
-    static IDirect3DSurface9* m_pDepthSurface;
+    static RedGpuSurface* m_pDepthSurface;
     // GLOBAL: SWBF2 0x007fa040 -- set to 0, i.e. "the back buffer", right after
 
     static RedTexture* m_curRenderTarget;
     // GLOBAL: SWBF2 0x007fa044 -- a copy of m_pDepthSurface (0x006b6e47).
-    static IDirect3DSurface9* m_curDepthTarget;
+    static RedGpuSurface* m_curDepthTarget;
     // GLOBAL: SWBF2 0x007fa058 -- 840 B = 210 dwords, and 0x007fa3a0 is exactly
 
     static unsigned long m_curRenderStateMode[210];
@@ -1698,10 +920,10 @@ public:
     // GLOBAL: SWBF2 0x007fa7e0 -- 896 B, sixteen samplers of fourteen types.
     static unsigned long m_curSamplerState[16][14];
     // GLOBAL: SWBF2 0x007fab60 -- 64 B, the memset at 0x006b6d94.
-    static IDirect3DVertexBuffer9* m_curStream[16];
+    static RedGpuVertexBuffer* m_curStream[16];
 
     // GLOBAL: SWBF2 0x007f60c8
-    static IDirect3DQuery9* m_pVisibility[4048];
+    static RedGpuQuery* m_pVisibility[4048];
     // GLOBAL: SWBF2 0x007fa014
     static pcRedPrimitive* m_occlusionQueryShapes[4];
 
@@ -1710,7 +932,7 @@ public:
     // GLOBAL: SWBF2 0x007fbe78
     static pcRedShader* m_systemShaders[6];
     // GLOBAL: SWBF2 0x007f5f04
-    static IDirect3DQuery9* m_pd3dQuery;
+    static RedGpuQuery* m_pd3dQuery;
 
     struct RenderStateUndo
     {

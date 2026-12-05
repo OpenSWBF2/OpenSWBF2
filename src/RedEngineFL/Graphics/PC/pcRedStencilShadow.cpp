@@ -192,7 +192,7 @@ void ShadowRenderable::Render(pcRedShader* pShader, const PblMatrix& matrix,
         memcpy(pIndexBuffer->Lock(m_iNumIndicesCapLit, uiStartIndexLit), m_pIndices,
                m_iNumIndicesCapLit * sizeof(unsigned short));
         pIndexBuffer->Unlock();
-        pcRedPrimitive* pPrim = pcRedPrimitive::Create(D3DPT_TRIANGLELIST, m_iNumIndicesCapLit / 3,
+        pcRedPrimitive* pPrim = pcRedPrimitive::Create(RED_PT_TRIANGLELIST, m_iNumIndicesCapLit / 3,
                                                        2, m_pShadowData->_iNumVertices,
                                                        uiStartVertex, pVertexBuffer,
                                                        uiStartIndexLit, pIndexBuffer);
@@ -209,7 +209,7 @@ void ShadowRenderable::Render(pcRedShader* pShader, const PblMatrix& matrix,
         memcpy(pIndexBuffer->Lock(m_iNumIndicesCapUnlit, uiStartIndexUnlit),
                m_pIndices + m_iNumIndicesCapLit, m_iNumIndicesCapUnlit * sizeof(unsigned short));
         pIndexBuffer->Unlock();
-        pcRedPrimitive* pPrim = pcRedPrimitive::Create(D3DPT_TRIANGLELIST, m_iNumIndicesCapUnlit / 3,
+        pcRedPrimitive* pPrim = pcRedPrimitive::Create(RED_PT_TRIANGLELIST, m_iNumIndicesCapUnlit / 3,
                                                        2, m_pShadowData->_iNumVertices,
                                                        uiStartVertex, pVertexBuffer,
                                                        uiStartIndexUnlit, pIndexBuffer);
@@ -224,7 +224,7 @@ void ShadowRenderable::Render(pcRedShader* pShader, const PblMatrix& matrix,
 
     if (m_iNumSilhouetteVertices)
     {
-        pcRedPrimitive* pPrim = pcRedPrimitive::Create(D3DPT_TRIANGLESTRIP, 2, sizeof(PblVector3),
+        pcRedPrimitive* pPrim = pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, 2, sizeof(PblVector3),
                                                        m_iNumSilhouetteVertices, 0, false);
         memcpy(pPrim->BeginVertexData(), m_pSilhouetteVertices,
                m_iNumSilhouetteVertices * sizeof(PblVector3));
@@ -1064,7 +1064,7 @@ void RedStencilShadow::ReadGPUShadowData(PblFileChunk& chunk, ShadowSegment* pSe
     }
 
     pcRedPrimitive* pPrimitive = pcRedPrimitive::Create(
-        (D3DPRIMITIVETYPE)uiPrimType, uiPrimCount, uiVertexFormat, uiNumVertices,
+        (RedPrimitiveType)uiPrimType, uiPrimCount, uiVertexFormat, uiNumVertices,
         uiStartVertex, pVertexBuffer, uiStartIndex, pIndexBuffer);
     pSegment->m_pPrimitive = pPrimitive;
     pPrimitive->m_bbox = m_pModel->_BoundingBox;

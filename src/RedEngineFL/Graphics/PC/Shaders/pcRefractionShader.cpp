@@ -639,11 +639,11 @@ void pcRefractionShader::_StaticInit() const
     PIPELINE1_INV_STATE_MAP[5] = 15;
 
     s_projectedBump =
-        (RedRenderer::pcGetDeviceCaps().TextureCaps & D3DPTEXTURECAPS_NOPROJECTEDBUMPENV) == 0;
+        (RedRenderer::pcGetDeviceCaps().TextureCaps & RED_PTEXTURECAPS_NOPROJECTEDBUMPENV) == 0;
 
     s_bumpEnable =
         RedRenderer::pcGetRenderCaps().pipeline != PIPELINE_FIXED ||
-        ((RedRenderer::pcGetDeviceCaps().TextureOpCaps & D3DTEXOPCAPS_BUMPENVMAP) &&
+        ((RedRenderer::pcGetDeviceCaps().TextureOpCaps & RED_TEXOPCAPS_BUMPENVMAP) &&
          s_projectedBump);
 }
 

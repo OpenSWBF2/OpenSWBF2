@@ -34,7 +34,7 @@ public:
     unsigned int GetHeight() const { return m_uiHeight; }
 
     unsigned int GetName() const { return m_uiNameHash; }
-    IDirect3DBaseTexture9* pcGetD3DTexture() const { return m_pTexture; }
+    RedGpuBaseTexture* pcGetD3DTexture() const { return m_pTexture; }
     bool pcHasDeviceTexture() const { return m_pTexture != 0; }
 
     static const RedTexture* GetFirst();
@@ -69,17 +69,17 @@ public:
         PC_REDTEXTURE_TYPE_FORCEDWORD = 0x7fffffff
     };
 
-    RedTexture(unsigned int uiWidth, unsigned int uiHeight, _D3DFORMAT format,
-               unsigned int uiLevels, unsigned int uiUsage, _D3DPOOL pool,
+    RedTexture(unsigned int uiWidth, unsigned int uiHeight, RedFormat format,
+               unsigned int uiLevels, unsigned int uiUsage, RedPool pool,
                unsigned int uiNameHash);
 
-    RedTexture(IDirect3DTexture9* pTexture, unsigned int uiNameHash);
+    RedTexture(RedGpuTexture* pTexture, unsigned int uiNameHash);
 
-    void pcInit(unsigned int uiWidth, unsigned int uiHeight, _D3DFORMAT format,
-                unsigned int uiLevels, unsigned int uiUsage, _D3DPOOL pool,
+    void pcInit(unsigned int uiWidth, unsigned int uiHeight, RedFormat format,
+                unsigned int uiLevels, unsigned int uiUsage, RedPool pool,
                 unsigned int uiNameHash);
 
-    void pcInit(IDirect3DBaseTexture9* pTexture, unsigned int uiNameHash);
+    void pcInit(RedGpuBaseTexture* pTexture, unsigned int uiNameHash);
 
     static void Init();
 
@@ -116,10 +116,10 @@ public:
     unsigned int m_uiDepth;
     unsigned int m_uiNumMipMaps;
 
-    _D3DFORMAT m_format;
+    RedFormat m_format;
     pcRedTextureTypeT m_type;
-    IDirect3DBaseTexture9* m_pTexture;
-    _D3DPOOL m_pool;
+    RedGpuBaseTexture* m_pTexture;
+    RedPool m_pool;
     unsigned int m_usage;
     unsigned int m_sizeInBytes;
     PblList<RedTexture>::Node m_listNode;

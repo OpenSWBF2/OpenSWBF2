@@ -1,4 +1,10 @@
 #include "pcRedDeviceEnumerator.h"
+#include "pcRedBackend.h"
+
+#ifdef OPENSWBF2_TEST
+#include <stdio.h>
+#include <string.h>
+#endif
 
 // GLOBAL: SWBF2 0x007857e0
 // __xmm@00000016000000140000002800000033
@@ -51,10 +57,6 @@ bool AppRequiresFullscreen = false;
 // ConfirmDeviceCallback
 bool (*ConfirmDeviceCallback)(D3DCAPS9* pCaps, VertexProcessingType vpType,
                               D3DFORMAT backBufferFormat) = 0;
-
-// GLOBAL: SWBF2 0x009cab08
-
-IDirect3D9* m_pD3D = 0;
 
 }
 
@@ -300,10 +302,10 @@ void BuildTextureFormatList(D3DDeviceCombo* pDeviceCombo)
     {
         const D3DFORMAT fmt = afmtTextureFormats[ifmt];
 
-        if (FAILED(m_pD3D->CheckDeviceFormat(pDeviceCombo->AdapterOrdinal,
-                                             pDeviceCombo->DevType,
-                                             pDeviceCombo->AdapterFormat,
-                                             0, D3DRTYPE_TEXTURE, fmt)))
+        if (FAILED(RedGetBackend().IsFormatSupported(pDeviceCombo->AdapterOrdinal,
+                                                     (RedFormat)pDeviceCombo->AdapterFormat,
+                                                     (RedFormat)pDeviceCombo->BackBufferFormat,
+                                                     (RedFormat)fmt, RED_FORMAT_USE_TEXTURE)))
         {
             continue;
         }
@@ -338,17 +340,17 @@ void BuildDepthStencilFormatList(D3DDeviceCombo* pDeviceCombo)
             continue;
         }
 
-        if (FAILED(m_pD3D->CheckDeviceFormat(pDeviceCombo->AdapterOrdinal,
-                                             pDeviceCombo->DevType,
-                                             pDeviceCombo->AdapterFormat,
-                                             D3DUSAGE_DEPTHSTENCIL, D3DRTYPE_SURFACE, fmt)))
+        if (FAILED(RedGetBackend().IsFormatSupported(pDeviceCombo->AdapterOrdinal,
+                                                     (RedFormat)pDeviceCombo->AdapterFormat,
+                                                     (RedFormat)pDeviceCombo->BackBufferFormat,
+                                                     (RedFormat)fmt, RED_FORMAT_USE_DEPTHSTENCIL)))
         {
             continue;
         }
-        if (FAILED(m_pD3D->CheckDepthStencilMatch(pDeviceCombo->AdapterOrdinal,
-                                                  pDeviceCombo->DevType,
-                                                  pDeviceCombo->AdapterFormat,
-                                                  pDeviceCombo->BackBufferFormat, fmt)))
+        if (FAILED(RedGetBackend().IsFormatSupported(pDeviceCombo->AdapterOrdinal,
+                                                     (RedFormat)pDeviceCombo->AdapterFormat,
+                                                     (RedFormat)pDeviceCombo->BackBufferFormat,
+                                                     (RedFormat)fmt, RED_FORMAT_USE_DEPTHMATCH)))
         {
             continue;
         }
@@ -374,11 +376,10 @@ void BuildMultiSampleTypeList(D3DDeviceCombo* pDeviceCombo)
         const D3DMULTISAMPLE_TYPE msType = amsTypeArray[ims];
         DWORD dwMSQuality;
 
-        if (FAILED(m_pD3D->CheckDeviceMultiSampleType(pDeviceCombo->AdapterOrdinal,
-                                                      pDeviceCombo->DevType,
-                                                      pDeviceCombo->BackBufferFormat,
-                                                      pDeviceCombo->IsWindowed,
-                                                      msType, &dwMSQuality)))
+        if (FAILED(RedGetBackend().CheckMultiSampleType(pDeviceCombo->AdapterOrdinal,
+                                                        (RedFormat)pDeviceCombo->BackBufferFormat,
+                                                        pDeviceCombo->IsWindowed,
+                                                        (RedMultiSampleType)msType, &dwMSQuality)))
         {
             continue;
         }
@@ -407,11 +408,10 @@ void BuildDSMSConflictList(D3DDeviceCombo* pDeviceCombo)
         {
             const D3DMULTISAMPLE_TYPE msType = ims->MSType;
 
-            if (SUCCEEDED(m_pD3D->CheckDeviceMultiSampleType(pDeviceCombo->AdapterOrdinal,
-                                                             pDeviceCombo->DevType,
-                                                             dsFmt,
-                                                             pDeviceCombo->IsWindowed,
-                                                             msType, 0)))
+            if (SUCCEEDED(RedGetBackend().CheckMultiSampleType(pDeviceCombo->AdapterOrdinal,
+                                                               (RedFormat)dsFmt,
+                                                               pDeviceCombo->IsWindowed,
+                                                               (RedMultiSampleType)msType, 0)))
             {
                 continue;
             }
@@ -553,10 +553,9 @@ void EnumerateDeviceCombos(D3DDeviceInfo* pDeviceInfo, PblList<D3DFormat>* pAdap
                     continue;
                 }
 
-                if (FAILED(m_pD3D->CheckDeviceType(pDeviceInfo->AdapterOrdinal,
-                                                   pDeviceInfo->DevType,
-                                                   adapterFormat, backBufferFormat,
-                                                   bWindowed)))
+                if (FAILED(RedGetBackend().CheckDeviceType(pDeviceInfo->AdapterOrdinal,
+                                                           (RedFormat)adapterFormat,
+                                                           (RedFormat)backBufferFormat, bWindowed)))
                 {
                     continue;
                 }
@@ -626,8 +625,8 @@ void EnumerateDevices(D3DAdapterInfo* pAdapterInfo, PblList<D3DFormat>* pAdapter
         pDeviceInfo->AdapterOrdinal = pAdapterInfo->AdapterOrdinal;
         pDeviceInfo->DevType = adevTypeArray[iDeviceType];
 
-        if (FAILED(m_pD3D->GetDeviceCaps(pAdapterInfo->AdapterOrdinal, pDeviceInfo->DevType,
-                                         &pDeviceInfo->Caps)))
+        if (FAILED(RedGetBackend().GetAdapterCaps(pAdapterInfo->AdapterOrdinal,
+                                                  *(RedGpuCaps*)&pDeviceInfo->Caps)))
         {
             delete pDeviceInfo;
             continue;
@@ -655,21 +654,23 @@ void Enumerate(unsigned int uiMinColorChannelBits, unsigned int uiMinAlphaChanne
     AppMinDepthBits = uiMinDepthBits;
     AppMinStencilBits = uiMinStencilBits;
 
-    const UINT uiNumAdapters = m_pD3D->GetAdapterCount();
+    const UINT uiNumAdapters = RedGetBackend().GetAdapterCount();
     for (UINT uiAdapter = 0; uiAdapter < uiNumAdapters; ++uiAdapter)
     {
         D3DAdapterInfo* pAdapterInfo = new D3DAdapterInfo;
         pAdapterInfo->AdapterOrdinal = uiAdapter;
-        m_pD3D->GetAdapterIdentifier(uiAdapter, 0, &pAdapterInfo->AdapterIdentifier);
+        RedGetBackend().GetAdapterIdentifier(uiAdapter,
+                                             (RedGpuAdapterId*)&pAdapterInfo->AdapterIdentifier);
 
         adapterFormatList.Clear();
 
         const UINT uiNumAdapterModes =
-            m_pD3D->GetAdapterModeCount(uiAdapter, D3DFMT_X8R8G8B8);
+            RedGetBackend().GetAdapterModeCount(uiAdapter, RED_FMT_X8R8G8B8);
         for (UINT uiMode = 0; uiMode < uiNumAdapterModes; ++uiMode)
         {
             D3DDISPLAYMODE displayMode;
-            m_pD3D->EnumAdapterModes(uiAdapter, D3DFMT_X8R8G8B8, uiMode, &displayMode);
+            RedGetBackend().EnumAdapterModes(uiAdapter, RED_FMT_X8R8G8B8, uiMode,
+                                             (RedGpuDisplayMode*)&displayMode);
 
             if (displayMode.Width < AppMinFullscreenWidth)
             {
@@ -766,9 +767,112 @@ PblList<D3DAdapterInfo>& GetDeviceList()
     return m_AdapterInfoList;
 }
 
-// FUNCTION: SWBF2 0x00717200
-void Init(IDirect3D9* pD3D)
+#ifdef OPENSWBF2_TEST
+static void Append(char* pcLine, size_t uSize, const char* pcFormat, unsigned int uiValue)
 {
-    m_pD3D = pD3D;
+    const size_t uUsed = strlen(pcLine);
+    if (uUsed + 1 < uSize)
+    {
+        _snprintf(pcLine + uUsed, uSize - uUsed - 1, pcFormat, uiValue);
+    }
 }
+
+template <class TYPE, class FUNC>
+static void AppendList(char* pcLine, size_t uSize, const char* pcName, const PblList<TYPE>& rList, FUNC fnValue)
+{
+    const size_t uUsed = strlen(pcLine);
+    if (uUsed + 1 < uSize)
+    {
+        _snprintf(pcLine + uUsed, uSize - uUsed - 1, " %s=", pcName);
+    }
+    bool bFirst = true;
+    for (typename PblList<TYPE>::Itor it = rList.Begin(); it != rList.End(); ++it)
+    {
+        Append(pcLine, uSize, bFirst ? "%u" : ",%u", fnValue(*it));
+        bFirst = false;
+    }
+}
+
+static unsigned int FormatOf(const D3DFormat& rFormat)
+{
+    return (unsigned int)rFormat.format;
+}
+
+static unsigned int MSTypeOf(const D3DMultisampleType& rType)
+{
+    return (unsigned int)rType.MSType;
+}
+
+static unsigned int MSQualityOf(const D3DMultisampleQuality& rQuality)
+{
+    return (unsigned int)rQuality.MSQuality;
+}
+
+static unsigned int ConflictOf(const D3DDSMSConflict& rConflict)
+{
+    return (unsigned int)rConflict.DSFormat * 100u + (unsigned int)rConflict.MSType;
+}
+
+static unsigned int VPTypeOf(const D3DVertexProcessingType& rType)
+{
+    return (unsigned int)rType.vpType;
+}
+
+static unsigned int IntervalOf(const D3DPresentInterval& rInterval)
+{
+    return (unsigned int)rInterval.presentInterval;
+}
+
+void DescribeLists(void (*pfnLine)(void* pUser, const char* pcLine), void* pUser)
+{
+    char acLine[2048];
+    memset(acLine, 0, sizeof(acLine));
+    Append(acLine, sizeof(acLine), "adapters=%u", (unsigned int)m_AdapterInfoList.GetCount());
+    pfnLine(pUser, acLine);
+    for (PblList<D3DAdapterInfo>::Itor ia = m_AdapterInfoList.Begin(); ia != m_AdapterInfoList.End(); ++ia)
+    {
+        memset(acLine, 0, sizeof(acLine));
+        Append(acLine, sizeof(acLine), "adapter=%u", (unsigned int)ia->AdapterOrdinal);
+        Append(acLine, sizeof(acLine), " modes=%u", (unsigned int)ia->DisplayModeList.GetCount());
+        Append(acLine, sizeof(acLine), " devices=%u", (unsigned int)ia->DeviceInfoList.GetCount());
+        Append(acLine, sizeof(acLine), " vendor=0x%08X", (unsigned int)ia->AdapterIdentifier.VendorId);
+        Append(acLine, sizeof(acLine), " device=0x%08X", (unsigned int)ia->AdapterIdentifier.DeviceId);
+        Append(acLine, sizeof(acLine), " name0=%u", (unsigned int)(unsigned char)ia->AdapterIdentifier.DeviceName[0]);
+        pfnLine(pUser, acLine);
+        for (PblList<D3DDisplayMode>::Itor im = ia->DisplayModeList.Begin(); im != ia->DisplayModeList.End(); ++im)
+        {
+            memset(acLine, 0, sizeof(acLine));
+            Append(acLine, sizeof(acLine), "mode=%u", (unsigned int)im->displayMode.Width);
+            Append(acLine, sizeof(acLine), "x%u", (unsigned int)im->displayMode.Height);
+            Append(acLine, sizeof(acLine), "@%u", (unsigned int)im->displayMode.RefreshRate);
+            Append(acLine, sizeof(acLine), " format=%u", (unsigned int)im->displayMode.Format);
+            pfnLine(pUser, acLine);
+        }
+        for (PblList<D3DDeviceInfo>::Itor id = ia->DeviceInfoList.Begin(); id != ia->DeviceInfoList.End(); ++id)
+        {
+            memset(acLine, 0, sizeof(acLine));
+            Append(acLine, sizeof(acLine), "devtype=%u", (unsigned int)id->DevType);
+            Append(acLine, sizeof(acLine), " combos=%u", (unsigned int)id->DeviceComboList.GetCount());
+            Append(acLine, sizeof(acLine), " devcaps=0x%08X", (unsigned int)id->Caps.DevCaps);
+            Append(acLine, sizeof(acLine), " presentintervals=0x%08X", (unsigned int)id->Caps.PresentationIntervals);
+            pfnLine(pUser, acLine);
+            for (PblList<D3DDeviceCombo>::Itor ic = id->DeviceComboList.Begin(); ic != id->DeviceComboList.End(); ++ic)
+            {
+                memset(acLine, 0, sizeof(acLine));
+                Append(acLine, sizeof(acLine), "combo windowed=%u", ic->IsWindowed ? 1u : 0u);
+                Append(acLine, sizeof(acLine), " adapterformat=%u", (unsigned int)ic->AdapterFormat);
+                Append(acLine, sizeof(acLine), " backbuffer=%u", (unsigned int)ic->BackBufferFormat);
+                AppendList(acLine, sizeof(acLine), "depth", ic->DepthStencilFormatList, &FormatOf);
+                AppendList(acLine, sizeof(acLine), "textures", ic->TextureFormatList, &FormatOf);
+                AppendList(acLine, sizeof(acLine), "ms", ic->MultiSampleTypeList, &MSTypeOf);
+                AppendList(acLine, sizeof(acLine), "msq", ic->MultiSampleQualityList, &MSQualityOf);
+                AppendList(acLine, sizeof(acLine), "conflicts", ic->DSMSConflictList, &ConflictOf);
+                AppendList(acLine, sizeof(acLine), "vp", ic->VertexProcessingTypeList, &VPTypeOf);
+                AppendList(acLine, sizeof(acLine), "intervals", ic->PresentIntervalList, &IntervalOf);
+                pfnLine(pUser, acLine);
+            }
+        }
+    }
+}
+#endif
 }

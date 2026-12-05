@@ -951,8 +951,6 @@ TEST_CASE_NAMED(FHardeningSourceTest23, "Unit::Hardening::d3d9-seam", "[EngineFi
                                                "uiVendor = RedRenderer::pcGetAdaptorIdentifier().VendorId;",
                                                "pTexture->pcGetD3DTexture()->Release();",
                                                "RedRenderer::internalGetD3DVisibilityQuery()->Release();",
-                                               "RedRenderer::CreateFakeD3D();",
-                                               "RedRenderer::CreateFakeDevice();",
                                                "RedRenderer::m_pd3dDevice->Present(0, 0, 0, 0);",
                                                "pObject = Direct3DCreate9(32);",
                                                "D3DXCheckTextureRequirements(0, 0, 0, 0, 0, 0, 0);",
@@ -991,12 +989,29 @@ TEST_CASE_NAMED(FHardeningSourceTest24, "Unit::Hardening::shader-bytecode-test-o
     Hardening::MemoryTree kTree;
     kTree.Add("src\\RedEngineFL\\Graphics\\PC\\pcGammaPass.cpp", Content({"hr = pDevice->CreatePixelShader(kPS, &p);"}));
     kTree.Add("src\\RedEngineFL\\Graphics\\PC\\pcRedPixelShader.cpp",
-              Content({"int a;", "hr = pcGetDevice()->CreatePixelShader((const DWORD*)pBytes, &m_pD3DPixelShader);"}));
+              Content({"int a;", "hr = RedGetBackend().CreatePixelShader((const DWORD*)pBytes, &m_pD3DPixelShader);"}));
     kTree.Add("src\\RedEngineFL\\Graphics\\PC\\pcRedVertexShader.cpp",
-              Content({"hr = pcGetDevice()->CreateVertexShader((const DWORD*)pBytes, &m_pD3DVertexShader);"}));
-    kTree.Add("src\\RedEngineFL\\Graphics\\PC\\pcRedRenderer.cpp",
-              Content({"STDMETHODIMP FakeD3DDevice::CreatePixelShader(CONST DWORD*, IDirect3DPixelShader9**)"}));
-    kTree.Add("src\\RedEngineFL\\Graphics\\PC\\pcRedRenderer.h", Content({"STDMETHOD(CreateVertexShader)(CONST DWORD*);"}));
+              Content({"hr = RedGetBackend().CreateVertexShader((const DWORD*)pBytes, &m_pD3DVertexShader);"}));
+    kTree.Add("src\\RedEngineFL\\Graphics\\PC\\pcRedBackend.h",
+              Content({"virtual long CreatePixelShader(const unsigned long* pulFunction, RedGpuPixelShader** ppShader) = 0;"}));
+    kTree.Add("src\\RedEngineFL\\Graphics\\PC\\pcRedBackendD3D9.h",
+              Content({"long CreateVertexShader(const unsigned long* pulFunction, RedGpuVertexShader** ppShader) override;"}));
+    kTree.Add("src\\RedEngineFL\\Graphics\\PC\\pcRedBackendD3D9.cpp",
+              Content({"return m_pDevice->CreatePixelShader(pulFunction, (IDirect3DPixelShader9**)ppShader);"}));
+    kTree.Add("src\\RedEngineFL\\Graphics\\PC\\pcRedBackendNull.h",
+              Content({"long CreatePixelShader(const unsigned long* pulFunction, RedGpuPixelShader** ppShader) override;"}));
+    kTree.Add("src\\RedEngineFL\\Graphics\\PC\\pcRedBackendNull.cpp",
+              Content({"long RedBackendNull::CreateVertexShader(const unsigned long*, RedGpuVertexShader**)"}));
+    kTree.Add("src\\RedEngineFL\\Graphics\\PC\\pcRedBackendRecord.h",
+              Content({"#ifdef OPENSWBF2_TEST",
+                       "long CreatePixelShader(const unsigned long* pulFunction, RedGpuPixelShader** ppShader) override;",
+                       "#endif"}));
+    kTree.Add("src\\RedEngineFL\\Graphics\\PC\\pcRedBackendRecord.cpp",
+              Content({"#ifdef OPENSWBF2_TEST",
+                       "const long lResult = m_pInner->CreateVertexShader(pulFunction, ppShader);", "#endif"}));
+    kTree.Add("src\\RedEngineFL\\Graphics\\PC\\pcRedBackendScript.cpp",
+              Content({"bool CreatePixelShader(const unsigned long*) override"}));
+    kTree.Add("src\\RedEngineFL\\Graphics\\PC\\pcRedRenderer.cpp", Content({"int a;"}));
     kTree.Add(pcRetail, Content(kRetail));
     kTree.Add("src\\Battlefront2\\Source\\a.cpp", Content({"// CreateVertexShader", "int CreateVertexShaders;"}));
     std::string sDetail;
@@ -1008,6 +1023,30 @@ TEST_CASE_NAMED(FHardeningSourceTest24, "Unit::Hardening::shader-bytecode-test-o
                  Content({"int a;", "", "pDevice->CreateVertexShader((const DWORD*)(pBytes + uiOffset), &pShader);"}));
     CHECK(RowDetail("shader-bytecode-test-only", Input(kPlanted)) ==
           "src\\RedEngineFL\\Graphics\\PC\\pcRedShader.cpp:3 creates a shader program outside the listed files");
+
+    Hardening::MemoryTree kRenderer = kTree;
+    kRenderer.Add("src\\RedEngineFL\\Graphics\\PC\\pcRedRenderer.cpp",
+                  Content({"int a;", "STDMETHODIMP FakeD3DDevice::CreatePixelShader(CONST DWORD*, IDirect3DPixelShader9**)"}));
+    CHECK(RowDetail("shader-bytecode-test-only", Input(kRenderer)) ==
+          "src\\RedEngineFL\\Graphics\\PC\\pcRedRenderer.cpp:2 creates a shader program outside the listed files");
+
+    Hardening::MemoryTree kBackendCall = kTree;
+    kBackendCall.Add("src\\RedEngineFL\\Graphics\\PC\\pcRedShader.cpp",
+                     Content({"int a;", "RedGetBackend().CreatePixelShader((const DWORD*)pBytes, &pShader);"}));
+    CHECK(RowDetail("shader-bytecode-test-only", Input(kBackendCall)) ==
+          "src\\RedEngineFL\\Graphics\\PC\\pcRedShader.cpp:2 creates a shader program outside the listed files");
+
+    Hardening::MemoryTree kForward = kTree;
+    kForward.Add("src\\RedEngineFL\\Graphics\\PC\\pcRedBackendOther.cpp",
+                 Content({"#ifdef OPENSWBF2_TEST", "",
+                          "const long lResult = m_pInner->CreatePixelShader(pulFunction, ppShader);", "#endif"}));
+    CHECK(RowDetail("shader-bytecode-test-only", Input(kForward)) ==
+          "src\\RedEngineFL\\Graphics\\PC\\pcRedBackendOther.cpp:3 creates a shader program outside the listed files");
+
+    Hardening::MemoryTree kNoNull = kTree;
+    kNoNull.Add("src\\RedEngineFL\\Graphics\\PC\\pcRedBackendNull.cpp", Content({"int a;"}));
+    CHECK(RowDetail("shader-bytecode-test-only", Input(kNoNull)) ==
+          "src\\RedEngineFL\\Graphics\\PC\\pcRedBackendNull.cpp is listed and creates no shader program");
 
     Hardening::MemoryTree kOpen = kTree;
     kOpen.Add(pcRetail, Content({"bool ReadRetail()", "{", "    return pDevice->CreatePixelShader(pBytes, &p) == 0;", "}"}));
@@ -1054,4 +1093,107 @@ TEST_CASE_NAMED(FHardeningSourceTest24, "Unit::Hardening::shader-bytecode-test-o
     kStale.Add("src\\RedEngineFL\\Graphics\\PC\\pcGammaPass.cpp", Content({"int a;"}));
     CHECK(RowDetail("shader-bytecode-test-only", Input(kStale)) ==
           "src\\RedEngineFL\\Graphics\\PC\\pcGammaPass.cpp is listed and creates no shader program");
+}
+
+TEST_CASE_NAMED(FHardeningSourceTest25, "Unit::Hardening::backend-interface", "[EngineFilter]")
+{
+    const char* const pcHeader = "src\\RedEngineFL\\Graphics\\PC\\pcRedBackend.h";
+    const std::vector<std::string> kClean = {"struct RedGpuSurface;", "class RedBackend", "{", "public:",
+                                             "    virtual long Clear(unsigned long ulFlags) = 0;", "};"};
+    Hardening::MemoryTree kTree;
+    kTree.Add(pcHeader, Content(kClean));
+    kTree.Add("src\\RedEngineFL\\Graphics\\PC\\pcRedBackendD3D9.h",
+              Content({"#include <d3d9.h>", "IDirect3DDevice9* m_pDevice;"}));
+    std::string sDetail;
+    CHECK(RowPasses("backend-interface", Input(kTree), sDetail));
+    CHECK(sDetail.empty());
+
+    const std::vector<std::string> kPlanted = {"#include <d3d9.h>",
+                                               "#  include \"D3D9Types.h\"",
+                                               "#include <d3d11.h>",
+                                               "IDirect3DSurface9* pSurface;",
+                                               "LPDIRECT3DTEXTURE9 pTexture;",
+                                               "D3DFORMAT eFormat;",
+                                               "_D3DPOOL ePool;",
+                                               "class RedBackendD3D9;",
+                                               "long l = D3D_OK;"};
+    Hardening::MemoryTree kBad = kTree;
+    kBad.Add(pcHeader, Content(kPlanted));
+    std::vector<int> kAllLines;
+    for (size_t i = 0; i < kPlanted.size(); ++i)
+    {
+        kAllLines.push_back((int)i + 1);
+    }
+    CHECK(RowDetail("backend-interface", Input(kBad)) == LineHits(pcHeader, kAllLines));
+
+    Hardening::MemoryTree kMissing;
+    kMissing.Add("src\\RedEngineFL\\Graphics\\PC\\pcRedBackendD3D9.h", Content({"int a;"}));
+    CHECK(RowDetail("backend-interface", Input(kMissing)) == std::string(pcHeader) + " is missing");
+}
+
+TEST_CASE_NAMED(FHardeningSourceTest26, "Unit::Hardening::backend-device-calls", "[EngineFilter]")
+{
+    const std::vector<std::string> kPlanted = {"IDirect3DTexture9* pTexture;", "IDirect3DDevice9* pDevice;",
+                                               "LPDIRECT3DSURFACE9 pSurface;", "pObject = Direct3DCreate9(32);",
+                                               "IDirect3D9Ex* pObjectEx;", "IDirect3DDevice9Ex* pDeviceEx;",
+                                               "RedBackendD3D9& rBackend = RedGetBackendD3D9();",
+                                               "rBackend.GetDirect3D ()->CheckDeviceMultiSampleType(0);"};
+    Hardening::MemoryTree kTree;
+    kTree.Add("src\\RedEngineFL\\Graphics\\PC\\pcRedBackendD3D9.h", Content(kPlanted));
+    kTree.Add("src\\RedEngineFL\\Graphics\\PC\\pcRedBackendD3D9.cpp", Content(kPlanted));
+    kTree.Add("src\\RedEngineFL\\Graphics\\PC\\pcRedAutoSettings.h", Content(kPlanted));
+    kTree.Add("src\\RedEngineFL\\Graphics\\PC\\pcRedAutoSettings.cpp", Content(kPlanted));
+    kTree.Add("src\\FFmpegFL\\libavutil\\pixfmt.h", Content(kPlanted));
+    kTree.Add("src\\LuaFL\\src\\a.cpp", Content(kPlanted));
+    kTree.Add("src\\ZlibFL\\a.c", Content(kPlanted));
+    kTree.Add("src\\mimalloc\\src\\a.c", Content(kPlanted));
+    kTree.Add("src\\RedEngineFL\\Graphics\\PC\\pcRedRenderer.cpp",
+              Content({"// IDirect3DTexture9* pTexture;", "/* IDirect3DDevice9* pDevice;", "LPDIRECT3DSURFACE9 pSurface;",
+                       "Direct3DCreate9(32); */", "RedGpuTexture* pTexture;", "RedBackendD3D9 kBackend;"}));
+    std::string sDetail;
+    CHECK(RowPasses("backend-device-calls", Input(kTree), sDetail));
+    CHECK(sDetail.empty());
+
+    const char* const pcGame = "src\\RedEngineFL\\Graphics\\PC\\pcRedBackendNull.cpp";
+    for (size_t i = 0; i < kPlanted.size(); ++i)
+    {
+        Hardening::MemoryTree kBad = kTree;
+        kBad.Add(pcGame, Content({"int a;", kPlanted[i]}));
+        CHECK_MESSAGE(RowDetail("backend-device-calls", Input(kBad)) == LineHits(pcGame, {2}), kPlanted[i]);
+    }
+
+    Hardening::MemoryTree kOther = kTree;
+    kOther.Add("src\\Battlefront2\\Source\\a.cpp", Content(kPlanted));
+    CHECK(RowDetail("backend-device-calls", Input(kOther)) ==
+          LineHits("src\\Battlefront2\\Source\\a.cpp", {1, 2, 3, 4, 5, 6, 7, 8}));
+}
+
+TEST_CASE_NAMED(FHardeningSourceTest27, "Unit::Hardening::d3dx-decl", "[EngineFilter]")
+{
+    const std::vector<std::string> kPlanted = {"extern \"C\" HRESULT WINAPI D3DXLoadSurfaceFromSurface(void* pDest);",
+                                               "HRESULT WINAPI D3DXCheckTextureRequirements(void* pDevice);"};
+    Hardening::MemoryTree kTree;
+    kTree.Add("src\\RedEngineFL\\Graphics\\PC\\pcRedBackendD3D9.cpp", Content(kPlanted));
+    kTree.Add("src\\PebbleFL\\pc\\pcD3dxLink.cpp", Content(kPlanted));
+    kTree.Add("src\\PebbleFL\\pc\\pcD3dxLinkX86.cpp", Content(kPlanted));
+    kTree.Add("src\\PebbleFL\\pc\\pcD3dxMath.h", Content(kPlanted));
+    kTree.Add("src\\RedEngineFL\\Graphics\\PC\\pcRedTexture.cpp",
+              Content({"RedGetBackend().CheckTextureRequirements(0, 0, 0, 0, &format, RED_POOL_MANAGED);"}));
+    std::string sDetail;
+    CHECK(RowPasses("d3dx-decl", Input(kTree), sDetail));
+    CHECK(sDetail.empty());
+
+    const char* const apcBad[] = {"src\\RedEngineFL\\Graphics\\PC\\pcRedTexture.cpp",
+                                  "src\\RedEngineFL\\Graphics\\PC\\pcRedBackendNull.cpp",
+                                  "src\\RedEngineFL\\Graphics\\PC\\pcRedBackendD3D9.h"};
+    for (size_t f = 0; f < sizeof(apcBad) / sizeof(apcBad[0]); ++f)
+    {
+        for (size_t i = 0; i < kPlanted.size(); ++i)
+        {
+            Hardening::MemoryTree kBad = kTree;
+            kBad.Add(apcBad[f], Content({"int a;", kPlanted[i]}));
+            CHECK_MESSAGE(RowDetail("d3dx-decl", Input(kBad)) == LineHits(apcBad[f], {2}),
+                          apcBad[f] << ": " << kPlanted[i]);
+        }
+    }
 }

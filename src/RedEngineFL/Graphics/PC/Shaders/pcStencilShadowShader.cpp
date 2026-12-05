@@ -480,7 +480,7 @@ void pcStencilShadowShader::_StaticInit() const
     s_pSkinnedInputFormat[3] =
         pcRedVertexFormat::Create(0x5800, s_softskinned_generatenormal_ShadowFormat);
     s_bTwoSidedStencilTest =
-        (RedRenderer::pcGetDeviceCaps().StencilCaps & D3DSTENCILCAPS_TWOSIDED) != 0;
+        (RedRenderer::pcGetDeviceCaps().StencilCaps & RED_STENCILCAPS_TWOSIDED) != 0;
 }
 
 // SYNTHETIC: SWBF2 0x00409ea0

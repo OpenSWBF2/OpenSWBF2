@@ -3,11 +3,13 @@
 
 #include <algorithm>
 #include <stdio.h>
+#include <string.h>
 #include <string>
 #include <vector>
 
 #include "harness/compare.h"
 #include "harness/gamerun.h"
+#include "game/game_cases.h"
 #include "game/standard_case.h"
 #include "testutil.h"
 
@@ -99,12 +101,17 @@ void RunOutOfMemory(const char* pcName, const char* pcKind, const char* pcFatal)
     Finish(kRun, pcName);
 }
 
-void RunScenario(const char* pcName, const char* pcKind, const char* pcMission = kStandard)
+void ScenarioSetup(GameRun& kRun, const char* pcKind, const char* pcMission)
 {
-    GameRun kRun(pcName);
     kRun.AddArg(CrashArgs(pcKind, pcMission) + Cap());
     kRun.AddInGameTest("Game.Memory.MiOptions");
     kRun.AddInGameTest("Game.Crash.Scenario");
+}
+
+void RunScenario(const char* pcName, const char* pcKind)
+{
+    GameRun kRun(pcName);
+    CrashCaseSetup(kRun, pcKind);
     FinishPass(kRun, pcName);
 }
 
@@ -117,6 +124,20 @@ void ScenarioIni(GameRun& kRun, const char* pcKind)
     kRun.AddInGameTest("Game.Crash.Scenario");
 }
 
+bool IsIniKind(const char* pcKind)
+{
+    static const char* const sapcKinds[] = {"applyadapter", "adaptercancel", "adapteraccept", "menukeep",
+                                            "menusavefail", "menurevertsave", "menuapplyfail"};
+    for (size_t i = 0; i < sizeof(sapcKinds) / sizeof(sapcKinds[0]); ++i)
+    {
+        if (strcmp(pcKind, sapcKinds[i]) == 0)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 void CheckNoKeys(const std::string& sIni, const char* const* ppcKeys, size_t uKeys)
 {
     for (size_t i = 0; i < uKeys; ++i)
@@ -125,6 +146,32 @@ void CheckNoKeys(const std::string& sIni, const char* const* ppcKeys, size_t uKe
     }
 }
 
+}
+
+void CrashCaseSetup(GameRun& kRun, const char* pcKind)
+{
+    if (strcmp(pcKind, "resetlaterinit") == 0)
+    {
+        kRun.AddArg(CrashArgs(pcKind) + Cap());
+        kRun.ExpectEndsEarly();
+    }
+    else if (strcmp(pcKind, "resetfatal") == 0)
+    {
+        kRun.AddArg(CrashArgs(pcKind) + Cap());
+        ExpectCrash(kRun, 1, 1);
+        ExpectFatalLine(kRun, "^FATAL: device reset failed hr=0x8876086C");
+        kRun.AddExpectedMessage("^Reset reverting asked=\\d+x\\d+ windowed=\\d used=\\d+x\\d+ windowed=\\d",
+                                RedLog::Warning, EAutomationExpectedMessageFlags::Contains, 1);
+        kRun.AddExpectedError("^device reset failed$", EAutomationExpectedMessageFlags::Contains, 1);
+    }
+    else if (IsIniKind(pcKind))
+    {
+        ScenarioIni(kRun, pcKind);
+    }
+    else
+    {
+        ScenarioSetup(kRun, pcKind, kStandard);
+    }
 }
 
 TEST_CASE_NAMED(FCrashTest1, "Game::Crash::crash-nullderef", "[ProductFilter][Crash]")
@@ -323,7 +370,9 @@ TEST_CASE_NAMED(FCrashTest21, "Game::Crash::pool-full-strict", "[ProductFilter][
 
 TEST_CASE_NAMED(FCrashTest22, "Game::Crash::crash-stickdelete", "[ProductFilter][Crash]")
 {
-    RunScenario("crash-stickdelete", "stickdelete", "spa3c_ass");
+    GameRun kRun("crash-stickdelete");
+    ScenarioSetup(kRun, "stickdelete", "spa3c_ass");
+    FinishPass(kRun, "crash-stickdelete");
 }
 
 TEST_CASE_NAMED(FCrashTest23, "Game::Crash::crash-particlesound", "[ProductFilter][Crash]")
@@ -413,8 +462,7 @@ TEST_CASE_NAMED(FCrashTest32, "Game::Crash::crash-resetflap", "[ProductFilter][C
 TEST_CASE_NAMED(FCrashTest33, "Game::Crash::crash-resetlaterinit", "[ProductFilter][Crash]")
 {
     GameRun kRun("crash-resetlaterinit");
-    kRun.AddArg(CrashArgs("resetlaterinit") + Cap());
-    kRun.ExpectEndsEarly();
+    CrashCaseSetup(kRun, "resetlaterinit");
     Finish(kRun, "crash-resetlaterinit");
     const GameRunResult& r = kRun.Result();
     const int iClose = LineIndex(r, "Close deferred until loading finishes");
@@ -427,12 +475,7 @@ TEST_CASE_NAMED(FCrashTest33, "Game::Crash::crash-resetlaterinit", "[ProductFilt
 TEST_CASE_NAMED(FCrashTest34, "Game::Crash::crash-resetfatal", "[ProductFilter][Crash]")
 {
     GameRun kRun("crash-resetfatal");
-    kRun.AddArg(CrashArgs("resetfatal") + Cap());
-    ExpectCrash(kRun, 1, 1);
-    ExpectFatalLine(kRun, "^FATAL: device reset failed hr=0x8876086C");
-    kRun.AddExpectedMessage("^Reset reverting asked=\\d+x\\d+ windowed=\\d used=\\d+x\\d+ windowed=\\d", RedLog::Warning,
-                            EAutomationExpectedMessageFlags::Contains, 1);
-    kRun.AddExpectedError("^device reset failed$", EAutomationExpectedMessageFlags::Contains, 1);
+    CrashCaseSetup(kRun, "resetfatal");
     Finish(kRun, "crash-resetfatal");
     const GameRunResult& r = kRun.Result();
     CHECK(LineCount(r, "LogRender", RedLog::Fatal, "^device reset failed$") == 1);
@@ -500,7 +543,7 @@ TEST_CASE_NAMED(FCrashTest44, "Game::Crash::crash-gammadrawfail", "[ProductFilte
 TEST_CASE_NAMED(FCrashTest45, "Game::Crash::crash-applyadapter", "[ProductFilter][Crash]")
 {
     GameRun kRun("crash-applyadapter");
-    ScenarioIni(kRun, "applyadapter");
+    CrashCaseSetup(kRun, "applyadapter");
     FinishPass(kRun, "crash-applyadapter");
     CHECK_MESSAGE(kRun.Result().DisplayIni.empty(), "display.ini was written");
 }
@@ -508,7 +551,7 @@ TEST_CASE_NAMED(FCrashTest45, "Game::Crash::crash-applyadapter", "[ProductFilter
 TEST_CASE_NAMED(FCrashTest46, "Game::Crash::crash-adaptercancel", "[ProductFilter][Crash]")
 {
     GameRun kRun("crash-adaptercancel");
-    ScenarioIni(kRun, "adaptercancel");
+    CrashCaseSetup(kRun, "adaptercancel");
     FinishPass(kRun, "crash-adaptercancel");
     CHECK_MESSAGE(kRun.Result().DisplayIni.empty(), "display.ini was written");
 }
@@ -516,7 +559,7 @@ TEST_CASE_NAMED(FCrashTest46, "Game::Crash::crash-adaptercancel", "[ProductFilte
 TEST_CASE_NAMED(FCrashTest47, "Game::Crash::crash-adapteraccept", "[ProductFilter][Crash]")
 {
     GameRun kRun("crash-adapteraccept");
-    ScenarioIni(kRun, "adapteraccept");
+    CrashCaseSetup(kRun, "adapteraccept");
     FinishPass(kRun, "crash-adapteraccept");
     const std::string& sIni = kRun.Result().DisplayIni;
     CHECK(IniHasLine(sIni, "Adapter=0"));
@@ -533,7 +576,7 @@ TEST_CASE_NAMED(FCrashTest48, "Game::Crash::crash-menuconfirm", "[ProductFilter]
 TEST_CASE_NAMED(FCrashTest49, "Game::Crash::crash-menukeep", "[ProductFilter][Crash]")
 {
     GameRun kRun("crash-menukeep");
-    ScenarioIni(kRun, "menukeep");
+    CrashCaseSetup(kRun, "menukeep");
     FinishPass(kRun, "crash-menukeep");
     const std::string& sIni = kRun.Result().DisplayIni;
     CHECK(IniHasLine(sIni, "Vsync=2"));
@@ -544,7 +587,7 @@ TEST_CASE_NAMED(FCrashTest49, "Game::Crash::crash-menukeep", "[ProductFilter][Cr
 TEST_CASE_NAMED(FCrashTest50, "Game::Crash::crash-menusavefail", "[ProductFilter][Crash]")
 {
     GameRun kRun("crash-menusavefail");
-    ScenarioIni(kRun, "menusavefail");
+    CrashCaseSetup(kRun, "menusavefail");
     FinishPass(kRun, "crash-menusavefail");
     static const char* const sapcKeys[] = {"Vsync"};
     CheckNoKeys(kRun.Result().DisplayIni, sapcKeys, 1);
@@ -563,7 +606,7 @@ TEST_CASE_NAMED(FCrashTest52, "Game::Crash::crash-menuorderrev", "[ProductFilter
 TEST_CASE_NAMED(FCrashTest53, "Game::Crash::crash-menurevertsave", "[ProductFilter][Crash]")
 {
     GameRun kRun("crash-menurevertsave");
-    ScenarioIni(kRun, "menurevertsave");
+    CrashCaseSetup(kRun, "menurevertsave");
     FinishPass(kRun, "crash-menurevertsave");
     const std::string& sIni = kRun.Result().DisplayIni;
     CHECK((IniHasLine(sIni, "Fps=30") || IniHasLine(sIni, "Fps=60")));
@@ -574,7 +617,7 @@ TEST_CASE_NAMED(FCrashTest53, "Game::Crash::crash-menurevertsave", "[ProductFilt
 TEST_CASE_NAMED(FCrashTest54, "Game::Crash::crash-menuapplyfail", "[ProductFilter][Crash]")
 {
     GameRun kRun("crash-menuapplyfail");
-    ScenarioIni(kRun, "menuapplyfail");
+    CrashCaseSetup(kRun, "menuapplyfail");
     FinishPass(kRun, "crash-menuapplyfail");
     const std::string& sIni = kRun.Result().DisplayIni;
     CHECK((IniHasLine(sIni, "Fps=30") || IniHasLine(sIni, "Fps=60")));

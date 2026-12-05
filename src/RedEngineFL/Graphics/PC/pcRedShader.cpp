@@ -35,6 +35,7 @@ unsigned int pcRedShaderDef::s_IDCount;
 pcRedShader::pcRedShader()
 {
     m_material = 0;
+    m_pWaitDef = 0;
 }
 
 // FUNCTION: SWBF2 0x006ac5e0
@@ -92,6 +93,37 @@ void pcRedShaderDef::BindOnRead(pcRedShader* pShader)
         m_apShadersToBind = apShaders;
     }
     m_apShadersToBind[m_uiNumShadersToBind++] = pShader;
+    pShader->m_pWaitDef = this;
+}
+
+void pcRedShaderDef::RemoveFromBindOnRead(pcRedShader* pShader)
+{
+    unsigned int uiKept = 0;
+    for (unsigned int i = 0; i < m_uiNumShadersToBind; ++i)
+    {
+        if (m_apShadersToBind[i] != pShader)
+        {
+            m_apShadersToBind[uiKept++] = m_apShadersToBind[i];
+        }
+    }
+    m_uiNumShadersToBind = uiKept;
+    if (m_uiNumShadersToBind == 0)
+    {
+        PblCrtFree(m_apShadersToBind);
+        m_apShadersToBind = 0;
+    }
+    pShader->m_pWaitDef = 0;
+}
+
+void pcRedShaderDef::DropShadersToBind()
+{
+    for (unsigned int i = 0; i < m_uiNumShadersToBind; ++i)
+    {
+        m_apShadersToBind[i]->m_pWaitDef = 0;
+    }
+    PblCrtFree(m_apShadersToBind);
+    m_apShadersToBind = 0;
+    m_uiNumShadersToBind = 0;
 }
 
 // FUNCTION: SWBF2 0x006ac740
@@ -589,6 +621,7 @@ void pcRedShaderDef::Read(PblFileChunk& chunk)
     {
         for (unsigned int i = 0; i < m_uiNumShadersToBind; ++i)
         {
+            m_apShadersToBind[i]->m_pWaitDef = 0;
             m_apShadersToBind[i]->Bind();
         }
 
@@ -761,9 +794,7 @@ void pcRedShaderDef::Reset()
     m_uiNumStates = 0;
     m_uiVertexFormatSupport = 0;
     m_supportedPipeline = PIPELINE_FIXED;
-    PblCrtFree(m_apShadersToBind);
-    m_uiNumShadersToBind = 0;
-    m_apShadersToBind = 0;
+    DropShadersToBind();
     m_bStateRefused = false;
     m_bHlsl = false;
 }

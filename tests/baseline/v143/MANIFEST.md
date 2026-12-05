@@ -19,7 +19,7 @@ Differences from the VS2013 baseline (kept in git history) and their causes are 
 
 | File | SHA-256 | Produced by |
 |------|---------|-------------|
-| `CAUSES.md` | E6DD6340E0493B47575DBE2E133A6D1999DB889F9C826F0E7F76317C4B897C0B | written by hand from the comparison against the VS2013 baseline |
+| `CAUSES.md` | BDE9FB51AF619C4F4AB2A433FF1AE09A67BB4D74C22AA4519F2F561DCDC695E6 | written by hand from the comparison against the VS2013 baseline |
 | `smoke-all-digests.txt` | B40BF29E78183791B6A3295EBCD3C561777717FF461A5841AC37B228B48EB1FF | `capture-vs2013.ps1 -Tables` from `run.ps1 -Smoke All` |
 | `offthread.txt` | 2D70A010C5B9E2DA6F6A2E79D230A3D505C72D065FE5066F17207379561E4DD5 | `capture-vs2013.ps1 -Configuration Test -Tables -OffThreadDir` from `run.ps1 -Smoke All -SmokeConfiguration Test` and `-OffThreadSoundDir` from `soundon.ps1` |
 | `digests-debug.txt` | 43410C1C6F2D0877EC3D088DAF7E6DB8E1EA721AFEB5DABBE0634765398AE52E | `capture-vs2013.ps1 -DebugDigests` from `run.ps1 -Smoke Twice -SmokeConfiguration Debug` |
@@ -38,7 +38,7 @@ Differences from the VS2013 baseline (kept in git history) and their causes are 
 | `initializers.txt` | 597A70F7F5721425FCE225D44A6ED7A6ECD84CF3A1AE1EC09480C99E1A3F46A8 | `capture-vs2013.ps1 -Map -OutDir tests\baseline\v143` |
 | `initializers-di.txt` | FBD106D025E2CC7B80C6E737A33A39CB742CF9B28961F697B573D87458764400 | `capture-vs2013.ps1 -Map -OutDir tests\baseline\v143` |
 | `initializers-discarded.txt` | F9656D1101DEA5FE04D1DC5F96876DBAC83954CA710272BBE4D8DCFEED4BCCA0 | `capture-vs2013.ps1 -Map -OutDir tests\baseline\v143` |
-| `x87-inventory.tsv` | AC11026249FBDAADA2A0ADDA199A48C23C15063E67A93AEDDA06668DC2454EFD | `x87-inventory.ps1 -Exe bin\Win32\Release\BattlefrontII.exe -Map obj\Win32\Release\BattlefrontII.map -Out tests\baseline\v143\x87-inventory.tsv` |
+| `x87-inventory.tsv` | 34CEED01E3594010A62B8FC47207064C6BA6AC1931F88185882A907C8A4AC0C2 | `x87-inventory.ps1 -Exe bin\Win32\Release\BattlefrontII.exe -Map obj\Win32\Release\BattlefrontII.map -Out tests\baseline\v143\x87-inventory.tsv` |
 | `movie-goldens.txt` | D509FB737B257A12E868095E2E9CDD1773E0AD363EA01D5908EF782EC4693AFE | built from the `Movie frame` lines of the 51-04 `-movietest` runs on the Win32 Test build, two byte-identical runs per segment; the `## binkw32 ingame digest` line from the 51-06 `ingame-movie-digest` runs, two byte-identical sound-on runs and one `-nosound` run |
 | `movie-frames.txt` | 467DDFDE166F59741D202D0CCE369E7114C4B9F6B824F5B753AFFEBF3CAA0839 | the hashes the T2 `movie frame hashes match the pinned FFmpeg path` computes through `MovieDecoder` and `ConvertYuv420ToXrgb` on the Win32 Test build, two byte-identical runs; the x64 Test run gave the same bytes |
 
@@ -119,5 +119,6 @@ Differences from the VS2013 baseline (kept in git history) and their causes are 
 - Phase 56.1 deleted `mem-peaks.txt`, `cloth-headroom.txt`, `pool-sizes.txt`, `lua-bins.txt` and `lua-hist.txt`: the gate judges each run's heap headroom against its own caps (C-HEAP-MARGIN in `CAUSES.md`), and `OpenSWBF2Tests.exe --memdiff` compares two runs on demand. `CAUSES.md` gained C-HEAP-MARGIN and C-HEAPCAP-X64-RECORD; no other table changed.
 - Phase 56.1 (code review WR-01) corrected the Runtime quotient in C-HEAPCAP-X64-RECORD in `CAUSES.md` to 25131968/19306976 = 1.301704...; the recorded ratio 130170/100000 and every cap are unchanged, and no table changed.
 - Phase 56.1 (code review WR-02, IN-04 and IN-05) extended C-HEAP-MARGIN in `CAUSES.md` with the runs it covers and the Runtime, Lua and Application lines every report block must hold, and C-HEAPCAP-X64-RECORD with the Boot runs' check of every logged cap; no table changed.
+- Phase 59 (plans 59-01 to 59-08, re-pinned in 59-08 with the user's approval) removed the `pcRedRenderer.obj` row of `FakeD3DDevice::GetNPatchMode` from `x87-inventory.tsv` (C-BACKEND-X87): plan 59-07 deleted the fake Direct3D 9 device; `CAUSES.md` gained C-BACKEND-X87; the `capture-map` initializer tables measured unchanged, so there is no C-BACKEND-INIT line; no other table changed.
 - `capture-vs2013.ps1 -Verify -Baseline v143` checks this manifest. `-Archive` assumes the VS2013 build identity and is not used for this directory.
 - `tests/tables/tables_readers.cpp` holds the reader of every file here, and the unit check `BaselineReadersCheck` fails on a file with no reader.

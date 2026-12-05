@@ -26,7 +26,7 @@ public:
     bool m_flush;
     D3DINDEXBUFFER_DESC m_desc;
     unsigned int m_numIndicesReserved;
-    IDirect3DIndexBuffer9* m_buffer;
+    RedGpuIndexBuffer* m_buffer;
     PblList<pcRedIndexBuffer>::Node m_listNode;
 
     pcRedIndexBuffer(unsigned int uiNumIndices, bool bStatic, bool bShared);

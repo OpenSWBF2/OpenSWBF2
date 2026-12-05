@@ -23,7 +23,7 @@ pcRedVertexFormat::~pcRedVertexFormat()
 {
     if (m_pVertexDeclaration)
     {
-        m_pVertexDeclaration->Release();
+        RedGetBackend().Release(m_pVertexDeclaration);
     }
 }
 
@@ -93,8 +93,8 @@ pcRedVertexFormat* pcRedVertexFormat::Create(unsigned int uiVertexBufferRVF,
     pFormat->m_uiVertexBufferRVF = uiVertexBufferRVF;
     pFormat->m_uiVertexInputRVF = 0x800;
 
-    IDirect3DVertexDeclaration9* pVertexDeclaration;
-    RedRenderer::pcGetDevice()->CreateVertexDeclaration(pDeclaration, &pVertexDeclaration);
+    RedGpuDecl* pVertexDeclaration;
+    RedGetBackend().CreateVertexDeclaration((const RedGpuVertexElement*)pDeclaration, &pVertexDeclaration);
     pFormat->m_pVertexDeclaration = pVertexDeclaration;
     pFormat->m_uiVertexBufferFVF = RVFtoFVF(uiVertexBufferRVF);
 
@@ -104,7 +104,7 @@ pcRedVertexFormat* pcRedVertexFormat::Create(unsigned int uiVertexBufferRVF,
 }
 
 // FUNCTION: SWBF2 0x00714570
-IDirect3DVertexDeclaration9* pcRedVertexFormat::CreateVertexDeclaration(
+RedGpuDecl* pcRedVertexFormat::CreateVertexDeclaration(
     unsigned int uiVertexBufferRVF, unsigned int uiVertexInputRVF)
 {
     D3DVERTEXELEMENT9 aElements[16];
@@ -350,8 +350,8 @@ IDirect3DVertexDeclaration9* pcRedVertexFormat::CreateVertexDeclaration(
     const D3DVERTEXELEMENT9 kEnd = D3DDECL_END();
     aElements[uiCount] = kEnd;
 
-    IDirect3DVertexDeclaration9* pDeclaration;
-    RedRenderer::pcGetDevice()->CreateVertexDeclaration(aElements, &pDeclaration);
+    RedGpuDecl* pDeclaration;
+    RedGetBackend().CreateVertexDeclaration((const RedGpuVertexElement*)aElements, &pDeclaration);
     return pDeclaration;
 }
 

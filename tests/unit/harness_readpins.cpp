@@ -23,6 +23,8 @@ struct RawOpenAllow
 };
 
 const RawOpenAllow kRawOpenAllow[] = {
+    {"game\\backend_record.cpp", "ReadText", "the record folder named by --param write: or compare:, not tracked"},
+    {"game\\backend_record.cpp", "WriteText", "writes a record into the folder named by --param write:"},
     {"game\\capture.cpp", "ReadBytes", "the built game exe under bin"},
     {"game\\capture.cpp", "FLaaTest1", "writes the exe copy without the LAA flag into the run folder"},
     {"game\\riderlink_client.cpp", "ReadWholeFile", "the game's port file under LOCALAPPDATA"},

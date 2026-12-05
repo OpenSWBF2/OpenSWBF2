@@ -124,7 +124,7 @@ const std::vector<ComplexTest>& ComplexTests()
     return ComplexRegistry();
 }
 
-static bool IsChildParam(const std::string& sParam)
+static bool IsRunnerParam(const std::string& sParam)
 {
     if (sParam.empty())
     {
@@ -132,7 +132,7 @@ static bool IsChildParam(const std::string& sParam)
     }
     for (size_t i = 0; i < sParam.size(); ++i)
     {
-        if (!isalnum((unsigned char)sParam[i]) && sParam[i] != '_')
+        if (!isalnum((unsigned char)sParam[i]) && strchr("_-.:,\\/", sParam[i]) == 0)
         {
             return false;
         }
@@ -960,9 +960,9 @@ bool ParseOptions(int argc, char** argv, RunnerOptions& k, std::string& sError)
         sError = "--soak must be Short or Long";
         return false;
     }
-    if (!k.sParam.empty() && !IsChildParam(k.sParam))
+    if (!k.sParam.empty() && !IsRunnerParam(k.sParam))
     {
-        sError = "--param must be letters, digits and '_'";
+        sError = "--param must be letters, digits and '_', '-', '.', ':', ',', '\\' or '/'";
         return false;
     }
     if (!k.sGameDir.empty())
@@ -1368,6 +1368,10 @@ int RunnerMain(int argc, char** argv)
                 if (!sParam.empty())
                 {
                     sCmd += " " + QuoteArg("--game-param=" + sParam);
+                }
+                if (!kOpt.sParam.empty())
+                {
+                    sCmd += " " + QuoteArg("--game-request=" + kOpt.sParam);
                 }
             }
             sCmd += " " + QuoteArg("--run-platform=" + kOpt.sPlatform) + " " + QuoteArg("--run-config=" + kOpt.sConfig) +

@@ -48,6 +48,7 @@ public:
     static const std::string& Config();
     static const std::string& GameDir();
     static const std::string& Param();
+    static const std::string& Request();
     static bool LongSoak();
 
     void AddArg(const std::string& sArgs);
@@ -58,6 +59,7 @@ public:
     void WriteWorkerFile(const char* pcName, const std::string& sBytes);
     void SeedWorkerFolder(const char* pcFolder, const std::string& sFromDir);
     void KeepWorkerFolder(const char* pcFolder);
+    void KeepWorkerFile(const char* pcName);
     static bool HasInGameTests();
     static std::string FilterProblem(const std::string& sFilter);
     void AddInGameTest(const char* pcName, const std::string& sParameters = std::string());
@@ -118,6 +120,7 @@ private:
     std::vector<std::pair<std::string, std::string> > mWriteFiles;
     std::vector<std::pair<std::string, std::string> > mSeedFolders;
     std::vector<std::string> mKeepFolders;
+    std::vector<std::string> mKeepFiles;
     std::string mInGameFilter;
     std::string mRunDir;
     std::string mArgs;

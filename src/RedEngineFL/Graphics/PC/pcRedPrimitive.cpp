@@ -28,7 +28,7 @@ PblVector3 CompressedPosXY::s_vScale = { 1.0f / 65535.0f, 1.0f / 65535.0f, 1.0f 
 PblVector3 CompressedPosXY::s_vScaleInv = { 65535.0f, 65535.0f, 65535.0f };
 
 // FUNCTION: SWBF2 0x006ad3e0
-pcRedPrimitive::pcRedPrimitive(D3DPRIMITIVETYPE primType,
+pcRedPrimitive::pcRedPrimitive(RedPrimitiveType primType,
                                unsigned int uiPrimCount,
                                unsigned int uiVertexFormat,
                                unsigned int uiNumVertices,
@@ -57,7 +57,7 @@ pcRedPrimitive::pcRedPrimitive(D3DPRIMITIVETYPE primType,
 }
 
 // FUNCTION: SWBF2 0x006ad4b0
-pcRedPrimitive::pcRedPrimitive(D3DPRIMITIVETYPE primType,
+pcRedPrimitive::pcRedPrimitive(RedPrimitiveType primType,
                                unsigned int uiVertexFormat,
                                unsigned int uiVertexSize,
                                unsigned int uiNumVertices,
@@ -109,7 +109,7 @@ void* pcRedPrimitive::BeginVertexData()
 }
 
 // FUNCTION: SWBF2 0x006ad7d0
-pcRedPrimitive* pcRedPrimitive::Create(D3DPRIMITIVETYPE primType,
+pcRedPrimitive* pcRedPrimitive::Create(RedPrimitiveType primType,
                                        unsigned int uiPrimCount,
                                        unsigned int uiVertexFormat,
                                        unsigned int uiNumVertices,
@@ -124,7 +124,7 @@ pcRedPrimitive* pcRedPrimitive::Create(D3DPRIMITIVETYPE primType,
 }
 
 // FUNCTION: SWBF2 0x006ad850
-pcRedPrimitive* pcRedPrimitive::Create(D3DPRIMITIVETYPE primType,
+pcRedPrimitive* pcRedPrimitive::Create(RedPrimitiveType primType,
                                        unsigned int uiVertexFormat,
                                        unsigned int uiVertexSize,
                                        unsigned int uiNumVertices,
@@ -175,21 +175,21 @@ void pcRedPrimitive::EndVertexData()
 }
 
 // FUNCTION: SWBF2 0x006aea70
-unsigned int pcRedPrimitive::GetNumD3DPrimitives(D3DPRIMITIVETYPE primType,
+unsigned int pcRedPrimitive::GetNumD3DPrimitives(RedPrimitiveType primType,
                                                  unsigned int uiNumVertices)
 {
     switch (primType)
     {
-    case D3DPT_POINTLIST:
+    case RED_PT_POINTLIST:
         return uiNumVertices;
-    case D3DPT_LINELIST:
+    case RED_PT_LINELIST:
         return uiNumVertices / 2;
-    case D3DPT_LINESTRIP:
+    case RED_PT_LINESTRIP:
         return uiNumVertices - 1;
-    case D3DPT_TRIANGLELIST:
+    case RED_PT_TRIANGLELIST:
         return uiNumVertices / 3;
-    case D3DPT_TRIANGLESTRIP:
-    case D3DPT_TRIANGLEFAN:
+    case RED_PT_TRIANGLESTRIP:
+    case RED_PT_TRIANGLEFAN:
         return uiNumVertices - 2;
     default:
         return 0;

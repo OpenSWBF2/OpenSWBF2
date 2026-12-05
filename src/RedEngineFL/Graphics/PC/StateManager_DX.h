@@ -10,6 +10,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "pcRedBackend.h"
 #include "pcRenderTier.h"
 #include "pcShaderFlush.h"
 #include "pcShaderVariant.h"
@@ -70,7 +71,7 @@ class NVStreamData
 public:
     NVStreamData() : m_pStreamData(0), m_Offset(0), m_Stride(0) {}
 
-    IDirect3DVertexBuffer9* m_pStreamData;
+    RedGpuVertexBuffer* m_pStreamData;
     unsigned int m_Offset;
     unsigned int m_Stride;
 };
@@ -92,7 +93,7 @@ public:
 
     void ResetState();
 
-    void CaptureDeviceState(IDirect3DDevice9* pD3DDev);
+    void CaptureDeviceState(RedBackend* pBackend);
 
     bool m_ValidRenderStates[256];
     unsigned long m_RenderStates[256];
@@ -103,11 +104,11 @@ public:
     unsigned long m_SamplerStates[16][128];
     D3DXVECTOR4 m_VertexShaderConstants[1024];
     D3DXVECTOR4 m_PixelShaderConstants[1024];
-    IDirect3DBaseTexture9* m_Textures[8];
+    RedGpuBaseTexture* m_Textures[8];
     unsigned long m_FVF;
-    IDirect3DPixelShader9* m_PixelShader;
-    IDirect3DVertexShader9* m_VertexShader;
-    IDirect3DVertexDeclaration9* m_VertexShaderDecl;
+    RedGpuPixelShader* m_PixelShader;
+    RedGpuVertexShader* m_VertexShader;
+    RedGpuDecl* m_VertexShaderDecl;
     D3DXMATRIX m_Matrices[300];
     _D3DMATERIAL9 m_D3DMaterial;
     NVStreamData m_StreamData[16];
@@ -119,7 +120,7 @@ class StateManager_DX
 {
 public:
 
-    StateManager_DX(IDirect3DDevice9* pD3DDev);
+    StateManager_DX(RedBackend* pBackend);
 
     virtual ~StateManager_DX();
 
@@ -128,24 +129,26 @@ public:
 
     static void ClearInstance();
 
-    static void CreateInstance(IDirect3DDevice9* pD3DDev);
+    static void CreateInstance(RedBackend* pBackend);
 
     static StateManager_DX& GetInstance();
+
+    static bool HasInstance();
 
     void ResetAndCaptureStates();
 
     void SetTransform(D3DTRANSFORMSTATETYPE State, const D3DMATRIX* pMatrix);
 
-    void SetIndices(IDirect3DIndexBuffer9* pIndexData);
-    void SetPixelShader(IDirect3DPixelShader9* pShader);
+    void SetIndices(RedGpuIndexBuffer* pIndexData);
+    void SetPixelShader(RedGpuPixelShader* pShader);
     void SetSamplerState(unsigned long ulSampler, D3DSAMPLERSTATETYPE eType,
                          unsigned long ulValue);
-    void SetStreamSource(unsigned int uiStream, IDirect3DVertexBuffer9* pStreamData,
+    void SetStreamSource(unsigned int uiStream, RedGpuVertexBuffer* pStreamData,
                          unsigned int uiOffset, unsigned int uiStride);
-    bool SetTexture(unsigned long ulStage, IDirect3DBaseTexture9* pTexture);
+    bool SetTexture(unsigned long ulStage, RedGpuBaseTexture* pTexture);
     void SetTextureStageState(unsigned long ulStage, D3DTEXTURESTAGESTATETYPE eType,
                               unsigned long ulValue);
-    void SetVertexShader(IDirect3DVertexShader9* pShader);
+    void SetVertexShader(RedGpuVertexShader* pShader);
 
     void FlushState();
     void FlushStateEx_();
@@ -179,19 +182,19 @@ public:
         return m_bHlslPrograms;
     }
 
-    long DrawPrimitive(D3DPRIMITIVETYPE PrimitiveType, unsigned int StartVertex,
+    long DrawPrimitive(RedPrimitiveType PrimitiveType, unsigned int StartVertex,
                        unsigned int PrimitiveCount)
     {
         FlushState();
-        return m_pD3DDev->DrawPrimitive(PrimitiveType, StartVertex, PrimitiveCount);
+        return m_pBackend->DrawPrimitive(PrimitiveType, StartVertex, PrimitiveCount);
     }
-    long DrawIndexedPrimitive(D3DPRIMITIVETYPE Type, unsigned int BaseVertexIndex,
+    long DrawIndexedPrimitive(RedPrimitiveType Type, unsigned int BaseVertexIndex,
                               unsigned int MinVertexIndex, unsigned int NumVertices,
                               unsigned int startIndex, unsigned int primCount)
     {
         FlushState();
-        return m_pD3DDev->DrawIndexedPrimitive(Type, BaseVertexIndex, MinVertexIndex, NumVertices,
-                                               startIndex, primCount);
+        return m_pBackend->DrawIndexedPrimitive(Type, BaseVertexIndex, MinVertexIndex, NumVertices,
+                                                startIndex, primCount);
     }
 
     HRESULT SetPixelShaderConstantF(UINT StartRegister, const float* pConstantData,
@@ -202,95 +205,101 @@ public:
         {
             m_bShaderConstantsValid = false;
         }
-        return m_pD3DDev->SetPixelShaderConstantF(StartRegister, pConstantData, Vector4fCount);
+        return m_pBackend->SetPixelShaderConstantF(StartRegister, pConstantData, Vector4fCount);
     }
     HRESULT SetVertexShaderConstantF(UINT StartRegister, const float* pConstantData,
                                      UINT Vector4fCount)
     {
-        return m_pD3DDev->SetVertexShaderConstantF(StartRegister, pConstantData, Vector4fCount);
+        return m_pBackend->SetVertexShaderConstantF(StartRegister, pConstantData, Vector4fCount);
     }
-    HRESULT SetVertexDeclaration(IDirect3DVertexDeclaration9* pDecl)
+    HRESULT SetVertexDeclaration(RedGpuDecl* pDecl)
     {
-        return m_pD3DDev->SetVertexDeclaration(pDecl);
+        return m_pBackend->SetVertexDeclaration(pDecl);
     }
     HRESULT SetViewport(const D3DVIEWPORT9* pViewport)
     {
-        return m_pD3DDev->SetViewport(pViewport);
+        return m_pBackend->SetViewport(reinterpret_cast<const RedGpuViewport*>(pViewport));
     }
-    HRESULT SetRenderTarget(DWORD RenderTargetIndex, IDirect3DSurface9* pRenderTarget)
+    HRESULT SetRenderTarget(DWORD RenderTargetIndex, RedGpuSurface* pRenderTarget)
     {
-        return m_pD3DDev->SetRenderTarget(RenderTargetIndex, pRenderTarget);
+        return m_pBackend->SetRenderTarget(RenderTargetIndex, pRenderTarget);
     }
-    HRESULT SetDepthStencilSurface(IDirect3DSurface9* pNewZStencil)
+    HRESULT SetDepthStencilSurface(RedGpuSurface* pNewZStencil)
     {
-        return m_pD3DDev->SetDepthStencilSurface(pNewZStencil);
+        return m_pBackend->SetDepthStencilSurface(pNewZStencil);
     }
-    HRESULT GetRenderTarget(DWORD RenderTargetIndex, IDirect3DSurface9** ppRenderTarget)
+    HRESULT GetRenderTarget(DWORD RenderTargetIndex, RedGpuSurface** ppRenderTarget)
     {
-        return m_pD3DDev->GetRenderTarget(RenderTargetIndex, ppRenderTarget);
+        return m_pBackend->GetRenderTarget(RenderTargetIndex, ppRenderTarget);
     }
-    HRESULT GetDepthStencilSurface(IDirect3DSurface9** ppZStencilSurface)
+    HRESULT GetDepthStencilSurface(RedGpuSurface** ppZStencilSurface)
     {
-        return m_pD3DDev->GetDepthStencilSurface(ppZStencilSurface);
+        return m_pBackend->GetDepthStencilSurface(ppZStencilSurface);
     }
     HRESULT GetBackBuffer(UINT iSwapChain, UINT iBackBuffer, D3DBACKBUFFER_TYPE Type,
-                          IDirect3DSurface9** ppBackBuffer)
+                          RedGpuSurface** ppBackBuffer)
     {
-        return m_pD3DDev->GetBackBuffer(iSwapChain, iBackBuffer, Type, ppBackBuffer);
+        return m_pBackend->GetBackBuffer(iSwapChain, iBackBuffer, Type, ppBackBuffer);
     }
-    HRESULT StretchRect(IDirect3DSurface9* pSourceSurface, const RECT* pSourceRect,
-                        IDirect3DSurface9* pDestSurface, const RECT* pDestRect,
+    HRESULT StretchRect(RedGpuSurface* pSourceSurface, const RECT* pSourceRect,
+                        RedGpuSurface* pDestSurface, const RECT* pDestRect,
                         D3DTEXTUREFILTERTYPE Filter)
     {
-        return m_pD3DDev->StretchRect(pSourceSurface, pSourceRect, pDestSurface, pDestRect, Filter);
+        const RedGpuRect* pSource = reinterpret_cast<const RedGpuRect*>(pSourceRect);
+        const RedGpuRect* pDest = reinterpret_cast<const RedGpuRect*>(pDestRect);
+        return m_pBackend->StretchRect(pSourceSurface, pSource, pDestSurface, pDest, Filter);
     }
-    HRESULT ColorFill(IDirect3DSurface9* pSurface, const RECT* pRect, D3DCOLOR color)
+    HRESULT ColorFill(RedGpuSurface* pSurface, const RECT* pRect, D3DCOLOR color)
     {
-        return m_pD3DDev->ColorFill(pSurface, pRect, color);
+        return m_pBackend->ColorFill(pSurface, reinterpret_cast<const RedGpuRect*>(pRect), color);
     }
-    HRESULT CreateQuery(D3DQUERYTYPE Type, IDirect3DQuery9** ppQuery)
+    HRESULT CreateQuery(D3DQUERYTYPE Type, RedGpuQuery** ppQuery)
     {
-        return m_pD3DDev->CreateQuery(Type, ppQuery);
+        return m_pBackend->CreateQuery(Type, ppQuery);
     }
-    HRESULT IssueQuery(IDirect3DQuery9* pQuery, DWORD dwIssueFlags)
+    HRESULT IssueQuery(RedGpuQuery* pQuery, DWORD dwIssueFlags)
     {
-        return pQuery->Issue(dwIssueFlags);
+        return m_pBackend->Issue(pQuery, dwIssueFlags);
     }
-    HRESULT GetQueryData(IDirect3DQuery9* pQuery, void* pData, DWORD dwSize, DWORD dwGetDataFlags)
+    HRESULT GetOcclusionCount(RedGpuQuery* pQuery, unsigned int& ruiCount, bool bFlush)
     {
-        return pQuery->GetData(pData, dwSize, dwGetDataFlags);
+        return m_pBackend->GetOcclusionCount(pQuery, ruiCount, bFlush);
+    }
+    HRESULT IsEventDone(RedGpuQuery* pQuery, bool bFlush)
+    {
+        return m_pBackend->IsEventDone(pQuery, bFlush);
     }
     HRESULT DirectSetRenderState(D3DRENDERSTATETYPE State, DWORD Value)
     {
-        return m_pD3DDev->SetRenderState(State, Value);
+        return m_pBackend->SetRenderState(State, Value);
     }
     HRESULT DirectSetSamplerState(DWORD Sampler, D3DSAMPLERSTATETYPE Type, DWORD Value)
     {
-        return m_pD3DDev->SetSamplerState(Sampler, Type, Value);
+        return m_pBackend->SetSamplerState(Sampler, Type, Value);
     }
-    HRESULT DirectSetTexture(DWORD Stage, IDirect3DBaseTexture9* pTexture)
+    HRESULT DirectSetTexture(DWORD Stage, RedGpuBaseTexture* pTexture)
     {
-        return m_pD3DDev->SetTexture(Stage, pTexture);
+        return m_pBackend->SetTexture(Stage, pTexture);
     }
     HRESULT DirectSetTextureStageState(DWORD Stage, D3DTEXTURESTAGESTATETYPE Type, DWORD Value)
     {
-        return m_pD3DDev->SetTextureStageState(Stage, Type, Value);
+        return m_pBackend->SetTextureStageState(Stage, Type, Value);
     }
-    HRESULT DirectSetVertexShader(IDirect3DVertexShader9* pShader)
+    HRESULT DirectSetVertexShader(RedGpuVertexShader* pShader)
     {
-        return m_pD3DDev->SetVertexShader(pShader);
+        return m_pBackend->SetVertexShader(pShader);
     }
-    HRESULT DirectSetPixelShader(IDirect3DPixelShader9* pShader)
+    HRESULT DirectSetPixelShader(RedGpuPixelShader* pShader)
     {
-        return m_pD3DDev->SetPixelShader(pShader);
+        return m_pBackend->SetPixelShader(pShader);
     }
     HRESULT DirectSetFVF(DWORD FVF)
     {
-        return m_pD3DDev->SetFVF(FVF);
+        return m_pBackend->SetFVF(FVF);
     }
     void DirectSetGammaRamp(UINT iSwapChain, DWORD Flags, const D3DGAMMARAMP* pRamp)
     {
-        m_pD3DDev->SetGammaRamp(iSwapChain, Flags, pRamp);
+        m_pBackend->SetGammaRamp(iSwapChain, Flags, reinterpret_cast<const RedGammaRamp*>(pRamp));
     }
 
     StateManagerState m_BackupState;
@@ -306,8 +315,7 @@ public:
     bool m_bForce;
     bool caching_;
     char pad_40932[2];
-    IDirect3DDevice9* m_pD3DDev;
-    D3DCAPS9 capabilities_;
+    RedBackend* m_pBackend;
     bool m_bHlslPrograms;
     bool m_bShaderConstantsValid;
     bool m_bAlphaFunctionLogged;
@@ -327,7 +335,7 @@ extern StateManager_DX* localInstance_;
 }
 
 // FUNCTION: SWBF2 0x006b3dc0
-inline bool dx::StateManager_DX::SetTexture(unsigned long ulStage, IDirect3DBaseTexture9* pTexture)
+inline bool dx::StateManager_DX::SetTexture(unsigned long ulStage, RedGpuBaseTexture* pTexture)
 {
     if (!m_bForce && m_CurrentState.m_Textures[ulStage] == pTexture)
     {
@@ -391,24 +399,24 @@ inline void dx::StateManager_DX::FlushStateEx_()
             {
                 continue;
             }
-            m_pD3DDev->SetRenderState(rId.m_RenderStateType,
-                                      m_CurrentState.m_RenderStates[rId.m_RenderStateType]);
+            m_pBackend->SetRenderState(rId.m_RenderStateType,
+                                       m_CurrentState.m_RenderStates[rId.m_RenderStateType]);
             m_ChipState.m_RenderStates[rId.m_RenderStateType] =
                 m_CurrentState.m_RenderStates[rId.m_RenderStateType];
         }
         for (int i = 0; i < textureStageStates_.GetSize(); ++i)
         {
             const NVStateID& rId = textureStageStates_[i];
-            m_pD3DDev->SetTextureStageState(rId.m_dwStage, rId.m_TextureStageStateType,
-                                            m_CurrentState.m_TextureStates[rId.m_dwStage][rId.m_TextureStageStateType]);
+            m_pBackend->SetTextureStageState(rId.m_dwStage, rId.m_TextureStageStateType,
+                                             m_CurrentState.m_TextureStates[rId.m_dwStage][rId.m_TextureStageStateType]);
             m_ChipState.m_TextureStates[rId.m_dwStage][rId.m_TextureStageStateType] =
                 m_CurrentState.m_TextureStates[rId.m_dwStage][rId.m_TextureStageStateType];
         }
         for (int i = 0; i < samplerStates_.GetSize(); ++i)
         {
             const NVStateID& rId = samplerStates_[i];
-            m_pD3DDev->SetSamplerState(rId.m_dwStage, rId.m_SamplerStateType,
-                                       m_CurrentState.m_SamplerStates[rId.m_dwStage][rId.m_SamplerStateType]);
+            m_pBackend->SetSamplerState(rId.m_dwStage, rId.m_SamplerStateType,
+                                        m_CurrentState.m_SamplerStates[rId.m_dwStage][rId.m_SamplerStateType]);
             m_ChipState.m_SamplerStates[rId.m_dwStage][rId.m_SamplerStateType] =
                 m_CurrentState.m_SamplerStates[rId.m_dwStage][rId.m_SamplerStateType];
         }
@@ -416,7 +424,7 @@ inline void dx::StateManager_DX::FlushStateEx_()
         {
             COUNT_PERFRAME_VALUE(numSetTex, "numSetTex");
             const NVStateID& rId = textureStates_[i];
-            m_pD3DDev->SetTexture(rId.m_dwStage, m_CurrentState.m_Textures[rId.m_dwStage]);
+            m_pBackend->SetTexture(rId.m_dwStage, m_CurrentState.m_Textures[rId.m_dwStage]);
             m_ChipState.m_Textures[rId.m_dwStage] = m_CurrentState.m_Textures[rId.m_dwStage];
         }
     }
@@ -429,8 +437,8 @@ inline void dx::StateManager_DX::FlushStateEx_()
                 m_ChipState.m_RenderStates[rId.m_RenderStateType] !=
                     m_CurrentState.m_RenderStates[rId.m_RenderStateType])
             {
-                m_pD3DDev->SetRenderState(rId.m_RenderStateType,
-                                          m_CurrentState.m_RenderStates[rId.m_RenderStateType]);
+                m_pBackend->SetRenderState(rId.m_RenderStateType,
+                                           m_CurrentState.m_RenderStates[rId.m_RenderStateType]);
                 m_ChipState.m_RenderStates[rId.m_RenderStateType] =
                     m_CurrentState.m_RenderStates[rId.m_RenderStateType];
             }
@@ -442,7 +450,7 @@ inline void dx::StateManager_DX::FlushStateEx_()
                 m_CurrentState.m_TextureStates[rId.m_dwStage][rId.m_TextureStageStateType];
             if (m_ChipState.m_TextureStates[rId.m_dwStage][rId.m_TextureStageStateType] != ulValue)
             {
-                m_pD3DDev->SetTextureStageState(rId.m_dwStage, rId.m_TextureStageStateType, ulValue);
+                m_pBackend->SetTextureStageState(rId.m_dwStage, rId.m_TextureStageStateType, ulValue);
                 m_ChipState.m_TextureStates[rId.m_dwStage][rId.m_TextureStageStateType] =
                     m_CurrentState.m_TextureStates[rId.m_dwStage][rId.m_TextureStageStateType];
             }
@@ -454,7 +462,7 @@ inline void dx::StateManager_DX::FlushStateEx_()
                 m_CurrentState.m_SamplerStates[rId.m_dwStage][rId.m_SamplerStateType];
             if (m_ChipState.m_SamplerStates[rId.m_dwStage][rId.m_SamplerStateType] != ulValue)
             {
-                m_pD3DDev->SetSamplerState(rId.m_dwStage, rId.m_SamplerStateType, ulValue);
+                m_pBackend->SetSamplerState(rId.m_dwStage, rId.m_SamplerStateType, ulValue);
                 m_ChipState.m_SamplerStates[rId.m_dwStage][rId.m_SamplerStateType] =
                     m_CurrentState.m_SamplerStates[rId.m_dwStage][rId.m_SamplerStateType];
             }
@@ -465,7 +473,7 @@ inline void dx::StateManager_DX::FlushStateEx_()
             if (m_ChipState.m_Textures[rId.m_dwStage] != m_CurrentState.m_Textures[rId.m_dwStage])
             {
                 COUNT_PERFRAME_VALUE(numSetTex, "numSetTex");
-                m_pD3DDev->SetTexture(rId.m_dwStage, m_CurrentState.m_Textures[rId.m_dwStage]);
+                m_pBackend->SetTexture(rId.m_dwStage, m_CurrentState.m_Textures[rId.m_dwStage]);
                 m_ChipState.m_Textures[rId.m_dwStage] = m_CurrentState.m_Textures[rId.m_dwStage];
             }
         }
@@ -480,7 +488,7 @@ inline void dx::StateManager_DX::FlushShaderState_()
                                  pulStates[D3DRS_ALPHAFUNC]);
     if (m_bForce || m_ChipState.m_RenderStates[D3DRS_ALPHATESTENABLE] != kAlpha.ulDeviceEnable)
     {
-        m_pD3DDev->SetRenderState(D3DRS_ALPHATESTENABLE, kAlpha.ulDeviceEnable);
+        m_pBackend->SetRenderState(D3DRS_ALPHATESTENABLE, kAlpha.ulDeviceEnable);
         m_ChipState.m_RenderStates[D3DRS_ALPHATESTENABLE] = kAlpha.ulDeviceEnable;
     }
     if (!m_bHlslPrograms)
@@ -516,7 +524,7 @@ inline void dx::StateManager_DX::FlushShaderState_()
         if (m_bForce || !m_bShaderConstantsValid ||
             memcmp(m_afShaderConstants[i], afConstants[i], sizeof(afConstants[i])) != 0)
         {
-            m_pD3DDev->SetPixelShaderConstantF(pcShaderFlush::FIRST_CONSTANT + i, afConstants[i], 1);
+            m_pBackend->SetPixelShaderConstantF(pcShaderFlush::FIRST_CONSTANT + i, afConstants[i], 1);
             memcpy(m_afShaderConstants[i], afConstants[i], sizeof(afConstants[i]));
         }
     }
@@ -537,37 +545,39 @@ inline void dx::StateManager_DX::FlushState()
         switch (pState->m_Type)
         {
         case 0:
-            m_pD3DDev->SetMaterial(&m_CurrentState.m_D3DMaterial);
+            m_pBackend->SetMaterial(
+                reinterpret_cast<const RedGpuMaterial*>(&m_CurrentState.m_D3DMaterial));
             m_ChipState.m_D3DMaterial = m_CurrentState.m_D3DMaterial;
             break;
         case 7:
-            m_pD3DDev->SetFVF(m_CurrentState.m_FVF);
+            m_pBackend->SetFVF(m_CurrentState.m_FVF);
             m_ChipState.m_FVF = m_CurrentState.m_FVF;
             break;
         case 5:
             if (m_bForce || m_ChipState.m_VertexShader != m_CurrentState.m_VertexShader)
             {
                 COUNT_PERFRAME_VALUE(numcalls, "numSetVShader");
-                m_pD3DDev->SetVertexShader(m_CurrentState.m_VertexShader);
+                m_pBackend->SetVertexShader(m_CurrentState.m_VertexShader);
                 m_ChipState.m_VertexShader = m_CurrentState.m_VertexShader;
             }
             break;
         case 6:
-            m_pD3DDev->SetVertexDeclaration(m_CurrentState.m_VertexShaderDecl);
+            m_pBackend->SetVertexDeclaration(m_CurrentState.m_VertexShaderDecl);
             m_ChipState.m_VertexShaderDecl = m_CurrentState.m_VertexShaderDecl;
             break;
         case 8:
             if (m_bForce || m_ChipState.m_PixelShader != m_CurrentState.m_PixelShader)
             {
                 COUNT_PERFRAME_VALUE(numcalls, "numSetPShader");
-                m_pD3DDev->SetPixelShader(m_CurrentState.m_PixelShader);
+                m_pBackend->SetPixelShader(m_CurrentState.m_PixelShader);
                 m_ChipState.m_PixelShader = m_CurrentState.m_PixelShader;
             }
             break;
         case 9:
         {
-            m_pD3DDev->SetTransform((D3DTRANSFORMSTATETYPE)pState->m_dwValue0,
-                                    &m_CurrentState.m_Matrices[pState->m_dwValue0]);
+            m_pBackend->SetTransform(pState->m_dwValue0,
+                                     reinterpret_cast<const RedGpuMatrix*>(
+                                         &m_CurrentState.m_Matrices[pState->m_dwValue0]));
             const D3DMATRIX matrix = m_CurrentState.m_Matrices[pState->m_dwValue0];
             memcpy(&m_ChipState.m_Matrices[pState->m_dwValue0], &matrix, sizeof(D3DMATRIX));
             break;
@@ -580,7 +590,7 @@ inline void dx::StateManager_DX::FlushState()
                     break;
                 }
             }
-            m_pD3DDev->SetVertexShaderConstantF(pState->m_dwValue0, m_CurrentState.m_VertexShaderConstants[pState->m_dwValue0], 1);
+            m_pBackend->SetVertexShaderConstantF(pState->m_dwValue0, m_CurrentState.m_VertexShaderConstants[pState->m_dwValue0], 1);
             m_ChipState.m_VertexShaderConstants[pState->m_dwValue0] = m_CurrentState.m_VertexShaderConstants[pState->m_dwValue0];
             break;
         case 11:
@@ -591,7 +601,7 @@ inline void dx::StateManager_DX::FlushState()
                     break;
                 }
             }
-            m_pD3DDev->SetPixelShaderConstantF(pState->m_dwValue0, m_CurrentState.m_PixelShaderConstants[pState->m_dwValue0], 1);
+            m_pBackend->SetPixelShaderConstantF(pState->m_dwValue0, m_CurrentState.m_PixelShaderConstants[pState->m_dwValue0], 1);
             m_ChipState.m_PixelShaderConstants[pState->m_dwValue0] = m_CurrentState.m_PixelShaderConstants[pState->m_dwValue0];
             break;
         case 12:
@@ -602,10 +612,10 @@ inline void dx::StateManager_DX::FlushState()
                        != m_CurrentState.m_StreamData[pState->m_dwStage].m_Stride)
             {
                 COUNT_PERFRAME_VALUE(numSetStream, "numSetStream");
-                m_pD3DDev->SetStreamSource(pState->m_dwStage,
-                                           m_CurrentState.m_StreamData[pState->m_dwStage].m_pStreamData,
-                                           m_CurrentState.m_StreamData[pState->m_dwStage].m_Offset,
-                                           m_CurrentState.m_StreamData[pState->m_dwStage].m_Stride);
+                m_pBackend->SetStreamSource(pState->m_dwStage,
+                                            m_CurrentState.m_StreamData[pState->m_dwStage].m_pStreamData,
+                                            m_CurrentState.m_StreamData[pState->m_dwStage].m_Offset,
+                                            m_CurrentState.m_StreamData[pState->m_dwStage].m_Stride);
                 m_ChipState.m_StreamData[pState->m_dwStage] = m_CurrentState.m_StreamData[pState->m_dwStage];
             }
             break;
@@ -615,7 +625,7 @@ inline void dx::StateManager_DX::FlushState()
                 || m_ChipState.m_IndexData.m_BaseVertexIndex != m_CurrentState.m_IndexData.m_BaseVertexIndex)
             {
                 COUNT_PERFRAME_VALUE(numSetIndices, "numSetIndices");
-                m_pD3DDev->SetIndices((IDirect3DIndexBuffer9*)m_CurrentState.m_IndexData.m_pIndexData);
+                m_pBackend->SetIndices((RedGpuIndexBuffer*)m_CurrentState.m_IndexData.m_pIndexData);
                 m_ChipState.m_IndexData = m_CurrentState.m_IndexData;
             }
             break;

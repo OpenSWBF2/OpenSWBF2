@@ -115,6 +115,7 @@
     <ClCompile Include="..\src\RedEngineFL\Graphics\PC\pcDisplaySettings.cpp" />
     <ClCompile Include="..\src\RedEngineFL\Graphics\PC\pcDisplayLogic.cpp" />
     <ClCompile Include="..\src\RedEngineFL\Graphics\PC\pcRenderTier.cpp" />
+    <ClCompile Include="..\src\RedEngineFL\Graphics\PC\pcRedBackendNull.cpp" />
     <ClCompile Include="..\src\RedEngineFL\Graphics\PC\pcShaderChunk.cpp" />
     <ClCompile Include="..\src\RedEngineFL\Graphics\PC\pcShaderPrograms.cpp">
       <AdditionalIncludeDirectories>$(ShaderIncludeDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>

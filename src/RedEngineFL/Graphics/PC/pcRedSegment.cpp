@@ -308,7 +308,7 @@ pcSoftwareSkinnedShaderSegment::_CreateSkinnedPrimitive(
 
     buffer->Unlock();
     pcRedPrimitive* model = pcRedPrimitive::Create(
-        (D3DPRIMITIVETYPE)m_PrimType, m_uiPrimCount, m_uiVertexFormat,
+        (RedPrimitiveType)m_PrimType, m_uiPrimCount, m_uiVertexFormat,
         m_uiNumVertices, lockOffset, buffer, m_uiStartIndex,
         (pcRedIndexBuffer*)m_pIndexBuffer);
     model->m_bbox = m_bbox;
@@ -626,7 +626,7 @@ RedSegment* __cdecl RedSegment::Read(PblFileChunk& chunk, const RedModel* pModel
     pSegment->m_puiBoneIndexMap = puiBoneIndexMap;
     pSegment->mBox = bbox;
     pcRedPrimitive* pPrimitive = pcRedPrimitive::Create(
-        (D3DPRIMITIVETYPE)uiPrimType, uiPrimCount, uiVertexFormat, uiNumVertices,
+        (RedPrimitiveType)uiPrimType, uiPrimCount, uiVertexFormat, uiNumVertices,
         uiStartVertex, pVertexBuffer, uiStartIndex, pIndexBuffer);
     pSegment->m_pPrimitive = pPrimitive;
     pPrimitive->m_bbox = _GetModelBox(pModel);

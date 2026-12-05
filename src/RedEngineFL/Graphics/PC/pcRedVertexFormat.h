@@ -5,6 +5,8 @@
 #include <d3d9.h>
 #include <unknwn.h>
 
+#include "pcRedBackend.h"
+
 #include "PebbleFL/Common/PblList.h"
 #include "PebbleFL/Common/PblRef.h"
 
@@ -21,7 +23,7 @@ public:
     unsigned int m_uiVertexBufferFVF;
     unsigned int m_uiVertexInputRVF;
     unsigned int m_uiVertexBufferRVF;
-    IDirect3DVertexDeclaration9* m_pVertexDeclaration;
+    RedGpuDecl* m_pVertexDeclaration;
     PblList<pcRedVertexFormat>::Node m_node;
 
     pcRedVertexFormat();
@@ -37,7 +39,7 @@ public:
     static pcRedVertexFormat* Create(unsigned int uiVertexBufferRVF,
                                      const D3DVERTEXELEMENT9* pDeclaration);
 
-    static IDirect3DVertexDeclaration9* CreateVertexDeclaration(
+    static RedGpuDecl* CreateVertexDeclaration(
         unsigned int uiVertexBufferRVF, unsigned int uiVertexInputRVF);
 
     static unsigned int RVFtoFVF(unsigned int uiRVF);

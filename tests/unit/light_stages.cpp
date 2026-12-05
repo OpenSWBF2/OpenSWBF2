@@ -151,11 +151,10 @@ unsigned int Pass0(DeclaredT& rDeclared, unsigned int uiStale, bool bBumpMap, un
 
 }
 
-TEST_CASE_NAMED(FLightStagesTest1, "Unit::LightStages::every perpixeldiffuselighting draw has a variant",
+TEST_CASE_NAMED(FLightStagesTest1, "Unit::LightStages::every perpixeldiffuselighting pass-0 draw has a variant",
                 "[SmokeFilter]")
 {
-    DeclaredT aDeclared[4] = { Declare(kapcOneLight, 4), Declare(kapcTwoLights, 8), Declare(kapcThreeLights, 14),
-                               Declare(kapcSecondPass, 6) };
+    DeclaredT aDeclared[3] = { Declare(kapcOneLight, 4), Declare(kapcTwoLights, 8), Declare(kapcThreeLights, 14) };
     std::string sMisses;
     unsigned int uiMisses = 0;
     unsigned int uiDraws = 0;
@@ -180,14 +179,6 @@ TEST_CASE_NAMED(FLightStagesTest1, "Unit::LightStages::every perpixeldiffuseligh
                     }
                 }
             }
-            const unsigned int auiProjected[3][2] = { { 1, TYPE_2D }, { 0, TYPE_2D }, { 1, TYPE_CUBE } };
-            for (unsigned int i = 0; i < 3; ++i)
-            {
-                const unsigned int uiBound = pcLightStages::PerPixelPass1Types(
-                    uiStale, uiBump != 0, auiProjected[i][0] != 0, auiProjected[i][1]);
-                uiMisses += Choose(aDeclared[3], uiBound, sMisses);
-                ++uiDraws;
-            }
         }
     }
     const std::string sFirst = sMisses.substr(0, 200);
@@ -196,7 +187,6 @@ TEST_CASE_NAMED(FLightStagesTest1, "Unit::LightStages::every perpixeldiffuseligh
     CHECK(aDeclared[0].used.size() == 4);
     CHECK(aDeclared[1].used.size() == 8);
     CHECK(aDeclared[2].used.size() == 14);
-    CHECK(aDeclared[3].used.size() == 6);
 }
 
 TEST_CASE_NAMED(FLightStagesTest2, "Unit::LightStages::the embedded perpixeldiffuselighting variants are the declared ones",

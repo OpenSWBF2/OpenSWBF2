@@ -1,6 +1,6 @@
 #pragma once
 
-#include <d3d9.h>
+#include "pcRedBackend.h"
 
 #include "pcRenderTier.h"
 #include "pcShaderVariant.h"
@@ -18,7 +18,7 @@ public:
 
     bool Read(const unsigned char* pBytes, unsigned int uiSize);
 
-    IDirect3DPixelShader9* GetBound() const
+    RedGpuPixelShader* GetBound() const
     {
 #ifdef OPENSWBF2_TEST
         if (m_pD3DRetailPixelShader && RenderTier::RetailShaders())
@@ -29,17 +29,17 @@ public:
         return m_pD3DPixelShader;
     }
 
-    IDirect3DPixelShader9* m_pD3DPixelShader;
+    RedGpuPixelShader* m_pD3DPixelShader;
 
     struct VariantT
     {
-        IDirect3DPixelShader9* pShader;
+        RedGpuPixelShader* pShader;
         unsigned int uiSignature;
     };
 
     bool CreateVariants(const unsigned char* const* apBytes, const unsigned int* auiSizes, unsigned int uiCount);
 
-    IDirect3DPixelShader9* Variant(unsigned int uiVariant) const
+    RedGpuPixelShader* Variant(unsigned int uiVariant) const
     {
         return m_pVariants ? m_pVariants[uiVariant].pShader : m_pD3DPixelShader;
     }
@@ -63,6 +63,6 @@ public:
 #ifdef OPENSWBF2_TEST
     bool ReadRetail(const unsigned char* pBytes, unsigned int uiSize);
 
-    IDirect3DPixelShader9* m_pD3DRetailPixelShader;
+    RedGpuPixelShader* m_pD3DRetailPixelShader;
 #endif
 };

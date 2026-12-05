@@ -1,6 +1,6 @@
 #pragma once
 
-#include <d3d9.h>
+#include "pcRedBackend.h"
 
 #include "pcRenderTier.h"
 
@@ -17,7 +17,7 @@ public:
 
     bool Read(const unsigned char* pBytes, unsigned int uiSize);
 
-    IDirect3DVertexShader9* GetBound() const
+    RedGpuVertexShader* GetBound() const
     {
 #ifdef OPENSWBF2_TEST
         if (m_pD3DRetailVertexShader && RenderTier::RetailShaders())
@@ -28,12 +28,12 @@ public:
         return m_pD3DVertexShader;
     }
 
-    IDirect3DVertexShader9* m_pD3DVertexShader;
+    RedGpuVertexShader* m_pD3DVertexShader;
     unsigned char m_ucClearSets = 0;
 
 #ifdef OPENSWBF2_TEST
     bool ReadRetail(const unsigned char* pBytes, unsigned int uiSize);
 
-    IDirect3DVertexShader9* m_pD3DRetailVertexShader;
+    RedGpuVertexShader* m_pD3DRetailVertexShader;
 #endif
 };

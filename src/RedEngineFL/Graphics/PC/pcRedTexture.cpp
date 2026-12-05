@@ -10,18 +10,6 @@
 #include "RedEngineFL/Util/RedLocalizeDB.h"
 #include "RedEngineFL/Util/RedLog.h"
 
-#define D3DX_FILTER_NONE (1 << 0)
-
-extern "C"
-{
-HRESULT WINAPI D3DXCheckTextureRequirements(LPDIRECT3DDEVICE9 pDevice, UINT* pWidth, UINT* pHeight,
-                                            UINT* pNumMipLevels, DWORD uUsage, D3DFORMAT* pFormat, D3DPOOL ePool);
-HRESULT WINAPI D3DXLoadSurfaceFromSurface(LPDIRECT3DSURFACE9 pDestSurface, const PALETTEENTRY* pDestPalette,
-                                          const RECT* pDestRect, LPDIRECT3DSURFACE9 pSrcSurface,
-                                          const PALETTEENTRY* pSrcPalette, const RECT* pSrcRect, DWORD uFilter,
-                                          D3DCOLOR uColorKey);
-}
-
 static_assert(pcRedTextureChunk::FORMAT_UNKNOWN == D3DFMT_UNKNOWN, "format unknown");
 static_assert(pcRedTextureChunk::FORMAT_R8G8B8 == D3DFMT_R8G8B8, "format r8g8b8");
 static_assert(pcRedTextureChunk::FORMAT_A8R8G8B8 == D3DFMT_A8R8G8B8, "format a8r8g8b8");
@@ -70,8 +58,8 @@ PblList<RedTexture> RedTexture::s_defaultPoolTextures;
 const char* kLOCALIZE_TEXTURE_PREFIX = "_LOCALIZE_";
 
 // FUNCTION: SWBF2 0x006b9f90
-RedTexture::RedTexture(unsigned int uiWidth, unsigned int uiHeight, _D3DFORMAT format,
-                       unsigned int uiLevels, unsigned int uiUsage, _D3DPOOL pool,
+RedTexture::RedTexture(unsigned int uiWidth, unsigned int uiHeight, RedFormat format,
+                       unsigned int uiLevels, unsigned int uiUsage, RedPool pool,
                        unsigned int uiNameHash)
     : m_uiLastFrameUsed(0)
     , m_uiNameHash(0)
@@ -79,7 +67,7 @@ RedTexture::RedTexture(unsigned int uiWidth, unsigned int uiHeight, _D3DFORMAT f
     , m_uiWidth(0)
     , m_uiDepth(0)
     , m_uiNumMipMaps(0)
-    , m_format((_D3DFORMAT)0)
+    , m_format((RedFormat)0)
     , m_type(PC_REDTEXTURE_TYPE_NONE)
     , m_pTexture(0)
     , m_pool(pool)
@@ -90,17 +78,17 @@ RedTexture::RedTexture(unsigned int uiWidth, unsigned int uiHeight, _D3DFORMAT f
 }
 
 // FUNCTION: SWBF2 0x006ba030
-RedTexture::RedTexture(IDirect3DTexture9* pTexture, unsigned int uiNameHash)
+RedTexture::RedTexture(RedGpuTexture* pTexture, unsigned int uiNameHash)
     : m_uiLastFrameUsed(0)
     , m_uiNameHash(0)
     , m_uiHeight(0)
     , m_uiWidth(0)
     , m_uiDepth(0)
     , m_uiNumMipMaps(0)
-    , m_format((_D3DFORMAT)0)
+    , m_format((RedFormat)0)
     , m_type(PC_REDTEXTURE_TYPE_NONE)
     , m_pTexture(0)
-    , m_pool(D3DPOOL_MANAGED)
+    , m_pool(RED_POOL_MANAGED)
     , m_usage(0)
     , m_sizeInBytes(0)
 {
@@ -115,10 +103,10 @@ RedTexture::RedTexture()
     , m_uiWidth(0)
     , m_uiDepth(0)
     , m_uiNumMipMaps(0)
-    , m_format((_D3DFORMAT)0)
+    , m_format((RedFormat)0)
     , m_type(PC_REDTEXTURE_TYPE_NONE)
     , m_pTexture(0)
-    , m_pool(D3DPOOL_MANAGED)
+    , m_pool(RED_POOL_MANAGED)
     , m_usage(0)
     , m_sizeInBytes(0)
 {
@@ -134,7 +122,7 @@ RedTexture::~RedTexture()
 
     if (m_pTexture)
     {
-        m_pTexture->Release();
+        RedGetBackend().Release(m_pTexture);
         m_pTexture = 0;
     }
 
@@ -269,15 +257,15 @@ void UnlockChunkLevel(void* pUser, unsigned int uiFace, unsigned int uiLevel)
     RedTexture* pTexture = ((TextureReadT*)pUser)->pTexture;
     if (pTexture->m_type == RedTexture::PC_REDTEXTURE_TYPE_VOLUME)
     {
-        ((IDirect3DVolumeTexture9*)pTexture->m_pTexture)->UnlockBox(uiLevel);
+        RedGetBackend().UnlockBox((RedGpuVolumeTexture*)pTexture->m_pTexture, uiLevel);
     }
     else if (pTexture->m_type == RedTexture::PC_REDTEXTURE_TYPE_CUBEMAP)
     {
-        ((IDirect3DCubeTexture9*)pTexture->m_pTexture)->UnlockRect((D3DCUBEMAP_FACES)uiFace, uiLevel);
+        RedGetBackend().UnlockRect((RedGpuCubeTexture*)pTexture->m_pTexture, uiFace, uiLevel);
     }
     else if (pTexture->m_type == RedTexture::PC_REDTEXTURE_TYPE_TEXTURE)
     {
-        ((IDirect3DTexture9*)pTexture->m_pTexture)->UnlockRect(uiLevel);
+        RedGetBackend().UnlockRect((RedGpuTexture*)pTexture->m_pTexture, uiLevel);
     }
 }
 
@@ -286,7 +274,7 @@ void ReleaseChunkTexture(void* pUser)
     RedTexture* pTexture = ((TextureReadT*)pUser)->pTexture;
     if (pTexture->m_pTexture)
     {
-        pTexture->m_pTexture->Release();
+        RedGetBackend().Release(pTexture->m_pTexture);
         pTexture->m_pTexture = 0;
     }
 }
@@ -334,17 +322,16 @@ bool RedTexture::_Read(PblFileChunk& chunk)
 // FUNCTION: SWBF2 0x006ba590
 _D3DFORMAT RedTexture::pcChooseFormat(const _D3DFORMAT* aFormats, int iNumFormats)
 {
-    if (g_bNoRender || !RedRenderer::pcGetDevice())
+    if (g_bNoRender || !RedGetBackend().HasDevice())
     {
         return iNumFormats > 0 ? aFormats[0] : D3DFMT_UNKNOWN;
     }
 
     if (iNumFormats == 1)
     {
-        D3DFORMAT format = aFormats[0];
-        if (D3DXCheckTextureRequirements(RedRenderer::pcGetDevice(), 0, 0, 0, 0, &format,
-                                         D3DPOOL_MANAGED) != D3D_OK
-            || format != aFormats[0])
+        RedFormat format = (RedFormat)aFormats[0];
+        if (RedGetBackend().CheckTextureRequirements(0, 0, 0, 0, &format, RED_POOL_MANAGED) != RED_OK
+            || format != (RedFormat)aFormats[0])
         {
             return D3DFMT_UNKNOWN;
         }
@@ -362,13 +349,12 @@ _D3DFORMAT RedTexture::pcChooseFormat(const _D3DFORMAT* aFormats, int iNumFormat
     for (int i = 0; i < iNumFormats; i++)
     {
         const int iBytes = pcGetBytesFromFormat(aFormats[i]);
-        D3DFORMAT format = aFormats[i];
-        if (FAILED(D3DXCheckTextureRequirements(RedRenderer::pcGetDevice(), 0, 0, 0, 0,
-                                                &format, D3DPOOL_MANAGED)))
+        RedFormat format = (RedFormat)aFormats[i];
+        if (FAILED(RedGetBackend().CheckTextureRequirements(0, 0, 0, 0, &format, RED_POOL_MANAGED)))
         {
             continue;
         }
-        if (format != aFormats[i])
+        if (format != (RedFormat)aFormats[i])
         {
             continue;
         }
@@ -463,14 +449,14 @@ int RedTexture::pcGetBytesFromFormat(_D3DFORMAT format)
     return pcRedTextureChunk::BytesFromFormat((unsigned int)format);
 }
 // FUNCTION: SWBF2 0x006ba7c0
-void RedTexture::pcInit(unsigned int uiWidth, unsigned int uiHeight, _D3DFORMAT format,
-                        unsigned int uiLevels, unsigned int uiUsage, _D3DPOOL pool,
+void RedTexture::pcInit(unsigned int uiWidth, unsigned int uiHeight, RedFormat format,
+                        unsigned int uiLevels, unsigned int uiUsage, RedPool pool,
                         unsigned int uiNameHash)
 {
-    IDirect3DTexture9* pTexture = 0;
+    RedGpuTexture* pTexture = 0;
 
-    if (FAILED(RedRenderer::pcGetDevice()->CreateTexture(uiWidth, uiHeight, uiLevels, uiUsage,
-                                                         format, pool, &pTexture, 0)) ||
+    if (FAILED(RedGetBackend().CreateTexture(uiWidth, uiHeight, uiLevels, uiUsage,
+                                             format, pool, &pTexture)) ||
         !pTexture)
     {
         m_type = PC_REDTEXTURE_TYPE_TEXTURE;
@@ -481,67 +467,68 @@ void RedTexture::pcInit(unsigned int uiWidth, unsigned int uiHeight, _D3DFORMAT 
         m_format = format;
         m_usage = uiUsage;
         m_pool = pool;
-        if (m_pool == D3DPOOL_DEFAULT)
+        if (m_pool == RED_POOL_DEFAULT)
         {
             s_defaultPoolTextures.Add(&m_listNode, this);
         }
         return;
     }
     pcInit(pTexture, uiNameHash);
-    pTexture->Release();
+    RedGetBackend().Release(pTexture);
 }
 
 // FUNCTION: SWBF2 0x006ba810
-void RedTexture::pcInit(IDirect3DBaseTexture9* pTexture, unsigned int uiNameHash)
+void RedTexture::pcInit(RedGpuBaseTexture* pTexture, unsigned int uiNameHash)
 {
+    RedBackend& rBackend = RedGetBackend();
     if (m_pTexture)
     {
-        m_pTexture->Release();
+        rBackend.Release(m_pTexture);
     }
 
     m_pTexture = pTexture;
-    m_pTexture->AddRef();
+    rBackend.AddRef(m_pTexture);
 
-    m_uiNumMipMaps = m_pTexture->GetLevelCount();
+    m_uiNumMipMaps = rBackend.GetLevelCount(m_pTexture);
 
-    switch (m_pTexture->GetType())
+    switch (rBackend.GetType(m_pTexture))
     {
-    case D3DRTYPE_CUBETEXTURE:
+    case RED_RTYPE_CUBETEXTURE:
     {
-        D3DSURFACE_DESC desc;
+        RedGpuSurfaceDesc desc;
         m_type = PC_REDTEXTURE_TYPE_CUBEMAP;
-        ((IDirect3DCubeTexture9*)m_pTexture)->GetLevelDesc(0, &desc);
+        rBackend.GetLevelDesc((RedGpuCubeTexture*)m_pTexture, 0, &desc);
         m_uiWidth = desc.Width;
         m_uiHeight = desc.Height;
-        m_format = desc.Format;
+        m_format = (RedFormat)desc.Format;
         m_usage = desc.Usage;
         m_uiDepth = 1;
         m_pool = desc.Pool;
         break;
     }
 
-    case D3DRTYPE_VOLUMETEXTURE:
+    case RED_RTYPE_VOLUMETEXTURE:
     {
-        D3DVOLUME_DESC desc;
+        RedGpuVolumeDesc desc;
         m_type = PC_REDTEXTURE_TYPE_VOLUME;
-        ((IDirect3DVolumeTexture9*)m_pTexture)->GetLevelDesc(0, &desc);
+        rBackend.GetLevelDesc((RedGpuVolumeTexture*)m_pTexture, 0, &desc);
         m_uiWidth = desc.Width;
         m_uiHeight = desc.Height;
         m_uiDepth = desc.Depth;
-        m_format = desc.Format;
+        m_format = (RedFormat)desc.Format;
         m_usage = desc.Usage;
         m_pool = desc.Pool;
         break;
     }
 
-    case D3DRTYPE_TEXTURE:
+    case RED_RTYPE_TEXTURE:
     {
-        D3DSURFACE_DESC desc;
+        RedGpuSurfaceDesc desc;
         m_type = PC_REDTEXTURE_TYPE_TEXTURE;
-        ((IDirect3DTexture9*)m_pTexture)->GetLevelDesc(0, &desc);
+        rBackend.GetLevelDesc((RedGpuTexture*)m_pTexture, 0, &desc);
         m_uiWidth = desc.Width;
         m_uiHeight = desc.Height;
-        m_format = desc.Format;
+        m_format = (RedFormat)desc.Format;
         m_usage = desc.Usage;
         m_uiDepth = 1;
         m_pool = desc.Pool;
@@ -562,7 +549,7 @@ void RedTexture::pcInit(IDirect3DBaseTexture9* pTexture, unsigned int uiNameHash
         s_textureHashTable.Store(uiNameHash, this);
     }
 
-    if (m_pool == D3DPOOL_DEFAULT)
+    if (m_pool == RED_POOL_DEFAULT)
     {
         s_defaultPoolTextures.Add(&m_listNode, this);
     }
@@ -594,7 +581,7 @@ bool RedTexture::pcIsLuminosityFormat(_D3DFORMAT format)
 // FUNCTION: SWBF2 0x006baa30
 bool RedTexture::pcReadFormat(const pcRedTextureChunk::InfoT& rInfo)
 {
-    m_format = (_D3DFORMAT)rInfo.uiFormat;
+    m_format = (RedFormat)rInfo.uiFormat;
     m_uiWidth = rInfo.uiWidth;
     m_uiHeight = rInfo.uiHeight;
     m_uiDepth = rInfo.uiDepth;
@@ -604,25 +591,25 @@ bool RedTexture::pcReadFormat(const pcRedTextureChunk::InfoT& rInfo)
     HRESULT hr;
     if (m_type == PC_REDTEXTURE_TYPE_VOLUME)
     {
-        IDirect3DVolumeTexture9* pVolume = 0;
-        hr = RedRenderer::pcGetDevice()->CreateVolumeTexture(
+        RedGpuVolumeTexture* pVolume = 0;
+        hr = RedGetBackend().CreateVolumeTexture(
             m_uiWidth, m_uiHeight, m_uiDepth, m_uiNumMipMaps, 0, m_format,
-            D3DPOOL_MANAGED, &pVolume, 0);
+            RED_POOL_MANAGED, &pVolume);
         m_pTexture = pVolume;
     }
     else if (m_type == PC_REDTEXTURE_TYPE_CUBEMAP)
     {
-        IDirect3DCubeTexture9* pCube = 0;
-        hr = RedRenderer::pcGetDevice()->CreateCubeTexture(
-            m_uiWidth, m_uiNumMipMaps, 0, m_format, D3DPOOL_MANAGED, &pCube, 0);
+        RedGpuCubeTexture* pCube = 0;
+        hr = RedGetBackend().CreateCubeTexture(
+            m_uiWidth, m_uiNumMipMaps, 0, m_format, RED_POOL_MANAGED, &pCube);
         m_pTexture = pCube;
     }
     else if (m_type == PC_REDTEXTURE_TYPE_TEXTURE)
     {
-        IDirect3DTexture9* pTexture = 0;
-        hr = RedRenderer::pcGetDevice()->CreateTexture(
-            m_uiWidth, m_uiHeight, m_uiNumMipMaps, 0, m_format, D3DPOOL_MANAGED,
-            &pTexture, 0);
+        RedGpuTexture* pTexture = 0;
+        hr = RedGetBackend().CreateTexture(
+            m_uiWidth, m_uiHeight, m_uiNumMipMaps, 0, m_format, RED_POOL_MANAGED,
+            &pTexture);
         m_pTexture = pTexture;
     }
     else
@@ -642,8 +629,8 @@ bool RedTexture::pcReadLevel(unsigned int uiFace, unsigned int uiLevel, pcRedTex
 
     if (m_type == PC_REDTEXTURE_TYPE_VOLUME)
     {
-        D3DLOCKED_BOX box;
-        if (FAILED(((IDirect3DVolumeTexture9*)m_pTexture)->LockBox(uiLevel, &box, 0, 0)))
+        RedGpuLockedBox box;
+        if (FAILED(RedGetBackend().LockBox((RedGpuVolumeTexture*)m_pTexture, uiLevel, &box, 0)))
         {
             return false;
         }
@@ -653,17 +640,17 @@ bool RedTexture::pcReadLevel(unsigned int uiFace, unsigned int uiLevel, pcRedTex
         return true;
     }
 
-    D3DLOCKED_RECT rect;
+    RedGpuLockedRect rect;
     if (m_type == PC_REDTEXTURE_TYPE_CUBEMAP)
     {
-        if (FAILED(((IDirect3DCubeTexture9*)m_pTexture)->LockRect((D3DCUBEMAP_FACES)uiFace, uiLevel, &rect, 0, 0)))
+        if (FAILED(RedGetBackend().LockRect((RedGpuCubeTexture*)m_pTexture, uiFace, uiLevel, &rect, 0)))
         {
             return false;
         }
     }
     else if (m_type == PC_REDTEXTURE_TYPE_TEXTURE)
     {
-        if (FAILED(((IDirect3DTexture9*)m_pTexture)->LockRect(uiLevel, &rect, 0, 0)))
+        if (FAILED(RedGetBackend().LockRect((RedGpuTexture*)m_pTexture, uiLevel, &rect, 0)))
         {
             return false;
         }
@@ -687,7 +674,7 @@ void RedTexture::pcReset(ResetFlagsT eFlags)
         {
             if (it->m_pTexture)
             {
-                it->m_pTexture->Release();
+                RedGetBackend().Release(it->m_pTexture);
                 it->m_pTexture = 0;
             }
         }
@@ -704,10 +691,10 @@ void RedTexture::pcReset(ResetFlagsT eFlags)
             }
             if (it->m_type == PC_REDTEXTURE_TYPE_VOLUME)
             {
-                IDirect3DVolumeTexture9* pVolume = 0;
-                if (FAILED(RedRenderer::pcGetDevice()->CreateVolumeTexture(
+                RedGpuVolumeTexture* pVolume = 0;
+                if (FAILED(RedGetBackend().CreateVolumeTexture(
                         it->m_uiWidth, it->m_uiHeight, it->m_uiDepth, it->m_uiNumMipMaps,
-                        it->m_usage, it->m_format, it->m_pool, &pVolume, 0)))
+                        it->m_usage, it->m_format, it->m_pool, &pVolume)))
                 {
                     pVolume = 0;
                 }
@@ -715,10 +702,10 @@ void RedTexture::pcReset(ResetFlagsT eFlags)
             }
             else if (it->m_type == PC_REDTEXTURE_TYPE_CUBEMAP)
             {
-                IDirect3DCubeTexture9* pCube = 0;
-                if (FAILED(RedRenderer::pcGetDevice()->CreateCubeTexture(
+                RedGpuCubeTexture* pCube = 0;
+                if (FAILED(RedGetBackend().CreateCubeTexture(
                         it->m_uiWidth, it->m_uiNumMipMaps, it->m_usage, it->m_format,
-                        it->m_pool, &pCube, 0)))
+                        it->m_pool, &pCube)))
                 {
                     pCube = 0;
                 }
@@ -726,10 +713,10 @@ void RedTexture::pcReset(ResetFlagsT eFlags)
             }
             else if (it->m_type == PC_REDTEXTURE_TYPE_TEXTURE)
             {
-                IDirect3DTexture9* pTexture = 0;
-                if (FAILED(RedRenderer::pcGetDevice()->CreateTexture(
+                RedGpuTexture* pTexture = 0;
+                if (FAILED(RedGetBackend().CreateTexture(
                         it->m_uiWidth, it->m_uiHeight, it->m_uiNumMipMaps, it->m_usage,
-                        it->m_format, it->m_pool, &pTexture, 0)))
+                        it->m_format, it->m_pool, &pTexture)))
                 {
                     pTexture = 0;
                 }
@@ -756,12 +743,12 @@ RedTexture* RedTexture::pcCreateFromBits(unsigned int uiWidth, unsigned int uiHe
                                          const void* pBits, unsigned int uiBytes,
                                          unsigned int uiNameHash)
 {
-    IDirect3DTexture9* pTexture;
-    RedRenderer::pcGetDevice()->CreateTexture(uiWidth, uiHeight, 1, 0, D3DFMT_A4R4G4B4,
-                                             D3DPOOL_MANAGED, &pTexture, 0);
+    RedBackend& rBackend = RedGetBackend();
+    RedGpuTexture* pTexture;
+    rBackend.CreateTexture(uiWidth, uiHeight, 1, 0, RED_FMT_A4R4G4B4, RED_POOL_MANAGED, &pTexture);
 
-    D3DLOCKED_RECT lr;
-    pTexture->LockRect(0, &lr, 0, 0);
+    RedGpuLockedRect lr;
+    rBackend.LockRect(pTexture, 0, &lr, 0);
     unsigned char* pRow = (unsigned char*)lr.pBits;
     const unsigned char* pSrc = (const unsigned char*)pBits;
     for (unsigned int uiRow = 0; uiRow < uiHeight && uiBytes > 0; ++uiRow)
@@ -772,18 +759,18 @@ RedTexture* RedTexture::pcCreateFromBits(unsigned int uiWidth, unsigned int uiHe
         pSrc += uiCopy;
         uiBytes -= uiCopy;
     }
-    pTexture->UnlockRect(0);
+    rBackend.UnlockRect(pTexture, 0);
 
     RedTexture* pResult = new RedTexture(pTexture, uiNameHash);
-    pTexture->Release();
+    rBackend.Release(pTexture);
     return pResult;
 }
 
 bool RedTexture::pcGetLevelSize(unsigned int& uiWidth, unsigned int& uiHeight) const
 {
-    IDirect3DTexture9* pTex = (IDirect3DTexture9*)m_pTexture;
-    D3DSURFACE_DESC kDesc;
-    if (FAILED(pTex->GetLevelDesc(0, &kDesc)))
+    RedGpuTexture* pTex = (RedGpuTexture*)m_pTexture;
+    RedGpuSurfaceDesc kDesc;
+    if (FAILED(RedGetBackend().GetLevelDesc(pTex, 0, &kDesc)))
     {
         return false;
     }
@@ -797,45 +784,45 @@ const char* RedTexture::pcReadArgb(unsigned int uiWidth, unsigned int uiHeight,
                                                    unsigned int uiWidth,
                                                    unsigned int uiHeight)) const
 {
-    IDirect3DTexture9* pTex = (IDirect3DTexture9*)m_pTexture;
-    IDirect3DDevice9* pDevice = RedRenderer::pcGetDevice();
-    if (!pDevice)
+    RedGpuTexture* pTex = (RedGpuTexture*)m_pTexture;
+    if (!RedGetBackend().HasDevice())
     {
         return "readback";
     }
+    RedBackend& rBackend = RedGetBackend();
 
     const char* pcReason = "readback";
-    IDirect3DSurface9* pSrc = 0;
-    IDirect3DSurface9* pDst = 0;
-    if (SUCCEEDED(pTex->GetSurfaceLevel(0, &pSrc))
-        && SUCCEEDED(pDevice->CreateOffscreenPlainSurface(uiWidth, uiHeight,
-                                                          D3DFMT_A8R8G8B8, D3DPOOL_SCRATCH,
-                                                          &pDst, 0))
-        && SUCCEEDED(D3DXLoadSurfaceFromSurface(pDst, 0, 0, pSrc, 0, 0, D3DX_FILTER_NONE, 0)))
+    RedGpuSurface* pSrc = 0;
+    RedGpuSurface* pDst = 0;
+    if (SUCCEEDED(rBackend.GetSurfaceLevel(pTex, 0, &pSrc))
+        && SUCCEEDED(rBackend.CreateOffscreenPlainSurface(uiWidth, uiHeight,
+                                                          RED_FMT_A8R8G8B8, RED_POOL_SCRATCH,
+                                                          &pDst))
+        && SUCCEEDED(rBackend.LoadSurfaceFromSurface(pDst, pSrc)))
     {
-        D3DLOCKED_RECT kLr;
-        if (SUCCEEDED(pDst->LockRect(&kLr, 0, D3DLOCK_READONLY)))
+        RedGpuLockedRect kLr;
+        if (SUCCEEDED(rBackend.LockRect(pDst, &kLr, RED_LOCK_READONLY)))
         {
             pfnRows(kLr.pBits, kLr.Pitch, uiWidth, uiHeight);
-            pDst->UnlockRect();
+            rBackend.UnlockRect(pDst);
             pcReason = 0;
         }
     }
     if (pDst)
     {
-        pDst->Release();
+        rBackend.Release(pDst);
     }
     if (pSrc)
     {
-        pSrc->Release();
+        rBackend.Release(pSrc);
     }
     return pcReason;
 }
 
 RedTextureSurface* RedTexture::pcAcquireSurface() const
 {
-    IDirect3DSurface9* pSurface = 0;
-    if (FAILED(((IDirect3DTexture9*)m_pTexture)->GetSurfaceLevel(0, &pSurface)))
+    RedGpuSurface* pSurface = 0;
+    if (FAILED(RedGetBackend().GetSurfaceLevel((RedGpuTexture*)m_pTexture, 0, &pSurface)))
     {
         return 0;
     }
@@ -844,8 +831,8 @@ RedTextureSurface* RedTexture::pcAcquireSurface() const
 
 bool RedTexture::pcLockSurface(RedTextureSurface* pSurface, void*& pBits, int& iPitch)
 {
-    D3DLOCKED_RECT rect;
-    if (FAILED(((IDirect3DSurface9*)pSurface)->LockRect(&rect, 0, 0)))
+    RedGpuLockedRect rect;
+    if (FAILED(RedGetBackend().LockRect((RedGpuSurface*)pSurface, &rect, 0)))
     {
         return false;
     }
@@ -856,12 +843,12 @@ bool RedTexture::pcLockSurface(RedTextureSurface* pSurface, void*& pBits, int& i
 
 void RedTexture::pcUnlockSurface(RedTextureSurface* pSurface)
 {
-    ((IDirect3DSurface9*)pSurface)->UnlockRect();
+    RedGetBackend().UnlockRect((RedGpuSurface*)pSurface);
 }
 
 void RedTexture::pcReleaseSurface(RedTextureSurface* pSurface)
 {
-    ((IDirect3DSurface9*)pSurface)->Release();
+    RedGetBackend().Release((RedGpuSurface*)pSurface);
 }
 
 // LIBRARY: SWBF2 0x007548f6
