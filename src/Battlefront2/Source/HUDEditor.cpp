@@ -1115,6 +1115,10 @@ void HUD::Editor::KeyboardEvent(RedInputEventType eType, RedKeyboard* pKeyboard,
 void HUD::Editor::SetMode(Mode eMode)
 {
     bool bEnable = false;
+    if (eMode != mode_Disabled)
+    {
+        Manager::OpenEditHeap();
+    }
     gEditMode = eMode;
     const Mode eOldMode = mMode;
     mMode = eMode;

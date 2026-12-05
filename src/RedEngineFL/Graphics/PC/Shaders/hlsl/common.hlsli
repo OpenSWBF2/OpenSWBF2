@@ -1,3 +1,19 @@
+#ifdef RED_SHORT_INPUTS
+#define RED_POS4 int4
+#define RED_TEX4 int4
+#define RED_TEX2 int2
+#else
+#define RED_POS4 float4
+#define RED_TEX4 float4
+#define RED_TEX2 float2
+#endif
+
+#ifdef RED_SM5
+#define RED_PS_ENTRY(name) name##_body
+#else
+#define RED_PS_ENTRY(name) name
+#endif
+
 float4 g_vConst0 : register(vs, c0);
 float4 g_vConst1 : register(vs, c1);
 float4 g_avWorldProj[4] : register(vs, c2);

@@ -333,8 +333,12 @@ long RedBackendNull::SetRenderState(unsigned long, unsigned long)
     return RED_OK;
 }
 
-long RedBackendNull::GetRenderState(unsigned long, unsigned long*)
+long RedBackendNull::GetRenderState(unsigned long, unsigned long* pulValue)
 {
+    if (pulValue)
+    {
+        *pulValue = 0;
+    }
     return RED_OK;
 }
 
@@ -343,8 +347,12 @@ long RedBackendNull::SetTextureStageState(unsigned long, unsigned long, unsigned
     return RED_OK;
 }
 
-long RedBackendNull::GetTextureStageState(unsigned long, unsigned long, unsigned long*)
+long RedBackendNull::GetTextureStageState(unsigned long, unsigned long, unsigned long* pulValue)
 {
+    if (pulValue)
+    {
+        *pulValue = 0;
+    }
     return RED_OK;
 }
 
@@ -353,8 +361,12 @@ long RedBackendNull::SetSamplerState(unsigned long, unsigned long, unsigned long
     return RED_OK;
 }
 
-long RedBackendNull::GetSamplerState(unsigned long, unsigned long, unsigned long*)
+long RedBackendNull::GetSamplerState(unsigned long, unsigned long, unsigned long* pulValue)
 {
+    if (pulValue)
+    {
+        *pulValue = 0;
+    }
     return RED_OK;
 }
 
@@ -363,8 +375,12 @@ long RedBackendNull::SetTexture(unsigned long, RedGpuBaseTexture*)
     return RED_OK;
 }
 
-long RedBackendNull::GetTexture(unsigned long, RedGpuBaseTexture**)
+long RedBackendNull::GetTexture(unsigned long, RedGpuBaseTexture** ppTexture)
 {
+    if (ppTexture)
+    {
+        *ppTexture = 0;
+    }
     return RED_OK;
 }
 
@@ -383,8 +399,12 @@ long RedBackendNull::SetFVF(unsigned long)
     return RED_OK;
 }
 
-long RedBackendNull::GetFVF(unsigned long*)
+long RedBackendNull::GetFVF(unsigned long* pulFVF)
 {
+    if (pulFVF)
+    {
+        *pulFVF = 0;
+    }
     return RED_OK;
 }
 
@@ -398,8 +418,12 @@ long RedBackendNull::SetPixelShader(RedGpuPixelShader*)
     return RED_OK;
 }
 
-long RedBackendNull::GetPixelShader(RedGpuPixelShader**)
+long RedBackendNull::GetPixelShader(RedGpuPixelShader** ppShader)
 {
+    if (ppShader)
+    {
+        *ppShader = 0;
+    }
     return RED_OK;
 }
 
@@ -418,8 +442,12 @@ long RedBackendNull::SetPixelShaderConstantF(unsigned int, const float*, unsigne
     return RED_OK;
 }
 
-long RedBackendNull::GetPixelShaderConstantF(unsigned int, float*, unsigned int)
+long RedBackendNull::GetPixelShaderConstantF(unsigned int, float* pfData, unsigned int uiCount)
 {
+    if (pfData)
+    {
+        memset(pfData, 0, uiCount * 4 * sizeof(float));
+    }
     return RED_OK;
 }
 
@@ -488,8 +516,12 @@ long RedBackendNull::ColorFill(RedGpuSurface*, const RedGpuRect*, unsigned long)
     return RED_OK;
 }
 
-long RedBackendNull::CreateQuery(unsigned long, RedGpuQuery**)
+long RedBackendNull::CreateQuery(unsigned long, RedGpuQuery** ppQuery)
 {
+    if (ppQuery)
+    {
+        *ppQuery = 0;
+    }
     return RED_OK;
 }
 
@@ -758,8 +790,13 @@ long RedBackendNull::UnlockBox(RedGpuVolumeTexture* pTexture, unsigned int)
     return RED_OK;
 }
 
-long RedBackendNull::CreateOffscreenPlainSurface(unsigned int, unsigned int, RedFormat, RedPool, RedGpuSurface**)
+long RedBackendNull::CreateOffscreenPlainSurface(unsigned int, unsigned int, RedFormat, RedPool,
+                                                 RedGpuSurface** ppSurface)
 {
+    if (ppSurface)
+    {
+        *ppSurface = 0;
+    }
     return RED_OK;
 }
 
@@ -854,8 +891,12 @@ unsigned long RedBackendNull::Release(RedGpuDecl* pDecl)
     return 0;
 }
 
-long RedBackendNull::CreateVertexShader(const unsigned long*, RedGpuVertexShader**)
+long RedBackendNull::CreateVertexShader(const unsigned long*, RedGpuVertexShader** ppShader)
 {
+    if (ppShader)
+    {
+        *ppShader = 0;
+    }
     return RED_OK;
 }
 
@@ -866,6 +907,11 @@ unsigned long RedBackendNull::Release(RedGpuVertexShader*)
 
 long RedBackendNull::CreatePixelShader(const unsigned long* pulFunction, RedGpuPixelShader** ppShader)
 {
+    if (!ppShader)
+    {
+        return RED_OK;
+    }
+    *ppShader = 0;
     if (m_pHooks && m_pHooks->CreatePixelShader(pulFunction))
     {
         *ppShader = reinterpret_cast<RedGpuPixelShader*>(new NullPixelShader);
@@ -890,8 +936,12 @@ unsigned long RedBackendNull::AddRef(RedGpuSurface* pSurface)
 }
 
 long RedBackendNull::CreateDepthStencilSurface(unsigned int, unsigned int, RedFormat, RedMultiSampleType,
-                                               unsigned long, bool, RedGpuSurface**)
+                                               unsigned long, bool, RedGpuSurface** ppSurface)
 {
+    if (ppSurface)
+    {
+        *ppSurface = 0;
+    }
     return RED_OK;
 }
 

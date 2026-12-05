@@ -204,27 +204,31 @@ namespace HUD
 int gNumConfigFiles;
 }
 
+void HUD::Manager::OpenEditHeap()
+{
+    if (HUD::gEditHeapMem || __RedDebugHeap == -1)
+    {
+        return;
+    }
+    HUD::gEditHeapMem = RedAllocFromHeap(__RedDebugHeap, 0x100000, 0);
+    if (HUD::gEditHeapMem)
+    {
+        HUD::gEditHeap = RedCreateHeap(HUD::gEditHeapMem,
+                                       (char*)HUD::gEditHeapMem + 0xFFFFF,
+                                       0x10, "HUDEditHeap");
+        if (HUD::gEditHeap < 0)
+        {
+            RedFreeToHeap(__RedDebugHeap, HUD::gEditHeapMem, 0);
+            HUD::gEditHeapMem = 0;
+            HUD::gEditHeap = -1;
+        }
+    }
+}
+
 // FUNCTION: SWBF2 0x00565140
 void HUD::Manager::Open()
 {
     int iOldHeap = RedSetCurrentHeap(GameMemory::RunTimeHeap);
-
-    if (__RedDebugHeap != -1)
-    {
-        HUD::gEditHeapMem = RedAllocFromHeap(__RedDebugHeap, 0x100000, 0);
-        if (HUD::gEditHeapMem)
-        {
-            HUD::gEditHeap = RedCreateHeap(HUD::gEditHeapMem,
-                                           (char*)HUD::gEditHeapMem + 0xFFFFF,
-                                           0x10, "HUDEditHeap");
-            if (HUD::gEditHeap < 0)
-            {
-                RedFreeToHeap(__RedDebugHeap, HUD::gEditHeapMem, 0);
-                HUD::gEditHeapMem = 0;
-                HUD::gEditHeap = -1;
-            }
-        }
-    }
 
     new HUD::ElementGroup::Factory;
     new HUD::ElementText::Factory;

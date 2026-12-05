@@ -1138,12 +1138,23 @@ void VidMode_Init(IDirect3D9* pD3D)
 void VidMode_InitProbe()
 {
     IDirect3D9* pD3D = Direct3DCreate9(D3D_SDK_VERSION);
+    if (!pD3D)
+    {
+        LOG(LogRender, Warning, "Video mode probe skipped: Direct3DCreate9 failed");
+        return;
+    }
     RedVideoConfig::VidMode_Init(pD3D);
     pD3D->Release();
+    m_pD3D = 0;
 }
 
 void VidMode_InitBackend()
 {
+    if (&RedGetBackend() != &RedGetBackendD3D9())
+    {
+        VidMode_InitProbe();
+        return;
+    }
     RedVideoConfig::VidMode_Init(RedGetBackendD3D9().GetDirect3D());
 }
 

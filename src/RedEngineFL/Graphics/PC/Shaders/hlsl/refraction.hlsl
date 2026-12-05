@@ -1,9 +1,9 @@
 #include "common.hlsli"
 
-sampler2D g_sBump : register(ps, s0);
-sampler2D g_sRefraction : register(ps, s1);
-sampler2D g_sDiffuse : register(ps, s2);
-PsSampler3 g_sProjected : register(ps, s3);
+sampler2D g_sBump : register(ps, s0) : register(ps_5_0, t0);
+sampler2D g_sRefraction : register(ps, s1) : register(ps_5_0, t1);
+sampler2D g_sDiffuse : register(ps, s2) : register(ps_5_0, t2);
+PsSampler3 g_sProjected : register(ps, s3) : register(ps_5_0, t3);
 float4 g_vBlend : register(ps, c0);
 
 struct RefractionFarVertexT
@@ -37,8 +37,8 @@ float RefractionFade(float fViewZ)
     return fFade * fFade;
 }
 
-RefractionFarVertexT vs_s0_p0(float4 vPosition : POSITION, float4 vIndices : BLENDINDICES, float4 vNormal : NORMAL,
-                              float4 vColor : COLOR0, float4 vTexCoords : TEXCOORD0)
+RefractionFarVertexT vs_s0_p0(RED_POS4 vPosition : POSITION, float4 vIndices : BLENDINDICES, float4 vNormal : NORMAL,
+                              float4 vColor : COLOR0, RED_TEX4 vTexCoords : TEXCOORD0)
 {
     RefractionFarVertexT kOut;
     float4 vWorld = VsWorld(VsObject(vPosition, vIndices));
@@ -52,8 +52,8 @@ RefractionFarVertexT vs_s0_p0(float4 vPosition : POSITION, float4 vIndices : BLE
     return kOut;
 }
 
-RefractionFarVertexT vs_s1_p0(float4 vPosition : POSITION, float4 vIndices : BLENDINDICES, float4 vNormal : NORMAL,
-                              float4 vColor : COLOR0, float4 vTexCoords : TEXCOORD0)
+RefractionFarVertexT vs_s1_p0(RED_POS4 vPosition : POSITION, float4 vIndices : BLENDINDICES, float4 vNormal : NORMAL,
+                              float4 vColor : COLOR0, RED_TEX4 vTexCoords : TEXCOORD0)
 {
     RefractionFarVertexT kOut;
     float4 vWorld = VsWorld(VsObject(vPosition, vIndices));
@@ -68,8 +68,8 @@ RefractionFarVertexT vs_s1_p0(float4 vPosition : POSITION, float4 vIndices : BLE
     return kOut;
 }
 
-RefractionNearVertexT vs_s2_p0(float4 vPosition : POSITION, float4 vIndices : BLENDINDICES, float4 vNormal : NORMAL,
-                               float4 vColor : COLOR0, float4 vTexCoords : TEXCOORD0)
+RefractionNearVertexT vs_s2_p0(RED_POS4 vPosition : POSITION, float4 vIndices : BLENDINDICES, float4 vNormal : NORMAL,
+                               float4 vColor : COLOR0, RED_TEX4 vTexCoords : TEXCOORD0)
 {
     RefractionNearVertexT kOut;
     float4 vObject = VsObject(vPosition, vIndices);

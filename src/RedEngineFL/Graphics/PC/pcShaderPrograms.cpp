@@ -15,7 +15,7 @@ typedef unsigned char BYTE;
 const ProgramT sPrograms[] =
 {
 #include "ShaderProgramRows.inc"
-    { { 0 }, 0, KIND_VERTEX, 0, 0, 0 }
+    { { 0 }, 0, KIND_VERTEX, 0, 0, 0, 0, 0, 0, 0 }
 };
 
 const unsigned int NUM_PROGRAMS = sizeof(sPrograms) / sizeof(sPrograms[0]) - 1;
@@ -52,6 +52,22 @@ const ProgramT* FindNamed(const char* pcName)
     for (unsigned int i = 0; i < NUM_PROGRAMS; ++i)
     {
         if (sPrograms[i].pcName != 0 && strcmp(sPrograms[i].pcName, pcName) == 0)
+        {
+            return &sPrograms[i];
+        }
+    }
+    return 0;
+}
+
+const ProgramT* FindBySm3(const void* pBytes)
+{
+    if (pBytes == 0)
+    {
+        return 0;
+    }
+    for (unsigned int i = 0; i < NUM_PROGRAMS; ++i)
+    {
+        if (sPrograms[i].pBytes == pBytes)
         {
             return &sPrograms[i];
         }

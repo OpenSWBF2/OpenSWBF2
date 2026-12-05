@@ -102,5 +102,8 @@
     <ShaderNamed Include="clear_ps_texture_constant" Kind="ps" Source="clear.hlsl" Entry="ps_clear_texture_constant" />
     <ShaderNamed Include="clear_ps_mask" Kind="ps" Source="clear.hlsl" Entry="ps_clear_mask" />
     <ShaderNamed Include="clear_ps_texture_mask" Kind="ps" Source="clear.hlsl" Entry="ps_clear_texture_mask" />
+    <ShaderNamed Include="fill_vs" Kind="vs" Source="d3d11internal.hlsl" Entry="fill_vs" Profile5Only="true" />
+    <ShaderNamed Include="fill_ps" Kind="ps" Source="d3d11internal.hlsl" Entry="fill_ps" Profile5Only="true" />
+    <ShaderNamed Include="blit_ps" Kind="ps" Source="d3d11internal.hlsl" Entry="blit_ps" Profile5Only="true" />
   </ItemGroup>
 </Project>

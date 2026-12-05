@@ -1,7 +1,7 @@
 #include "common.hlsli"
 
-sampler2D g_sSpot : register(ps, s0);
-sampler2D g_sShadow : register(ps, s1);
+sampler2D g_sSpot : register(ps, s0) : register(ps_5_0, t0);
+sampler2D g_sShadow : register(ps, s1) : register(ps_5_0, t1);
 float4 g_vSpotColor : register(ps, c0);
 
 struct PerVertexColorVertexT
@@ -15,8 +15,13 @@ struct PerVertexTwoColorVertexT
 {
     float4 vPos : POSITION;
     float4 vColor0 : COLOR0;
-    float4 vColor1 : COLOR1;
+#ifdef RED_SM5
     float fFog : FOG;
+#endif
+    float4 vColor1 : COLOR1;
+#ifndef RED_SM5
+    float fFog : FOG;
+#endif
 };
 
 struct PerVertexSpotVertexT
@@ -50,7 +55,7 @@ float3 PerVertexPoints(float3 vSum, float3 vWorldNormal, float4 vWorld, int iFir
     return VsPointLight(vWorldNormal, vWorld, g_avPoint[iFirst + 3]) * g_avPoint[iFirst + 2].xyz + vSum;
 }
 
-PerVertexColorVertexT vs_s0_p0(float4 vPosition : POSITION, float4 vIndices : BLENDINDICES)
+PerVertexColorVertexT vs_s0_p0(RED_POS4 vPosition : POSITION, float4 vIndices : BLENDINDICES)
 {
     PerVertexColorVertexT kOut;
     kOut.vPos = VsProject(VsWorld(VsObject(vPosition, vIndices)));
@@ -59,7 +64,7 @@ PerVertexColorVertexT vs_s0_p0(float4 vPosition : POSITION, float4 vIndices : BL
     return kOut;
 }
 
-PerVertexColorVertexT vs_s1_p0(float4 vPosition : POSITION, float4 vIndices : BLENDINDICES, float4 vNormal : NORMAL,
+PerVertexColorVertexT vs_s1_p0(RED_POS4 vPosition : POSITION, float4 vIndices : BLENDINDICES, float4 vNormal : NORMAL,
                                float4 vColor : COLOR0)
 {
     PerVertexColorVertexT kOut;
@@ -72,7 +77,7 @@ PerVertexColorVertexT vs_s1_p0(float4 vPosition : POSITION, float4 vIndices : BL
     return kOut;
 }
 
-PerVertexColorVertexT vs_s2_p0(float4 vPosition : POSITION, float4 vIndices : BLENDINDICES, float4 vNormal : NORMAL,
+PerVertexColorVertexT vs_s2_p0(RED_POS4 vPosition : POSITION, float4 vIndices : BLENDINDICES, float4 vNormal : NORMAL,
                                float4 vColor : COLOR0)
 {
     PerVertexColorVertexT kOut;
@@ -86,7 +91,7 @@ PerVertexColorVertexT vs_s2_p0(float4 vPosition : POSITION, float4 vIndices : BL
     return kOut;
 }
 
-PerVertexColorVertexT vs_s3_p0(float4 vPosition : POSITION, float4 vIndices : BLENDINDICES, float4 vNormal : NORMAL,
+PerVertexColorVertexT vs_s3_p0(RED_POS4 vPosition : POSITION, float4 vIndices : BLENDINDICES, float4 vNormal : NORMAL,
                                float4 vColor : COLOR0)
 {
     PerVertexColorVertexT kOut;
@@ -101,7 +106,7 @@ PerVertexColorVertexT vs_s3_p0(float4 vPosition : POSITION, float4 vIndices : BL
     return kOut;
 }
 
-PerVertexSpotVertexT vs_s4_p0(float4 vPosition : POSITION, float4 vIndices : BLENDINDICES, float4 vNormal : NORMAL,
+PerVertexSpotVertexT vs_s4_p0(RED_POS4 vPosition : POSITION, float4 vIndices : BLENDINDICES, float4 vNormal : NORMAL,
                               float4 vColor : COLOR0)
 {
     PerVertexSpotVertexT kOut;
@@ -120,7 +125,7 @@ PerVertexSpotVertexT vs_s4_p0(float4 vPosition : POSITION, float4 vIndices : BLE
     return kOut;
 }
 
-PerVertexTwoColorVertexT vs_s5_p0(float4 vPosition : POSITION, float4 vIndices : BLENDINDICES,
+PerVertexTwoColorVertexT vs_s5_p0(RED_POS4 vPosition : POSITION, float4 vIndices : BLENDINDICES,
                                   float4 vNormal : NORMAL)
 {
     PerVertexTwoColorVertexT kOut;
@@ -135,7 +140,7 @@ PerVertexTwoColorVertexT vs_s5_p0(float4 vPosition : POSITION, float4 vIndices :
     return kOut;
 }
 
-PerVertexColorVertexT vs_s6_p0(float4 vPosition : POSITION, float4 vIndices : BLENDINDICES)
+PerVertexColorVertexT vs_s6_p0(RED_POS4 vPosition : POSITION, float4 vIndices : BLENDINDICES)
 {
     PerVertexColorVertexT kOut;
     kOut.vPos = VsProject(VsWorld(VsObject(vPosition, vIndices)));

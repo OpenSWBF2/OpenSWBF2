@@ -8,7 +8,7 @@ struct ShadowQuadVertexT
     float fFog : FOG;
 };
 
-ShadowQuadVertexT vs_s0_p0(float4 vPosition : POSITION)
+ShadowQuadVertexT vs_s0_p0(RED_POS4 vPosition : POSITION)
 {
     ShadowQuadVertexT kOut;
     float4 vPos = g_avPosDecompress[0] * vPosition + g_avPosDecompress[1];
@@ -17,7 +17,14 @@ ShadowQuadVertexT vs_s0_p0(float4 vPosition : POSITION)
     return kOut;
 }
 
-float4 ps_s0_p0(float fFog : FOG) : COLOR
+float4 RED_PS_ENTRY(ps_s0_p0)(float fFog : FOG) : COLOR
 {
     return PsOutput(Ps11Constant(g_vColor), fFog);
 }
+
+#ifdef RED_SM5
+float4 ps_s0_p0(ShadowQuadVertexT kIn) : COLOR
+{
+    return ps_s0_p0_body(kIn.fFog);
+}
+#endif
