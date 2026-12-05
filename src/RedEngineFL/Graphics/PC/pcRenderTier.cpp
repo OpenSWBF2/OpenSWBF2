@@ -131,6 +131,42 @@ FogOrder GetFogOrder()
     return sFogOrder;
 }
 
+static Renderer sRenderer = kePcRendererDefault;
+static bool sbD3D11Debug;
+static bool sbRendererRefused;
+
+void SetRendererRefused(bool bRefused)
+{
+    sbRendererRefused = bRefused;
+}
+
+bool TakeRendererRefused()
+{
+    const bool bRefused = sbRendererRefused;
+    sbRendererRefused = false;
+    return bRefused;
+}
+
+void SetRenderer(Renderer eRenderer)
+{
+    sRenderer = eRenderer;
+}
+
+Renderer GetRenderer()
+{
+    return sRenderer;
+}
+
+void SetD3D11Debug(bool bDebug)
+{
+    sbD3D11Debug = bDebug;
+}
+
+bool GetD3D11Debug()
+{
+    return sbD3D11Debug;
+}
+
 #ifdef OPENSWBF2_TEST
 static bool sRetailShaders;
 

@@ -1,11 +1,11 @@
 #include "common.hlsli"
 
-sampler2D g_sStage0 : register(ps, s0);
-sampler2D g_sStage1 : register(ps, s1);
-samplerCUBE g_sStage1Cube : register(ps, s1);
-sampler2D g_sStage2 : register(ps, s2);
-samplerCUBE g_sStage2Cube : register(ps, s2);
-sampler2D g_sStage3 : register(ps, s3);
+sampler2D g_sStage0 : register(ps, s0) : register(ps_5_0, t0);
+sampler2D g_sStage1 : register(ps, s1) : register(ps_5_0, t1);
+samplerCUBE g_sStage1Cube : register(ps, s1) : register(ps_5_0, t1);
+sampler2D g_sStage2 : register(ps, s2) : register(ps_5_0, t2);
+samplerCUBE g_sStage2Cube : register(ps, s2) : register(ps_5_0, t2);
+sampler2D g_sStage3 : register(ps, s3) : register(ps_5_0, t3);
 float4 g_vRefraction : register(ps, c0);
 float4 g_vReflection : register(ps, c1);
 float4 g_vFresnel : register(ps, c2);
@@ -75,7 +75,7 @@ float4 WaterMapCoord(float4 vTex, int iRow)
     return float4(dot(vTex, g_avCustom[iRow]), dot(vTex, g_avCustom[iRow + 1]), g_vConst0.xz);
 }
 
-WaterDepthVertexT vs_s0_p0(float4 vPosition : POSITION)
+WaterDepthVertexT vs_s0_p0(RED_POS4 vPosition : POSITION)
 {
     WaterDepthVertexT kOut;
     float4 vWorld = VsWorld(VsDecompress(vPosition));
@@ -86,7 +86,7 @@ WaterDepthVertexT vs_s0_p0(float4 vPosition : POSITION)
     return kOut;
 }
 
-WaterVertexT vs_s0_p1(float4 vPosition : POSITION, float4 vTexCoords : TEXCOORD0)
+WaterVertexT vs_s0_p1(RED_POS4 vPosition : POSITION, RED_TEX4 vTexCoords : TEXCOORD0)
 {
     WaterVertexT kOut;
     float4 vWorld = VsWorld(VsDecompress(vPosition));
@@ -104,7 +104,7 @@ WaterVertexT vs_s0_p1(float4 vPosition : POSITION, float4 vTexCoords : TEXCOORD0
     return kOut;
 }
 
-WaterVertexT vs_s4_p1(float4 vPosition : POSITION, float4 vTexCoords : TEXCOORD0)
+WaterVertexT vs_s4_p1(RED_POS4 vPosition : POSITION, RED_TEX4 vTexCoords : TEXCOORD0)
 {
     WaterVertexT kOut;
     float4 vWorld = VsWorld(VsDecompress(vPosition));
@@ -123,7 +123,7 @@ WaterVertexT vs_s4_p1(float4 vPosition : POSITION, float4 vTexCoords : TEXCOORD0
     return kOut;
 }
 
-WaterLowVertexT vs_s8_p0(float4 vPosition : POSITION, float4 vNormal : NORMAL, float4 vTexCoords : TEXCOORD0)
+WaterLowVertexT vs_s8_p0(RED_POS4 vPosition : POSITION, float4 vNormal : NORMAL, RED_TEX4 vTexCoords : TEXCOORD0)
 {
     WaterLowVertexT kOut;
     float4 vWorld = VsWorld(VsDecompress(vPosition));
@@ -173,14 +173,14 @@ float3 WaterBlendedNormal(float4 vTex0, float4 vTex1)
     return lerp(vFirst, vSecond, Ps11Constant(g_vBlend).a);
 }
 
-float4 ps_s0_p0(float4 vTex0 : TEXCOORD0, float fFog : FOG) : COLOR
+float4 RED_PS_ENTRY(ps_s0_p0)(float4 vTex0 : TEXCOORD0, float fFog : FOG) : COLOR
 {
     float4 vDepth = saturate(vTex0);
     return PsOutput(float4(saturate(Ps11Constant(g_vRefraction).rgb * vDepth.rgb), vDepth.z), fFog);
 }
 
-float4 ps_s0_p1(float4 vColor : COLOR0, float4 vTex0 : TEXCOORD0, float4 vTex1 : TEXCOORD1,
-                float4 vTex2 : TEXCOORD2, float4 vTex3 : TEXCOORD3, float fFog : FOG) : COLOR
+float4 RED_PS_ENTRY(ps_s0_p1)(float4 vColor : COLOR0, float4 vTex0 : TEXCOORD0, float4 vTex1 : TEXCOORD1,
+                              float4 vTex2 : TEXCOORD2, float4 vTex3 : TEXCOORD3, float fFog : FOG) : COLOR
 {
     float3 vNormal = 2.0 * PsTex2D(g_sStage0, vTex0, 0).rgb - 1.0;
     float3 vHalf = 2.0 * PsTexCube(g_sStage1Cube, vTex1).rgb - 1.0;
@@ -191,8 +191,8 @@ float4 ps_s0_p1(float4 vColor : COLOR0, float4 vTex0 : TEXCOORD0, float4 vTex1 :
     return PsOutput(float4(vResult, WaterFresnel(vNormal, vColor)), fFog);
 }
 
-float4 ps_s1_p1(float4 vColor : COLOR0, float4 vTex0 : TEXCOORD0, float4 vTex2 : TEXCOORD2,
-                float4 vTex3 : TEXCOORD3, float fFog : FOG) : COLOR
+float4 RED_PS_ENTRY(ps_s1_p1)(float4 vColor : COLOR0, float4 vTex0 : TEXCOORD0, float4 vTex2 : TEXCOORD2,
+                              float4 vTex3 : TEXCOORD3, float fFog : FOG) : COLOR
 {
     float3 vNormal = 2.0 * PsTex2D(g_sStage0, vTex0, 0).rgb - 1.0;
     float4 vBump = PsTex2D(g_sStage2, vTex2, 2);
@@ -201,8 +201,8 @@ float4 ps_s1_p1(float4 vColor : COLOR0, float4 vTex0 : TEXCOORD0, float4 vTex2 :
     return PsOutput(float4(vResult, WaterFresnel(vNormal, vColor)), fFog);
 }
 
-float4 ps_s2_p1(float4 vColor : COLOR0, float4 vTex0 : TEXCOORD0, float4 vTex1 : TEXCOORD1,
-                float4 vTex3 : TEXCOORD3, float fFog : FOG) : COLOR
+float4 RED_PS_ENTRY(ps_s2_p1)(float4 vColor : COLOR0, float4 vTex0 : TEXCOORD0, float4 vTex1 : TEXCOORD1,
+                              float4 vTex3 : TEXCOORD3, float fFog : FOG) : COLOR
 {
     float3 vNormal = 2.0 * PsTex2D(g_sStage0, vTex0, 0).rgb - 1.0;
     float3 vHalf = 2.0 * PsTexCube(g_sStage1Cube, vTex1).rgb - 1.0;
@@ -212,8 +212,8 @@ float4 ps_s2_p1(float4 vColor : COLOR0, float4 vTex0 : TEXCOORD0, float4 vTex1 :
     return PsOutput(float4(vResult, WaterFresnel(vNormal, vColor)), fFog);
 }
 
-float4 ps_s3_p1(float4 vColor : COLOR0, float4 vTex0 : TEXCOORD0, float4 vTex3 : TEXCOORD3,
-                float fFog : FOG) : COLOR
+float4 RED_PS_ENTRY(ps_s3_p1)(float4 vColor : COLOR0, float4 vTex0 : TEXCOORD0, float4 vTex3 : TEXCOORD3,
+                              float fFog : FOG) : COLOR
 {
     float3 vNormal = 2.0 * PsTex2D(g_sStage0, vTex0, 0).rgb - 1.0;
     float4 vReflection = PsTex2D(g_sStage3, vTex3, 3);
@@ -221,8 +221,8 @@ float4 ps_s3_p1(float4 vColor : COLOR0, float4 vTex0 : TEXCOORD0, float4 vTex3 :
     return PsOutput(float4(vResult, WaterFresnel(vNormal, vColor)), fFog);
 }
 
-float4 ps_s4_p1(float4 vColor : COLOR0, float4 vTex0 : TEXCOORD0, float4 vTex1 : TEXCOORD1,
-                float4 vTex2 : TEXCOORD2, float4 vTex3 : TEXCOORD3, float fFog : FOG) : COLOR
+float4 RED_PS_ENTRY(ps_s4_p1)(float4 vColor : COLOR0, float4 vTex0 : TEXCOORD0, float4 vTex1 : TEXCOORD1,
+                              float4 vTex2 : TEXCOORD2, float4 vTex3 : TEXCOORD3, float fFog : FOG) : COLOR
 {
     float3 vNormal = WaterBlendedNormal(vTex0, vTex1);
     float3 vHalf = 2.0 * PsTexCube(g_sStage2Cube, vTex2).rgb - 1.0;
@@ -232,8 +232,8 @@ float4 ps_s4_p1(float4 vColor : COLOR0, float4 vTex0 : TEXCOORD0, float4 vTex1 :
     return PsOutput(float4(vResult, WaterFresnel(vNormal, vColor)), fFog);
 }
 
-float4 ps_s5_p1(float4 vColor : COLOR0, float4 vTex0 : TEXCOORD0, float4 vTex1 : TEXCOORD1,
-                float4 vTex3 : TEXCOORD3, float fFog : FOG) : COLOR
+float4 RED_PS_ENTRY(ps_s5_p1)(float4 vColor : COLOR0, float4 vTex0 : TEXCOORD0, float4 vTex1 : TEXCOORD1,
+                              float4 vTex3 : TEXCOORD3, float fFog : FOG) : COLOR
 {
     float3 vNormal = WaterBlendedNormal(vTex0, vTex1);
     float4 vReflection = PsTex2D(g_sStage3, vTex3, 3);
@@ -241,8 +241,8 @@ float4 ps_s5_p1(float4 vColor : COLOR0, float4 vTex0 : TEXCOORD0, float4 vTex1 :
     return PsOutput(float4(vResult, WaterFresnel(vNormal, vColor)), fFog);
 }
 
-float4 ps_s6_p1(float4 vColor : COLOR0, float4 vTex0 : TEXCOORD0, float4 vTex1 : TEXCOORD1,
-                float4 vTex2 : TEXCOORD2, float fFog : FOG) : COLOR
+float4 RED_PS_ENTRY(ps_s6_p1)(float4 vColor : COLOR0, float4 vTex0 : TEXCOORD0, float4 vTex1 : TEXCOORD1,
+                              float4 vTex2 : TEXCOORD2, float fFog : FOG) : COLOR
 {
     float3 vNormal = WaterBlendedNormal(vTex0, vTex1);
     float3 vHalf = 2.0 * PsTexCube(g_sStage2Cube, vTex2).rgb - 1.0;
@@ -251,15 +251,15 @@ float4 ps_s6_p1(float4 vColor : COLOR0, float4 vTex0 : TEXCOORD0, float4 vTex1 :
     return PsOutput(float4(vResult, WaterFresnel(vNormal, vColor)), fFog);
 }
 
-float4 ps_s7_p1(float4 vColor : COLOR0, float4 vTex0 : TEXCOORD0, float4 vTex1 : TEXCOORD1,
-                float fFog : FOG) : COLOR
+float4 RED_PS_ENTRY(ps_s7_p1)(float4 vColor : COLOR0, float4 vTex0 : TEXCOORD0, float4 vTex1 : TEXCOORD1,
+                              float fFog : FOG) : COLOR
 {
     float3 vNormal = WaterBlendedNormal(vTex0, vTex1);
     return PsOutput(float4(Ps11Constant(g_vReflection).rgb, WaterFresnel(vNormal, vColor)), fFog);
 }
 
-float4 ps_s8_p0(float4 vColor : COLOR0, float3 vSpecular : COLOR1, float4 vTex1 : TEXCOORD1,
-                float4 vTex2 : TEXCOORD2, float4 vTex3 : TEXCOORD3, float fFog : FOG) : COLOR
+float4 RED_PS_ENTRY(ps_s8_p0)(float4 vColor : COLOR0, float3 vSpecular : COLOR1, float4 vTex1 : TEXCOORD1,
+                              float4 vTex2 : TEXCOORD2, float4 vTex3 : TEXCOORD3, float fFog : FOG) : COLOR
 {
     float4 vDiffuse = Ps11Constant(g_vRefraction) * PsTex2D(g_sStage1, vTex1, 1);
     float3 vMask = lerp(PsTex2D(g_sStage2, vTex2, 2).rgb, PsTex2D(g_sStage3, vTex3, 3).rgb,
@@ -268,8 +268,65 @@ float4 ps_s8_p0(float4 vColor : COLOR0, float3 vSpecular : COLOR1, float4 vTex1 
     return PsOutput(float4(vResult * vColor.rgb, vDiffuse.a * vColor.a), fFog);
 }
 
-float4 ps_s9_p0(float4 vColor : COLOR0, float4 vTex1 : TEXCOORD1, float fFog : FOG) : COLOR
+float4 RED_PS_ENTRY(ps_s9_p0)(float4 vColor : COLOR0, float4 vTex1 : TEXCOORD1, float fFog : FOG) : COLOR
 {
     float4 vDiffuse = Ps11Constant(g_vRefraction) * PsTex2D(g_sStage1, vTex1, 1);
     return PsOutput(float4(vDiffuse.rgb * vColor.rgb, vDiffuse.a * vColor.a), fFog);
 }
+
+#ifdef RED_SM5
+float4 ps_s0_p0(WaterDepthVertexT kIn) : COLOR
+{
+    return ps_s0_p0_body(kIn.vTex0, kIn.fFog);
+}
+
+float4 ps_s0_p1(WaterVertexT kIn) : COLOR
+{
+    return ps_s0_p1_body(kIn.vColor, kIn.vTex0, kIn.vTex1, kIn.vTex2, kIn.vTex3, kIn.fFog);
+}
+
+float4 ps_s1_p1(WaterVertexT kIn) : COLOR
+{
+    return ps_s1_p1_body(kIn.vColor, kIn.vTex0, kIn.vTex2, kIn.vTex3, kIn.fFog);
+}
+
+float4 ps_s2_p1(WaterVertexT kIn) : COLOR
+{
+    return ps_s2_p1_body(kIn.vColor, kIn.vTex0, kIn.vTex1, kIn.vTex3, kIn.fFog);
+}
+
+float4 ps_s3_p1(WaterVertexT kIn) : COLOR
+{
+    return ps_s3_p1_body(kIn.vColor, kIn.vTex0, kIn.vTex3, kIn.fFog);
+}
+
+float4 ps_s4_p1(WaterVertexT kIn) : COLOR
+{
+    return ps_s4_p1_body(kIn.vColor, kIn.vTex0, kIn.vTex1, kIn.vTex2, kIn.vTex3, kIn.fFog);
+}
+
+float4 ps_s5_p1(WaterVertexT kIn) : COLOR
+{
+    return ps_s5_p1_body(kIn.vColor, kIn.vTex0, kIn.vTex1, kIn.vTex3, kIn.fFog);
+}
+
+float4 ps_s6_p1(WaterVertexT kIn) : COLOR
+{
+    return ps_s6_p1_body(kIn.vColor, kIn.vTex0, kIn.vTex1, kIn.vTex2, kIn.fFog);
+}
+
+float4 ps_s7_p1(WaterVertexT kIn) : COLOR
+{
+    return ps_s7_p1_body(kIn.vColor, kIn.vTex0, kIn.vTex1, kIn.fFog);
+}
+
+float4 ps_s8_p0(WaterLowVertexT kIn) : COLOR
+{
+    return ps_s8_p0_body(kIn.vColor, kIn.vSpecular, kIn.vTex1, kIn.vTex2, kIn.vTex3, kIn.fFog);
+}
+
+float4 ps_s9_p0(WaterLowVertexT kIn) : COLOR
+{
+    return ps_s9_p0_body(kIn.vColor, kIn.vTex1, kIn.fFog);
+}
+#endif

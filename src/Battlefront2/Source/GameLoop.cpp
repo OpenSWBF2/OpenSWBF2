@@ -2,6 +2,7 @@
 #include "PopupText.h"
 #include "PerformanceTimer.h"
 #include "PebbleFL/Common/PblCrtTrig.h"
+#include <float.h>
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -1440,6 +1441,10 @@ void GameLoop::Update(float fDeltaTime, float fSystemDeltaTime)
             }
             NetGame::UpdatePreGame();
             suDigestTurns += iTurnsRun;
+            if (suDigestTurns != 0 && suDigestTurns == (unsigned int)iTurnsRun)
+            {
+                LOG(LogSim, Inform, "Mission x87 0x%08x", _controlfp(0, 0));
+            }
             pcProgress::SimTurns(suDigestTurns);
             if (gExitOnGameOver && !sbDigestLogged && suDigestTurns >= 1500)
             {

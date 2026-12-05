@@ -1,11 +1,15 @@
 #include "common.hlsli"
 
-PsSampler0 g_sNormal : register(s0);
-PsSampler1 g_sLight1 : register(s1);
-PsSampler2 g_sLight2 : register(s2);
-PsSampler3 g_sLight3 : register(s3);
+PsSampler0 g_sNormal : register(s0) : register(ps_5_0, t0);
+PsSampler1 g_sLight1 : register(s1) : register(ps_5_0, t1);
+PsSampler2 g_sLight2 : register(s2) : register(ps_5_0, t2);
+PsSampler3 g_sLight3 : register(s3) : register(ps_5_0, t3);
 float4 g_avLightColor[3] : register(ps, c0);
+#ifdef RED_SM5
+static const float4 g_avLight[7] = { g_avDirectional[0], g_avDirectional[1], g_avDirectional[2], g_avDirectional[3], g_avPoint[0], g_avPoint[1], g_avPoint[2] };
+#else
 float4 g_avLight[7] : register(vs, c21);
+#endif
 
 struct PerPixelLightsT
 {
@@ -139,52 +143,52 @@ PerPixelProjectedT PerPixelProjected(PerPixelFrameT kFrame, float4 vColor)
     return kOut;
 }
 
-PerPixelLightsT vs_s0_p0(float4 vPosition : POSITION, float4 vIndices : BLENDINDICES, float4 vNormal : NORMAL,
+PerPixelLightsT vs_s0_p0(RED_POS4 vPosition : POSITION, float4 vIndices : BLENDINDICES, float4 vNormal : NORMAL,
                          float4 vColor : COLOR0)
 {
     return PerPixelLights(PerPixelWorldFrame(vPosition, vIndices, vNormal), vColor);
 }
 
-PerPixelProjectedT vs_s3_p1(float4 vPosition : POSITION, float4 vIndices : BLENDINDICES, float4 vNormal : NORMAL,
+PerPixelProjectedT vs_s3_p1(RED_POS4 vPosition : POSITION, float4 vIndices : BLENDINDICES, float4 vNormal : NORMAL,
                             float4 vColor : COLOR0)
 {
     return PerPixelProjected(PerPixelWorldFrame(vPosition, vIndices, vNormal), vColor);
 }
 
-PerPixelLightsT vs_s6_p0(float4 vPosition : POSITION, float4 vIndices : BLENDINDICES, float4 vNormal : NORMAL,
+PerPixelLightsT vs_s6_p0(RED_POS4 vPosition : POSITION, float4 vIndices : BLENDINDICES, float4 vNormal : NORMAL,
                          float4 vTangent : TANGENT, float4 vBinormal : BINORMAL, float4 vColor : COLOR0,
-                         float4 vTexCoords : TEXCOORD0)
+                         RED_TEX4 vTexCoords : TEXCOORD0)
 {
     return PerPixelLights(PerPixelBumpFrame(vPosition, vIndices, vNormal, vTangent, vBinormal, vTexCoords), vColor);
 }
 
-PerPixelProjectedT vs_s9_p1(float4 vPosition : POSITION, float4 vIndices : BLENDINDICES, float4 vNormal : NORMAL,
+PerPixelProjectedT vs_s9_p1(RED_POS4 vPosition : POSITION, float4 vIndices : BLENDINDICES, float4 vNormal : NORMAL,
                             float4 vTangent : TANGENT, float4 vBinormal : BINORMAL, float4 vColor : COLOR0,
-                            float4 vTexCoords : TEXCOORD0)
+                            RED_TEX4 vTexCoords : TEXCOORD0)
 {
     return PerPixelProjected(PerPixelBumpFrame(vPosition, vIndices, vNormal, vTangent, vBinormal, vTexCoords),
                              vColor);
 }
 
-PerPixelLightsT vs_s12_p0(float4 vPosition : POSITION, float4 vIndices : BLENDINDICES, float4 vNormal : NORMAL,
+PerPixelLightsT vs_s12_p0(RED_POS4 vPosition : POSITION, float4 vIndices : BLENDINDICES, float4 vNormal : NORMAL,
                           float4 vColor : COLOR0)
 {
     return PerPixelLights(PerPixelWorldFrame(vPosition, vIndices, vNormal), vColor);
 }
 
-PerPixelProjectedT vs_s15_p1(float4 vPosition : POSITION, float4 vIndices : BLENDINDICES, float4 vNormal : NORMAL,
+PerPixelProjectedT vs_s15_p1(RED_POS4 vPosition : POSITION, float4 vIndices : BLENDINDICES, float4 vNormal : NORMAL,
                              float4 vColor : COLOR0)
 {
     return PerPixelProjected(PerPixelWorldFrame(vPosition, vIndices, vNormal), vColor);
 }
 
-PerPixelLightsT vs_s18_p0(float4 vPosition : POSITION, float4 vIndices : BLENDINDICES, float4 vNormal : NORMAL,
+PerPixelLightsT vs_s18_p0(RED_POS4 vPosition : POSITION, float4 vIndices : BLENDINDICES, float4 vNormal : NORMAL,
                           float4 vColor : COLOR0)
 {
     return PerPixelLights(PerPixelGeneratedFrame(vPosition, vIndices, vNormal), vColor);
 }
 
-PerPixelProjectedT vs_s21_p1(float4 vPosition : POSITION, float4 vIndices : BLENDINDICES, float4 vNormal : NORMAL,
+PerPixelProjectedT vs_s21_p1(RED_POS4 vPosition : POSITION, float4 vIndices : BLENDINDICES, float4 vNormal : NORMAL,
                              float4 vColor : COLOR0)
 {
     return PerPixelProjected(PerPixelGeneratedFrame(vPosition, vIndices, vNormal), vColor);

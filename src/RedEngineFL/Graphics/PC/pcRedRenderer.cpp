@@ -1932,7 +1932,9 @@ void RedRenderer::internalInitOcclusionQuery()
     RedRenderer::m_occlusionQueryShapes[3] =
         pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, 0x1002, 8, 30, 0, true);
     RedRenderer::m_occlusionQueryShapes[3]->SetBoundingBox(bbox);
-    PosXYZ* vertices = static_cast<PosXYZ*>(RedRenderer::m_occlusionQueryShapes[3]->BeginVertexData());
+    CompressedPos::SetBoundingBox(bbox);
+    CompressedPos* vertices =
+        static_cast<CompressedPos*>(RedRenderer::m_occlusionQueryShapes[3]->BeginVertexData());
 
     const float coneTipScale = 0.0f;
     const float coneRimScale = 1.0f;
@@ -1969,7 +1971,7 @@ void RedRenderer::internalInitOcclusionQuery()
     RedRenderer::m_occlusionQueryShapes[1] =
         pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, 0x1002, 8, 46, 0, true);
     RedRenderer::m_occlusionQueryShapes[1]->SetBoundingBox(bbox);
-    vertices = static_cast<PosXYZ*>(RedRenderer::m_occlusionQueryShapes[1]->BeginVertexData());
+    vertices = static_cast<CompressedPos*>(RedRenderer::m_occlusionQueryShapes[1]->BeginVertexData());
 
     for (unsigned int latitude = 0; latitude <= 6; latitude++)
     {
@@ -2019,7 +2021,7 @@ void RedRenderer::internalInitOcclusionQuery()
     RedRenderer::m_occlusionQueryShapes[0] =
         pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, 0x1002, 8, 160, 0, true);
     RedRenderer::m_occlusionQueryShapes[0]->SetBoundingBox(bbox);
-    vertices = static_cast<PosXYZ*>(RedRenderer::m_occlusionQueryShapes[0]->BeginVertexData());
+    vertices = static_cast<CompressedPos*>(RedRenderer::m_occlusionQueryShapes[0]->BeginVertexData());
 
     for (unsigned int longitude = 0; longitude < 8; longitude++)
     {
@@ -2063,7 +2065,7 @@ void RedRenderer::internalInitOcclusionQuery()
     RedRenderer::m_occlusionQueryShapes[2] =
         pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, 0x1002, 8, 20, 0, true);
     RedRenderer::m_occlusionQueryShapes[2]->SetBoundingBox(bbox);
-    vertices = static_cast<PosXYZ*>(RedRenderer::m_occlusionQueryShapes[2]->BeginVertexData());
+    vertices = static_cast<CompressedPos*>(RedRenderer::m_occlusionQueryShapes[2]->BeginVertexData());
 
     const PblBox box(-1.0f, -1.0f, -1.0f, 1.0f, 1.0f, 1.0f);
     for (int i = 0; i < 20; i++)

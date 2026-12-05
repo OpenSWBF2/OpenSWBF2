@@ -106,6 +106,8 @@ void Open();
 
 void Close();
 
+void OpenEditHeap();
+
 bool Write();
 
 void Load(PblFileChunk& chunk);

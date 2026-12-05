@@ -6,7 +6,7 @@ struct PreReflectionVertexT
     float fFog : FOG;
 };
 
-PreReflectionVertexT vs_s0_p0(float4 vPosition : POSITION)
+PreReflectionVertexT vs_s0_p0(RED_POS4 vPosition : POSITION)
 {
     PreReflectionVertexT kOut;
     kOut.vPos = VsProject(VsWorld(VsDecompress(vPosition)));
@@ -14,7 +14,7 @@ PreReflectionVertexT vs_s0_p0(float4 vPosition : POSITION)
     return kOut;
 }
 
-PreReflectionVertexT vs_s1_p0(float4 vPosition : POSITION)
+PreReflectionVertexT vs_s1_p0(RED_POS4 vPosition : POSITION)
 {
     PreReflectionVertexT kOut;
     kOut.vPos = VsProject(VsWorld(VsDecompress(vPosition))).xyww;
@@ -22,7 +22,14 @@ PreReflectionVertexT vs_s1_p0(float4 vPosition : POSITION)
     return kOut;
 }
 
-float4 ps_s0_p0(float fFog : FOG) : COLOR
+float4 RED_PS_ENTRY(ps_s0_p0)(float fFog : FOG) : COLOR
 {
     return PsOutput(float4(0.0, 0.0, 0.0, 0.0), fFog);
 }
+
+#ifdef RED_SM5
+float4 ps_s0_p0(PreReflectionVertexT kIn) : COLOR
+{
+    return ps_s0_p0_body(kIn.fFog);
+}
+#endif

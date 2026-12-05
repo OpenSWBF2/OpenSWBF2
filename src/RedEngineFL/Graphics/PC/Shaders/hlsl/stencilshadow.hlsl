@@ -105,7 +105,7 @@ StencilShadowVertexT ShadowOutput(float4 vWorld)
     return kOut;
 }
 
-StencilShadowVertexT vs_s0_p0(float4 vPosition : POSITION)
+StencilShadowVertexT vs_s0_p0(RED_POS4 vPosition : POSITION)
 {
     return ShadowOutput(VsWorld(VsDecompress(vPosition)));
 }
@@ -153,66 +153,66 @@ StencilShadowVertexT ShadowFaceSoft(float4 vPosition, float4 vWeights,
     return ShadowOutput(ShadowExtrude(VsWorld(vFirst), ShadowFaceNormal(vFirst, vSecond, vThird), bPoint));
 }
 
-StencilShadowVertexT vs_s1_p0(float4 vPosition : POSITION, float4 vNormal : NORMAL)
+StencilShadowVertexT vs_s1_p0(RED_POS4 vPosition : POSITION, float4 vNormal : NORMAL)
 {
     return ShadowNormalUnskinned(vPosition, vNormal, false);
 }
 
-StencilShadowVertexT vs_s2_p0(float4 vPosition : POSITION, float4 vIndices : BLENDINDICES, float4 vNormal : NORMAL)
+StencilShadowVertexT vs_s2_p0(RED_POS4 vPosition : POSITION, float4 vIndices : BLENDINDICES, float4 vNormal : NORMAL)
 {
     return ShadowNormalHard(vPosition, vIndices, vNormal, false);
 }
 
-StencilShadowVertexT vs_s3_p0(float4 vPosition : POSITION, float4 vIndices : BLENDINDICES,
-                              float4 vPosition1 : POSITION1, float4 vPosition2 : POSITION2)
+StencilShadowVertexT vs_s3_p0(RED_POS4 vPosition : POSITION, float4 vIndices : BLENDINDICES,
+                              RED_POS4 vPosition1 : POSITION1, RED_POS4 vPosition2 : POSITION2)
 {
     return ShadowFaceHard(vPosition, vIndices, vPosition1, vPosition2, false);
 }
 
-StencilShadowVertexT vs_s4_p0(float4 vPosition : POSITION, float4 vWeights : BLENDWEIGHT,
+StencilShadowVertexT vs_s4_p0(RED_POS4 vPosition : POSITION, float4 vWeights : BLENDWEIGHT,
                               float4 vIndices : BLENDINDICES, float4 vNormal : NORMAL,
                               float4 vWeights1 : BLENDWEIGHT1, float4 vIndices1 : BLENDINDICES1)
 {
     return ShadowNormalSoft(vPosition, vWeights, vIndices, vNormal, vWeights1, vIndices1, false);
 }
 
-StencilShadowVertexT vs_s5_p0(float4 vPosition : POSITION, float4 vWeights : BLENDWEIGHT,
-                              float4 vIndices : BLENDINDICES, float4 vPosition1 : POSITION1,
+StencilShadowVertexT vs_s5_p0(RED_POS4 vPosition : POSITION, float4 vWeights : BLENDWEIGHT,
+                              float4 vIndices : BLENDINDICES, RED_POS4 vPosition1 : POSITION1,
                               float4 vWeights1 : BLENDWEIGHT1, float4 vIndices1 : BLENDINDICES1,
-                              float4 vPosition2 : POSITION2, float4 vWeights2 : BLENDWEIGHT2,
+                              RED_POS4 vPosition2 : POSITION2, float4 vWeights2 : BLENDWEIGHT2,
                               float4 vIndices2 : BLENDINDICES2)
 {
     return ShadowFaceSoft(vPosition, vWeights, vIndices, vPosition1, vWeights1, vIndices1, vPosition2, vWeights2,
                           vIndices2, false);
 }
 
-StencilShadowVertexT vs_s6_p0(float4 vPosition : POSITION, float4 vNormal : NORMAL)
+StencilShadowVertexT vs_s6_p0(RED_POS4 vPosition : POSITION, float4 vNormal : NORMAL)
 {
     return ShadowNormalUnskinned(vPosition, vNormal, true);
 }
 
-StencilShadowVertexT vs_s7_p0(float4 vPosition : POSITION, float4 vIndices : BLENDINDICES, float4 vNormal : NORMAL)
+StencilShadowVertexT vs_s7_p0(RED_POS4 vPosition : POSITION, float4 vIndices : BLENDINDICES, float4 vNormal : NORMAL)
 {
     return ShadowNormalHard(vPosition, vIndices, vNormal, true);
 }
 
-StencilShadowVertexT vs_s8_p0(float4 vPosition : POSITION, float4 vIndices : BLENDINDICES,
-                              float4 vPosition1 : POSITION1, float4 vPosition2 : POSITION2)
+StencilShadowVertexT vs_s8_p0(RED_POS4 vPosition : POSITION, float4 vIndices : BLENDINDICES,
+                              RED_POS4 vPosition1 : POSITION1, RED_POS4 vPosition2 : POSITION2)
 {
     return ShadowFaceHard(vPosition, vIndices, vPosition1, vPosition2, true);
 }
 
-StencilShadowVertexT vs_s9_p0(float4 vPosition : POSITION, float4 vWeights : BLENDWEIGHT,
+StencilShadowVertexT vs_s9_p0(RED_POS4 vPosition : POSITION, float4 vWeights : BLENDWEIGHT,
                               float4 vIndices : BLENDINDICES, float4 vNormal : NORMAL,
                               float4 vWeights1 : BLENDWEIGHT1, float4 vIndices1 : BLENDINDICES1)
 {
     return ShadowNormalSoft(vPosition, vWeights, vIndices, vNormal, vWeights1, vIndices1, true);
 }
 
-StencilShadowVertexT vs_s10_p0(float4 vPosition : POSITION, float4 vWeights : BLENDWEIGHT,
-                               float4 vIndices : BLENDINDICES, float4 vPosition1 : POSITION1,
+StencilShadowVertexT vs_s10_p0(RED_POS4 vPosition : POSITION, float4 vWeights : BLENDWEIGHT,
+                               float4 vIndices : BLENDINDICES, RED_POS4 vPosition1 : POSITION1,
                                float4 vWeights1 : BLENDWEIGHT1, float4 vIndices1 : BLENDINDICES1,
-                               float4 vPosition2 : POSITION2, float4 vWeights2 : BLENDWEIGHT2,
+                               RED_POS4 vPosition2 : POSITION2, float4 vWeights2 : BLENDWEIGHT2,
                                float4 vIndices2 : BLENDINDICES2)
 {
     return ShadowFaceSoft(vPosition, vWeights, vIndices, vPosition1, vWeights1, vIndices1, vPosition2, vWeights2,

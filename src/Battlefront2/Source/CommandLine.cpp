@@ -527,6 +527,9 @@ void ParseCommandLine(int iArgc, char** const apcArgv)
     gAutoTestRequested = false;
     gAutoTestFilter[0] = 0;
     RenderTier::SetFogOrder(RenderTier::kePcFogOrderDefault);
+    RenderTier::SetRenderer(RenderTier::kePcRendererDefault);
+    RenderTier::SetD3D11Debug(false);
+    RenderTier::SetRendererRefused(false);
 #ifdef OPENSWBF2_TEST
     RenderTier::SetRetailShaders(false);
 #endif
@@ -865,6 +868,35 @@ void ParseCommandLine(int iArgc, char** const apcArgv)
             {
                 LOG(LogCore, Warning, "-fogorder needs fogthenclamp or clampthenfog, ignored");
             }
+            continue;
+        }
+
+        if (_stricmp(apcArgv[i] + 1, "renderer") == 0)
+        {
+            const char* pcValue = i + 1 < iArgc && apcArgv[i + 1][0] != '-' ? apcArgv[i + 1] : 0;
+            if (pcValue)
+            {
+                ++i;
+            }
+            if (pcValue && _stricmp(pcValue, "d3d11") == 0)
+            {
+                RenderTier::SetRenderer(RenderTier::PC_RENDERER_D3D11);
+            }
+            else if (pcValue && _stricmp(pcValue, "d3d9") == 0)
+            {
+                RenderTier::SetRenderer(RenderTier::PC_RENDERER_D3D9);
+            }
+            else
+            {
+                RenderTier::SetRenderer(RenderTier::kePcRendererDefault);
+                RenderTier::SetRendererRefused(true);
+            }
+            continue;
+        }
+
+        if (_stricmp(apcArgv[i] + 1, "d3d11debug") == 0)
+        {
+            RenderTier::SetD3D11Debug(true);
             continue;
         }
 
