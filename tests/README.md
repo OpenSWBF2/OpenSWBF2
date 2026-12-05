@@ -31,7 +31,7 @@ For a run outside the gate, start the built exe from `tests\` with `--runner`:
 | `--game-dir=<dir>` | run the game-run tests against the game in that folder |
 | `--jobs=N` | game processes at once |
 | `--soak=Short` or `Long` | where `All` ends its `TimeOut` missions |
-| `--param=` | the parameter of a complex test |
+| `--param=` | the parameter of a complex test; a game-run child of a complex test reads it as its request |
 | `--data=<run folder>` | judge an archived run with the after-all tests |
 | `--fuzz-seed=`, `--fuzz-count=`, `--fuzz-iter=`, `--fuzz-out=` | the `[StressFilter][OnRequest]` fuzz tests |
 
@@ -114,5 +114,6 @@ Each hardening row is a test of the same name. `Hardening::Source::*` checks sou
 - The `laa-compare` step runs `Game::Laa::compare`, which compares runs with and without `/LARGEADDRESSAWARE`.
 - The `luac-compare` step checks that the Win32 and Win64 LuaCompiler write the same bytes.
 - Old names in `MANIFEST.md` and `CAUSES.md`: `capture-vs2013.ps1 -Tables`, `-Collect`, `-Map`, `-DebugDigests` and `-Verify` are the `Tables::All`, `Tables::Collect`, `Tables::Map`, `Tables::DebugDigests` and `Baseline::Verify` tests, `compare-tables.ps1` is the `Tables::*` compares, `repin.ps1` is `--repin`, `capture-commit.ps1` is `--capture-commit`, `x87-inventory.ps1` is the `X87::Inventory` tests, `run.ps1 -Smoke <group>` is the gate step of that group, `run.ps1 -Hardening` is the hardening steps, `run.ps1 -Clean` is `tests\gate.cmd clean`, `firewall.ps1` is `tests\gate.cmd firewall`, and `capture-vs2013.ps1 -Layouts`, `soundon.ps1`, `guard-revert.ps1` and `x64-census.ps1` are retired.
+- `Game::BackendRecord::<case>` (`[OnRequest]`, Test and Asan) runs each case of `tests\game\backend_record_cases.txt` with `-backendrecord`. Its `--param` takes `write:<dir>` (keep the record of a passing run), `compare:<dir>` (compare with `<dir>\<case>.txt`; a case marked `backoff` waits on the 50 ms reset back-off, so it is compared exactly up to its first `reset-failed` frame and then on its frame counts and its tail with frame numbers dropped and repeated frame lines collapsed) and `kind:unscripted` or `kind:scripted`. `write:` and `compare:` must name different folders.
 - `tests\corpus\README.md` describes each corpus.
 - The `chunk-fuzz-Asan` step runs the `SHDR` and texture chunk fuzzers under Asan with a pinned seed and count. Each fails unless it reached both an accepted and a refused input and accepted every input changed only inside program code or level data.

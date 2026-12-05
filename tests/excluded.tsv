@@ -20,22 +20,58 @@ Game::Standard::digest-detail	ported as defined: the PowerShell case ran on Win3
 Game::Standard::save-roundtrip	-savetest is a Test switch		Release,Debug,Asan
 Game::Standard::tier-sources	the device.def, sky and shader-pipe sources are driven by in-game tests, which need a Test or Asan build		Release,Debug
 Game::Standard::tier-shader-waiting	the shader-pipe source is driven by an in-game test, which needs a Test or Asan build		Release,Debug
-Game::Standard::campaign-movies	a rendered run needs -handsoff, which only Test and Asan honour, and the movie switches are Test switches; Asan runs no rendered case		Release,Debug,Asan
-Game::Standard::ingame-movie-digest	a rendered run needs -handsoff, which only Test and Asan honour, and the movie switches are Test switches; Asan runs no rendered case		Release,Debug,Asan
-Game::Standard::movie-loop	a rendered run needs -handsoff, which only Test and Asan honour, and the movie switches are Test switches; Asan runs no rendered case		Release,Debug,Asan
-Game::Standard::movie-reject-width	a rendered run needs -handsoff, which only Test and Asan honour, and the movie switches are Test switches; Asan runs no rendered case		Release,Debug,Asan
-Game::Standard::movie-reject-magic	a rendered run needs -handsoff, which only Test and Asan honour, and the movie switches are Test switches; Asan runs no rendered case		Release,Debug,Asan
-Game::Standard::movie-reject-loop	a rendered run needs -handsoff, which only Test and Asan honour, and the movie switches are Test switches; Asan runs no rendered case		Release,Debug,Asan
-Game::Standard::movie-texture-wait	a rendered run needs -handsoff, which only Test and Asan honour, and the movie switches are Test switches; Asan runs no rendered case		Release,Debug,Asan
-Game::Standard::movie-texture-reject	a rendered run needs -handsoff, which only Test and Asan honour, and the movie switches are Test switches; Asan runs no rendered case		Release,Debug,Asan
-Game::Standard::movie-surface-fail	a rendered run needs -handsoff, which only Test and Asan honour, and the movie switches are Test switches; Asan runs no rendered case		Release,Debug,Asan
-Game::Standard::movie-skip	a rendered run needs -handsoff, which only Test and Asan honour, and the movie switches are Test switches; Asan runs no rendered case		Release,Debug,Asan
-Game::Standard::render-sound-on	a rendered run needs -handsoff, which only Test and Asan honour; Asan runs no rendered case		Release,Debug,Asan
-Game::Standard::shader-source	a rendered run needs -handsoff, which only Test and Asan honour; Asan runs no rendered case		Release,Debug,Asan
-Game::Standard::shader-fog-order	a rendered run needs -handsoff, which only Test and Asan honour; Asan runs no rendered case		Release,Debug,Asan
-Game::Standard::shader-source-retail	a rendered run needs -handsoff, which only Test and Asan honour, and -retailshaders is a Test switch; Asan runs no rendered case		Release,Debug,Asan
-Game::Standard::shader-no-definition	a rendered run needs -handsoff, which only Test and Asan honour, and -crashtest shadertype is a Test switch; Asan runs no rendered case		Release,Debug,Asan
-Game::Standard::shader-mod-chunk	a rendered run needs -handsoff, which only Test and Asan honour, and the chunks are read by an in-game test; Asan runs no rendered case		Release,Debug,Asan
+Game::Standard::adapter-lists	the adapter lists are read by an in-game test, which needs a Test or Asan build		Release,Debug
+Game::Standard::perpixel-pass1-binds	the pass-1 binds are read from the backend call record by an in-game test, which needs a Test or Asan build		Release,Debug
+Game::Standard::backend-record-sanity	the backend recorder is in Test and Asan builds only		Release,Debug
+Game::Standard::campaign-movies	a rendered run needs -handsoff, which only Test and Asan honour, and the movie switches are Test switches		Release,Debug
+Game::Standard::campaign-movies	C-DSOUND-LFQUEUE-ASAN: DSOUND LFQueue 43-bit pointer pack vs ASan heap >16 TB; the rendered run keeps sound on	Win64	Asan
+Game::Standard::campaign-movies	workaround, no technical cause found: the PowerShell tables ran the rendered cases on Test only (Phase 38 kept them off the CI asan job), carried into the C++ port; todo 2026-12-04-rendered-cases-under-win32-asan, Phase 60	Win32	Asan
+Game::Standard::ingame-movie-digest	a rendered run needs -handsoff, which only Test and Asan honour, and the movie switches are Test switches		Release,Debug
+Game::Standard::ingame-movie-digest	C-DSOUND-LFQUEUE-ASAN: DSOUND LFQueue 43-bit pointer pack vs ASan heap >16 TB; the rendered run keeps sound on	Win64	Asan
+Game::Standard::ingame-movie-digest	workaround, no technical cause found: the PowerShell tables ran the rendered cases on Test only (Phase 38 kept them off the CI asan job), carried into the C++ port; todo 2026-12-04-rendered-cases-under-win32-asan, Phase 60	Win32	Asan
+Game::Standard::movie-loop	a rendered run needs -handsoff, which only Test and Asan honour, and the movie switches are Test switches		Release,Debug
+Game::Standard::movie-loop	C-DSOUND-LFQUEUE-ASAN: DSOUND LFQueue 43-bit pointer pack vs ASan heap >16 TB; the rendered run keeps sound on	Win64	Asan
+Game::Standard::movie-loop	workaround, no technical cause found: the PowerShell tables ran the rendered cases on Test only (Phase 38 kept them off the CI asan job), carried into the C++ port; todo 2026-12-04-rendered-cases-under-win32-asan, Phase 60	Win32	Asan
+Game::Standard::movie-reject-width	a rendered run needs -handsoff, which only Test and Asan honour, and the movie switches are Test switches		Release,Debug
+Game::Standard::movie-reject-width	C-DSOUND-LFQUEUE-ASAN: DSOUND LFQueue 43-bit pointer pack vs ASan heap >16 TB; the rendered run keeps sound on	Win64	Asan
+Game::Standard::movie-reject-width	workaround, no technical cause found: the PowerShell tables ran the rendered cases on Test only (Phase 38 kept them off the CI asan job), carried into the C++ port; todo 2026-12-04-rendered-cases-under-win32-asan, Phase 60	Win32	Asan
+Game::Standard::movie-reject-magic	a rendered run needs -handsoff, which only Test and Asan honour, and the movie switches are Test switches		Release,Debug
+Game::Standard::movie-reject-magic	C-DSOUND-LFQUEUE-ASAN: DSOUND LFQueue 43-bit pointer pack vs ASan heap >16 TB; the rendered run keeps sound on	Win64	Asan
+Game::Standard::movie-reject-magic	workaround, no technical cause found: the PowerShell tables ran the rendered cases on Test only (Phase 38 kept them off the CI asan job), carried into the C++ port; todo 2026-12-04-rendered-cases-under-win32-asan, Phase 60	Win32	Asan
+Game::Standard::movie-reject-loop	a rendered run needs -handsoff, which only Test and Asan honour, and the movie switches are Test switches		Release,Debug
+Game::Standard::movie-reject-loop	C-DSOUND-LFQUEUE-ASAN: DSOUND LFQueue 43-bit pointer pack vs ASan heap >16 TB; the rendered run keeps sound on	Win64	Asan
+Game::Standard::movie-reject-loop	workaround, no technical cause found: the PowerShell tables ran the rendered cases on Test only (Phase 38 kept them off the CI asan job), carried into the C++ port; todo 2026-12-04-rendered-cases-under-win32-asan, Phase 60	Win32	Asan
+Game::Standard::movie-texture-wait	a rendered run needs -handsoff, which only Test and Asan honour, and the movie switches are Test switches		Release,Debug
+Game::Standard::movie-texture-wait	C-DSOUND-LFQUEUE-ASAN: DSOUND LFQueue 43-bit pointer pack vs ASan heap >16 TB; the rendered run keeps sound on	Win64	Asan
+Game::Standard::movie-texture-wait	workaround, no technical cause found: the PowerShell tables ran the rendered cases on Test only (Phase 38 kept them off the CI asan job), carried into the C++ port; todo 2026-12-04-rendered-cases-under-win32-asan, Phase 60	Win32	Asan
+Game::Standard::movie-texture-reject	a rendered run needs -handsoff, which only Test and Asan honour, and the movie switches are Test switches		Release,Debug
+Game::Standard::movie-texture-reject	C-DSOUND-LFQUEUE-ASAN: DSOUND LFQueue 43-bit pointer pack vs ASan heap >16 TB; the rendered run keeps sound on	Win64	Asan
+Game::Standard::movie-texture-reject	workaround, no technical cause found: the PowerShell tables ran the rendered cases on Test only (Phase 38 kept them off the CI asan job), carried into the C++ port; todo 2026-12-04-rendered-cases-under-win32-asan, Phase 60	Win32	Asan
+Game::Standard::movie-surface-fail	a rendered run needs -handsoff, which only Test and Asan honour, and the movie switches are Test switches		Release,Debug
+Game::Standard::movie-surface-fail	C-DSOUND-LFQUEUE-ASAN: DSOUND LFQueue 43-bit pointer pack vs ASan heap >16 TB; the rendered run keeps sound on	Win64	Asan
+Game::Standard::movie-surface-fail	workaround, no technical cause found: the PowerShell tables ran the rendered cases on Test only (Phase 38 kept them off the CI asan job), carried into the C++ port; todo 2026-12-04-rendered-cases-under-win32-asan, Phase 60	Win32	Asan
+Game::Standard::movie-skip	a rendered run needs -handsoff, which only Test and Asan honour, and the movie switches are Test switches		Release,Debug
+Game::Standard::movie-skip	C-DSOUND-LFQUEUE-ASAN: DSOUND LFQueue 43-bit pointer pack vs ASan heap >16 TB; the rendered run keeps sound on	Win64	Asan
+Game::Standard::movie-skip	workaround, no technical cause found: the PowerShell tables ran the rendered cases on Test only (Phase 38 kept them off the CI asan job), carried into the C++ port; todo 2026-12-04-rendered-cases-under-win32-asan, Phase 60	Win32	Asan
+Game::Standard::render-sound-on	a rendered run needs -handsoff, which only Test and Asan honour		Release,Debug
+Game::Standard::render-sound-on	C-DSOUND-LFQUEUE-ASAN: DSOUND LFQueue 43-bit pointer pack vs ASan heap >16 TB; the rendered run keeps sound on	Win64	Asan
+Game::Standard::render-sound-on	workaround, no technical cause found: the PowerShell tables ran the rendered cases on Test only (Phase 38 kept them off the CI asan job), carried into the C++ port; todo 2026-12-04-rendered-cases-under-win32-asan, Phase 60	Win32	Asan
+Game::Standard::shader-source	a rendered run needs -handsoff, which only Test and Asan honour		Release,Debug
+Game::Standard::shader-source	C-DSOUND-LFQUEUE-ASAN: DSOUND LFQueue 43-bit pointer pack vs ASan heap >16 TB; the rendered run keeps sound on	Win64	Asan
+Game::Standard::shader-source	workaround, no technical cause found: the PowerShell tables ran the rendered cases on Test only (Phase 38 kept them off the CI asan job), carried into the C++ port; todo 2026-12-04-rendered-cases-under-win32-asan, Phase 60	Win32	Asan
+Game::Standard::shader-fog-order	a rendered run needs -handsoff, which only Test and Asan honour		Release,Debug
+Game::Standard::shader-fog-order	C-DSOUND-LFQUEUE-ASAN: DSOUND LFQueue 43-bit pointer pack vs ASan heap >16 TB; the rendered run keeps sound on	Win64	Asan
+Game::Standard::shader-fog-order	workaround, no technical cause found: the PowerShell tables ran the rendered cases on Test only (Phase 38 kept them off the CI asan job), carried into the C++ port; todo 2026-12-04-rendered-cases-under-win32-asan, Phase 60	Win32	Asan
+Game::Standard::shader-source-retail	a rendered run needs -handsoff, which only Test and Asan honour, and -retailshaders is a Test switch		Release,Debug
+Game::Standard::shader-source-retail	C-DSOUND-LFQUEUE-ASAN: DSOUND LFQueue 43-bit pointer pack vs ASan heap >16 TB; the rendered run keeps sound on	Win64	Asan
+Game::Standard::shader-source-retail	workaround, no technical cause found: the PowerShell tables ran the rendered cases on Test only (Phase 38 kept them off the CI asan job), carried into the C++ port; todo 2026-12-04-rendered-cases-under-win32-asan, Phase 60	Win32	Asan
+Game::Standard::shader-no-definition	a rendered run needs -handsoff, which only Test and Asan honour, and -crashtest shadertype is a Test switch		Release,Debug
+Game::Standard::shader-no-definition	C-DSOUND-LFQUEUE-ASAN: DSOUND LFQueue 43-bit pointer pack vs ASan heap >16 TB; the rendered run keeps sound on	Win64	Asan
+Game::Standard::shader-no-definition	workaround, no technical cause found: the PowerShell tables ran the rendered cases on Test only (Phase 38 kept them off the CI asan job), carried into the C++ port; todo 2026-12-04-rendered-cases-under-win32-asan, Phase 60	Win32	Asan
+Game::Standard::shader-mod-chunk	a rendered run needs -handsoff, which only Test and Asan honour, and the chunks are read by an in-game test		Release,Debug
+Game::Standard::shader-mod-chunk	C-DSOUND-LFQUEUE-ASAN: DSOUND LFQueue 43-bit pointer pack vs ASan heap >16 TB; the rendered run keeps sound on	Win64	Asan
+Game::Standard::shader-mod-chunk	workaround, no technical cause found: the PowerShell tables ran the rendered cases on Test only (Phase 38 kept them off the CI asan job), carried into the C++ port; todo 2026-12-04-rendered-cases-under-win32-asan, Phase 60	Win32	Asan
+Game::Standard::shader-waiting-freed	a rendered run needs -handsoff, which only Test and Asan honour, and the chunk is read by an in-game test		Release,Debug
 Game::SaveCross::save-cross-load	-savetest is a Test switch		Release,Debug,Asan
 Game::Crash::crash-delayload	Win32 delay-load case: it omits steam_api.dll; on x64 crash-delayload-x64 omits steam_api64.dll	Win64	
 Game::Crash::crash-delayload-x64	x64 delay-load case: it omits steam_api64.dll; on Win32 crash-delayload omits steam_api.dll	Win32	

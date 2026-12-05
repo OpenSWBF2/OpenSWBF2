@@ -9,6 +9,7 @@
 #include "RedEngineFL/Util/RedLog.h"
 
 #include "pcRedAutoSettings.h"
+#include "pcRedBackend.h"
 
 const unsigned int kuiNormalShader = 0xe68b9c52 /* "normal" */;
 const unsigned int kuiFlareShader = 0x96834737 /* "Flare" */;
@@ -55,7 +56,7 @@ struct RenderItem
     RedColor tweakColor;
     RedShadingState* pShadingState;
     unsigned int flags;
-    IDirect3DQuery9* pVisibilityQuery;
+    RedGpuQuery* pVisibilityQuery;
     RedLightingState* pLightingState;
     unsigned int uiEnvState;
     float fStencilShadowLength;
@@ -135,6 +136,8 @@ public:
 
     void BindOnRead(pcRedShader* pShader);
 
+    void RemoveFromBindOnRead(pcRedShader* pShader);
+
     bool InitNamedPrograms(const pcShaderPrograms::ProgramT* const* apVertex, unsigned int uiVertex,
                            const pcShaderPrograms::ProgramT* const* apPixel, unsigned int uiPixel);
 
@@ -175,6 +178,8 @@ private:
     bool ReadPipeline(const pcShaderChunk::DescT& rDesc, const unsigned char* pBytes, const char*& rpcRefusal);
 
     bool ReadState(const pcShaderChunk::StateT& rState, unsigned int uiState);
+
+    void DropShadersToBind();
 
 public:
     const char* m_pcName;
@@ -217,6 +222,7 @@ class pcRedShader : public PblRef
 {
 
     friend class RedRenderer;
+    friend class pcRedShaderDef;
 
 public:
 
@@ -232,6 +238,10 @@ public:
     // pcRedShader::~pcRedShader
     virtual ~pcRedShader()
     {
+        if (m_pWaitDef)
+        {
+            m_pWaitDef->RemoveFromBindOnRead(this);
+        }
     }
 
     // SYNTHETIC: SWBF2 0x006ac6b0
@@ -376,6 +386,9 @@ public:
     RenderFuncT RenderFunc;
 
     RedMaterial* m_material;
+
+private:
+    pcRedShaderDef* m_pWaitDef;
 };
 
   

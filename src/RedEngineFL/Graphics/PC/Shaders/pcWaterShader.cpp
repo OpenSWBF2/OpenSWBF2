@@ -474,7 +474,7 @@ void pcWaterShader::_StaticInit() const
     s_specularEnable = true;
 
     s_projectedBumpEnv =
-        !(RedRenderer::pcGetDeviceCaps().TextureCaps & D3DPTEXTURECAPS_NOPROJECTEDBUMPENV);
+        !(RedRenderer::pcGetDeviceCaps().TextureCaps & RED_PTEXTURECAPS_NOPROJECTEDBUMPENV);
 }
 
 // SYNTHETIC: SWBF2 0x00409fe0

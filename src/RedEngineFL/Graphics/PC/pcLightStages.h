@@ -54,11 +54,4 @@ inline void PerPixelPass0(BatchT& rBatch, int iDirectional, int iOmni, int iMaxL
     }
 }
 
-inline unsigned int PerPixelPass1Types(unsigned int uiBound, bool bBumpMap, bool bVolume, unsigned int uiProjectedType)
-{
-    uiBound = pcShaderVariant::WithStage(uiBound, 0, PerPixelStage0Type(bBumpMap));
-    uiBound = pcShaderVariant::WithStage(uiBound, 1, PerPixelLightType(bVolume));
-    return pcShaderVariant::WithStage(uiBound, 2, uiProjectedType);
-}
-
 }

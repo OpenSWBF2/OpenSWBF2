@@ -18,21 +18,20 @@ static bool sbEnsuring;
 static bool sbFallbackWarned;
 static unsigned int suiDrawFailures;
 static const unsigned int kDrawFailLimit = 3;
-static IDirect3DPixelShader9* sPixelShader;
-static IDirect3DTexture9* sLutTexture;
-static IDirect3DTexture9* sCopyTexture;
-static IDirect3DSurface9* sCopySurface;
-static IDirect3DStateBlock9* sStateBlock;
+static RedGpuPixelShader* sPixelShader;
+static RedGpuTexture* sLutTexture;
+static RedGpuTexture* sCopyTexture;
+static RedGpuSurface* sCopySurface;
 
 static void __cdecl GammaReset(ResetFlagsT eFlags);
-static HRESULT DrawQuad(IDirect3DDevice9* pDevice);
+static HRESULT DrawQuad();
 
-static bool EnsureInner(IDirect3DDevice9* pDevice, HRESULT& hr)
+static bool EnsureInner(HRESULT& hr)
 {
     if (!sPixelShader)
     {
-        IDirect3DPixelShader9* pShader = 0;
-        hr = pDevice->CreatePixelShader(kGammaPassPS, &pShader);
+        RedGpuPixelShader* pShader = 0;
+        hr = RedGetBackend().CreatePixelShader(kGammaPassPS, &pShader);
         if (FAILED(hr) || !pShader)
         {
             if (SUCCEEDED(hr))
@@ -45,8 +44,8 @@ static bool EnsureInner(IDirect3DDevice9* pDevice, HRESULT& hr)
     }
     if (!sLutTexture)
     {
-        IDirect3DTexture9* pLut = 0;
-        hr = pDevice->CreateTexture(256, 1, 1, 0, D3DFMT_A8R8G8B8, D3DPOOL_MANAGED, &pLut, 0);
+        RedGpuTexture* pLut = 0;
+        hr = RedGetBackend().CreateTexture(256, 1, 1, 0, RED_FMT_A8R8G8B8, RED_POOL_MANAGED, &pLut);
         if (FAILED(hr) || !pLut)
         {
             if (SUCCEEDED(hr))
@@ -64,16 +63,16 @@ static bool EnsureInner(IDirect3DDevice9* pDevice, HRESULT& hr)
         return true;
     }
     const D3DPRESENT_PARAMETERS& pp = RedRenderer::pcGetPresentParameters();
-    const D3DCAPS9& caps = RedRenderer::pcGetDeviceCaps();
+    const RedGpuCaps& caps = RedRenderer::pcGetDeviceCaps();
     if (!DisplayLogic::SizeFitsCaps(pp.BackBufferWidth, pp.BackBufferHeight, caps.MaxTextureWidth,
                                     caps.MaxTextureHeight))
     {
         hr = D3DERR_INVALIDCALL;
         return false;
     }
-    IDirect3DTexture9* pCopy = 0;
-    hr = pDevice->CreateTexture(pp.BackBufferWidth, pp.BackBufferHeight, 1,
-                                D3DUSAGE_RENDERTARGET, D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT, &pCopy, 0);
+    RedGpuTexture* pCopy = 0;
+    hr = RedGetBackend().CreateTexture(pp.BackBufferWidth, pp.BackBufferHeight, 1, RED_USAGE_RENDERTARGET,
+                                       RED_FMT_A8R8G8B8, RED_POOL_DEFAULT, &pCopy);
     if (FAILED(hr) || !pCopy)
     {
         if (SUCCEEDED(hr))
@@ -83,8 +82,8 @@ static bool EnsureInner(IDirect3DDevice9* pDevice, HRESULT& hr)
         return false;
     }
     sCopyTexture = pCopy;
-    IDirect3DSurface9* pSurface = 0;
-    hr = sCopyTexture->GetSurfaceLevel(0, &pSurface);
+    RedGpuSurface* pSurface = 0;
+    hr = RedGetBackend().GetSurfaceLevel(sCopyTexture, 0, &pSurface);
     if (FAILED(hr) || !pSurface)
     {
         if (SUCCEEDED(hr))
@@ -94,24 +93,17 @@ static bool EnsureInner(IDirect3DDevice9* pDevice, HRESULT& hr)
         return false;
     }
     sCopySurface = pSurface;
-    IDirect3DStateBlock9* pBlock = 0;
-    hr = pDevice->CreateStateBlock(D3DSBT_ALL, &pBlock);
-    if (FAILED(hr) || !pBlock)
+    hr = RedGetBackend().CreateSaveState();
+    if (FAILED(hr))
     {
-        if (SUCCEEDED(hr))
-        {
-            hr = E_FAIL;
-        }
         return false;
     }
-    sStateBlock = pBlock;
     return true;
 }
 
 static bool Ensure(HRESULT& hr)
 {
-    IDirect3DDevice9* pDevice = RedRenderer::pcGetDevice();
-    if (!pDevice)
+    if (!RedGetBackend().HasDevice())
     {
         hr = E_FAIL;
         return false;
@@ -122,7 +114,7 @@ static bool Ensure(HRESULT& hr)
         sbRegistered = true;
     }
     sbEnsuring = true;
-    bool bOk = EnsureInner(pDevice, hr);
+    bool bOk = EnsureInner(hr);
     sbEnsuring = false;
     if (!bOk)
     {
@@ -137,8 +129,8 @@ static void WriteLut()
     {
         return;
     }
-    D3DLOCKED_RECT lr;
-    if (FAILED(sLutTexture->LockRect(0, &lr, 0, 0)) || !lr.pBits)
+    RedGpuLockedRect lr;
+    if (FAILED(RedGetBackend().LockRect(sLutTexture, 0, &lr, 0)) || !lr.pBits)
     {
         return;
     }
@@ -148,7 +140,7 @@ static void WriteLut()
         pTexels[i] = 0xFF000000 | (DWORD)sLut[0][i] << 16 | (DWORD)sLut[1][i] << 8 |
                      (DWORD)sLut[2][i];
     }
-    if (SUCCEEDED(sLutTexture->UnlockRect(0)))
+    if (SUCCEEDED(RedGetBackend().UnlockRect(sLutTexture, 0)))
     {
         sbLutDirty = false;
     }
@@ -176,7 +168,7 @@ static void Fallback(HRESULT hr, const char* pcReason)
     spcTestReason = pcReason;
 #endif
     sePath = DisplayLogic::kGammaRamp;
-    if (dx::localInstance_)
+    if (dx::StateManager_DX::HasInstance())
     {
         dx::StateManager_DX::GetInstance().DirectSetGammaRamp(0, 0, &sRamp);
     }
@@ -185,13 +177,13 @@ static void Fallback(HRESULT hr, const char* pcReason)
 static void Activate(bool bInReset)
 {
     if (sbIdentity || (RedRenderer::m_bResourcesReleased && !bInReset) ||
-        !RedRenderer::pcGetDevice())
+        !RedGetBackend().HasDevice())
     {
         return;
     }
     if (!sCopyTexture)
     {
-        if (!bInReset && RedRenderer::pcGetDevice()->TestCooperativeLevel() != D3D_OK)
+        if (!bInReset && RedGetBackend().TestCooperativeLevel() != D3D_OK)
         {
             return;
         }
@@ -256,7 +248,7 @@ void GammaPass::Route(const D3DGAMMARAMP& ramp, bool bNoRender, bool bTestKind, 
     }
     if (sePath == DisplayLogic::kGammaRamp)
     {
-        if (dx::localInstance_)
+        if (dx::StateManager_DX::HasInstance())
         {
             dx::StateManager_DX::GetInstance().DirectSetGammaRamp(0, 0, &sRamp);
         }
@@ -288,30 +280,30 @@ void GammaPass::Draw()
     {
         return;
     }
-    IDirect3DDevice9* pDevice = RedRenderer::pcGetDevice();
-    if (!pDevice || !sStateBlock || !sCopySurface || !sPixelShader || !sLutTexture)
+    if (!RedGetBackend().HasDevice() || !RedGetBackend().HasSaveState() || !sCopySurface || !sPixelShader ||
+        !sLutTexture)
     {
         return;
     }
-    sStateBlock->Capture();
+    RedGetBackend().SaveState();
     HRESULT hr =
-        dx::StateManager_DX::GetInstance().StretchRect(RedRenderer::m_pBackBufferSurface, 0, sCopySurface, 0,
-                                                       D3DTEXF_NONE);
+        dx::StateManager_DX::GetInstance().StretchRect(RedRenderer::m_pBackBufferSurface, 0,
+                                                       sCopySurface, 0, D3DTEXF_NONE);
     if (SUCCEEDED(hr))
     {
-        hr = pDevice->BeginScene();
+        hr = RedGetBackend().BeginScene();
     }
     if (SUCCEEDED(hr))
     {
-        hr = DrawQuad(pDevice);
+        hr = DrawQuad();
     }
-    sStateBlock->Apply();
+    RedGetBackend().RestoreState();
     if (SUCCEEDED(hr))
     {
         suiDrawFailures = 0;
         return;
     }
-    if (pDevice->TestCooperativeLevel() != D3D_OK)
+    if (RedGetBackend().TestCooperativeLevel() != D3D_OK)
     {
         return;
     }
@@ -321,7 +313,7 @@ void GammaPass::Draw()
     }
 }
 
-static HRESULT DrawQuad(IDirect3DDevice9* pDevice)
+static HRESULT DrawQuad()
 {
     dx::StateManager_DX& rSM = dx::StateManager_DX::GetInstance();
     rSM.DirectSetRenderState(D3DRS_ZENABLE, FALSE);
@@ -362,26 +354,22 @@ static HRESULT DrawQuad(IDirect3DDevice9* pDevice)
         {fW, -RedRenderer::pcHalfPixel(), 0.0f, 1.0f, 1.0f, 0.0f},
         {-RedRenderer::pcHalfPixel(), fH, 0.0f, 1.0f, 0.0f, 1.0f},
         {fW, fH, 0.0f, 1.0f, 1.0f, 1.0f}};
-    const HRESULT hr = pDevice->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, afVerts, 24);
-    const HRESULT hrEnd = pDevice->EndScene();
+    const HRESULT hr = RedGetBackend().DrawPrimitiveUP(RED_PT_TRIANGLESTRIP, 2, afVerts, 24);
+    const HRESULT hrEnd = RedGetBackend().EndScene();
     return FAILED(hr) ? hr : hrEnd;
 }
 
 void GammaPass::ReleaseDefault()
 {
-    if (sStateBlock)
-    {
-        sStateBlock->Release();
-        sStateBlock = 0;
-    }
+    RedGetBackend().ReleaseSaveState();
     if (sCopySurface)
     {
-        sCopySurface->Release();
+        RedGetBackend().Release(sCopySurface);
         sCopySurface = 0;
     }
     if (sCopyTexture)
     {
-        sCopyTexture->Release();
+        RedGetBackend().Release(sCopyTexture);
         sCopyTexture = 0;
     }
 }
@@ -391,12 +379,12 @@ void GammaPass::Shutdown()
     ReleaseDefault();
     if (sLutTexture)
     {
-        sLutTexture->Release();
+        RedGetBackend().Release(sLutTexture);
         sLutTexture = 0;
     }
     if (sPixelShader)
     {
-        sPixelShader->Release();
+        RedGetBackend().Release(sPixelShader);
         sPixelShader = 0;
     }
 }

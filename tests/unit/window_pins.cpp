@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <string>
+#include <vector>
 
 #include "testutil.h"
 #include "PebbleFL/Common/PblUnicode.h"
@@ -163,6 +164,115 @@ size_t CountOf(const std::string& sText, const char* pcNeedle)
     }
     return uiCount;
 }
+
+bool IsNameChar(char c)
+{
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_';
+}
+
+std::vector<std::string> GammaPassViolations(const std::string& sPass)
+{
+    std::vector<std::string> kOut;
+    const char* apcBanned[] = {"localInstance_", "pcGetDevice(", "IDirect3D", "RedGetBackendD3D9", "auto ",
+                               "auto&",          "auto*",        "StateManager_DX*", "RedBackend*", "RedBackend&"};
+    for (size_t i = 0; i < sizeof(apcBanned) / sizeof(apcBanned[0]); ++i)
+    {
+        if (Has(sPass, apcBanned[i]))
+        {
+            kOut.push_back(std::string("names ") + apcBanned[i]);
+        }
+    }
+    if (CountOf(sPass, "StateManager_DX&") !=
+        CountOf(sPass, "dx::StateManager_DX& rSM = dx::StateManager_DX::GetInstance();\n"))
+    {
+        kOut.push_back("binds a StateManager_DX& other than rSM");
+    }
+    for (size_t i = 0; i < sPass.size(); ++i)
+    {
+        size_t uiOp = 0;
+        if (sPass[i] == '.')
+        {
+            uiOp = 1;
+        }
+        else if (sPass[i] == '-' && i + 1 < sPass.size() && sPass[i + 1] == '>')
+        {
+            uiOp = 2;
+        }
+        if (uiOp == 0)
+        {
+            continue;
+        }
+        const size_t uiName = i + uiOp;
+        size_t uiEnd = uiName;
+        while (uiEnd < sPass.size() && IsNameChar(sPass[uiEnd]))
+        {
+            ++uiEnd;
+        }
+        if (uiEnd == uiName || (sPass[uiName] >= '0' && sPass[uiName] <= '9'))
+        {
+            continue;
+        }
+        size_t uiAfter = uiEnd;
+        while (uiAfter < sPass.size() && sPass[uiAfter] == ' ')
+        {
+            ++uiAfter;
+        }
+        if (uiAfter >= sPass.size() || sPass[uiAfter] != '(')
+        {
+            continue;
+        }
+        size_t uiStart = i;
+        if (uiStart > 0 && sPass[uiStart - 1] == ')')
+        {
+            int iDepth = 0;
+            while (uiStart > 0)
+            {
+                --uiStart;
+                if (sPass[uiStart] == ')')
+                {
+                    ++iDepth;
+                }
+                else if (sPass[uiStart] == '(' && --iDepth == 0)
+                {
+                    break;
+                }
+            }
+        }
+        while (uiStart > 0 && (IsNameChar(sPass[uiStart - 1]) || sPass[uiStart - 1] == ':'))
+        {
+            --uiStart;
+        }
+        const std::string sReceiver = sPass.substr(uiStart, i - uiStart);
+        const std::string sMember = sPass.substr(uiName, uiEnd - uiName);
+        if (sReceiver == "rSM" || sReceiver == "dx::StateManager_DX::GetInstance()")
+        {
+            if (!(sMember.compare(0, 6, "Direct") == 0 || sMember == "StretchRect" || sMember == "SetViewport"))
+            {
+                kOut.push_back("calls StateManager_DX::" + sMember);
+            }
+        }
+        else if (sReceiver != "RedGetBackend()")
+        {
+            kOut.push_back("calls " + sMember + " through " + sReceiver);
+        }
+    }
+    return kOut;
+}
+
+const char* const kGammaPassBase = "dx::StateManager_DX& rSM = dx::StateManager_DX::GetInstance();\n"
+                                   "rSM.DirectSetFVF(0);\n"
+                                   "RedGetBackend().BeginScene();\n";
+
+const char* const kapcGammaPassPlanted[] = {
+    "auto& x = rSM;\nx.DirectSetFVF(0);\n",
+    "dx::StateManager_DX& rOther = dx::StateManager_DX::GetInstance();\n",
+    "dx::localInstance_->DirectSetFVF(0);\n",
+    "RedRenderer::pcGetDevice()->BeginScene();\n",
+    "IDirect3DDevice9* pDevice = 0;\n",
+    "sStateBlock->Capture();\n",
+    "RedBackend& rBackend = RedGetBackend();\nrBackend.BeginScene();\n",
+    "rSM.Flush();\n",
+    "RedGetBackendD3D9().GetDevice()->Present(0, 0, 0, 0);\n"};
 
 }
 
@@ -327,7 +437,7 @@ TEST_CASE_NAMED(FWindowPinsTest3, "Unit::WindowPins::shadow quad reset source pi
     REQUIRE(!sPresent.empty());
     CHECK(Has(sPresent, "kOut.uiWidth = m_d3dpp.BackBufferWidth;"));
     CHECK(Has(sPresent, "kOut.uiHeight = m_d3dpp.BackBufferHeight;"));
-    CHECK(Has(sPresent, "kOut.eMultiSample = m_d3dpp.MultiSampleType;"));
+    CHECK(Has(sPresent, "kOut.eMultiSample = (RedMultiSampleType)m_d3dpp.MultiSampleType;"));
 
     const std::string sTexReset = FunctionBody(sTexture, "void RedTexture::pcReset(");
     REQUIRE(!sTexReset.empty());
@@ -352,13 +462,13 @@ TEST_CASE_NAMED(FWindowPinsTest4, "Unit::WindowPins::display apply target failur
 
     const std::string sInit = FunctionBody(sTexture, "void RedTexture::pcInit(unsigned int uiWidth,");
     REQUIRE(!sInit.empty());
-    CHECK(Has(sInit, "IDirect3DTexture9* pTexture = 0;"));
+    CHECK(Has(sInit, "RedGpuTexture* pTexture = 0;"));
     CHECK(Has(sInit, "s_defaultPoolTextures.Add(&m_listNode, this);\n        }\n        return;\n    }\n"
                      "    pcInit(pTexture, uiNameHash);"));
 
     const std::string sReset = FunctionBody(sTexture, "void RedTexture::pcReset(");
     REQUIRE(!sReset.empty());
-    CHECK(Has(sReset, "IDirect3DTexture9* pTexture = 0;"));
+    CHECK(Has(sReset, "RedGpuTexture* pTexture = 0;"));
     CHECK(Has(sReset, "{\n                    pTexture = 0;\n                }"));
 
     const std::string sCreated = FunctionBody(sTexture, "bool RedTexture::pcDefaultPoolCreated()");
@@ -950,10 +1060,12 @@ TEST_CASE_NAMED(FWindowPinsTest12, "Unit::WindowPins::gamma pass source pins", "
     std::string sPassRaw;
     std::string sColorRaw;
     std::string sStateRaw;
+    std::string sBackendRaw;
     if (!ReadSource("src/RedEngineFL/Graphics/PC/pcRedRenderer.cpp", sRendererRaw) ||
         !ReadSource("src/RedEngineFL/Graphics/PC/pcGammaPass.cpp", sPassRaw) ||
         !ReadSource("src/Battlefront2/Platform/Pc/pcColorControl.cpp", sColorRaw) ||
-        !ReadSource("src/Battlefront2/Source/GameState.cpp", sStateRaw))
+        !ReadSource("src/Battlefront2/Source/GameState.cpp", sStateRaw) ||
+        !ReadSource("src/RedEngineFL/Graphics/PC/pcRedBackendD3D9.cpp", sBackendRaw))
     {
         SkipCase("source files not found");
     }
@@ -961,6 +1073,7 @@ TEST_CASE_NAMED(FWindowPinsTest12, "Unit::WindowPins::gamma pass source pins", "
     const std::string sPass = StripCr(sPassRaw);
     const std::string sColor = StripCr(sColorRaw);
     const std::string sState = StripCr(sStateRaw);
+    const std::string sBackend = StripCr(sBackendRaw);
 
     const std::string sCleanup = FunctionBody(sRenderer, "void RedRenderer::Cleanup()");
     REQUIRE(!sCleanup.empty());
@@ -969,10 +1082,17 @@ TEST_CASE_NAMED(FWindowPinsTest12, "Unit::WindowPins::gamma pass source pins", "
     const std::string sCleanupStatic = FunctionBody(sRenderer, "void RedRenderer::CleanupStatic()");
     REQUIRE(!sCleanupStatic.empty());
     size_t uiShutdown = sCleanupStatic.find("GammaPass::Shutdown(");
-    size_t uiDeviceRelease = sCleanupStatic.find("m_pd3dDevice->Release(");
+    size_t uiDestroy = sCleanupStatic.find("RedGetBackend().Destroy(");
     REQUIRE(uiShutdown != std::string::npos);
+    REQUIRE(uiDestroy != std::string::npos);
+    CHECK(uiShutdown < uiDestroy);
+    const std::string sDestroy = FunctionBody(sBackend, "void RedBackendD3D9::Destroy()");
+    REQUIRE(!sDestroy.empty());
+    size_t uiDeviceRelease = sDestroy.find("m_pDevice->Release(");
+    size_t uiObjectRelease = sDestroy.find("m_pD3D->Release(");
     REQUIRE(uiDeviceRelease != std::string::npos);
-    CHECK(uiShutdown < uiDeviceRelease);
+    REQUIRE(uiObjectRelease != std::string::npos);
+    CHECK(uiDeviceRelease < uiObjectRelease);
 
     const std::string sEnd = FunctionBody(sRenderer, "void RedRenderer::EndFrame()");
     REQUIRE(!sEnd.empty());
@@ -1003,26 +1123,23 @@ TEST_CASE_NAMED(FWindowPinsTest12, "Unit::WindowPins::gamma pass source pins", "
     CHECK(!Has(sPass, "StateManager_DX*"));
     CHECK(CountOf(sPass, "StateManager_DX") ==
           2 * CountOf(sPass, "dx::StateManager_DX& rSM = dx::StateManager_DX::GetInstance();\n") +
-              CountOf(sPass, "StateManager_DX::GetInstance().") + CountOf(sPass, "StateManager_DX.h\""));
-    const char* apcReceiver[] = {"rSM.", "StateManager_DX::GetInstance()."};
-    size_t uiCalls = 0;
-    for (size_t i = 0; i < sizeof(apcReceiver) / sizeof(apcReceiver[0]); ++i)
+              CountOf(sPass, "StateManager_DX::GetInstance().") +
+              CountOf(sPass, "StateManager_DX::HasInstance()") + CountOf(sPass, "StateManager_DX.h\""));
+    CHECK(Has(sPass, "rSM.Direct"));
+    CHECK(Has(sPass, "RedGetBackend().SaveState()"));
+    CHECK(Has(sPass, "RedGetBackend().RestoreState()"));
+    const std::vector<std::string> kTree = GammaPassViolations(sPass);
+    for (size_t i = 0; i < kTree.size(); ++i)
     {
-        const std::string sReceiver = apcReceiver[i];
-        for (size_t uiAt = sPass.find(sReceiver); uiAt != std::string::npos;
-             uiAt = sPass.find(sReceiver, uiAt + 1))
-        {
-            const size_t uiName = uiAt + sReceiver.size();
-            const size_t uiOpen = sPass.find('(', uiName);
-            REQUIRE(uiOpen != std::string::npos);
-            const std::string sMember = sPass.substr(uiName, uiOpen - uiName);
-            INFO("gamma pass calls StateManager_DX::" << sMember);
-            CHECK((sMember.compare(0, 6, "Direct") == 0 || sMember == "StretchRect" ||
-                   sMember == "SetViewport"));
-            ++uiCalls;
-        }
+        INFO("gamma pass " << kTree[i]);
+        CHECK(false);
     }
-    CHECK(uiCalls > 0);
+    CHECK(GammaPassViolations(kGammaPassBase).empty());
+    for (size_t i = 0; i < sizeof(kapcGammaPassPlanted) / sizeof(kapcGammaPassPlanted[0]); ++i)
+    {
+        INFO("planted " << kapcGammaPassPlanted[i]);
+        CHECK(!GammaPassViolations(std::string(kGammaPassBase) + kapcGammaPassPlanted[i]).empty());
+    }
     const std::string sReset =
         FunctionBody(sPass, "static void __cdecl GammaReset(ResetFlagsT eFlags)\n{");
     REQUIRE(!sReset.empty());
@@ -1038,8 +1155,11 @@ TEST_CASE_NAMED(FWindowPinsTest12, "Unit::WindowPins::gamma pass source pins", "
     const std::string sShutdown = FunctionBody(sPass, "void GammaPass::Shutdown()");
     REQUIRE(!sShutdown.empty());
     CHECK(Has(sShutdown, "ReleaseDefault("));
-    CHECK(Has(sShutdown, "sLutTexture->Release("));
-    CHECK(Has(sShutdown, "sPixelShader->Release("));
+    CHECK(Has(sShutdown, "RedGetBackend().Release(sLutTexture)"));
+    CHECK(Has(sShutdown, "RedGetBackend().Release(sPixelShader)"));
+    const std::string sReleaseDefault = FunctionBody(sPass, "void GammaPass::ReleaseDefault()");
+    REQUIRE(!sReleaseDefault.empty());
+    CHECK(Has(sReleaseDefault, "RedGetBackend().ReleaseSaveState()"));
 
     const std::string sPre = FunctionBody(sState, "void GameState::PreStateInit(bool bMission)");
     REQUIRE(!sPre.empty());
@@ -1066,7 +1186,7 @@ TEST_CASE_NAMED(FWindowPinsTest13, "Unit::WindowPins::shell stretch source pins"
     REQUIRE(!sEnd.empty());
     CHECK(Has(sEnd, "StretchRect(m_pBackBufferSurface, 0, sShellSurface, 0,"));
     CHECK(Has(sEnd, "D3DTEXF_LINEAR"));
-    CHECK(Has(sEnd, "sShellChain->Present("));
+    CHECK(Has(sEnd, "RedGetBackend().Present(sShellChain)"));
 
     const std::string sReset = FunctionBody(sRenderer, "static void __cdecl ShellStretchReset(");
     REQUIRE(!sReset.empty());
@@ -1155,16 +1275,17 @@ TEST_CASE_NAMED(FWindowPinsTest16, "Unit::WindowPins::display msaa single query 
         FunctionBody(sRenderer, "bool RedRenderer::pcMultiSampleSupported(");
     REQUIRE(!sSupported.empty());
     CHECK(Has(sSupported, "pcGetMultiSampleLevels("));
+    CHECK(!Has(sSupported, "CheckMultiSampleType"));
     CHECK(!Has(sSupported, "CheckDeviceMultiSampleType"));
 
     const std::string sLevels =
         FunctionBody(sRenderer, "void RedRenderer::pcGetMultiSampleLevels(");
     REQUIRE(!sLevels.empty());
-    CHECK(Has(sLevels, "D3DFMT_A8R8G8B8"));
-    CHECK(Has(sLevels, "D3DFMT_D24S8"));
+    CHECK(Has(sLevels, "RED_FMT_A8R8G8B8"));
+    CHECK(Has(sLevels, "RED_FMT_D24S8"));
     const size_t uiNoRender = sLevels.find("g_bNoRender");
     const size_t uiFake = sLevels.find("FakeMultisampleLevels(");
-    const size_t uiQuery = sLevels.find("CheckDeviceMultiSampleType(");
+    const size_t uiQuery = sLevels.find("CheckMultiSampleType(");
     REQUIRE(uiNoRender != std::string::npos);
     REQUIRE(uiFake != std::string::npos);
     REQUIRE(uiQuery != std::string::npos);
@@ -1191,7 +1312,7 @@ TEST_CASE_NAMED(FWindowPinsTest17, "Unit::WindowPins::present watch wiring pins"
 
     const std::string sEnd = FunctionBody(sRenderer, "void RedRenderer::EndFrame()");
     REQUIRE(!sEnd.empty());
-    const size_t uiPresent = sEnd.find("->Present(");
+    const size_t uiPresent = sEnd.find("RedGetBackend().Present(");
     const size_t uiStep = sEnd.find("PresentWatchStep(");
     REQUIRE(uiPresent != std::string::npos);
     REQUIRE(uiStep != std::string::npos);
@@ -1234,7 +1355,7 @@ TEST_CASE_NAMED(FWindowPinsTest18, "Unit::WindowPins::desktop mode source pins",
     REQUIRE(uiLive != std::string::npos);
     CHECK(uiSaved < uiLive);
     CHECK(Has(sDesktop,
-              "const bool bOwnExclusive = uiAdapter == gAdapter && m_pd3dDevice != 0 && !m_d3dpp.Windowed;"));
+              "const bool bOwnExclusive = uiAdapter == gAdapter && RedGetBackend().HasDevice() && !m_d3dpp.Windowed;"));
     CHECK(Has(sDesktop, "if (bOwnExclusive && SavedDesktopMode(uiAdapter, dm))"));
 
     const std::string sWatch = FunctionBody(sRenderer, "static unsigned int WatchRefreshHz()");
@@ -1365,7 +1486,7 @@ TEST_CASE_NAMED(FWindowPinsTest20, "Unit::WindowPins::hardware cursor source pin
     const std::string sReadArgb =
         FunctionBody(StripCr(sTextureRaw), "const char* RedTexture::pcReadArgb(");
     REQUIRE(!sReadArgb.empty());
-    CHECK(Has(sReadArgb, "D3DPOOL_SCRATCH"));
+    CHECK(Has(sReadArgb, "RED_POOL_SCRATCH"));
     CHECK(Has(sMouse, "kCursorSrcMax"));
     CHECK(Has(sMouse, "xHotspot = 0"));
     CHECK(CountOf(sMouse, "DestroyIcon((HICON)shCursor);") == 2);

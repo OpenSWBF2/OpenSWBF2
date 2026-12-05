@@ -255,8 +255,8 @@ void pcFilterCopyShader::_Read(PblFileChunk& chunk) const
 void pcFilterCopyShader::_StaticInit() const
 {
     s_numSimultaneousTextures = 1;
-    if ((RedRenderer::pcGetDeviceCaps().PrimitiveMiscCaps & D3DPMISCCAPS_PERSTAGECONSTANT) &&
-        (RedRenderer::pcGetDeviceCaps().TextureOpCaps & D3DTEXOPCAPS_MULTIPLYADD))
+    if ((RedRenderer::pcGetDeviceCaps().PrimitiveMiscCaps & RED_PMISCCAPS_PERSTAGECONSTANT) &&
+        (RedRenderer::pcGetDeviceCaps().TextureOpCaps & RED_TEXOPCAPS_MULTIPLYADD))
     {
         s_numSimultaneousTextures = RedRenderer::pcGetDeviceCaps().MaxSimultaneousTextures;
     }

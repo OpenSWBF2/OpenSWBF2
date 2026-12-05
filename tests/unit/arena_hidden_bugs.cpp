@@ -8,6 +8,7 @@
 #include "Battlefront2/Source/HUDItem.h"
 #include "RedEngineFL/Memory/RedMemory.h"
 #include "RedEngineFL/Interface/pc/pcGlyphCacheCount.h"
+#include "RedEngineFL/Graphics/PC/pcRedBackendNull.h"
 
 namespace
 {
@@ -86,14 +87,19 @@ struct ScopedHudNameHeap
 
 }
 
-TEST_CASE_NAMED(FArenaHiddenBugsTest1, "Unit::ArenaHiddenBugs::fake d3d device starts with one reference (source pin: renderer-bound class)", "[EngineFilter]")
+TEST_CASE_NAMED(FArenaHiddenBugsTest1, "Unit::ArenaHiddenBugs::null device outlives an AddRef and Release pair and the Release of the creation reference (renderer-bound device)", "[EngineFilter]")
 {
-    std::string sHeader = ReadRepoTextLf("src\\RedEngineFL\\Graphics\\PC\\pcRedRenderer.h");
-    CHECK(sHeader.find("class FakeD3DDevice : public IDirect3DDevice9\n"
-                       "{\n"
-                       "public:\n"
-                       "\n"
-                       "    FakeD3DDevice() : refCount(1) {}\n") != std::string::npos);
+    RedBackendNull kNull;
+    REQUIRE(kNull.Create());
+    RedGpuPresentParams kParams;
+    memset(&kParams, 0, sizeof(kParams));
+    REQUIRE(kNull.CreateDevice(0, 0, false, &kParams) == RED_OK);
+    kNull.AddRef();
+    kNull.Release();
+    kNull.Release();
+    CHECK(kNull.HasDevice());
+    CHECK(kNull.HasInterface());
+    CHECK(kNull.TestCooperativeLevel() == RED_OK);
 }
 
 TEST_CASE_NAMED(FArenaHiddenBugsTest2, "Unit::ArenaHiddenBugs::glyph cache walks stop at the allocated count when the font gains pages", "[EngineFilter]")

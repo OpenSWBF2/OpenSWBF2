@@ -35,9 +35,9 @@ pcRedVertexBuffer::pcRedVertexBuffer(unsigned int uiMaxVertices,
         m_desc.Usage = D3DUSAGE_WRITEONLY | D3DUSAGE_DYNAMIC;
     }
 
-    RedRenderer::pcGetDevice()->CreateVertexBuffer(m_desc.Size, m_desc.Usage,
-                                                   m_desc.FVF, m_desc.Pool,
-                                                   &m_buffer, 0);
+    RedGetBackend().CreateVertexBuffer(m_desc.Size, m_desc.Usage,
+                                       m_desc.FVF, (RedPool)m_desc.Pool,
+                                       &m_buffer);
 }
 
 // FUNCTION: SWBF2 0x006ca3b0
@@ -47,7 +47,7 @@ pcRedVertexBuffer::~pcRedVertexBuffer()
     Unlock();
     if (m_buffer)
     {
-        m_buffer->Release();
+        RedGetBackend().Release(m_buffer);
         m_buffer = 0;
     }
 }
@@ -231,21 +231,21 @@ void* pcRedVertexBuffer::Lock(unsigned int uiNumVertices,
         DWORD dwFlags;
         if (!m_static)
         {
-            dwFlags = D3DLOCK_NOOVERWRITE;
+            dwFlags = RED_LOCK_NOOVERWRITE;
             if (m_flush || m_appendPos + uiNumVertices > m_maxVertices)
             {
                 m_flush = false;
-                dwFlags = D3DLOCK_DISCARD;
+                dwFlags = RED_LOCK_DISCARD;
                 m_appendPos = 0;
             }
         }
         else
         {
-            dwFlags = D3DLOCK_NOSYSLOCK;
+            dwFlags = RED_LOCK_NOSYSLOCK;
         }
 
-        if (m_buffer->Lock(m_appendPos * m_vertexSize,
-                           m_vertexSize * uiNumVertices, &pData, dwFlags) == D3D_OK)
+        if (RedGetBackend().Lock(m_buffer, m_appendPos * m_vertexSize,
+                                 m_vertexSize * uiNumVertices, &pData, dwFlags) == RED_OK)
         {
             ++m_locked;
             ruiStartVertex = m_appendPos;
@@ -263,7 +263,7 @@ void pcRedVertexBuffer::Unlock()
 {
     if (m_locked != 0 && m_buffer)
     {
-        m_buffer->Unlock();
+        RedGetBackend().Unlock(m_buffer);
         --m_locked;
     }
 }
@@ -312,7 +312,7 @@ void pcRedVertexBuffer::Reset(ResetFlagsT eFlags)
             {
                 if (li->m_buffer)
                 {
-                    li->m_buffer->Release();
+                    RedGetBackend().Release(li->m_buffer);
                     li->m_buffer = 0;
                 }
                 li->m_appendPos = 0;
@@ -327,7 +327,7 @@ void pcRedVertexBuffer::Reset(ResetFlagsT eFlags)
             {
                 if (li->m_buffer)
                 {
-                    li->m_buffer->Release();
+                    RedGetBackend().Release(li->m_buffer);
                     li->m_buffer = 0;
                 }
                 li->m_appendPos = 0;
@@ -345,9 +345,9 @@ void pcRedVertexBuffer::Reset(ResetFlagsT eFlags)
             for (PblList<pcRedVertexBuffer>::Itor li = pList->Begin();
                  (pcRedVertexBuffer*)li != (pcRedVertexBuffer*)pList->End(); ++li)
             {
-                RedRenderer::pcGetDevice()->CreateVertexBuffer(
-                    li->m_desc.Size, li->m_desc.Usage, li->m_desc.FVF, li->m_desc.Pool,
-                    &li->m_buffer, 0);
+                RedGetBackend().CreateVertexBuffer(
+                    li->m_desc.Size, li->m_desc.Usage, li->m_desc.FVF, (RedPool)li->m_desc.Pool,
+                    &li->m_buffer);
                 li->m_appendPos = 0;
                 li->m_numBytesUsed = 0;
             }
@@ -358,9 +358,9 @@ void pcRedVertexBuffer::Reset(ResetFlagsT eFlags)
         {
             if (!li->m_static)
             {
-                RedRenderer::pcGetDevice()->CreateVertexBuffer(
-                    li->m_desc.Size, li->m_desc.Usage, li->m_desc.FVF, li->m_desc.Pool,
-                    &li->m_buffer, 0);
+                RedGetBackend().CreateVertexBuffer(
+                    li->m_desc.Size, li->m_desc.Usage, li->m_desc.FVF, (RedPool)li->m_desc.Pool,
+                    &li->m_buffer);
                 li->m_appendPos = 0;
                 li->m_numBytesUsed = 0;
             }

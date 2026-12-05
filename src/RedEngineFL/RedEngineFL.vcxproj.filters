@@ -183,6 +183,18 @@
     <ClCompile Include="Graphics\PC\pcRedPixelShader.cpp">
       <Filter>Graphics\PC</Filter>
     </ClCompile>
+    <ClCompile Include="Graphics\PC\pcRedBackendD3D9.cpp">
+      <Filter>Graphics\PC</Filter>
+    </ClCompile>
+    <ClCompile Include="Graphics\PC\pcRedBackendNull.cpp">
+      <Filter>Graphics\PC</Filter>
+    </ClCompile>
+    <ClCompile Include="Graphics\PC\pcRedBackendRecord.cpp">
+      <Filter>Graphics\PC</Filter>
+    </ClCompile>
+    <ClCompile Include="Graphics\PC\pcRedBackendScript.cpp">
+      <Filter>Graphics\PC</Filter>
+    </ClCompile>
     <ClCompile Include="Graphics\PC\pcRedPrimitive.cpp">
       <Filter>Graphics\PC</Filter>
     </ClCompile>
@@ -600,6 +612,21 @@
       <Filter>Graphics\PC</Filter>
     </ClInclude>
     <ClInclude Include="Graphics\PC\pcRedPixelShader.h">
+      <Filter>Graphics\PC</Filter>
+    </ClInclude>
+    <ClInclude Include="Graphics\PC\pcRedBackend.h">
+      <Filter>Graphics\PC</Filter>
+    </ClInclude>
+    <ClInclude Include="Graphics\PC\pcRedBackendD3D9.h">
+      <Filter>Graphics\PC</Filter>
+    </ClInclude>
+    <ClInclude Include="Graphics\PC\pcRedBackendNull.h">
+      <Filter>Graphics\PC</Filter>
+    </ClInclude>
+    <ClInclude Include="Graphics\PC\pcRedBackendRecord.h">
+      <Filter>Graphics\PC</Filter>
+    </ClInclude>
+    <ClInclude Include="Graphics\PC\pcRedBackendScript.h">
       <Filter>Graphics\PC</Filter>
     </ClInclude>
     <ClInclude Include="Graphics\PC\pcRedPrimitive.h">

@@ -6,7 +6,7 @@
 // FUNCTION: SWBF2 0x006fe6e0
 bool pcRedPixelShader::Read(const unsigned char* pBytes, unsigned int uiSize)
 {
-    const HRESULT hr = RedRenderer::pcGetDevice()->CreatePixelShader((const DWORD*)pBytes, &m_pD3DPixelShader);
+    const HRESULT hr = RedGetBackend().CreatePixelShader((const DWORD*)pBytes, &m_pD3DPixelShader);
 
     // GLOBAL: SWBF2 0x009c9258
     static util::VariableSet<util::SingletonAllocator<util::DefaultStaticAllocator> >& s_load =
@@ -27,17 +27,17 @@ pcRedPixelShader::~pcRedPixelShader()
 {
     for (unsigned int i = 1; m_pVariants && i < m_uiNumVariants; ++i)
     {
-        m_pVariants[i].pShader->Release();
+        RedGetBackend().Release(m_pVariants[i].pShader);
     }
     delete[] m_pVariants;
     if (m_pD3DPixelShader)
     {
-        m_pD3DPixelShader->Release();
+        RedGetBackend().Release(m_pD3DPixelShader);
     }
 #ifdef OPENSWBF2_TEST
     if (m_pD3DRetailPixelShader)
     {
-        m_pD3DRetailPixelShader->Release();
+        RedGetBackend().Release(m_pD3DRetailPixelShader);
     }
 #endif
 }
@@ -58,8 +58,8 @@ bool pcRedPixelShader::CreateVariants(const unsigned char* const* apBytes, const
     m_pVariants[0].uiSignature = m_uiSignature;
     for (unsigned int i = 1; i < uiCount; ++i)
     {
-        IDirect3DPixelShader9* pShader = 0;
-        const HRESULT hr = RedRenderer::pcGetDevice()->CreatePixelShader((const DWORD*)apBytes[i], &pShader);
+        RedGpuPixelShader* pShader = 0;
+        const HRESULT hr = RedGetBackend().CreatePixelShader((const DWORD*)apBytes[i], &pShader);
         if (FAILED(hr) || pShader == 0)
         {
             return false;

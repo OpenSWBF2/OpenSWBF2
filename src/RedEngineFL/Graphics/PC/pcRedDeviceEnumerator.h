@@ -184,17 +184,12 @@ extern bool AppRequiresFullscreen;
 extern bool (*ConfirmDeviceCallback)(D3DCAPS9* pCaps, VertexProcessingType vpType,
                                      D3DFORMAT backBufferFormat);
 
-// GLOBAL: SWBF2 0x009cab08
-extern IDirect3D9* m_pD3D;
-
 void BuildDepthStencilFormatList(D3DDeviceCombo* pDeviceCombo);
 void BuildMultiSampleTypeList(D3DDeviceCombo* pDeviceCombo);
 void BuildDSMSConflictList(D3DDeviceCombo* pDeviceCombo);
 void BuildTextureFormatList(D3DDeviceCombo* pDeviceCombo);
 void BuildPresentIntervalList(D3DDeviceInfo* pDeviceInfo,
                               D3DDeviceCombo* pDeviceCombo);
-
-void Init(IDirect3D9* pD3D);
 
 void Enumerate(unsigned int uiMinColorChannelBits, unsigned int uiMinAlphaChannelBits,
                unsigned int uiMinDepthBits, unsigned int uiMinStencilBits);
@@ -207,6 +202,10 @@ void BuildVertexProcessingTypeList(D3DDeviceInfo* pDeviceInfo,
                                    D3DDeviceCombo* pDeviceCombo);
 
 PblList<D3DAdapterInfo>& GetDeviceList();
+
+#ifdef OPENSWBF2_TEST
+void DescribeLists(void (*pfnLine)(void* pUser, const char* pcLine), void* pUser);
+#endif
 
 }
 

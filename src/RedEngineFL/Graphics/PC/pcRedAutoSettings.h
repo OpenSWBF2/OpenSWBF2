@@ -150,23 +150,24 @@ extern bool m_VidModeFileRead;
 
 void VidMode_Init(IDirect3D9* pD3D);
 void VidMode_InitProbe();
+void VidMode_InitBackend();
 void VidMode_StartupVoodoo(IDirect3D9* pD3D);
 
 bool VidMode_IsDriverMultisampling();
 
 bool VidMode_GetMaxMultisamplingModeForScreenSize(int iWidth, int iHeight,
-                                                  D3DMULTISAMPLE_TYPE& rMultiSampleType,
+                                                  RedMultiSampleType& rMultiSampleType,
                                                   unsigned long& rMultiSampleQuality);
-bool VidMode_GetMaxScreenSizeForMultisamplingMode(D3DMULTISAMPLE_TYPE eMultiSampleType,
+bool VidMode_GetMaxScreenSizeForMultisamplingMode(RedMultiSampleType eMultiSampleType,
                                                   unsigned long ulMultiSampleQuality,
                                                   int& rWidth, int& rHeight);
-char const* VidMode_GetMultiSampleDescription(D3DMULTISAMPLE_TYPE eMultiSampleType,
+char const* VidMode_GetMultiSampleDescription(RedMultiSampleType eMultiSampleType,
                                               unsigned long ulMultiSampleQuality);
 int VidMode_GetNumMultiSampleQualityModes();
-bool VidMode_MultisamplingModeUseable(D3DMULTISAMPLE_TYPE eMultiSampleType,
+bool VidMode_MultisamplingModeUseable(RedMultiSampleType eMultiSampleType,
                                       unsigned long ulMultiSampleQuality);
 
-bool VidMode_Usable(int iWidth, int iHeight, D3DMULTISAMPLE_TYPE eMultiSampleType,
+bool VidMode_Usable(int iWidth, int iHeight, RedMultiSampleType eMultiSampleType,
                     unsigned long ulMultiSampleQuality);
 
 void VidMode_ApplyRenderCapOverrides(RenderCapsT& rCaps);

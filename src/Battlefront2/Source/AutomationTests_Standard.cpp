@@ -27,11 +27,20 @@
 #include "RedEngineFL/Graphics/PC/pcDisplayLogic.h"
 #include "RedEngineFL/Graphics/PC/pcGammaPass.h"
 #include "RedEngineFL/Graphics/PC/pcRedAutoSettings.h"
+#include "RedEngineFL/Graphics/PC/pcRedBackendRecord.h"
+#include "RedEngineFL/Graphics/PC/pcRedDeviceEnumerator.h"
 #include "RedEngineFL/Graphics/PC/pcRedPrimitive.h"
 #include "RedEngineFL/Graphics/PC/pcRedRenderer.h"
 #include "RedEngineFL/Graphics/PC/pcRedShader.h"
 #include "RedEngineFL/Graphics/PC/pcRedTexture.h"
+#include "RedEngineFL/Graphics/PC/pcShaderPrograms.h"
+#include "RedEngineFL/Graphics/PC/pcShaderVariant.h"
+#include "RedEngineFL/Graphics/PC/Shaders/pcPerPixelDiffuseLightingShader.h"
 #include "RedEngineFL/Graphics/PC/Shaders/pcTerrainShader2.h"
+#include "RedEngineFL/Graphics/RedDirectionalLight.h"
+#include "RedEngineFL/Graphics/RedMaterial.h"
+#include "RedEngineFL/Graphics/RedOmniLight.h"
+#include "RedEngineFL/Graphics/RedSpotLight.h"
 #include "RedEngineFL/Memory/RedMemory.h"
 #include "RedEngineFL/Memory/RedMemoryMi.h"
 #include "RedEngineFL/Memory/RedMemoryPool.h"
@@ -741,20 +750,52 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGameRenderTierShaderPipeTest, "Game.Render.Tie
 
 bool FGameRenderTierShaderPipeTest::RunTest(char const* pcParameters)
 {
-    static char const* const sapcKeys[] = {"file", "waiting"};
+    static char const* const sapcKeys[] = {"file", "waiting", "freed"};
     if (!KnownKeys(*this, pcParameters, sapcKeys, sizeof(sapcKeys) / sizeof(sapcKeys[0])))
     {
         return false;
     }
     char acFile[260];
     char acWaiting[4];
+    char acFreed[260] = "0";
+    FindParam(pcParameters, "freed", acFreed, sizeof(acFreed));
     if (!FindParam(pcParameters, "file", acFile, sizeof(acFile)) ||
-        !FindParam(pcParameters, "waiting", acWaiting, sizeof(acWaiting)))
+        !FindParam(pcParameters, "waiting", acWaiting, sizeof(acWaiting)) ||
+        (strcmp(acFreed, "0") != 0 && strcmp(acFreed, "1") != 0))
     {
-        AddError("Game.Render.TierShaderPipe needs file:<path>,waiting:<0|1>, got \"%s\"", pcParameters);
+        AddError("Game.Render.TierShaderPipe needs file:<path>,waiting:<0|1>[,freed:<0|1>], got \"%s\"", pcParameters);
         return false;
     }
     TierTestShader::Register();
+    if (strcmp(acFreed, "1") == 0)
+    {
+        const pcRedShaderDef* pDef = pcRedShader::FindDef(TierTestShader::Hash());
+        if (!TestTrue("the TierTest render type is registered", pDef != 0))
+        {
+            return false;
+        }
+        TestEqual("TierTest states before the chunk", (int)pDef->m_uiNumStates, 0);
+        pcRedShader* pFreed = CreateTierTestShader();
+        const unsigned int uiWaiting = pDef->m_uiNumShadersToBind;
+        pFreed->Release();
+        const unsigned int uiReleased = pDef->m_uiNumShadersToBind;
+        TestEqual("shaders waiting after the release", (int)uiReleased, 0);
+        PblFile kFile;
+        if (!kFile.Open(acFile, true, false, true))
+        {
+            AddError("cannot open the shader chunk %s", acFile);
+            return false;
+        }
+        PblFileChunk kChunk(&kFile);
+        pcRedShader::Read(kChunk);
+        kFile.Close();
+        LOG(LogRender, Inform, "TierShaderPipe freed waiting=%u released=%u states=%u left=%u", uiWaiting, uiReleased,
+            pDef->m_uiNumStates, pDef->m_uiNumShadersToBind);
+        TestEqual("shaders waiting after the create", (int)uiWaiting, 1);
+        TestTrue("the chunk read after the release is committed", pDef->m_uiNumStates != 0);
+        TestEqual("shaders waiting after the chunk", (int)pDef->m_uiNumShadersToBind, 0);
+        return true;
+    }
     suTierShaderBegins = 0;
     suTierShaderRenders = 0;
     pcRedShader* apShaders[2] = {0, 0};
@@ -787,6 +828,292 @@ bool FGameRenderTierShaderPipeTest::RunTest(char const* pcParameters)
     pPrim->Release();
     TestEqual("draws begun with a refused pipe-0 definition", (int)suTierShaderBegins, 0);
     TestEqual("draws rendered with a refused pipe-0 definition", (int)suTierShaderRenders, 0);
+    return true;
+}
+
+namespace
+{
+
+struct AdapterLinesT
+{
+    unsigned int uiLines;
+    char acLines[8][2048];
+};
+
+void AddAdapterLine(void* pUser, const char* pcLine)
+{
+    AdapterLinesT& rLines = *(AdapterLinesT*)pUser;
+    LOG(LogRender, Inform, "AdapterLists %s", pcLine);
+    if (rLines.uiLines < sizeof(rLines.acLines) / sizeof(rLines.acLines[0]))
+    {
+        strncpy(rLines.acLines[rLines.uiLines], pcLine, sizeof(rLines.acLines[0]) - 1);
+        rLines.acLines[rLines.uiLines][sizeof(rLines.acLines[0]) - 1] = 0;
+    }
+    ++rLines.uiLines;
+}
+
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGameRenderAdapterListsTest, "Game.Render.AdapterLists", EAutomationTestFlags::ProductFilter)
+
+bool FGameRenderAdapterListsTest::RunTest(char const*)
+{
+    static AdapterLinesT sLines;
+    memset(&sLines, 0, sizeof(sLines));
+    pcRedDeviceEnumerator::DescribeLists(&AddAdapterLine, &sLines);
+    DisplayLogic::DisplayModeRec akModes[8];
+    memset(akModes, 0, sizeof(akModes));
+    const unsigned int uiModes = RedRenderer::pcGetValidDisplayModes(0, akModes, 8, 0, 0);
+    LOG(LogRender, Inform, "AdapterLists valid modes=%u first=%ux%u@%u adapter=%u", uiModes, akModes[0].w,
+        akModes[0].h, akModes[0].refresh, akModes[0].adapter);
+    static char const* const sapcCombo[2] = {
+        "combo windowed=0 adapterformat=21 backbuffer=21 depth=75 "
+        "textures=27,50,28,52,41,23,24,30,25,26,29,81,51,40,20,22,33,34,21,32,35,31,827611204,844388420,"
+        "861165636,877942852,894720068,36 ms=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16 "
+        "msq=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0 conflicts= vp=0 intervals=0",
+        "combo windowed=1 adapterformat=21 backbuffer=21 depth=75 "
+        "textures=27,50,28,52,41,23,24,30,25,26,29,81,51,40,20,22,33,34,21,32,35,31,827611204,844388420,"
+        "861165636,877942852,894720068,36 ms=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16 "
+        "msq=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0 conflicts= vp=0 intervals=0"};
+    TestEqual("enumerator lines", (int)sLines.uiLines, 6);
+    TestEqual("adapter count", sLines.acLines[0], "adapters=1");
+    TestEqual("adapter 0", sLines.acLines[1],
+              "adapter=0 modes=1 devices=1 vendor=0x00000000 device=0x00000000 name0=0");
+    TestEqual("adapter 0 mode", sLines.acLines[2], "mode=640x512@0 format=21");
+    TestEqual("adapter 0 device", sLines.acLines[3],
+              "devtype=1 combos=2 devcaps=0x00000000 presentintervals=0x00000000");
+    TestEqual("fullscreen combo", sLines.acLines[4], sapcCombo[0]);
+    TestEqual("windowed combo", sLines.acLines[5], sapcCombo[1]);
+    TestEqual("valid display modes of adapter 0", (int)uiModes, 1);
+    TestEqual("valid mode width", (int)akModes[0].w, 640);
+    TestEqual("valid mode height", (int)akModes[0].h, 512);
+    return true;
+}
+
+namespace
+{
+
+const char kacPass1Program[] = "6ad68eb980fb50fe4f01ad50842cd62c49a1d1926dc900b1fc5bda90b43ab4ac";
+
+struct Pass1TextureT
+{
+    const char* pcName;
+    unsigned int uiType;
+    RedTexture* pOld;
+    RedTexture* pNew;
+};
+
+unsigned int Pass1Nibble(char cDigit)
+{
+    return cDigit <= '9' ? (unsigned int)(cDigit - '0') : (unsigned int)(cDigit - 'a') + 10;
+}
+
+unsigned int Pass1Signatures(unsigned int* auiSignatures)
+{
+    unsigned char aucHash[pcShaderPrograms::HASH_BYTES];
+    for (unsigned int i = 0; i < pcShaderPrograms::HASH_BYTES; ++i)
+    {
+        aucHash[i] =
+            (unsigned char)(Pass1Nibble(kacPass1Program[2 * i]) * 16 + Pass1Nibble(kacPass1Program[2 * i + 1]));
+    }
+    const pcShaderPrograms::ProgramT* apVariant[pcShaderVariant::MAX_VARIANTS];
+    const unsigned int uiCount = pcShaderPrograms::FindVariants(aucHash, apVariant, pcShaderVariant::MAX_VARIANTS);
+    for (unsigned int i = 0; i < uiCount; ++i)
+    {
+        auiSignatures[i] = pcShaderVariant::ReadSamplerTypes(apVariant[i]->pBytes, apVariant[i]->uiSize);
+    }
+    return uiCount;
+}
+
+unsigned int Pass1VariantType(RedResourceType eType)
+{
+    if (eType == RED_RTYPE_TEXTURE)
+    {
+        return pcShaderVariant::TYPE_2D;
+    }
+    if (eType == RED_RTYPE_CUBETEXTURE)
+    {
+        return pcShaderVariant::TYPE_CUBE;
+    }
+    if (eType == RED_RTYPE_VOLUMETEXTURE)
+    {
+        return pcShaderVariant::TYPE_VOLUME;
+    }
+    return pcShaderVariant::TYPE_NONE;
+}
+
+RedGpuBaseTexture* CreatePass1Texture(unsigned int uiType)
+{
+    RedBackend& rBackend = RedGetBackend();
+    if (uiType == pcShaderVariant::TYPE_CUBE)
+    {
+        RedGpuCubeTexture* pCube = 0;
+        rBackend.CreateCubeTexture(4, 1, 0, RED_FMT_A8R8G8B8, RED_POOL_MANAGED, &pCube);
+        return pCube;
+    }
+    if (uiType == pcShaderVariant::TYPE_VOLUME)
+    {
+        RedGpuVolumeTexture* pVolume = 0;
+        rBackend.CreateVolumeTexture(4, 4, 4, 1, 0, RED_FMT_A8R8G8B8, RED_POOL_MANAGED, &pVolume);
+        return pVolume;
+    }
+    RedGpuTexture* pTexture = 0;
+    rBackend.CreateTexture(4, 4, 1, 0, RED_FMT_A8R8G8B8, RED_POOL_MANAGED, &pTexture);
+    return pTexture;
+}
+
+int Pass1FoundType(const char* pcName)
+{
+    const RedTexture* pTexture = RedTexture::Find(PblHash(pcName));
+    return pTexture ? (int)pTexture->m_type : -1;
+}
+
+unsigned int CheckPass1Draws(FAutomationTestBase& rTest, unsigned int uiFirst, const unsigned int* auiSignatures,
+                             unsigned int uiSignatures, unsigned int& ruiBound, unsigned int& ruiDrawn,
+                             const char* pcPattern, bool bBump)
+{
+    unsigned int uiDraws = 0;
+    const unsigned int uiCount = RedBackendRecord::GetCount();
+    for (unsigned int i = uiFirst; i < uiCount; ++i)
+    {
+        const RedBackendRecordEntry& rEntry = RedBackendRecord::GetEntry(i);
+        if (strcmp(rEntry.pcMethod, "SetTexture") == 0 && rEntry.ulStage < pcShaderVariant::NUM_STAGES)
+        {
+            ruiBound = pcShaderVariant::WithStage(ruiBound, rEntry.ulStage, Pass1VariantType(rEntry.eTextureType));
+        }
+        else if (strcmp(rEntry.pcMethod, "DrawPrimitive") == 0 || strcmp(rEntry.pcMethod, "DrawIndexedPrimitive") == 0)
+        {
+            ++uiDraws;
+            const int iVariant = pcShaderVariant::Select(ruiBound, auiSignatures, uiSignatures);
+            LOG(LogRender, Inform, "PerPixelPass1Binds %s bump=%d draw=%u bound=%s,%s,%s,%s variant=%d", pcPattern,
+                bBump ? 1 : 0, uiDraws, pcShaderVariant::TypeName(pcShaderVariant::StageType(ruiBound, 0)),
+                pcShaderVariant::TypeName(pcShaderVariant::StageType(ruiBound, 1)),
+                pcShaderVariant::TypeName(pcShaderVariant::StageType(ruiBound, 2)),
+                pcShaderVariant::TypeName(pcShaderVariant::StageType(ruiBound, 3)), iVariant);
+            rTest.TestTrue("a declared pass-1 variant takes the stage types the draw binds", iVariant >= 0);
+            if (iVariant >= 0 && iVariant < 32)
+            {
+                ruiDrawn |= 1u << iVariant;
+            }
+        }
+    }
+    rTest.TestTrue("the pass-1 pattern drew", uiDraws != 0);
+    return uiCount;
+}
+
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGameRenderPerPixelPass1BindsTest, "Game.Render.PerPixelPass1Binds",
+                                 EAutomationTestFlags::ProductFilter)
+
+bool FGameRenderPerPixelPass1BindsTest::RunTest(char const*)
+{
+    unsigned int auiSignatures[pcShaderVariant::MAX_VARIANTS];
+    const unsigned int uiSignatures = Pass1Signatures(auiSignatures);
+    if (!TestTrue("the pass-1 program has declared variants", uiSignatures != 0))
+    {
+        return false;
+    }
+    LOG(LogRender, Inform,
+        "PerPixelPass1Binds found attenuation_volume=%d cube_normalizationmap=%d default_spotlight=%d",
+        Pass1FoundType("attenuation_volume"), Pass1FoundType("cube_normalizationmap"),
+        Pass1FoundType("default_spotlight"));
+    pcRedShader* pShader = pcRedShader::Create(PblHash("perpixeldiffuselighting"), 0, 0, 0, 0, RedColor::WHITE,
+                                               RedColor::BLACK, 32.0f);
+    if (!TestTrue("the perpixeldiffuselighting class is registered", pShader != 0))
+    {
+        return false;
+    }
+
+    for (unsigned int uiStage = 0; uiStage < pcShaderVariant::NUM_STAGES; ++uiStage)
+    {
+        RedRenderer::pcSetTexture(uiStage, 0);
+    }
+    RedBackendRecord::Begin();
+
+    Pass1TextureT akTextures[] = {
+        {"attenuation_volume", pcShaderVariant::TYPE_VOLUME, 0, 0},
+        {"cube_normalizationmap", pcShaderVariant::TYPE_CUBE, 0, 0},
+        {"default_spotlight", pcShaderVariant::TYPE_2D, 0, 0},
+        {"perpixelpass1_bump", pcShaderVariant::TYPE_2D, 0, 0},
+        {"perpixelpass1_projected", pcShaderVariant::TYPE_2D, 0, 0},
+        {"perpixelpass1_projectedcube", pcShaderVariant::TYPE_CUBE, 0, 0}};
+    const unsigned int uiTextures = sizeof(akTextures) / sizeof(akTextures[0]);
+    for (unsigned int i = 0; i < uiTextures; ++i)
+    {
+        akTextures[i].pOld = RedTexture::Find(PblHash(akTextures[i].pcName));
+        RedGpuBaseTexture* pGpu = CreatePass1Texture(akTextures[i].uiType);
+        akTextures[i].pNew = new RedTexture;
+        akTextures[i].pNew->pcInit(pGpu, PblHash(akTextures[i].pcName));
+        RedGetBackend().Release(pGpu);
+    }
+
+    pcRedPrimitive* pPrim = pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, 0x203, 24, 4, 0, false);
+    RedMaterial kMaterial;
+    memset(&kMaterial, 0, sizeof(kMaterial));
+    pShader->m_material = &kMaterial;
+
+    RedSpotLight kSpot(RedColorValue::WHITE, PblVector3(0.0f, -1.0f, 0.0f), PblVector3(0.0f, 10.0f, 0.0f), 20.0f,
+                       1.0f);
+    RedDirectionalLight kDirectional(PblVector3(0.0f, -1.0f, 0.0f), RedColorValue::WHITE);
+    kDirectional.SetProjectionTexture(PblHash("perpixelpass1_projected"));
+    RedOmniLight kOmni(PblVector3(0.0f, 5.0f, 0.0f), 10.0f, RedColorValue::WHITE);
+    kOmni.SetProjectionTexture(PblHash("perpixelpass1_projectedcube"));
+
+    RedLightingState kLighting;
+    kLighting.numDirectionalLights = 0;
+    kLighting.numOmniLights = 0;
+    kLighting.numSpotLights = 0;
+    kLighting.pSpotLights[0] = &kSpot;
+    kLighting.pProjectedLight = 0;
+
+    RenderItem kItem;
+    memset(&kItem, 0, sizeof(kItem));
+    kItem.pPrim = pPrim;
+    kItem.pRootShader = pShader;
+    kItem.pLightingState = &kLighting;
+
+    const char* const apcPatterns[] = {"spot", "directional", "omni"};
+    RedLight* const apProjected[] = {0, &kDirectional, &kOmni};
+    unsigned int uiBound = 0;
+    unsigned int uiDrawn = 0;
+    unsigned int uiFirst = RedBackendRecord::GetCount();
+    for (unsigned int uiBump = 0; uiBump < 2; ++uiBump)
+    {
+        kMaterial.bumpMapHash = uiBump ? PblHash("perpixelpass1_bump") : 0;
+        for (unsigned int uiPattern = 0; uiPattern < 3; ++uiPattern)
+        {
+            kLighting.numSpotLights = uiPattern == 0 ? 1 : 0;
+            kLighting.pProjectedLight = apProjected[uiPattern];
+            static_cast<const pcPerPixelDiffuseLightingShader*>(pShader)->Render_Prog1(&kItem, 1);
+            uiFirst = CheckPass1Draws(*this, uiFirst, auiSignatures, uiSignatures, uiBound, uiDrawn,
+                                      apcPatterns[uiPattern], uiBump != 0);
+        }
+    }
+    LOG(LogRender, Inform, "PerPixelPass1Binds variants declared=%u drawn=0x%x", uiSignatures, uiDrawn);
+    TestTrue("every declared pass-1 variant is drawn",
+             uiSignatures < 32 && uiDrawn == (1u << uiSignatures) - 1);
+    TestTrue("the record window held every call", !RedBackendRecord::Overflowed());
+    RedBackendRecord::End();
+
+    kItem.pPrim = 0;
+    kItem.pRootShader = 0;
+    kItem.pLightingState = 0;
+    pShader->m_material = 0;
+    pPrim->Release();
+    pShader->Release();
+    for (unsigned int uiStage = 0; uiStage < pcShaderVariant::NUM_STAGES; ++uiStage)
+    {
+        RedRenderer::pcSetTexture(uiStage, 0);
+    }
+    for (unsigned int i = 0; i < uiTextures; ++i)
+    {
+        delete akTextures[i].pNew;
+        if (akTextures[i].pOld)
+        {
+            RedTexture::s_textureHashTable.Store(PblHash(akTextures[i].pcName), akTextures[i].pOld);
+        }
+    }
     return true;
 }
 

@@ -369,7 +369,7 @@ std::vector<RegexRowDef> BuildRegexRows()
          R"rx(__fastcall\s*\*?\s*(?:\w+::)*\w*\s*\)?\s*\(\s*(?:const\s+)?\w+\s*\*\s*\w*\s*,\s*int\s*,\s*unsigned\b)rx",
          R"rx(__fastcall\s+(?:\w+::)*\w+\s*\((?=[^(){};]*\)\s*\{)\s*(?:(?:const\s+)?[\w:]+(?:\s+(?:int|char|short|long))?(?:\s*[*&]+\s*|\s+)(?!(?:int|char|short|long|const)\b)\w+\s*,\s*int|int\s*,\s*(?:const\s+)?[\w:]+(?:\s+(?:int|char|short|long))?(?:\s*[*&]+\s*|\s+)(?!(?:int|char|short|long|const)\b)\w+)\s*[,)])rx"}));
     kRows.push_back(Row(
-        "d3dx-decl", R"rx(\\src\\(?!(?:PebbleFL\\pc\\(?:pcD3dxLink(?:X64|X86)?\.cpp|pcD3dxMath\.h)|RedEngineFL\\Graphics\\PC\\pcRedTexture\.cpp)$))rx", false, 0, 0,
+        "d3dx-decl", R"rx(\\src\\(?!(?:PebbleFL\\pc\\(?:pcD3dxLink(?:X64|X86)?\.cpp|pcD3dxMath\.h)|RedEngineFL\\Graphics\\PC\\pcRedBackendD3D9\.cpp)$))rx", false, 0, 0,
         {R"rx(extern\s*"C"[^;{}]*?\bD3DX\w*\s*\()rx",
          R"rx((?:\b_{1,2}stdcall|\bWINAPI|\bAPIENTRY|\bCALLBACK|\bSTDMETHODCALLTYPE|\bSTDAPICALLTYPE|\bNTAPI|\bPASCAL)\b(?:\s|/\*.*?\*/)*(?:(?:const\s+)?[\w:]+(?:\s*\*+\s*|\s+)(?:/\*.*?\*/\s*)*)?D3DX\w*\s*\()rx"}));
     kRows.push_back(Row("d3dx-sdk-include", 0, true, 0, "D3dxSdkIncludeAllow",
@@ -421,7 +421,7 @@ std::vector<RegexRowDef> BuildRegexRows()
          R"rx(\bGameObjectHandleId\b)rx"}));
     RegexRowDef kSeam = Row(
         "d3d9-seam", R"rx(\\src\\(?!RedEngineFL\\Graphics\\PC\\))rx", false, 0, 0,
-        {R"rx(\bpcGet(?:Device|DeviceCaps|PresentParameters|AdaptorIdentifier|D3DTexture)\b|\binternalGetD3DVisibilityQuery\b|\bCreateFake(?:D3D|Device)\b|\bm_pd3dDevice\b|\bI?Direct3D\w*|\bLPDIRECT3D\w*|\bD3DX(?:CheckTextureRequirements|LoadSurfaceFromSurface)\b|(?:->|\.)m_pTexture\b)rx",
+        {R"rx(\bpcGet(?:Device|DeviceCaps|PresentParameters|AdaptorIdentifier|D3DTexture)\b|\binternalGetD3DVisibilityQuery\b|\bm_pd3dDevice\b|\bI?Direct3D\w*|\bLPDIRECT3D\w*|\bD3DX(?:CheckTextureRequirements|LoadSurfaceFromSurface)\b|(?:->|\.)m_pTexture\b)rx",
          R"rx(\bm_(?:pD3DDev|pD3D|d3dpp|d3dppLast|adaptorIdentifier|deviceCaps|viewport|pBackBufferSurface|pDepthSurface|curDepthTarget|curStream|pVisibility|pd3dQuery|pStreamData|PixelShader|VertexShader|VertexShaderDecl|Textures|pD3DPixelShader|pD3DVertexShader|pVertexDeclaration)\b|\bcapabilities_\b|\bStateManager_DX\b|(?:->|\.)m_(?:buffer|desc)\b)rx",
          R"rx(\b_?D3D(?!X|VECTOR\b|MATRIX\b)[A-Z0-9]+\b)rx", R"rx(\bD3D[A-Z0-9]*_\w+)rx"});
     RegexRuleDef kMathBase;
@@ -434,6 +434,13 @@ std::vector<RegexRowDef> BuildRegexRows()
         std::make_shared<RegexPattern>(R"rx((?i)#\s*include\s*[<"][^>"]*\bd3d9(?:types|caps)?\.h\s*[>"])rx", false);
     kSeam.kRules.push_back(kInclude);
     kRows.push_back(kSeam);
+    kRows.push_back(Row("backend-interface", R"rx(\\src\\RedEngineFL\\Graphics\\PC\\pcRedBackend\.h$)rx", false, 0, 0,
+                        {R"rx((?i)#\s*include\s*[<"][^>"]*\bd3d\w*\.h\s*[>"])rx",
+                         R"rx(\w*(?:D3D|Direct3D|DIRECT3D)\w*)rx"}));
+    kRows.push_back(Row("backend-device-calls",
+                        R"rx(\\src\\(?!(?:FFmpegFL|LuaFL|ZlibFL|mimalloc)\\)(?!RedEngineFL\\Graphics\\PC\\(?:pcRedBackendD3D9|pcRedAutoSettings)\.(?:h|cpp)$))rx",
+                        false, 0, 0,
+                        {R"rx(IDirect3D\w*9(?:Ex)?\b|LPDIRECT3D\w*|Direct3DCreate9|\bRedGetBackendD3D9\b|\bGetDirect3D\s*\()rx"}));
     return kRows;
 }
 
@@ -1570,9 +1577,15 @@ bool RunShaderBytecode(const SourceInput& kIn, std::vector<std::string>& kHits, 
     static const RegexPattern kCreateFromOffset(R"rx(\bpfnCreate(?:Vertex|Pixel)\s*\([^;]*\buiOffset\b)rx", false);
     static const char* const kpcTestOnly = "src\\RedEngineFL\\Graphics\\PC\\pcRetailShaderPrograms.cpp";
     static const char* const kapcNamers[] = {"src\\RedEngineFL\\Graphics\\PC\\pcGammaPass.cpp",
+                                             "src\\RedEngineFL\\Graphics\\PC\\pcRedBackend.h",
+                                             "src\\RedEngineFL\\Graphics\\PC\\pcRedBackendD3D9.cpp",
+                                             "src\\RedEngineFL\\Graphics\\PC\\pcRedBackendD3D9.h",
+                                             "src\\RedEngineFL\\Graphics\\PC\\pcRedBackendNull.cpp",
+                                             "src\\RedEngineFL\\Graphics\\PC\\pcRedBackendNull.h",
+                                             "src\\RedEngineFL\\Graphics\\PC\\pcRedBackendRecord.cpp",
+                                             "src\\RedEngineFL\\Graphics\\PC\\pcRedBackendRecord.h",
+                                             "src\\RedEngineFL\\Graphics\\PC\\pcRedBackendScript.cpp",
                                              "src\\RedEngineFL\\Graphics\\PC\\pcRedPixelShader.cpp",
-                                             "src\\RedEngineFL\\Graphics\\PC\\pcRedRenderer.cpp",
-                                             "src\\RedEngineFL\\Graphics\\PC\\pcRedRenderer.h",
                                              "src\\RedEngineFL\\Graphics\\PC\\pcRedVertexShader.cpp", kpcTestOnly};
     const size_t uNamers = sizeof(kapcNamers) / sizeof(kapcNamers[0]);
     std::vector<TextFile> kFiles;
@@ -1635,6 +1648,44 @@ bool RunShaderBytecode(const SourceInput& kIn, std::vector<std::string>& kHits, 
     return true;
 }
 
+bool RunBackendInterface(const SourceInput& kIn, std::vector<std::string>& kHits, std::string& sError)
+{
+    static const char* const kpcHeader = "src\\RedEngineFL\\Graphics\\PC\\pcRedBackend.h";
+    std::string sBytes;
+    if (!kIn.pTree->Read(kpcHeader, sBytes))
+    {
+        kHits.push_back(std::string(kpcHeader) + " is missing");
+        return true;
+    }
+    const RegexRowDef* pRow = FindRegexRow("backend-interface");
+    if (!pRow)
+    {
+        sError = "no regex row backend-interface";
+        return false;
+    }
+    return RunRegexRow(*pRow, kIn, kHits, sError);
+}
+
+bool RunBackendDeviceCalls(const SourceInput& kIn, std::vector<std::string>& kHits, std::string& sError)
+{
+    std::vector<TextFile> kFiles;
+    if (!SourceTree(kIn, "src", true, kFiles, sError))
+    {
+        return false;
+    }
+    for (size_t f = 0; f < kFiles.size(); ++f)
+    {
+        std::string sCode;
+        if (!BlankComments(kFiles[f].sText, sCode, sError))
+        {
+            sError = kFiles[f].sRel + ": " + sError;
+            return false;
+        }
+        kFiles[f].sText = sCode;
+    }
+    return ScanRegexRow("backend-device-calls", kIn.sRoot, kFiles, std::vector<std::string>(), kHits, sError);
+}
+
 typedef bool (*RowFn)(const SourceInput& kIn, std::vector<std::string>& kHits, std::string& sError);
 
 struct SourceRowDef
@@ -1661,6 +1712,8 @@ const SourceRowDef kSourceRows[] = {
     {"steamid-abi", 0},
     {"handle-raw", 0},
     {"d3d9-seam", 0},
+    {"backend-interface", RunBackendInterface},
+    {"backend-device-calls", RunBackendDeviceCalls},
     {"char-spacer", RunCharSpacer},
     {"offset-hack", RunOffsetHack},
     {"allow-x64-verdict", RunAllowVerdict},

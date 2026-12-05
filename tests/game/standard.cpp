@@ -6,6 +6,7 @@
 
 #include "harness/compare.h"
 #include "harness/gamerun.h"
+#include "game/game_cases.h"
 #include "game/standard_case.h"
 #include "testutil.h"
 #include "gate/gate_keys.h"
@@ -148,9 +149,8 @@ bool SteamRunning()
 
 }
 
-TEST_CASE_NAMED(FStandardTest1, "Game::Standard::geo1c_con", "[ProductFilter][Standard]")
+void GeoStandardSetup(GameRun& kRun)
 {
-    GameRun kRun(kStandard);
     kRun.AddArg(StandardArgs(kStandard, Mission(kStandard)));
     AddStandardTests(kRun);
     PacingTest(kRun, "fps:80,vsync:off,interval:0x80000000,waitquery:0,timer:none");
@@ -158,6 +158,24 @@ TEST_CASE_NAMED(FStandardTest1, "Game::Standard::geo1c_con", "[ProductFilter][St
     kRun.AddInGameTest("Game.Render.Gamma");
     kRun.AddInGameTest("Game.Input.Cursor", "mode:hw,image:skipped");
     kRun.AddInGameTest("Game.Memory.Report", "heaps:Runtime|Lua|Application|Artist|Gamespy|Debug,pools:Lua*|Weapon");
+}
+
+void Sm3FloorSetup(GameRun& kRun)
+{
+    kRun.AddArg(StandardArgs("sm3-floor", Mission(kStandard, "-crashtest lowcaps")));
+    kRun.ExpectFatal();
+    kRun.ExpectExitCode(1);
+    kRun.ExpectDumps(0);
+    kRun.AddExpectedErrorPlain("render tier: device caps vs 0xfffe0100 ps 0xffff0100 with 64 vertex shader constants are "
+                               "below shader model 3, the renderer cannot start",
+                               EAutomationExpectedMessageFlags::Exact, 1);
+    kRun.AddExpectedMessage("^FATAL: initialization failed, exiting with code 1", EAutomationExpectedMessageFlags::Contains, 1);
+}
+
+TEST_CASE_NAMED(FStandardTest1, "Game::Standard::geo1c_con", "[ProductFilter][Standard]")
+{
+    GameRun kRun(kStandard);
+    GeoStandardSetup(kRun);
     kRun.Start();
     kRun.Wait();
     CheckStandardRun(kRun, kStandard, 0);
@@ -237,14 +255,7 @@ TEST_CASE_NAMED(FStandardTest27, "Game::Standard::tier-sources", "[ProductFilter
 TEST_CASE_NAMED(FStandardTest31, "Game::Standard::sm3-floor", "[ProductFilter][Standard]")
 {
     GameRun kRun("sm3-floor");
-    kRun.AddArg(StandardArgs("sm3-floor", Mission(kStandard, "-crashtest lowcaps")));
-    kRun.ExpectFatal();
-    kRun.ExpectExitCode(1);
-    kRun.ExpectDumps(0);
-    kRun.AddExpectedErrorPlain("render tier: device caps vs 0xfffe0100 ps 0xffff0100 with 64 vertex shader constants are "
-                               "below shader model 3, the renderer cannot start",
-                               EAutomationExpectedMessageFlags::Exact, 1);
-    kRun.AddExpectedMessage("^FATAL: initialization failed, exiting with code 1", EAutomationExpectedMessageFlags::Contains, 1);
+    Sm3FloorSetup(kRun);
     kRun.Start();
     kRun.Wait();
 }
@@ -262,6 +273,31 @@ TEST_CASE_NAMED(FStandardTest28, "Game::Standard::tier-shader-waiting", "[Produc
     kRun.Wait();
     CheckStandardRun(kRun, "tier-shader-waiting", 1);
     ExpectNoStateRefusal(kRun, "tier-shader-waiting");
+}
+
+TEST_CASE_NAMED(FStandardTest36, "Game::Standard::adapter-lists", "[ProductFilter][Standard]")
+{
+    GameRun kRun("adapter-lists");
+    kRun.AddArg(StandardArgs("adapter-lists", Mission(kStandard, "-soakturns 1")));
+    AddStandardTests(kRun);
+    kRun.AddInGameTest("Game.Render.AdapterLists");
+    kRun.AddExpectedMessagePlain("AdapterLists adapters=1", RedLog::Inform, EAutomationExpectedMessageFlags::Exact, 1);
+    kRun.Start();
+    kRun.Wait();
+    CheckStandardRun(kRun, "adapter-lists", 1);
+}
+
+TEST_CASE_NAMED(FStandardTest37, "Game::Standard::perpixel-pass1-binds", "[ProductFilter][Standard]")
+{
+    GameRun kRun("perpixel-pass1-binds");
+    kRun.AddArg(StandardArgs("perpixel-pass1-binds", Mission(kStandard, "-soakturns 1")));
+    AddStandardTests(kRun);
+    kRun.AddInGameTest("Game.Render.PerPixelPass1Binds");
+    kRun.AddExpectedMessagePlain("PerPixelPass1Binds found", RedLog::Inform, EAutomationExpectedMessageFlags::Contains,
+                                 1);
+    kRun.Start();
+    kRun.Wait();
+    CheckStandardRun(kRun, "perpixel-pass1-binds", 1);
 }
 
 TEST_CASE_NAMED(FStandardTest3, "Game::Standard::sound-on", "[ProductFilter][Standard]")
@@ -769,4 +805,25 @@ TEST_CASE_NAMED(FStandardTest34, "Game::Standard::shader-mod-chunk", "[ProductFi
                   "shader-mod-chunk: a refused chunk also logged a state refusal at a draw");
     CHECK_MESSAGE(LineCount(kRun.Result(), "LogRender", RedLog::Warning, "refused: a different definition") == 0,
                   "shader-mod-chunk: the retail chunk read a second time was not skipped");
+}
+
+TEST_CASE_NAMED(FStandardTest35, "Game::Standard::shader-waiting-freed", "[ProductFilter][Standard]")
+{
+    REQUIRE_GAMEDATA();
+    RetailShaderT kRetail;
+    REQUIRE_MESSAGE(RetailSampleShader(kRetail), "the sample SHDR chunk was not found in the retail core.lvl");
+
+    GameRun kRun("shader-waiting-freed");
+    kRun.AddArg(StandardArgs("shader-waiting-freed",
+                             std::string(kStandard) + " " + RenderTail() + " -win -handsoff -nosound -soakturns 300"));
+    kRun.WriteWorkerFile("mod-retail.chunk", ShaderChunk(std::string("TierTest", 9), kRetail, kRetail.sRest));
+    AddStandardTests(kRun);
+    kRun.AddInGameTest("Game.Render.TierShaderPipe", "file:mod-retail.chunk,waiting:0,freed:1");
+    kRun.AddExpectedMessagePlain("TierShaderPipe freed waiting=1 released=0 states=", RedLog::Inform,
+                                 EAutomationExpectedMessageFlags::Contains, 1);
+    kRun.Start();
+    kRun.Wait();
+    CheckStandardRun(kRun, "shader-waiting-freed", 300);
+    CHECK_MESSAGE(LineCount(kRun.Result(), "LogRender", RedLog::Warning, "Shader definition") == 0,
+                  "shader-waiting-freed: the chunk read after the release logged a Warning");
 }

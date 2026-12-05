@@ -13,7 +13,7 @@ bool pcRedVertexShader::ReadRetail(const unsigned char* pBytes, unsigned int uiS
         return false;
     }
     const HRESULT hr =
-        RedRenderer::pcGetDevice()->CreateVertexShader((const DWORD*)pBytes, &m_pD3DRetailVertexShader);
+        RedGetBackend().CreateVertexShader((const DWORD*)pBytes, &m_pD3DRetailVertexShader);
     return SUCCEEDED(hr) && m_pD3DRetailVertexShader != 0;
 }
 
@@ -24,7 +24,7 @@ bool pcRedPixelShader::ReadRetail(const unsigned char* pBytes, unsigned int uiSi
         return false;
     }
     const HRESULT hr =
-        RedRenderer::pcGetDevice()->CreatePixelShader((const DWORD*)pBytes, &m_pD3DRetailPixelShader);
+        RedGetBackend().CreatePixelShader((const DWORD*)pBytes, &m_pD3DRetailPixelShader);
     return SUCCEEDED(hr) && m_pD3DRetailPixelShader != 0;
 }
 

@@ -33,9 +33,9 @@ pcRedIndexBuffer::pcRedIndexBuffer(unsigned int uiNumIndices, bool bStatic,
     m_numIndicesReserved = 0;
     m_buffer = 0;
 
-    RedRenderer::pcGetDevice()->CreateIndexBuffer(uiSize, m_desc.Usage,
-                                                  m_desc.Format, m_desc.Pool,
-                                                  &m_buffer, 0);
+    RedGetBackend().CreateIndexBuffer(uiSize, m_desc.Usage,
+                                      (RedFormat)m_desc.Format, (RedPool)m_desc.Pool,
+                                      &m_buffer);
 }
 
 // FUNCTION: SWBF2 0x006c9d50
@@ -45,7 +45,7 @@ pcRedIndexBuffer::~pcRedIndexBuffer()
     Unlock();
     if (m_buffer)
     {
-        m_buffer->Release();
+        RedGetBackend().Release(m_buffer);
         m_buffer = 0;
     }
 }
@@ -55,7 +55,7 @@ void pcRedIndexBuffer::Unlock()
 {
     if (m_locked != 0 && m_buffer)
     {
-        m_buffer->Unlock();
+        RedGetBackend().Unlock(m_buffer);
         --m_locked;
     }
 }
@@ -176,7 +176,7 @@ void pcRedIndexBuffer::Reset(ResetFlagsT eFlags)
         {
             if (it->m_buffer)
             {
-                it->m_buffer->Release();
+                RedGetBackend().Release(it->m_buffer);
                 it->m_buffer = 0;
             }
         }
@@ -187,9 +187,9 @@ void pcRedIndexBuffer::Reset(ResetFlagsT eFlags)
         for (PblList<pcRedIndexBuffer>::Itor it = s_dynamicIndexBufferList.Begin();
              (pcRedIndexBuffer*)it != (pcRedIndexBuffer*)s_dynamicIndexBufferList.End(); ++it)
         {
-            RedRenderer::pcGetDevice()->CreateIndexBuffer(
-                2 * it->m_maxIndices, it->m_desc.Usage, it->m_desc.Format,
-                it->m_desc.Pool, &it->m_buffer, 0);
+            RedGetBackend().CreateIndexBuffer(
+                2 * it->m_maxIndices, it->m_desc.Usage, (RedFormat)it->m_desc.Format,
+                (RedPool)it->m_desc.Pool, &it->m_buffer);
             it->m_appendPos = 0;
             it->m_numIndicesReserved = 0;
         }
@@ -206,21 +206,21 @@ unsigned short* pcRedIndexBuffer::Lock(unsigned int uiNumIndices, unsigned int& 
         DWORD dwFlags;
         if (!m_static)
         {
-            dwFlags = D3DLOCK_NOOVERWRITE;
+            dwFlags = RED_LOCK_NOOVERWRITE;
             if (m_flush || m_appendPos + uiNumIndices > m_maxIndices)
             {
                 m_flush = false;
-                dwFlags = D3DLOCK_DISCARD;
+                dwFlags = RED_LOCK_DISCARD;
                 m_appendPos = 0;
             }
         }
         else
         {
-            dwFlags = D3DLOCK_NOSYSLOCK;
+            dwFlags = RED_LOCK_NOSYSLOCK;
         }
 
-        if (m_buffer->Lock(m_appendPos * sizeof(unsigned short),
-                           uiNumIndices * sizeof(unsigned short), &pData, dwFlags) == D3D_OK)
+        if (RedGetBackend().Lock(m_buffer, m_appendPos * sizeof(unsigned short),
+                                 uiNumIndices * sizeof(unsigned short), &pData, dwFlags) == RED_OK)
         {
             ++m_locked;
             ruiStartIndex = m_appendPos;

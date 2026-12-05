@@ -63,6 +63,10 @@
     <ClCompile Include="Application\pc\pcFrameLimiter.cpp" />
     <ClCompile Include="Application\pc\pcWindow.cpp" />
     <ClCompile Include="Application\pc\pcMessageDrain.cpp" />
+    <ClCompile Include="Graphics\PC\pcRedBackendD3D9.cpp" />
+    <ClCompile Include="Graphics\PC\pcRedBackendNull.cpp" />
+    <ClCompile Include="Graphics\PC\pcRedBackendRecord.cpp" />
+    <ClCompile Include="Graphics\PC\pcRedBackendScript.cpp" />
     <ClCompile Include="Graphics\PC\pcRedDeviceEnumerator.cpp" />
     <ClCompile Include="Graphics\PC\pcRedIndexBuffer.cpp" />
     <ClCompile Include="Graphics\PC\pcRedPixelShader.cpp" />
@@ -210,6 +214,11 @@
     <ClInclude Include="Graphics\PC\Shaders\pcZPrepassShader.h" />
     <ClInclude Include="Graphics\PC\StateManager_DX.h" />
     <ClInclude Include="Graphics\PC\pcRedAutoSettings.h" />
+    <ClInclude Include="Graphics\PC\pcRedBackend.h" />
+    <ClInclude Include="Graphics\PC\pcRedBackendD3D9.h" />
+    <ClInclude Include="Graphics\PC\pcRedBackendNull.h" />
+    <ClInclude Include="Graphics\PC\pcRedBackendRecord.h" />
+    <ClInclude Include="Graphics\PC\pcRedBackendScript.h" />
     <ClInclude Include="Graphics\PC\pcRedDeviceEnumerator.h" />
     <ClInclude Include="Graphics\PC\pcRedIndexBuffer.h" />
     <ClInclude Include="Graphics\PC\pcRedPixelShader.h" />

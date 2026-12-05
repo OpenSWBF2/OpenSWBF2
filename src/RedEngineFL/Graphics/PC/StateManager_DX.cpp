@@ -16,9 +16,9 @@ StateManagerState::StateManagerState()
 }
 
 // FUNCTION: SWBF2 0x006b29a0
-void StateManagerState::CaptureDeviceState(IDirect3DDevice9* pD3DDev)
+void StateManagerState::CaptureDeviceState(RedBackend* pBackend)
 {
-    pD3DDev->GetFVF(&m_FVF);
+    pBackend->GetFVF(&m_FVF);
 
     for (unsigned int i = 0; i < 256; ++i)
     {
@@ -176,7 +176,7 @@ void StateManagerState::CaptureDeviceState(IDirect3DDevice9* pD3DDev)
         {
             continue;
         }
-        if (pD3DDev->GetRenderState((D3DRENDERSTATETYPE)i, &m_RenderStates[i]) != D3D_OK)
+        if (pBackend->GetRenderState(i, &m_RenderStates[i]) != D3D_OK)
         {
             m_RenderStates[i] = 0;
             m_ValidRenderStates[i] = false;
@@ -185,10 +185,10 @@ void StateManagerState::CaptureDeviceState(IDirect3DDevice9* pD3DDev)
 
     for (unsigned long i = 0; i < 8; i++)
     {
-        pD3DDev->GetTexture(i, &m_Textures[i]);
+        pBackend->GetTexture(i, &m_Textures[i]);
         if (m_Textures[i])
         {
-            m_Textures[i]->Release();
+            pBackend->Release(m_Textures[i]);
         }
     }
 
@@ -198,8 +198,7 @@ void StateManagerState::CaptureDeviceState(IDirect3DDevice9* pD3DDev)
         {
             if (m_ValidTextureStates[uiType])
             {
-                pD3DDev->GetTextureStageState(uiStage, (D3DTEXTURESTAGESTATETYPE)uiType,
-                                              &m_TextureStates[uiStage][uiType]);
+                pBackend->GetTextureStageState(uiStage, uiType, &m_TextureStates[uiStage][uiType]);
             }
         }
     }
@@ -210,8 +209,7 @@ void StateManagerState::CaptureDeviceState(IDirect3DDevice9* pD3DDev)
         {
             if (m_ValidSamplerStates[uiType])
             {
-                pD3DDev->GetSamplerState(uiSampler, (D3DSAMPLERSTATETYPE)uiType,
-                                         &m_SamplerStates[uiSampler][uiType]);
+                pBackend->GetSamplerState(uiSampler, uiType, &m_SamplerStates[uiSampler][uiType]);
             }
         }
     }
@@ -277,18 +275,18 @@ void StateManager_DX::ResetAndCaptureStates()
     m_CopyState.ResetState();
     m_ChipState.ResetState();
 
-    m_CurrentState.CaptureDeviceState(m_pD3DDev);
-    m_CopyState.CaptureDeviceState(m_pD3DDev);
-    m_ChipState.CaptureDeviceState(m_pD3DDev);
+    m_CurrentState.CaptureDeviceState(m_pBackend);
+    m_CopyState.CaptureDeviceState(m_pBackend);
+    m_ChipState.CaptureDeviceState(m_pBackend);
 }
 
 // FUNCTION: SWBF2 0x00715b00
-StateManager_DX::StateManager_DX(IDirect3DDevice9* pD3DDev)
+StateManager_DX::StateManager_DX(RedBackend* pBackend)
 {
     caching_ = true;
 
-    m_pD3DDev = pD3DDev;
-    m_pD3DDev->AddRef();
+    m_pBackend = pBackend;
+    m_pBackend->AddRef();
 
     m_CurrentState.ResetState();
     m_CopyState.ResetState();
@@ -309,11 +307,11 @@ StateManager_DX::StateManager_DX(IDirect3DDevice9* pD3DDev)
 // FUNCTION: SWBF2 0x00715c90
 StateManager_DX::~StateManager_DX()
 {
-    if (m_pD3DDev)
+    if (m_pBackend)
     {
-        m_pD3DDev->Release();
+        m_pBackend->Release();
     }
-    m_pD3DDev = 0;
+    m_pBackend = 0;
 }
 
 // FUNCTION: SWBF2 0x00715e40
@@ -324,7 +322,7 @@ void StateManager_DX::ClearInstance()
 }
 
 // FUNCTION: SWBF2 0x00715e60
-void StateManager_DX::CreateInstance(IDirect3DDevice9* pD3DDev)
+void StateManager_DX::CreateInstance(RedBackend* pBackend)
 {
     if (localInstance_)
     {
@@ -332,13 +330,18 @@ void StateManager_DX::CreateInstance(IDirect3DDevice9* pD3DDev)
         localInstance_ = 0;
     }
 
-    localInstance_ = new StateManager_DX(pD3DDev);
+    localInstance_ = new StateManager_DX(pBackend);
 }
 
 // FUNCTION: SWBF2 0x00715ef0
 StateManager_DX& StateManager_DX::GetInstance()
 {
     return *localInstance_;
+}
+
+bool StateManager_DX::HasInstance()
+{
+    return localInstance_ != 0;
 }
 
 }

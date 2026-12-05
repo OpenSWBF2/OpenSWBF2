@@ -9,7 +9,7 @@ bool pcRedVertexShader::Read(const unsigned char* pBytes, unsigned int uiSize)
     HRESULT hr = E_FAIL;
     if (uiSize)
     {
-        hr = RedRenderer::pcGetDevice()->CreateVertexShader((const DWORD*)pBytes, &m_pD3DVertexShader);
+        hr = RedGetBackend().CreateVertexShader((const DWORD*)pBytes, &m_pD3DVertexShader);
 
         // GLOBAL: SWBF2 0x009c9240
         static util::VariableSet<util::SingletonAllocator<util::DefaultStaticAllocator> >& s_load =
@@ -26,12 +26,12 @@ pcRedVertexShader::~pcRedVertexShader()
 {
     if (m_pD3DVertexShader)
     {
-        m_pD3DVertexShader->Release();
+        RedGetBackend().Release(m_pD3DVertexShader);
     }
 #ifdef OPENSWBF2_TEST
     if (m_pD3DRetailVertexShader)
     {
-        m_pD3DRetailVertexShader->Release();
+        RedGetBackend().Release(m_pD3DRetailVertexShader);
     }
 #endif
 }

@@ -22,6 +22,7 @@ struct GameRunContext
     std::string sCaseDir;
     std::string sSoak;
     std::string sParam;
+    std::string sRequest;
     std::string sSlots;
 };
 
@@ -208,6 +209,7 @@ bool GameRunArg(const char* pcArg)
                  {"--case-dir=", &Context().sCaseDir},
                  {"--game-soak=", &Context().sSoak},
                  {"--game-param=", &Context().sParam},
+                 {"--game-request=", &Context().sRequest},
                  {"--game-slots=", &Context().sSlots}};
     for (size_t i = 0; i < sizeof(kArgs) / sizeof(kArgs[0]); ++i)
     {
@@ -373,6 +375,11 @@ const std::string& GameRun::Param()
     return Context().sParam;
 }
 
+const std::string& GameRun::Request()
+{
+    return Context().sRequest;
+}
+
 bool GameRun::LongSoak()
 {
     return Context().sSoak == "Long";
@@ -443,6 +450,15 @@ void GameRun::KeepWorkerFolder(const char* pcFolder)
         HarnessError(("refusing to keep the worker folder '" + std::string(pcFolder ? pcFolder : "") + "'").c_str());
     }
     mKeepFolders.push_back(pcFolder);
+}
+
+void GameRun::KeepWorkerFile(const char* pcName)
+{
+    if (!pcName || !IsWorkerName(pcName, false))
+    {
+        HarnessError(("refusing to keep the worker file '" + std::string(pcName ? pcName : "") + "'").c_str());
+    }
+    mKeepFiles.push_back(pcName);
 }
 
 bool GameRun::HasInGameTests()
@@ -817,6 +833,14 @@ void GameRun::RunInWorker(const std::vector<std::string>& kFiles, const std::str
     for (size_t i = 0; i < mKeepFolders.size(); ++i)
     {
         CopyFolderFiles(mWorkerDir + "\\" + mKeepFolders[i], mRunDir + "\\" + mKeepFolders[i]);
+    }
+    for (size_t i = 0; i < mKeepFiles.size(); ++i)
+    {
+        const std::string sKept = mWorkerDir + "\\" + mKeepFiles[i];
+        if (FileExists(sKept) && !CopyFileA(sKept.c_str(), (mRunDir + "\\" + mKeepFiles[i]).c_str(), FALSE))
+        {
+            HarnessError(("cannot keep the worker file " + sKept).c_str());
+        }
     }
     ReleaseWorker();
     if (hSlots)

@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "pcRedAutoSettings.h"
+#include "pcRedBackendD3D9.h"
 #include "pcRedDeviceEnumerator.h"
 #include "pcRedRenderer.h"
 #include "pcRenderTier.h"
@@ -231,7 +232,7 @@ void _SetGeneration(RenderOptionsT* pOptions)
 // FUNCTION: SWBF2 0x006e9be0
 void DoAutoDetection()
 {
-    D3DCAPS9 caps = RedRenderer::pcGetDeviceCaps();
+    RedGpuCaps caps = RedRenderer::pcGetDeviceCaps();
 
     if (caps.VertexShaderVersion >= D3DVS_VERSION(3, 0)
         && caps.PixelShaderVersion >= D3DPS_VERSION(3, 0)
@@ -808,7 +809,7 @@ void VidMode_ApplyRenderCapOverrides(RenderCapsT& rCaps)
 
 // FUNCTION: SWBF2 0x006ea800
 bool VidMode_GetMaxMultisamplingModeForScreenSize(int iWidth, int iHeight,
-                                                  D3DMULTISAMPLE_TYPE& rMultiSampleType,
+                                                  RedMultiSampleType& rMultiSampleType,
                                                   unsigned long& rMultiSampleQuality)
 {
     D3DADAPTER_IDENTIFIER9 identifier = RedRenderer::pcGetAdaptorIdentifier();
@@ -820,12 +821,16 @@ bool VidMode_GetMaxMultisamplingModeForScreenSize(int iWidth, int iHeight,
         return true;
     }
 
-    return pConfig->GetMaxMultisamplingModeForScreenSize(iWidth, iHeight, rMultiSampleType,
-                                                         rMultiSampleQuality);
+    D3DMULTISAMPLE_TYPE eMultiSampleType = (D3DMULTISAMPLE_TYPE)rMultiSampleType;
+    const bool bFound = pConfig->GetMaxMultisamplingModeForScreenSize(iWidth, iHeight,
+                                                                      eMultiSampleType,
+                                                                      rMultiSampleQuality);
+    rMultiSampleType = (RedMultiSampleType)eMultiSampleType;
+    return bFound;
 }
 
 // FUNCTION: SWBF2 0x006ea860
-bool VidMode_GetMaxScreenSizeForMultisamplingMode(D3DMULTISAMPLE_TYPE eMultiSampleType,
+bool VidMode_GetMaxScreenSizeForMultisamplingMode(RedMultiSampleType eMultiSampleType,
                                                   unsigned long ulMultiSampleQuality,
                                                   int& rWidth, int& rHeight)
 {
@@ -838,15 +843,15 @@ bool VidMode_GetMaxScreenSizeForMultisamplingMode(D3DMULTISAMPLE_TYPE eMultiSamp
         return true;
     }
 
-    return pConfig->GetMaxScreenSizeForMultisamplingMode(eMultiSampleType, ulMultiSampleQuality,
-                                                         rWidth, rHeight);
+    return pConfig->GetMaxScreenSizeForMultisamplingMode((D3DMULTISAMPLE_TYPE)eMultiSampleType,
+                                                         ulMultiSampleQuality, rWidth, rHeight);
 }
 
 // FUNCTION: SWBF2 0x006ea8c0
-char const* VidMode_GetMultiSampleDescription(D3DMULTISAMPLE_TYPE eMultiSampleType,
+char const* VidMode_GetMultiSampleDescription(RedMultiSampleType eMultiSampleType,
                                               unsigned long ulMultiSampleQuality)
 {
-    switch (eMultiSampleType)
+    switch ((D3DMULTISAMPLE_TYPE)eMultiSampleType)
     {
     case D3DMULTISAMPLE_NONE:
         return "None";
@@ -1050,7 +1055,7 @@ void VidMode_Init(IDirect3D9* pD3D)
                     if (i == 0)
                     {
 
-                        D3DCAPS9 renderCaps = RedRenderer::pcGetDeviceCaps();
+                        RedGpuCaps renderCaps = RedRenderer::pcGetDeviceCaps();
                         if (renderCaps.VertexShaderVersion < D3DVS_VERSION(1, 1))
                         {
                             continue;
@@ -1158,6 +1163,11 @@ void VidMode_InitProbe()
     pD3D->Release();
 }
 
+void VidMode_InitBackend()
+{
+    RedVideoConfig::VidMode_Init(RedGetBackendD3D9().GetDirect3D());
+}
+
 // FUNCTION: SWBF2 0x006eb190
 bool VidMode_IsDriverMultisampling()
 {
@@ -1165,7 +1175,7 @@ bool VidMode_IsDriverMultisampling()
 }
 
 // FUNCTION: SWBF2 0x006eb1a0
-bool VidMode_MultisamplingModeUseable(D3DMULTISAMPLE_TYPE eMultiSampleType,
+bool VidMode_MultisamplingModeUseable(RedMultiSampleType eMultiSampleType,
                                       unsigned long ulMultiSampleQuality)
 {
     D3DADAPTER_IDENTIFIER9 identifier = RedRenderer::pcGetAdaptorIdentifier();
@@ -1177,7 +1187,8 @@ bool VidMode_MultisamplingModeUseable(D3DMULTISAMPLE_TYPE eMultiSampleType,
         return true;
     }
 
-    return pConfig->MultisamplingModeAvailable(eMultiSampleType, ulMultiSampleQuality);
+    return pConfig->MultisamplingModeAvailable((D3DMULTISAMPLE_TYPE)eMultiSampleType,
+                                               ulMultiSampleQuality);
 }
 
 // FUNCTION: SWBF2 0x006eb220
@@ -1262,7 +1273,7 @@ void VidMode_StartupVoodoo(IDirect3D9* pD3D)
 }
 
 // FUNCTION: SWBF2 0x006eb430
-bool VidMode_Usable(int iWidth, int iHeight, D3DMULTISAMPLE_TYPE eMultiSampleType,
+bool VidMode_Usable(int iWidth, int iHeight, RedMultiSampleType eMultiSampleType,
                     unsigned long ulMultiSampleQuality)
 {
     D3DADAPTER_IDENTIFIER9 identifier = RedRenderer::pcGetAdaptorIdentifier();
@@ -1274,10 +1285,12 @@ bool VidMode_Usable(int iWidth, int iHeight, D3DMULTISAMPLE_TYPE eMultiSampleTyp
         return true;
     }
 
-    if (pConfig->VidModeTested(iWidth, iHeight, eMultiSampleType, ulMultiSampleQuality)
+    if (pConfig->VidModeTested(iWidth, iHeight, (D3DMULTISAMPLE_TYPE)eMultiSampleType,
+                               ulMultiSampleQuality)
         || g_bNoRender)
     {
-        return pConfig->VidModeAvailable(iWidth, iHeight, eMultiSampleType, ulMultiSampleQuality);
+        return pConfig->VidModeAvailable(iWidth, iHeight, (D3DMULTISAMPLE_TYPE)eMultiSampleType,
+                                         ulMultiSampleQuality);
     }
 
     bool bInList = false;
@@ -1303,11 +1316,11 @@ bool VidMode_Usable(int iWidth, int iHeight, D3DMULTISAMPLE_TYPE eMultiSampleTyp
     bool bIsDesktop = uiDeskW == (unsigned int)iWidth && uiDeskH == (unsigned int)iHeight;
 
     DWORD dwLevels = 0;
-    bool bMsNone = eMultiSampleType == D3DMULTISAMPLE_NONE;
+    bool bMsNone = eMultiSampleType == RED_MULTISAMPLE_NONE;
     if (!bMsNone && m_pD3D)
     {
         m_pD3D->CheckDeviceMultiSampleType(gAdapter, D3DDEVTYPE_HAL, D3DFMT_A8R8G8B8, TRUE,
-                                           eMultiSampleType, &dwLevels);
+                                           (D3DMULTISAMPLE_TYPE)eMultiSampleType, &dwLevels);
     }
 
     return DisplayLogic::UsableUncached(bInList, bIsDesktop, bMsNone, dwLevels,
@@ -1622,7 +1635,7 @@ void _LoadVendorDeviceOverrides()
 
     if (iRenderWidth > 0 && iRenderHeight > 0
         && RedVideoConfig::VidMode_Usable(iRenderWidth, iRenderHeight,
-                                          D3DMULTISAMPLE_NONE, 0))
+                                          RED_MULTISAMPLE_NONE, 0))
     {
         _RenderSettings.defaultWidth = iRenderWidth;
         _RenderSettings.defaultHeight = iRenderHeight;
@@ -1924,7 +1937,7 @@ void SetMasterQuality(RenderOptionsT* pOptions, int iLevel)
             return;
         }
 
-        if (RedVideoConfig::VidMode_Usable(1024, 768, D3DMULTISAMPLE_NONE, 0))
+        if (RedVideoConfig::VidMode_Usable(1024, 768, RED_MULTISAMPLE_NONE, 0))
         {
             pOptions->defaultWidth = 1024;
             pOptions->defaultHeight = 768;
@@ -1954,7 +1967,7 @@ void SetMasterQuality(RenderOptionsT* pOptions, int iLevel)
             return;
         }
 
-        if (RedVideoConfig::VidMode_Usable(1280, 960, D3DMULTISAMPLE_NONE, 0))
+        if (RedVideoConfig::VidMode_Usable(1280, 960, RED_MULTISAMPLE_NONE, 0))
         {
             pOptions->defaultWidth = 1280;
             pOptions->defaultHeight = 960;
@@ -1962,7 +1975,7 @@ void SetMasterQuality(RenderOptionsT* pOptions, int iLevel)
             return;
         }
 
-        if (RedVideoConfig::VidMode_Usable(1024, 768, D3DMULTISAMPLE_NONE, 0))
+        if (RedVideoConfig::VidMode_Usable(1024, 768, RED_MULTISAMPLE_NONE, 0))
         {
             pOptions->defaultWidth = 1024;
             pOptions->defaultHeight = 768;

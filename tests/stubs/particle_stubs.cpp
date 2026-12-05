@@ -21,7 +21,7 @@ RedTexture* RedRenderer::pcGetBuffer(pcBufferT)
     return 0;
 }
 
-pcRedPrimitive* pcRedPrimitive::Create(D3DPRIMITIVETYPE, unsigned int, unsigned int, unsigned int, unsigned int, bool)
+pcRedPrimitive* pcRedPrimitive::Create(RedPrimitiveType, unsigned int, unsigned int, unsigned int, unsigned int, bool)
 {
     return 0;
 }
