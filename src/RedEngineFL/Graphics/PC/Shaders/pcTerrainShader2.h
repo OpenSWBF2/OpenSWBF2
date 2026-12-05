@@ -49,9 +49,6 @@ public:
     void End_Prog1(unsigned int, unsigned int) const;
     void Render_Prog1(const RenderItem* pItem, unsigned int uiPass) const;
 
-    static bool __cdecl IsEnabled();
-    static void __cdecl SetEnabled(bool bEnabled);
-
     static void __cdecl _InitMaps(float fScale);
     static void __cdecl _InitNoiseMap(int iIndex, unsigned int uiHash,
                                       const PblVector4& vScale, const PblVector4& vOffset);

@@ -36,8 +36,6 @@ std::string JoinText(const std::vector<std::string>& kParts, const std::string& 
 std::string DecodeText(const std::vector<unsigned char>& kBytes);
 std::string WideToUtf8(const std::wstring& sText);
 std::wstring Utf8ToWide(const std::string& sText);
-bool TextToWide(const std::string& sText, unsigned int uCodePage, std::wstring& sOut);
-bool WideToText(const std::wstring& sText, unsigned int uCodePage, std::string& sOut);
 
 bool PeNormalise(std::vector<unsigned char>& kBytes, std::string& sError);
 bool PeNormalisedSha(const std::string& sPath, std::string& sHash, std::string& sError);
@@ -87,26 +85,20 @@ std::string KeyMap(const KeyPairs& kValues);
 extern const char* const kKeyHeaderNames[];
 extern const size_t kKeyHeaderCount;
 
-std::set<std::string> JudgeOnlyFiles(const std::vector<std::string>& kKinds);
-
 struct KeyInput
 {
     KeyPairs kHeader;
-    std::vector<std::string> kJudgeKinds;
     std::map<std::string, std::string> kFiles;
 };
 
 struct StepKey
 {
     std::string sRunKey;
-    std::string sJudgeKey;
     bool bValid;
     std::string sPlatform;
     std::vector<std::string> kHeader;
     std::vector<std::string> kRunFiles;
-    std::vector<std::string> kJudgeFiles;
     std::string sRunText;
-    std::string sJudgeText;
 };
 
 StepKey MakeStepKey(const KeyInput& kIn);

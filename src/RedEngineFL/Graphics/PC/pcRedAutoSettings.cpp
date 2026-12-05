@@ -234,34 +234,13 @@ void DoAutoDetection()
 {
     RedGpuCaps caps = RedRenderer::pcGetDeviceCaps();
 
-    if (caps.VertexShaderVersion >= D3DVS_VERSION(3, 0)
-        && caps.PixelShaderVersion >= D3DPS_VERSION(3, 0)
-        && caps.MaxVertexShaderConst >= 0x60)
-    {
-        sHardwareGeneration = 4;
-    }
-    else if (caps.VertexShaderVersion >= D3DVS_VERSION(2, 0)
-             && caps.PixelShaderVersion >= D3DPS_VERSION(2, 0)
-             && caps.MaxVertexShaderConst >= 0x60)
-    {
-        sHardwareGeneration = 3;
-    }
-    else if (caps.VertexShaderVersion >= D3DVS_VERSION(1, 1)
-             && caps.PixelShaderVersion >= D3DPS_VERSION(1, 1)
-             && caps.MaxVertexShaderConst >= 0x60)
-    {
-        sHardwareGeneration = 2;
-    }
-    else
-    {
-        sHardwareGeneration = 1;
-    }
+    sHardwareGeneration = 4;
 
     SetMasterQuality(&_RenderSettings, sHardwareGeneration - 2);
 
     _NonMaskableCount = 0;
 
-    if ((caps.TextureOpCaps & D3DTEXOPCAPS_BUMPENVMAP) && sHardwareGeneration > 1)
+    if (caps.TextureOpCaps & D3DTEXOPCAPS_BUMPENVMAP)
     {
         _RenderSettings.bumpMapping = true;
     }

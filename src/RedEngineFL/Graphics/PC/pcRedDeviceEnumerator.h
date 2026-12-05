@@ -203,10 +203,6 @@ void BuildVertexProcessingTypeList(D3DDeviceInfo* pDeviceInfo,
 
 PblList<D3DAdapterInfo>& GetDeviceList();
 
-#ifdef OPENSWBF2_TEST
-void DescribeLists(void (*pfnLine)(void* pUser, const char* pcLine), void* pUser);
-#endif
-
 }
 
 #endif

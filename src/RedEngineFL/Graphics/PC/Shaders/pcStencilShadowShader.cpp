@@ -268,12 +268,6 @@ void pcStencilShadowShader::RenderVolume(const RenderItem* pItem, unsigned int) 
     }
 }
 
-static inline unsigned long ColorValueToARGB(const RedColorValue& c)
-{
-    return D3DCOLOR_ARGB((int)(c.a * 255.0f), (int)(c.r * 255.0f), (int)(c.g * 255.0f),
-                         (int)(c.b * 255.0f));
-}
-
 // FUNCTION: SWBF2 0x00707850
 void pcStencilShadowShader::Render_Prog1(const RenderItem* pItem, unsigned int uiPass) const
 {

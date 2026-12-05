@@ -9,18 +9,15 @@
 namespace Gate
 {
 
-const char* const kGateTiers[] = {"plan", "phase", "milestone"};
-const size_t kGateTierCount = sizeof(kGateTiers) / sizeof(kGateTiers[0]);
-const char* const kGateKinds[] = {"build", "run", "capture", "script"};
+const char* const kGateKinds[] = {"build", "run"};
 const size_t kGateKindCount = sizeof(kGateKinds) / sizeof(kGateKinds[0]);
 
 namespace
 {
 
-const char* const kListKeys[] = {"Tiers", "Platforms", "Requires", "Hashes", "Sources", "Reads", "Outputs", "JudgeKinds"};
-const char* const kRepeatKeys[] = {"Arg", "Project", "Property", "MustRun", "JudgeArg"};
-const char* const kScalarKeys[] = {"Kind",    "Config",          "StartsGame", "Group", "WorkDir",
-                                   "Exe",     "ProjectPlatform", "DllDir",     "Tlog",  "JudgeExe"};
+const char* const kListKeys[] = {"Platforms", "Requires", "Hashes", "Sources", "Reads"};
+const char* const kRepeatKeys[] = {"Arg", "Project"};
+const char* const kScalarKeys[] = {"Kind", "Config", "StartsGame", "Group", "WorkDir", "Exe", "DllDir", "Tlog"};
 
 bool InList(const char* const* ppcList, size_t uCount, const std::string& sValue)
 {
@@ -66,10 +63,6 @@ std::vector<std::string> Words(const std::string& sText)
 
 std::vector<std::string>* ListField(Step& kStep, const std::string& sKey)
 {
-    if (sKey == "Tiers")
-    {
-        return &kStep.kTiers;
-    }
     if (sKey == "Platforms")
     {
         return &kStep.kPlatforms;
@@ -90,14 +83,6 @@ std::vector<std::string>* ListField(Step& kStep, const std::string& sKey)
     {
         return &kStep.kReads;
     }
-    if (sKey == "Outputs")
-    {
-        return &kStep.kOutputs;
-    }
-    if (sKey == "JudgeKinds")
-    {
-        return &kStep.kJudgeKinds;
-    }
     if (sKey == "Arg")
     {
         return &kStep.kArgs;
@@ -105,18 +90,6 @@ std::vector<std::string>* ListField(Step& kStep, const std::string& sKey)
     if (sKey == "Project")
     {
         return &kStep.kProjects;
-    }
-    if (sKey == "Property")
-    {
-        return &kStep.kProperties;
-    }
-    if (sKey == "MustRun")
-    {
-        return &kStep.kMustRun;
-    }
-    if (sKey == "JudgeArg")
-    {
-        return &kStep.kJudgeArgs;
     }
     return 0;
 }
@@ -143,10 +116,6 @@ std::string* ScalarField(Step& kStep, const std::string& sKey)
     {
         return &kStep.sExe;
     }
-    if (sKey == "ProjectPlatform")
-    {
-        return &kStep.sProjectPlatform;
-    }
     if (sKey == "DllDir")
     {
         return &kStep.sDllDir;
@@ -154,10 +123,6 @@ std::string* ScalarField(Step& kStep, const std::string& sKey)
     if (sKey == "Tlog")
     {
         return &kStep.sTlog;
-    }
-    if (sKey == "JudgeExe")
-    {
-        return &kStep.sJudgeExe;
     }
     return 0;
 }
@@ -262,15 +227,6 @@ bool ParseSteps(const std::string& sText, StepTable& kTable, std::vector<std::st
         }
         else if (InList(kRepeatKeys, sizeof(kRepeatKeys) / sizeof(kRepeatKeys[0]), sKey))
         {
-            if (sKey == "Property")
-            {
-                const size_t uPropEq = sValue.find('=');
-                if (uPropEq == std::string::npos || uPropEq == 0)
-                {
-                    kProblems.push_back(LineNo(i + 1) + "malformed line '" + sLine + "'");
-                    continue;
-                }
-            }
             ListField(*pStep, sKey)->push_back(sValue);
         }
         else if (InList(kScalarKeys, sizeof(kScalarKeys) / sizeof(kScalarKeys[0]), sKey))
@@ -374,20 +330,6 @@ void ValidateSteps(const StepTable& kTable, std::vector<std::string>& kProblems)
                 kProblems.push_back(n + ": Kind " + s.sKind + " takes no Project");
             }
         }
-        if (s.kTiers.empty())
-        {
-            kProblems.push_back(n + ": no Tiers");
-        }
-        for (size_t t = 0; t < s.kTiers.size(); ++t)
-        {
-            const std::vector<std::string> kParts = SplitText(s.kTiers[t], ':');
-            const bool bPlatOk = kParts.size() != 2 || s.kPlatforms.empty() ||
-                                 std::find(s.kPlatforms.begin(), s.kPlatforms.end(), kParts[1]) != s.kPlatforms.end();
-            if (!InList(kGateTiers, kGateTierCount, kParts[0]) || kParts.size() > 2 || !bPlatOk)
-            {
-                kProblems.push_back(n + ": tier '" + s.kTiers[t] + "'");
-            }
-        }
         if (!bBuild && s.kReads.empty())
         {
             kProblems.push_back(n + ": no Reads");
@@ -400,17 +342,6 @@ void ValidateSteps(const StepTable& kTable, std::vector<std::string>& kProblems)
         {
             kProblems.push_back(n + ": Tlog needs Sources");
         }
-        if (s.sKind == "capture" && s.kOutputs.empty())
-        {
-            kProblems.push_back(n + ": Kind " + s.sKind + " needs Outputs");
-        }
-        for (size_t o = 0; o < s.kOutputs.size(); ++o)
-        {
-            if (s.kPlatforms.size() != 1 && s.kOutputs[o].find("$Platform") == std::string::npos)
-            {
-                kProblems.push_back(n + ": Outputs '" + s.kOutputs[o] + "' needs $Platform on more than one platform");
-            }
-        }
         bool bRunArg = false;
         for (size_t a = 0; a < s.kArgs.size(); ++a)
         {
@@ -419,23 +350,6 @@ void ValidateSteps(const StepTable& kTable, std::vector<std::string>& kProblems)
         if (s.sKind == "run" && !bRunArg)
         {
             kProblems.push_back(n + ": Kind run needs an Arg with $Run");
-        }
-        if ((s.sKind == "script" || bBuild) && !s.kOutputs.empty())
-        {
-            kProblems.push_back(n + ": Kind " + s.sKind + " takes no Outputs");
-        }
-        const bool bCompare = std::find(s.kJudgeKinds.begin(), s.kJudgeKinds.end(), "compare") != s.kJudgeKinds.end();
-        if (bCompare && s.kOutputs.empty())
-        {
-            kProblems.push_back(n + ": JudgeKinds compare needs Outputs");
-        }
-        if (bCompare && s.sJudgeExe.empty())
-        {
-            kProblems.push_back(n + ": JudgeKinds compare needs JudgeExe");
-        }
-        if (s.sJudgeExe.empty() && !s.kJudgeArgs.empty())
-        {
-            kProblems.push_back(n + ": JudgeArg needs JudgeExe");
         }
     }
     for (size_t i = 0; i < kTable.kSteps.size(); ++i)
@@ -468,18 +382,6 @@ bool StepOnPlatform(const Step& kStep, const std::string& sPlatform)
     return false;
 }
 
-bool StepInTier(const Step& kStep, const std::string& sTier, const std::string& sPlatform)
-{
-    for (size_t i = 0; i < kStep.kTiers.size(); ++i)
-    {
-        if (kStep.kTiers[i] == sTier || kStep.kTiers[i] == sTier + ":" + sPlatform)
-        {
-            return true;
-        }
-    }
-    return false;
-}
-
 std::string ExpandText(const std::string& sText, const ExpandVars& kVars)
 {
     std::string sOut = sText;
@@ -496,15 +398,13 @@ std::string ExpandText(const std::string& sText, const ExpandVars& kVars)
     return sOut;
 }
 
-ExpandVars GateVars(const std::string& sRoot, const std::string& sPlatform, const std::string& sStamp,
-                    const std::string& sJobs, const std::string& sOut, const std::string& sRun)
+ExpandVars GateVars(const std::string& sRoot, const std::string& sPlatform, const std::string& sJobs,
+                    const std::string& sRun)
 {
     ExpandVars k;
     k.push_back(std::make_pair(std::string("$Root"), sRoot));
     k.push_back(std::make_pair(std::string("$Platform"), sPlatform));
-    k.push_back(std::make_pair(std::string("$Stamp"), sStamp));
     k.push_back(std::make_pair(std::string("$Jobs"), sJobs));
-    k.push_back(std::make_pair(std::string("$Out"), sOut));
     k.push_back(std::make_pair(std::string("$Run"), sRun));
     return k;
 }
@@ -518,16 +418,8 @@ std::string StepDefinitionText(const Step& kStep, const std::string& sPlatform)
     kLines.push_back("exe\t" + JoinUnit(std::vector<std::string>(1, kStep.sExe), sPlatform));
     kLines.push_back("args\t" + JoinUnit(kStep.kArgs, sPlatform));
     kLines.push_back("projects\t" + JoinUnit(kStep.kProjects, sPlatform));
-    kLines.push_back("projectplatform\t" + kStep.sProjectPlatform);
-    kLines.push_back("properties\t" + JoinUnit(kStep.kProperties, sPlatform));
-    kLines.push_back("outputs\t" + JoinUnit(kStep.kOutputs, sPlatform));
     kLines.push_back("hashes\t" + JoinUnit(kStep.kHashes, sPlatform));
     kLines.push_back("dlldir\t" + JoinUnit(std::vector<std::string>(1, kStep.sDllDir), sPlatform));
-    kLines.push_back("judgekinds\t" + JoinText(kStep.kJudgeKinds, ","));
-    std::vector<std::string> kJudge(1, kStep.sJudgeExe);
-    kJudge.insert(kJudge.end(), kStep.kJudgeArgs.begin(), kStep.kJudgeArgs.end());
-    kLines.push_back("judge\t" + (kStep.sJudgeExe.empty() ? std::string() : JoinUnit(kJudge, sPlatform)));
-    kLines.push_back("mustrun\t" + JoinUnit(kStep.kMustRun, sPlatform));
     kLines.push_back("tlog\t" + JoinUnit(std::vector<std::string>(1, kStep.sTlog), sPlatform));
     return JoinText(kLines, "\n");
 }

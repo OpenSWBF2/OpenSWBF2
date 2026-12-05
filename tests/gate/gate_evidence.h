@@ -29,21 +29,12 @@ bool ReadIndexJson(const std::string& sText, IndexJson& kIndex, std::string& sEr
 std::string EvidenceHash(const std::string& sDir);
 bool IsEvidenceName(const std::string& sHash);
 std::string EvidenceIntact(const std::string& sEvidenceRoot, const std::string& sHash);
-bool SaveEvidence(const std::string& sEvidenceRoot, const std::string& sWork, unsigned long uCode, bool bRun,
-                  const KeyPairs& kRuns, const std::vector<std::string>& kOutputs, std::string& sHash,
-                  std::string& sError);
+bool SaveEvidence(const std::string& sEvidenceRoot, const std::string& sWork, unsigned long uCode, const KeyPairs& kRuns,
+                  std::string& sHash, std::string& sError);
 
-struct JudgeSpec
-{
-    std::string sKind;
-    bool bDirect;
-    std::vector<std::string> kMustRun;
-};
-
-std::string JudgeRunRecord(const std::string& sDir, const JudgeSpec& kSpec);
-std::string JudgeEvidenceFolder(const std::string& sDir, const JudgeSpec& kSpec);
-std::string JudgeArchived(const std::string& sEvidenceRoot, const std::string& sHash, const std::string& sCopy,
-                          const JudgeSpec& kSpec);
+std::string JudgeRunRecord(const std::string& sDir);
+std::string JudgeEvidenceFolder(const std::string& sDir);
+std::string JudgeArchived(const std::string& sEvidenceRoot, const std::string& sHash, const std::string& sCopy);
 
 std::vector<std::string> VerdictLines(const std::string& sOutput);
 std::string ResultsText(const std::vector<std::string>& kLines, bool bAsan, const std::string& sNote);

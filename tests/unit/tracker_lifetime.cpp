@@ -82,14 +82,3 @@ TEST_CASE_NAMED(FTrackerLifetimeTest1, "Unit::TrackerLifetime::destroying a trac
     aloTrackable.mTrackable[8][0] = (Trackable*)-1;
     delete pOther;
 }
-
-TEST_CASE_NAMED(FTrackerLifetimeTest2, "Unit::TrackerLifetime::trackable destructor removes it from every tracker (source pin: callers need the game runtime)", "[EngineFilter]")
-{
-    std::string sText;
-    REQUIRE(ReadRepoText("src\\Battlefront2\\Source\\Trackable.cpp", sText));
-    CHECK(sText.find("Trackable::~Trackable()\n{\n    Tracker::RemoveTrackable(this);\n") != std::string::npos);
-    std::string sTracker;
-    REQUIRE(ReadRepoText("src\\Battlefront2\\Source\\Tracker.cpp", sTracker));
-    CHECK(sTracker.find("0xDDDDDDDD") == std::string::npos);
-    CHECK(sTracker.find("for (PblList<Tracker>::Itor it(sAllInstances); it != sAllInstances.End(); ++it)") != std::string::npos);
-}

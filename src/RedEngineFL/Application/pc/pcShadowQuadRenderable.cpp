@@ -221,17 +221,6 @@ void pcShadowQuadRenderable::Render(unsigned int value) const
         return;
     }
 
-    if (RedRenderer::pcGetRenderCaps().pipeline == PIPELINE_FIXED)
-    {
-        RedRenderer::pcRenderPrimitive(m_pPrimitive,
-                                       m_pShadowShader,
-                                       gMatrixIdentity,
-                                       RedColor(RedColor::BLACK, 0x80), 0x200,
-                                       0, 0, 0);
-        RedDropShadowManager::Render(value | 0x200);
-        return;
-    }
-
     RedViewport viewport;
     RedRenderer::pcGetViewport(viewport);
     RedTexture* pSavedTarget = RedRenderer::pcGetRenderTarget();

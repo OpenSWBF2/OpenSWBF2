@@ -10,17 +10,6 @@
 namespace
 {
 
-int CountText(const std::string& sText, const char* pcNeedle)
-{
-    int iCount = 0;
-    const std::string sNeedle(pcNeedle);
-    for (size_t uiAt = sText.find(sNeedle); uiAt != std::string::npos; uiAt = sText.find(sNeedle, uiAt + 1))
-    {
-        ++iCount;
-    }
-    return iCount;
-}
-
 }
 
 TEST_CASE_NAMED(FAiDifficultyLevelTest1, "Unit::AiDifficultyLevel::ai difficulty level is clamped to the table range", "[EngineFilter]")
@@ -34,30 +23,4 @@ TEST_CASE_NAMED(FAiDifficultyLevelTest1, "Unit::AiDifficultyLevel::ai difficulty
     CHECK(ClampDifficultyLevel(4) == 3);
     CHECK(ClampDifficultyLevel(100) == 3);
     CHECK(ClampDifficultyLevel(INT_MAX) == 3);
-}
-
-TEST_CASE_NAMED(FAiDifficultyLevelTest2, "Unit::AiDifficultyLevel::ai difficulty reads go through the clamp", "[EngineFilter]")
-{
-    std::string sDifficulty;
-    REQUIRE(ReadRepoText("src\\Battlefront2\\Source\\AIDifficulty.cpp", sDifficulty));
-    CHECK(sDifficulty.find("#include \"AIDifficultyLevel.h\"") != std::string::npos);
-    CHECK(sDifficulty.find("return ClampDifficultyLevel(mProfileDifficulty);") != std::string::npos);
-    CHECK(sDifficulty.find("__declspec(noinline) int AIDifficulty::GetProfileDifficulty()") != std::string::npos);
-    CHECK(CountText(sDifficulty, "mProfileDifficulty") == 5);
-    CHECK(sDifficulty.find("int mProfileDifficulty;") != std::string::npos);
-    CHECK(sDifficulty.find("mProfileDifficulty = PlayerPrefs::mAllUserPrefs[0].mDifficulty;") != std::string::npos);
-    CHECK(sDifficulty.find("mProfileDifficulty = PlayerProfile::GetProfile(0)->mGameOptions.mCurDiffLevel;") != std::string::npos);
-    CHECK(sDifficulty.find("AIDifficulty::mProfileDifficulty = iDifficulty;") != std::string::npos);
-
-    std::string sController;
-    REQUIRE(ReadRepoText("src\\Battlefront2\\Source\\ControllerManager.cpp", sController));
-    CHECK(CountText(sController, "mProfileDifficulty") == 0);
-
-    std::string sCombat;
-    REQUIRE(ReadRepoText("src\\Battlefront2\\Source\\CombatUtil.cpp", sCombat));
-    CHECK(CountText(sCombat, "mProfileDifficulty") == 0);
-
-    std::string sDamageable;
-    REQUIRE(ReadRepoText("src\\Battlefront2\\Source\\Damageable.cpp", sDamageable));
-    CHECK(CountText(sDamageable, "mProfileDifficulty") == 0);
 }

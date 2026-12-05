@@ -655,15 +655,5 @@ void pcWaterShader::Begin_Prog1(unsigned int uiState, unsigned int uiPass) const
     RedRenderer::pcUnlockVertexShaderConstants(pRegs);
 }
 
-static PblMatrix WaterTextureMatrix(const RedTextureTransform& t)
-{
-    PblMatrix m;
-    m.m[0][0] = t(0, 0); m.m[0][1] = t(0, 1); m.m[0][2] = 0.0f; m.m[0][3] = 0.0f;
-    m.m[1][0] = t(1, 0); m.m[1][1] = t(1, 1); m.m[1][2] = 0.0f; m.m[1][3] = 0.0f;
-    m.m[2][0] = t(2, 0); m.m[2][1] = t(2, 1); m.m[2][2] = 0.0f; m.m[2][3] = 0.0f;
-    m.m[3][0] = 0.0f;    m.m[3][1] = 0.0f;    m.m[3][2] = 0.0f; m.m[3][3] = 1.0f;
-    return m;
-}
-
 // GLOBAL: SWBF2 0x009c9e20
 unsigned int g_pcWaterShader;

@@ -220,15 +220,9 @@ DecalClass::DecalClass(PblConfig& config)
     unsigned int auTextures[2];
     auTextures[0] = m_textureHash;
     auTextures[1] = IsBumped() ? m_bumpTextureHash : 0;
-    const bool bUseShader = !(IsBumped() && RedRenderer::pcGetRenderCaps().pipeline == PIPELINE_FIXED);
-    m_pShader = bUseShader ? pcRedShader::Create(0xDE15F6AEu /* "Decal" */, 0x282, auTextures, 2, 0x10004,
-                                                 RedColor::WHITE, RedColor::BLACK, 32.0f)
-                           : 0;
-    if (bUseShader)
-    {
-        DecalManager* pManager = DecalManager::s_pInstance;
-        pManager->AddClass(this);
-    }
+    m_pShader = pcRedShader::Create(0xDE15F6AEu /* "Decal" */, 0x282, auTextures, 2, 0x10004, RedColor::WHITE,
+                                    RedColor::BLACK, 32.0f);
+    DecalManager::s_pInstance->AddClass(this);
 }
 
 // FUNCTION: SWBF2 0x0048b260

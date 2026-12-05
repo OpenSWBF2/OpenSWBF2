@@ -817,10 +817,6 @@ public:
     static void pcSetTextureStageState(unsigned int uiStage, D3DTEXTURESTAGESTATETYPE eType,
                                        unsigned long ulValue);
 
-    static void pcFFSetTextureTransform(unsigned int uiStage, const class PblMatrix& rMatrix);
-
-    static const class PblMatrix& pcGetNearSceneFadeTextureTransform();
-
     static void pcSetTransform(D3DTRANSFORMSTATETYPE eState, const class PblMatrix& rMatrix);
 
     static void pcGetViewportExtents(float& fMinX, float& fMinY, float& fMaxX, float& fMaxY);
@@ -1026,7 +1022,6 @@ public:
     static PblMatrix m_mProjectionUndo;
     static PblMatrix m_mProjection;
     static PblMatrix m_mProjectionTemp;
-    static PblMatrix m_nearSceneFadeTexTransform;
     static PblPlane m_userNearClipPlane;
     static PblMatrix m_mViewProjection;
     __declspec(align(16)) static PblMatrix m_mView;

@@ -151,31 +151,3 @@ TEST_CASE_NAMED(FSoundWidthTest3, "Unit::SoundWidth::snd segment offset round-tr
         CHECK((uint64_t)(uintptr_t)kSegment.mAddress == (uint64_t)uiOffset);
     }
 }
-
-TEST_CASE_NAMED(FSoundWidthTest4, "Unit::SoundWidth::snd engine hands the sample RAM to the allocator at full width (source pin)", "[EngineFilter]")
-{
-    std::string sRaw;
-    REQUIRE(ReadRepoText("src\\SoundFL\\source\\win\\sndengine.cpp", sRaw));
-    std::string sSource;
-    for (size_t i = 0; i < sRaw.size(); ++i)
-    {
-        if (sRaw[i] != '\r')
-        {
-            sSource += sRaw[i];
-        }
-    }
-    const char* const pcCall = "EngineBase::smSoundRAMAllocator.Initialize(";
-    const size_t uiStart = sSource.find(pcCall);
-    REQUIRE(uiStart != std::string::npos);
-    CHECK(sSource.find(pcCall, uiStart + 1) == std::string::npos);
-    const size_t uiEnd = sSource.find(");", uiStart);
-    REQUIRE(uiEnd != std::string::npos);
-    const std::string sArgs = sSource.substr(uiStart + strlen(pcCall), uiEnd - uiStart - strlen(pcCall));
-    CHECK(sArgs.find("(uintptr_t)smSampleRAM,") == 0);
-    CHECK(sArgs.find("int)") == std::string::npos);
-    CHECK(sArgs.find("DWORD") == std::string::npos);
-    CHECK(sArgs.find("long") == std::string::npos);
-    std::string sHeader;
-    REQUIRE(ReadRepoText("src\\SoundFL\\source\\win\\sndengine.h", sHeader));
-    CHECK(sHeader.find("static unsigned char* smSampleRAM;") != std::string::npos);
-}

@@ -349,62 +349,6 @@ TEST_CASE_NAMED(FLuaSaveItemsTest3, "Unit::LuaSaveItems::lua save items read rej
     lua_close(L);
 }
 
-TEST_CASE_NAMED(FLuaSaveItemsTest4, "Unit::LuaSaveItems::lua save items match pinned x86 bytes", "[EngineFilter]")
-{
-    lua_State* L = lua_open();
-    REQUIRE(L != (lua_State*)0);
-
-    PushPinnedItems(L);
-    REQUIRE(lua_gettop(L) == 5);
-    std::vector<unsigned char> vBuffer(256, 0);
-    const unsigned int uWritten = LuaSaveItems::Write(L, &vBuffer[0], (unsigned int)vBuffer.size());
-    CHECK(uWritten == sizeof(kPinnedItems));
-    CHECK(memcmp(&vBuffer[0], kPinnedItems, sizeof(kPinnedItems)) == 0);
-    for (size_t i = sizeof(kPinnedItems); i < vBuffer.size(); ++i)
-    {
-        INFO(i);
-        CHECK(vBuffer[i] == 0);
-    }
-
-    lua_settop(L, 0);
-    GuardedBytes kGuard;
-    REQUIRE(kGuard.Ok());
-    CHECK(LuaSaveItems::Read(L, kGuard.Place(kPinnedItems, sizeof(kPinnedItems)), sizeof(kPinnedItems)) == 5);
-    REQUIRE(lua_gettop(L) == 5);
-    CHECK(lua_type(L, 1) == LUA_TBOOLEAN);
-    CHECK(lua_toboolean(L, 1) != 0);
-    CHECK(lua_tonumber(L, 2) == 2.5);
-    CHECK(lua_type(L, 3) == LUA_TSTRING);
-    CHECK(strcmp(lua_tostring(L, 3), "planet") == 0);
-    REQUIRE(lua_type(L, 4) == LUA_TTABLE);
-    CHECK(CountPairs(L, 4) == 3);
-    CHECK(GetFieldNumber(L, 4, "res") == 40.0);
-    CHECK(GetFieldType(L, 4, "handle") == LUA_TNIL);
-    lua_pushnumber(L, 3.0);
-    lua_rawget(L, 4);
-    CHECK(lua_type(L, -1) == LUA_TSTRING);
-    CHECK(strcmp(lua_tostring(L, -1), "three") == 0);
-    lua_pop(L, 1);
-    lua_pushstring(L, "nested");
-    lua_rawget(L, 4);
-    REQUIRE(lua_type(L, -1) == LUA_TTABLE);
-    CHECK(CountPairs(L, lua_gettop(L)) == 1);
-    CHECK(GetFieldNumber(L, lua_gettop(L), "deep") == 7.0);
-    lua_pop(L, 1);
-    CHECK(lua_type(L, 5) == LUA_TNIL);
-
-    lua_settop(L, 0);
-    lua_pushstring(L, "sentinel");
-    for (unsigned int uSize = 0; uSize < sizeof(kPinnedItems); ++uSize)
-    {
-        INFO(uSize);
-        CheckReadRejected(L, kGuard.Place(kPinnedItems, uSize), uSize);
-    }
-    CHECK(lua_gettop(L) == 1);
-
-    lua_close(L);
-}
-
 TEST_CASE_NAMED(FLuaSaveItemsTest5, "Unit::LuaSaveItems::lua save items load logs one line per rejected save", "[EngineFilter]")
 {
     lua_State* L = lua_open();

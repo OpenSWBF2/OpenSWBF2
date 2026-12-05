@@ -1,4 +1,3 @@
-#include "PebbleFL/pc/pcD3dxMath.h"
 #include <float.h>
 #include <math.h>
 #include <string.h>
@@ -34,13 +33,6 @@ RedSpotLight::RedSpotLight(const RedColorValue& color, const PblVector3& vDirect
     , m_bProjectionDirty(true)
     , m_bBidirectional(false)
 {
-
-    memset(&m_d3dLight, 0, sizeof(m_d3dLight));
-    m_d3dLight.Type = RED_LIGHT_SPOT;
-    m_d3dLight.Range = 1.0f;
-    m_d3dLight.Falloff = 1.0f;
-    m_d3dLight.Attenuation2 = 1.0f;
-
     SetPosition(vPosition);
     SetRadius(fRadius);
     SetColor(color);
@@ -113,12 +105,6 @@ bool RedSpotLight::IsVisible(const RedCamera* pCamera) const
 void RedSpotLight::SetColor(const RedColorValue& color)
 {
     m_color = color;
-    m_d3dLight.Diffuse = *(const RedColorValue*)&color;
-    float fScale = (m_fRadius * 0.5f) * (m_fRadius * 0.5f);
-    m_d3dLight.Diffuse.r = fScale * m_d3dLight.Diffuse.r;
-    m_d3dLight.Diffuse.g *= fScale;
-    m_d3dLight.Diffuse.b *= fScale;
-    m_d3dLight.Specular = m_d3dLight.Diffuse;
 }
 
 // FUNCTION: SWBF2 0x006ef4b0
@@ -136,7 +122,6 @@ void RedSpotLight::SetDirection(const PblVector3& vDirection)
         m_vDirection = Normalize(vDirection);
     }
 
-    m_d3dLight.Direction = *(const D3DXVECTOR3*)&m_vDirection;
     m_bProjectionDirty = true;
 }
 
@@ -144,7 +129,6 @@ void RedSpotLight::SetDirection(const PblVector3& vDirection)
 void RedSpotLight::SetFalloff(float fFalloff)
 {
     m_fFalloff = fFalloff;
-    m_d3dLight.Falloff = fFalloff;
 }
 
 // FUNCTION: SWBF2 0x006ef580
@@ -163,7 +147,6 @@ void RedSpotLight::SetOuterConeAngle(float fAngle)
     m_fCosHalfOuterConeAngle = PblCrtCosF(fHalfAngle);
     m_fTanHalfOuterConeAngle = PblCrtTanF(fHalfAngle);
     m_bProjectionDirty = true;
-    m_d3dLight.Phi = fAngle;
     m_fShadowRadius = m_fRadius / m_fCosHalfOuterConeAngle;
 }
 
@@ -171,7 +154,6 @@ void RedSpotLight::SetOuterConeAngle(float fAngle)
 void RedSpotLight::SetPosition(const PblVector3& vPosition)
 {
     m_vPos = vPosition;
-    m_d3dLight.Position = *(const D3DXVECTOR3*)&vPosition;
     m_bProjectionDirty = true;
 }
 
@@ -179,7 +161,6 @@ void RedSpotLight::SetPosition(const PblVector3& vPosition)
 void RedSpotLight::SetRadius(float fRadius)
 {
     m_fRadius = fRadius;
-    m_d3dLight.Range = (fRadius * 0.5f) * (fRadius * 0.5f) * fRadius;
     m_fRadiusInv = (fRadius > 0.0f) ? 1.0f / fRadius : FLT_MAX;
     m_fRadiusInvSq = (fRadius > 0.0f) ? m_fRadiusInv * m_fRadiusInv : FLT_MAX;
     m_fShadowRadius = fRadius / m_fCosHalfOuterConeAngle;

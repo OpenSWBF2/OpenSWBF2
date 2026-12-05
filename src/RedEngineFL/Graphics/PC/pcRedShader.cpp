@@ -173,15 +173,13 @@ int pcRedShader::GetDiffuseMapHash(const RenderItem*, int)
 // FUNCTION: SWBF2 0x006ac870
 void __cdecl pcRedShader::Init()
 {
-    const unsigned int uiPipeline = RedRenderer::pcGetRenderCaps().pipeline;
-
     pcRedShaderDef::Init();
 
     for (PblHashTable<const pcRedShader, FACTORY_SLOTS>::Itor it = s_ShaderFactoryByRenderType.Begin();
          it != s_ShaderFactoryByRenderType.End(); ++it)
     {
         (*it)._StaticInit();
-        if (uiPipeline == 0 || (*it).GetShaderDef()->m_uiNameHash == 0)
+        if ((*it).GetShaderDef()->m_uiNameHash == 0)
         {
             (*it).InitFixedFunctionShaderDef();
         }
@@ -271,25 +269,22 @@ void __cdecl pcRedShader::Read(PblFileChunk& chunk)
         const pcRedShader* pFactory = s_ShaderFactoryByRenderType.Find(uiHash);
         if (pFactory)
         {
-            if (RedRenderer::pcGetRenderCaps().pipeline != PIPELINE_FIXED)
+            pFactory->_Read(chunk);
+            const pcRedShaderDef* pDef = pFactory->GetShaderDef();
+            if (pDef && pDef->m_uiNumStates)
             {
-                pFactory->_Read(chunk);
-                const pcRedShaderDef* pDef = pFactory->GetShaderDef();
-                if (pDef && pDef->m_uiNumStates)
+                unsigned int uiVertexPrograms = 0;
+                unsigned int uiPixelPrograms = 0;
+                for (unsigned int i = 0; i < pDef->m_uiVertexShaderPoolSize; ++i)
                 {
-                    unsigned int uiVertexPrograms = 0;
-                    unsigned int uiPixelPrograms = 0;
-                    for (unsigned int i = 0; i < pDef->m_uiVertexShaderPoolSize; ++i)
-                    {
-                        uiVertexPrograms += pDef->m_vertexShaderPool[i] ? 1 : 0;
-                    }
-                    for (unsigned int i = 0; i < pDef->m_uiPixelShaderPoolSize; ++i)
-                    {
-                        uiPixelPrograms += pDef->m_pixelShaderPool[i] ? 1 : 0;
-                    }
-                    LOG(LogRender, Inform, "Shader definition %.63s: %s, %u vertex programs, %u pixel programs",
-                        acName, pDef->m_bHlsl ? "hlsl" : "retail", uiVertexPrograms, uiPixelPrograms);
+                    uiVertexPrograms += pDef->m_vertexShaderPool[i] ? 1 : 0;
                 }
+                for (unsigned int i = 0; i < pDef->m_uiPixelShaderPoolSize; ++i)
+                {
+                    uiPixelPrograms += pDef->m_pixelShaderPool[i] ? 1 : 0;
+                }
+                LOG(LogRender, Inform, "Shader definition %.63s: %s, %u vertex programs, %u pixel programs",
+                    acName, pDef->m_bHlsl ? "hlsl" : "retail", uiVertexPrograms, uiPixelPrograms);
             }
         }
         else
@@ -655,7 +650,7 @@ bool pcRedShaderDef::ReadPipeline(const pcShaderChunk::DescT& rDesc, const unsig
         return true;
     }
     const PipelineT eCaps = RedRenderer::pcGetRenderCaps().pipeline;
-    if (eCaps == PIPELINE_FIXED || (eCaps == PIPELINE_PROG1 && rDesc.uiPipeline >= PIPELINE_PROG2))
+    if (eCaps == PIPELINE_PROG1 && rDesc.uiPipeline >= PIPELINE_PROG2)
     {
         return true;
     }

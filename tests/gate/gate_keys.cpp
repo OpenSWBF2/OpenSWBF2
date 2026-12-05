@@ -5,7 +5,6 @@
 #include <string.h>
 
 #include <algorithm>
-#include <iterator>
 
 #include "gate/gate_keys.h"
 
@@ -16,30 +15,6 @@ namespace Gate
 
 namespace
 {
-
-const char* const kComparedTables[] = {
-    "tests\\baseline\\v143\\smoke-all-digests.txt",
-    "tests\\baseline\\v143\\offthread.txt",
-    "tests\\baseline\\v143\\digests.txt",
-    "tests\\baseline\\v143\\digests-hog.txt",
-    "tests\\baseline\\v143\\digest-trace-geo1c_con.txt",
-    "tests\\baseline\\v143\\digest-trace-hot1g_con.txt",
-    "tests\\baseline\\v143\\digest-trace-nab2g_c.txt",
-    "tests\\baseline\\v143\\digest-trace-spa3c_ass.txt",
-    "tests\\baseline\\v143\\digest-trace-dag1c_ctf.txt",
-    "tests\\baseline\\v143\\digest-trace-kas2c_uber.txt",
-    "tests\\baseline\\v143\\factory-geo1c_con.txt",
-    "tests\\baseline\\v143\\factory-hot1g_con.txt",
-    "tests\\baseline\\v143\\factory-nab2g_c.txt",
-    "tests\\baseline\\v143\\factory-spa3c_ass.txt",
-    "tests\\baseline\\v143\\initializers.txt",
-    "tests\\baseline\\v143\\initializers-di.txt",
-    "tests\\baseline\\v143\\initializers-discarded.txt",
-    "tests\\baseline\\v143\\digests-debug.txt",
-    "tests\\baseline\\v143\\x87-inventory.tsv",
-    "tests\\baseline\\v143-Win64\\commit.txt",
-    "tests\\baseline\\v143-Win64\\offthread.txt",
-};
 
 const char* const kExcludedDocs[] = {"tests\\README.md"};
 
@@ -333,46 +308,6 @@ std::string WideToUtf8(const std::wstring& sText)
         WideCharToMultiByte(CP_UTF8, 0, sText.data(), (int)sText.size(), &sOut[0], iLen, NULL, NULL);
     }
     return sOut;
-}
-
-bool TextToWide(const std::string& sText, unsigned int uCodePage, std::wstring& sOut)
-{
-    sOut.clear();
-    if (sText.empty())
-    {
-        return true;
-    }
-    const int iLen =
-        MultiByteToWideChar(uCodePage, MB_ERR_INVALID_CHARS, sText.data(), (int)sText.size(), NULL, 0);
-    if (iLen <= 0)
-    {
-        return false;
-    }
-    sOut.assign((size_t)iLen, L'\0');
-    return MultiByteToWideChar(uCodePage, MB_ERR_INVALID_CHARS, sText.data(), (int)sText.size(), &sOut[0], iLen) ==
-           iLen;
-}
-
-bool WideToText(const std::wstring& sText, unsigned int uCodePage, std::string& sOut)
-{
-    sOut.clear();
-    if (sText.empty())
-    {
-        return true;
-    }
-    const bool bUtf8 = uCodePage == CP_UTF8;
-    const DWORD uFlags = bUtf8 ? WC_ERR_INVALID_CHARS : WC_NO_BEST_FIT_CHARS;
-    BOOL bLossy = FALSE;
-    const int iLen = WideCharToMultiByte(uCodePage, uFlags, sText.data(), (int)sText.size(), NULL, 0, NULL,
-                                         bUtf8 ? NULL : &bLossy);
-    if (iLen <= 0 || bLossy)
-    {
-        return false;
-    }
-    sOut.assign((size_t)iLen, '\0');
-    return WideCharToMultiByte(uCodePage, uFlags, sText.data(), (int)sText.size(), &sOut[0], iLen, NULL,
-                               bUtf8 ? NULL : &bLossy) == iLen &&
-           !bLossy;
 }
 
 bool FileSha(const std::string& sPath, std::string& sHash)
@@ -1193,40 +1128,6 @@ const char* const kKeyHeaderNames[] = {"step",    "platform", "config", "toolset
                                        "overlay", "gamedata", "exe",    "dlls",    "vendor", "asanrt", "tlog"};
 const size_t kKeyHeaderCount = sizeof(kKeyHeaderNames) / sizeof(kKeyHeaderNames[0]);
 
-std::set<std::string> JudgeOnlyFiles(const std::vector<std::string>& kKinds)
-{
-    std::set<std::string> kSet;
-    bool bFirst = true;
-    for (size_t i = 0; i < kKinds.size(); ++i)
-    {
-        if (kKinds[i].empty())
-        {
-            continue;
-        }
-        std::set<std::string> kPaths;
-        if (EqualNoCase(kKinds[i], "compare"))
-        {
-            for (size_t j = 0; j < sizeof(kComparedTables) / sizeof(kComparedTables[0]); ++j)
-            {
-                kPaths.insert(LowerText(kComparedTables[j]));
-            }
-        }
-        if (bFirst)
-        {
-            kSet = kPaths;
-            bFirst = false;
-        }
-        else
-        {
-            std::set<std::string> kBoth;
-            std::set_intersection(kSet.begin(), kSet.end(), kPaths.begin(), kPaths.end(),
-                                  std::inserter(kBoth, kBoth.begin()));
-            kSet = kBoth;
-        }
-    }
-    return kSet;
-}
-
 StepKey MakeStepKey(const KeyInput& kIn)
 {
     StepKey k;
@@ -1249,9 +1150,7 @@ StepKey MakeStepKey(const KeyInput& kIn)
         }
         k.kHeader.push_back(sName + "\t" + sValue);
     }
-    const std::set<std::string> kJudgeSet = JudgeOnlyFiles(kIn.kJudgeKinds);
     std::vector<std::string> kRun;
-    std::vector<std::string> kJudge;
     if (kIn.kFiles.empty())
     {
         k.bValid = false;
@@ -1272,31 +1171,16 @@ StepKey MakeStepKey(const KeyInput& kIn)
         {
             continue;
         }
-        const std::string sLine = sLower + "\t" + it->second;
-        if (kJudgeSet.count(sLower))
-        {
-            kJudge.push_back(sLine);
-        }
-        else
-        {
-            kRun.push_back(sLine);
-        }
+        kRun.push_back(sLower + "\t" + it->second);
     }
     std::sort(kRun.begin(), kRun.end());
-    std::sort(kJudge.begin(), kJudge.end());
     std::vector<std::string> kRunText = k.kHeader;
     kRunText.insert(kRunText.end(), kRun.begin(), kRun.end());
     k.sRunText = JoinText(kRunText, "\n");
-    k.sJudgeText = JoinText(kJudge, "\n");
     k.sRunKey = TextSha(k.sRunText);
-    k.sJudgeKey = TextSha(k.sJudgeText);
     for (size_t i = 0; i < kRun.size(); ++i)
     {
         k.kRunFiles.push_back(kRun[i].substr(0, kRun[i].find('\t')));
-    }
-    for (size_t i = 0; i < kJudge.size(); ++i)
-    {
-        k.kJudgeFiles.push_back(kJudge[i].substr(0, kJudge[i].find('\t')));
     }
     return k;
 }
@@ -1315,13 +1199,13 @@ std::vector<std::string> InvalidKeyFields(const StepKey& kKey)
     return kOut;
 }
 
-const char* const kStepColumns[] = {"Step",     "RunKey", "JudgeKey", "Platform", "Config", "Evidence",
-                                    "Result",   "Wall_s", "Tree",     "Commit",   "Date"};
+const char* const kStepColumns[] = {"Step",   "RunKey", "Platform", "Config", "Evidence", "Result",
+                                    "Wall_s", "Tree",   "Commit",   "Date"};
 const size_t kStepColumnCount = sizeof(kStepColumns) / sizeof(kStepColumns[0]);
 const char* const kStepKeyColumns[] = {"Step", "Platform", "Config"};
 const size_t kStepKeyColumnCount = sizeof(kStepKeyColumns) / sizeof(kStepKeyColumns[0]);
-const char* const kLedgerColumns[] = {"Step",     "Platform", "Config",   "Tier",   "RunKey", "JudgeKey",
-                                      "Decision", "Result",   "Evidence", "Wall_s", "Start",  "End"};
+const char* const kLedgerColumns[] = {"Step",     "Platform", "Config", "RunKey", "Decision", "Result",
+                                      "Evidence", "Wall_s",   "Start",  "End"};
 const size_t kLedgerColumnCount = sizeof(kLedgerColumns) / sizeof(kLedgerColumns[0]);
 
 std::vector<std::string> ColumnList(const char* const* ppcColumns, size_t uCount)

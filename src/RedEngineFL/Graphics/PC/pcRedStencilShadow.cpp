@@ -755,8 +755,7 @@ void ShadowData::GenerateSkin(const PblMatrix* pBoneMatrices, int iNumBoneMatric
 bool RedStencilShadow::GetShadowEnable()
 {
     if (RedStencilShadow::s_bShadowsEnabled &&
-        RedRenderer::pcGetRenderOptions().shadowQuality == QUALITY2_HIGH &&
-        RedRenderer::pcGetRenderCaps().pipeline)
+        RedRenderer::pcGetRenderOptions().shadowQuality == QUALITY2_HIGH)
     {
         return true;
     }

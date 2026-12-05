@@ -19,31 +19,6 @@ class RedTexture;
 class PblSphere;
 struct RedLightingState;
 
-enum RedLightType
-{
-    RED_LIGHT_POINT = 1,
-    RED_LIGHT_SPOT = 2,
-    RED_LIGHT_DIRECTIONAL = 3,
-    RED_LIGHT_FORCE_DWORD = 0x7fffffff
-};
-
-struct RedLightData
-{
-    RedLightType Type;
-    RedColorValue Diffuse;
-    RedColorValue Specular;
-    RedColorValue Ambient;
-    D3DXVECTOR3 Position;
-    D3DXVECTOR3 Direction;
-    float Range;
-    float Falloff;
-    float Attenuation0;
-    float Attenuation1;
-    float Attenuation2;
-    float Theta;
-    float Phi;
-};
-
 // VTABLE: SWBF2 0x0077214c
 class RedLight
 {

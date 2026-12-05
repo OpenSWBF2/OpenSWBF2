@@ -189,19 +189,4 @@ int RunRequested(int iExitCode)
 
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHarnessAutoTestPass, "Harness.AutoTest.Pass", EAutomationTestFlags::SmokeFilter)
-
-bool FHarnessAutoTestPass::RunTest(char const* pcParameters)
-{
-    return TestEqual("parameters", pcParameters, "");
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHarnessAutoTestFail, "Harness.AutoTest.Fail", EAutomationTestFlags::NegativeFilter)
-
-bool FHarnessAutoTestFail::RunTest(char const* pcParameters)
-{
-    AddError("Harness.AutoTest.Fail fails on purpose, parameters \"%s\"", pcParameters);
-    return true;
-}
-
 #endif

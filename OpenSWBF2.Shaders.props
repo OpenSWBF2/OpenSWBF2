@@ -46,13 +46,6 @@
         <Array>g_named_%(_ShaderRow.Identity)</Array>
         <Key>{ 0 }, &quot;%(_ShaderRow.Identity)&quot;</Key>
       </_ShaderRow>
-      <_ShaderRow Include="@(ShaderPlanted)" Planted="true" />
-      <_ShaderRow Condition="'%(_ShaderRow.Planted)' == 'true'">
-        <Array>g_planted_%(_ShaderRow.Identity)</Array>
-        <Entry>%(_ShaderRow.Identity)</Entry>
-        <Vertex>false</Vertex>
-        <Vertex Condition="'%(_ShaderRow.Kind)' == 'vs'">true</Vertex>
-      </_ShaderRow>
       <_ShaderRow>
         <DefineArgs Condition="'%(_ShaderRow.Defines)' != ''">$([System.String]::Copy(';%(_ShaderRow.Defines)').Replace(';', ' /D '))</DefineArgs>
         <KindName Condition="'%(_ShaderRow.Kind)' == 'vs'">KIND_VERTEX</KindName>
@@ -60,22 +53,15 @@
         <SourceFile Condition="'%(_ShaderRow.SourceFile)' == ''">$(ShaderHlslDir)%(_ShaderRow.Source)</SourceFile>
         <TypesText Condition="'%(_ShaderRow.TypesText)' == ''">0</TypesText>
       </_ShaderRow>
-      <_ShaderPlantedRow Include="@(_ShaderRow)" Condition="'%(_ShaderRow.Planted)' == 'true'" />
-      <_ShaderEmbeddedRow Include="@(_ShaderRow)" Condition="'%(_ShaderRow.Planted)' != 'true'" />
     </ItemGroup>
-    <PropertyGroup>
-      <_ShaderPlantedOutputs Condition="'@(_ShaderPlantedRow)' != ''">$(ShaderOutDir)ShaderPlantedArrays.inc;$(ShaderOutDir)ShaderPlantedRows.inc</_ShaderPlantedOutputs>
-    </PropertyGroup>
   </Target>
-  <Target Name="CompileShaderPrograms" BeforeTargets="ClCompile" DependsOnTargets="SelectShaderPrograms" Inputs="@(ShaderInput)" Outputs="@(_ShaderRow->'$(ShaderOutDir)%(Array).h');$(ShaderOutDir)ShaderProgramArrays.inc;$(ShaderOutDir)ShaderProgramRows.inc;$(ShaderOutDir)ShaderProgramSources.inc;$(_ShaderPlantedOutputs)">
+  <Target Name="CompileShaderPrograms" BeforeTargets="ClCompile" DependsOnTargets="SelectShaderPrograms" Inputs="@(ShaderInput)" Outputs="@(_ShaderRow->'$(ShaderOutDir)%(Array).h');$(ShaderOutDir)ShaderProgramArrays.inc;$(ShaderOutDir)ShaderProgramRows.inc;$(ShaderOutDir)ShaderProgramSources.inc">
     <Error Condition="!Exists('$(ShaderFxc)')" Text="The shader compiler was not found at $(ShaderFxc)" />
     <Error Condition="'%(_ShaderRow.Identity)' != '' and '%(_ShaderRow.KindName)' == ''" Text="Shader program %(_ShaderRow.Identity) has no Kind of vs or ps" />
     <MakeDir Directories="$(ShaderOutDir)" />
     <Exec Condition="'%(_ShaderRow.Identity)' != ''" Command="&quot;$(ShaderFxc)&quot; /nologo /T %(_ShaderRow.Kind)_3_0 /E %(_ShaderRow.Entry)%(_ShaderRow.DefineArgs) /Vn %(_ShaderRow.Array) /Fh &quot;$(ShaderOutDir)%(_ShaderRow.Array).h&quot; &quot;%(_ShaderRow.SourceFile)&quot;" StandardOutputImportance="low" />
-    <WriteLinesToFile File="$(ShaderOutDir)ShaderProgramArrays.inc" Lines="@(_ShaderEmbeddedRow->'alignas(4)%0d%0a#include &quot;%(Array).h&quot;')" Overwrite="true" />
-    <WriteLinesToFile File="$(ShaderOutDir)ShaderProgramRows.inc" Lines="@(_ShaderEmbeddedRow->'{ %(Key), %(KindName), %(Array), sizeof(%(Array)), %(TypesText) },')" Overwrite="true" />
-    <WriteLinesToFile File="$(ShaderOutDir)ShaderProgramSources.inc" Lines="@(_ShaderEmbeddedRow->'{ &quot;%(Identity)&quot;, &quot;%(Source)&quot;, &quot;%(Entry)&quot;, &quot;%(DefineArgs)&quot;, %(TypesText) },')" Overwrite="true" />
-    <WriteLinesToFile Condition="'@(_ShaderPlantedRow)' != ''" File="$(ShaderOutDir)ShaderPlantedArrays.inc" Lines="@(_ShaderPlantedRow->'alignas(4)%0d%0a#include &quot;%(Array).h&quot;')" Overwrite="true" />
-    <WriteLinesToFile Condition="'@(_ShaderPlantedRow)' != ''" File="$(ShaderOutDir)ShaderPlantedRows.inc" Lines="@(_ShaderPlantedRow->'{ &quot;%(Identity)&quot;, %(Vertex), %(Array), sizeof(%(Array)) },')" Overwrite="true" />
+    <WriteLinesToFile File="$(ShaderOutDir)ShaderProgramArrays.inc" Lines="@(_ShaderRow->'alignas(4)%0d%0a#include &quot;%(Array).h&quot;')" Overwrite="true" />
+    <WriteLinesToFile File="$(ShaderOutDir)ShaderProgramRows.inc" Lines="@(_ShaderRow->'{ %(Key), %(KindName), %(Array), sizeof(%(Array)), %(TypesText) },')" Overwrite="true" />
+    <WriteLinesToFile File="$(ShaderOutDir)ShaderProgramSources.inc" Lines="@(_ShaderRow->'{ &quot;%(Identity)&quot;, &quot;%(Source)&quot;, &quot;%(Entry)&quot;, &quot;%(DefineArgs)&quot;, %(TypesText) },')" Overwrite="true" />
   </Target>
 </Project>

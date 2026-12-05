@@ -37,17 +37,6 @@ struct ShieldVertexU
     void SetUV(float fU, float fV) { u = fU; v = fV; }
 };
 
-struct DroidekaVertexU
-{
-    PblVector3 pos;
-    PblVector3 n;
-    RedColor color;
-
-    void SetPos(const PblVector3& v) { pos = v; }
-    void SetNormal(const PblVector3& v) { n = v; }
-    void SetColor(const RedColor& c) { color = c; }
-};
-
  
  
  
@@ -86,30 +75,6 @@ void ShieldEffect::PlatformCleanup()
 // FUNCTION: SWBF2 0x00428310
 void ShieldEffect::PlatformRender(const PblMatrix& mMatrix, unsigned char ucViewport, unsigned int uiFlags)
 {
-    if (!RedRenderer::pcGetRenderCaps().pipeline && !m_pClass->m_type)
-    {
-        PblMatrix mBillboard = RedRenderer::GetCamera()->GetMatrix();
-        const float fScale = Length(mMatrix.GetXAxis());
-        mBillboard.Scale(fScale);
-        mBillboard.SetTranslation(mMatrix.GetTranslation());
-
-        const PblVector3& vCamera = RedRenderer::GetCamera()->GetMatrix().GetTranslation();
-        const PblVector3 vDiff = vCamera - mMatrix.GetTranslation();
-        const float fRadius = m_pClass->m_fRadius;
-        if (fRadius * fRadius > SquaredLength(vDiff))
-        {
-            m_pShader->SetViewAngleFactor(0.2f, 0.0f);
-        }
-        else
-        {
-            m_pShader->SetViewAngleFactor(0.0f, 0.0f);
-        }
-        RedRenderer::pcRenderPrimitive(m_pClass->m_pPrim, m_pShader,
-                                       mBillboard, RedColor::WHITE,
-                                       uiFlags, 0, 0, 0);
-        return;
-    }
-
     const float fZoom = RedRenderer::GetCamera()->GetZoom();
     const float fFadeStart = FLRenderer::GetNearSceneFadeStart() * fZoom;
     const float fFadeEnd = FLRenderer::GetNearSceneFadeEnd() * fZoom;
@@ -157,11 +122,7 @@ void ShieldEffectClass::PlatformInit()
             PblMath::SinCos(&afSin[i], &afCos[i], (float)i * fAngleStep);
         }
 
-        if (RedRenderer::pcGetRenderCaps().pipeline == PIPELINE_FIXED)
-        {
-            m_pPrim = pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, 0xA2, sizeof(DroidekaVertexU), 13 * 33, 801, true);
-        }
-        else if (RedRenderer::pcGetGeometryMode())
+        if (RedRenderer::pcGetGeometryMode())
         {
             m_pPrim = pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, 0xD222, sizeof(ShieldVertexC), 13 * 33, 801, true);
         }
@@ -170,22 +131,19 @@ void ShieldEffectClass::PlatformInit()
             m_pPrim = pcRedPrimitive::Create(RED_PT_TRIANGLESTRIP, 0x222, sizeof(ShieldVertexU), 13 * 33, 801, true);
         }
 
-        if (RedRenderer::pcGetRenderCaps().pipeline == PIPELINE_FIXED)
+        PblBox box(-m_fRadius, -m_fHeight, -m_fRadius, m_fRadius, m_fHeight, m_fRadius);
+        m_pPrim->m_bbox = box;
+        CompressedPos::SetBoundingBox(box);
+
+        void* pVertices = m_pPrim->BeginVertexData();
+        if (!pVertices)
         {
-            PblBox box(-m_fRadius, -m_fRadius, -m_fHeight, m_fRadius, m_fRadius, m_fHeight);
-            m_pPrim->m_bbox = box;
-            CompressedPos::SetBoundingBox(box);
+            return;
+        }
 
-            DroidekaVertexU* pVertex = (DroidekaVertexU*)m_pPrim->BeginVertexData();
-            if (!pVertex)
-            {
-                return;
-            }
-
-            RedColor color;
-            color.b = 255;
-            color.g = 255;
-            color.r = 255;
+        if (RedRenderer::pcGetGeometryMode())
+        {
+            ShieldVertexC* pVertex = (ShieldVertexC*)pVertices;
             for (unsigned short j = 0; j < 13; ++j)
             {
                 float fPhi = (float)j * (PblMath::fPi / 12.0f);
@@ -197,73 +155,35 @@ void ShieldEffectClass::PlatformInit()
                                              m_fRadius * m_fRadius * fCos * fCos);
                 float fNormalRadius = m_fHeight * fSin * fInvLen;
                 float fNormalHeight = m_fRadius * fCos * fInvLen;
-                float fFade = 1.0f - fCos * fCos;
-                color.a = (unsigned char)(int)(fFade * fFade * fFade * 255.0f);
                 for (unsigned short i = 0; i < 33; ++i)
                 {
-                    pVertex->SetPos(PblVector3(afCos[i] * fRingRadius, afSin[i] * fRingRadius, fRingHeight));
-                    pVertex->SetNormal(PblVector3(afCos[i] * fNormalRadius, afSin[i] * fNormalRadius, fNormalHeight));
-                    pVertex->SetColor(color);
+                    pVertex->SetPos(PblVector3(afCos[i] * fRingRadius, fRingHeight, afSin[i] * fRingRadius));
+                    pVertex->SetNormal(PblVector3(afCos[i] * fNormalRadius, fNormalHeight, afSin[i] * fNormalRadius));
+                    pVertex->SetUV((float)i * 2.0f / 32.0f, (float)j / 12.0f);
                     ++pVertex;
                 }
             }
         }
         else
         {
-            PblBox box(-m_fRadius, -m_fHeight, -m_fRadius, m_fRadius, m_fHeight, m_fRadius);
-            m_pPrim->m_bbox = box;
-            CompressedPos::SetBoundingBox(box);
-
-            void* pVertices = m_pPrim->BeginVertexData();
-            if (!pVertices)
+            ShieldVertexU* pVertex = (ShieldVertexU*)pVertices;
+            for (unsigned short j = 0; j < 13; ++j)
             {
-                return;
-            }
-
-            if (RedRenderer::pcGetGeometryMode())
-            {
-                ShieldVertexC* pVertex = (ShieldVertexC*)pVertices;
-                for (unsigned short j = 0; j < 13; ++j)
+                float fPhi = (float)j * (PblMath::fPi / 12.0f);
+                float fSin = PblMath::Sin(fPhi);
+                float fCos = PblMath::Cos(fPhi);
+                float fRingRadius = m_fRadius * fSin;
+                float fRingHeight = m_fHeight * fCos;
+                float fInvLen = 1.0f / sqrtf(m_fHeight * m_fHeight * fSin * fSin +
+                                             m_fRadius * m_fRadius * fCos * fCos);
+                float fNormalRadius = m_fHeight * fSin * fInvLen;
+                float fNormalHeight = m_fRadius * fCos * fInvLen;
+                for (unsigned short i = 0; i < 33; ++i)
                 {
-                    float fPhi = (float)j * (PblMath::fPi / 12.0f);
-                    float fSin = PblMath::Sin(fPhi);
-                    float fCos = PblMath::Cos(fPhi);
-                    float fRingRadius = m_fRadius * fSin;
-                    float fRingHeight = m_fHeight * fCos;
-                    float fInvLen = 1.0f / sqrtf(m_fHeight * m_fHeight * fSin * fSin +
-                                                 m_fRadius * m_fRadius * fCos * fCos);
-                    float fNormalRadius = m_fHeight * fSin * fInvLen;
-                    float fNormalHeight = m_fRadius * fCos * fInvLen;
-                    for (unsigned short i = 0; i < 33; ++i)
-                    {
-                        pVertex->SetPos(PblVector3(afCos[i] * fRingRadius, fRingHeight, afSin[i] * fRingRadius));
-                        pVertex->SetNormal(PblVector3(afCos[i] * fNormalRadius, fNormalHeight, afSin[i] * fNormalRadius));
-                        pVertex->SetUV((float)i * 2.0f / 32.0f, (float)j / 12.0f);
-                        ++pVertex;
-                    }
-                }
-            }
-            else
-            {
-                ShieldVertexU* pVertex = (ShieldVertexU*)pVertices;
-                for (unsigned short j = 0; j < 13; ++j)
-                {
-                    float fPhi = (float)j * (PblMath::fPi / 12.0f);
-                    float fSin = PblMath::Sin(fPhi);
-                    float fCos = PblMath::Cos(fPhi);
-                    float fRingRadius = m_fRadius * fSin;
-                    float fRingHeight = m_fHeight * fCos;
-                    float fInvLen = 1.0f / sqrtf(m_fHeight * m_fHeight * fSin * fSin +
-                                                 m_fRadius * m_fRadius * fCos * fCos);
-                    float fNormalRadius = m_fHeight * fSin * fInvLen;
-                    float fNormalHeight = m_fRadius * fCos * fInvLen;
-                    for (unsigned short i = 0; i < 33; ++i)
-                    {
-                        pVertex->SetPos(PblVector3(afCos[i] * fRingRadius, fRingHeight, afSin[i] * fRingRadius));
-                        pVertex->SetNormal(PblVector3(afCos[i] * fNormalRadius, fNormalHeight, afSin[i] * fNormalRadius));
-                        pVertex->SetUV((float)i * 2.0f / 32.0f, (float)j / 12.0f);
-                        ++pVertex;
-                    }
+                    pVertex->SetPos(PblVector3(afCos[i] * fRingRadius, fRingHeight, afSin[i] * fRingRadius));
+                    pVertex->SetNormal(PblVector3(afCos[i] * fNormalRadius, fNormalHeight, afSin[i] * fNormalRadius));
+                    pVertex->SetUV((float)i * 2.0f / 32.0f, (float)j / 12.0f);
+                    ++pVertex;
                 }
             }
         }
@@ -421,12 +341,7 @@ void ShieldEffectClass::PlatformInit()
 void ShieldEffect::PlatformInit()
 {
     pcShieldShader* pShader;
-    if (RedRenderer::pcGetRenderCaps().pipeline == PIPELINE_FIXED && m_pClass->m_type == 0)
-    {
-        pShader = (pcShieldShader*)pcRedShader::Create(0x337519B0 /* "shield" */, 0xA2, &m_pClass->m_uiTextureHash, 1, 0x100C0,
-                                      m_pClass->m_color, m_pClass->m_colorSpecular, 32.0f);
-    }
-    else if (RedRenderer::pcGetGeometryMode())
+    if (RedRenderer::pcGetGeometryMode())
     {
         pShader = (pcShieldShader*)pcRedShader::Create(0x337519B0 /* "shield" */, 0xD222, &m_pClass->m_uiTextureHash, 1, 0x100C4,
                                       m_pClass->m_color, m_pClass->m_colorSpecular, 32.0f);

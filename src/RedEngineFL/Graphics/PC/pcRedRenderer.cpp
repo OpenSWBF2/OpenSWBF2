@@ -19,7 +19,6 @@
 #include "PebbleFL/Common/PblHashTable.h"
 #include "RedEngineFL/Memory/RedMemoryPool.h"
 #include "StateManager_DX.h"
-#include "pcRedBackendRecord.h"
 #include "pcRedBackendScript.h"
 #include "pcRedAutoSettings.h"
 #include "pcRedIndexBuffer.h"
@@ -621,13 +620,6 @@ PblMatrix RedRenderer::m_mViewProjection;
 // RedRenderer::m_mProjectionTemp
 PblMatrix RedRenderer::m_mProjectionTemp;
 
-// SYNTHETIC: SWBF2 0x00407640
-// `dynamic initializer for 'RedRenderer::m_nearSceneFadeTexTransform''
-
-// GLOBAL: SWBF2 0x008bef10
-// RedRenderer::m_nearSceneFadeTexTransform
-PblMatrix RedRenderer::m_nearSceneFadeTexTransform;
-
 // SYNTHETIC: SWBF2 0x004075b0
 // `dynamic initializer for 'RedRenderer::m_colorFog''
 
@@ -1057,28 +1049,6 @@ static_assert(DisplayLogic::kIntervalDefault == D3DPRESENT_INTERVAL_DEFAULT, "in
 static_assert(DisplayLogic::kIntervalTwo == D3DPRESENT_INTERVAL_TWO, "interval two");
 static_assert(DisplayLogic::kIntervalImmediate == D3DPRESENT_INTERVAL_IMMEDIATE, "interval immediate");
 
-static_assert(sizeof(RedLightData) == sizeof(D3DLIGHT9), "light size");
-static_assert(offsetof(RedLightData, Type) == offsetof(D3DLIGHT9, Type), "light Type");
-static_assert(offsetof(RedLightData, Diffuse) == offsetof(D3DLIGHT9, Diffuse), "light Diffuse");
-static_assert(offsetof(RedLightData, Specular) == offsetof(D3DLIGHT9, Specular), "light Specular");
-static_assert(offsetof(RedLightData, Ambient) == offsetof(D3DLIGHT9, Ambient), "light Ambient");
-static_assert(offsetof(RedLightData, Position) == offsetof(D3DLIGHT9, Position), "light Position");
-static_assert(offsetof(RedLightData, Direction) == offsetof(D3DLIGHT9, Direction), "light Direction");
-static_assert(offsetof(RedLightData, Range) == offsetof(D3DLIGHT9, Range), "light Range");
-static_assert(offsetof(RedLightData, Falloff) == offsetof(D3DLIGHT9, Falloff), "light Falloff");
-static_assert(offsetof(RedLightData, Attenuation0) == offsetof(D3DLIGHT9, Attenuation0),
-              "light Attenuation0");
-static_assert(offsetof(RedLightData, Attenuation1) == offsetof(D3DLIGHT9, Attenuation1),
-              "light Attenuation1");
-static_assert(offsetof(RedLightData, Attenuation2) == offsetof(D3DLIGHT9, Attenuation2),
-              "light Attenuation2");
-static_assert(offsetof(RedLightData, Theta) == offsetof(D3DLIGHT9, Theta), "light Theta");
-static_assert(offsetof(RedLightData, Phi) == offsetof(D3DLIGHT9, Phi), "light Phi");
-static_assert(sizeof(RedLightType) == sizeof(D3DLIGHTTYPE), "light type size");
-static_assert(RED_LIGHT_POINT == D3DLIGHT_POINT, "light point");
-static_assert(RED_LIGHT_SPOT == D3DLIGHT_SPOT, "light spot");
-static_assert(RED_LIGHT_DIRECTIONAL == D3DLIGHT_DIRECTIONAL, "light directional");
-static_assert(RED_LIGHT_FORCE_DWORD == D3DLIGHT_FORCE_DWORD, "light force dword");
 static_assert(sizeof(RedGammaRamp) == sizeof(D3DGAMMARAMP), "gamma ramp size");
 static_assert(offsetof(RedGammaRamp, red) == offsetof(D3DGAMMARAMP, red), "gamma ramp red");
 static_assert(offsetof(RedGammaRamp, green) == offsetof(D3DGAMMARAMP, green), "gamma ramp green");
@@ -2484,10 +2454,6 @@ void RedRenderer::internalReset()
         return;
     }
 
-#ifdef OPENSWBF2_TEST
-    RedBackendRecord::NoteResetFailed();
-#endif
-
     if (sResetAttempts == 0)
     {
         LOG(LogRender, Warning, "Reset failed hr=0x%08X, retrying", (unsigned int)hr);
@@ -2587,20 +2553,10 @@ void RedRenderer::internalResetState()
 
     internalStateStackInit();
 
-    if (m_renderCaps.pipeline == PIPELINE_FIXED)
-    {
-        pcSetRenderState(D3DRS_FOGVERTEXMODE, 3);
-        pcSetRenderState(D3DRS_FOGTABLEMODE, 0);
-        pcSetRenderState(D3DRS_RANGEFOGENABLE, 0);
-        pcSetRenderState(D3DRS_SPECULARENABLE, 0);
-    }
-    else
-    {
-        pcSetRenderState(D3DRS_FOGVERTEXMODE, 0);
-        pcSetRenderState(D3DRS_FOGTABLEMODE, 0);
-        pcSetRenderState(D3DRS_RANGEFOGENABLE, 0);
-        pcSetRenderState(D3DRS_SPECULARENABLE, 1);
-    }
+    pcSetRenderState(D3DRS_FOGVERTEXMODE, 0);
+    pcSetRenderState(D3DRS_FOGTABLEMODE, 0);
+    pcSetRenderState(D3DRS_RANGEFOGENABLE, 0);
+    pcSetRenderState(D3DRS_SPECULARENABLE, 1);
 
     pcSetRenderState(D3DRS_FOGENABLE, 0);
     pcSetRenderState(D3DRS_FOGSTART, 0);
@@ -2684,14 +2640,10 @@ void RedRenderer::internalResetState()
     RedRenderer::m_curPixelShader = 0;
     RedRenderer::m_curFormat = 0;
 
-    if (m_renderCaps.pipeline != PIPELINE_FIXED)
-    {
-
-        pcRedVertexShaderConstantRegister* pRegs = pcLockVertexShaderConstants(0, 2);
-        pRegs[0].SetFloats(0.0f, 0.5f, 1.0f, -1.0f);
-        pRegs[1].SetFloats(2.0f, 0.25f, 0.5f, 765.0009765625f);
-        pcUnlockVertexShaderConstants(pRegs);
-    }
+    pcRedVertexShaderConstantRegister* pRegs = pcLockVertexShaderConstants(0, 2);
+    pRegs[0].SetFloats(0.0f, 0.5f, 1.0f, -1.0f);
+    pRegs[1].SetFloats(2.0f, 0.25f, 0.5f, 765.0009765625f);
+    pcUnlockVertexShaderConstants(pRegs);
 }
 
 // FUNCTION: SWBF2 0x006b7230
@@ -2926,19 +2878,6 @@ RedColor RedRenderer::pcGetClearColor()
     return m_clearColor;
 }
 
-
-
-// FUNCTION: SWBF2 0x006b81a0
-void RedRenderer::pcFFSetTextureTransform(unsigned int uiStage, const PblMatrix& rMatrix)
-{
-    dx::StateManager_DX::GetInstance().SetTransform((D3DTRANSFORMSTATETYPE)(D3DTS_TEXTURE0 + uiStage), (const D3DMATRIX*)&rMatrix);
-}
-
-// FUNCTION: SWBF2 0x006b8520
-const PblMatrix& RedRenderer::pcGetNearSceneFadeTextureTransform()
-{
-    return RedRenderer::m_nearSceneFadeTexTransform;
-}
 
 // FUNCTION: SWBF2 0x006b9b60
 void RedRenderer::pcSetTransform(D3DTRANSFORMSTATETYPE eState, const PblMatrix& rMatrix)
@@ -3260,78 +3199,56 @@ void RedRenderer::internalUpdateSceneConstants()
                        (const D3DXMATRIX*)&rProj);
     RedRenderer::m_mViewProjection = mViewProj;
 
-    if (m_renderCaps.pipeline != PIPELINE_FIXED)
+    pcRedVertexShaderConstantRegister* pRegs = m_VSConstants.GetRegisterArray(2, 7);
+    pRegs[2].SetMatrix4x4(RedRenderer::m_mViewProjection);
+
+    const PblMatrix& rCamera = ((const RedCamera*)RedRenderer::m_camera)->GetMatrix();
+    pRegs[6].component[0] = rCamera.m[3][0];
+    pRegs[6].component[1] = rCamera.m[3][1];
+    pRegs[6].component[2] = rCamera.m[3][2];
+    pRegs[6].component[3] = 1.0f;
+
+    float fFogStart, fFogEnd;
+    GetFogRange(fFogStart, fFogEnd);
+    if (fFogEnd > fFogStart)
     {
-        pcRedVertexShaderConstantRegister* pRegs = m_VSConstants.GetRegisterArray(2, 7);
-        pRegs[2].SetMatrix4x4(RedRenderer::m_mViewProjection);
-
-        const PblMatrix& rCamera = ((const RedCamera*)RedRenderer::m_camera)->GetMatrix();
-        pRegs[6].component[0] = rCamera.m[3][0];
-        pRegs[6].component[1] = rCamera.m[3][1];
-        pRegs[6].component[2] = rCamera.m[3][2];
-        pRegs[6].component[3] = 1.0f;
-
-        float fFogStart, fFogEnd;
-        GetFogRange(fFogStart, fFogEnd);
-        if (fFogEnd > fFogStart)
-        {
-            float fScale = 1.0f / (fFogEnd - fFogStart);
-            pRegs[7].component[0] = -fScale;
-            pRegs[7].component[1] = fScale * fFogEnd;
-        }
-        else
-        {
-            pRegs[7].component[0] = 0.0f;
-            pRegs[7].component[1] = 1.0f;
-        }
-
-        if (RedRenderer::m_fWorldFogStart > RedRenderer::m_fWorldFogEnd)
-        {
-            float fScale = 1.0f / (RedRenderer::m_fWorldFogEnd - RedRenderer::m_fWorldFogStart);
-            pRegs[7].component[2] = -fScale;
-            pRegs[7].component[3] = RedRenderer::m_fWorldFogEnd * fScale;
-        }
-        else
-        {
-            pRegs[7].component[2] = 0.0f;
-            pRegs[7].component[3] = 1.0f;
-        }
-
-        if (m_fNearSceneStart > 0.0f && m_fNearSceneEnd > m_fNearSceneStart)
-        {
-            float fScale = 1.0f / (m_fNearSceneEnd - m_fNearSceneStart);
-            pRegs[8].component[0] = -fScale;
-            pRegs[8].component[1] = m_fNearSceneEnd * fScale;
-        }
-        else
-        {
-            pRegs[8].component[0] = 0.0f;
-            pRegs[8].component[1] = 1.0f;
-        }
-        pRegs[8].component[2] = RedRenderer::m_lightingScale;
-        pRegs[8].component[3] = 1.0f;
-
-        m_VSConstants.Update();
+        float fScale = 1.0f / (fFogEnd - fFogStart);
+        pRegs[7].component[0] = -fScale;
+        pRegs[7].component[1] = fScale * fFogEnd;
     }
     else
     {
-
-        float fScale = 0.0f;
-        if (m_fNearSceneStart > 0.0f && m_fNearSceneEnd > m_fNearSceneStart)
-        {
-            fScale = 1.0f / (m_fNearSceneEnd - m_fNearSceneStart);
-        }
-        PblMatrix& rFade = RedRenderer::m_nearSceneFadeTexTransform;
-        memset(&rFade, 0, 2 * sizeof(rFade.m[0]));
-        rFade.m[2][0] = fScale;
-        rFade.m[2][1] = 0.0f;
-        rFade.m[2][2] = 0.0f;
-        rFade.m[2][3] = 0.0f;
-        rFade.m[3][0] = -(m_fNearSceneStart * fScale);
-        rFade.m[3][1] = 0.0f;
-        rFade.m[3][2] = 0.0f;
-        rFade.m[3][3] = 1.0f;
+        pRegs[7].component[0] = 0.0f;
+        pRegs[7].component[1] = 1.0f;
     }
+
+    if (RedRenderer::m_fWorldFogStart > RedRenderer::m_fWorldFogEnd)
+    {
+        float fScale = 1.0f / (RedRenderer::m_fWorldFogEnd - RedRenderer::m_fWorldFogStart);
+        pRegs[7].component[2] = -fScale;
+        pRegs[7].component[3] = RedRenderer::m_fWorldFogEnd * fScale;
+    }
+    else
+    {
+        pRegs[7].component[2] = 0.0f;
+        pRegs[7].component[3] = 1.0f;
+    }
+
+    if (m_fNearSceneStart > 0.0f && m_fNearSceneEnd > m_fNearSceneStart)
+    {
+        float fScale = 1.0f / (m_fNearSceneEnd - m_fNearSceneStart);
+        pRegs[8].component[0] = -fScale;
+        pRegs[8].component[1] = m_fNearSceneEnd * fScale;
+    }
+    else
+    {
+        pRegs[8].component[0] = 0.0f;
+        pRegs[8].component[1] = 1.0f;
+    }
+    pRegs[8].component[2] = RedRenderer::m_lightingScale;
+    pRegs[8].component[3] = 1.0f;
+
+    m_VSConstants.Update();
 
     RedRenderer::internalBeginConstants();
 }
@@ -3556,9 +3473,6 @@ bool sEnableOcclusionQueries = true;
 // FUNCTION: SWBF2 0x006b03e0
 bool RedRenderer::BeginFrame()
 {
-#ifdef OPENSWBF2_TEST
-    RedBackendRecord::Frame();
-#endif
     if (sWaitForFrameQuery && m_pd3dQuery)
     {
         while (dx::StateManager_DX::GetInstance().IsEventDone(m_pd3dQuery, true) == S_FALSE)
@@ -4771,25 +4685,7 @@ inline RedColorValue ScaledColor_(const RedLight* pLight, float fFactor)
 }
 
 inline bool LightFlag0_(const RedLight* pLight) { return (pLight->m_uiFlags & 1) != 0; }
-inline float LightFlag1_(const RedLight* pLight) { return (float)(int)((pLight->m_uiFlags >> 1) & 1); }
 }
-
-
-
-static inline float Saturate_(float f)
-{
-    if (f < 0.0f)
-    {
-        return 0.0f;
-    }
-    if (f > 1.0f)
-    {
-        return 1.0f;
-    }
-    return f;
-}
-
-
 
 // FUNCTION: SWBF2 0x006b5700
 void __cdecl RedRenderer::internalRenderProg1(RenderItem* pItem, unsigned int uiShaderID,
@@ -5632,10 +5528,6 @@ void RedRenderer::SetLightingState(const RedLightingState& state)
 // FUNCTION: SWBF2 0x006b8180
 void RedRenderer::pcEnableScreenSpaceShadow(bool bEnable)
 {
-    if (RedRenderer::m_renderCaps.pipeline == PIPELINE_FIXED)
-    {
-        bEnable = false;
-    }
     RedRenderer::m_bScreenSpaceShadows = bEnable;
 }
 

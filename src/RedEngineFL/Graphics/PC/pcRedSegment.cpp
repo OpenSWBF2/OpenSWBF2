@@ -477,11 +477,6 @@ RedSegment* __cdecl RedSegment::Read(PblFileChunk& chunk, const RedModel* pModel
             {
                 break;
             }
-            if ((uiFormat & 0x40) &&
-                RedRenderer::pcGetRenderCaps().pipeline == PIPELINE_FIXED)
-            {
-                break;
-            }
             if (uiFormat & 0xF000)
             {
                 if (RedRenderer::pcGetRenderCaps().geometry == GEOMETRYMODE_COMPRESSED)

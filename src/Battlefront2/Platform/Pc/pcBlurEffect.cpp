@@ -94,10 +94,6 @@ void BlurEffect::Render(unsigned int value) const
     {
         return;
     }
-    if (RedRenderer::pcGetRenderCaps().pipeline == PIPELINE_FIXED)
-    {
-        return;
-    }
 
     RedColor color = RedColor::WHITE;
     pcCopyBackBuffer();

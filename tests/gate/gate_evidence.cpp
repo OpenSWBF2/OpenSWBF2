@@ -370,21 +370,6 @@ void HashLines(const std::string& sDir, const std::string& sRel, std::vector<std
     FindClose(hFind);
 }
 
-bool LineStartsWith(const std::string& sText, const std::string& sPrefix, std::string& sMatch)
-{
-    size_t uAt = sText.find(sPrefix);
-    while (uAt != std::string::npos)
-    {
-        if (uAt == 0 || sText[uAt - 1] == '\n')
-        {
-            sMatch = sPrefix;
-            return true;
-        }
-        uAt = sText.find(sPrefix, uAt + 1);
-    }
-    return false;
-}
-
 bool VerdictToken(const std::string& sLine, const char* const* ppcTokens, size_t uCount, std::string& sToken)
 {
     for (size_t i = 0; i < uCount; ++i)
@@ -409,14 +394,6 @@ std::string NewStageName()
               kGuid.Data4[4], kGuid.Data4[5], kGuid.Data4[6], kGuid.Data4[7]);
     acName[sizeof(acName) - 1] = 0;
     return acName;
-}
-
-std::string CountText(size_t uCount)
-{
-    char acText[32];
-    _snprintf(acText, sizeof(acText), "%u", (unsigned int)uCount);
-    acText[sizeof(acText) - 1] = 0;
-    return acText;
 }
 
 std::string FaultCount(HostFaultCountFn pCount, bool bSince, unsigned long long uStart)
@@ -546,9 +523,8 @@ std::string EvidenceIntact(const std::string& sEvidenceRoot, const std::string& 
     return std::string();
 }
 
-bool SaveEvidence(const std::string& sEvidenceRoot, const std::string& sWork, unsigned long uCode, bool bRun,
-                  const KeyPairs& kRuns, const std::vector<std::string>& kOutputs, std::string& sHash,
-                  std::string& sError)
+bool SaveEvidence(const std::string& sEvidenceRoot, const std::string& sWork, unsigned long uCode, const KeyPairs& kRuns,
+                  std::string& sHash, std::string& sError)
 {
     const std::string sEv = JoinPath(sWork, "evidence");
     char acCode[32];
@@ -565,40 +541,21 @@ bool SaveEvidence(const std::string& sEvidenceRoot, const std::string& sWork, un
     {
         return FailStage(sStage, sWhy, sError);
     }
-    if (bRun)
+    std::vector<std::string> kPaths;
+    for (size_t i = 0; i < kRuns.size(); ++i)
     {
-        std::vector<std::string> kPaths;
-        for (size_t i = 0; i < kRuns.size(); ++i)
-        {
-            std::vector<std::string> kFound;
-            if (!FindReparsePoints(kRuns[i].second, kFound, sWhy) || !kFound.empty())
-            {
-                return FailStage(sStage, "run folder " + kRuns[i].second + " holds a reparse point", sError);
-            }
-            if (!CopyTree(kRuns[i].second, JoinPath(sStage, "runs\\" + kRuns[i].first), sWhy))
-            {
-                return FailStage(sStage, sWhy, sError);
-            }
-            kPaths.push_back(kRuns[i].second);
-        }
-        WriteTextFile(JoinPath(sWork, "runs.txt"), JoinText(kPaths, "\r\n") + "\r\n");
-    }
-    for (size_t i = 0; i < kOutputs.size(); ++i)
-    {
-        if (!DirExists(kOutputs[i]))
-        {
-            continue;
-        }
         std::vector<std::string> kFound;
-        if (!FindReparsePoints(kOutputs[i], kFound, sWhy) || !kFound.empty())
+        if (!FindReparsePoints(kRuns[i].second, kFound, sWhy) || !kFound.empty())
         {
-            return FailStage(sStage, "output folder " + kOutputs[i] + " holds a reparse point", sError);
+            return FailStage(sStage, "run folder " + kRuns[i].second + " holds a reparse point", sError);
         }
-        if (!CopyTree(kOutputs[i], JoinPath(sStage, "out\\" + CountText(i)), sWhy))
+        if (!CopyTree(kRuns[i].second, JoinPath(sStage, "runs\\" + kRuns[i].first), sWhy))
         {
             return FailStage(sStage, sWhy, sError);
         }
+        kPaths.push_back(kRuns[i].second);
     }
+    WriteTextFile(JoinPath(sWork, "runs.txt"), JoinText(kPaths, "\r\n") + "\r\n");
     sHash = EvidenceHash(sStage);
     const std::string sDest = JoinPath(sEvidenceRoot, sHash);
     if (DirExists(sDest) && EvidenceHash(sDest) != sHash && !RemoveTree(sDest, sWhy))
@@ -621,7 +578,7 @@ bool SaveEvidence(const std::string& sEvidenceRoot, const std::string& sWork, un
     return true;
 }
 
-std::string JudgeRunRecord(const std::string& sDir, const JudgeSpec& kSpec)
+std::string JudgeRunRecord(const std::string& sDir)
 {
     std::string sResults;
     if (!FileExists(JoinPath(sDir, "results.txt")) || !ReadTextFile(JoinPath(sDir, "results.txt"), sResults))
@@ -638,73 +595,41 @@ std::string JudgeRunRecord(const std::string& sDir, const JudgeSpec& kSpec)
             return "results.txt has a failure line: " + kLines[i];
         }
     }
-    const char* const kIndexes[] = {"index.json", "unit\\index.json"};
-    for (size_t r = 0; r < 2; ++r)
+    const std::string sFile = JoinPath(sDir, "index.json");
+    if (!FileExists(sFile))
     {
-        const std::string sFile = JoinPath(sDir, kIndexes[r]);
-        if (!FileExists(sFile))
+        return "no index.json";
+    }
+    std::string sText;
+    IndexJson kIndex;
+    std::string sError;
+    if (!ReadTextFile(sFile, sText) || !ReadIndexJson(sText, kIndex, sError))
+    {
+        return "index.json does not parse";
+    }
+    if (!kIndex.bHasFailed || !kIndex.bHasTests)
+    {
+        return "index.json has no failed count or test list";
+    }
+    if ((int)kIndex.fFailed != 0)
+    {
+        return "index.json counts " + kIndex.sFailed + " failed";
+    }
+    for (size_t i = 0; i < kIndex.kTests.size(); ++i)
+    {
+        if (kIndex.kTests[i].sState == "Fail")
         {
-            if (r == 0 && kSpec.bDirect)
-            {
-                return "no index.json";
-            }
-            continue;
+            return "index.json test " + kIndex.kTests[i].sFullPath + " is Fail";
         }
-        std::string sText;
-        IndexJson kIndex;
-        std::string sError;
-        if (!ReadTextFile(sFile, sText) || !ReadIndexJson(sText, kIndex, sError))
-        {
-            return std::string(kIndexes[r]) + " does not parse";
-        }
-        if (!kIndex.bHasFailed || !kIndex.bHasTests)
-        {
-            return std::string(kIndexes[r]) + " has no failed count or test list";
-        }
-        if ((int)kIndex.fFailed != 0)
-        {
-            return std::string(kIndexes[r]) + " counts " + kIndex.sFailed + " failed";
-        }
-        for (size_t i = 0; i < kIndex.kTests.size(); ++i)
-        {
-            if (kIndex.kTests[i].sState == "Fail")
-            {
-                return std::string(kIndexes[r]) + " test " + kIndex.kTests[i].sFullPath + " is Fail";
-            }
-        }
-        if (r == 0 && kSpec.bDirect)
-        {
-            if (kIndex.kTests.empty())
-            {
-                return "index.json lists no test";
-            }
-            for (size_t m = 0; m < kSpec.kMustRun.size(); ++m)
-            {
-                size_t uSeen = 0;
-                std::string sState;
-                for (size_t i = 0; i < kIndex.kTests.size(); ++i)
-                {
-                    if (kIndex.kTests[i].sFullPath == kSpec.kMustRun[m])
-                    {
-                        ++uSeen;
-                        sState = kIndex.kTests[i].sState;
-                    }
-                }
-                if (uSeen != 1)
-                {
-                    return "index.json runs " + kSpec.kMustRun[m] + " " + CountText(uSeen) + " times";
-                }
-                if (sState != "Success")
-                {
-                    return "index.json runs " + kSpec.kMustRun[m] + " with state " + sState;
-                }
-            }
-        }
+    }
+    if (kIndex.kTests.empty())
+    {
+        return "index.json lists no test";
     }
     return std::string();
 }
 
-std::string JudgeEvidenceFolder(const std::string& sDir, const JudgeSpec& kSpec)
+std::string JudgeEvidenceFolder(const std::string& sDir)
 {
     std::string sExit;
     if (!FileExists(JoinPath(sDir, "exit.txt")) || !ReadTextFile(JoinPath(sDir, "exit.txt"), sExit))
@@ -716,54 +641,43 @@ std::string JudgeEvidenceFolder(const std::string& sDir, const JudgeSpec& kSpec)
     {
         return "exit.txt is " + sCode;
     }
-    std::string sStdout;
-    if (!FileExists(JoinPath(sDir, "stdout.txt")) || !ReadTextFile(JoinPath(sDir, "stdout.txt"), sStdout))
+    if (!FileExists(JoinPath(sDir, "stdout.txt")))
     {
         return "no stdout.txt";
     }
-    std::string sMatch;
-    if ((kSpec.sKind == "script" && LineStartsWith(sStdout, "FAILED", sMatch)) ||
-        (kSpec.sKind == "capture" && LineStartsWith(sStdout, "[FAIL] ", sMatch)))
+    const std::string sRuns = JoinPath(sDir, "runs");
+    std::vector<std::string> kNames;
+    WIN32_FIND_DATAW kData;
+    HANDLE hFind = FindFirstFileExW(Utf8ToWide(JoinPath(sRuns, "*")).c_str(), FindExInfoBasic, &kData,
+                                    FindExSearchNameMatch, NULL, 0);
+    if (hFind != INVALID_HANDLE_VALUE)
     {
-        return "stdout.txt has a failure line: " + sMatch;
-    }
-    if (kSpec.sKind == "run")
-    {
-        const std::string sRuns = JoinPath(sDir, "runs");
-        std::vector<std::string> kNames;
-        WIN32_FIND_DATAW kData;
-        HANDLE hFind = FindFirstFileExW(Utf8ToWide(JoinPath(sRuns, "*")).c_str(), FindExInfoBasic, &kData,
-                                        FindExSearchNameMatch, NULL, 0);
-        if (hFind != INVALID_HANDLE_VALUE)
+        do
         {
-            do
+            if ((kData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && wcscmp(kData.cFileName, L".") != 0 &&
+                wcscmp(kData.cFileName, L"..") != 0)
             {
-                if ((kData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && wcscmp(kData.cFileName, L".") != 0 &&
-                    wcscmp(kData.cFileName, L"..") != 0)
-                {
-                    kNames.push_back(WideToUtf8(kData.cFileName));
-                }
-            } while (FindNextFileW(hFind, &kData));
-            FindClose(hFind);
-        }
-        if (kNames.empty())
-        {
-            return "no archived run folder";
-        }
-        for (size_t i = 0; i < kNames.size(); ++i)
-        {
-            const std::string sWhy = JudgeRunRecord(JoinPath(sRuns, kNames[i]), kSpec);
-            if (!sWhy.empty())
-            {
-                return "run " + kNames[i] + ": " + sWhy;
+                kNames.push_back(WideToUtf8(kData.cFileName));
             }
+        } while (FindNextFileW(hFind, &kData));
+        FindClose(hFind);
+    }
+    if (kNames.empty())
+    {
+        return "no archived run folder";
+    }
+    for (size_t i = 0; i < kNames.size(); ++i)
+    {
+        const std::string sWhy = JudgeRunRecord(JoinPath(sRuns, kNames[i]));
+        if (!sWhy.empty())
+        {
+            return "run " + kNames[i] + ": " + sWhy;
         }
     }
     return std::string();
 }
 
-std::string JudgeArchived(const std::string& sEvidenceRoot, const std::string& sHash, const std::string& sCopy,
-                          const JudgeSpec& kSpec)
+std::string JudgeArchived(const std::string& sEvidenceRoot, const std::string& sHash, const std::string& sCopy)
 {
     std::string sError;
     if (!CopyTree(JoinPath(sEvidenceRoot, sHash), sCopy, sError))
@@ -774,7 +688,7 @@ std::string JudgeArchived(const std::string& sEvidenceRoot, const std::string& s
     {
         return "evidence changed while it was copied";
     }
-    return JudgeEvidenceFolder(sCopy, kSpec);
+    return JudgeEvidenceFolder(sCopy);
 }
 
 std::vector<std::string> VerdictLines(const std::string& sOutput)

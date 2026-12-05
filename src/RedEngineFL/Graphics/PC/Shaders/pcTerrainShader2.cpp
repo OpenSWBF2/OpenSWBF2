@@ -74,8 +74,6 @@ pcRedShaderDef pcTerrainShader2::s_shaderDef("normal_terrain_shader.xml");
 
 // GLOBAL: SWBF2 0x007e1950
 static float s_PipelineVersion = 1.1f;
-// GLOBAL: SWBF2 0x007e1954
-static bool s_Enabled = true;
 // GLOBAL: SWBF2 0x007e1955
 static bool bLightingEnable = true;
 
@@ -383,16 +381,6 @@ unsigned int pcTerrainShader2::GetZPrepassState() const
     return 0;
 }
 
-// FUNCTION: SWBF2 0x006fd230
-bool pcTerrainShader2::IsEnabled()
-{
-    if (RedRenderer::pcGetRenderCaps().pipeline == PIPELINE_FIXED)
-    {
-        s_Enabled = false;
-    }
-    return s_Enabled;
-}
-
 // FUNCTION: SWBF2 0x006fd250
 void pcTerrainShader2::RenderZPrepass(const RenderItem* pItem) const
 {
@@ -510,16 +498,6 @@ void pcTerrainShader2::Render_Prog1(const RenderItem* pItem, unsigned int uiPass
 
     RedRenderer::pcLoadFormat(s_pVertexInputFormat);
     pItem->pPrim->Draw();
-}
-
-// FUNCTION: SWBF2 0x006fd660
-void pcTerrainShader2::SetEnabled(bool bEnabled)
-{
-    s_Enabled = bEnabled;
-    if (RedRenderer::pcGetRenderCaps().pipeline == PIPELINE_FIXED)
-    {
-        s_Enabled = false;
-    }
 }
 
 // FUNCTION: SWBF2 0x006fd690

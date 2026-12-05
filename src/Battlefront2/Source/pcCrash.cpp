@@ -1508,7 +1508,7 @@ void pcCrash::SetCrashTest(char const* pcKind)
         "gammalost", "menuconfirm", "menukeep", "menusavefail", "adaptercancel",
         "adapteraccept", "shellstretch", "menuorder", "menuorderrev",
         "menurevertsave", "menuapplyfail", "poolcount", "poolfull", "stickdelete",
-        "particlesound", "particleburst", "lowcaps", "shadertype" };
+        "particlesound", "particleburst", "lowcaps" };
     if (pcKind == 0)
     {
         return;

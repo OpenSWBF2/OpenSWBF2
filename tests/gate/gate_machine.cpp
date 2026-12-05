@@ -23,7 +23,6 @@ namespace Gate
 namespace
 {
 
-const char* const kWorkerKinds[] = {"smoke"};
 const char* const kWin32WorkerFiles[] = {"BattlefrontII.exe",    "COPYING.LGPLv2.1", "d3dx9_43.dll",
                                          "Galaxy.dll",           "GalaxyPeer.dll",   "NOTICE.txt",
                                          "openswbf2-ffmpeg.dll", "steam_api.dll",    "steam_appid.txt"};
@@ -550,39 +549,6 @@ int DefaultJobs(int iProcessors)
 {
     const int iHalf = iProcessors / 2;
     return (std::max)(1, (std::min)(8, iHalf));
-}
-
-bool WorkerPath(const std::string& sRoot, const std::string& sPlatform, const std::string& sConfig,
-                const std::string& sKind, int iIndex, std::string& sPath, std::string& sError)
-{
-    if (sRoot.empty())
-    {
-        sError = "worker path needs a root";
-        return false;
-    }
-    if (!Contains(Array(kWorkerPlatforms, 2), sPlatform))
-    {
-        sError = "worker platform '" + sPlatform + "' is not one of Win32, Win64";
-        return false;
-    }
-    if (!Contains(Array(kWorkerConfigurations, 4), sConfig))
-    {
-        sError = "worker configuration '" + sConfig + "' is not one of Debug, Release, Test, Asan";
-        return false;
-    }
-    if (!Contains(Array(kWorkerKinds, 1), sKind))
-    {
-        sError = "worker kind '" + sKind + "' is not one of smoke";
-        return false;
-    }
-    if (iIndex < 1 || iIndex > ProcessorCount())
-    {
-        sError = "worker index " + SignedText(iIndex) + " is outside 1.." + SignedText(ProcessorCount());
-        return false;
-    }
-    sPath = JoinPath(sRoot, "artifacts\\smoke-workers\\" + sPlatform + "\\" + sConfig + "\\" + sKind + "\\w" +
-                                SignedText(iIndex));
-    return true;
 }
 
 std::vector<std::string> SmokeWorkerFiles(const std::string& sPlatform)
@@ -1320,23 +1286,6 @@ void AdoptVendorX64(UserEnvFn pUser)
             SetEnvironmentVariableW(L"SWBF2_VENDOR_X64", Utf8ToWide(sUser).c_str());
         }
     }
-}
-
-KeyPairs VendorSwapHashes(const std::string& sGroup, const std::string& sPlatform, const std::string& sVendorX64)
-{
-    KeyPairs k;
-    if (sGroup != "Vendor" || sPlatform != "Win32")
-    {
-        return k;
-    }
-    const std::string sPath = JoinPath(sVendorX64, "steam_api64.dll");
-    std::string sHash;
-    if (sVendorX64.empty() || !FileExists(sPath) || !FileSha(sPath, sHash))
-    {
-        sHash = "-";
-    }
-    k.push_back(std::make_pair(std::string("SWBF2_VENDOR_X64\\steam_api64.dll"), sHash));
-    return k;
 }
 
 const long long kRamFloorKB = 5098436;

@@ -258,7 +258,7 @@ int wmain(int iArgc, wchar_t** ppcArgv)
         const std::vector<std::string> kRest(kArgs.begin() + 1, kArgs.end());
         return EqualNoCase(kArgs[0], "clean") ? RunClean(kRest, RepoFromExe()) : RunFirewall(kRest, RepoFromExe());
     }
-    const char* const kKnown[] = {"Tier", "Platform", "Step", "Resume", "StepsFile", "EvidenceDir", "ListOrder"};
+    const char* const kKnown[] = {"Platform", "Step", "StepsFile", "EvidenceDir"};
     std::string sBad;
     if (UnknownArgument(kArgs, kKnown, sizeof(kKnown) / sizeof(kKnown[0]), sBad))
     {
@@ -266,12 +266,6 @@ int wmain(int iArgc, wchar_t** ppcArgv)
     }
     GateOptions kOpt = NewGateOptions();
     kOpt.bEcho = true;
-    kOpt.bResume = Param(kArgs, "Resume");
-    kOpt.bListOrder = Param(kArgs, "ListOrder");
-    if (!NormaliseTier(Single(kArgs, "Tier"), kOpt.sTier))
-    {
-        return Fail("gate: -Tier takes plan, phase or milestone");
-    }
     std::vector<std::string> kPlatforms;
     if (!Value(kArgs, "Platform", kPlatforms))
     {

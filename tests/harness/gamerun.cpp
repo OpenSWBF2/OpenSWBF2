@@ -20,9 +20,6 @@ struct GameRunContext
     std::string sConfig;
     std::string sGameDir;
     std::string sCaseDir;
-    std::string sSoak;
-    std::string sParam;
-    std::string sRequest;
     std::string sSlots;
 };
 
@@ -207,9 +204,6 @@ bool GameRunArg(const char* pcArg)
                  {"--game-config=", &Context().sConfig},
                  {"--game-dir=", &Context().sGameDir},
                  {"--case-dir=", &Context().sCaseDir},
-                 {"--game-soak=", &Context().sSoak},
-                 {"--game-param=", &Context().sParam},
-                 {"--game-request=", &Context().sRequest},
                  {"--game-slots=", &Context().sSlots}};
     for (size_t i = 0; i < sizeof(kArgs) / sizeof(kArgs[0]); ++i)
     {
@@ -233,9 +227,9 @@ std::string GameRunTail(bool bSound)
 namespace
 {
 
-bool IsWorkerName(const std::string& sName, bool bFolder)
+bool IsWorkerName(const std::string& sName)
 {
-    if (sName.empty() || sName.find_first_of(bFolder ? ":/" : "\\:/") != std::string::npos ||
+    if (sName.empty() || sName.find_first_of("\\:/") != std::string::npos ||
         sName.find("..") != std::string::npos || sName[0] == '\\' || _stricmp(sName.c_str(), "BattlefrontII.exe") == 0 ||
         _stricmp(sName.c_str(), "data") == 0 || _strnicmp(sName.c_str(), "data\\", 5) == 0)
     {
@@ -277,24 +271,6 @@ bool WerDumpFolder(std::string& sFolder)
     return true;
 }
 
-void CopyFolderFiles(const std::string& sFrom, const std::string& sTo)
-{
-    const std::vector<std::string> kFiles = ListFiles(sFrom, "*");
-    if (kFiles.empty())
-    {
-        return;
-    }
-    MakeDirs(sTo);
-    for (size_t i = 0; i < kFiles.size(); ++i)
-    {
-        const std::string sLeaf = kFiles[i].substr(kFiles[i].find_last_of('\\') + 1);
-        if (!CopyFileA(kFiles[i].c_str(), (sTo + "\\" + sLeaf).c_str(), FALSE))
-        {
-            HarnessError(("cannot copy " + kFiles[i] + " into " + sTo).c_str());
-        }
-    }
-}
-
 }
 
 GameRun::GameRun(const char* pcName)
@@ -303,15 +279,6 @@ GameRun::GameRun(const char* pcName)
 {
     mPlatform = Context().sPlatform;
     mGameDir = Context().sGameDir;
-    Init(pcName);
-}
-
-GameRun::GameRun(const char* pcName, const char* pcPlatform, const std::string& sGameDir)
-    : mpWorkerLock(0), mbStarted(false), mbWaited(false), mbStartFailed(false), mbDumpMatchesFatal(false),
-      mbCollectWer(false), mullStartTime(0)
-{
-    mPlatform = pcPlatform ? pcPlatform : "";
-    mGameDir = sGameDir;
     Init(pcName);
 }
 
@@ -365,26 +332,6 @@ const std::string& GameRun::Config()
     return Context().sConfig;
 }
 
-const std::string& GameRun::GameDir()
-{
-    return Context().sGameDir;
-}
-
-const std::string& GameRun::Param()
-{
-    return Context().sParam;
-}
-
-const std::string& GameRun::Request()
-{
-    return Context().sRequest;
-}
-
-bool GameRun::LongSoak()
-{
-    return Context().sSoak == "Long";
-}
-
 std::string GameRun::Expand(const std::string& sText) const
 {
     std::string sOut = sText;
@@ -409,56 +356,13 @@ void GameRun::OmitDll(const char* pcName)
     mOmit.push_back(pcName);
 }
 
-void GameRun::SwapDll(const char* pcTarget, const std::string& sSource)
-{
-    mSwap.push_back(std::make_pair(std::string(pcTarget), sSource));
-}
-
-void GameRun::UseExe(const std::string& sSource)
-{
-    mExe = sSource;
-}
-
-void GameRun::SetDisplayIni(const std::string& sPath)
-{
-    mDisplayIni = sPath;
-    AddArg("-displayini " + QuoteArg(sPath));
-}
-
 void GameRun::WriteWorkerFile(const char* pcName, const std::string& sBytes)
 {
-    if (!pcName || !IsWorkerName(pcName, false))
+    if (!pcName || !IsWorkerName(pcName))
     {
         HarnessError(("refusing to write the worker file '" + std::string(pcName ? pcName : "") + "'").c_str());
     }
     mWriteFiles.push_back(std::make_pair(std::string(pcName), sBytes));
-}
-
-void GameRun::SeedWorkerFolder(const char* pcFolder, const std::string& sFromDir)
-{
-    if (!pcFolder || !IsWorkerName(pcFolder, true))
-    {
-        HarnessError(("refusing to seed the worker folder '" + std::string(pcFolder ? pcFolder : "") + "'").c_str());
-    }
-    mSeedFolders.push_back(std::make_pair(std::string(pcFolder), sFromDir));
-}
-
-void GameRun::KeepWorkerFolder(const char* pcFolder)
-{
-    if (!pcFolder || !IsWorkerName(pcFolder, true))
-    {
-        HarnessError(("refusing to keep the worker folder '" + std::string(pcFolder ? pcFolder : "") + "'").c_str());
-    }
-    mKeepFolders.push_back(pcFolder);
-}
-
-void GameRun::KeepWorkerFile(const char* pcName)
-{
-    if (!pcName || !IsWorkerName(pcName, false))
-    {
-        HarnessError(("refusing to keep the worker file '" + std::string(pcName ? pcName : "") + "'").c_str());
-    }
-    mKeepFiles.push_back(pcName);
 }
 
 bool GameRun::HasInGameTests()
@@ -657,23 +561,6 @@ void GameRun::Start()
             HarnessError(("refusing to omit '" + mOmit[i] + "'").c_str());
         }
     }
-    for (size_t i = 0; i < mSwap.size(); ++i)
-    {
-        const std::string& sTarget = mSwap[i].first;
-        if (sTarget.empty() || sTarget.find_first_of("\\/:") != std::string::npos ||
-            _stricmp(sTarget.c_str(), "BattlefrontII.exe") == 0 || _stricmp(sTarget.c_str(), "data") == 0)
-        {
-            HarnessError(("refusing to swap '" + sTarget + "'").c_str());
-        }
-        if (!FileExists(mSwap[i].second))
-        {
-            SkipCase((mSwap[i].second + " not found").c_str());
-        }
-    }
-    if (!mExe.empty() && !FileExists(mExe))
-    {
-        HarnessError(("the game exe " + mExe + " does not exist").c_str());
-    }
     const std::string sArgs = Expand(mArgs);
     const std::string sAsan = kContext.sConfig == "Asan" ? "exitcode=66:log_path='" + mRunDir + "\\asan'" : "";
     mbStarted = true;
@@ -743,23 +630,11 @@ void GameRun::RunInWorker(const std::vector<std::string>& kFiles, const std::str
             HarnessError(("cannot copy " + sSource + " into " + mWorkerDir).c_str());
         }
     }
-    if (!mExe.empty() && !CopyFileA(mExe.c_str(), (mWorkerDir + "\\BattlefrontII.exe").c_str(), FALSE))
-    {
-        HarnessError(("cannot copy the game exe " + mExe + " into " + mWorkerDir).c_str());
-    }
     for (size_t i = 0; i < mOmit.size(); ++i)
     {
         const std::string sPath = mWorkerDir + "\\" + mOmit[i];
         SetFileAttributesA(sPath.c_str(), FILE_ATTRIBUTE_NORMAL);
         DeleteFileA(sPath.c_str());
-    }
-    for (size_t i = 0; i < mSwap.size(); ++i)
-    {
-        const std::string& sTarget = mSwap[i].first;
-        if (!CopyFileA(mSwap[i].second.c_str(), (mWorkerDir + "\\" + sTarget).c_str(), FALSE))
-        {
-            HarnessError(("cannot swap " + sTarget + " from " + mSwap[i].second).c_str());
-        }
     }
     for (size_t i = 0; i < mWriteFiles.size(); ++i)
     {
@@ -774,10 +649,6 @@ void GameRun::RunInWorker(const std::vector<std::string>& kFiles, const std::str
         {
             HarnessError(("cannot write the worker file " + mWriteFiles[i].first).c_str());
         }
-    }
-    for (size_t i = 0; i < mSeedFolders.size(); ++i)
-    {
-        CopyFolderFiles(mSeedFolders[i].second, mWorkerDir + "\\" + mSeedFolders[i].first);
     }
     if (!FileExists(mWorkerDir + "\\steam_appid.txt"))
     {
@@ -829,18 +700,6 @@ void GameRun::RunInWorker(const std::vector<std::string>& kFiles, const std::str
     if (FileExists(sFinalScore))
     {
         CopyFileA(sFinalScore.c_str(), (mRunDir + "\\finalscore.log").c_str(), FALSE);
-    }
-    for (size_t i = 0; i < mKeepFolders.size(); ++i)
-    {
-        CopyFolderFiles(mWorkerDir + "\\" + mKeepFolders[i], mRunDir + "\\" + mKeepFolders[i]);
-    }
-    for (size_t i = 0; i < mKeepFiles.size(); ++i)
-    {
-        const std::string sKept = mWorkerDir + "\\" + mKeepFiles[i];
-        if (FileExists(sKept) && !CopyFileA(sKept.c_str(), (mRunDir + "\\" + mKeepFiles[i]).c_str(), FALSE))
-        {
-            HarnessError(("cannot keep the worker file " + sKept).c_str());
-        }
     }
     ReleaseWorker();
     if (hSlots)
@@ -930,10 +789,6 @@ bool GameRun::Wait()
     mResult.Stalled = mChild.bStalled;
     mResult.AsanReport = kFacts.bAsanReport;
     mResult.Lines = kFacts.kLog.kLines;
-    if (!mDisplayIni.empty())
-    {
-        ReadFileText(Expand(mDisplayIni), mResult.DisplayIni);
-    }
     mResult.Passed = kVerdict.bPass;
     mResult.Verdict = kVerdict.sReason;
     char acCode[32];

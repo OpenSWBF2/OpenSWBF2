@@ -88,14 +88,13 @@ int FloorGeneration(int iGeneration)
     return 2;
 }
 
-bool OldTerrainShader(bool bRequested)
+void WarnOldTerrainShader(bool bRequested)
 {
     if (bRequested && WarnOnce(kSourceSkyOldTerrain))
     {
         LOG(LogRender, Warning,
             "render tier: sky OldTerrainShader 1 ignored, using the terrain shader");
     }
-    return false;
 }
 
 bool AcceptShaderPipe(unsigned int uiPipe, unsigned int uiNameHash)

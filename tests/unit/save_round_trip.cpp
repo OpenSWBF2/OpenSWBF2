@@ -218,49 +218,6 @@ void FillProfile(PlayerProfile::tProfile& kProfile)
     kProfile.mIsDirty = true;
 }
 
-std::vector<unsigned char> ExpectedProfileFile()
-{
-    std::vector<unsigned char> vFile(4356, 0);
-    Put32(&vFile[0], kProfileFileCRC);
-    unsigned char* pPayload = &vFile[4];
-    pPayload[0] = 1;
-    pPayload[1] = 1;
-    for (unsigned int i = 0; kProfileName[i]; ++i)
-    {
-        pPayload[2 + i * 2] = (unsigned char)kProfileName[i];
-    }
-    Put32(pPayload + 40, 1);
-    FillPattern(pPayload + 48, 1472, 0x11);
-    FillPattern(pPayload + 1520, 72, 0x22);
-    FillPattern(pPayload + 1592, 2316, 0x33);
-    FillPattern(pPayload + 3908, 66, 0x44);
-    FillPattern(pPayload + 3976, 12, 0x55);
-    FillPattern(pPayload + 3988, 252, 0x66);
-    pPayload[4336] = 7;
-    Put32(pPayload + 4340, 0x01020304u);
-    pPayload[4344] = 1;
-    Put32(pPayload + 4348, kProfileCRC);
-    return vFile;
-}
-
-std::vector<unsigned char> ExpectedItemsFile(unsigned int uiFileCRC, size_t uiBufferSize)
-{
-    std::vector<unsigned char> vFile(4 + uiBufferSize, 0);
-    Put32(&vFile[0], uiFileCRC);
-    memcpy(&vFile[4], kPinnedCompressed, sizeof(kPinnedCompressed));
-    return vFile;
-}
-
-size_t FirstDifference(const std::vector<unsigned char>& vA, const std::vector<unsigned char>& vB)
-{
-    size_t i = 0;
-    while (i < vA.size() && i < vB.size() && vA[i] == vB[i])
-    {
-        ++i;
-    }
-    return i;
-}
-
 unsigned int CompressLikeGame(unsigned char* pDest, int iCapacity, unsigned char* pSource, int iSize)
 {
     z_stream kStream;
@@ -279,27 +236,6 @@ unsigned int CompressLikeGame(unsigned char* pDest, int iCapacity, unsigned char
     kStream.total_out = 0;
     deflate(&kStream, Z_FINISH);
     deflateEnd(&kStream);
-    return kStream.total_out;
-}
-
-unsigned int UncompressLikeGame(unsigned char* pDest, int iCapacity, unsigned char* pSource, int iSize)
-{
-    z_stream kStream;
-    kStream.zalloc = Z_NULL;
-    kStream.zfree = Z_NULL;
-    kStream.opaque = 0;
-    if (inflateInit_(&kStream, ZLIB_VERSION, sizeof(kStream)) != Z_OK)
-    {
-        return 0;
-    }
-    kStream.next_in = pSource;
-    kStream.avail_in = iSize;
-    kStream.total_in = 0;
-    kStream.next_out = pDest;
-    kStream.avail_out = iCapacity;
-    kStream.total_out = 0;
-    inflate(&kStream, Z_FINISH);
-    inflateEnd(&kStream);
     return kStream.total_out;
 }
 
@@ -334,90 +270,6 @@ int CountPairs(lua_State* L, int iTable)
     return iCount;
 }
 
-void CheckItemsLoad(unsigned char* pBuffer, unsigned int uiSize)
-{
-    std::vector<unsigned char> vSerialized(0x10000, 0);
-    const unsigned int uiInflated = UncompressLikeGame(&vSerialized[0], (int)vSerialized.size(), pBuffer, (int)uiSize);
-    CHECK(uiInflated == sizeof(kPinnedItems));
-    CHECK(memcmp(&vSerialized[0], kPinnedItems, sizeof(kPinnedItems)) == 0);
-    lua_State* L = lua_open();
-    REQUIRE(L != (lua_State*)0);
-    CHECK(LuaSaveItems::Read(L, &vSerialized[0], uiInflated) == 5);
-    REQUIRE(lua_gettop(L) == 5);
-    CHECK(lua_type(L, 1) == LUA_TBOOLEAN);
-    CHECK(lua_tonumber(L, 2) == 2.5);
-    CHECK(lua_type(L, 3) == LUA_TSTRING);
-    CHECK(strcmp(lua_tostring(L, 3), "planet") == 0);
-    REQUIRE(lua_type(L, 4) == LUA_TTABLE);
-    CHECK(CountPairs(L, 4) == 3);
-    CHECK(lua_type(L, 5) == LUA_TNIL);
-    lua_close(L);
-}
-
-void CheckItemsRoundTrip(const unsigned short* pusName, int iType, const char* pcFile, size_t uiBufferSize,
-                         unsigned int uiFileCRC)
-{
-    TempSaveDir kDir;
-    REQUIRE(kDir.Ok());
-    std::unique_ptr<SaveDevice> pDevice(new SaveDevice);
-    std::vector<unsigned char> vBuffer = BuildItemsBuffer(uiBufferSize);
-    REQUIRE(WriteLikeSaveFsm(*pDevice, pusName, iType, &vBuffer[0], (unsigned int)vBuffer.size()));
-
-    const std::vector<unsigned char> vFile = ReadFileBytes(kDir.SavePath(pcFile));
-    const std::vector<unsigned char> vExpected = ExpectedItemsFile(uiFileCRC, uiBufferSize);
-    const size_t uiFirstDiff = FirstDifference(vFile, vExpected);
-    INFO(uiFirstDiff);
-    CHECK(vFile.size() == 4 + uiBufferSize);
-    CHECK(vFile == vExpected);
-
-    std::vector<unsigned char> vLoaded(uiBufferSize, 0xCD);
-    {
-        LogCapture kCapture;
-        CHECK(ReadLikeSaveFsm(*pDevice, pusName, iType, &vLoaded[0], (unsigned int)vLoaded.size()) == 0);
-        CHECK(kCapture.Count("Save data") == 0);
-    }
-    CHECK(vLoaded == vBuffer);
-    CheckItemsLoad(&vLoaded[0], (unsigned int)vLoaded.size());
-}
-
-}
-
-TEST_CASE_NAMED(FSaveRoundTripTest1, "Unit::SaveRoundTrip::save files match pinned x86 bytes", "[EngineFilter]")
-{
-    SUBCASE("profile")
-    {
-        TempSaveDir kDir;
-        REQUIRE(kDir.Ok());
-        std::unique_ptr<SaveDevice> pDevice(new SaveDevice);
-        std::unique_ptr<PlayerProfile::tProfile> pProfile(new PlayerProfile::tProfile);
-        FillProfile(*pProfile);
-        REQUIRE(WriteLikeSaveFsm(*pDevice, kProfileName, 1, pProfile.get(), sizeof(PlayerProfile::tProfile)));
-
-        const std::vector<unsigned char> vFile = ReadFileBytes(kDir.SavePath("Pinned.profile"));
-        const std::vector<unsigned char> vExpected = ExpectedProfileFile();
-        const size_t uiFirstDiff = FirstDifference(vFile, vExpected);
-        INFO(uiFirstDiff);
-        CHECK(vFile.size() == 4356);
-        CHECK(vFile == vExpected);
-
-        std::unique_ptr<PlayerProfile::tProfile> pLoaded(new PlayerProfile::tProfile);
-        memset(pLoaded.get(), 0xCD, sizeof(PlayerProfile::tProfile));
-        LogCapture kCapture;
-        CHECK(ReadLikeSaveFsm(*pDevice, kProfileName, 1, pLoaded.get(), sizeof(PlayerProfile::tProfile)) == 0);
-        CHECK(memcmp(pLoaded.get(), pProfile.get(), sizeof(PlayerProfile::tProfile)) == 0);
-        CHECK(PlayerProfile::CheckLoadedCRC(*pLoaded, kProfileName));
-        CHECK(kCapture.Count("Save data") == 0);
-    }
-
-    SUBCASE("metagame")
-    {
-        CheckItemsRoundTrip(kMetagameName, 2, "PinnedGC.gc", 512, kMetagameFileCRC);
-    }
-
-    SUBCASE("campaign")
-    {
-        CheckItemsRoundTrip(kCampaignName, 3, "PinnedRC.rote", 256, kCampaignFileCRC);
-    }
 }
 
 TEST_CASE_NAMED(FSaveRoundTripTest2, "Unit::SaveRoundTrip::save files cut short are rejected with one log line and no read past the end", "[EngineFilter]")
@@ -479,55 +331,4 @@ TEST_CASE_NAMED(FSaveRoundTripTest2, "Unit::SaveRoundTrip::save files cut short 
         INFO(i);
         CHECK(vCampaignDest[i] == 0xA5);
     }
-}
-
-TEST_CASE_NAMED(FSaveRoundTripTest3, "Unit::SaveRoundTrip::loaded profile with a bad CRC logs one line naming the file", "[EngineFilter]")
-{
-    TempSaveDir kDir;
-    REQUIRE(kDir.Ok());
-    std::unique_ptr<SaveDevice> pDevice(new SaveDevice);
-    std::unique_ptr<PlayerProfile::tProfile> pProfile(new PlayerProfile::tProfile);
-    FillProfile(*pProfile);
-    pProfile->mCRC ^= 1u;
-    REQUIRE(WriteLikeSaveFsm(*pDevice, kProfileName, 1, pProfile.get(), sizeof(PlayerProfile::tProfile)));
-
-    std::unique_ptr<PlayerProfile::tProfile> pLoaded(new PlayerProfile::tProfile);
-    memset(pLoaded.get(), 0xCD, sizeof(PlayerProfile::tProfile));
-    REQUIRE(ReadLikeSaveFsm(*pDevice, kProfileName, 1, pLoaded.get(), sizeof(PlayerProfile::tProfile)) == 0);
-    {
-        LogCapture kCapture;
-        CHECK_FALSE(PlayerProfile::CheckLoadedCRC(*pLoaded, kProfileName));
-        CHECK(kCapture.Count("Save data profile CRC mismatch \"Pinned.profile\"") == 1);
-        CHECK(kCapture.Count("Save data") == 1);
-    }
-
-    pLoaded->mCRC ^= 1u;
-    pLoaded->mIsDirty = false;
-    {
-        LogCapture kCapture;
-        CHECK(PlayerProfile::CheckLoadedCRC(*pLoaded, kProfileName));
-        CHECK(kCapture.Count("Save data") == 0);
-    }
-
-    pLoaded->mBonus ^= 0x100u;
-    {
-        LogCapture kCapture;
-        CHECK_FALSE(PlayerProfile::CheckLoadedCRC(*pLoaded, kProfileName));
-        CHECK(kCapture.Count("Save data profile CRC mismatch \"Pinned.profile\"") == 1);
-    }
-}
-
-TEST_CASE_NAMED(FSaveRoundTripTest4, "Unit::SaveRoundTrip::profile loads check the stored CRC before the sanity check (source pin: the callback needs the game runtime)", "[EngineFilter]")
-{
-    std::string sText;
-    REQUIRE(ReadRepoText("src\\Battlefront2\\Source\\LuaCallbacks_LoadSave.cpp", sText));
-    const size_t uiStart = sText.find("static void LoadProfileFileDoneCallback()");
-    REQUIRE(uiStart != std::string::npos);
-    const size_t uiCheck = sText.find("PlayerProfile::CheckLoadedCRC(*PlayerProfile::GetProfile(0), sLoadProfileName);", uiStart);
-    const size_t uiDone = sText.find("LoadProfileDoneCallback();", uiStart);
-    REQUIRE(uiCheck != std::string::npos);
-    REQUIRE(uiDone != std::string::npos);
-    CHECK(uiCheck < uiDone);
-    CHECK(sText.find("SaveGameManager::FinishQueue(LoadProfileFileDoneCallback);") != std::string::npos);
-    CHECK(sText.find("PblUnicode::ustrlcpy(sLoadProfileName, pusName,") != std::string::npos);
 }

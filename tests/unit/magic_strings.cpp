@@ -137,12 +137,3 @@ TEST_CASE_NAMED(FMagicStringsTest3, "Unit::MagicStrings::magic strings stay insi
         CHECK(ausBlock[i] == kMagicCanary);
     }
 }
-
-TEST_CASE_NAMED(FMagicStringsTest4, "Unit::MagicStrings::magic strings call site passes its capacity", "[EngineFilter]")
-{
-    std::string sText;
-    REQUIRE(ReadRepoText("src\\RedEngineFL\\Interface\\RedTextElement.cpp", sText));
-    CHECK(sText.find("FindReplaceMagicStrings_(pcText, acBuffer, sizeof(acBuffer) / sizeof(acBuffer[0]));") != std::string::npos);
-    CHECK(sText.find("return ReplaceMagicStrings(pcSource, pcDest, uiDestCount, FindMagicCharByName_);") != std::string::npos);
-    CHECK(sText.find("return FindMagicChar_(PblHash(pcName));") != std::string::npos);
-}

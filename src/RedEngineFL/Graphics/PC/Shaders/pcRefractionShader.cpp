@@ -18,9 +18,6 @@
 void __cdecl PblTraceP(const char* Format, ...);
 
 
-// GLOBAL: SWBF2 0x009ca4ec
-bool s_bumpEnable;
-
 // GLOBAL: SWBF2 0x009ca4ed
 bool s_projectedBump;
 
@@ -224,7 +221,7 @@ unsigned int pcRefractionShader::GetState_Prog1(const RenderItem*) const
         return 1;
     }
 
-    unsigned int uiState = (s_projectedBump && s_bumpEnable && m_material.bumpMapHash) ? 11 : 3;
+    unsigned int uiState = (s_projectedBump && m_material.bumpMapHash) ? 11 : 3;
     if (m_material.diffuseMapHash)
     {
         uiState |= 4;
@@ -300,15 +297,6 @@ void pcRefractionShader::RenderZPrepass(const RenderItem* pItem) const
 
     RedRenderer::pcLoadFormat(m_pZPrepassVertexInputFormat);
     pItem->pPrim->Draw();
-}
-
-static void FFSetTextureTransform_(unsigned int uiStage, const RedTextureTransform& transform)
-{
-    const PblMatrix mTransform(PblVector4{ transform(0, 0), transform(0, 1), 0.0f, 0.0f },
-                               PblVector4{ transform(1, 0), transform(1, 1), 0.0f, 0.0f },
-                               PblVector4{ transform(2, 0), transform(2, 1), 0.0f, 0.0f },
-                               PblVector4{ 0.0f, 0.0f, 0.0f, 1.0f });
-    RedRenderer::pcFFSetTextureTransform(uiStage, mTransform);
 }
 
 // FUNCTION: SWBF2 0x0070e310
@@ -640,11 +628,6 @@ void pcRefractionShader::_StaticInit() const
 
     s_projectedBump =
         (RedRenderer::pcGetDeviceCaps().TextureCaps & RED_PTEXTURECAPS_NOPROJECTEDBUMPENV) == 0;
-
-    s_bumpEnable =
-        RedRenderer::pcGetRenderCaps().pipeline != PIPELINE_FIXED ||
-        ((RedRenderer::pcGetDeviceCaps().TextureOpCaps & RED_TEXOPCAPS_BUMPENVMAP) &&
-         s_projectedBump);
 }
 
 // SYNTHETIC: SWBF2 0x0040a310

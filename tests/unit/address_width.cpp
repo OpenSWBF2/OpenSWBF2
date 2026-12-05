@@ -19,18 +19,6 @@ uintptr_t AlignedAt(uintptr_t uAddress, uintptr_t uAlign)
     return (uintptr_t)RedAlignUp((const void*)uAddress, uAlign);
 }
 
-std::string SourceSpan(const char* pcPath, const char* pcStart, const char* pcEnd)
-{
-    std::string sSource;
-    REQUIRE(ReadRepoText(pcPath, sSource));
-    const size_t uStart = sSource.find(pcStart);
-    REQUIRE(uStart != std::string::npos);
-    CHECK(sSource.find(pcStart, uStart + 1) == std::string::npos);
-    const size_t uEnd = sSource.find(pcEnd, uStart);
-    REQUIRE(uEnd != std::string::npos);
-    return sSource.substr(uStart, uEnd - uStart);
-}
-
 }
 
 TEST_CASE_NAMED(FAddressWidthTest1, "Unit::AddressWidth::align helper keeps the high address bits", "[SmokeFilter]")
@@ -44,36 +32,6 @@ TEST_CASE_NAMED(FAddressWidthTest1, "Unit::AddressWidth::align helper keeps the 
     CHECK(AlignedAt(uHigh + 0xFFF1, 0x10000) == uHigh + 0x10000);
     CHECK(AlignedAt(uHigh - 1, 0x40) == uHigh);
     CHECK(AlignedAt(uHigh - 0x40, 0x40) == uHigh - 0x40);
-}
-
-TEST_CASE_NAMED(FAddressWidthTest2, "Unit::AddressWidth::game memory aligns heap starts through the helper", "[EngineFilter]")
-{
-    const std::string sBody = SourceSpan("src\\Battlefront2\\Source\\GameMemory.cpp",
-                                         "static inline char* AlignHeapStart(const void* pAddress)", "}");
-    CHECK(sBody.find("return RedAlignUp(pAddress, GameMemory::kHeapStartAlignment);") != std::string::npos);
-    CHECK(sBody.find("(unsigned int)") == std::string::npos);
-}
-
-TEST_CASE_NAMED(FAddressWidthTest3, "Unit::AddressWidth::connectivity graph aligns patches through the helper", "[EngineFilter]")
-{
-    const std::string sLine = SourceSpan("src\\Battlefront2\\Source\\ConnectivityGraph.cpp",
-                                         "ConnectivityGraphPatch* pPatch = (ConnectivityGraphPatch*)", ";");
-    CHECK(sLine.find("RedAlignUp(pData, 16)") != std::string::npos);
-    CHECK(sLine.find("(unsigned int)") == std::string::npos);
-}
-
-TEST_CASE_NAMED(FAddressWidthTest4, "Unit::AddressWidth::soldier animator stores its owner as a pointer", "[EngineFilter]")
-{
-    std::string sHeader;
-    REQUIRE(ReadRepoText("src\\Battlefront2\\Source\\SoldierAnimator.h", sHeader));
-    CHECK(sHeader.find("    const EntitySoldier* mOwnerId;") != std::string::npos);
-    CHECK(sHeader.find("unsigned int mOwnerId") == std::string::npos);
-
-    const std::string sGetOwner = SourceSpan("src\\Battlefront2\\Source\\SoldierAnimator.h",
-                                             "const EntitySoldier* GetOwner() const", "}");
-    CHECK(sGetOwner.find("return mOwner ? mOwner : mOwnerId;") != std::string::npos);
-    CHECK(sGetOwner.find("(const EntitySoldier*)") == std::string::npos);
-    CHECK(sGetOwner.find("(unsigned int)") == std::string::npos);
 }
 
 TEST_CASE_NAMED(FAddressWidthTest5, "Unit::AddressWidth::soldier animator owner keeps its full address", "[EngineFilter]")

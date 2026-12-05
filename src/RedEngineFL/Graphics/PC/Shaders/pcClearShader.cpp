@@ -106,10 +106,6 @@ void pcClearShader::Begin_Fixed(unsigned int, unsigned int) const
     RedRenderer::pcSetSamplerState(1, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
     RedRenderer::pcSetSamplerState(1, D3DSAMP_MINFILTER, D3DTEXF_LINEAR);
     RedRenderer::pcSetSamplerState(1, D3DSAMP_MIPFILTER, D3DTEXF_LINEAR);
-    if (RedRenderer::pcGetRenderCaps().pipeline == PIPELINE_FIXED)
-    {
-        RedRenderer::pcSetTextureStageState(1, D3DTSS_TEXCOORDINDEX, 1);
-    }
 }
 
 // FUNCTION: SWBF2 0x00706ac0
