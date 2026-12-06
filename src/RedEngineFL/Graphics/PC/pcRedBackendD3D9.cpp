@@ -1073,6 +1073,18 @@ void RedBackendD3D9::LockScreenImage(RedLockedImage& rImage)
     rImage.pSurface = (RedLockedSurface*)pSurface;
 }
 
+void RedBackendD3D9::GetScreenImageSize(unsigned int& ruiWidth, unsigned int& ruiHeight)
+{
+    ruiWidth = 0;
+    ruiHeight = 0;
+    D3DDISPLAYMODE mode;
+    if (SUCCEEDED(m_pDevice->GetDisplayMode(0, &mode)))
+    {
+        ruiWidth = mode.Width;
+        ruiHeight = mode.Height;
+    }
+}
+
 void RedBackendD3D9::UnlockScreenImage(RedLockedImage& rImage)
 {
     IDirect3DSurface9* pSurface = (IDirect3DSurface9*)rImage.pSurface;

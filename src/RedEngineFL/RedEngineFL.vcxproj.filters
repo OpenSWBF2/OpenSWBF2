@@ -962,9 +962,6 @@
     <ClInclude Include="Graphics\PC\pcGammaPass.h">
       <Filter>Graphics\PC</Filter>
     </ClInclude>
-    <ClInclude Include="Graphics\PC\pcGammaPassPS.h">
-      <Filter>Graphics\PC</Filter>
-    </ClInclude>
     <ClInclude Include="Application\pc\pcFrameLimiter.h">
       <Filter>Application\pc</Filter>
     </ClInclude>

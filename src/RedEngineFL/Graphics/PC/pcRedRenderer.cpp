@@ -1140,6 +1140,14 @@ RedColor RedRenderer::m_lightingScaleColor;
 // SYNTHETIC: SWBF2 0x00408c80
 // PblMath::`dynamic initializer for 'fOneOverTwoPi''
 
+static void ExitIfDeviceRemoved(long hr)
+{
+    if (hr == RED_ERR_DEVICEREMOVED)
+    {
+        pcCrash::DeviceRemovedExit(hr);
+    }
+}
+
 static void ApplyCurrentMode(bool bMinimized)
 {
     if (g_bNoRender)
@@ -1226,6 +1234,7 @@ void RedRenderer::Init()
         const bool bRevertAvailable =
             !bRevertUsed && memcmp(&m_d3dpp, &m_d3dppLast, sizeof(m_d3dpp)) != 0;
         hr = RedGetBackend().TestCooperativeLevel();
+        ExitIfDeviceRemoved(hr);
         DisplayLogic::ResetAction eAction =
             DisplayLogic::CoopStep(hr, uiElapsed, bounds);
 
@@ -1235,6 +1244,7 @@ void RedRenderer::Init()
             sInReset = true;
             hr = RedGetBackend().Reset((RedGpuPresentParams*)&pp);
             sInReset = false;
+            ExitIfDeviceRemoved(hr);
             ++uiAttempts;
             if (FAILED(hr))
             {
@@ -2383,6 +2393,7 @@ void RedRenderer::internalReset()
     sInReset = true;
     const HRESULT hr = RedGetBackend().Reset((RedGpuPresentParams*)&pp);
     sInReset = false;
+    ExitIfDeviceRemoved(hr);
     sResetLast = GetTickCount();
 
     if (SUCCEEDED(hr))
@@ -3484,6 +3495,7 @@ bool RedRenderer::BeginFrame()
     }
 
     const HRESULT hrCoop = RedGetBackend().TestCooperativeLevel();
+    ExitIfDeviceRemoved(hrCoop);
     if (!sPendingApply.bSet)
     {
         sStageArm = false;
@@ -3838,6 +3850,7 @@ void RedRenderer::EndFrame()
         {
             hr = RedGetBackend().Present(sShellChain);
         }
+        ExitIfDeviceRemoved(hr);
         bPresented = SUCCEEDED(hr);
         if (!bPresented && hr != D3DERR_DEVICELOST)
         {
@@ -3848,6 +3861,7 @@ void RedRenderer::EndFrame()
     {
         hr = RedGetBackend().Present();
     }
+    ExitIfDeviceRemoved(hr);
     LARGE_INTEGER now;
     QueryPerformanceCounter(&now);
     if (sLastPresentTicks.QuadPart != 0)
@@ -4020,6 +4034,11 @@ void RedRenderer::FlushOcclusionQueries()
 
     const bool bOcclusionFlushPoolHasRoom = PoolMath::RenderItemHasRoom(RedRenderer::m_curRenderItemOffset, 0x128c);
     if (!ensure(bOcclusionFlushPoolHasRoom))
+    {
+        return;
+    }
+
+    if (!m_systemShaders[SYSTEM_SHADER_ZPREPASS]->AcceptState(0))
     {
         return;
     }
@@ -5814,12 +5833,9 @@ void RedRenderer::pcWaitForGpu()
     }
 }
 
-void RedRenderer::pcGetDisplayModeSize(unsigned int& uiWidth, unsigned int& uiHeight)
+void RedRenderer::pcGetScreenImageSize(unsigned int& uiWidth, unsigned int& uiHeight)
 {
-    RedGpuDisplayMode mode;
-    RedGetBackend().GetDisplayMode(&mode);
-    uiWidth = mode.Width;
-    uiHeight = mode.Height;
+    RedGetBackend().GetScreenImageSize(uiWidth, uiHeight);
 }
 
 void RedRenderer::pcLockFrontBuffer(RedLockedImage& kImage)

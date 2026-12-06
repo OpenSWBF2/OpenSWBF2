@@ -1034,16 +1034,15 @@ void VidMode_Init(IDirect3D9* pD3D)
                     if (i == 0)
                     {
 
-                        RedGpuCaps renderCaps = RedRenderer::pcGetDeviceCaps();
-                        if (renderCaps.VertexShaderVersion < D3DVS_VERSION(1, 1))
+                        if (deviceCaps.VertexShaderVersion < D3DVS_VERSION(1, 1))
                         {
                             continue;
                         }
-                        if (renderCaps.PixelShaderVersion < D3DPS_VERSION(1, 1))
+                        if (deviceCaps.PixelShaderVersion < D3DPS_VERSION(1, 1))
                         {
                             continue;
                         }
-                        if (renderCaps.MaxVertexShaderConst < 0x60)
+                        if (deviceCaps.MaxVertexShaderConst < 0x60)
                         {
                             continue;
                         }

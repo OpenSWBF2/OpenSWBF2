@@ -1164,6 +1164,12 @@ void RedBackendNull::LockScreenImage(RedLockedImage& rImage)
     memset(&rImage, 0, sizeof(rImage));
 }
 
+void RedBackendNull::GetScreenImageSize(unsigned int& ruiWidth, unsigned int& ruiHeight)
+{
+    ruiWidth = 0;
+    ruiHeight = 0;
+}
+
 void RedBackendNull::UnlockScreenImage(RedLockedImage&)
 {
 }

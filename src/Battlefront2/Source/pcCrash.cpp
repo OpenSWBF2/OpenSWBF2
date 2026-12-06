@@ -607,6 +607,36 @@ void pcCrash::FatalReset(long hr, unsigned int uiFailures, unsigned int uiElapse
     TerminateNow(1);
 }
 
+static DWORD WINAPI DeviceRemovedBoxThread(LPVOID pParam)
+{
+    MessageBoxA(0, (char const*)pParam, "Star Wars Battlefront II",
+                MB_OK | MB_ICONERROR | MB_SETFOREGROUND | MB_TOPMOST);
+    return 0;
+}
+
+void pcCrash::DeviceRemovedExit(long hr)
+{
+    char acLine[96];
+    wsprintfA(acLine, "FATAL: graphics device removed hr=0x%08X, exiting with code 6\r\n", (unsigned int)hr);
+    AppendLog(acLine);
+    WriteEnsureSummary();
+    HwCursor::ReleaseClip();
+    if (!RedWarning::DialogsSuppressed())
+    {
+        char acMessage[96];
+        wsprintfA(acMessage, "The graphics device stopped working (hr=0x%08X). The game will close.",
+                  (unsigned int)hr);
+        DisableProcessWindowsGhosting();
+        HANDLE hThread = CreateThread(0, 0, DeviceRemovedBoxThread, acMessage, 0, 0);
+        if (hThread != 0)
+        {
+            WaitForSingleObject(hThread, INFINITE);
+            CloseHandle(hThread);
+        }
+    }
+    pcCrash::Exit(6);
+}
+
 void pcCrash::Reinstall()
 {
     InstallHandlers();

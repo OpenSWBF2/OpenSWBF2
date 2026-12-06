@@ -2,6 +2,8 @@
 
 #include <d3d9.h>
 
+extern const DWORD kGammaPassPS[];
+
 namespace GammaPass
 {
 

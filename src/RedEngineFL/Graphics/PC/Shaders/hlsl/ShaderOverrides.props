@@ -105,5 +105,7 @@
     <ShaderNamed Include="fill_vs" Kind="vs" Source="d3d11internal.hlsl" Entry="fill_vs" Profile5Only="true" />
     <ShaderNamed Include="fill_ps" Kind="ps" Source="d3d11internal.hlsl" Entry="fill_ps" Profile5Only="true" />
     <ShaderNamed Include="blit_ps" Kind="ps" Source="d3d11internal.hlsl" Entry="blit_ps" Profile5Only="true" />
+    <ShaderNamed Include="xyzrhw_vs" Kind="vs" Source="d3d11internal.hlsl" Entry="xyzrhw_vs" Profile5Only="true" />
+    <ShaderNamed Include="gamma_ps" Kind="ps" Source="d3d11internal.hlsl" Entry="gamma_ps" Profile5Only="true" />
   </ItemGroup>
 </Project>

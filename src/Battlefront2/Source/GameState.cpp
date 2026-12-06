@@ -867,13 +867,14 @@ void GameState::PreStateInit(bool bMission)
     Lua_Callbacks::Init();
     StringDB::Init();
 
+    RedTexture::Init();
+    RedRenderer::Init();
+
     if (bMission)
     {
         unsigned int uiMissionHash = GameLoop::mMissionScriptHash;
         if (!LoadUtil::ReadDataFile("MISSION.lvl", 0, 0, &uiMissionHash, 1, 0))
         {
-            RedTexture::Init();
-            RedRenderer::Init();
             LOG(LogLoad, Fatal, "Could not open mission.lvl");
             RedWarning::DialogBoxMessage("Could not open mission.lvl");
             pcCrash::Exit(1);
@@ -904,9 +905,6 @@ void GameState::PreStateInit(bool bMission)
             LuaHelper::CallProc("ScriptPreInit");
         }
     }
-
-    RedTexture::Init();
-    RedRenderer::Init();
 
     if (pProfile && !pProfile->mInitialized)
     {

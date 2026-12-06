@@ -27,6 +27,7 @@ namespace pcCrash
     char const* GetBuildId();
     char const* GetCrashTest();
     void FatalReset(long hr, unsigned int uiFailures, unsigned int uiElapsedMs);
+    void DeviceRemovedExit(long hr);
 #ifdef OPENSWBF2_TEST
     void InitPerturbFromCommandLine();
     void LogPerturbState();

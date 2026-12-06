@@ -152,6 +152,7 @@ public:
     long GetDisplayMode(RedGpuDisplayMode* pMode) override;
     long SetCursor(RedGpuSurface* pSurface, unsigned int uiX, unsigned int uiY) override;
     void LockScreenImage(RedLockedImage& rImage) override;
+    void GetScreenImageSize(unsigned int& ruiWidth, unsigned int& ruiHeight) override;
     void UnlockScreenImage(RedLockedImage& rImage) override;
     long CreateSaveState() override;
     bool HasSaveState() override;

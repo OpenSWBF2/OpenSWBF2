@@ -333,7 +333,6 @@
     <ClInclude Include="Graphics\PC\pcDisplayLogic.h" />
     <ClInclude Include="Graphics\PC\pcRenderTier.h" />
     <ClInclude Include="Graphics\PC\pcGammaPass.h" />
-    <ClInclude Include="Graphics\PC\pcGammaPassPS.h" />
     <ClInclude Include="Application\pc\pcFrameLimiter.h" />
     <ClInclude Include="Application\pc\pcWindow.h" />
     <ClInclude Include="Application\pc\pcMessageDrain.h" />

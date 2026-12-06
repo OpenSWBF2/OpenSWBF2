@@ -205,7 +205,7 @@ void GPUSync()
 // FUNCTION: SWBF2 0x006f37a0
 void GetFrameBufferDimensions(unsigned int& uiWidth, unsigned int& uiHeight)
 {
-    RedRenderer::pcGetDisplayModeSize(uiWidth, uiHeight);
+    RedRenderer::pcGetScreenImageSize(uiWidth, uiHeight);
 }
 
 // FUNCTION: SWBF2 0x006f37f0
@@ -312,6 +312,11 @@ bool TakeScreenShot()
 
     unsigned int uiWidth, uiHeight;
     GetFrameBufferDimensions(uiWidth, uiHeight);
+    if (uiWidth == 0 || uiHeight == 0)
+    {
+        LOG(LogRender, Warning, "Screenshot refused: no screen image");
+        return false;
+    }
     const int iIncrease = size_increase;
     const int iNumTiles = iIncrease * iIncrease;
     SamplePoint* pSamples = new SamplePoint[samples_per_pixel];

@@ -91,6 +91,11 @@ void __cdecl RedWarning::SetSuppressDialogs(bool bSuppress)
     g_bSuppressDialogs = bSuppress;
 }
 
+bool __cdecl RedWarning::DialogsSuppressed()
+{
+    return g_bSuppressDialogs;
+}
+
 // FUNCTION: SWBF2 0x006f6af0
 void RedWarning::DialogBoxMessage(char const* pcFormat, ...)
 {

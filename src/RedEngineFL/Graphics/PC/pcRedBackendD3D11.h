@@ -38,6 +38,7 @@ struct RedD3D11Texture
     ID3D11Resource* pResource;
     ID3D11ShaderResourceView* pSrv;
     void** ppLock;
+    unsigned char* pucLevelState;
     RedD3D11Surface** ppSurface;
 };
 
@@ -152,6 +153,12 @@ struct RedD3D11Adapter
     RedGpuDisplayMode* pModes;
     unsigned int uiModes;
     bool bModes;
+};
+
+struct RedD3D11Chain
+{
+    unsigned int uiWidth;
+    unsigned int uiHeight;
 };
 
 struct RedD3D11Stream
@@ -304,6 +311,7 @@ public:
     long GetDisplayMode(RedGpuDisplayMode* pMode) override;
     long SetCursor(RedGpuSurface* pSurface, unsigned int uiX, unsigned int uiY) override;
     void LockScreenImage(RedLockedImage& rImage) override;
+    void GetScreenImageSize(unsigned int& ruiWidth, unsigned int& ruiHeight) override;
     void UnlockScreenImage(RedLockedImage& rImage) override;
     long CreateSaveState() override;
     bool HasSaveState() override;
@@ -337,10 +345,18 @@ private:
     long LockLevel(RedD3D11Texture* pTexture, unsigned int uiFace, unsigned int uiLevel, void** ppBits,
                    int* piRowPitch, int* piSlicePitch, bool bRead);
     long UnlockLevel(RedD3D11Texture* pTexture, unsigned int uiFace, unsigned int uiLevel);
+    long ReadLevel(RedD3D11Texture* pTexture, unsigned int uiSub, unsigned int uiLevel, unsigned char* pucOut,
+                   unsigned int uiPitch, unsigned int uiRows, unsigned int uiSlices);
     bool LoadModes(unsigned int uiAdapter);
     void FillCaps(unsigned int uiAdapter, RedGpuCaps& rCaps);
     long CreateTargets(RedGpuPresentParams* pParams);
     void ReleaseTargets();
+    void DropChainSurface();
+    long ResizeChain(unsigned int uiWidth, unsigned int uiHeight);
+    long SizeChain(unsigned int uiWidth, unsigned int uiHeight);
+    long BuildChainSurface();
+    long PresentChain();
+    long CheckRemoved(long hr);
     void ApplyParams(const RedGpuPresentParams* pParams);
     void ResetShadow();
     void FullViewport(RedGpuSurface* pSurface);
@@ -359,6 +375,7 @@ private:
     bool Flush(unsigned long ulType);
     long DrawFan(unsigned int uiStart, unsigned int uiPrims);
     bool WarnOnce(unsigned int uiBit);
+    void* MapConstants(ID3D11Buffer* pBuffer);
     long CreateInternalObjects();
     long CreateEmptyViews();
     ID3D11ShaderResourceView* EmptySrv(unsigned int uiStage);
@@ -369,6 +386,7 @@ private:
     void UnbindSurfaceSrv(const RedD3D11Surface* pSurface);
     void BindInternalTargets(const RedD3D11Surface* pColor, ID3D11DepthStencilView* pDsv);
     ID3D11ShaderResourceView* SourceView(RedD3D11Surface* pSurface);
+    RedD3D11Surface* ResolvedSource(RedD3D11Surface* pSurface);
     long BlitRect(RedD3D11Surface* pSource, const RedGpuRect& rSource, RedD3D11Surface* pDest,
                   const RedGpuRect& rDest, unsigned long ulFilter);
     void CaptureState(RedD3D11SaveState* pState);
@@ -394,9 +412,18 @@ private:
     ID3D11InfoQueue* m_pInfoQueue;
     unsigned int m_uiAdapter;
     unsigned int m_uiSyncInterval;
-    bool m_bFullScreenWarned;
+    unsigned int m_uiChainFlags;
+    bool m_bTearing;
+    bool m_bExclusive;
+    bool m_bExclusiveRefused;
+    bool m_bRemoved;
+    ID3D11Texture2D* m_pChainBuffer;
     RedD3D11Surface m_kBackBuffer;
     RedD3D11Surface m_kAutoDepth;
+    RedD3D11Surface m_kResolve;
+    ID3D11Texture2D* m_pScreenRead;
+    RedD3D11Chain m_kChain;
+    RedD3D11Surface m_kChainSurface;
 
     unsigned long m_aulRenderState[256];
     unsigned long m_aulStageState[8][33];
@@ -435,6 +462,8 @@ private:
     ID3D11VertexShader* m_pFillVertex;
     ID3D11PixelShader* m_pFillPixel;
     ID3D11PixelShader* m_pBlitPixel;
+    ID3D11VertexShader* m_pXyzrhwVertex;
+    ID3D11InputLayout* m_pXyzrhwLayout;
     ID3D11Buffer* m_pInternalConst;
     ID3D11BlendState* m_apInternalBlend[2];
     ID3D11DepthStencilState* m_apClearDepth[4];
