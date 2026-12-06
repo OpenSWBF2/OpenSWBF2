@@ -35,8 +35,8 @@
       <GenerateMapFile>true</GenerateMapFile>
       <ProgramDatabaseFile>$(OutDir)$(TargetName).pdb</ProgramDatabaseFile>
       <MapFileName>$(IntDir)$(TargetName).map</MapFileName>
-      <AdditionalDependencies Condition="'$(Platform)'=='Win32'">kernel32.lib;user32.lib;gdi32.lib;advapi32.lib;winmm.lib;d3d9.lib;d3d11.lib;dxgi.lib;d3dx9.lib;ws2_32.lib;dinput8.lib;dxguid.lib;dsound.lib;ole32.lib;dmoguids.lib;$(IntDir)FFmpegFL\openswbf2-ffmpeg.lib;lib\Win32\steam_api.lib;lib\Win32\Galaxy.lib;delayimp.lib</AdditionalDependencies>
-      <AdditionalDependencies Condition="'$(Platform)'=='x64'">kernel32.lib;user32.lib;gdi32.lib;advapi32.lib;winmm.lib;d3d9.lib;d3d11.lib;dxgi.lib;d3dx9.lib;ws2_32.lib;dinput8.lib;dxguid.lib;dsound.lib;ole32.lib;dmoguids.lib;$(IntDir)FFmpegFL\openswbf2-ffmpeg.lib;$(IntDir)steam_api64.lib;$(IntDir)Galaxy64.lib;delayimp.lib</AdditionalDependencies>
+      <AdditionalDependencies Condition="'$(Platform)'=='Win32'">kernel32.lib;user32.lib;gdi32.lib;advapi32.lib;winmm.lib;d3d9.lib;d3d11.lib;dxgi.lib;ws2_32.lib;dinput8.lib;dxguid.lib;dsound.lib;ole32.lib;dmoguids.lib;$(IntDir)FFmpegFL\openswbf2-ffmpeg.lib;lib\Win32\steam_api.lib;lib\Win32\Galaxy.lib;delayimp.lib</AdditionalDependencies>
+      <AdditionalDependencies Condition="'$(Platform)'=='x64'">kernel32.lib;user32.lib;gdi32.lib;advapi32.lib;winmm.lib;d3d9.lib;d3d11.lib;dxgi.lib;ws2_32.lib;dinput8.lib;dxguid.lib;dsound.lib;ole32.lib;dmoguids.lib;$(IntDir)FFmpegFL\openswbf2-ffmpeg.lib;$(IntDir)steam_api64.lib;$(IntDir)Galaxy64.lib;delayimp.lib</AdditionalDependencies>
       <DelayLoadDLLs Condition="'$(Platform)'=='Win32'">steam_api.dll;Galaxy.dll</DelayLoadDLLs>
       <DelayLoadDLLs Condition="'$(Platform)'=='x64'">steam_api64.dll;Galaxy64.dll</DelayLoadDLLs>
     </Link>
@@ -71,6 +71,7 @@
     <ClCompile Include="src\PebbleFL\pc\pcD3dxPort.cpp" />
     <ClCompile Include="src\PebbleFL\pc\pcD3dxLink.cpp" />
     <ClCompile Include="src\PebbleFL\pc\pcD3dxLinkX64.cpp" Condition="'$(Platform)'=='x64'" />
+    <ClCompile Include="src\PebbleFL\pc\pcD3dxPortX64.cpp" Condition="'$(Platform)'=='x64'" />
     <ClCompile Include="src\PebbleFL\pc\pcD3dxLinkX86.cpp" Condition="'$(Platform)'=='Win32'" />
     <MASM Include="src\PebbleFL\pc\pcD3dxX87X64.asm" Condition="'$(Platform)'=='x64'" />
     <MASM Include="src\PebbleFL\pc\pcD3dxX87X86.asm" Condition="'$(Platform)'=='Win32'" />
@@ -1141,6 +1142,8 @@
     <ClInclude Include="src\PebbleFL\Common\PblVector.h" />
     <ClInclude Include="src\PebbleFL\pc\pcD3dxMath.h" />
     <ClInclude Include="src\PebbleFL\pc\pcD3dxPort.h" />
+    <ClInclude Include="src\PebbleFL\pc\pcD3dxPortX64.h" Condition="'$(Platform)'=='x64'" />
+    <ClInclude Include="src\PebbleFL\pc\pcD3dxX87.h" />
     <ClInclude Include="src\PebbleFL\pc\pcPblMath.h" />
     <ClInclude Include="src\PebbleFL\pc\pcPblMatrix.inl" />
     <ClInclude Include="src\PebbleFL\pc\pcPblVector.inl" />
@@ -1320,33 +1323,12 @@
     <WriteLinesToFile File="$(OutDir)steam_appid.txt" Lines="6060" Overwrite="true" />
     <MakeDir Directories="$(OutDir)SaveGames" />
   </Target>
-  <PropertyGroup>
-    <D3dxCache>$(LOCALAPPDATA)\OpenSWBF2\vendor\</D3dxCache>
-    <D3dxNupkgName>microsoft.dxsdk.d3dx.$(D3dxVersion).nupkg</D3dxNupkgName>
-    <D3dxNupkg>$(D3dxCache)$(D3dxNupkgName)</D3dxNupkg>
-    <D3dxDir>$(D3dxCache)$(D3dxVersion)\</D3dxDir>
-    <D3dxArch Condition="'$(Platform)'=='Win32'">x86</D3dxArch>
-    <D3dxArch Condition="'$(Platform)'=='x64'">x64</D3dxArch>
-    <D3dxDll>$(D3dxDir)build\native\release\bin\$(D3dxArch)\D3DX9_43.dll</D3dxDll>
-    <D3dxDllSha256 Condition="'$(Platform)'=='Win32'">$(D3dxWin32Sha256)</D3dxDllSha256>
-    <D3dxDllSha256 Condition="'$(Platform)'=='x64'">$(D3dxX64Sha256)</D3dxDllSha256>
-    <D3dxDownloadName>$(D3dxNupkgName).$([System.Guid]::NewGuid().ToString('N')).download</D3dxDownloadName>
-  </PropertyGroup>
-  <Target Name="StageVendor" AfterTargets="Build" Condition="'$(SWBF2_NOSTAGE)' != 'true'">
+  <Target Name="DeleteStaleDlls" AfterTargets="Build">
     <Delete Files="$(OutDir)unicows.dll" />
     <Delete Files="$(OutDir)binkw32.dll" />
-    <DownloadFile Condition="!Exists('$(D3dxNupkg)')" SourceUrl="$(D3dxNupkgUrl)" DestinationFolder="$(D3dxCache)" DestinationFileName="$(D3dxDownloadName)" />
-    <VerifyFileHash Condition="!Exists('$(D3dxNupkg)')" File="$(D3dxCache)$(D3dxDownloadName)" Algorithm="SHA256" Hash="$(D3dxNupkgSha256)" />
-    <Move Condition="!Exists('$(D3dxNupkg)')" SourceFiles="$(D3dxCache)$(D3dxDownloadName)" DestinationFiles="$(D3dxNupkg)" />
-    <Delete Files="$(D3dxCache)$(D3dxDownloadName)" />
-    <VerifyFileHash File="$(D3dxNupkg)" Algorithm="SHA256" Hash="$(D3dxNupkgSha256)" />
-    <GetFileHash Condition="Exists('$(D3dxDll)')" Files="$(D3dxDll)" Algorithm="SHA256">
-      <Output TaskParameter="Hash" PropertyName="D3dxDllHash" />
-    </GetFileHash>
-    <Unzip Condition="'$(D3dxDllHash)' != '$(D3dxDllSha256)'" SourceFiles="$(D3dxNupkg)" DestinationFolder="$(D3dxDir)" Include="build\native\release\bin\**\D3DX9_43.dll" SkipUnchangedFiles="false" OverwriteReadOnlyFiles="true" />
-    <VerifyFileHash Condition="'$(Platform)'=='Win32'" File="$(D3dxDll)" Algorithm="SHA256" Hash="$(D3dxWin32Sha256)" />
-    <VerifyFileHash Condition="'$(Platform)'=='x64'" File="$(D3dxDll)" Algorithm="SHA256" Hash="$(D3dxX64Sha256)" />
-    <Copy SourceFiles="$(D3dxDll)" DestinationFiles="$(OutDir)d3dx9_43.dll" SkipUnchangedFiles="true" />
+    <Delete Files="$(OutDir)d3dx9_43.dll" />
+  </Target>
+  <Target Name="StageVendor" AfterTargets="Build" Condition="'$(SWBF2_NOSTAGE)' != 'true'">
     <VerifyFileHash Condition="'$(Platform)'=='x64' and '$(SWBF2_VENDOR_X64)' != '' and Exists('$(SWBF2_VENDOR_X64)\steam_api64.dll')" File="$(SWBF2_VENDOR_X64)\steam_api64.dll" Algorithm="SHA256" Hash="$(SteamApi64Sha256)" />
     <Copy Condition="'$(Platform)'=='x64' and '$(SWBF2_VENDOR_X64)' != '' and Exists('$(SWBF2_VENDOR_X64)\steam_api64.dll')" SourceFiles="$(SWBF2_VENDOR_X64)\steam_api64.dll" DestinationFiles="$(OutDir)steam_api64.dll" SkipUnchangedFiles="true" />
     <Message Importance="high" Condition="'$(Platform)'=='x64' and '$(SWBF2_VENDOR_X64)' == ''" Text="SWBF2_VENDOR_X64 not set" />

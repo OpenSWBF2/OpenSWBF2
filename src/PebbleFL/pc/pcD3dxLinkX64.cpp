@@ -1,6 +1,6 @@
 #include "PebbleFL/pc/pcD3dxMath.h"
 
-#include "PebbleFL/pc/pcD3dxPort.h"
+#include "PebbleFL/pc/pcD3dxPortX64.h"
 
 extern "C"
 {

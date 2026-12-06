@@ -7,9 +7,7 @@ Repo where I'm playing around with new features and modernization. Nothing here 
 
 - Visual Studio 2022 (17.x) with the "Desktop development with C++" workload and the v143 x64/x86 build tools on 64-bit Windows; the build uses the 64-bit-hosted compiler for both platforms (the project builds as C++17 with `/permissive`)
   https://visualstudio.microsoft.com/vs/
-- Windows SDK 10.0.26100.0
-- DirectX SDK (June 2010), which sets DXSDK_DIR (only d3dx9 is used from it)
-  https://www.microsoft.com/en-us/download/details.aspx?id=6812
+- Windows SDK 10.0.26100.0, which also provides Direct3D 9 and 11, DirectInput and DirectSound
 
 ## Runtime requirements
 
@@ -20,7 +18,13 @@ Repo where I'm playing around with new features and modernization. Nothing here 
 - Visual C++ Redistributable for Visual Studio 2013 (x86), which provides `msvcr120.dll` and `msvcp120.dll` for the x86 Galaxy DLLs; only x86 Galaxy online play needs it, and the Win64 build does not use it
   https://support.microsoft.com/help/3179560
 
-`openswbf2-ffmpeg.dll`, which decodes the movies, is built from `src/FFmpegFL` under the LGPL v2.1 or later and ships beside the exe with `NOTICE.txt` and `COPYING.LGPLv2.1`. The CRT is not shipped beside the exe; install the official redistributables. The DirectX End-User Runtime is not needed: `d3dx9_43.dll` ships beside the exe. The build downloads `Microsoft.DXSDK.D3DX` 9.29.952.8 from nuget.org once into `%LOCALAPPDATA%\OpenSWBF2\vendor`, checks it against the hashes in `lib\vendor-pins.props`, and copies its `D3DX9_43.dll` for the build's platform. Later builds use the cached copy and work offline.
+`openswbf2-ffmpeg.dll`, which decodes the movies, is built from `src/FFmpegFL` under the LGPL v2.1 or later and ships beside the exe with `NOTICE.txt` and `COPYING.LGPLv2.1`. The CRT is not shipped beside the exe; install the official redistributables. No DirectX runtime or d3dx DLL is needed beside the exe.
+
+## Renderers
+
+Direct3D 11 is the default renderer; `-renderer d3d9` selects Direct3D 9. The exe always loads `d3d9.dll`, but only `-renderer d3d9` draws through it; Direct3D 11 uses it only at startup to probe the display modes. A replacement `d3d9.dll` beside the exe, which is how Shader Patch installs, is therefore used for drawing only with `-renderer d3d9`.
+
+Shader programs in `.lvl` shader chunks are never loaded on either renderer. Each program is matched by hash against the retail programs, and the game's own rebuilt version of the matching program is used instead. A shader definition that uses a program with no match, as a mod shader chunk with its own programs does, is refused with a warning on both renderers.
 
 ## Build
 

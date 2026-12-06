@@ -249,8 +249,7 @@ public:
     long LockRect(RedGpuSurface* pSurface, RedGpuLockedRect* pRect, unsigned long ulFlags) override;
     long UnlockRect(RedGpuSurface* pSurface) override;
     long GetDesc(RedGpuSurface* pSurface, RedGpuSurfaceDesc* pDesc) override;
-    long CheckTextureRequirements(unsigned int* puiWidth, unsigned int* puiHeight, unsigned int* puiLevels,
-                                  unsigned long ulUsage, RedFormat* peFormat, RedPool ePool) override;
+    long CheckTextureFormat(unsigned long ulUsage, RedFormat eFormat) override;
     long LoadSurfaceFromSurface(RedGpuSurface* pDest, RedGpuSurface* pSource) override;
 
     long CreateVertexBuffer(unsigned int uiLength, unsigned long ulUsage, unsigned long ulFVF, RedPool ePool,

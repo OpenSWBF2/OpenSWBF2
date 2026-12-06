@@ -479,9 +479,7 @@ public:
     virtual long LockRect(RedGpuSurface* pSurface, RedGpuLockedRect* pRect, unsigned long ulFlags) = 0;
     virtual long UnlockRect(RedGpuSurface* pSurface) = 0;
     virtual long GetDesc(RedGpuSurface* pSurface, RedGpuSurfaceDesc* pDesc) = 0;
-    virtual long CheckTextureRequirements(unsigned int* puiWidth, unsigned int* puiHeight,
-                                          unsigned int* puiLevels, unsigned long ulUsage, RedFormat* peFormat,
-                                          RedPool ePool) = 0;
+    virtual long CheckTextureFormat(unsigned long ulUsage, RedFormat eFormat) = 0;
     virtual long LoadSurfaceFromSurface(RedGpuSurface* pDest, RedGpuSurface* pSource) = 0;
 
     virtual long CreateVertexBuffer(unsigned int uiLength, unsigned long ulUsage, unsigned long ulFVF, RedPool ePool,

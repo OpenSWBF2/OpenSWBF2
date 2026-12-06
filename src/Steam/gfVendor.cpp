@@ -127,23 +127,6 @@ bool ProbeAndBind(const char* pcName, ServiceState& kState)
     return false;
 }
 
-const char* LoadedPath(const wchar_t* pwcModule, char* pcOut, int iSize)
-{
-    HMODULE hModule = GetModuleHandleW(pwcModule);
-    if (!hModule)
-    {
-        return "none";
-    }
-    wchar_t awcPath[kPathChars];
-    const DWORD uLen = GetModuleFileNameW(hModule, awcPath, kPathChars);
-    if (uLen == 0 || uLen >= kPathChars ||
-        WideCharToMultiByte(CP_ACP, 0, awcPath, -1, pcOut, iSize, 0, 0) == 0)
-    {
-        return "unknown";
-    }
-    return pcOut;
-}
-
 }
 
 extern "C" const PfnDliHook __pfnDliFailureHook2 = DelayLoadFailure;
@@ -183,11 +166,9 @@ void gf::vendor::WriteLog()
                 sServices[i].pcDll ? sServices[i].pcDll : "none", sServices[i].acReason);
         }
     }
-    char acD3dx[kPathChars];
-    LOG(LogCore, Inform, "Vendor steam=%s galaxy=%s d3dx9=%s msvcr120=%d msvcp120=%d",
+    LOG(LogCore, Inform, "Vendor steam=%s galaxy=%s msvcr120=%d msvcp120=%d",
         sServices[SERVICE_STEAM].bOn ? "on" : "off", sServices[SERVICE_GALAXY].bOn ? "on" : "off",
-        LoadedPath(L"d3dx9_43.dll", acD3dx, (int)sizeof(acD3dx)), GetModuleHandleW(L"msvcr120.dll") != 0 ? 1 : 0,
-        GetModuleHandleW(L"msvcp120.dll") != 0 ? 1 : 0);
+        GetModuleHandleW(L"msvcr120.dll") != 0 ? 1 : 0, GetModuleHandleW(L"msvcp120.dll") != 0 ? 1 : 0);
     for (int i = 0; i < CSteamAPIContext::kInterfaceCount; ++i)
     {
         if (suSteamInterfaces & (1u << i))

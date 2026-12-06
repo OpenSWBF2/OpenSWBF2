@@ -82,6 +82,9 @@ bool IsCompressedFormat(unsigned int uiFormat);
 
 int BytesFromFormat(unsigned int uiFormat);
 
+bool ToArgb(unsigned int uiFormat, const unsigned char* pucSrc, unsigned int uiSrcPitch, unsigned char* pucDst,
+            unsigned int uiDstPitch, unsigned int uiWidth, unsigned int uiHeight);
+
 bool Read(unsigned int uiSize, const FuncsT& rFuncs, ResultT& rResult, const char*& rpcRefusal);
 
 bool LocalizedName(const char* pcName, const char* pcPrefix, const char* pcLanguage, char* pcOut, unsigned int uiOut);

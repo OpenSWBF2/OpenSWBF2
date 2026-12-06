@@ -22,12 +22,11 @@
     <Import Project="$(VCTargetsPath)\BuildCustomizations\masm.props" />
   </ImportGroup>
   <Import Project="..\OpenSWBF2.Platform.props" />
-  <Import Project="..\lib\vendor-pins.props" />
   <PropertyGroup>
     <TargetName>OpenSWBF2Tests</TargetName>
     <LinkIncremental>false</LinkIncremental>
     <GenerateManifest>false</GenerateManifest>
-    <IncludePath>$(VC_IncludePath);$(WindowsSDK_IncludePath);$(DXSDK_DIR)Include</IncludePath>
+    <IncludePath>$(VC_IncludePath);$(WindowsSDK_IncludePath)</IncludePath>
     <OutDir>$(MSBuildThisFileDirectory)..\bin\Tests\$(OpenSWBF2PlatformDir)\$(Configuration)\</OutDir>
     <IntDir>$(MSBuildThisFileDirectory)..\obj\Tests\$(OpenSWBF2PlatformDir)\$(Configuration)\</IntDir>
   </PropertyGroup>
@@ -56,7 +55,7 @@
     <Link>
       <SubSystem>Console</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
-      <AdditionalDependencies>ws2_32.lib;d3dx9.lib;winmm.lib;user32.lib;advapi32.lib;kernel32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>ws2_32.lib;winmm.lib;user32.lib;advapi32.lib;kernel32.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)'=='Debug'">
@@ -103,6 +102,10 @@
     <ClCompile Include="..\src\PebbleFL\Common\PblVector.cpp" />
     <ClCompile Include="..\src\PebbleFL\pc\pcPblMatrix.cpp" />
     <ClCompile Include="..\src\PebbleFL\pc\pcD3dxPort.cpp" />
+    <ClCompile Include="..\src\PebbleFL\pc\pcD3dxPortX64.cpp" Condition="'$(Platform)'=='x64'" />
+    <ClCompile Include="..\src\PebbleFL\pc\pcD3dxLink.cpp" />
+    <ClCompile Include="..\src\PebbleFL\pc\pcD3dxLinkX64.cpp" Condition="'$(Platform)'=='x64'" />
+    <ClCompile Include="..\src\PebbleFL\pc\pcD3dxLinkX86.cpp" Condition="'$(Platform)'=='Win32'" />
     <ClCompile Include="..\src\RedEngineFL\geometry\IntersectionOps.cpp" />
     <ClCompile Include="..\src\RedEngineFL\geometry\PolyPolyTest2D.cpp" />
     <ClCompile Include="..\src\RedEngineFL\geometry\Primitives.cpp" />
@@ -254,32 +257,8 @@
   <ImportGroup Label="ExtensionTargets">
     <Import Project="$(VCTargetsPath)\BuildCustomizations\masm.targets" />
   </ImportGroup>
-  <PropertyGroup>
-    <D3dxCache>$(LOCALAPPDATA)\OpenSWBF2\vendor\</D3dxCache>
-    <D3dxNupkgName>microsoft.dxsdk.d3dx.$(D3dxVersion).nupkg</D3dxNupkgName>
-    <D3dxNupkg>$(D3dxCache)$(D3dxNupkgName)</D3dxNupkg>
-    <D3dxDir>$(D3dxCache)$(D3dxVersion)\</D3dxDir>
-    <D3dxArch Condition="'$(Platform)'=='Win32'">x86</D3dxArch>
-    <D3dxArch Condition="'$(Platform)'=='x64'">x64</D3dxArch>
-    <D3dxDll>$(D3dxDir)build\native\release\bin\$(D3dxArch)\D3DX9_43.dll</D3dxDll>
-    <D3dxDllSha256 Condition="'$(Platform)'=='Win32'">$(D3dxWin32Sha256)</D3dxDllSha256>
-    <D3dxDllSha256 Condition="'$(Platform)'=='x64'">$(D3dxX64Sha256)</D3dxDllSha256>
-    <D3dxDownloadName>$(D3dxNupkgName).$([System.Guid]::NewGuid().ToString('N')).download</D3dxDownloadName>
-  </PropertyGroup>
-  <Target Name="StageTestsD3dx" AfterTargets="Build">
-    <DownloadFile Condition="!Exists('$(D3dxNupkg)')" SourceUrl="$(D3dxNupkgUrl)" DestinationFolder="$(D3dxCache)" DestinationFileName="$(D3dxDownloadName)" />
-    <VerifyFileHash Condition="!Exists('$(D3dxNupkg)')" File="$(D3dxCache)$(D3dxDownloadName)" Algorithm="SHA256" Hash="$(D3dxNupkgSha256)" />
-    <Move Condition="!Exists('$(D3dxNupkg)')" SourceFiles="$(D3dxCache)$(D3dxDownloadName)" DestinationFiles="$(D3dxNupkg)" />
-    <Delete Files="$(D3dxCache)$(D3dxDownloadName)" />
-    <VerifyFileHash File="$(D3dxNupkg)" Algorithm="SHA256" Hash="$(D3dxNupkgSha256)" />
-    <GetFileHash Condition="Exists('$(D3dxDll)')" Files="$(D3dxDll)" Algorithm="SHA256">
-      <Output TaskParameter="Hash" PropertyName="D3dxDllHash" />
-    </GetFileHash>
-    <Unzip Condition="'$(D3dxDllHash)' != '$(D3dxDllSha256)'" SourceFiles="$(D3dxNupkg)" DestinationFolder="$(D3dxDir)" Include="build\native\release\bin\**\D3DX9_43.dll" SkipUnchangedFiles="false" OverwriteReadOnlyFiles="true" />
-    <VerifyFileHash File="$(D3dxDll)" Algorithm="SHA256" Hash="$(D3dxDllSha256)" />
-    <Copy SourceFiles="$(D3dxDll)" DestinationFiles="$(OutDir)d3dx9_43.dll" SkipUnchangedFiles="true" />
-  </Target>
   <Target Name="StageTestsFFmpeg" AfterTargets="Build">
+    <Delete Files="$(OutDir)d3dx9_43.dll" />
     <Copy SourceFiles="$(MSBuildThisFileDirectory)..\bin\$(OpenSWBF2PlatformDir)\$(Configuration)\openswbf2-ffmpeg.dll;$(MSBuildThisFileDirectory)..\src\FFmpegFL\COPYING.LGPLv2.1;$(MSBuildThisFileDirectory)..\src\FFmpegFL\NOTICE.txt" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
   </Target>
 </Project>

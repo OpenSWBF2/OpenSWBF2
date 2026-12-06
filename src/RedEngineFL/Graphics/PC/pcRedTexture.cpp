@@ -329,9 +329,7 @@ _D3DFORMAT RedTexture::pcChooseFormat(const _D3DFORMAT* aFormats, int iNumFormat
 
     if (iNumFormats == 1)
     {
-        RedFormat format = (RedFormat)aFormats[0];
-        if (RedGetBackend().CheckTextureRequirements(0, 0, 0, 0, &format, RED_POOL_MANAGED) != RED_OK
-            || format != (RedFormat)aFormats[0])
+        if (RedGetBackend().CheckTextureFormat(0, (RedFormat)aFormats[0]) != RED_OK)
         {
             return D3DFMT_UNKNOWN;
         }
@@ -349,12 +347,7 @@ _D3DFORMAT RedTexture::pcChooseFormat(const _D3DFORMAT* aFormats, int iNumFormat
     for (int i = 0; i < iNumFormats; i++)
     {
         const int iBytes = pcGetBytesFromFormat(aFormats[i]);
-        RedFormat format = (RedFormat)aFormats[i];
-        if (FAILED(RedGetBackend().CheckTextureRequirements(0, 0, 0, 0, &format, RED_POOL_MANAGED)))
-        {
-            continue;
-        }
-        if (format != (RedFormat)aFormats[i])
+        if (FAILED(RedGetBackend().CheckTextureFormat(0, (RedFormat)aFormats[i])))
         {
             continue;
         }

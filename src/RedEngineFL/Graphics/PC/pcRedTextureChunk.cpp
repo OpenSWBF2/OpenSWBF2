@@ -503,6 +503,230 @@ bool ReadRoot(WalkT& rWalk, unsigned int uiSize)
     return true;
 }
 
+unsigned int Load(const unsigned char* pucIn, unsigned int uiBytes)
+{
+    unsigned int uiValue = 0;
+    for (unsigned int i = 0; i < uiBytes; i++)
+    {
+        uiValue |= (unsigned int)pucIn[i] << (i * 8);
+    }
+    return uiValue;
+}
+
+unsigned int Unorm(unsigned int uiValue, unsigned int uiMax)
+{
+    return (uiValue * 510 + uiMax) / (uiMax * 2);
+}
+
+unsigned int Argb(unsigned int uiA, unsigned int uiR, unsigned int uiG, unsigned int uiB)
+{
+    return (uiA << 24) | (uiR << 16) | (uiG << 8) | uiB;
+}
+
+unsigned int Signed(unsigned int uiValue)
+{
+    const int iValue = (int)(signed char)uiValue;
+    return Unorm((unsigned int)((iValue < -127 ? -127 : iValue) + 127), 254);
+}
+
+unsigned int PixelToArgb(unsigned int uiFormat, const unsigned char* pucIn)
+{
+    const unsigned int uiValue = Load(pucIn, (unsigned int)BytesFromFormat(uiFormat));
+    switch (uiFormat)
+    {
+    case FORMAT_A8R8G8B8:
+        return uiValue;
+    case FORMAT_X8R8G8B8:
+    case FORMAT_R8G8B8:
+        return uiValue | 0xFF000000u;
+    case FORMAT_A8B8G8R8:
+        return Argb(pucIn[3], pucIn[0], pucIn[1], pucIn[2]);
+    case FORMAT_X8B8G8R8:
+        return Argb(0xFF, pucIn[0], pucIn[1], pucIn[2]);
+    case FORMAT_R5G6B5:
+        return Argb(0xFF, Unorm((uiValue >> 11) & 31, 31), Unorm((uiValue >> 5) & 63, 63), Unorm(uiValue & 31, 31));
+    case FORMAT_X1R5G5B5:
+    case FORMAT_A1R5G5B5:
+        return Argb(uiFormat == FORMAT_A1R5G5B5 ? (uiValue >> 15) * 0xFF : 0xFF, Unorm((uiValue >> 10) & 31, 31),
+                    Unorm((uiValue >> 5) & 31, 31), Unorm(uiValue & 31, 31));
+    case FORMAT_X4R4G4B4:
+    case FORMAT_A4R4G4B4:
+        return Argb(uiFormat == FORMAT_A4R4G4B4 ? Unorm(uiValue >> 12, 15) : 0xFF, Unorm((uiValue >> 8) & 15, 15),
+                    Unorm((uiValue >> 4) & 15, 15), Unorm(uiValue & 15, 15));
+    case FORMAT_R3G3B2:
+    case FORMAT_A8R3G3B2:
+        return Argb(uiFormat == FORMAT_A8R3G3B2 ? uiValue >> 8 : 0xFF, Unorm((uiValue >> 5) & 7, 7),
+                    Unorm((uiValue >> 2) & 7, 7), Unorm(uiValue & 3, 3));
+    case FORMAT_A8:
+        return Argb(uiValue, 0, 0, 0);
+    case FORMAT_A2B10G10R10:
+        return Argb(Unorm(uiValue >> 30, 3), Unorm(uiValue & 1023, 1023), Unorm((uiValue >> 10) & 1023, 1023),
+                    Unorm((uiValue >> 20) & 1023, 1023));
+    case FORMAT_A2R10G10B10:
+        return Argb(Unorm(uiValue >> 30, 3), Unorm((uiValue >> 20) & 1023, 1023), Unorm((uiValue >> 10) & 1023, 1023),
+                    Unorm(uiValue & 1023, 1023));
+    case FORMAT_G16R16:
+        return Argb(0xFF, Unorm(uiValue & 0xFFFF, 0xFFFF), Unorm(uiValue >> 16, 0xFFFF), 0xFF);
+    case FORMAT_A16B16G16R16:
+        return Argb(Unorm(Load(pucIn + 6, 2), 0xFFFF), Unorm(Load(pucIn, 2), 0xFFFF), Unorm(Load(pucIn + 2, 2), 0xFFFF),
+                    Unorm(Load(pucIn + 4, 2), 0xFFFF));
+    case FORMAT_L8:
+        return Argb(0xFF, uiValue, uiValue, uiValue);
+    case FORMAT_A8L8:
+        return Argb(uiValue >> 8, uiValue & 0xFF, uiValue & 0xFF, uiValue & 0xFF);
+    case FORMAT_A4L4:
+    {
+        const unsigned int uiL = Unorm(uiValue & 15, 15);
+        return Argb(Unorm(uiValue >> 4, 15), uiL, uiL, uiL);
+    }
+    case FORMAT_L16:
+    {
+        const unsigned int uiL = Unorm(uiValue, 0xFFFF);
+        return Argb(0xFF, uiL, uiL, uiL);
+    }
+    case FORMAT_V8U8:
+        return Argb(0xFF, Signed(uiValue & 0xFF), Signed(uiValue >> 8), 0xFF);
+    default:
+        return 0;
+    }
+}
+
+void BlockToArgb(unsigned int uiFormat, const unsigned char* pucIn, unsigned int auiOut[16])
+{
+    unsigned int auiAlpha[16];
+    unsigned int auiSteps[16];
+    const unsigned char* pucColor = pucIn + 8;
+    const unsigned long long ullAlpha =
+        (unsigned long long)Load(pucIn + 2, 4) | ((unsigned long long)Load(pucIn + 6, 2) << 32);
+    for (unsigned int i = 0; i < 16; i++)
+    {
+        auiSteps[i] = 1;
+        if (uiFormat == FORMAT_DXT2 || uiFormat == FORMAT_DXT3)
+        {
+            auiAlpha[i] = ((pucIn[i / 2] >> ((i & 1) * 4)) & 15) * 17;
+        }
+        else if (uiFormat == FORMAT_DXT4 || uiFormat == FORMAT_DXT5)
+        {
+            const unsigned int uiCode = (unsigned int)(ullAlpha >> (i * 3)) & 7;
+            const unsigned int uiSteps = pucIn[0] > pucIn[1] ? 7 : 5;
+            if (uiCode < 2)
+            {
+                auiAlpha[i] = pucIn[uiCode];
+            }
+            else if (uiSteps == 5 && uiCode > 5)
+            {
+                auiAlpha[i] = uiCode == 6 ? 0 : 0xFF;
+            }
+            else
+            {
+                auiAlpha[i] = (uiSteps + 1 - uiCode) * pucIn[0] + (uiCode - 1) * pucIn[1];
+                auiSteps[i] = uiSteps;
+            }
+        }
+        else
+        {
+            auiAlpha[i] = 0xFF;
+            pucColor = pucIn;
+        }
+    }
+
+    const unsigned int uiColor0 = Load(pucColor, 2);
+    const unsigned int uiColor1 = Load(pucColor + 2, 2);
+    const bool bFour = uiFormat != FORMAT_DXT1 || uiColor0 > uiColor1;
+    const bool bPremultiplied = uiFormat == FORMAT_DXT2 || uiFormat == FORMAT_DXT4;
+    const unsigned int uiIndices = Load(pucColor + 4, 4);
+    static const unsigned int kauiShift[3] = { 11, 5, 0 };
+    static const unsigned int kauiMax[3] = { 31, 63, 31 };
+    for (unsigned int i = 0; i < 16; i++)
+    {
+        const unsigned int uiCode = (uiIndices >> (i * 2)) & 3;
+        if (!bFour && uiCode == 3)
+        {
+            auiOut[i] = 0;
+            continue;
+        }
+        const unsigned int uiWeight0 = uiCode == 0 ? 1 : (uiCode == 1 ? 0 : (bFour ? 4 - uiCode : 1));
+        const unsigned int uiWeight1 = uiCode == 0 ? 0 : (uiCode == 1 ? 1 : (bFour ? uiCode - 1 : 1));
+        const unsigned int uiParts = uiWeight0 + uiWeight1;
+        const unsigned int uiA = auiAlpha[i];
+        const unsigned int uiAlphaSteps = auiSteps[i];
+        unsigned int uiArgb = ((uiA * 2 + uiAlphaSteps) / (uiAlphaSteps * 2)) << 24;
+        for (unsigned int c = 0; c < 3; c++)
+        {
+            const unsigned int uiMax = kauiMax[c];
+            const unsigned int uiSum = uiWeight0 * ((uiColor0 >> kauiShift[c]) & uiMax) +
+                                       uiWeight1 * ((uiColor1 >> kauiShift[c]) & uiMax);
+            const unsigned int uiScale = uiParts * uiMax;
+            unsigned int uiValue;
+            if (!bPremultiplied)
+            {
+                uiValue = (uiSum * 510 + uiScale) / (uiScale * 2);
+            }
+            else if (uiA == 0)
+            {
+                uiValue = 0;
+            }
+            else
+            {
+                uiValue = (uiSum * 65025 * uiAlphaSteps * 2 + uiScale * uiA) / (uiScale * uiA * 2);
+                uiValue = uiValue > 0xFF ? 0xFF : uiValue;
+            }
+            uiArgb |= uiValue << (16 - c * 8);
+        }
+        auiOut[i] = uiArgb;
+    }
+}
+
+void Store(unsigned char* pucOut, unsigned int uiArgb)
+{
+    pucOut[0] = (unsigned char)uiArgb;
+    pucOut[1] = (unsigned char)(uiArgb >> 8);
+    pucOut[2] = (unsigned char)(uiArgb >> 16);
+    pucOut[3] = (unsigned char)(uiArgb >> 24);
+}
+
+}
+
+bool ToArgb(unsigned int uiFormat, const unsigned char* pucSrc, unsigned int uiSrcPitch, unsigned char* pucDst,
+            unsigned int uiDstPitch, unsigned int uiWidth, unsigned int uiHeight)
+{
+    if (IsCompressedFormat(uiFormat))
+    {
+        const unsigned int uiBlockBytes = uiFormat == FORMAT_DXT1 ? 8 : 16;
+        for (unsigned int by = 0; by < uiHeight; by += 4)
+        {
+            const unsigned char* pucBlock = pucSrc + (size_t)(by / 4) * uiSrcPitch;
+            for (unsigned int bx = 0; bx < uiWidth; bx += 4)
+            {
+                unsigned int auiTexels[16];
+                BlockToArgb(uiFormat, pucBlock + (size_t)(bx / 4) * uiBlockBytes, auiTexels);
+                for (unsigned int y = by; y < by + 4 && y < uiHeight; y++)
+                {
+                    for (unsigned int x = bx; x < bx + 4 && x < uiWidth; x++)
+                    {
+                        Store(pucDst + (size_t)y * uiDstPitch + (size_t)x * 4, auiTexels[(y - by) * 4 + (x - bx)]);
+                    }
+                }
+            }
+        }
+        return true;
+    }
+
+    const unsigned int uiBytes = (unsigned int)BytesFromFormat(uiFormat);
+    if (uiBytes == 0)
+    {
+        return false;
+    }
+    for (unsigned int y = 0; y < uiHeight; y++)
+    {
+        const unsigned char* pucIn = pucSrc + (size_t)y * uiSrcPitch;
+        unsigned char* pucOut = pucDst + (size_t)y * uiDstPitch;
+        for (unsigned int x = 0; x < uiWidth; x++)
+        {
+            Store(pucOut + (size_t)x * 4, PixelToArgb(uiFormat, pucIn + (size_t)x * uiBytes));
+        }
+    }
+    return true;
 }
 
 bool IsCompressedFormat(unsigned int uiFormat)

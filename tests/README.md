@@ -10,7 +10,7 @@ The tests are a small core that CI runs once per pull request and push to `main`
 
 ## Requirements
 
-- VS2022 with the v143 x86/x64 C++ tools, Windows SDK 10.0.26100.0 and the DirectX SDK June 2010.
+- VS2022 with the v143 x86/x64 C++ tools, Windows SDK 10.0.26100.0.
 - The retail GameData (`SWBF2_GAMEDATA` or the Steam install). Game runs skip without it.
 - For Win64 game runs, the x64 vendor DLLs in the folder named by `SWBF2_VENDOR_X64`.
 - Once, as administrator: import `tools\wer-localdumps.reg` and run `tests\gate.cmd firewall`.

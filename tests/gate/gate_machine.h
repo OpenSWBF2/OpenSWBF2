@@ -93,7 +93,7 @@ long long FreeRamKB();
 void DriveFree(const std::string& sPath, std::string& sDrive, unsigned long long& uFree);
 std::string GameDataRoot();
 std::string GameDataManifestHash(const std::string& sRoot);
-KeyPairs VendorDllHashes(const std::string& sWorkerDir, const std::string& sSystemDir, const std::string& sPlatform);
+KeyPairs VendorDllHashes(const std::string& sWorkerDir, const std::string& sPlatform);
 typedef std::string (*UserEnvFn)(const std::string& sName);
 std::string UserEnvText(const std::string& sName);
 std::string VendorX64Dir(UserEnvFn pUser);
