@@ -727,7 +727,6 @@ bool RunChild(const std::string& sCmdLine, const std::string& sOutFile, const st
     kResult.uSimTurns = 0;
     kResult.uMissionTurns = 0;
     kResult.bNoVictory = false;
-    kResult.uFrames = 0;
     kResult.uArenaPage = 0;
     SECURITY_ATTRIBUTES sa;
     memset(&sa, 0, sizeof(sa));
@@ -854,7 +853,6 @@ bool RunChild(const std::string& sCmdLine, const std::string& sOutFile, const st
         kResult.uSimTurns = (unsigned int)kView.pBlock->lSimTurns;
         kResult.uMissionTurns = (unsigned int)kView.pBlock->lMissionTurns;
         kResult.bNoVictory = kView.pBlock->lNoVictory != 0;
-        kResult.uFrames = (unsigned int)kView.pBlock->lFrames;
         kResult.uArenaPage = (unsigned int)kView.pBlock->lArenaPage;
     }
     CloseProgress(kView);

@@ -240,7 +240,7 @@ void DoAutoDetection()
 
     _NonMaskableCount = 0;
 
-    if (caps.TextureOpCaps & D3DTEXOPCAPS_BUMPENVMAP)
+    if (caps.TextureOpCaps & RED_TEXOPCAPS_BUMPENVMAP)
     {
         _RenderSettings.bumpMapping = true;
     }
