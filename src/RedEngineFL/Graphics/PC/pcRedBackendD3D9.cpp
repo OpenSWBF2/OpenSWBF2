@@ -1065,11 +1065,6 @@ unsigned long RedBackendD3D9::Release(RedGpuSwapChain* pChain)
     return D3D9(pChain)->Release();
 }
 
-long RedBackendD3D9::GetDisplayMode(RedGpuDisplayMode* pMode)
-{
-    return m_pDevice->GetDisplayMode(0, D3D9(pMode));
-}
-
 long RedBackendD3D9::SetCursor(RedGpuSurface* pSurface, unsigned int uiX, unsigned int uiY)
 {
     return m_pDevice->SetCursorProperties(uiX, uiY, D3D9(pSurface));

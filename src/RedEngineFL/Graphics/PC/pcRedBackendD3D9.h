@@ -148,7 +148,6 @@ public:
     long GetBackBuffer(RedGpuSwapChain* pChain, unsigned int uiBackBuffer, RedGpuSurface** ppSurface) override;
     long Present(RedGpuSwapChain* pChain) override;
     unsigned long Release(RedGpuSwapChain* pChain) override;
-    long GetDisplayMode(RedGpuDisplayMode* pMode) override;
     long SetCursor(RedGpuSurface* pSurface, unsigned int uiX, unsigned int uiY) override;
     void LockScreenImage(RedLockedImage& rImage) override;
     void GetScreenImageSize(unsigned int& ruiWidth, unsigned int& ruiHeight) override;

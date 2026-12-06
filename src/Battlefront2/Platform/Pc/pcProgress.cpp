@@ -78,11 +78,6 @@ void pcProgress::NoVictory(bool bSet)
     InterlockedExchange(&Shared()->lNoVictory, bSet ? 1 : 0);
 }
 
-void pcProgress::Frames(unsigned int uiFrames)
-{
-    InterlockedExchange(&Shared()->lFrames, (LONG)uiFrames);
-}
-
 void pcProgress::Arena(const void* pArena)
 {
     InterlockedExchange(&Shared()->lArenaPage, (LONG)((UINT_PTR)pArena >> 16));

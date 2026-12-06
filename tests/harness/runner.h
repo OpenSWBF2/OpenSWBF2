@@ -24,7 +24,6 @@ struct ChildResult
     unsigned int uSimTurns;
     unsigned int uMissionTurns;
     bool bNoVictory;
-    unsigned int uFrames;
     unsigned int uArenaPage;
 };
 

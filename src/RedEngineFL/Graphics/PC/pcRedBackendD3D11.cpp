@@ -4986,15 +4986,6 @@ unsigned long RedBackendD3D11::Release(RedGpuSwapChain* pChain)
     return 0;
 }
 
-long RedBackendD3D11::GetDisplayMode(RedGpuDisplayMode* pMode)
-{
-    if (!m_pDevice)
-    {
-        return RED_ERR_INVALIDCALL;
-    }
-    return GetAdapterDisplayMode(m_uiAdapter, pMode);
-}
-
 long RedBackendD3D11::SetCursor(RedGpuSurface*, unsigned int, unsigned int)
 {
     return RED_OK;
