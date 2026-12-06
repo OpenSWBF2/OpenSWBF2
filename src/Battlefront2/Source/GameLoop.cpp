@@ -721,7 +721,6 @@ int GameLoop::EndRun()
     if (sbRunComplete)
     {
         LOG(LogCore, Inform, "Frames count=%d", RedLog::gFrame);
-        pcProgress::Frames((unsigned int)RedLog::gFrame);
         LOG(LogCore, Inform, "**** TEST COMPLETE. EXIT CODE: %d ****", siRunExitCode);
     }
 #ifdef OPENSWBF2_RIDERLINK

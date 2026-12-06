@@ -537,7 +537,6 @@ public:
     virtual long GetBackBuffer(RedGpuSwapChain* pChain, unsigned int uiBackBuffer, RedGpuSurface** ppSurface) = 0;
     virtual long Present(RedGpuSwapChain* pChain) = 0;
     virtual unsigned long Release(RedGpuSwapChain* pChain) = 0;
-    virtual long GetDisplayMode(RedGpuDisplayMode* pMode) = 0;
     virtual long SetCursor(RedGpuSurface* pSurface, unsigned int uiX, unsigned int uiY) = 0;
     virtual void LockScreenImage(RedLockedImage& rImage) = 0;
     virtual void GetScreenImageSize(unsigned int& ruiWidth, unsigned int& ruiHeight) = 0;

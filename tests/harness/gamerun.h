@@ -23,7 +23,6 @@ struct GameRunResult
     unsigned int ProgressSimTurns = 0;
     unsigned int ProgressMissionTurns = 0;
     bool ProgressNoVictory = false;
-    unsigned int ProgressFrames = 0;
     unsigned int ProgressArenaPage = 0;
     bool Killed = false;
     bool Stalled = false;

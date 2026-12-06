@@ -1147,12 +1147,6 @@ unsigned long RedBackendNull::Release(RedGpuSwapChain* pChain)
     return (unsigned long)iLeft;
 }
 
-long RedBackendNull::GetDisplayMode(RedGpuDisplayMode* pMode)
-{
-    memset(pMode, 0, sizeof(*pMode));
-    return RED_OK;
-}
-
 long RedBackendNull::SetCursor(RedGpuSurface*, unsigned int, unsigned int)
 {
     return RED_OK;

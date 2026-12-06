@@ -308,7 +308,6 @@ void GameRun::Init(const char* pcName)
     mChild.uSimTurns = 0;
     mChild.uMissionTurns = 0;
     mChild.bNoVictory = false;
-    mChild.uFrames = 0;
     mChild.uArenaPage = 0;
     mRunDir = Context().sCaseDir.empty() ? std::string() : Context().sCaseDir + "\\" + mName;
 }
@@ -783,7 +782,6 @@ bool GameRun::Wait()
     mResult.ProgressSimTurns = mChild.uSimTurns;
     mResult.ProgressMissionTurns = mChild.uMissionTurns;
     mResult.ProgressNoVictory = mChild.bNoVictory;
-    mResult.ProgressFrames = mChild.uFrames;
     mResult.ProgressArenaPage = mChild.uArenaPage;
     mResult.Killed = mChild.bKilled;
     mResult.Stalled = mChild.bStalled;

@@ -10,7 +10,6 @@ namespace pcProgress
         volatile long lSimTurns;
         volatile long lNoVictory;
         volatile long lMissionTurns;
-        volatile long lFrames;
         volatile long lArenaPage;
     };
 
@@ -20,7 +19,6 @@ namespace pcProgress
     void SimTurns(unsigned int uiTurns);
     void MissionStart();
     void NoVictory(bool bSet);
-    void Frames(unsigned int uiFrames);
     void Arena(const void* pArena);
     bool StallRequested();
     bool IsShared();
