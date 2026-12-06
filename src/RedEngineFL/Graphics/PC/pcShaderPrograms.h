@@ -26,6 +26,8 @@ struct ProgramT
     unsigned int uiSize5;
     const unsigned char* pBytes5i;
     unsigned int uiSize5i;
+    const unsigned char* pBytes5t;
+    unsigned int uiSize5t;
 };
 
 const ProgramT* Find(const unsigned char* pSha256);

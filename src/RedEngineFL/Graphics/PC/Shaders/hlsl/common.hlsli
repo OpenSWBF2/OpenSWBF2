@@ -2,6 +2,10 @@
 #define RED_POS4 int4
 #define RED_TEX4 int4
 #define RED_TEX2 int2
+#elif defined(RED_SHORT_TEXCOORDS)
+#define RED_POS4 float4
+#define RED_TEX4 int4
+#define RED_TEX2 int2
 #else
 #define RED_POS4 float4
 #define RED_TEX4 float4
