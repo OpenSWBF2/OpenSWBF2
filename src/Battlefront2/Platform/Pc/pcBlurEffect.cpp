@@ -23,6 +23,24 @@ struct FilterVertex
     TexCoord uv0;
 };
 
+float TempDownSizeFactor(float fFactor)
+{
+    float fMinX, fMinY, fMaxX, fMaxY;
+    RedRenderer::pcGetViewportExtents(fMinX, fMinY, fMaxX, fMaxY);
+    const RedTexture* pTemp = RedRenderer::pcGetBuffer(PC_BUFFER_TEMP);
+    const float fWidth = fMaxX - fMinX;
+    const float fHeight = fMaxY - fMinY;
+    if (fWidth * fFactor > (float)pTemp->m_uiWidth)
+    {
+        fFactor = (float)pTemp->m_uiWidth / fWidth;
+    }
+    if (fHeight * fFactor > (float)pTemp->m_uiHeight)
+    {
+        fFactor = (float)pTemp->m_uiHeight / fHeight;
+    }
+    return fFactor;
+}
+
 }
 
 // GLOBAL: SWBF2 0x007b2930
@@ -111,14 +129,15 @@ void BlurEffect::Render(unsigned int value) const
     float left, top, bottom, right;
     RedRenderer::pcGetViewportExtents(left, top, right, bottom);
 
+    const float fDownSize = TempDownSizeFactor(m_downSizeFactor);
     const float fSkyWidth = (float)(RedRenderer::pcGetBuffer(PC_BUFFER_SKY))->m_uiWidth;
-    float fU1 = (right - left) * m_downSizeFactor / fSkyWidth;
+    float fU1 = (right - left) * fDownSize / fSkyWidth;
     const float fSkyHeight = (float)(RedRenderer::pcGetBuffer(PC_BUFFER_SKY))->m_uiHeight;
-    float fV1 = (bottom - top) * m_downSizeFactor / fSkyHeight;
+    float fV1 = (bottom - top) * fDownSize / fSkyHeight;
     const float fTempWidth = (float)(RedRenderer::pcGetBuffer(PC_BUFFER_TEMP))->m_uiWidth;
-    float fU0 = (right - left) * m_downSizeFactor / fTempWidth;
+    float fU0 = (right - left) * fDownSize / fTempWidth;
     const float fTempHeight = (float)(RedRenderer::pcGetBuffer(PC_BUFFER_TEMP))->m_uiHeight;
-    float fV0 = (bottom - top) * m_downSizeFactor / fTempHeight;
+    float fV0 = (bottom - top) * fDownSize / fTempHeight;
 
     pFilterVerts[0].pos.SetPos(-1.0f, 1.0f, 0.0f);
     pFilterVerts[0].uv0.SetUV(0.0f, 0.0f);
@@ -180,8 +199,9 @@ void BlurEffect::pcCopyBackBuffer() const
     src.top = (int)fMinY;
     src.right = (int)fMaxX;
     src.bottom = (int)fMaxY;
-    dest.right = (int)((fMaxX - fMinX) * m_downSizeFactor);
-    dest.bottom = (int)((fMaxY - fMinY) * m_downSizeFactor);
+    const float fDownSize = TempDownSizeFactor(m_downSizeFactor);
+    dest.right = (int)((fMaxX - fMinX) * fDownSize);
+    dest.bottom = (int)((fMaxY - fMinY) * fDownSize);
 
     RedTexture* pBuffer = RedRenderer::pcGetBuffer(PC_BUFFER_TEMP);
     RedRenderer::pcCopyBackBuffer(&src, pBuffer, &dest);

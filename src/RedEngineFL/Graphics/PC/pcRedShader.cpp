@@ -611,7 +611,12 @@ void pcRedShaderDef::Read(PblFileChunk& chunk)
 
     if (pcRefusal)
     {
-        LOG(LogRender, Warning, "Shader definition 0x%08X refused: %s", m_uiNameHash, pcRefusal);
+        LOG(LogRender, Warning, "Shader definition %s (0x%08X) refused: %s", m_pcName ? m_pcName : "unnamed",
+            m_uiNameHash, pcRefusal);
+        if (m_uiNumStates == 0)
+        {
+            m_bStateRefused = true;
+        }
     }
 
     if (m_uiNumShadersToBind && m_uiNumStates)

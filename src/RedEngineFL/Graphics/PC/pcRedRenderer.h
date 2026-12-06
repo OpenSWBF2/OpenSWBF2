@@ -851,7 +851,7 @@ public:
     static void pcQueryEnd(RedQuery* pQuery);
     static void pcQueryRelease(RedQuery* pQuery);
     static void pcWaitForGpu();
-    static void pcGetDisplayModeSize(unsigned int& uiWidth, unsigned int& uiHeight);
+    static void pcGetScreenImageSize(unsigned int& uiWidth, unsigned int& uiHeight);
     static void pcLockFrontBuffer(RedLockedImage& kImage);
     static void pcUnlockFrontBuffer(RedLockedImage& kImage);
     static void pcGetAdapterIds(unsigned long& ulVendor, unsigned long& ulDevice);

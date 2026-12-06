@@ -48,7 +48,8 @@ enum RedStatus : long
     RED_ERR_DEVICELOST = (long)0x88760868UL,
     RED_ERR_DEVICENOTRESET = (long)0x88760869UL,
     RED_ERR_NOTAVAILABLE = (long)0x8876086AUL,
-    RED_ERR_INVALIDCALL = (long)0x8876086CUL
+    RED_ERR_INVALIDCALL = (long)0x8876086CUL,
+    RED_ERR_DEVICEREMOVED = (long)0x887A0005UL
 };
 
 enum RedFormat : int
@@ -541,6 +542,7 @@ public:
     virtual long GetDisplayMode(RedGpuDisplayMode* pMode) = 0;
     virtual long SetCursor(RedGpuSurface* pSurface, unsigned int uiX, unsigned int uiY) = 0;
     virtual void LockScreenImage(RedLockedImage& rImage) = 0;
+    virtual void GetScreenImageSize(unsigned int& ruiWidth, unsigned int& ruiHeight) = 0;
     virtual void UnlockScreenImage(RedLockedImage& rImage) = 0;
     virtual long CreateSaveState() = 0;
     virtual bool HasSaveState() = 0;
