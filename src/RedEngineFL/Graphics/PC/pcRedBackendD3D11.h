@@ -79,6 +79,7 @@ struct RedD3D11Shader
     const pcShaderPrograms::ProgramT* pRow;
     ID3D11VertexShader* pVertex;
     ID3D11VertexShader* pVertexInt;
+    ID3D11VertexShader* pVertexIntTex;
     ID3D11PixelShader* pPixel;
     unsigned int uiSamplerTypes;
 };
@@ -112,7 +113,8 @@ struct RedD3D11Layout
 struct RedD3D11Decl
 {
     int iRefCount;
-    bool bInteger;
+    bool bIntVariant;
+    bool bIntTexCoord;
     unsigned int uiElements;
     RedGpuVertexElement akElement[64];
     int aiFormat[64];
@@ -333,6 +335,7 @@ private:
     RedD3D11Shader* NewShader(const unsigned long* pulFunction, bool bVertex);
     void AbandonQuery(RedD3D11Query* pQuery);
     bool FirstRefusal(unsigned int uiKey);
+    bool FirstRefusedShader(const void* pKey);
     void ReadFormatSupport();
     bool MapFormat(RedFormat eFormat, unsigned int uiNeed, int& riDxgi, bool& rbConvert);
     bool Supports(int iDxgi, unsigned int uiNeed);

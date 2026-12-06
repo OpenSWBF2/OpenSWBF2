@@ -11,7 +11,7 @@
     <ShaderReady Include="rain" />
     <ShaderReady Include="lightbeam" />
     <ShaderReady Include="prereflection" />
-    <ShaderReady Include="particle" />
+    <ShaderReady Include="particle" ShortTexCoords="true" />
     <ShaderReady Include="decal" />
     <ShaderReady Include="shield" />
     <ShaderReady Include="ocean" />

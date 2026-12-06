@@ -15,7 +15,7 @@ typedef unsigned char BYTE;
 const ProgramT sPrograms[] =
 {
 #include "ShaderProgramRows.inc"
-    { { 0 }, 0, KIND_VERTEX, 0, 0, 0, 0, 0, 0, 0 }
+    { { 0 }, 0, KIND_VERTEX, 0, 0, 0, 0, 0, 0, 0, 0, 0 }
 };
 
 const unsigned int NUM_PROGRAMS = sizeof(sPrograms) / sizeof(sPrograms[0]) - 1;

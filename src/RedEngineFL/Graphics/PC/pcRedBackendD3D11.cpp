@@ -67,7 +67,6 @@ enum
 {
     WARN_NOVERTEX = 0x1,
     WARN_NOPIXEL = 0x2,
-    WARN_LAYOUT = 0x4,
     WARN_FAN = 0x8,
     WARN_TYPE = 0x10,
     WARN_STATE = 0x20,
@@ -144,6 +143,7 @@ static unsigned long ReleaseShader(RedD3D11Shader* pShader)
     {
         ReleaseCom(pShader->pVertex);
         ReleaseCom(pShader->pVertexInt);
+        ReleaseCom(pShader->pVertexIntTex);
         ReleaseCom(pShader->pPixel);
         free(pShader);
         return 0;
@@ -257,6 +257,23 @@ bool RedBackendD3D11::FirstRefusal(unsigned int uiKey)
         return false;
     }
     m_auiRefusedDecl[m_uiRefusedDecls++] = uiKey;
+    return true;
+}
+
+bool RedBackendD3D11::FirstRefusedShader(const void* pKey)
+{
+    for (unsigned int i = 0; i < m_uiRefusedShaders; ++i)
+    {
+        if (m_apRefusedShader[i] == pKey)
+        {
+            return false;
+        }
+    }
+    if (m_uiRefusedShaders >= sizeof(m_apRefusedShader) / sizeof(m_apRefusedShader[0]))
+    {
+        return false;
+    }
+    m_apRefusedShader[m_uiRefusedShaders++] = pKey;
     return true;
 }
 
@@ -2166,8 +2183,18 @@ ID3D11SamplerState* RedBackendD3D11::SamplerState(unsigned int uiStage)
 ID3D11InputLayout* RedBackendD3D11::InputLayout(RedD3D11Decl* pDecl, const RedD3D11Shader* pShader)
 {
     const pcShaderPrograms::ProgramT* pRow = pShader->pRow;
-    const void* pProgram = pDecl->bInteger ? pRow->pBytes5i : pRow->pBytes5;
-    const unsigned int uiSize = pDecl->bInteger ? pRow->uiSize5i : pRow->uiSize5;
+    const void* pProgram = pRow->pBytes5;
+    unsigned int uiSize = pRow->uiSize5;
+    if (pDecl->bIntVariant)
+    {
+        pProgram = pRow->pBytes5i;
+        uiSize = pRow->uiSize5i;
+    }
+    else if (pDecl->bIntTexCoord)
+    {
+        pProgram = pRow->pBytes5t;
+        uiSize = pRow->uiSize5t;
+    }
     for (unsigned int i = 0; i < pDecl->uiLayouts; ++i)
     {
         if (pDecl->pLayouts[i].pProgram == pProgram)
@@ -2217,8 +2244,8 @@ ID3D11InputLayout* RedBackendD3D11::InputLayout(RedD3D11Decl* pDecl, const RedD3
         {
             continue;
         }
-        const bool bIntegerFill = pDecl->bInteger && (kaucFill[f][0] == D3DDECLUSAGE_POSITION ||
-                                                      kaucFill[f][0] == D3DDECLUSAGE_TEXCOORD);
+        const bool bIntegerFill = (pDecl->bIntVariant && kaucFill[f][0] == D3DDECLUSAGE_POSITION) ||
+                                  (pDecl->bIntTexCoord && kaucFill[f][0] == D3DDECLUSAGE_TEXCOORD);
         D3D11_INPUT_ELEMENT_DESC& rOut = akElement[uiCount++];
         rOut.SemanticName = kapcSemantic[kaucFill[f][0]];
         rOut.SemanticIndex = kaucFill[f][1];
@@ -2238,8 +2265,9 @@ ID3D11InputLayout* RedBackendD3D11::InputLayout(RedD3D11Decl* pDecl, const RedD3
     {
         pLayout = 0;
         LOG(LogRender, Warning, "Direct3D 11 cannot make an input layout for %s%s (hr=0x%08x, %u elements)",
-            pRow->pcName ? pRow->pcName : "?", pDecl->bInteger ? " (integer inputs)" : "", (unsigned int)hr,
-            pDecl->uiElements);
+            pRow->pcName ? pRow->pcName : "?",
+            pDecl->bIntVariant ? " (integer inputs)" : pDecl->bIntTexCoord ? " (integer texcoords)" : "",
+            (unsigned int)hr, pDecl->uiElements);
     }
     pDecl->pLayouts[pDecl->uiLayouts].pProgram = pProgram;
     pDecl->pLayouts[pDecl->uiLayouts].pLayout = pLayout;
@@ -2313,13 +2341,28 @@ bool RedBackendD3D11::Flush(unsigned long ulType)
     }
     if (m_uiDirty & DIRTY_VERTEX)
     {
-        ID3D11VertexShader* pObject = pDecl->bInteger ? pVertex->pVertexInt : pVertex->pVertex;
+        ID3D11VertexShader* pObject = pVertex->pVertex;
+        if (pDecl->bIntVariant)
+        {
+            pObject = pVertex->pVertexInt;
+        }
+        else if (pDecl->bIntTexCoord)
+        {
+            pObject = pVertex->pVertexIntTex;
+        }
         ID3D11InputLayout* pLayout = pObject ? InputLayout(pDecl, pVertex) : 0;
         if (!pLayout)
         {
-            if (!pObject && WarnOnce(WARN_LAYOUT))
+            if (!pObject && pDecl->bIntVariant && FirstRefusedShader(&pVertex->pRow->pBytes5i))
             {
                 LOG(LogRender, Warning, "Direct3D 11 vertex program %s has no integer-input variant",
+                    pVertex->pRow->pcName ? pVertex->pRow->pcName : "?");
+            }
+            else if (!pObject && pDecl->bIntTexCoord && !pDecl->bIntVariant &&
+                     FirstRefusedShader(&pVertex->pRow->pBytes5t))
+            {
+                LOG(LogRender, Warning,
+                    "Direct3D 11 vertex program %s has no variant for float positions with SHORT texcoords",
                     pVertex->pRow->pcName ? pVertex->pRow->pcName : "?");
             }
             return false;
@@ -3671,19 +3714,21 @@ long RedBackendD3D11::CreateVertexDeclaration(const RedGpuVertexElement* pElemen
         pDecl->akElement[uiCount] = rElement;
         pDecl->aiFormat[uiCount] = iFormat;
     }
-    if (bMixed || (iPosition >= 0 && iTexCoord >= 0 && iPosition != iTexCoord))
+    if (bMixed || (iPosition == 1 && iTexCoord == 0))
     {
         if (FirstRefusal(0x10000))
         {
             LOG(LogRender, Warning,
-                "Direct3D 11 cannot use a vertex declaration that mixes SHORT and float positions or texcoords");
+                "Direct3D 11 cannot use a vertex declaration that mixes SHORT and float positions or texcoords, "
+                "or has SHORT positions with float texcoords");
         }
         free(pDecl);
         return RED_ERR_NOTAVAILABLE;
     }
     pDecl->iRefCount = 1;
     pDecl->uiElements = uiCount;
-    pDecl->bInteger = iPosition >= 0 ? iPosition == 1 : iTexCoord == 1;
+    pDecl->bIntVariant = iPosition >= 0 ? iPosition == 1 : iTexCoord == 1;
+    pDecl->bIntTexCoord = iTexCoord >= 0 ? iTexCoord == 1 : pDecl->bIntVariant;
     *ppDecl = reinterpret_cast<RedGpuDecl*>(pDecl);
     return RED_OK;
 }
@@ -3700,14 +3745,8 @@ RedD3D11Shader* RedBackendD3D11::NewShader(const unsigned long* pulFunction, boo
     const pcShaderPrograms::KindT eKind = bVertex ? pcShaderPrograms::KIND_VERTEX : pcShaderPrograms::KIND_PIXEL;
     if (!m_pDevice || !pRow || pRow->eKind != eKind || !pRow->pBytes5)
     {
-        bool bSeen = false;
-        for (unsigned int i = 0; i < m_uiRefusedShaders && !bSeen; ++i)
+        if (FirstRefusedShader(pulFunction))
         {
-            bSeen = m_apRefusedShader[i] == pulFunction;
-        }
-        if (!bSeen && m_uiRefusedShaders < sizeof(m_apRefusedShader) / sizeof(m_apRefusedShader[0]))
-        {
-            m_apRefusedShader[m_uiRefusedShaders++] = pulFunction;
             LOG(LogRender, Warning, "Direct3D 11 has no shader model 5 program for %s program %p (no program table row)",
                 bVertex ? "vertex" : "pixel", (const void*)pulFunction);
         }
@@ -3727,6 +3766,10 @@ RedD3D11Shader* RedBackendD3D11::NewShader(const unsigned long* pulFunction, boo
         if (SUCCEEDED(hr) && pRow->pBytes5i)
         {
             hr = m_pDevice->CreateVertexShader(pRow->pBytes5i, pRow->uiSize5i, 0, &pShader->pVertexInt);
+        }
+        if (SUCCEEDED(hr) && pRow->pBytes5t)
+        {
+            hr = m_pDevice->CreateVertexShader(pRow->pBytes5t, pRow->uiSize5t, 0, &pShader->pVertexIntTex);
         }
     }
     else
