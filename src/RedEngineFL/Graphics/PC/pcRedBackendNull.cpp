@@ -820,8 +820,7 @@ long RedBackendNull::GetDesc(RedGpuSurface*, RedGpuSurfaceDesc* pDesc)
     return RED_OK;
 }
 
-long RedBackendNull::CheckTextureRequirements(unsigned int*, unsigned int*, unsigned int*, unsigned long, RedFormat*,
-                                              RedPool)
+long RedBackendNull::CheckTextureFormat(unsigned long, RedFormat)
 {
     return RED_ERR_INVALIDCALL;
 }

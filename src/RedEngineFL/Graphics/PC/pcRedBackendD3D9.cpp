@@ -5,18 +5,7 @@
 #include <string.h>
 
 #include "RedEngineFL/Util/RedLog.h"
-
-#define D3DX_FILTER_NONE (1 << 0)
-
-extern "C"
-{
-HRESULT WINAPI D3DXCheckTextureRequirements(LPDIRECT3DDEVICE9 pDevice, UINT* pWidth, UINT* pHeight,
-                                            UINT* pNumMipLevels, DWORD uUsage, D3DFORMAT* pFormat, D3DPOOL ePool);
-HRESULT WINAPI D3DXLoadSurfaceFromSurface(LPDIRECT3DSURFACE9 pDestSurface, const PALETTEENTRY* pDestPalette,
-                                          const RECT* pDestRect, LPDIRECT3DSURFACE9 pSrcSurface,
-                                          const PALETTEENTRY* pSrcPalette, const RECT* pSrcRect, DWORD uFilter,
-                                          D3DCOLOR uColorKey);
-}
+#include "pcRedTextureChunk.h"
 
 static_assert(RED_OK == D3D_OK, "status ok");
 static_assert(RED_S_FALSE == S_FALSE, "status false");
@@ -732,17 +721,62 @@ long RedBackendD3D9::GetDesc(RedGpuSurface* pSurface, RedGpuSurfaceDesc* pDesc)
     return D3D9(pSurface)->GetDesc(reinterpret_cast<D3DSURFACE_DESC*>(pDesc));
 }
 
-long RedBackendD3D9::CheckTextureRequirements(unsigned int* puiWidth, unsigned int* puiHeight,
-                                              unsigned int* puiLevels, unsigned long ulUsage, RedFormat* peFormat,
-                                              RedPool ePool)
+static HRESULT CopySurfaceToArgb(IDirect3DSurface9* pDest, IDirect3DSurface9* pSource)
 {
-    return D3DXCheckTextureRequirements(m_pDevice, puiWidth, puiHeight, puiLevels, ulUsage,
-                                        reinterpret_cast<D3DFORMAT*>(peFormat), (D3DPOOL)ePool);
+    D3DSURFACE_DESC kTo;
+    D3DSURFACE_DESC kFrom;
+    if (!pDest || !pSource || FAILED(pDest->GetDesc(&kTo)) || FAILED(pSource->GetDesc(&kFrom)))
+    {
+        return D3DERR_INVALIDCALL;
+    }
+    if (kTo.Format != D3DFMT_A8R8G8B8 || kTo.Width != kFrom.Width || kTo.Height != kFrom.Height)
+    {
+        return D3DERR_NOTAVAILABLE;
+    }
+    D3DLOCKED_RECT kIn;
+    HRESULT hr = pSource->LockRect(&kIn, 0, D3DLOCK_READONLY);
+    if (FAILED(hr))
+    {
+        return hr;
+    }
+    D3DLOCKED_RECT kOut;
+    hr = pDest->LockRect(&kOut, 0, 0);
+    if (FAILED(hr))
+    {
+        pSource->UnlockRect();
+        return hr;
+    }
+    const bool bConverted =
+        pcRedTextureChunk::ToArgb(kFrom.Format, static_cast<const unsigned char*>(kIn.pBits), (unsigned int)kIn.Pitch,
+                                  static_cast<unsigned char*>(kOut.pBits), (unsigned int)kOut.Pitch, kTo.Width,
+                                  kTo.Height);
+    pDest->UnlockRect();
+    pSource->UnlockRect();
+    return bConverted ? D3D_OK : D3DERR_NOTAVAILABLE;
+}
+
+long RedBackendD3D9::CheckTextureFormat(unsigned long ulUsage, RedFormat eFormat)
+{
+    D3DDEVICE_CREATION_PARAMETERS kParams;
+    HRESULT hr = m_pDevice->GetCreationParameters(&kParams);
+    if (FAILED(hr))
+    {
+        return hr;
+    }
+    D3DDISPLAYMODE kMode;
+    hr = m_pDevice->GetDisplayMode(0, &kMode);
+    if (FAILED(hr))
+    {
+        return hr;
+    }
+    hr = m_pD3D->CheckDeviceFormat(kParams.AdapterOrdinal, kParams.DeviceType, kMode.Format, ulUsage,
+                                   D3DRTYPE_TEXTURE, (D3DFORMAT)eFormat);
+    return SUCCEEDED(hr) ? D3D_OK : D3DERR_NOTAVAILABLE;
 }
 
 long RedBackendD3D9::LoadSurfaceFromSurface(RedGpuSurface* pDest, RedGpuSurface* pSource)
 {
-    return D3DXLoadSurfaceFromSurface(D3D9(pDest), 0, 0, D3D9(pSource), 0, 0, D3DX_FILTER_NONE, 0);
+    return CopySurfaceToArgb(D3D9(pDest), D3D9(pSource));
 }
 
 long RedBackendD3D9::CreateVertexBuffer(unsigned int uiLength, unsigned long ulUsage, unsigned long ulFVF,

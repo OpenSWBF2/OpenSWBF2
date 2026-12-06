@@ -320,7 +320,7 @@ StepKey ComputeKey(Ctx& c, const Expanded& x, const ToolchainInfo& kTc, std::set
         if (DirExists(x.sDllDir))
         {
             sDlls = DllKeyHashes(x.sDllDir, DllFiles(x.sDllDir));
-            sVendor = KeyMap(VendorDllHashes(x.sDllDir, SystemDllDir(x.sPlatform), x.sPlatform));
+            sVendor = KeyMap(VendorDllHashes(x.sDllDir, x.sPlatform));
         }
     }
     std::string sAsan = "none";
@@ -541,9 +541,30 @@ long RunDirect(Ctx& c, const Expanded& x, const std::string& sWork, const KeyPai
     {
         const std::string sSys = SystemDllDir(x.sPlatform);
         const std::string sArch = x.sPlatform == "Win64" ? "x64" : "x86";
+        bool bVs2013 = false;
+        bool bVc2015 = false;
+        for (size_t i = 0; i < kMissing.size(); ++i)
+        {
+            if (EqualNoCase(kMissing[i], "msvcr120.dll") || EqualNoCase(kMissing[i], "msvcp120.dll"))
+            {
+                bVs2013 = true;
+            }
+            else
+            {
+                bVc2015 = true;
+            }
+        }
+        std::vector<std::string> kInstall;
+        if (bVc2015)
+        {
+            kInstall.push_back("the VC++ 2015-2022 " + sArch + " redistributable");
+        }
+        if (bVs2013)
+        {
+            kInstall.push_back("the VS2013 " + sArch + " runtime");
+        }
         Emit(c, sOutput, "Preflight failed: missing from " + sSys.substr(sSys.find_last_of('\\') + 1) + ": " +
-                             JoinText(kMissing, ", ") + ". Install the DirectX June 2010 redist, the VC++ 2015-2022 " +
-                             sArch + " redistributable and the VS2013 " + sArch + " runtime.");
+                             JoinText(kMissing, ", ") + ". Install " + JoinText(kInstall, " and ") + ".");
         return 2;
     }
     RunParamsInput kParams;

@@ -23,10 +23,10 @@ namespace Gate
 namespace
 {
 
-const char* const kWin32WorkerFiles[] = {"BattlefrontII.exe",    "COPYING.LGPLv2.1", "d3dx9_43.dll",
-                                         "Galaxy.dll",           "GalaxyPeer.dll",   "NOTICE.txt",
-                                         "openswbf2-ffmpeg.dll", "steam_api.dll",    "steam_appid.txt"};
-const char* const kX64WorkerFiles[] = {"BattlefrontII.exe",    "COPYING.LGPLv2.1", "d3dx9_43.dll",   "NOTICE.txt",
+const char* const kWin32WorkerFiles[] = {"BattlefrontII.exe",    "COPYING.LGPLv2.1", "Galaxy.dll",
+                                         "GalaxyPeer.dll",       "NOTICE.txt",       "openswbf2-ffmpeg.dll",
+                                         "steam_api.dll",        "steam_appid.txt"};
+const char* const kX64WorkerFiles[] = {"BattlefrontII.exe",    "COPYING.LGPLv2.1", "NOTICE.txt",
                                        "openswbf2-ffmpeg.dll", "steam_api64.dll",  "steam_appid.txt"};
 const char* const kGalaxyOffGroups[] = {"Vendor", "None"};
 
@@ -810,7 +810,6 @@ std::string SystemDllDir(const std::string& sPlatform)
 std::vector<std::string> T1Runtimes()
 {
     std::vector<std::string> k;
-    k.push_back("d3dx9_43.dll");
     k.push_back("vcruntime140.dll");
     k.push_back("msvcp140.dll");
     return k;
@@ -1232,7 +1231,7 @@ std::string GameDataManifestHash(const std::string& sRoot)
     return TextSha(JoinText(kLines, "\n"));
 }
 
-KeyPairs VendorDllHashes(const std::string& sWorkerDir, const std::string& sSystemDir, const std::string& sPlatform)
+KeyPairs VendorDllHashes(const std::string& sWorkerDir, const std::string& sPlatform)
 {
     KeyPairs k;
     const std::vector<std::string> kFiles = SmokeWorkerFiles(sPlatform);
@@ -1242,12 +1241,7 @@ KeyPairs VendorDllHashes(const std::string& sWorkerDir, const std::string& sSyst
         {
             continue;
         }
-        std::string sPath = JoinPath(sWorkerDir, kFiles[i]);
-        if (!(!sWorkerDir.empty() && FileExists(sPath)) && EqualNoCase(kFiles[i], "d3dx9_43.dll") &&
-            !sSystemDir.empty())
-        {
-            sPath = JoinPath(sSystemDir, kFiles[i]);
-        }
+        const std::string sPath = JoinPath(sWorkerDir, kFiles[i]);
         std::string sHash;
         if (!FileExists(sPath) || !FileSha(sPath, sHash))
         {

@@ -29,10 +29,10 @@ GameRunContext& Context()
     return sContext;
 }
 
-const char* const sapcWorkerFilesWin32[] = {"BattlefrontII.exe", "COPYING.LGPLv2.1",     "d3dx9_43.dll",
-                                            "Galaxy.dll",        "GalaxyPeer.dll",       "NOTICE.txt",
-                                            "openswbf2-ffmpeg.dll", "steam_api.dll",     "steam_appid.txt"};
-const char* const sapcWorkerFilesX64[] = {"BattlefrontII.exe",    "COPYING.LGPLv2.1", "d3dx9_43.dll",   "NOTICE.txt",
+const char* const sapcWorkerFilesWin32[] = {"BattlefrontII.exe",    "COPYING.LGPLv2.1", "Galaxy.dll",
+                                            "GalaxyPeer.dll",       "NOTICE.txt",       "openswbf2-ffmpeg.dll",
+                                            "steam_api.dll",        "steam_appid.txt"};
+const char* const sapcWorkerFilesX64[] = {"BattlefrontII.exe",    "COPYING.LGPLv2.1", "NOTICE.txt",
                                           "openswbf2-ffmpeg.dll", "steam_api64.dll",  "steam_appid.txt"};
 
 bool FileExists(const std::string& sPath)

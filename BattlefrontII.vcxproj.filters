@@ -1644,6 +1644,9 @@
     <ClCompile Include="src\PebbleFL\pc\pcD3dxLinkX64.cpp">
       <Filter>src\PebbleFL\pc</Filter>
     </ClCompile>
+    <ClCompile Include="src\PebbleFL\pc\pcD3dxPortX64.cpp">
+      <Filter>src\PebbleFL\pc</Filter>
+    </ClCompile>
     <ClCompile Include="src\PebbleFL\pc\pcD3dxLinkX86.cpp">
       <Filter>src\PebbleFL\pc</Filter>
     </ClCompile>
@@ -3288,6 +3291,12 @@
       <Filter>src\PebbleFL\pc</Filter>
     </ClInclude>
     <ClInclude Include="src\PebbleFL\pc\pcD3dxPort.h">
+      <Filter>src\PebbleFL\pc</Filter>
+    </ClInclude>
+    <ClInclude Include="src\PebbleFL\pc\pcD3dxPortX64.h">
+      <Filter>src\PebbleFL\pc</Filter>
+    </ClInclude>
+    <ClInclude Include="src\PebbleFL\pc\pcD3dxX87.h">
       <Filter>src\PebbleFL\pc</Filter>
     </ClInclude>
     <ClInclude Include="src\PebbleFL\pc\pcPblMath.h">

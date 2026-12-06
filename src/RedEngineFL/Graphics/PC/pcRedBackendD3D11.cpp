@@ -3330,20 +3330,15 @@ long RedBackendD3D11::GetDesc(RedGpuSurface* pSurface, RedGpuSurfaceDesc* pDesc)
     return RED_OK;
 }
 
-long RedBackendD3D11::CheckTextureRequirements(unsigned int*, unsigned int*, unsigned int*, unsigned long,
-                                               RedFormat* peFormat, RedPool)
+long RedBackendD3D11::CheckTextureFormat(unsigned long, RedFormat eFormat)
 {
-    if (!peFormat)
-    {
-        return RED_ERR_INVALIDCALL;
-    }
     int iDxgi = 0;
     bool bConvert = false;
-    if (MapFormat(*peFormat, kuiTextureNeed, iDxgi, bConvert))
+    if (MapFormat(eFormat, kuiTextureNeed, iDxgi, bConvert))
     {
         return RED_OK;
     }
-    const unsigned int uiFormat = (unsigned int)*peFormat;
+    const unsigned int uiFormat = (unsigned int)eFormat;
     for (unsigned int i = 0; i < m_uiRefusedFormats; ++i)
     {
         if (m_auiRefusedFormat[i] == uiFormat)
@@ -3367,17 +3362,42 @@ long RedBackendD3D11::LoadSurfaceFromSurface(RedGpuSurface* pDest, RedGpuSurface
     {
         return RED_ERR_INVALIDCALL;
     }
-    if (!pFrom->pOwner || pFrom->pOwner->iDxgiFormat != DXGI_FORMAT_B8G8R8A8_UNORM || pTo->pOwner ||
-        pTo->bEmbedded || pTo->bMapped || pTo->kDesc.Format != RED_FMT_A8R8G8B8 ||
+    RedD3D11Texture* pOwner = pFrom->pOwner;
+    unsigned int uiPitch = 0;
+    unsigned int uiRows = 0;
+    unsigned int uiSlices = 0;
+    if (!pOwner || pOwner->eType == RED_RTYPE_VOLUMETEXTURE || pTo->pOwner || pTo->bEmbedded || pTo->bMapped ||
+        pTo->kDesc.Format != RED_FMT_A8R8G8B8 ||
         (pTo->kDesc.Pool != RED_POOL_SYSTEMMEM && pTo->kDesc.Pool != RED_POOL_SCRATCH) ||
-        pTo->kDesc.Width != pFrom->kDesc.Width || pTo->kDesc.Height != pFrom->kDesc.Height)
+        pTo->kDesc.Width != pFrom->kDesc.Width || pTo->kDesc.Height != pFrom->kDesc.Height ||
+        !LevelLayout(pOwner, pFrom->uiLevel, uiPitch, uiRows, uiSlices))
     {
         return RED_ERR_NOTAVAILABLE;
     }
-    m_pContext->CopySubresourceRegion(
-        pTo->pTexture, 0, 0, 0, 0, pFrom->pTexture,
-        D3D11CalcSubresource(pFrom->uiLevel, pFrom->uiFace, pFrom->pOwner->uiLevels), 0);
-    return RED_OK;
+    unsigned char* pucBits = (unsigned char*)malloc((size_t)uiPitch * uiRows);
+    if (!pucBits)
+    {
+        return RED_E_OUTOFMEMORY;
+    }
+    long lStatus = ReadLevel(pOwner, D3D11CalcSubresource(pFrom->uiLevel, pFrom->uiFace, pOwner->uiLevels),
+                             pFrom->uiLevel, pucBits, uiPitch, uiRows, 1);
+    if (SUCCEEDED(lStatus))
+    {
+        D3D11_MAPPED_SUBRESOURCE kMapped;
+        lStatus = m_pContext->Map(pTo->pTexture, 0, D3D11_MAP_WRITE, 0, &kMapped);
+        if (SUCCEEDED(lStatus))
+        {
+            if (!pcRedTextureChunk::ToArgb((unsigned int)pOwner->eFormat, pucBits, uiPitch,
+                                           (unsigned char*)kMapped.pData, kMapped.RowPitch, pTo->kDesc.Width,
+                                           pTo->kDesc.Height))
+            {
+                lStatus = RED_ERR_NOTAVAILABLE;
+            }
+            m_pContext->Unmap(pTo->pTexture, 0);
+        }
+    }
+    free(pucBits);
+    return lStatus;
 }
 
 long RedBackendD3D11::NewBuffer(unsigned int uiLength, unsigned long ulUsage, bool bIndex, RedD3D11Buffer** ppBuffer)
