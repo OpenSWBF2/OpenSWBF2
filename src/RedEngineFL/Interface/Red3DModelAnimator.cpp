@@ -1,6 +1,8 @@
 #include <string.h>
 #include "Red3DModelAnimator.h"
 #include "PebbleFL/Common/PblVector.h"
+#include "PebbleFL/Common/PblTime.h"
+#include "Battlefront2/Source/SimCadence.h"
 
 #include "RedEngineFL/Graphics/PC/pcRedRenderer.h"
 #include "RedEngineFL/Util/RedAnimation.h"
@@ -129,8 +131,11 @@ RedPose* Red3DModelAnimator::UpdatePose()
     if (mAnimationTime < 0.0f)
     {
         int iNumFrames = mZephyrAnimation->m_u16NumFrames;
-        mZephyrPoseDyn.SetFrameNum(RedRenderer::GetFrameNumber() % iNumFrames);
+        unsigned int uiFrame =
+            (unsigned int)(PblTime::GetTickCount() * 30 / PblTime::GetTicksPerSecond());
+        mZephyrPoseDyn.SetFrameNum(uiFrame % iNumFrames);
         mZephyrPoseDyn.Update(0.0f);
+        SimCadence::Note(FRAMESTAT_IFACEANIM, 1.0f, 0.0f);
     }
     if (mAnimTransitionTimeTotal > 0.0f)
     {

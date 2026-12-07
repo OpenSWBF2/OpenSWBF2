@@ -19,6 +19,8 @@
 #include "NetGame.h"
 #include "SoldierAnimationData.h"
 #include "Tracker.h"
+#include "SimCadence.h"
+#include "PebbleFL/Common/PblTimeBase.h"
 
 // FUNCTION: SWBF2 0x00643550
 void SoldierAnimator::PlayIdleAnimation(SoldierAnimType::MovementAnimation eAnimation)
@@ -162,6 +164,7 @@ void SoldierAnimator::SetNewOwner(const EntitySoldier* pOwnerId, const EntitySol
     m_uiAimState = 0;
     mOverlayTime = 0.0f;
     mLastFrameUsed = RedRenderer::GetFrameNumber() - 10;
+    mLastTimeUsed = 0xFFFFFFFFFFFFFFFFull;
     m_fAlertTimer = 0.0f;
     m_bAlert = false;
     m_bResetUpperAnim = false;
@@ -772,7 +775,17 @@ void SoldierAnimator::SetupPose(RedPose& pose)
         pose.ConvertFromZephyrPose(mZephyrSkeleton);
         return;
     }
-    if (mLastFrameUsed < iFrame - 5)
+    const unsigned __int64 uiNow = SimCadence::Now();
+    bool bReset = true;
+    if (mLastTimeUsed != 0xFFFFFFFFFFFFFFFFull)
+    {
+        bReset = mLastFrameUsed != iFrame - 1 &&
+                 uiNow - mLastTimeUsed > SimCadence::Turns(5, kSimCadenceRate);
+        const float fGap =
+            (float)((uiNow - mLastTimeUsed) >> PblTimeBase::TICK_SHIFT) * PblTimeBase::_fSecondsPerTick;
+        SimCadence::Note(bReset ? FRAMESTAT_SOLDIERRESET : FRAMESTAT_SOLDIERKEEP, fGap, 1.0f);
+    }
+    if (bReset)
     {
         m_bFirstTime = true;
         mBlendFactorLower = 0.0f;
@@ -780,6 +793,7 @@ void SoldierAnimator::SetupPose(RedPose& pose)
     }
     unsigned int uiLastTurn = mNetTurn;
     mLastFrameUsed = iFrame;
+    mLastTimeUsed = uiNow;
     mNetTurn = NetGame::GetTurnNumber();
 
     if (fDeltaTime <= 0.0f || (mNetTurn == uiLastTurn && netFrameLock))

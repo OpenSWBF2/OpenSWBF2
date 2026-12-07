@@ -4,7 +4,10 @@
 
 #include <math.h>
 
+#include "Battlefront2/Source/SimCadence.h"
 #include "PebbleFL/Common/PblMath.h"
+#include "PebbleFL/Common/PblTime.h"
+#include "RedEngineFL/Graphics/PC/pcRedRenderer.h"
 #include "RedEngineFL/Graphics/RedModel.h"
 #include "RedEngineFL/Graphics/RedPose.h"
 
@@ -47,6 +50,8 @@ Red3DModelElement::Red3DModelElement()
     m_Model = 0;
     m_OmegaY = 0.0f;
     m_Yaw = 0.0f;
+    m_uiSpinStamp = 0;
+    m_iSpinFrame = 0;
     m_translation = PblVector3(0.0f, 0.0f, 0.0f);
     m_rotation = AxisAngle(PblVector3(0.0f, 0.0f, 1.0f), 0.0f);
     m_bApplyRotationScale = true;
@@ -99,7 +104,18 @@ void Red3DModelElement::RenderUsingContext(const PblMatrix& mContext,
         if (m_OmegaY != 0.0f)
         {
             mLocal.RotateY(m_Yaw * 0.017453292f);
-            m_Yaw += m_OmegaY;
+            unsigned __int64 uiNow = PblTime::GetTickCount();
+            int iFrame = RedRenderer::GetFrameNumber();
+            if (m_uiSpinStamp != 0 && (unsigned int)(iFrame - m_iSpinFrame) <= 1)
+            {
+                float fSeconds = (float)((double)(uiNow - m_uiSpinStamp) /
+                                         (double)PblTime::GetTicksPerSecond());
+                float fStep = m_OmegaY * (float)kSimCadenceRate * fSeconds;
+                m_Yaw += fStep;
+                SimCadence::Note(FRAMESTAT_IFACESPIN, fabsf(fStep), fSeconds);
+            }
+            m_uiSpinStamp = uiNow;
+            m_iSpinFrame = iFrame;
         }
         mLocal.Scale(m_scale);
         mWorld = mLocal * mWorld;
@@ -159,6 +175,8 @@ Red3DModelElement::Red3DModelElement(const char* pcName)
     m_Model = 0;
     m_OmegaY = 0.0f;
     m_Yaw = 0.0f;
+    m_uiSpinStamp = 0;
+    m_iSpinFrame = 0;
     m_translation = PblVector3(0.0f, 0.0f, 0.0f);
     m_rotation = AxisAngle(PblVector3(0.0f, 0.0f, 1.0f), 0.0f);
     m_bApplyRotationScale = true;

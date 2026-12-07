@@ -231,6 +231,7 @@ public:
     PblHandle<GameObject> mForceNewLockTarget;
     float mTimeSinceLastForceLock;
     int mForceNewLock;
+    unsigned int mForceNewLockTick;
     float mAutoLoseTime;
     float mAutoLoseDotProd;
     float mAutoLoseDistSquare;

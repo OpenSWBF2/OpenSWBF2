@@ -75,7 +75,7 @@ public:
     float priority_;
     PblMatrix m_worldMat;
     int m_lastFrameUpdated;
-    int m_lastFrameVisible;
+    float m_fLastTimeVisible;
     PblVector3 mOldPosition;
     PblVector3 mOldVelocity;
     PblVector3 mVelocity;

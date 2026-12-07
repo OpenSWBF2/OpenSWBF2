@@ -95,6 +95,7 @@ static inline int GetLastGameWinner() { return mLastGameWinner; }
 static inline void SetLastGameWinner(int iWinner) { mLastGameWinner = iWinner; }
 
 static float GetMissionTime();
+static unsigned int GetFrameTick();
 
 static bool IsGameOver();
 

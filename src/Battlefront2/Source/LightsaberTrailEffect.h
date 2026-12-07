@@ -147,7 +147,8 @@ public:
     unsigned char m_bTrailOn : 1;
     unsigned char m_bTrailWasOn : 1;
     unsigned char m_bEffectActive : 1;
-    unsigned char z_uiReserved : 5;
+    unsigned char m_bTrailFull : 1;
+    unsigned char z_uiReserved : 4;
     unsigned char m_uiNumSamples;
     unsigned char m_uiSampleNext;
     unsigned char m_uiSampleFirst;
@@ -158,6 +159,8 @@ public:
     PblVector3 m_avDir[MAX_SAMPLES_PER_TRAIL];
     PblVector3 m_avOmg[MAX_SAMPLES_PER_TRAIL];
     float m_afDist[MAX_SAMPLES_PER_TRAIL];
+    PblVector3 m_vVelPrevSaved;
+    PblVector3 m_vOmgPrevSaved;
 public:
     static unsigned char s_uiSample;
     static unsigned char s_uiSamplePrev;

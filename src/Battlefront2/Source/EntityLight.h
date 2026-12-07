@@ -85,6 +85,8 @@ public:
     float _fBeamFadeLength;
     float _fLightFlickerTimer;
     float _fLightFlickerIntensity;
+    float _fRandomLast;
+    unsigned int _uiRandomTick;
     EntityLightClass* _lightClass;
 
     static PblHash rttiHashEntityLight;

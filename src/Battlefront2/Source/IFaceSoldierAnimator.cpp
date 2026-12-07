@@ -1,6 +1,8 @@
 #include "IFaceSoldierAnimator.h"
 #include "PebbleFL/Common/PblVector.h"
 #include "SoldierAnimatorClass.h"
+#include "SimCadence.h"
+#include "PebbleFL/Common/PblTime.h"
 #include "RedEngineFL/Graphics/PC/pcRedRenderer.h"
 #include "RedEngineFL/Util/RedAnimation.h"
 #include "Zephyr/Source/ZephyrAnimBank.h"
@@ -115,12 +117,15 @@ RedPose* IFaceSoldierAnimator::UpdatePose()
 {
     if (mAnimationTime < 0.0f)
     {
+        unsigned int uiFrame =
+            (unsigned int)(PblTime::GetTickCount() * 30 / PblTime::GetTicksPerSecond());
         int iNumFrames = mZephyrAnimation->m_u16NumFrames;
-        mZephyrPoseDyn.SetFrameNum(RedRenderer::GetFrameNumber() % iNumFrames);
+        mZephyrPoseDyn.SetFrameNum(uiFrame % iNumFrames);
         mZephyrPoseDyn.Update(0.0f);
         iNumFrames = mZephyrAnimation->m_u16NumFrames;
-        mZephyrPoseDynLower.SetFrameNum(RedRenderer::GetFrameNumber() % iNumFrames);
+        mZephyrPoseDynLower.SetFrameNum(uiFrame % iNumFrames);
         mZephyrPoseDynLower.Update(0.0f);
+        SimCadence::Note(FRAMESTAT_IFACEANIM, 1.0f, 0.0f);
     }
     if (mAnimTransitionTimeTotal > 0.0f)
     {

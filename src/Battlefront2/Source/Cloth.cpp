@@ -42,6 +42,7 @@
 #include "CollisionMesh.h"
 #include "EntityHologram.h"
 #include "GameLoop.h"
+#include "SimCadence.h"
 #include "GrassPatch.h"
 #include "LeafPatch.h"
 #include "LockOnManager.h"
@@ -639,8 +640,13 @@ void EntityCloth::SetPriority(float fPriority)
 // FUNCTION: SWBF2 0x0045a1c0
 float EntityCloth::GetPriority()
 {
-    float fFresh = 1.0f - (float)(RedRenderer::GetFrameNumber() - m_lastFrameVisible) / 30.0f;
+    const float fAge = GameLoop::GetMissionTime() - m_fLastTimeVisible;
+    float fFresh = 1.0f - fAge * (float)kSimCadenceRate / 30.0f;
     float fFloor = 0.1f;
+    if (fFresh > fFloor)
+    {
+        SimCadence::Note(FRAMESTAT_CLOTH, fAge, 1.0f);
+    }
     return (priority_ + 1.0f) * util::Max_(fFresh, fFloor) * 100.0f;
 }
 
@@ -748,7 +754,7 @@ bool EntityCloth::Init(EntityClothClass* pClass, const EntityDesc& desc)
         SetWorldMatrix(desc.mMatrix, mUpdateDt);
         ComputeNormals();
         m_lastFrameUpdated = 0;
-        m_lastFrameVisible = 0;
+        m_fLastTimeVisible = 0.0f;
         ActivateThread(0, PER_LOCAL_TURN);
         return true;
     }
@@ -979,7 +985,7 @@ void EntityCloth::EnforceBoxCollision(const PblMatrix& mMatrix, float fWidth, fl
 void EntityCloth::Render(const PblMatrix& mMatrix, const RedPose* pPose, unsigned char ucViewport, RedColor color,
                          unsigned int uiFlags, unsigned int uArg)
 {
-    m_lastFrameVisible = RedRenderer::GetFrameNumber();
+    m_fLastTimeVisible = GameLoop::GetMissionTime();
     CreateData();
     if (!m_pPos || !IsEnabled())
     {

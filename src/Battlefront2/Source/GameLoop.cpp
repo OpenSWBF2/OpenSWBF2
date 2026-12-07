@@ -631,6 +631,44 @@ extern int netMinPlayersToAutoLaunchDedicated;
 
 static const float END_DISPLAY_TIME = 5.0f;
 
+static unsigned int suFrameTick = 0;
+static unsigned int suFrameTickFrame = 0;
+static bool sbFrameTickSeeded = false;
+static SimCadence sFrameTickCadence;
+
+static void AdvanceFrameTick()
+{
+    const unsigned int uiFrame = (unsigned int)RedRenderer::GetFrameNumber();
+    if (!sbFrameTickSeeded)
+    {
+        suFrameTick = uiFrame;
+        suFrameTickFrame = uiFrame;
+        sFrameTickCadence.Reset(SimCadence::Now());
+        sbFrameTickSeeded = true;
+        return;
+    }
+    const unsigned int uiGap = uiFrame - suFrameTickFrame;
+    suFrameTickFrame = uiFrame;
+    if (uiGap != 0)
+    {
+        const unsigned int n = sFrameTickCadence.Take(SimCadence::Turns(1, kSimCadenceRate), uiGap);
+        suFrameTick += n;
+        if (n != 0)
+        {
+            SimCadence::Note(FRAMESTAT_TICK, (float)n, 0.0f);
+        }
+    }
+}
+
+unsigned int GameLoop::GetFrameTick()
+{
+    if (sbFrameTickSeeded)
+    {
+        return suFrameTick;
+    }
+    return (unsigned int)RedRenderer::GetFrameNumber();
+}
+
 
 
 // FUNCTION: SWBF2 0x00530ea0
@@ -769,6 +807,7 @@ int GameLoop::Init()
     sDisplayGeneration = RedRenderer::pcGetDisplayGeneration();
     sMissionTimeInitialized = false;
     SimCadence::ResetStats();
+    sbFrameTickSeeded = false;
     for (int i = 0; i < 3; ++i)
     {
         netHeroUnlocked[i] = false;
@@ -1331,6 +1370,7 @@ void GameLoop::Update(float fDeltaTime, float fSystemDeltaTime)
     MotionBlurEffect::Stop(0, 0);
     GameLoop::sDeltaTime = fDeltaTime;
     GameLoop::sClientDeltaTime = fDeltaTime;
+    AdvanceFrameTick();
     GameSoundEngine::Update(fDeltaTime);
     if (PopupText::IsEnabled())
     {
@@ -1470,6 +1510,7 @@ void GameLoop::Update(float fDeltaTime, float fSystemDeltaTime)
             if (gSoakTurns > 0 && !sbExitPosted && suDigestTurns >= (unsigned int)gSoakTurns)
             {
                 LOG(LogSim, Inform, "Soak turns=%u", suDigestTurns);
+                SimCadence::LogAll();
                 PostRunComplete();
             }
             if (iTurnsRun && !sGameOver && Team::sWinningTeams)
@@ -1623,7 +1664,7 @@ void GameLoop::Update(float fDeltaTime, float fSystemDeltaTime)
 
     if (bGameOverNow && !EndDisplay::Instance()->HasBeenDisplayed())
     {
-        SimCadence::LogStats();
+        SimCadence::LogAll();
         EndDisplay::Instance()->Show(Team::sWinningTeams, END_DISPLAY_TIME);
         SpawnDisplay::Instance(0)->Hide(0);
     }
@@ -1737,6 +1778,7 @@ void GameLoop::Update(float fDeltaTime, float fSystemDeltaTime)
 // FUNCTION: SWBF2 0x00533370
 int GameLoop::Cleanup()
 {
+    sbFrameTickSeeded = false;
     if (RedMissionLog::Enabled())
     {
         FrameLimiter::Shutdown();

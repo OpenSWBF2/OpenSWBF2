@@ -6,6 +6,7 @@
 #include "EntityLight.h"
 #include "Battlefront2Lod.h"
 #include "GameLoop.h"
+#include "SimCadence.h"
 #include "PebbleFL/Common/PblConfig.h"
 #include "PebbleFL/Common/PblCrtTrig.h"
 #include "PebbleFL/Common/PblRandom.h"
@@ -497,6 +498,8 @@ EntityLight::EntityLight()
     , _fBeamFadeLength(0.0f)
     , _fLightFlickerTimer(0.0f)
     , _fLightFlickerIntensity(1.0f)
+    , _fRandomLast(0.0f)
+    , _uiRandomTick(0xFFFFFFFFu)
 {
     _light = new RedOmniLight(PblVector3(0.0f, 0.0f, 0.0f), 0.0f, RedColorValue::BLACK);
     SetOmniLightRadius(10.0f);
@@ -570,6 +573,8 @@ EntityLight::EntityLight(const EntityLightClass* pClass, const EntityDesc& desc)
 
     _fLightFlickerTimer = 0.0f;
     _fLightFlickerIntensity = 1.0f;
+    _fRandomLast = 0.0f;
+    _uiRandomTick = 0xFFFFFFFFu;
     _lightClass = const_cast<EntityLightClass*>(pClass);
 
     ((FLEffectObject*)this)->m_uiAttachFlags |= UPDATE_REQUIRED;
@@ -600,26 +605,37 @@ bool EntityLight::Update(float fDeltaTime)
                                           pClass->_uiNumFrames]);
     }
 
+    const unsigned int uiTick = GameLoop::GetFrameTick();
+    const bool bNewTick = uiTick != _uiRandomTick;
+    _uiRandomTick = uiTick;
+
     float fRandom;
     if (pClass->_uiFlags & EntityLightClass::ENTITY_LIGHT_FLAG_SYNCHRONIZE)
     {
         if ((pClass->_uiFlags & EntityLightClass::ENTITY_LIGHT_FLAG_UPDATEPARITY) &&
-            (RedRenderer::GetFrameNumber() & 1))
+            (uiTick & 1))
         {
             pClass->_fRandom = PblRandom::GetGlobalFloat();
             pClass->_uiFlags &= ~EntityLightClass::ENTITY_LIGHT_FLAG_UPDATEPARITY;
+            SimCadence::Note(FRAMESTAT_FLICKERSYNC, 1.0f, 0.0f);
         }
         else if (!(pClass->_uiFlags & EntityLightClass::ENTITY_LIGHT_FLAG_UPDATEPARITY) &&
-                 !(RedRenderer::GetFrameNumber() & 1))
+                 !(uiTick & 1))
         {
             pClass->_fRandom = PblRandom::GetGlobalFloat();
             pClass->_uiFlags |= EntityLightClass::ENTITY_LIGHT_FLAG_UPDATEPARITY;
+            SimCadence::Note(FRAMESTAT_FLICKERSYNC, 1.0f, 0.0f);
         }
         fRandom = pClass->_fRandom;
     }
     else
     {
-        fRandom = PblRandom::GetGlobalFloat();
+        if (bNewTick)
+        {
+            _fRandomLast = PblRandom::GetGlobalFloat();
+        }
+        fRandom = _fRandomLast;
+        SimCadence::Note(FRAMESTAT_FLICKERUNSYNC, bNewTick ? 1.0f : 0.0f, fDeltaTime);
     }
 
     switch (pClass->_eLightFlickerType)
@@ -713,7 +729,7 @@ bool EntityLight::Update(float fDeltaTime)
             _fLightFlickerIntensity = fTarget;
             _fLightFlickerTimer = 0.0f;
         }
-        else
+        else if (bNewTick)
         {
             const float t = _fLightFlickerTimer * 0.4f / pClass->_fLightFlickerPeriodOn;
             _fLightFlickerIntensity = (1.0f - t) * _fLightFlickerIntensity + t * fTarget;
