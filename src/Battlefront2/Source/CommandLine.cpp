@@ -30,6 +30,7 @@
 #include "RedEngineFL/Interface/RedFont.h"
 #include "RedEngineFL/Util/RedLocalizeDB.h"
 #include "PebbleFL/Common/PblMath.h"
+#include "SoldierTrace.h"
 
 // GLOBAL: SWBF2 0x01e3073c
 // gGamespyAutoName
@@ -54,6 +55,8 @@ bool gLogFinalScore;
 bool gExitOnGameOver;
 bool gNoVictory;
 int gDigestTrace;
+char SoldierTrace::gTracePath[SoldierTrace::kPathSize];
+char SoldierTrace::gScriptPath[SoldierTrace::kPathSize];
 int gDigestDetail;
 int gSoakTurns;
 bool gMissionOnCommandLine;
@@ -645,6 +648,32 @@ void ParseCommandLine(int iArgc, char** const apcArgv)
             {
                 ++i;
                 gDigestTrace = ulValue > 100000ul ? 100000 : (int)ulValue;
+            }
+            continue;
+        }
+
+        if (_stricmp(apcArgv[i] + 1, "soldiertrace") == 0)
+        {
+            if (i + 1 < iArgc)
+            {
+                strlcpy(SoldierTrace::gTracePath, apcArgv[++i], sizeof(SoldierTrace::gTracePath));
+            }
+            else
+            {
+                LOG(LogCore, Warning, "-soldiertrace needs a file, ignored");
+            }
+            continue;
+        }
+
+        if (_stricmp(apcArgv[i] + 1, "inputscript") == 0)
+        {
+            if (i + 1 < iArgc)
+            {
+                strlcpy(SoldierTrace::gScriptPath, apcArgv[++i], sizeof(SoldierTrace::gScriptPath));
+            }
+            else
+            {
+                LOG(LogCore, Warning, "-inputscript needs a file, ignored");
             }
             continue;
         }

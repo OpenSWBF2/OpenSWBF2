@@ -47,6 +47,7 @@
 #include "Aimer.h"
 #include "CollisionPrimitive.h"
 #include "NetSetup.h"
+#include "SoldierTrace.h"
 #include "ShellLoop.h"
 #include "HeroMessageDisplay.h"
 #include "HUDObjectiveList.h"
@@ -6153,6 +6154,10 @@ bool NetGame::IsTurnReady()
         ProcessedInputs* pInputs = FLInputManager::Instance()->GetPlayerInputs(0);
         ProcessedInputs* pHost = hostJoysticks[0];
         *pHost = *pInputs;
+        if (SoldierTrace::IsScripted())
+        {
+            SoldierTrace::OverrideInputs(*pHost);
+        }
         if (clientTurnNumber == (unsigned int)hostTurnNumber)
         {
             return false;

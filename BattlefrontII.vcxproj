@@ -381,6 +381,7 @@
     <ClCompile Include="src\Battlefront2\Source\MemFailLog.cpp" />
     <ClCompile Include="src\Battlefront2\Source\OdfValue.cpp" />
     <ClCompile Include="src\Battlefront2\Source\SimDigest.cpp" />
+    <ClCompile Include="src\Battlefront2\Source\SoldierTrace.cpp" />
     <ClCompile Include="src\Battlefront2\Source\NetWire.cpp" />
     <ClCompile Include="src\Battlefront2\Source\NetPredict.cpp" />
     <ClCompile Include="src\Battlefront2\Source\NetQOS.cpp" />
@@ -893,6 +894,7 @@
     <ClInclude Include="src\Battlefront2\Source\OdfValue.h" />
     <ClInclude Include="src\Battlefront2\Source\SimDigest.h" />
     <ClInclude Include="src\Battlefront2\Source\SimDigestCore.h" />
+    <ClInclude Include="src\Battlefront2\Source\SoldierTrace.h" />
     <ClInclude Include="src\Battlefront2\Source\NetWire.h" />
     <ClInclude Include="src\Battlefront2\Source\LocalLimits.h" />
     <ClInclude Include="src\Battlefront2\Source\LocalizedFormatArgs.h" />

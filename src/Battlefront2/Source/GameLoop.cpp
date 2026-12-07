@@ -154,6 +154,7 @@
 #include "RedEngineFL/Util/RedWarning.h"
 #include "RedEngineFL/Util/RedLog.h"
 #include "SimDigest.h"
+#include "SoldierTrace.h"
 #include "RedEngineFL/Memory/RedMemoryReport.h"
 #include "ParticleEmitter.h"
 #include "ParticleEmitterInfo.h"
@@ -815,6 +816,7 @@ int GameLoop::Init()
     }
     SetLastGameWinner(-1);
     SimDigest::Reset();
+    SoldierTrace::Init();
     sbRunningLogged = false;
     suDigestTurns = 0;
     pcProgress::MissionStart();
@@ -1478,6 +1480,10 @@ void GameLoop::Update(float fDeltaTime, float fSystemDeltaTime)
                 NetGame::HostChangeSpectator();
                 NetGame::HostChangePregame();
                 SimDigest::TraceTurn();
+                if (SoldierTrace::OnTurn(GameLoop::sDeltaTime) && !sbExitPosted)
+                {
+                    PostRunComplete();
+                }
                 pcProgress::Turn();
             }
             NetGame::UpdatePreGame();
