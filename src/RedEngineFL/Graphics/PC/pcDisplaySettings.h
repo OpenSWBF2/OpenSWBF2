@@ -13,14 +13,25 @@ const unsigned int kNoDpi = 64;
 const unsigned int kDisplayIni = 128;
 const unsigned int kAdapterName = 256;
 const unsigned int kSoftwareCursor = 512;
+const unsigned int kFov = 1024;
+const unsigned int kHudScale = 2048;
+const unsigned int kAnisotropy = 4096;
 
 const unsigned int kAdapterMax = 15;
 const unsigned int kRefreshMax = 1000;
 const unsigned int kFpsMax = 1000;
 const unsigned int kVsyncMax = 2;
 const unsigned int kModeMax = 2;
+const unsigned int kFovMin = 40;
+const unsigned int kFovMax = 100;
+const unsigned int kFovDefault = 48;
+const unsigned int kHudScaleMin = 50;
+const unsigned int kHudScaleMax = 200;
+const unsigned int kHudScaleDefault = 100;
+const unsigned int kAnisotropyMax = 16;
 
-const unsigned int kMenuKeys = kBorderless | kRefresh | kVsync | kFps | kNoWaitQuery;
+const unsigned int kMenuKeys =
+    kBorderless | kRefresh | kVsync | kFps | kNoWaitQuery | kFov | kHudScale | kAnisotropy;
 
 enum SaveResult
 {
@@ -38,6 +49,9 @@ const unsigned int kHashNoWaitQuery = 0xFF222165;
 const unsigned int kHashNoDpi = 0x5B1931B5;
 const unsigned int kHashDisplayIni = 0x8CDD8845;
 const unsigned int kHashSwCursor = 0x21567C6D;
+const unsigned int kHashFov = 0xB0F389DC;
+const unsigned int kHashHudScale = 0x04B77BC4;
+const unsigned int kHashAnisotropy = 0xC20AEDFD;
 
 struct DisplaySettings
 {
@@ -47,12 +61,16 @@ struct DisplaySettings
     unsigned int uiRefresh;
     unsigned int uiVsync;
     unsigned int uiFps;
+    unsigned int uiFov;
+    unsigned int uiHudScale;
+    unsigned int uiAnisotropy;
     bool bNoWaitQuery;
     bool bNoDpi;
     bool bSoftwareCursor;
     char acDisplayIni[260];
     unsigned int uiSet;
     unsigned int uiCliMask;
+    unsigned int uiClear;
 };
 
 struct MenuFields
@@ -60,8 +78,12 @@ struct MenuFields
     unsigned int uiMode;
     unsigned int uiRefresh;
     unsigned int uiVsync;
+    bool bFpsAuto;
     unsigned int uiFps;
     bool bWaitQuery;
+    unsigned int uiFov;
+    unsigned int uiHudScale;
+    unsigned int uiAnisotropy;
 };
 
 struct PendingAdapter
@@ -85,7 +107,12 @@ bool SaveAdapter(unsigned int uiIndex, const char* pcName);
 void SetPendingAdapter(unsigned int uiIndex, const char* pcName);
 void ClearPendingAdapter();
 const PendingAdapter& GetPendingAdapter();
+const char* KeyName(unsigned int uiKey);
+bool ValidAnisotropy(unsigned int uiValue);
+const char* FpsText(const DisplaySettings& kSettings, char* pcBuf, unsigned int uiSize);
 bool ValidateMenu(const MenuFields& kFields);
+unsigned int MenuDiff(const DisplaySettings& kMark, const DisplaySettings& kNow);
+void MenuFieldsFrom(const DisplaySettings& kSettings, MenuFields& kFields);
 SaveResult SaveMenu(const DisplaySettings& kMark, const DisplaySettings& kNow, const char* pcPath, bool bGoodFrame, unsigned int& uiWritten);
 void Init();
 

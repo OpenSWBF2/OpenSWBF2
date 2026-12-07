@@ -324,6 +324,14 @@ LRESULT CALLBACK WindowProc(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM lParam)
         PcWindow::OnDpiChanged(hWnd, wParam, lParam, RedRenderer::GetDisplayMode());
         return 0;
 
+    case WM_DISPLAYCHANGE:
+        RedRenderer::pcNoteMonitorChange(true);
+        return DefWindowProcA(hWnd, Msg, wParam, lParam);
+
+    case WM_MOVE:
+        RedRenderer::pcNoteMonitorChange(false);
+        return DefWindowProcA(hWnd, Msg, wParam, lParam);
+
     case WM_SIZE:
         if (wParam != SIZE_MINIMIZED)
         {
@@ -599,19 +607,11 @@ int __stdcall GameWinMain(HINSTANCE hInstance, HINSTANCE, char* lpCmdLine, int)
         LOG(LogCore, Warning, "-fixedfunction was removed, using the programmable pipeline");
     }
 
-    const unsigned int uiPaceFps = DisplayCfg::gDisplay.uiFps;
-    if (uiPaceFps == 0 || uiPaceFps > 80)
-    {
-        if (uiPaceFps == 0)
-        {
-            LOG(LogCore, Warning, "pacing: fps cap is uncapped, frame-count effects are not fixed yet");
-        }
-        else
-        {
-            LOG(LogCore, Warning, "pacing: fps cap %u is above 80, frame-count effects are not fixed yet",
-                uiPaceFps);
-        }
-    }
+    char acFpsText[16];
+    DisplayCfg::FpsText(DisplayCfg::gDisplay, acFpsText, sizeof(acFpsText));
+    LOG(LogCore, Inform, "Display settings fps=%s fov=%u hudscale=%u anisotropy=%u", acFpsText,
+        DisplayCfg::gDisplay.uiFov, DisplayCfg::gDisplay.uiHudScale,
+        DisplayCfg::gDisplay.uiAnisotropy);
 
 #ifdef OPENSWBF2_RIDERLINK
     RiderLink::Start(g_bNoRender);

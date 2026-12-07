@@ -1097,6 +1097,36 @@ void ParseCommandLine(int iArgc, char** const apcArgv)
                 LOG(LogCore, Warning, "-fps needs a value, ignored");
             }
             break;
+        case DisplayCfg::kHashFov:
+            if (i + 1 < iArgc)
+            {
+                DisplayCfg::SetFromText(DisplayCfg::gCliDisplay, DisplayCfg::kFov, apcArgv[++i], "command line");
+            }
+            else
+            {
+                LOG(LogCore, Warning, "-fov needs a value, ignored");
+            }
+            break;
+        case DisplayCfg::kHashHudScale:
+            if (i + 1 < iArgc)
+            {
+                DisplayCfg::SetFromText(DisplayCfg::gCliDisplay, DisplayCfg::kHudScale, apcArgv[++i], "command line");
+            }
+            else
+            {
+                LOG(LogCore, Warning, "-hudscale needs a value, ignored");
+            }
+            break;
+        case DisplayCfg::kHashAnisotropy:
+            if (i + 1 < iArgc)
+            {
+                DisplayCfg::SetFromText(DisplayCfg::gCliDisplay, DisplayCfg::kAnisotropy, apcArgv[++i], "command line");
+            }
+            else
+            {
+                LOG(LogCore, Warning, "-anisotropy needs a value, ignored");
+            }
+            break;
         case DisplayCfg::kHashNoWaitQuery:
             DisplayCfg::SetFlag(DisplayCfg::gCliDisplay, DisplayCfg::kNoWaitQuery);
             break;

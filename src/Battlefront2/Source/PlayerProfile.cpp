@@ -471,8 +471,7 @@ static bool sConfirmHaveTarget;
 static unsigned int sConfirmResult;
 static bool sConfirmCliCleared;
 static bool sConfirmCliPrev;
-static unsigned int sConfirmPrevFps;
-static bool sConfirmPrevNoWait;
+static DisplayCfg::DisplaySettings sConfirmPrev;
 static DisplayCfg::DisplaySettings sMarkDisplay;
 static DisplayCfg::DisplaySettings sDeferBase;
 static bool sSaveDeferred;
@@ -753,8 +752,14 @@ static void ClearConfirmTarget()
 }
 
 static void WriteDisplayFields(bool bBorderless, unsigned int uiRefresh, unsigned int uiVsync,
-                               bool bVsyncSet, unsigned int uiFps, bool bNoWaitQuery)
+                               bool bVsyncSet, const DisplayCfg::DisplaySettings& kLive)
 {
+    const bool bFpsSet = (kLive.uiSet & DisplayCfg::kFps) != 0;
+    const unsigned int uiFps = kLive.uiFps;
+    const unsigned int uiFov = kLive.uiFov;
+    const unsigned int uiHudScale = kLive.uiHudScale;
+    const unsigned int uiAnisotropy = kLive.uiAnisotropy;
+    const bool bNoWaitQuery = kLive.bNoWaitQuery;
     DisplayCfg::DisplaySettings& rDisplay = DisplayCfg::gDisplay;
     rDisplay.bBorderless = bBorderless;
     rDisplay.uiRefresh = uiRefresh;
@@ -768,6 +773,17 @@ static void WriteDisplayFields(bool bBorderless, unsigned int uiRefresh, unsigne
         rDisplay.uiSet &= ~DisplayCfg::kVsync;
     }
     rDisplay.uiFps = uiFps;
+    if (bFpsSet)
+    {
+        rDisplay.uiSet |= DisplayCfg::kFps;
+    }
+    else
+    {
+        rDisplay.uiSet &= ~DisplayCfg::kFps;
+    }
+    rDisplay.uiFov = uiFov;
+    rDisplay.uiHudScale = uiHudScale;
+    rDisplay.uiAnisotropy = uiAnisotropy;
     rDisplay.bNoWaitQuery = bNoWaitQuery;
     RedRenderer::pcSetWaitForFrameQuery(!bNoWaitQuery);
 }
@@ -800,10 +816,19 @@ static unsigned int WriteMenuIni()
         { DisplayCfg::kVsync, "Vsync", "vsync", rDisplay.uiVsync },
         { DisplayCfg::kFps, "Fps", "fps", rDisplay.uiFps },
         { DisplayCfg::kNoWaitQuery, "NoWaitQuery", "nowaitquery", rDisplay.bNoWaitQuery ? 1u : 0u },
+        { DisplayCfg::kFov, "Fov", "fov", rDisplay.uiFov },
+        { DisplayCfg::kHudScale, "HudScale", "hudscale", rDisplay.uiHudScale },
+        { DisplayCfg::kAnisotropy, "Anisotropy", "anisotropy", rDisplay.uiAnisotropy },
     };
     for (unsigned int i = 0; i < sizeof(akKeys) / sizeof(akKeys[0]); ++i)
     {
-        if ((uiWritten & akKeys[i].uiKey) && (rDisplay.uiCliMask & akKeys[i].uiKey))
+        if ((uiWritten & akKeys[i].uiKey) && (rDisplay.uiCliMask & akKeys[i].uiKey) &&
+            akKeys[i].uiKey == DisplayCfg::kFps && !(rDisplay.uiSet & DisplayCfg::kFps))
+        {
+            LOG(LogRender, Inform, "Display %s removed from menu, -%s switch still wins next start",
+                akKeys[i].pcKey, akKeys[i].pcSwitch);
+        }
+        else if ((uiWritten & akKeys[i].uiKey) && (rDisplay.uiCliMask & akKeys[i].uiKey))
         {
             LOG(LogRender, Inform,
                 "Display %s=%u saved from menu, -%s switch still wins next start",
@@ -909,15 +934,17 @@ static void RevertConfirm(const char* pcWhy)
     rPC.mMultiSample = sConfirmRevert.ms;
     rPC.mMultiSampleQuality = sConfirmRevert.msq;
     WriteDisplayFields(sConfirmRevert.bBorderless, sConfirmRevert.uiRefresh, sConfirmRevert.uiVsync,
-                       sConfirmRevert.bVsyncSet, sConfirmPrevFps, sConfirmPrevNoWait);
+                       sConfirmRevert.bVsyncSet, sConfirmPrev);
     pProfile->UpdateProfCRC();
+    char acFpsText[16];
     LOG(LogRender, Warning,
-        "Display confirm %s, reverting to %ux%u mode=%s fps=%u waitquery=%d", pcWhy,
+        "Display confirm %s, reverting to %ux%u mode=%s fps=%s waitquery=%d", pcWhy,
         (unsigned int)sConfirmRevert.resX, (unsigned int)sConfirmRevert.resY,
-        ConfirmModeName(sConfirmRevert), sConfirmPrevFps, sConfirmPrevNoWait ? 0 : 1);
+        ConfirmModeName(sConfirmRevert), DisplayCfg::FpsText(sConfirmPrev, acFpsText, sizeof(acFpsText)),
+        sConfirmPrev.bNoWaitQuery ? 0 : 1);
     PCCRASH_TEST_ONLY(pcCrash::NoteScenario(pcCrash::kScenarioConfirmRevert, (unsigned int)sConfirmRevert.resX,
-                                            (unsigned int)sConfirmRevert.resY, sConfirmPrevFps,
-                                            sConfirmPrevNoWait ? 0u : 1u, 0, 0, 0, pcWhy));
+                                            (unsigned int)sConfirmRevert.resY, sConfirmPrev.uiFps,
+                                            sConfirmPrev.bNoWaitQuery ? 0u : 1u, 0, 0, 0, pcWhy));
     ClearConfirmTarget();
     RedRenderer::pcClearStageArm();
     PlayerProfile::ApplyLiveDisplay();
@@ -1031,13 +1058,14 @@ void PlayerProfile::PollApplyNotice()
             rPC.mMultiSampleQuality = sAppliedPC.msq;
             WriteDisplayFields(sAppliedPC.bBorderless, sAppliedPC.uiRefresh, sAppliedPC.uiVsync,
                                sAppliedPC.bVsyncSet,
-                               bArmedFail ? sConfirmPrevFps : DisplayCfg::gDisplay.uiFps,
-                               bArmedFail ? sConfirmPrevNoWait : DisplayCfg::gDisplay.bNoWaitQuery);
+                               bArmedFail ? sConfirmPrev : DisplayCfg::gDisplay);
             pProfile->UpdateProfCRC();
+            char acFpsText[16];
             LOG(LogRender, Warning,
-                "Display profile restored %ux%u windowed=%d vsync=%d fps=%u waitquery=%d",
+                "Display profile restored %ux%u windowed=%d vsync=%d fps=%s waitquery=%d",
                 (unsigned int)sAppliedPC.resX, (unsigned int)sAppliedPC.resY,
-                (int)sAppliedPC.windowed, (int)sAppliedPC.vsync, DisplayCfg::gDisplay.uiFps,
+                (int)sAppliedPC.windowed, (int)sAppliedPC.vsync,
+                DisplayCfg::FpsText(DisplayCfg::gDisplay, acFpsText, sizeof(acFpsText)),
                 DisplayCfg::gDisplay.bNoWaitQuery ? 0 : 1);
             PCCRASH_TEST_ONLY(pcCrash::NoteScenario(pcCrash::kScenarioProfileRestored, (unsigned int)sAppliedPC.resX,
                                                     (unsigned int)sAppliedPC.resY, (unsigned int)sAppliedPC.windowed,
@@ -1087,8 +1115,10 @@ bool PlayerProfile::ApplyMenuDisplay(const DisplayCfg::MenuFields& kFields)
     if (!DisplayCfg::ValidateMenu(kFields))
     {
         LOG(LogRender, Warning,
-            "Display menu options rejected mode=%u refresh=%u vsync=%u fps=%u",
-            kFields.uiMode, kFields.uiRefresh, kFields.uiVsync, kFields.uiFps);
+            "Display menu options rejected mode=%u refresh=%u vsync=%u fps=%u auto=%d fov=%u "
+            "hudscale=%u anisotropy=%u",
+            kFields.uiMode, kFields.uiRefresh, kFields.uiVsync, kFields.uiFps,
+            kFields.bFpsAuto ? 1 : 0, kFields.uiFov, kFields.uiHudScale, kFields.uiAnisotropy);
         return false;
     }
 
@@ -1097,6 +1127,7 @@ bool PlayerProfile::ApplyMenuDisplay(const DisplayCfg::MenuFields& kFields)
     {
         return false;
     }
+    const DisplayCfg::DisplaySettings kBefore = DisplayCfg::gDisplay;
 
     tPCOpt& rPC = pProfile->mPCOptions;
     DisplayCfg::DisplaySettings& rDisplay = DisplayCfg::gDisplay;
@@ -1105,8 +1136,7 @@ bool PlayerProfile::ApplyMenuDisplay(const DisplayCfg::MenuFields& kFields)
 
     if (sConfirmPhase == DisplayLogic::kConfirmNone)
     {
-        sConfirmPrevFps = rDisplay.uiFps;
-        sConfirmPrevNoWait = rDisplay.bNoWaitQuery;
+        sConfirmPrev = rDisplay;
     }
 
     rDisplay.bBorderless = kFields.uiMode == DisplayLogic::kModeBorderless;
@@ -1128,25 +1158,49 @@ bool PlayerProfile::ApplyMenuDisplay(const DisplayCfg::MenuFields& kFields)
         LOG(LogRender, Inform, "Display -win switch overridden for this session");
     }
 
-    if (kFields.uiFps != rDisplay.uiFps)
+    if (kFields.bFpsAuto)
+    {
+        rDisplay.uiFps = 0;
+        rDisplay.uiSet &= ~DisplayCfg::kFps;
+    }
+    else
     {
         rDisplay.uiFps = kFields.uiFps;
-        if (kFields.uiFps == 0)
-        {
-            LOG(LogCore, Warning, "pacing: fps cap is uncapped, frame-count effects are not fixed yet");
-        }
-        else if (kFields.uiFps > 80)
-        {
-            LOG(LogCore, Warning, "pacing: fps cap %u is above 80, frame-count effects are not fixed yet",
-                kFields.uiFps);
-        }
+        rDisplay.uiSet |= DisplayCfg::kFps;
     }
+    rDisplay.uiFov = kFields.uiFov;
+    rDisplay.uiHudScale = kFields.uiHudScale;
+    rDisplay.uiAnisotropy = kFields.uiAnisotropy;
 
     RedRenderer::pcSetWaitForFrameQuery(kFields.bWaitQuery);
 
     sArmMenuConfirm = true;
     ApplyLiveDisplay();
     sArmMenuConfirm = false;
+
+    const unsigned int uiChanged = DisplayCfg::MenuDiff(kBefore, rDisplay);
+    char acKeys[128];
+    acKeys[0] = '\0';
+    for (unsigned int uiBit = 1; uiBit <= DisplayCfg::kMenuKeys; uiBit <<= 1)
+    {
+        if ((DisplayCfg::kMenuKeys & uiChanged & uiBit) == 0)
+        {
+            continue;
+        }
+        const char* pcName = DisplayCfg::KeyName(uiBit);
+        const size_t uLen = strlen(acKeys);
+        if (uLen + strlen(pcName) + 2 > sizeof(acKeys))
+        {
+            break;
+        }
+        if (uLen != 0)
+        {
+            strcat(acKeys, ",");
+        }
+        strcat(acKeys, pcName);
+    }
+    LOG(LogRender, Inform, "Display menu applied keys=%s confirm=%d",
+        acKeys[0] != '\0' ? acKeys : "none", RedRenderer::pcPendingConfirm() ? 1 : 0);
     return true;
 }
 
@@ -1167,8 +1221,7 @@ void PlayerProfile::RestoreDisplay()
     }
 
     WriteDisplayFields(sMarkDisplay.bBorderless, sMarkDisplay.uiRefresh, sMarkDisplay.uiVsync,
-                       (sMarkDisplay.uiSet & DisplayCfg::kVsync) != 0, sMarkDisplay.uiFps,
-                       sMarkDisplay.bNoWaitQuery);
+                       (sMarkDisplay.uiSet & DisplayCfg::kVsync) != 0, sMarkDisplay);
     pcWindowed = sMarkCliWindowed;
 
     sConfirmPhase = DisplayLogic::kConfirmNone;

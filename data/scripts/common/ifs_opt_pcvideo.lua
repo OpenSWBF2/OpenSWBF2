@@ -66,13 +66,13 @@ function ifs_opt_pcvideo_SaveProfileCancel()
 	this.NextScreen = nil
 end
 
-function ifs_opt_pcvideo_fnSelData(form, tag)
+function ifs_opt_pcvideo_fnSelData(form, tag, fallback)
 	local element = form.elements[tag]
 	local item = element.values[element.selValue]
 	if(type(item) == "table" and item.data) then
 		return item.data
 	end
-	return 0
+	return fallback or 0
 end
 
 function ifs_opt_pcvideo_fnGetDisplay(this)
@@ -109,7 +109,7 @@ function ifs_opt_pcvideo_fnShowRows(this)
 		local element = generalForm.elements["framecap"]
 		if(generalForm.elements["vsync"].selValue == 2) then
 			if(not element.locked) then
-				this.iFrameCap = ifs_opt_pcvideo_fnSelData(generalForm, "framecap")
+				this.iFrameCap = ifs_opt_pcvideo_fnSelData(generalForm, "framecap", -1)
 			end
 			element.locked = 1
 			element.values = { { label = ScriptCB_tounicode("Vsync on"), data = this.iFrameCap } }
@@ -174,6 +174,9 @@ function ifs_opt_pcvideo_fnReadDisplay(this)
 		generalForm.elements["futureframes"].selValue = display.futureframes
 		this.framecapList = display.fpscaps
 		this.iFrameCap = display.fps
+		this.iDisplayFov = display.fov
+		this.iDisplayHudScale = display.hudscale
+		this.iDisplayAnisotropy = display.anisotropy
 		generalForm.elements["framecap"].locked = nil
 		ifs_opt_pcvideo_fnFillList(generalForm, "adapter", display.adapters, display.adapter - 1)
 		ifs_opt_pcvideo_fnFillList(generalForm, "framecap", display.fpscaps, display.fps)
@@ -401,8 +404,11 @@ ifs_opt_pcvideo = NewIFShellScreen {
 				mode = generalForm.elements["displaymode"].selValue,
 				refresh = this.iRefresh or 0,
 				vsync = iVsyncMode,
-				fps = ifs_opt_pcvideo_fnSelData(generalForm, "framecap"),
+				fps = ifs_opt_pcvideo_fnSelData(generalForm, "framecap", -1),
 				futureframes = generalForm.elements["futureframes"].selValue,
+				fov = this.iDisplayFov,
+				hudscale = this.iDisplayHudScale,
+				anisotropy = this.iDisplayAnisotropy,
 			})
 		end
 
@@ -1043,9 +1049,9 @@ function ifs_opt_pcvideo_fnBuildScreen(this,layout)
 	AddPCTitleText( this )
 
 	local display = ScriptCB_GetDisplayOptions() or {}
-	local function SeedList(seedLayout, tag, list, label)
+	local function SeedList(seedLayout, tag, list, label, data)
 		if(type(list) ~= "table" or table.getn(list) == 0) then
-			list = { { label = ScriptCB_tounicode(label), data = 0 } }
+			list = { { label = ScriptCB_tounicode(label), data = data or 0 } }
 		end
 		for k, element in pairs(seedLayout.elements) do
 			if(element.tag == tag) then
@@ -1054,7 +1060,7 @@ function ifs_opt_pcvideo_fnBuildScreen(this,layout)
 		end
 	end
 	SeedList(ifs_opt_pcvideo_general_options_layout, "adapter", display.adapters, "Monitor 1")
-	SeedList(ifs_opt_pcvideo_general_options_layout, "framecap", display.fpscaps, "Off")
+	SeedList(ifs_opt_pcvideo_general_options_layout, "framecap", display.fpscaps, "Auto", -1)
 	ScriptCB_FillMultisampleTable()
 	SeedList(ifs_opt_pcvideo_custom_options_layout, "multisample", ifs_opt_pcvideo_fsaalistbox_contents, "Off")
 

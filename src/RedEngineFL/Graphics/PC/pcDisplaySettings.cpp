@@ -13,7 +13,7 @@ DisplaySettings gCliDisplay;
 DisplaySettings gIniDisplay;
 DisplaySettings gDisplay;
 
-static const char* KeyName(unsigned int uiKey)
+const char* KeyName(unsigned int uiKey)
 {
     switch (uiKey)
     {
@@ -37,6 +37,12 @@ static const char* KeyName(unsigned int uiKey)
         return "AdapterName";
     case kSoftwareCursor:
         return "SoftwareCursor";
+    case kFov:
+        return "Fov";
+    case kHudScale:
+        return "HudScale";
+    case kAnisotropy:
+        return "Anisotropy";
     }
     return "?";
 }
@@ -65,8 +71,29 @@ void SetDefaults(DisplaySettings& kSettings)
 {
     memset(&kSettings, 0, sizeof(kSettings));
     kSettings.uiVsync = 1;
-    kSettings.uiFps = 80;
     kSettings.bNoWaitQuery = true;
+    kSettings.uiFov = kFovDefault;
+    kSettings.uiHudScale = kHudScaleDefault;
+}
+
+bool ValidAnisotropy(unsigned int uiValue)
+{
+    return uiValue == 0 || uiValue == 2 || uiValue == 4 || uiValue == 8 || uiValue == 16;
+}
+
+const char* FpsText(const DisplaySettings& kSettings, char* pcBuf, unsigned int uiSize)
+{
+    if (kSettings.uiSet & kFps)
+    {
+        _snprintf(pcBuf, uiSize, "%u", kSettings.uiFps);
+        pcBuf[uiSize - 1] = '\0';
+    }
+    else
+    {
+        strncpy(pcBuf, "auto", uiSize);
+        pcBuf[uiSize - 1] = '\0';
+    }
+    return pcBuf;
 }
 
 bool ParseUInt(const char* pcText, unsigned int uiLo, unsigned int uiHi, unsigned int& uiOut)
@@ -182,6 +209,27 @@ bool SetFromText(DisplaySettings& kSettings, unsigned int uiKey, const char* pcV
             kSettings.uiFps = uiValue;
         }
         break;
+    case kFov:
+        bValid = ParseUInt(pcValue, kFovMin, kFovMax, uiValue);
+        if (bValid)
+        {
+            kSettings.uiFov = uiValue;
+        }
+        break;
+    case kHudScale:
+        bValid = ParseUInt(pcValue, kHudScaleMin, kHudScaleMax, uiValue);
+        if (bValid)
+        {
+            kSettings.uiHudScale = uiValue;
+        }
+        break;
+    case kAnisotropy:
+        bValid = ParseUInt(pcValue, 0, kAnisotropyMax, uiValue) && ValidAnisotropy(uiValue);
+        if (bValid)
+        {
+            kSettings.uiAnisotropy = uiValue;
+        }
+        break;
     case kNoWaitQuery:
         bValid = ParseBool(pcValue, bBool);
         if (bValid)
@@ -276,6 +324,18 @@ void Merge(DisplaySettings& dst, const DisplaySettings& cli)
     {
         dst.uiFps = cli.uiFps;
     }
+    if (cli.uiSet & kFov)
+    {
+        dst.uiFov = cli.uiFov;
+    }
+    if (cli.uiSet & kHudScale)
+    {
+        dst.uiHudScale = cli.uiHudScale;
+    }
+    if (cli.uiSet & kAnisotropy)
+    {
+        dst.uiAnisotropy = cli.uiAnisotropy;
+    }
     if (cli.uiSet & kNoWaitQuery)
     {
         dst.bNoWaitQuery = cli.bNoWaitQuery;
@@ -305,7 +365,7 @@ void LoadIni(DisplaySettings& kSettings, const char* pcPath)
     }
     static const unsigned int auiKeys[] = {kAdapter, kAdapterName, kBorderless, kRefresh,
                                            kVsync,   kFps,         kNoWaitQuery, kNoDpi,
-                                           kSoftwareCursor};
+                                           kSoftwareCursor, kFov, kHudScale, kAnisotropy};
     for (unsigned int i = 0; i < sizeof(auiKeys) / sizeof(auiKeys[0]); ++i)
     {
         char acValue[256];
@@ -365,6 +425,25 @@ bool SaveIni(const DisplaySettings& kSettings, const char* pcPath, bool bGoodFra
     {
         sprintf(acValue, "%u", kSettings.uiFps);
         bOk = PutKey("Fps", acValue, acTemp) && bOk;
+    }
+    if ((kSettings.uiClear & kFps) != 0 && (kSettings.uiCliMask & kFps) == 0)
+    {
+        bOk = PutKey("Fps", 0, acTemp) && bOk;
+    }
+    if (ShouldWrite(kSettings, kFov))
+    {
+        sprintf(acValue, "%u", kSettings.uiFov);
+        bOk = PutKey("Fov", acValue, acTemp) && bOk;
+    }
+    if (ShouldWrite(kSettings, kHudScale))
+    {
+        sprintf(acValue, "%u", kSettings.uiHudScale);
+        bOk = PutKey("HudScale", acValue, acTemp) && bOk;
+    }
+    if (ShouldWrite(kSettings, kAnisotropy))
+    {
+        sprintf(acValue, "%u", kSettings.uiAnisotropy);
+        bOk = PutKey("Anisotropy", acValue, acTemp) && bOk;
     }
     if (ShouldWrite(kSettings, kNoWaitQuery))
     {
@@ -482,10 +561,26 @@ const PendingAdapter& GetPendingAdapter()
 bool ValidateMenu(const MenuFields& kFields)
 {
     return kFields.uiMode <= kModeMax && kFields.uiRefresh <= kRefreshMax &&
-           kFields.uiVsync <= kVsyncMax && kFields.uiFps <= kFpsMax;
+           kFields.uiVsync <= kVsyncMax && kFields.uiFps <= kFpsMax &&
+           kFields.uiFov >= kFovMin && kFields.uiFov <= kFovMax &&
+           kFields.uiHudScale >= kHudScaleMin && kFields.uiHudScale <= kHudScaleMax &&
+           ValidAnisotropy(kFields.uiAnisotropy);
 }
 
-static unsigned int MenuDiff(const DisplaySettings& kMark, const DisplaySettings& kNow)
+void MenuFieldsFrom(const DisplaySettings& kSettings, MenuFields& kFields)
+{
+    kFields.uiMode = 0;
+    kFields.uiRefresh = kSettings.uiRefresh;
+    kFields.uiVsync = 0;
+    kFields.bFpsAuto = (kSettings.uiSet & kFps) == 0;
+    kFields.uiFps = kSettings.uiFps;
+    kFields.bWaitQuery = !kSettings.bNoWaitQuery;
+    kFields.uiFov = kSettings.uiFov;
+    kFields.uiHudScale = kSettings.uiHudScale;
+    kFields.uiAnisotropy = kSettings.uiAnisotropy;
+}
+
+unsigned int MenuDiff(const DisplaySettings& kMark, const DisplaySettings& kNow)
 {
     unsigned int uiMask = 0;
     if (kMark.bBorderless != kNow.bBorderless)
@@ -500,13 +595,25 @@ static unsigned int MenuDiff(const DisplaySettings& kMark, const DisplaySettings
     {
         uiMask |= kVsync;
     }
-    if (kMark.uiFps != kNow.uiFps)
+    if ((kMark.uiSet & kFps) != (kNow.uiSet & kFps) || kMark.uiFps != kNow.uiFps)
     {
         uiMask |= kFps;
     }
     if (kMark.bNoWaitQuery != kNow.bNoWaitQuery)
     {
         uiMask |= kNoWaitQuery;
+    }
+    if (kMark.uiFov != kNow.uiFov)
+    {
+        uiMask |= kFov;
+    }
+    if (kMark.uiHudScale != kNow.uiHudScale)
+    {
+        uiMask |= kHudScale;
+    }
+    if (kMark.uiAnisotropy != kNow.uiAnisotropy)
+    {
+        uiMask |= kAnisotropy;
     }
     return uiMask;
 }
@@ -543,12 +650,34 @@ SaveResult SaveMenu(const DisplaySettings& kMark, const DisplaySettings& kNow, c
     }
     if (uiMask & kFps)
     {
-        sprintf(acValue, "%u", kNow.uiFps);
-        bOk = SetFromText(kSave, kFps, acValue, "menu") && bOk;
+        if (kNow.uiSet & kFps)
+        {
+            sprintf(acValue, "%u", kNow.uiFps);
+            bOk = SetFromText(kSave, kFps, acValue, "menu") && bOk;
+        }
+        else
+        {
+            kSave.uiClear |= kFps;
+        }
     }
     if (uiMask & kNoWaitQuery)
     {
         bOk = SetFromText(kSave, kNoWaitQuery, kNow.bNoWaitQuery ? "1" : "0", "menu") && bOk;
+    }
+    if (uiMask & kFov)
+    {
+        sprintf(acValue, "%u", kNow.uiFov);
+        bOk = SetFromText(kSave, kFov, acValue, "menu") && bOk;
+    }
+    if (uiMask & kHudScale)
+    {
+        sprintf(acValue, "%u", kNow.uiHudScale);
+        bOk = SetFromText(kSave, kHudScale, acValue, "menu") && bOk;
+    }
+    if (uiMask & kAnisotropy)
+    {
+        sprintf(acValue, "%u", kNow.uiAnisotropy);
+        bOk = SetFromText(kSave, kAnisotropy, acValue, "menu") && bOk;
     }
     if (!bOk || !SaveIni(kSave, pcPath, bGoodFrame))
     {
@@ -568,13 +697,26 @@ SaveResult SaveMenu(const DisplaySettings& kMark, const DisplaySettings& kNow, c
     }
     if (uiMask & kFps)
     {
-        gIniDisplay.uiFps = kSave.uiFps;
+        gIniDisplay.uiFps = (kNow.uiSet & kFps) ? kSave.uiFps : 0;
     }
     if (uiMask & kNoWaitQuery)
     {
         gIniDisplay.bNoWaitQuery = kSave.bNoWaitQuery;
     }
+    if (uiMask & kFov)
+    {
+        gIniDisplay.uiFov = kSave.uiFov;
+    }
+    if (uiMask & kHudScale)
+    {
+        gIniDisplay.uiHudScale = kSave.uiHudScale;
+    }
+    if (uiMask & kAnisotropy)
+    {
+        gIniDisplay.uiAnisotropy = kSave.uiAnisotropy;
+    }
     gIniDisplay.uiSet |= uiMask;
+    gIniDisplay.uiSet &= ~kSave.uiClear;
     uiWritten = uiMask;
     return kSaveOk;
 }

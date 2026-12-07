@@ -954,8 +954,10 @@ static void MenuConfirmFrame(MenuTest eTest, bool& rbRan)
         PlayerProfile::tPCOpt& rPC = pProfile->mPCOptions;
         const unsigned int uiBaseW = rPC.mResolutionX;
         const unsigned int uiBaseH = rPC.mResolutionY;
-        LOG(LogRender, Inform, "Display menutest base %ux%u fps=%u waitquery=%d", uiBaseW,
-            uiBaseH, DisplayCfg::gDisplay.uiFps, DisplayCfg::gDisplay.bNoWaitQuery ? 0 : 1);
+        char acFpsText[16];
+        LOG(LogRender, Inform, "Display menutest base %ux%u fps=%s waitquery=%d", uiBaseW, uiBaseH,
+            DisplayCfg::FpsText(DisplayCfg::gDisplay, acFpsText, sizeof(acFpsText)),
+            DisplayCfg::gDisplay.bNoWaitQuery ? 0 : 1);
         PCCRASH_TEST_ONLY(pcCrash::NoteScenario(pcCrash::kScenarioMenuTestBase, uiBaseW, uiBaseH,
                                                 DisplayCfg::gDisplay.uiFps, DisplayCfg::gDisplay.bNoWaitQuery ? 0u : 1u));
         const DisplayLogic::DisplayMode eBase =
@@ -963,19 +965,47 @@ static void MenuConfirmFrame(MenuTest eTest, bool& rbRan)
         const unsigned int uiAcceptFps = DisplayCfg::gDisplay.uiFps == 30 ? 60 : 30;
         if (eTest == kMenuRevertSave || eTest == kMenuApplyFail)
         {
-            LOG(LogRender, Inform, "Display menutest prior vsync=%u fps=%u accept=%u",
-                MenuTestVsync(rPC), DisplayCfg::gDisplay.uiFps, uiAcceptFps);
+            LOG(LogRender, Inform, "Display menutest prior vsync=%u fps=%s accept=%u",
+                MenuTestVsync(rPC), DisplayCfg::FpsText(DisplayCfg::gDisplay, acFpsText, sizeof(acFpsText)),
+                uiAcceptFps);
             PCCRASH_TEST_ONLY(pcCrash::NoteScenario(pcCrash::kScenarioMenuTestPrior, MenuTestVsync(rPC),
                                                     DisplayCfg::gDisplay.uiFps, uiAcceptFps));
-            DisplayCfg::MenuFields kPlain;
-            kPlain.uiMode = eBase;
-            kPlain.uiRefresh = DisplayCfg::gDisplay.uiRefresh;
-            kPlain.uiVsync = MenuTestVsync(rPC);
-            kPlain.uiFps = uiAcceptFps;
-            kPlain.bWaitQuery = !DisplayCfg::gDisplay.bNoWaitQuery;
-            PlayerProfile::ApplyMenuDisplay(kPlain);
+            if (eTest == kMenuApplyFail)
+            {
+                DisplayCfg::MenuFields kPlain;
+                DisplayCfg::MenuFieldsFrom(DisplayCfg::gDisplay, kPlain);
+                kPlain.uiMode = eBase;
+                kPlain.uiRefresh = DisplayCfg::gDisplay.uiRefresh;
+                kPlain.uiVsync = MenuTestVsync(rPC);
+                kPlain.uiFps = uiAcceptFps;
+                kPlain.bFpsAuto = false;
+                kPlain.bWaitQuery = !DisplayCfg::gDisplay.bNoWaitQuery;
+                PlayerProfile::ApplyMenuDisplay(kPlain);
+            }
+            else
+            {
+                const DisplayCfg::DisplaySettings& rDisplay = DisplayCfg::gDisplay;
+                const int iTop = LuaHelper::GetTop();
+                int iStatus = -1;
+                int iResult = 0;
+                if (LuaHelper::PushGlobalProc("ScriptCB_SetDisplayOptions"))
+                {
+                    LuaHelper::PushEmptyTable();
+                    LuaHelper::TableWriteVal("mode", (int)eBase + 1);
+                    LuaHelper::TableWriteVal("refresh", (int)rDisplay.uiRefresh);
+                    LuaHelper::TableWriteVal("vsync", (int)MenuTestVsync(rPC) + 1);
+                    LuaHelper::TableWriteVal("fps", (rDisplay.uiSet & DisplayCfg::kFps) ? -1 : (int)uiAcceptFps);
+                    LuaHelper::TableWriteVal("futureframes", rDisplay.bNoWaitQuery ? 2 : 1);
+                    LuaHelper::TableWriteVal("fov", rDisplay.uiFov == 60 ? 48 : 60);
+                    iStatus = LuaHelper::CallProc(1);
+                    iResult = iStatus == 0 && lua_toboolean(LuaHelper::mState, -1) ? 1 : 0;
+                }
+                LOG(LogRender, Inform, "Display menutest lua apply status=%d result=%d", iStatus, iResult);
+                lua_settop(LuaHelper::mState, iTop);
+            }
         }
         DisplayCfg::MenuFields kFields;
+        DisplayCfg::MenuFieldsFrom(DisplayCfg::gDisplay, kFields);
         kFields.uiMode = eBase == DisplayLogic::kModeFullscreen ? DisplayLogic::kModeWindowed
                                                                  : DisplayLogic::kModeFullscreen;
         kFields.uiRefresh = DisplayCfg::gDisplay.uiRefresh;
@@ -985,11 +1015,13 @@ static void MenuConfirmFrame(MenuTest eTest, bool& rbRan)
         if (eTest == kMenuRevert)
         {
             kFields.uiFps = uiAcceptFps;
+            kFields.bFpsAuto = false;
             kFields.bWaitQuery = DisplayCfg::gDisplay.bNoWaitQuery;
         }
         else if (eTest == kMenuApplyFail)
         {
             kFields.uiFps = uiAcceptFps + 15;
+            kFields.bFpsAuto = false;
             kFields.bWaitQuery = DisplayCfg::gDisplay.bNoWaitQuery;
         }
         if (uiBaseW == 1280 && uiBaseH == 720)
@@ -1081,6 +1113,7 @@ static void MenuConfirmFrame(MenuTest eTest, bool& rbRan)
         {
             PlayerProfile::tProfile* pProfile = PlayerProfile::GetCurProfile();
             DisplayCfg::MenuFields kFields;
+            DisplayCfg::MenuFieldsFrom(DisplayCfg::gDisplay, kFields);
             kFields.uiMode = suiMode;
             kFields.uiRefresh = DisplayCfg::gDisplay.uiRefresh;
             kFields.uiVsync = (pProfile && MenuTestVsync(pProfile->mPCOptions) == 0) ? 1 : 0;
@@ -1109,8 +1142,11 @@ static void MenuConfirmFrame(MenuTest eTest, bool& rbRan)
     {
         PlayerProfile::RestoreDisplay();
         PlayerProfile::tProfile* pProfile = PlayerProfile::GetCurProfile();
-        LOG(LogRender, Inform, "Display menutest restored vsync=%u fps=%u",
-            pProfile ? MenuTestVsync(pProfile->mPCOptions) : 0u, DisplayCfg::gDisplay.uiFps);
+        char acFpsText[16];
+        LOG(LogRender, Inform, "Display menutest restored vsync=%u fps=%s fov=%u",
+            pProfile ? MenuTestVsync(pProfile->mPCOptions) : 0u,
+            DisplayCfg::FpsText(DisplayCfg::gDisplay, acFpsText, sizeof(acFpsText)),
+            DisplayCfg::gDisplay.uiFov);
         PCCRASH_TEST_ONLY(pcCrash::NoteScenario(pcCrash::kScenarioMenuTestRestored,
                                                 pProfile ? MenuTestVsync(pProfile->mPCOptions) : 0u,
                                                 DisplayCfg::gDisplay.uiFps));
@@ -1126,9 +1162,11 @@ static void MenuConfirmFrame(MenuTest eTest, bool& rbRan)
             SetFileAttributesA(acPath, FILE_ATTRIBUTE_NORMAL);
         }
     }
+    char acFpsText[16];
     LOG(LogRender, Inform,
-        "Display menutest done result=%u fps=%u waitquery=%d keepsave=%u", uiResult,
-        DisplayCfg::gDisplay.uiFps, DisplayCfg::gDisplay.bNoWaitQuery ? 0 : 1, uiKeepSave);
+        "Display menutest done result=%u fps=%s waitquery=%d keepsave=%u", uiResult,
+        DisplayCfg::FpsText(DisplayCfg::gDisplay, acFpsText, sizeof(acFpsText)),
+        DisplayCfg::gDisplay.bNoWaitQuery ? 0 : 1, uiKeepSave);
     PCCRASH_TEST_ONLY(pcCrash::NoteScenario(pcCrash::kScenarioMenuTestDone, uiResult, DisplayCfg::gDisplay.uiFps,
                                             DisplayCfg::gDisplay.bNoWaitQuery ? 0u : 1u, uiKeepSave));
     rbRan = true;
