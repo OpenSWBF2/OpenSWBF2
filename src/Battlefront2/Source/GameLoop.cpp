@@ -154,6 +154,7 @@
 #include "RedEngineFL/Util/RedWarning.h"
 #include "RedEngineFL/Util/RedLog.h"
 #include "SimDigest.h"
+#include "CollisionDump.h"
 #include "SoldierTrace.h"
 #include "RedEngineFL/Memory/RedMemoryReport.h"
 #include "ParticleEmitter.h"
@@ -1481,6 +1482,10 @@ void GameLoop::Update(float fDeltaTime, float fSystemDeltaTime)
                 NetGame::HostChangePregame();
                 SimDigest::TraceTurn();
                 if (SoldierTrace::OnTurn(GameLoop::sDeltaTime) && !sbExitPosted)
+                {
+                    PostRunComplete();
+                }
+                if (CollisionDump::OnTurn() && !sbExitPosted)
                 {
                     PostRunComplete();
                 }

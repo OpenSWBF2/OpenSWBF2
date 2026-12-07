@@ -1014,6 +1014,9 @@
     <ClCompile Include="src\Battlefront2\Source\SimDigest.cpp">
       <Filter>src\Battlefront2\Source</Filter>
     </ClCompile>
+    <ClCompile Include="src\Battlefront2\Source\CollisionDump.cpp">
+      <Filter>src\Battlefront2\Source</Filter>
+    </ClCompile>
     <ClCompile Include="src\Battlefront2\Source\SoldierTrace.cpp">
       <Filter>src\Battlefront2\Source</Filter>
     </ClCompile>
@@ -2547,6 +2550,9 @@
       <Filter>src\Battlefront2\Source</Filter>
     </ClInclude>
     <ClInclude Include="src\Battlefront2\Source\SimDigestCore.h">
+      <Filter>src\Battlefront2\Source</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Battlefront2\Source\CollisionDump.h">
       <Filter>src\Battlefront2\Source</Filter>
     </ClInclude>
     <ClInclude Include="src\Battlefront2\Source\SoldierTrace.h">
