@@ -48,6 +48,18 @@ void Red3DModelElementLite::SetPerspectiveHack(bool bEnable)
     sPerspectiveHackEnabled = bEnable;
 }
 
+float Red3DModelElementLite::sPerspectiveLayoutScale = 1.0f;
+
+void Red3DModelElementLite::SetPerspectiveLayoutScale(float fScale)
+{
+    sPerspectiveLayoutScale = fScale;
+}
+
+float Red3DModelElementLite::GetLayoutDepthMultiplier(bool bScreenScale, float fLayoutScale)
+{
+    return GetDepthMultiplier(bScreenScale) * (bScreenScale ? fLayoutScale : 1.0f);
+}
+
 // FUNCTION: SWBF2 0x006d6d20
 float Red3DModelElementLite::GetDepthMultiplier(bool bScreenScale)
 {
@@ -140,6 +152,7 @@ void Red3DModelElementLite::LocalToWorld(PblMatrix& mMatrix) const
     mMatrix[1] = mMatrix[1] * -1.0f;
     mMatrix.m[1][3] = 0.0f;
 
-    const float fScale = GetDepthMultiplier(sPerspectiveHackEnabled) * m_fDepth;
+    const float fScale =
+        GetLayoutDepthMultiplier(sPerspectiveHackEnabled, sPerspectiveLayoutScale) * m_fDepth;
     mMatrix.SetTranslation(fScale * mMatrix.GetTranslation());
 }

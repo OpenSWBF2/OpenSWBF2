@@ -363,7 +363,7 @@ void LoadDisplay::PostLoad()
     m_groupCampaign.SetZOrder(0);
     m_groupCampaign.SetUseSafezone(false);
     m_groupCampaign.SetScreenRelativePos(0.0f, 0.0f);
-    if (RedRenderer::GetScreenAspectRatio() < 0.75f)
+    if (RedInterfaceScreen::IsWiderThan43())
     {
         m_groupCampaign.SetUsePerspectiveHack(true);
     }

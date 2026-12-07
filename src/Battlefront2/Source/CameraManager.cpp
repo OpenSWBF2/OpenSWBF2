@@ -22,6 +22,8 @@
 #include "RedEngineFL/Graphics/PC/pcRedRenderer.h"
 #include "RedEngineFL/Application/pc/pcFLRender.h"
 #include "RedEngineFL/Interface/RedInterfaceScreen.h"
+#include "RedEngineFL/Util/RedLog.h"
+#include "RedEngineFL/Graphics/PC/pcDisplaySettings.h"
 
 #include <math.h>
 #include "SoundFL/source/sndenginebase.h"
@@ -51,6 +53,8 @@ extern PblMatrix gMatrixIdentity;
 
 extern bool netFrameLock;
 
+float GetDefaultFOV();
+
 extern bool gCentreSpeakerEnhancement;
 
 typedef const PblVector3& (__fastcall *ObjectVelocityFn)(GameObject* pThis, void*);
@@ -72,6 +76,40 @@ CameraInterpolator cameraInterpolator[1];
 // GLOBAL: SWBF2 0x01e30324
 CameraManager* CameraManager::sInstance;
 
+struct ViewFovState
+{
+    bool bSet;
+    CameraFovKind eKind;
+    float fClassFov;
+    float fZoom;
+    bool bLogged;
+    unsigned int uiSlider;
+    float fAspect;
+    float fTanW;
+    float fTanH;
+    float fHeldFov;
+};
+
+static ViewFovState sViewFov[2];
+
+static const char* const sFovKindNames[] = { "base", "shot", "chase", "free", "map", "death" };
+
+static void ResetViewFovState()
+{
+    memset(sViewFov, 0, sizeof(sViewFov));
+    for (unsigned int i = 0; i < sizeof(sViewFov) / sizeof(sViewFov[0]); ++i)
+    {
+        sViewFov[i].fHeldFov = GetDefaultFOV();
+    }
+}
+
+static float GetOwnedViewAspect()
+{
+    return RedRenderer::GetScreenAspectRatio()
+           * ((float)FLRenderer::GetViewHeight(0) * (float)RedInterfaceScreen::GetScreenWidth())
+           / ((float)FLRenderer::GetViewWidth(0) * (float)RedInterfaceScreen::GetScreenHeight());
+}
+
 // FUNCTION: SWBF2 0x0044e650
 void CameraManager::Create(int iNumCameras)
 {
@@ -84,10 +122,10 @@ CameraManager::CameraManager()
 {
 
     m_iNumCam = 0;
-    float fAspectRatio = RedRenderer::GetScreenAspectRatio();
     mRedCamera[0] = new RedCamera;
     mRedCamera[0]->SetMatrix(gMatrixIdentity);
-    mRedCamera[0]->SetPerspective(0.7f, 120.0f, 0.83775806f, fAspectRatio);
+    ResetViewFovState();
+    ApplyViewFov(mRedCamera[0], 0, CAMERA_FOV_BASE, GetDefaultFOV(), 1.0f, 0.0f, true);
 
     mChaseCamera[0] = new ChaseCamera(this, 0);
     mFreeCamera[0] = new FreeCamera(this, 0);
@@ -147,13 +185,12 @@ void CameraManager::SetNumCameras(unsigned int uiNumCameras)
         mListener[i]->Enable(true);
     }
 
-    float fAspectRatio = RedRenderer::GetScreenAspectRatio();
     switch (m_iNumCam)
     {
     case 1:
     {
         RedViewport full = { 0.0f, 0.0f, 1.0f, 1.0f };
-        mRedCamera[0]->SetPerspective(0.7f, 120.0f, 0.83775806f, fAspectRatio);
+        ApplyViewFov(mRedCamera[0], 0, CAMERA_FOV_BASE, GetDefaultFOV(), 1.0f, 0.0f, true);
         m_hView[0] = FLRenderer::AddView(full, mRedCamera[0]);
         FLRenderer::SetSceneEnable(m_hView[0], false);
         break;
@@ -162,11 +199,10 @@ void CameraManager::SetNumCameras(unsigned int uiNumCameras)
     {
         RedViewport top = { 0.0f, 0.0f, 1.0f, 0.5f };
         RedViewport bottom = { 0.0f, 0.5f, 1.0f, 0.5f };
-        fAspectRatio *= 0.5f;
-        mRedCamera[0]->SetPerspective(0.7f, 120.0f, 0.83775806f, fAspectRatio);
+        ApplyViewFov(mRedCamera[0], 0, CAMERA_FOV_BASE, GetDefaultFOV(), 1.0f, 0.0f, true);
         m_hView[0] = FLRenderer::AddView(top, mRedCamera[0]);
         FLRenderer::SetSceneEnable(m_hView[0], false);
-        mRedCamera[1]->SetPerspective(0.7f, 120.0f, 0.83775806f, fAspectRatio);
+        ApplyViewFov(mRedCamera[1], 1, CAMERA_FOV_BASE, GetDefaultFOV(), 1.0f, 0.0f, true);
         m_hView[1] = FLRenderer::AddView(bottom, mRedCamera[1]);
         FLRenderer::SetSceneEnable(m_hView[1], false);
         break;
@@ -174,17 +210,118 @@ void CameraManager::SetNumCameras(unsigned int uiNumCameras)
     }
 }
 
+void CameraManager::ApplyViewFov(RedCamera* pCamera, unsigned int uiView, CameraFovKind eKind, float fClassFov,
+                                 float fZoom, float fLerp, bool bPlanes)
+{
+    const bool bOwned = eKind == CAMERA_FOV_CHASE || eKind == CAMERA_FOV_FREE || eKind == CAMERA_FOV_MAP ||
+                        eKind == CAMERA_FOV_DEATH;
+    const bool bSlider = eKind == CAMERA_FOV_CHASE || eKind == CAMERA_FOV_FREE || eKind == CAMERA_FOV_DEATH;
+
+    float fAspect;
+    if (bOwned)
+    {
+        fAspect = GetOwnedViewAspect();
+    }
+    else
+    {
+        fAspect = RedRenderer::GetScreenAspectRatio();
+        if (m_iNumCam == 2)
+        {
+            fAspect *= 0.5f;
+        }
+    }
+
+    float fTanW = PblCrtTanF(fClassFov * 0.5f);
+    unsigned int uiSlider = 0;
+    float fScale = 1.0f;
+    if (bSlider)
+    {
+        uiSlider = DisplayCfg::gDisplay.uiFov;
+        fScale = PblCrtTanF((float)uiSlider * 0.0087266462f) / PblCrtTanF(48.0f * 0.0087266462f);
+        fTanW *= fScale;
+    }
+    if (m_iNumCam == 1 && (bOwned || fAspect < 0.75f))
+    {
+        fTanW *= 0.75f / fAspect;
+    }
+    const float fTanCap = PblCrtTanF(1.0471976f);
+    int iCapped = 0;
+    if (fTanW > fTanCap)
+    {
+        fTanW = fTanCap;
+        iCapped = 1;
+    }
+    const float fTanH = fTanW * fAspect;
+
+    float fNewW = fTanW;
+    float fNewH = fTanH;
+    if (fLerp > 0.0f)
+    {
+        fNewW = (pCamera->_fUnzoomedTanHalfFOVWidth - fTanW) * fLerp + fTanW;
+        fNewH = (pCamera->_fUnzoomedTanHalfFOVHeight - fTanH) * fLerp + fTanH;
+    }
+    if (bPlanes)
+    {
+        pCamera->SetPerspectiveTangents(0.7f, 120.0f, fNewW, fNewH);
+    }
+    else
+    {
+        pCamera->SetFOVTangents(fNewW, fNewH);
+    }
+
+    if (uiView >= sizeof(sViewFov) / sizeof(sViewFov[0]))
+    {
+        return;
+    }
+    ViewFovState& rState = sViewFov[uiView];
+    if (eKind == CAMERA_FOV_BASE || eKind == CAMERA_FOV_CHASE)
+    {
+        rState.fHeldFov = fClassFov;
+    }
+    if (rState.bLogged && rState.eKind == eKind && rState.fClassFov == fClassFov && rState.fZoom == fZoom &&
+        rState.uiSlider == uiSlider && rState.fAspect == fAspect && rState.fTanW == fTanW && rState.fTanH == fTanH)
+    {
+        return;
+    }
+    rState.bSet = true;
+    rState.eKind = eKind;
+    rState.fClassFov = fClassFov;
+    rState.fZoom = fZoom;
+    rState.bLogged = true;
+    rState.uiSlider = uiSlider;
+    rState.fAspect = fAspect;
+    rState.fTanW = fTanW;
+    rState.fTanH = fTanH;
+    LOG(LogRender, Inform,
+        "Camera fov view=%u kind=%s class=%.2f zoom=%.3f slider=%u scale=%.6f aspect=%.6f h=%.2f v=%.2f "
+        "tanw=%.9g tanh=%.9g capped=%d",
+        uiView, sFovKindNames[eKind], fClassFov * 57.29578f, fZoom, uiSlider, fScale, fAspect,
+        2.0f * PblCrtAtanF(fTanW) * 57.29578f, 2.0f * PblCrtAtanF(fTanH) * 57.29578f, fTanW, fTanH, iCapped);
+}
+
+float CameraManager::GetHeldFov(unsigned int uiView) const
+{
+    if (uiView >= sizeof(sViewFov) / sizeof(sViewFov[0]))
+    {
+        return GetDefaultFOV();
+    }
+    return sViewFov[uiView].fHeldFov;
+}
+
 void CameraManager::RefreshAspect()
 {
-    float fAspectRatio = RedRenderer::GetScreenAspectRatio();
-    if (m_iNumCam == 2)
-    {
-        fAspectRatio *= 0.5f;
-    }
     unsigned int uiCount = sizeof(mRedCamera) / sizeof(mRedCamera[0]);
     for (unsigned int i = 0; i < m_iNumCam && i < uiCount; i++)
     {
-        mRedCamera[i]->SetPerspective(0.7f, 120.0f, 0.83775806f, fAspectRatio);
+        const ViewFovState& rState = sViewFov[i];
+        if (rState.bSet)
+        {
+            ApplyViewFov(mRedCamera[i], i, rState.eKind, rState.fClassFov, rState.fZoom, 0.0f, true);
+        }
+        else
+        {
+            ApplyViewFov(mRedCamera[i], i, CAMERA_FOV_BASE, GetDefaultFOV(), 1.0f, 0.0f, true);
+        }
     }
 }
 

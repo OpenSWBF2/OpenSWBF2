@@ -22,14 +22,7 @@
 class PblMatrix;
 extern PblMatrix gMatrixIdentity;
 
-namespace FLRenderer
-{
-unsigned int GetViewWidth(unsigned int uView);
-unsigned int GetViewHeight(unsigned int uView);
-}
-
 float GetDefaultFOV();
-float GetWidescreenFOVAdjustment(float fFOV);
 
 
 namespace AIUtil
@@ -282,23 +275,18 @@ void ChaseCamera::SetupCamera(RedCamera* pCamera, float fDeltaTime)
     {
         pCamera->SetMatrix(mMatrix);
         pCamera->SetZoom(1.0f);
+        mManager->ApplyViewFov(pCamera, mView, CAMERA_FOV_SHOT, mManager->GetHeldFov(mView), 1.0f,
+                               PblCrtExpF(fDeltaTime * -25.0f), false);
         return;
     }
 
     PblQuaternion qOld = PblQuaternion(mMatrix);
     PblVector3 vOldPos = mMatrix.GetTranslation();
 
-    float fAspectRatio = RedRenderer::GetScreenAspectRatio()
-                         * ((float)FLRenderer::GetViewHeight(0) * (float)RedInterfaceScreen::GetScreenWidth())
-                         / ((float)FLRenderer::GetViewWidth(0) * (float)RedInterfaceScreen::GetScreenHeight());
     float fZoom = 1.0f;
     mOwner->SetupCameraZoomFactor(fZoom);
     float fFOV = GetDefaultFOV();
     mOwner->SetupCameraFOV(fFOV);
-    if (CameraManager::sInstance->m_iNumCam == 1)
-    {
-        fFOV = GetWidescreenFOVAdjustment(fFOV);
-    }
     mOwner->SetupCameraTrackMatrix(mMatrix, fDeltaTime);
 
     float fBlend = mTimer * 2.0f;
@@ -377,7 +365,7 @@ void ChaseCamera::SetupCamera(RedCamera* pCamera, float fDeltaTime)
     pCamera->SetMatrix(mMatrix);
     float fLerp = PblCrtExpF(fDeltaTime * -25.0f);
     pCamera->SetZoom((pCamera->GetZoom() - fZoom) * fLerp + fZoom);
-    pCamera->SetFOV((pCamera->GetFOV() - fFOV) * fLerp + fFOV, fAspectRatio);
+    mManager->ApplyViewFov(pCamera, mView, CAMERA_FOV_CHASE, fFOV, fZoom, fLerp, false);
 }
 
 // FUNCTION: SWBF2 0x004545b0

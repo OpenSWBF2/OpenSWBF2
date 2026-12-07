@@ -2684,7 +2684,7 @@ void RedRenderer::internalResetState()
                                                    m_d3dpp.BackBufferHeight);
     RedInterfaceScreen::s_fScreenBottomV = 1.0f;
 
-    RedInterfaceScreen::s_screenFull.SetSafeZone(0.9f);
+    RedInterfaceScreen::SetScreenSafeZone(0.9f);
 
     for (unsigned long i = 0; i < 0xD2; i++)
     {
@@ -3720,6 +3720,12 @@ static unsigned int sShellLogBackW;
 static unsigned int sShellLogBackH;
 static unsigned int sShellLogW;
 static unsigned int sShellLogH;
+static bool sShellPresented;
+
+bool RedRenderer::pcShellPresented()
+{
+    return sShellPresented;
+}
 
 void RedRenderer::pcSetShellActive(bool bShell)
 {
@@ -3740,6 +3746,7 @@ static void ReleaseShellStretch()
     }
     sShellW = 0;
     sShellH = 0;
+    sShellPresented = false;
 }
 
 static void __cdecl ShellStretchReset(ResetFlagsT eFlags)
@@ -3978,8 +3985,22 @@ void RedRenderer::EndFrame()
     bool bPresented = false;
     if (EnsureShellStretch(sShellActive))
     {
-        hr = dx::StateManager_DX::GetInstance().StretchRect(m_pBackBufferSurface, 0, sShellSurface, 0,
+        const DisplayLogic::PresentRect kRect = DisplayLogic::ShellPresentRect(
+            m_d3dpp.BackBufferWidth, m_d3dpp.BackBufferHeight, sShellW, sShellH);
+        const RECT kDest = { (LONG)kRect.uiLeft, (LONG)kRect.uiTop,
+                             (LONG)(kRect.uiLeft + kRect.uiWidth),
+                             (LONG)(kRect.uiTop + kRect.uiHeight) };
+        HRESULT hrFill = S_OK;
+        if (kRect.uiWidth != sShellW || kRect.uiHeight != sShellH)
+        {
+            hrFill = dx::StateManager_DX::GetInstance().ColorFill(sShellSurface, 0, 0xFF000000);
+        }
+        hr = dx::StateManager_DX::GetInstance().StretchRect(m_pBackBufferSurface, 0, sShellSurface, &kDest,
                                                             sShellLinear ? D3DTEXF_LINEAR : D3DTEXF_NONE);
+        if (FAILED(hrFill))
+        {
+            hr = hrFill;
+        }
         if (SUCCEEDED(hr))
         {
             hr = RedGetBackend().Present(sShellChain);
@@ -3991,6 +4012,7 @@ void RedRenderer::EndFrame()
             ShellStretchFailed(hr);
         }
     }
+    sShellPresented = bPresented;
     if (!bPresented)
     {
         hr = RedGetBackend().Present();

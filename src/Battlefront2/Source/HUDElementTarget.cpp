@@ -13,6 +13,7 @@
 #include "Team.h"
 #include "PebbleFL/Common/PblMath.h"
 #include "EntityFlyer.h"
+#include "RedEngineFL/Interface/RedInterfaceScreen.h"
 
 static const unsigned int kMinScaleHash = 0x4d3600d7 /* "MinScale" */;
 static const unsigned int kMaxScaleHash = 0xb43f812d /* "MaxScale" */;
@@ -306,7 +307,8 @@ void HUD::ElementTarget::Target::Update(float fDeltaTime, HUD::ElementBitmap& bi
         }
     }
 
-    const float fX = HUD::ConvertXForWideScreen((vPos.x * 0.5f + 0.5f) * fWidth, fWidth, fHeight);
+    const float fX = HUD::ConvertXForWideScreen((vPos.x * 0.5f + 0.5f) * fWidth, fWidth, fHeight) -
+                     RedInterfaceScreen::GetHudLeft();
     const float fY = (vPos.y * 0.5f + 0.5f) * fHeight;
     if (bInterpolate)
     {
@@ -555,7 +557,7 @@ void HUD::ElementTarget::Update(const float fDeltaTime)
     if (mPlayerIndex >= 0)
     {
         const LockOnManager* pManager = LockOnManager::GetByPlayerIndex(mPlayerIndex);
-        const float fWidth = mWidth * sViewportWidth;
+        const float fWidth = mWidth * sViewportWidth * RedInterfaceScreen::GetScreenToHudWidth();
         const float fHeight = mHeight * sViewportHeight;
 
         const LockOnManager::Target* pTargets = pManager->GetPlayerTargets();

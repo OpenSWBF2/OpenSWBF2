@@ -302,18 +302,18 @@ void HUD::ElementBitmapBase::PostReadSetup()
     pBitmap->GetRect(fLeft, fTop, fRight, fBottom);
     fLeft = ConvertRelativeToPixels((RelativeMode)mRelativeMode, fLeft, GetContainerFrameWidth(),
                                     GetContainerViewWidth(),
-                                    (float)RedInterfaceScreen::GetScreenWidth());
+                                    RedInterfaceScreen::GetHudWidth());
     fRight = ConvertRelativeToPixels((RelativeMode)mRelativeMode, fRight, GetContainerFrameWidth(),
                                      GetContainerViewWidth(),
-                                     (float)RedInterfaceScreen::GetScreenWidth());
+                                     RedInterfaceScreen::GetHudWidth());
     fTop = ConvertRelativeToPixels((RelativeMode)mRelativeMode, fTop, GetContainerFrameHeight(),
                                    GetContainerViewHeight(),
-                                   (float)RedInterfaceScreen::GetScreenHeight());
+                                   RedInterfaceScreen::GetHudHeight());
     fBottom = ConvertRelativeToPixels((RelativeMode)mRelativeMode, fBottom,
                                       GetContainerFrameHeight(), GetContainerViewHeight(),
-                                      (float)RedInterfaceScreen::GetScreenHeight());
+                                      RedInterfaceScreen::GetHudHeight());
     pBitmap->SetRect(fLeft, fTop, fRight, fBottom);
-    pBitmap->Scale(1.0f, 0.75f / RedRenderer::GetScreenAspectRatio());
+    pBitmap->Scale(1.0f, RedInterfaceScreen::GetHudAspectCorrection());
 }
 
 // FUNCTION: SWBF2 0x0054d760
@@ -420,11 +420,11 @@ void HUD::ElementBitmapBase::WriteData(HUD::File& file, unsigned int uTabs)
                           ConvertPixelsToRelative((RelativeMode)mRelativeMode, fWidth,
                                                   GetContainerFrameWidth(),
                                                   GetContainerViewWidth(),
-                                                  (float)RedInterfaceScreen::GetScreenWidth()),
+                                                  RedInterfaceScreen::GetHudWidth()),
                           ConvertPixelsToRelative((RelativeMode)mRelativeMode, fHeight,
                                                   GetContainerFrameHeight(),
                                                   GetContainerViewHeight(),
-                                                  (float)RedInterfaceScreen::GetScreenHeight()),
+                                                  RedInterfaceScreen::GetHudHeight()),
                           Factory::sBitmapHAlignStrings[mHAlign],
                           Factory::sBitmapVAlignStrings[mVAlign],
                           gRelativeModeStrings[mRelativeMode]);

@@ -32,12 +32,27 @@
 #include "HUDTransformNumberColorBlend.h"
 #include "HUDTransformNumberVector3.h"
 #include "HUDViewPort.h"
+#include "RedEngineFL/Graphics/PC/pcDisplaySettings.h"
+#include "RedEngineFL/Util/RedLog.h"
+
+static float ApplyHudReferenceLayout(RedScreenGroupElement* pGroup)
+{
+    pGroup->m_bHudReferenceLayout = true;
+    const float fRes = RedInterfaceScreen::FixHudReferenceScale();
+    if (fRes != 1.0f)
+    {
+        PblVector3 vPos = pGroup->GetPosition();
+        pGroup->SetMatrixPosScale(vPos.x, vPos.y, fRes, fRes);
+    }
+    return fRes;
+}
 
 // FUNCTION: SWBF2 0x00565060
 void AdjustScreenGroupAspect(RedScreenGroupElement* pGroup)
 {
-    float fHeight = (float)RedInterfaceScreen::GetScreenHeight();
-    float fHeight43 = (float)RedInterfaceScreen::GetScreenWidth() * 3.0f / 4.0f;
+    float fHeight = RedInterfaceScreen::GetHudHeight();
+    float fHeight43 = RedInterfaceScreen::GetHudWidth() * 3.0f / 4.0f;
+    const float fRes = ApplyHudReferenceLayout(pGroup);
     if (fabsf(fHeight - fHeight43) < 2.0f)
         return;
 
@@ -45,7 +60,17 @@ void AdjustScreenGroupAspect(RedScreenGroupElement* pGroup)
     if (fHeight43 > fHeight)
     {
         float fExtra = fHeight43 - fHeight;
-        pGroup->SetMatrixPosScale(vPos.x, fExtra * 0.5f, 1.0f, 1.0f - fExtra / fHeight);
+        float fY = fExtra * 0.5f;
+        float fScaleY = 1.0f - fExtra / fHeight;
+        const float fScreenWidth =
+            RedInterfaceScreen::ScreenToHudLayout((float)(int)RedInterfaceScreen::GetScreenWidth());
+        if (RedInterfaceScreen::IsWiderThan169())
+        {
+            const float fRatio = RedInterfaceScreen::GetHudWidth() / fScreenWidth;
+            fY = fHeight * 0.5f + (fY - fHeight * 0.5f) * fRatio;
+            fScaleY *= fRatio;
+        }
+        pGroup->SetMatrixPosScale(vPos.x, fY * fRes, fRes, fScaleY * fRes);
     }
 }
 
@@ -225,6 +250,8 @@ void HUD::Manager::OpenEditHeap()
     }
 }
 
+static bool sHudScaleLogged;
+
 // FUNCTION: SWBF2 0x00565140
 void HUD::Manager::Open()
 {
@@ -275,6 +302,7 @@ void HUD::Manager::Open()
     HUD::gScreenGroupEdit->AddToRedScreen();
 
     HUD::gNumConfigFiles = 0;
+    sHudScaleLogged = false;
 
     HUD::GameEvents::Open();
 
@@ -415,6 +443,7 @@ void HUD::Manager::Load(PblFileChunk& chunk)
             FLRenderer::AddInterfaceElement(i, &HUD::gScreenGroup[uGroup], RedInterfaceScreen::LEFT,
                                             RedInterfaceScreen::TOP, false);
         }
+        HUD::gScreenGroup[uGroup].m_fScreenRelativeX = RedInterfaceScreen::GetHudLeftRelative();
         if (!HUD::gScreenGroupEdit[uGroup].GetGroup())
         {
             HUD::gScreenGroupEdit[uGroup].SetZOrder(50);
@@ -426,8 +455,18 @@ void HUD::Manager::Load(PblFileChunk& chunk)
             FLRenderer::AddInterfaceElement(i, &HUD::gScreenGroupEdit[uGroup], RedInterfaceScreen::LEFT,
                                             RedInterfaceScreen::TOP, false);
         }
+        HUD::gScreenGroupEdit[uGroup].m_fScreenRelativeX = RedInterfaceScreen::GetHudLeftRelative();
+        ApplyHudReferenceLayout(&HUD::gScreenGroupEdit[uGroup]);
     }
+    HUD::gScreenGroup->m_fScreenRelativeX = RedInterfaceScreen::GetHudLeftRelative();
+    HUD::gScreenGroupEdit->m_fScreenRelativeX = RedInterfaceScreen::GetHudLeftRelative();
+    ApplyHudReferenceLayout(HUD::gScreenGroupEdit);
     AdjustScreenGroupAspect(HUD::gScreenGroup);
+    if (!sHudScaleLogged)
+    {
+        sHudScaleLogged = true;
+        LOG(LogRender, Inform, "HUD scale %u applied", DisplayCfg::gDisplay.uiHudScale);
+    }
 
     while (!config.IsDone())
     {
@@ -444,6 +483,10 @@ void HUD::Manager::Load(PblFileChunk& chunk)
         {
             PblConfig scope(config.ReadNextScope(), true);
             pItem->Read(scope, 0, 0);
+            if (pFactory->GetType() == HUD::Item::Factory::type_Element)
+            {
+                ((HUD::Element*)pItem)->ApplyHudLayout();
+            }
         }
 
         if (uId == 0xD4E0C797 /* "FileInfo" */)

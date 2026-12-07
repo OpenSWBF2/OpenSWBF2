@@ -146,6 +146,19 @@ void MapBackBufferToClient(int x, int y, unsigned int bbW, unsigned int bbH, uns
 void MapClientToBackBuffer(int x, int y, unsigned int cW, unsigned int cH, unsigned int bbW,
                            unsigned int bbH, int& ox, int& oy);
 
+struct PresentRect
+{
+    unsigned int uiLeft, uiTop, uiWidth, uiHeight;
+};
+
+PresentRect ShellPresentRect(unsigned int bbW, unsigned int bbH, unsigned int cW, unsigned int cH);
+
+void MapBackBufferToClientRect(int x, int y, unsigned int bbW, unsigned int bbH,
+                               const PresentRect& kRect, int& ox, int& oy);
+
+void MapClientToBackBufferRect(int x, int y, const PresentRect& kRect, unsigned int bbW,
+                               unsigned int bbH, int& ox, int& oy);
+
 struct ShellSize
 {
     unsigned int uiBackW, uiBackH, uiClientW, uiClientH;

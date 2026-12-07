@@ -30,6 +30,8 @@ public:
 
     float GetFOV() const;
     void SetFOV(float fFOV, float fAspectRatio);
+    void SetFOVTangents(float fTanW, float fTanH);
+    void SetPerspectiveTangents(float fNear, float fFar, float fTanW, float fTanH);
     void SetFrustum(float fNear, float fFar, float fWidth, float fHeight);
     void SetZoom(float fZoom);
     const PblVector3 TransformCameraPointToProjectionSpace(const PblVector3& rPoint) const;

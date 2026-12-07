@@ -37,6 +37,7 @@
 #include "RedEngineFL/Graphics/RedCamera.h"
 #include "RedEngineFL/Util/RedRegion.h"
 #include "RedEngineFL/Graphics/PC/pcRedRenderer.h"
+#include "RedEngineFL/Interface/RedInterfaceScreen.h"
 
 #include "Steam/gfGalaxy.h"
 
@@ -590,16 +591,16 @@ void HUD::ElementMap::PostReadSetup()
                                      InScreenGroup());
         mMatrix[i].SetMatrix(0);
         mPosition[i] = matrix[3];
-        mBackdrop[i].RedInterfaceElement::Scale(1.0f, 1.0f / (0.75f / RedRenderer::GetScreenAspectRatio()));
+        mBackdrop[i].RedInterfaceElement::Scale(1.0f, 1.0f / RedInterfaceScreen::GetHudAspectCorrection());
     }
 
-    if (0.75f / RedRenderer::GetScreenAspectRatio() > 1.0f)
+    if (RedInterfaceScreen::GetHudAspectCorrection() > 1.0f)
     {
-        RedGroupElement::Scale(1.0f, (0.75f / RedRenderer::GetScreenAspectRatio() - 1.0f) * 0.25f + 1.0f);
+        RedGroupElement::Scale(1.0f, (RedInterfaceScreen::GetHudAspectCorrection() - 1.0f) * 0.25f + 1.0f);
     }
     else
     {
-        RedGroupElement::Scale(0.75f / RedRenderer::GetScreenAspectRatio(), 1.0f);
+        RedGroupElement::Scale(RedInterfaceScreen::GetHudAspectCorrection(), 1.0f);
     }
 }
 

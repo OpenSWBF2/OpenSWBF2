@@ -4,6 +4,8 @@
 #include "MapCamera.h"
 #include "PebbleFL/Common/PblMath.h"
 #include "RedEngineFL/Graphics/RedCamera.h"
+#include "PebbleFL/Common/PblCrtTrig.h"
+#include "CameraManager.h"
 
 class PblMatrix;
 extern PblMatrix gMatrixIdentity;
@@ -165,4 +167,6 @@ void MapCamera::SetupCamera(RedCamera* pCamera, float fDeltaTime)
 {
     pCamera->SetMatrix(mMatrix);
     pCamera->SetZoom(1.0f);
+    mManager->ApplyViewFov(pCamera, mView, CAMERA_FOV_MAP, mManager->GetHeldFov(mView), 1.0f,
+                           PblCrtExpF(fDeltaTime * -25.0f), false);
 }

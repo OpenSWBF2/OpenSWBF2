@@ -687,6 +687,8 @@ public:
 
     static void pcSetShellActive(bool bShell);
 
+    static bool pcShellPresented();
+
     static void pcStageRequestTag(const DisplayRequestTag& kTag);
 
     static bool pcApplyPending();

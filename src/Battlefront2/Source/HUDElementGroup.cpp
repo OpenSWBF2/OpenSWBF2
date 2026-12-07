@@ -116,7 +116,7 @@ float HUD::ElementGroupBase::GetWidthPixelsFloat() const
 {
     return ConvertRelativeToPixels((RelativeMode)mRelativeMode, mWidth,
                                    GetContainerFrameWidth(), GetContainerViewWidth(),
-                                   (float)RedInterfaceScreen::GetScreenWidth());
+                                   RedInterfaceScreen::GetHudWidth());
 }
 
 // FUNCTION: SWBF2 0x0054e690
@@ -124,7 +124,7 @@ float HUD::ElementGroupBase::GetHeightPixelsFloat() const
 {
     return ConvertRelativeToPixels((RelativeMode)mRelativeMode, mHeight,
                                    GetContainerFrameHeight(), GetContainerViewHeight(),
-                                   (float)RedInterfaceScreen::GetScreenHeight());
+                                   RedInterfaceScreen::GetHudHeight());
 }
 
 // FUNCTION: SWBF2 0x0054e6f0
@@ -379,12 +379,12 @@ void HUD::ElementGroupBase::WriteData(HUD::File& file, unsigned int uTabs)
                                                   GetWidthPixelsFloat(),
                                                   GetContainerFrameWidth(),
                                                   GetContainerViewWidth(),
-                                                  (float)RedInterfaceScreen::GetScreenWidth()),
+                                                  RedInterfaceScreen::GetHudWidth()),
                           ConvertPixelsToRelative((RelativeMode)mRelativeMode,
                                                   GetHeightPixelsFloat(),
                                                   GetContainerFrameHeight(),
                                                   GetContainerViewHeight(),
-                                                  (float)RedInterfaceScreen::GetScreenHeight()),
+                                                  RedInterfaceScreen::GetHudHeight()),
                           Factory::sHAlignStrings[mHAlign], Factory::sVAlignStrings[mVAlign],
                           gRelativeModeStrings[mRelativeMode]);
     }
@@ -440,14 +440,22 @@ void HUD::ElementGroupBase::EventPosition(const HUD::Event& event, void* const p
 
     ElementGroupBase* pGroup = (ElementGroupBase*)pData;
     PblVector3 vPos = *event.GetData().vector3;
-    vPos.x = ConvertRelativeToPixels((RelativeMode)pGroup->mRelativeMode, vPos.x,
+    const RelativeMode eMode = (RelativeMode)pGroup->mRelativeMode;
+    const float fViewWidth =
+        pGroup->GetContainerViewWidth() * RedInterfaceScreen::GetScreenToHudWidth();
+    vPos.x = ConvertRelativeToPixels(eMode, vPos.x,
                                      pGroup->GetContainerFrameWidth(),
-                                     pGroup->GetContainerViewWidth(),
-                                     (float)RedInterfaceScreen::GetScreenWidth());
+                                     fViewWidth,
+                                     RedInterfaceScreen::ScreenToHudLayout(
+                                         (float)RedInterfaceScreen::GetScreenWidth()));
+    if (eMode == relativeMode_Viewport || eMode == relativeMode_Screen)
+    {
+        vPos.x -= RedInterfaceScreen::GetHudLeft();
+    }
     vPos.y = ConvertRelativeToPixels((RelativeMode)pGroup->mRelativeMode, vPos.y,
                                      pGroup->GetContainerFrameHeight(),
                                      pGroup->GetContainerViewHeight(),
-                                     (float)RedInterfaceScreen::GetScreenHeight());
+                                     RedInterfaceScreen::GetHudHeight());
     pGroup->mElement->SetPosition(vPos);
     pGroup->SetAlignment((HAlign)pGroup->mHAlign, (VAlign)pGroup->mVAlign, false, false, true);
 }

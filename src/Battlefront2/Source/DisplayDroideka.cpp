@@ -8,6 +8,7 @@
 #include "GameModel.h"
 #include "RedEngineFL/Graphics/RedModel.h"
 #include "RedEngineFL/Graphics/PC/pcRedRenderer.h"
+#include "RedEngineFL/Interface/RedInterfaceScreen.h"
 #include "RedEngineFL/Util/RedAnimation.h"
 #include "Zephyr/Source/ZephyrPoseStatic.h"
 
@@ -112,7 +113,7 @@ void DroidekaElement::RenderUsingContext(const PblMatrix& mContext, const RedCol
     mScreen[1] = mScreen[1] * -1.0f;
     mScreen.m[1][3] = 0.0f;
 
-    float fScale = 0.75f / RedRenderer::GetScreenAspectRatio() * mDepth;
+    float fScale = RedInterfaceScreen::GetAspectCorrection() * mDepth;
     mScreen.m[3][3] = 1.0f;
     mScreen[3] = mScreen[3] * fScale;
 

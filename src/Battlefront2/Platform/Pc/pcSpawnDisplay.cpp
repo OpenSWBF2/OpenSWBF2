@@ -1292,7 +1292,7 @@ void SpawnDisplay::Initialize()
         m_pSideModel[i]->Enable(true);
         m_pSideModel[i]->Visible(true);
         m_pSideModel[i]->BringToFront();
-        m_pSideModel[i]->SetModelScale(RedRenderer::GetScreenAspectRatio() / 0.75f);
+        m_pSideModel[i]->SetModelScale(RedInterfaceScreen::GetAspectCorrectionInverse());
     }
 
     sprintf(acBuffer, "ifs_pc_SpawnSelect.Info.UnitCount");

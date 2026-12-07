@@ -1110,6 +1110,8 @@ void PlayerProfile::SkewDisplayConfirmClock(unsigned int uiMs)
     sConfirmSkewMs += uiMs;
 }
 
+static void LogMenuApplied(const DisplayCfg::DisplaySettings& kBefore);
+
 bool PlayerProfile::ApplyMenuDisplay(const DisplayCfg::MenuFields& kFields)
 {
     if (!DisplayCfg::ValidateMenu(kFields))
@@ -1133,29 +1135,12 @@ bool PlayerProfile::ApplyMenuDisplay(const DisplayCfg::MenuFields& kFields)
     DisplayCfg::DisplaySettings& rDisplay = DisplayCfg::gDisplay;
     const DisplayLogic::LegacyFlags kFlags =
         DisplayLogic::LegacyFlagsFor((DisplayLogic::DisplayMode)kFields.uiMode, kFields.uiVsync);
+    const DisplayLogic::DisplayMode eSession =
+        DisplayLogic::ResolveMode(kBefore.bBorderless, pcWindowed, rPC.mWindowed);
 
     if (sConfirmPhase == DisplayLogic::kConfirmNone)
     {
         sConfirmPrev = rDisplay;
-    }
-
-    rDisplay.bBorderless = kFields.uiMode == DisplayLogic::kModeBorderless;
-    rDisplay.uiRefresh = kFields.uiRefresh;
-    rDisplay.uiVsync = kFields.uiVsync;
-    rDisplay.uiSet |= DisplayCfg::kVsync;
-    if (rPC.mWindowed != kFlags.bWindowed || rPC.mVSync != kFlags.bVsync)
-    {
-        rPC.mWindowed = kFlags.bWindowed;
-        rPC.mVSync = kFlags.bVsync;
-        pProfile->UpdateProfCRC();
-    }
-
-    if (kFields.uiMode != DisplayLogic::kModeWindowed && pcWindowed)
-    {
-        sConfirmCliPrev = true;
-        sConfirmCliCleared = true;
-        pcWindowed = false;
-        LOG(LogRender, Inform, "Display -win switch overridden for this session");
     }
 
     if (kFields.bFpsAuto)
@@ -1172,13 +1157,53 @@ bool PlayerProfile::ApplyMenuDisplay(const DisplayCfg::MenuFields& kFields)
     rDisplay.uiHudScale = kFields.uiHudScale;
     rDisplay.uiAnisotropy = kFields.uiAnisotropy;
 
+    if (kFields.bLiveOnly)
+    {
+        LogMenuApplied(kBefore);
+        return true;
+    }
+
+    rDisplay.bBorderless = kFields.uiMode == DisplayLogic::kModeBorderless;
+    rDisplay.uiRefresh = kFields.uiRefresh;
+    rDisplay.uiVsync = kFields.uiVsync;
+    rDisplay.uiSet |= DisplayCfg::kVsync;
+    bool bProfChanged = false;
+    if (kFields.uiMode != (unsigned int)eSession && rPC.mWindowed != kFlags.bWindowed)
+    {
+        rPC.mWindowed = kFlags.bWindowed;
+        bProfChanged = true;
+    }
+    if (rPC.mVSync != kFlags.bVsync)
+    {
+        rPC.mVSync = kFlags.bVsync;
+        bProfChanged = true;
+    }
+    if (bProfChanged)
+    {
+        pProfile->UpdateProfCRC();
+    }
+
+    if (kFields.uiMode != DisplayLogic::kModeWindowed && pcWindowed)
+    {
+        sConfirmCliPrev = true;
+        sConfirmCliCleared = true;
+        pcWindowed = false;
+        LOG(LogRender, Inform, "Display -win switch overridden for this session");
+    }
+
     RedRenderer::pcSetWaitForFrameQuery(kFields.bWaitQuery);
 
     sArmMenuConfirm = true;
     ApplyLiveDisplay();
     sArmMenuConfirm = false;
 
-    const unsigned int uiChanged = DisplayCfg::MenuDiff(kBefore, rDisplay);
+    LogMenuApplied(kBefore);
+    return true;
+}
+
+static void LogMenuApplied(const DisplayCfg::DisplaySettings& kBefore)
+{
+    const unsigned int uiChanged = DisplayCfg::MenuDiff(kBefore, DisplayCfg::gDisplay);
     char acKeys[128];
     acKeys[0] = '\0';
     for (unsigned int uiBit = 1; uiBit <= DisplayCfg::kMenuKeys; uiBit <<= 1)
@@ -1201,7 +1226,12 @@ bool PlayerProfile::ApplyMenuDisplay(const DisplayCfg::MenuFields& kFields)
     }
     LOG(LogRender, Inform, "Display menu applied keys=%s confirm=%d",
         acKeys[0] != '\0' ? acKeys : "none", RedRenderer::pcPendingConfirm() ? 1 : 0);
-    return true;
+}
+
+bool PlayerProfile::SessionWindowed(const tPCOpt& rPC)
+{
+    return DisplayLogic::ResolveMode(DisplayCfg::gDisplay.bBorderless, pcWindowed, rPC.mWindowed) ==
+           DisplayLogic::kModeWindowed;
 }
 
 void PlayerProfile::MarkDisplay()

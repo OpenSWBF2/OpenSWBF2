@@ -36,7 +36,7 @@ void SpectatorDisplay::Create()
 SpectatorDisplay::SpectatorDisplay()
 {
     const float fScreenWidth = (float)RedInterfaceScreen::GetScreenWidth() *
-                               RedInterfaceScreen::GetScreenSafeZone();
+                               RedInterfaceScreen::GetScreenSafeAreaWidth();
     const float fScreenHeight = (float)RedInterfaceScreen::GetScreenHeight() *
                                 RedInterfaceScreen::GetScreenSafeZone();
     const float fHalfWidth = fScreenWidth * 0.5f;
@@ -359,7 +359,7 @@ void SpectatorDisplay::EnableViewport(int iViewport, bool bEnable)
 void SpectatorDisplay::SetPosition()
 {
     float fWidth = (float)RedInterfaceScreen::GetScreenWidth() *
-                   RedInterfaceScreen::GetScreenSafeZone();
+                   RedInterfaceScreen::GetScreenSafeAreaWidth();
     float fHeight = (float)RedInterfaceScreen::GetScreenHeight() *
                     RedInterfaceScreen::GetScreenSafeZone();
     unsigned int uiNumCam = CameraManager::sInstance->m_iNumCam;

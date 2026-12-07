@@ -10,6 +10,7 @@
 #include "RedEngineFL/Graphics/RedCamera.h"
 #include "PebbleFL/Common/PblQuaternion.h"
 #include "PebbleFL/Common/PblMath.h"
+#include "PebbleFL/Common/PblCrtTrig.h"
 
 static CollisionObject* GetCollisionObject(GameObject* pObject);
 
@@ -148,6 +149,8 @@ void DeathCamera::SetupCamera(RedCamera* pCamera, float fDeltaTime)
 {
     pCamera->SetMatrix(mMatrix);
     pCamera->SetZoom(1.0f);
+    mManager->ApplyViewFov(pCamera, mView, CAMERA_FOV_DEATH, mManager->GetHeldFov(mView), 1.0f,
+                           PblCrtExpF(fDeltaTime * -25.0f), false);
 }
 
 // FUNCTION: SWBF2 0x0048a7f0

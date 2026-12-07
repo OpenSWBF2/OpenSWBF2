@@ -105,7 +105,7 @@ end
 function ifs_opt_pcvideo_fnShowRows(this)
 	local generalForm = this.formcontainergeneral.form
 	local customForm = this.formcontainercustom.form
-	if(ScriptCB_GetShellActive()) then
+	if(not generalForm.elements["framecap"].hidden) then
 		local element = generalForm.elements["framecap"]
 		if(generalForm.elements["vsync"].selValue == 2) then
 			if(not element.locked) then
@@ -177,6 +177,8 @@ function ifs_opt_pcvideo_fnReadDisplay(this)
 		this.iDisplayFov = display.fov
 		this.iDisplayHudScale = display.hudscale
 		this.iDisplayAnisotropy = display.anisotropy
+		generalForm.elements["fov"].selValue = this.iDisplayFov
+		generalForm.elements["hudsize"].selValue = this.iDisplayHudScale
 		generalForm.elements["framecap"].locked = nil
 		ifs_opt_pcvideo_fnFillList(generalForm, "adapter", display.adapters, display.adapter - 1)
 		ifs_opt_pcvideo_fnFillList(generalForm, "framecap", display.fpscaps, display.fps)
@@ -395,22 +397,21 @@ ifs_opt_pcvideo = NewIFShellScreen {
 									iVsync
 									)
 
-		if(ScriptCB_GetShellActive()) then
-			local iVsyncMode = generalForm.elements["vsync"].selValue
-			if(iVsyncMode == 2 and this.bVsyncHalf) then
-				iVsyncMode = 3
-			end
-			ScriptCB_SetDisplayOptions({
-				mode = generalForm.elements["displaymode"].selValue,
-				refresh = this.iRefresh or 0,
-				vsync = iVsyncMode,
-				fps = ifs_opt_pcvideo_fnSelData(generalForm, "framecap", -1),
-				futureframes = generalForm.elements["futureframes"].selValue,
-				fov = this.iDisplayFov,
-				hudscale = this.iDisplayHudScale,
-				anisotropy = this.iDisplayAnisotropy,
-			})
+		local iVsyncMode = generalForm.elements["vsync"].selValue
+		if(iVsyncMode == 2 and this.bVsyncHalf) then
+			iVsyncMode = 3
 		end
+		local bShell = ScriptCB_GetShellActive()
+		ScriptCB_SetDisplayOptions({
+			mode = bShell and generalForm.elements["displaymode"].selValue or nil,
+			refresh = bShell and (this.iRefresh or 0) or nil,
+			vsync = bShell and iVsyncMode or nil,
+			fps = ifs_opt_pcvideo_fnSelData(generalForm, "framecap", -1),
+			futureframes = bShell and generalForm.elements["futureframes"].selValue or nil,
+			fov = this.iDisplayFov,
+			hudscale = this.iDisplayHudScale,
+			anisotropy = bShell and this.iDisplayAnisotropy or nil,
+		})
 
 		ScriptCB_SetPCBrightnessContrast(generalForm.elements["brightness"].selValue, generalForm.elements["contrast"].selValue)
 
@@ -485,7 +486,6 @@ ifs_opt_pcvideo = NewIFShellScreen {
 			generalForm.elements["displaymode"].hidden = 1
 			generalForm.elements["adapter"].hidden = 1
 			generalForm.elements["vsync"].hidden = 1
-			generalForm.elements["framecap"].hidden = 1
 			generalForm.elements["futureframes"].hidden = 1
 			customForm.elements["resolution"].hidden = 1
 			generalForm.elements["overallquality"].hidden = 1
@@ -861,6 +861,14 @@ ifs_opt_pcvideo = NewIFShellScreen {
 		elseif ( element.tag == "displaymode" ) then
 			ifs_opt_pcvideo_fnShowRows(this)
 			ifs_opt_pcvideo_fnFillMultisample(this, true)
+		elseif ( element.tag == "fov" ) then
+			element.selValue = math.floor(element.selValue + 0.5)
+			this.iDisplayFov = element.selValue
+			Form_SetValues(form)
+		elseif ( element.tag == "hudsize" ) then
+			element.selValue = math.floor(element.selValue / 5 + 0.5) * 5
+			this.iDisplayHudScale = element.selValue
+			Form_SetValues(form)
 		end
 
 		this.bChangedSettings = true
@@ -998,6 +1006,8 @@ ifs_opt_pcvideo_general_options_layout = {
         { tag = "vsync", title = "ifs.VideoOpt.vsync", fnChanged = ifs_opt_pcvideo.OnRadioChanged, selValue = 1, control = "radio", values = {"common.off", "common.on"} },
         { tag = "framecap", title = "Frame cap", fnChanged = ifs_opt_pcvideo.OnElementChanged, selValue = 1, control = "dropdown", values = {} },
         { tag = "futureframes", title = "Future Frame Rendering", fnChanged = ifs_opt_pcvideo.OnRadioChanged, selValue = 2, control = "radio", values = {"common.off", "common.on"} },
+        { tag = "fov", title = "Field of view", fnChanged = ifs_opt_pcvideo.OnElementChanged, selValue = 48, control = "slider", minValue = 40, maxValue = 100, sliderMultiplier = 1 },
+        { tag = "hudsize", title = "HUD size", fnChanged = ifs_opt_pcvideo.OnElementChanged, selValue = 100, control = "slider", minValue = 50, maxValue = 200, sliderMultiplier = 1 },
         { tag = "hudscale",  hidden = 1, title = "ifs.videoopt.hudscale", fnChanged = ifs_opt_pcvideo.OnElementChanged, selValue = 1.0, control = "slider", minValue = 0.25, maxValue = 1.0 },
         { tag = "overallquality", title = "ifs.videoopt.overallquality", fnChanged = ifs_opt_pcvideo.OnElementChanged, selValue = 1, control = "dropdown", values = {"ifs.VideoOpt.low", "ifs.VideoOpt.med", "ifs.VideoOpt.high", "ifs.VideoOpt.custom"} },
     },

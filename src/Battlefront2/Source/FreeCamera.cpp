@@ -293,6 +293,8 @@ void FreeCamera::SetupCamera(RedCamera* pCamera, float fDeltaTime)
 {
     pCamera->SetMatrix(mMatrix);
     pCamera->SetZoom(1.0f);
+    mManager->ApplyViewFov(pCamera, mView, CAMERA_FOV_FREE, mManager->GetHeldFov(mView), 1.0f,
+                           PblCrtExpF(fDeltaTime * -25.0f), false);
 }
 
 // FUNCTION: SWBF2 0x0052e110

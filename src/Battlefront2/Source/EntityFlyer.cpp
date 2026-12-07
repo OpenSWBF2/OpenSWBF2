@@ -67,6 +67,7 @@
 #include "EntityPortableTurret.h"
 #include "Restrictor.h"
 #include "UnitThreatManager.h"
+#include "OdfValue.h"
 
 // FUNCTION: SWBF2 0x004b6320
 EnergyMode EntityFlyer::GetEnergyMode() const
@@ -901,8 +902,7 @@ void EntityFlyerClass::SetProperty(unsigned int uProperty, const char* pszValue)
         sscanf(pszValue, "%f", &mBlurStartV);
         break;
     case 0xaaa6d95c: /* "FOVEffect3rd" */
-        sscanf(pszValue, "%f", &mFOVEffect3rd);
-        mFOVEffect3rd *= 0.017453292f;
+        OdfValue::ReadFov(uProperty, pszValue, true, mFOVEffect3rd);
         break;
     case 0x5dbcabb0: /* "FOVEFFectMinCamOffset3rd" */
     {
@@ -923,8 +923,7 @@ void EntityFlyerClass::SetProperty(unsigned int uProperty, const char* pszValue)
         break;
     }
     case 0xd158caab: /* "FOVEffect1st" */
-        sscanf(pszValue, "%f", &mFOVEffect1st);
-        mFOVEffect1st *= 0.017453292f;
+        OdfValue::ReadFov(uProperty, pszValue, true, mFOVEffect1st);
         break;
 
     case 0x4f9d8bb4: /* "EnergyAutoRestore" */

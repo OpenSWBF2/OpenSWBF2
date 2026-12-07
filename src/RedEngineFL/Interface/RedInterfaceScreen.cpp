@@ -1,9 +1,12 @@
 #include "PebbleFL/pc/pcD3dxMath.h"
 #include <math.h>
 
+#include <stdio.h>
 #include <string.h>
 
 #include "RedInterfaceScreen.h"
+#include "RedBitmapElement.h"
+#include "RedEngineFL/Util/RedLog.h"
 #include "Red3DModelElementLite.h"
 #include "RedHotSpot.h"
 #include "RedEngineFL/Graphics/RedCamera.h"
@@ -11,6 +14,8 @@
 #include "RedEngineFL/Graphics/RedLight.h"
 #include "RedEngineFL/Graphics/RedDirectionalLight.h"
 #include "RedEngineFL/Graphics/PC/pcRedRenderer.h"
+#include "RedEngineFL/Graphics/PC/pcDisplaySettings.h"
+#include "RedEngineFL/Application/pc/pcFLRender.h"
 #include "PebbleFL/Common/PblMath.h"
 
 // GLOBAL: SWBF2 0x00772a70
@@ -169,6 +174,7 @@ RedScreenGroupElement::RedScreenGroupElement(const char* pcName)
 {
     m_bUseSafeZone = false;
     m_bUsePerspectiveHack = false;
+    m_bHudReferenceLayout = false;
 
     m_fScreenRelativeY = 0.0f;
     m_fScreenRelativeX = 0.0f;
@@ -179,6 +185,7 @@ RedScreenGroupElement::RedScreenGroupElement()
 {
     m_bUseSafeZone = false;
     m_bUsePerspectiveHack = false;
+    m_bHudReferenceLayout = false;
 
     m_fScreenRelativeY = 0.0f;
     m_fScreenRelativeX = 0.0f;
@@ -214,6 +221,258 @@ bool RedInterfaceScreen::AddElement(RedScreenGroupElement* pElement)
 
     m_children.AddBefore(it.GetNode(), pNode, pElement);
     return true;
+}
+
+float RedInterfaceScreen::GetScreenAspect()
+{
+    return RedRenderer::GetScreenAspectRatio();
+}
+
+float RedInterfaceScreen::GetAspectCorrection()
+{
+    return 0.75f / GetScreenAspect();
+}
+
+float RedInterfaceScreen::GetAspectCorrectionInverse()
+{
+    return GetScreenAspect() / 0.75f;
+}
+
+bool RedInterfaceScreen::IsWiderThan43()
+{
+    return GetScreenAspect() < 0.75f;
+}
+
+static unsigned int GetHud169Width()
+{
+    return (RedInterfaceScreen::GetScreenHeight() * 16u + 8u) / 9u;
+}
+
+bool RedInterfaceScreen::IsWiderThan169()
+{
+    return GetScreenWidth() > GetHud169Width();
+}
+
+static float GetHudScreenWidth()
+{
+    if (RedInterfaceScreen::IsWiderThan169())
+    {
+        return (float)GetHud169Width();
+    }
+    return (float)(int)RedInterfaceScreen::GetScreenWidth();
+}
+
+static float GetHudScreenLeft()
+{
+    if (RedInterfaceScreen::IsWiderThan169())
+    {
+        return (float)(int)(((float)RedInterfaceScreen::GetScreenWidth() - GetHudScreenWidth()) * 0.5f);
+    }
+    return 0.0f;
+}
+
+static const unsigned int kHudReferenceHeight = 1080;
+
+float RedInterfaceScreen::GetHudResolutionScale()
+{
+    if (GetScreenHeight() > kHudReferenceHeight)
+    {
+        return (float)GetScreenHeight() / (float)kHudReferenceHeight;
+    }
+    return 1.0f;
+}
+
+float RedInterfaceScreen::s_fHudReferenceScale = 1.0f;
+
+float RedInterfaceScreen::FixHudReferenceScale()
+{
+    s_fHudReferenceScale = GetHudResolutionScale();
+    return s_fHudReferenceScale;
+}
+
+float RedInterfaceScreen::ScreenToHudLayout(float fPixels)
+{
+    if (GetScreenHeight() > kHudReferenceHeight)
+    {
+        return fPixels * (float)kHudReferenceHeight / (float)GetScreenHeight();
+    }
+    return fPixels;
+}
+
+float RedInterfaceScreen::GetHudModelDepthMultiplier()
+{
+    return Red3DModelElementLite::GetLayoutDepthMultiplier(true, GetHudReferenceScale());
+}
+
+float RedInterfaceScreen::GetHudWidth()
+{
+    return ScreenToHudLayout(GetHudScreenWidth());
+}
+
+float RedInterfaceScreen::GetHudHeight()
+{
+    return ScreenToHudLayout((float)(int)GetScreenHeight());
+}
+
+float RedInterfaceScreen::GetHudLeft()
+{
+    return ScreenToHudLayout(GetHudScreenLeft());
+}
+
+float RedInterfaceScreen::GetScreenToHudWidth()
+{
+    if (IsWiderThan169())
+    {
+        return (float)(int)GetScreenWidth() / GetHudScreenWidth();
+    }
+    return 1.0f;
+}
+
+float RedInterfaceScreen::s_fScreenSafeZone = 1.0f;
+
+void RedInterfaceScreen::SetScreenSafeZone(float fPercent)
+{
+    s_fScreenSafeZone = fPercent;
+    if (!IsWiderThan169())
+    {
+        s_screenFull.SetSafeZone(fPercent);
+        return;
+    }
+    const float fW = fPercent * GetHudScreenWidth() / (float)GetScreenWidth();
+    s_screenFull.SetSafeZone(fW, fPercent, (1.0f - fW) * 0.5f, (1.0f - fPercent) * 0.5f);
+}
+
+float RedInterfaceScreen::GetHudUserScale()
+{
+    return (float)DisplayCfg::gDisplay.uiHudScale / 100.0f;
+}
+
+float RedInterfaceScreen::GetHudLeftRelative()
+{
+    return GetHudScreenLeft() / (float)GetScreenWidth();
+}
+
+float RedInterfaceScreen::GetHudAspectRatio()
+{
+    if (IsWiderThan169())
+    {
+        return (float)GetScreenHeight() / GetHudScreenWidth();
+    }
+    return GetScreenAspect();
+}
+
+float RedInterfaceScreen::GetHudAspectCorrection()
+{
+    return 0.75f / GetHudAspectRatio();
+}
+
+static bool sbRectLogRequested;
+static const RedInterfaceScreen* spRectLogged[8];
+static unsigned int suRectLogged;
+
+void RedInterfaceScreen::RequestRectLog()
+{
+    sbRectLogRequested = true;
+    suRectLogged = 0;
+}
+
+static bool BeginRectLog(const RedInterfaceScreen* pScreen)
+{
+    if (!sbRectLogRequested)
+    {
+        return false;
+    }
+    if (!RedLog::Enabled(RedLog::LogRender, RedLog::Verbose))
+    {
+        sbRectLogRequested = false;
+        return false;
+    }
+    for (unsigned int i = 0; i < suRectLogged; ++i)
+    {
+        if (spRectLogged[i] == pScreen)
+        {
+            sbRectLogRequested = false;
+            suRectLogged = 0;
+            return false;
+        }
+    }
+    if (suRectLogged >= sizeof(spRectLogged) / sizeof(spRectLogged[0]))
+    {
+        sbRectLogRequested = false;
+        suRectLogged = 0;
+        return false;
+    }
+    spRectLogged[suRectLogged++] = pScreen;
+    return true;
+}
+
+static void ProjectRectPoint(const PblMatrix& mContext, float fLocalX, float fLocalY, float& rfX,
+                             float& rfY)
+{
+    const float fX = fLocalX * mContext.m[0][0] + fLocalY * mContext.m[1][0] + mContext.m[3][0];
+    const float fY = fLocalX * mContext.m[0][1] + fLocalY * mContext.m[1][1] + mContext.m[3][1];
+    const float fZ = fLocalX * mContext.m[0][2] + fLocalY * mContext.m[1][2] + mContext.m[3][2];
+    const float fInvZ = fZ != 0.0f ? -1.0f / fZ : 0.0f;
+    const float fNX = fX * RedHotSpot::s_fCotHalfFOVx * fInvZ;
+    const float fNY = fY * RedHotSpot::s_fCotHalfFOVy * fInvZ;
+    rfX = (fNX + 1.0f) * (float)RedInterfaceScreen::GetScreenWidth() * 0.5f;
+    rfY = (1.0f - fNY) * (float)RedInterfaceScreen::GetScreenHeight() * 0.5f;
+}
+
+static void LogRectTree(RedInterfaceElement* pElement, const PblMatrix& mParent, const char* pcScreen,
+                        unsigned int uiGroup, int iPersp, char* pcPath, size_t uiLen, size_t uiCap)
+{
+    PblMatrix mContext = pElement->GetMatrix() * mParent;
+    mContext.m[3][0] = floorf(mContext.m[3][0] + 0.5f);
+    mContext.m[3][1] = floorf(mContext.m[3][1] + 0.5f);
+    mContext.m[3][3] = 1.0f;
+
+    float fOX, fOY, fAX, fAY, fBX, fBY;
+    ProjectRectPoint(mContext, 0.0f, 0.0f, fOX, fOY);
+    ProjectRectPoint(mContext, 1.0f, 0.0f, fAX, fAY);
+    ProjectRectPoint(mContext, 0.0f, 1.0f, fBX, fBY);
+    const float fSX = sqrtf((fAX - fOX) * (fAX - fOX) + (fAY - fOY) * (fAY - fOY));
+    const float fSY = sqrtf((fBX - fOX) * (fBX - fOX) + (fBY - fOY) * (fBY - fOY));
+
+    char acRect[96] = "-";
+    if (pElement->IsBitmap())
+    {
+        float fLeft, fTop, fRight, fBottom;
+        static_cast<RedBitmapElement*>(pElement)->GetRect(fLeft, fTop, fRight, fBottom);
+        float fX0, fY0, fX1, fY1;
+        ProjectRectPoint(mContext, fLeft, fTop, fX0, fY0);
+        ProjectRectPoint(mContext, fRight, fBottom, fX1, fY1);
+        snprintf(acRect, sizeof(acRect), "%.1f,%.1f,%.1f,%.1f", fX0, fY0, fX1, fY1);
+    }
+
+    LOG(LogRender, Verbose,
+        "Interface rect screen=%s group=%u path=%s on=%d persp=%d ox=%.1f oy=%.1f sx=%.4f "
+        "sy=%.4f rect=%s",
+        pcScreen, uiGroup, uiLen ? pcPath : "root", (int)pElement->IsEnabled(), iPersp, fOX, fOY,
+        fSX, fSY, acRect);
+
+    if (!pElement->IsGroup())
+    {
+        return;
+    }
+    RedGroupElement* pGroup = static_cast<RedGroupElement*>(pElement);
+    unsigned int uiChild = 0;
+    for (PblList<RedInterfaceElement>::Itor it = pGroup->m_children.Begin();
+         it != pGroup->m_children.End(); ++it, ++uiChild)
+    {
+        int iWritten = snprintf(pcPath + uiLen, uiCap - uiLen, uiLen ? ".%u" : "%u", uiChild);
+        size_t uiNext = uiLen;
+        if (iWritten > 0)
+        {
+            uiNext = uiLen + (size_t)iWritten;
+            if (uiNext > uiCap - 1)
+            {
+                uiNext = uiCap - 1;
+            }
+        }
+        LogRectTree(it, mContext, pcScreen, uiGroup, iPersp, pcPath, uiNext, uiCap);
+        pcPath[uiLen] = '\0';
+    }
 }
 
 // FUNCTION: SWBF2 0x006c0de0
@@ -310,6 +569,13 @@ void RedInterfaceScreen::Render() const
     mScreen.m[3][2] = 0.0f;
     mScreen.m[3][3] = 1.0f;
 
+    const bool bRectLog = BeginRectLog(this);
+    char acRectScreen[16] = "full";
+    if (bRectLog && this != &s_screenFull)
+    {
+        snprintf(acRectScreen, sizeof(acRectScreen), "view%u", FLRenderer::mView);
+    }
+    unsigned int uiRectGroup = 0;
     for (PblList<RedScreenGroupElement>::Itor it = m_children.Begin(); it != m_children.End(); ++it)
     {
         RedScreenGroupElement* pGroup = it;
@@ -327,6 +593,8 @@ void RedInterfaceScreen::Render() const
 
         const bool bPerspective = pGroup->m_bUsePerspectiveHack;
         Red3DModelElementLite::SetPerspectiveHack(bPerspective);
+        Red3DModelElementLite::SetPerspectiveLayoutScale(
+            pGroup->m_bHudReferenceLayout ? GetHudReferenceScale() : 1.0f);
         if (bPerspective)
         {
             mPerspective[3] = PblVector3(
@@ -340,6 +608,13 @@ void RedInterfaceScreen::Render() const
             mScreen[3] = PblVector3((fX - 0.5f) * fScaleX, (fY - 0.5f) * fScaleY, -fDepth);
             mScreen.m[3][3] = 1.0f;
         }
+        if (bRectLog)
+        {
+            char acPath[128] = "";
+            LogRectTree(pGroup, bPerspective ? mPerspective : mScreen, acRectScreen, uiRectGroup,
+                        (int)bPerspective, acPath, 0, sizeof(acPath));
+        }
+        ++uiRectGroup;
         it->Render(it->m_bUsePerspectiveHack ? mPerspective : mScreen, RedColor::WHITE);
     }
 

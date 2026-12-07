@@ -275,6 +275,7 @@ tProfile* GetCurProfile();
 void ApplyLiveDisplay();
 void PollApplyNotice();
 bool ApplyMenuDisplay(const DisplayCfg::MenuFields& kFields);
+bool SessionWindowed(const tPCOpt& rPC);
 void MarkDisplay();
 void RestoreDisplay();
 unsigned int SaveDisplay();
