@@ -1,5 +1,7 @@
 #include <windows.h>
 #include <errno.h>
+#include <math.h>
+#include <process.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -30,6 +32,7 @@
 #include "RedEngineFL/Interface/RedFont.h"
 #include "RedEngineFL/Util/RedLocalizeDB.h"
 #include "PebbleFL/Common/PblMath.h"
+#include "CollisionDump.h"
 #include "SoldierTrace.h"
 
 // GLOBAL: SWBF2 0x01e3073c
@@ -57,6 +60,9 @@ bool gNoVictory;
 int gDigestTrace;
 char SoldierTrace::gTracePath[SoldierTrace::kPathSize];
 char SoldierTrace::gScriptPath[SoldierTrace::kPathSize];
+char CollisionDump::gScanPath[CollisionDump::kPathSize];
+char CollisionDump::gDumpPath[CollisionDump::kPathSize];
+float CollisionDump::gDumpRect[4];
 int gDigestDetail;
 int gSoakTurns;
 bool gMissionOnCommandLine;
@@ -662,6 +668,45 @@ void ParseCommandLine(int iArgc, char** const apcArgv)
             {
                 LOG(LogCore, Warning, "-soldiertrace needs a file, ignored");
             }
+            continue;
+        }
+
+        if (_stricmp(apcArgv[i] + 1, "collisionscan") == 0)
+        {
+            if (i + 1 < iArgc)
+            {
+                strlcpy(CollisionDump::gScanPath, apcArgv[++i], sizeof(CollisionDump::gScanPath));
+            }
+            else
+            {
+                LOG(LogCore, Warning, "-collisionscan needs a file, ignored");
+            }
+            continue;
+        }
+
+        if (_stricmp(apcArgv[i] + 1, "collisiondump") == 0)
+        {
+            float afRect[4];
+            bool bValid = i + 5 < iArgc;
+            for (int j = 0; bValid && j < 4; ++j)
+            {
+                char* pcEnd = 0;
+                afRect[j] = (float)strtod(apcArgv[i + 2 + j], &pcEnd);
+                bValid = pcEnd != apcArgv[i + 2 + j] && !*pcEnd && afRect[j] == afRect[j] && fabsf(afRect[j]) < 1.0e7f;
+            }
+            if (bValid)
+            {
+                bValid = afRect[0] < afRect[2] && afRect[1] < afRect[3] && afRect[2] - afRect[0] <= 1024.0f &&
+                         afRect[3] - afRect[1] <= 1024.0f;
+            }
+            if (!bValid)
+            {
+                LOG(LogCore, Error, "-collisiondump needs <file> <x0> <z0> <x1> <z1>, x0 < x1, z0 < z1, each side at most 1024 m");
+                _exit(2);
+            }
+            strlcpy(CollisionDump::gDumpPath, apcArgv[i + 1], sizeof(CollisionDump::gDumpPath));
+            memcpy(CollisionDump::gDumpRect, afRect, sizeof(afRect));
+            i += 5;
             continue;
         }
 
