@@ -219,6 +219,8 @@ EntityDoor::EntityDoor(EntityDoorClass* pClass, const EntityDesc& desc)
     mJustRendered = false;
     mAnimatedClass = pClass;
     mTimeSinceLastTriggered = 500.0f;
+    mTriggerSkipLastResult = false;
+    mTriggerCadence.Reset(SimCadence::Turns(3, kSimCadenceRate));
     mLastAnimTime = 0.0f;
     mRenderDt = 0.0f;
     if (mShadowProxy)
@@ -293,7 +295,7 @@ bool EntityDoor::Update(float fDeltaTime)
     mTimeSinceLastTriggered = fTime < 500.0f ? fTime : 500.0f;
 
     bool bTriggered = mOpenTrigger;
-    if (!NetGame::IsEnabled() && ++mTriggerSkipCnt != 0)
+    if (!NetGame::IsEnabled() && !mTriggerCadence.Take(SimCadence::Turns(4, kSimCadenceRate), 1))
     {
         bTriggered = mTriggerSkipLastResult;
     }
@@ -339,6 +341,7 @@ bool EntityDoor::Update(float fDeltaTime)
             }
         }
         mTriggerSkipLastResult = bTriggered;
+        mTriggerCadence.Count(SIMCADENCE_DOOR, 1);
     }
 
     float fLastTime = mZephyrPoseDyn.m_fCurT;

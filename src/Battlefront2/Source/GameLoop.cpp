@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "GameLoop.h"
+#include "SimCadence.h"
 #include "AutomationTest.h"
 #include "pcCrash.h"
 #include "RiderLink.h"
@@ -767,6 +768,7 @@ int GameLoop::Init()
 {
     sDisplayGeneration = RedRenderer::pcGetDisplayGeneration();
     sMissionTimeInitialized = false;
+    SimCadence::ResetStats();
     for (int i = 0; i < 3; ++i)
     {
         netHeroUnlocked[i] = false;
@@ -1621,6 +1623,7 @@ void GameLoop::Update(float fDeltaTime, float fSystemDeltaTime)
 
     if (bGameOverNow && !EndDisplay::Instance()->HasBeenDisplayed())
     {
+        SimCadence::LogStats();
         EndDisplay::Instance()->Show(Team::sWinningTeams, END_DISPLAY_TIME);
         SpawnDisplay::Instance(0)->Hide(0);
     }

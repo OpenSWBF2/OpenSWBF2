@@ -1613,6 +1613,7 @@ EntityDroideka::EntityDroideka(EntityDroidekaClass* pClass, const EntityDesc& de
     m_bIsGrounded = false;
     mCanChangeClass = 0;
     mDoNotPlayCollisionEffect = 0;
+    mStompCadence.Reset(0);
     mBuffOffenseTimer = 0.0f;
     mBuffOffenseMult = 0.0f;
     mBuffDefenseTimer = 0.0f;
@@ -1857,6 +1858,7 @@ bool EntityDroideka::CollisionCallback(const CollisionResult* pResult, Collision
             if (mClass->mStompEffect && !mDoNotPlayCollisionEffect)
             {
                 mDoNotPlayCollisionEffect = 15;
+                mStompCadence.Arm(SimCadence::Turns(15, kSimCadenceRate));
                 if (FLEffectClass* pEffectClass = FLEffect::Get(mClass->mStompEffect))
                 {
                     if (FLEffectObject* pEffect = pEffectClass->BuildEffect())
@@ -3259,7 +3261,19 @@ bool EntityDroideka::Update(float fDeltaTime)
     Controllable::Update(fDeltaTime);
     if (mDoNotPlayCollisionEffect)
     {
-        --mDoNotPlayCollisionEffect;
+        if (NetGame::IsEnabled())
+        {
+            --mDoNotPlayCollisionEffect;
+            if (!mDoNotPlayCollisionEffect)
+            {
+                mStompCadence.Count(SIMCADENCE_DROIDEKA, 1);
+            }
+        }
+        else if (mStompCadence.Expired())
+        {
+            mDoNotPlayCollisionEffect = 0;
+            mStompCadence.Count(SIMCADENCE_DROIDEKA, 1);
+        }
     }
     UpdateBuffTimers(fDeltaTime);
     mCanChangeClass = 0;

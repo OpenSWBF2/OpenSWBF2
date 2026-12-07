@@ -20,6 +20,7 @@
 #include "Battlefront2/Source/NavigatorSlide.h"
 #include "Battlefront2/Source/PathFollower.h"
 #include "Battlefront2/Source/PowerupItem.h"
+#include "Battlefront2/Source/GameState.h"
 #include "Battlefront2/Source/NetGame.h"
 #include "Battlefront2/Source/Navigator.h"
 #include "Battlefront2/Source/PlayerController.h"
@@ -112,6 +113,10 @@ void PlayerController::LogVODeath(int, int) {}
 void Adrenaline::Update(float, const GameObject*) {}
 unsigned char AILowLevel::GetPathQueueDepth() { return 0; }
 void AIVisRegionManager::UpdateNextRegion() {}
+ListPool<AIVisRegion*, int> AIVisRegionManager::sRegions(20);
+bool sMissionTimeInitialized;
+PblTimeBase::Stamp GameLoop::sMissionTime;
+PblTimeBase GameState::_TimeBase;
 void AI::VOHelper::Update() {}
 void VehicleManager::Update() {}
 void* AIPath::operator new(size_t uSize) { return malloc(uSize); }
