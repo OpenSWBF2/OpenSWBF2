@@ -510,6 +510,45 @@ void MapClientToBackBuffer(int x, int y, unsigned int cW, unsigned int cH, unsig
     oy = MapAxis(y, cH, bbH);
 }
 
+PresentRect ShellPresentRect(unsigned int bbW, unsigned int bbH, unsigned int cW, unsigned int cH)
+{
+    PresentRect out;
+    out.uiLeft = 0;
+    out.uiTop = 0;
+    out.uiWidth = cW;
+    out.uiHeight = cH;
+    if (bbW == 0 || bbH == 0 || cW == 0 || cH == 0)
+    {
+        return out;
+    }
+    unsigned long long ullW = ((unsigned long long)cH * bbW + bbH / 2) / bbH;
+    unsigned long long ullH = cH;
+    if (ullW > cW)
+    {
+        ullW = cW;
+        ullH = ((unsigned long long)cW * bbH + bbW / 2) / bbW;
+    }
+    out.uiWidth = ullW < 1 ? 1 : (unsigned int)ullW;
+    out.uiHeight = ullH < 1 ? 1 : (unsigned int)ullH;
+    out.uiLeft = (cW - out.uiWidth) / 2;
+    out.uiTop = (cH - out.uiHeight) / 2;
+    return out;
+}
+
+void MapBackBufferToClientRect(int x, int y, unsigned int bbW, unsigned int bbH,
+                               const PresentRect& kRect, int& ox, int& oy)
+{
+    ox = (int)kRect.uiLeft + MapAxis(x, bbW, kRect.uiWidth);
+    oy = (int)kRect.uiTop + MapAxis(y, bbH, kRect.uiHeight);
+}
+
+void MapClientToBackBufferRect(int x, int y, const PresentRect& kRect, unsigned int bbW,
+                               unsigned int bbH, int& ox, int& oy)
+{
+    ox = MapAxis(x - (int)kRect.uiLeft, kRect.uiWidth, bbW);
+    oy = MapAxis(y - (int)kRect.uiTop, kRect.uiHeight, bbH);
+}
+
 ShellSize ShellSizePolicy(DisplayMode m, bool bIsShell, unsigned int uiCliW, unsigned int uiCliH,
                           unsigned int uiProfW, unsigned int uiProfH, unsigned int uiDeskW,
                           unsigned int uiDeskH)
@@ -561,6 +600,11 @@ ShellSize ShellSizePolicy(DisplayMode m, bool bIsShell, unsigned int uiCliW, uns
             out.uiBackH = uiDeskH;
             out.bWarnIgnoredSize = uiReqW > 0 && uiDeskW > 0 && (uiReqW != uiDeskW || uiReqH != uiDeskH);
         }
+    }
+    if (bIsShell && bCli && m != kModeFullscreen)
+    {
+        out.uiBackW = 0;
+        out.uiBackH = 0;
     }
     out.bClearMsaa = out.uiBackW == 0 || out.uiBackH == 0;
     return out;

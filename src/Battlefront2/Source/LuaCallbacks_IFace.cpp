@@ -2434,7 +2434,7 @@ int ScriptCB_GetScreenInfo(lua_State* L)
     LuaHelper::PushFloat((float)RedInterfaceScreen::GetScreenWidth());
     LuaHelper::PushFloat((float)RedInterfaceScreen::GetScreenHeight());
     LuaHelper::PushFloat(RedInterfaceScreen::GetScreenBottomV());
-    LuaHelper::PushFloat(0.75f / RedRenderer::GetScreenAspectRatio());
+    LuaHelper::PushFloat(RedInterfaceScreen::GetAspectCorrection());
     return 4;
 }
 
@@ -2442,9 +2442,10 @@ int ScriptCB_GetScreenInfo(lua_State* L)
 int ScriptCB_GetSafeScreenInfo(lua_State* L)
 {
     LuaHelper::GetTop();
-    float fSafeZone = RedInterfaceScreen::GetScreenSafeZone();
-    LuaHelper::PushFloat((float)RedInterfaceScreen::GetScreenWidth() * fSafeZone);
-    LuaHelper::PushFloat((float)RedInterfaceScreen::GetScreenHeight() * fSafeZone);
+    LuaHelper::PushFloat((float)RedInterfaceScreen::GetScreenWidth() *
+                         RedInterfaceScreen::GetScreenSafeAreaWidth());
+    LuaHelper::PushFloat((float)RedInterfaceScreen::GetScreenHeight() *
+                         RedInterfaceScreen::GetScreenSafeAreaHeight());
     LuaHelper::PushFloat(1.0f);
     return 3;
 }

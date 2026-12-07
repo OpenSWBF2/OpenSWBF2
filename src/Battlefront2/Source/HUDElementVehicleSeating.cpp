@@ -8,6 +8,7 @@
 #include "NetGame.h"
 #include "RedEngineFL/Graphics/RedModel.h"
 #include "RedEngineFL/Interface/RedFont.h"
+#include "RedEngineFL/Interface/RedInterfaceScreen.h"
 #include "RedEngineFL/Util/RedLocalizeDB.h"
 
 static const unsigned int kModel3DHash = 0x1eccdefd /* "Model3D" */;
@@ -255,7 +256,7 @@ void HUD::ElementVehicleSeating::UpdateSeatingState(unsigned int uSeat, SeatingS
             if (pModel->GetBoneMatrix(sHPNames[uSeat], mHardpoint))
             {
                 float fDepth = mBackdrop.GetDepth();
-                fDepth *= Red3DModelElementLite::GetDepthMultiplier(true);
+                fDepth *= RedInterfaceScreen::GetHudModelDepthMultiplier();
                 vOffset = mHardpoint.GetTranslation();
                 vOffset.x = (1.0f / fDepth) * vOffset.x;
                 vOffset.y = -((1.0f / fDepth) * vOffset.y);

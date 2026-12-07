@@ -1,5 +1,6 @@
 #include <ctype.h>
 #include <float.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -115,4 +116,16 @@ const char* OdfValue::SanitizeCopy(unsigned int uProperty, const char* pcValue, 
         return Scan(uProperty, pcScratch, pcScratch) ? pcScratch : pcValue;
     }
     return Scan(uProperty, pcValue, 0) ? "#" : pcValue;
+}
+
+void OdfValue::ReadFov(unsigned int uProperty, const char* pcValue, bool bZeroOff, float& rRadians)
+{
+    float fDegrees = 0.0f;
+    if (sscanf(pcValue, "%f", &fDegrees) == 1
+        && ((bZeroOff && fDegrees == 0.0f) || (fDegrees > 0.0f && fDegrees < 180.0f)))
+    {
+        rRadians = fDegrees * 0.017453292f;
+        return;
+    }
+    LOG(LogLoad, Warning, "odf: property 0x%08X ignored field of view '%.64s'", uProperty, pcValue);
 }

@@ -46,6 +46,7 @@ void NextFrame();
 void ParseCmds(char const* pcArgs);
 void Apply(char const* pcBuildId);
 int MinVerbosity();
+bool Enabled(Category eCategory, Severity eSeverity);
 char const* CategoryName(int iCategory);
 char const* SeverityName(int iSeverity);
 bool EnsureFailed(char const* pcExpr, char const* pcFile, int iLine);

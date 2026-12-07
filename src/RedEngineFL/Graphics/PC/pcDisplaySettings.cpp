@@ -578,6 +578,7 @@ void MenuFieldsFrom(const DisplaySettings& kSettings, MenuFields& kFields)
     kFields.uiFov = kSettings.uiFov;
     kFields.uiHudScale = kSettings.uiHudScale;
     kFields.uiAnisotropy = kSettings.uiAnisotropy;
+    kFields.bLiveOnly = false;
 }
 
 unsigned int MenuDiff(const DisplaySettings& kMark, const DisplaySettings& kNow)

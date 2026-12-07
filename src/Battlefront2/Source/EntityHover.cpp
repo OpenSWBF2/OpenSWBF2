@@ -59,6 +59,7 @@
 #include "PebbleFL/Common/PblRandom.h"
 #include "RedEngineFL/Graphics/RedShadingState.h"
 #include "RedEngineFL/Application/pc/pcFLRender.h"
+#include "OdfValue.h"
 
 
 
@@ -827,8 +828,7 @@ void EntityHoverClass::SetProperty(unsigned int uProperty, const char* pszValue)
         sscanf(pszValue, "%f", &mBoostAcceleration);
         break;
     case 0x3a1b2aef: /* "BoostFOV" */
-        sscanf(pszValue, "%f", &mBoostFOV);
-        mBoostFOV *= 0.017453292f;
+        OdfValue::ReadFov(uProperty, pszValue, true, mBoostFOV);
         break;
     case 0x2c358e68: /* "BoostTurnMultiplier" */
         sscanf(pszValue, "%f", &mBoostTurnMultiplier);

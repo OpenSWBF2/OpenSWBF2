@@ -11,6 +11,9 @@
 #include "RedEngineFL/Graphics/PC/pcRedRenderer.h"
 #include "RedEngineFL/Interface/RedGroupElement.h"
 #include "RedEngineFL/Interface/RedInterfaceScreen.h"
+#include "RedEngineFL/Interface/RedBitmapElement.h"
+#include "RedEngineFL/Interface/RedBorderElement.h"
+#include "HUDElementTarget.h"
 
 // FUNCTION: SWBF2 0x00549110
 PblMatrix HUD::Element::CalculateGroupMatrix(HUD::ElementGroupBase* const pGroup) const
@@ -138,20 +141,20 @@ float HUD::ConvertPixelsToRelative(RelativeMode eMode, float fValue, float fFram
 // FUNCTION: SWBF2 0x005470c0
 float HUD::ConvertXForWideScreen(float fX, float fWidth, float fHeight)
 {
-    float fInvAspect = 1.0f / RedRenderer::GetScreenAspectRatio();
+    float fInvAspect = 1.0f / RedInterfaceScreen::GetHudAspectRatio();
     float fCenter = fWidth * 0.5f;
-    float fScale = (float)RedInterfaceScreen::GetScreenHeight() * fInvAspect
-                 / (float)RedInterfaceScreen::GetScreenWidth();
+    float fScale = RedInterfaceScreen::GetHudHeight() * fInvAspect
+                 / RedInterfaceScreen::GetHudWidth();
     return fScale * (fX - fCenter) + fCenter;
 }
 
 // FUNCTION: SWBF2 0x00547150
 float HUD::ConvertWideScreenX(float fX, float fWidth, float fHeight)
 {
-    float fInvAspect = 1.0f / RedRenderer::GetScreenAspectRatio();
+    float fInvAspect = 1.0f / RedInterfaceScreen::GetHudAspectRatio();
     float fCenter = Element::sViewportWidth * 0.5f;
-    float fScale = (float)RedInterfaceScreen::GetScreenHeight() * fInvAspect
-                 / (float)RedInterfaceScreen::GetScreenWidth();
+    float fScale = RedInterfaceScreen::GetHudHeight() * fInvAspect
+                 / RedInterfaceScreen::GetHudWidth();
     return (fX - fCenter) / fScale + fCenter;
 }
 
@@ -171,9 +174,9 @@ void HUD::Matrix::ApplyRelativeMode(float fFrameWidth, float fFrameHeight, float
     PblVector3 vPos;
     vPos = mMatrix->GetTranslation();
     vPos.x = ConvertRelativeToPixels(mRelativeMode, vPos.x, fFrameWidth, fViewWidth,
-                                     (float)(int)RedInterfaceScreen::GetScreenWidth());
+                                     RedInterfaceScreen::GetHudWidth());
     vPos.y = ConvertRelativeToPixels(mRelativeMode, vPos.y, fFrameHeight, fViewHeight,
-                                     (float)(int)RedInterfaceScreen::GetScreenHeight());
+                                     RedInterfaceScreen::GetHudHeight());
     if (bWideScreen && CameraManager::sInstance->m_iNumCam == 1)
     {
         vPos.x = ConvertXForWideScreen(vPos.x, fViewWidth, fViewHeight);
@@ -240,9 +243,9 @@ void HUD::Matrix::WritePosition(HUD::File& file, unsigned int uTabs, float fFram
     file.WriteTabs(uTabs);
     file.WriteStringf("%s(%f, %f, %f, \"%s\")\n", pName ? pName : "Position",
                       ConvertPixelsToRelative(mRelativeMode, vPos.x, fFrameWidth, fViewWidth,
-                                              (float)(int)RedInterfaceScreen::GetScreenWidth()),
+                                              RedInterfaceScreen::GetHudWidth()),
                       ConvertPixelsToRelative(mRelativeMode, vPos.y, fFrameHeight, fViewHeight,
-                                              (float)(int)RedInterfaceScreen::GetScreenHeight()),
+                                              RedInterfaceScreen::GetHudHeight()),
                       vPos.z, gRelativeModeStrings[mRelativeMode]);
 }
 
@@ -877,7 +880,7 @@ float HUD::Element::GetContainerViewWidth() const
     {
         return sViewportWidth;
     }
-    return (float)RedInterfaceScreen::GetScreenWidth();
+    return RedInterfaceScreen::GetHudWidth();
 }
 
 // FUNCTION: SWBF2 0x005490e0
@@ -887,7 +890,7 @@ float HUD::Element::GetContainerViewHeight() const
     {
         return sViewportHeight;
     }
-    return (float)RedInterfaceScreen::GetScreenHeight();
+    return RedInterfaceScreen::GetHudHeight();
 }
 
 // FUNCTION: SWBF2 0x00549250
@@ -1301,8 +1304,8 @@ HUD::Element* HUD::Element::FindByHashID(unsigned int uHashID)
 // FUNCTION: SWBF2 0x00549de0
 void HUD::Element::SetupViewportDimensions(unsigned int uNumViewports, bool bVerticalSplit)
 {
-    sViewportHeight = (float)(int)RedInterfaceScreen::GetScreenHeight();
-    sViewportWidth = (float)(int)RedInterfaceScreen::GetScreenWidth();
+    sViewportHeight = RedInterfaceScreen::GetHudHeight();
+    sViewportWidth = RedInterfaceScreen::GetHudWidth();
     switch (uNumViewports)
     {
     case 2:
@@ -1350,4 +1353,153 @@ void HUD::Element::DestroyAll()
     }
 
     sList.Clear();
+}
+
+static bool GetLayerRect(RedInterfaceElement* pElement, float& rfLeft, float& rfTop, float& rfRight,
+                         float& rfBottom, float& rfBorderX, float& rfBorderY)
+{
+    rfBorderX = 0.0f;
+    rfBorderY = 0.0f;
+    if (pElement->IsBitmap())
+    {
+        static_cast<RedBitmapElement*>(pElement)->GetRect(rfLeft, rfTop, rfRight, rfBottom);
+        return true;
+    }
+    if (pElement->IsBorderElement())
+    {
+        static_cast<RedBorderElement*>(pElement)->GetBorderRect(rfLeft, rfTop, rfRight, rfBottom,
+                                                                rfBorderX, rfBorderY);
+        return true;
+    }
+    return false;
+}
+
+static bool CoversHudArea(RedInterfaceElement* pElement, const PblMatrix& mContext, float fWidth,
+                          float fHeight)
+{
+    float afX[2], afY[2], fBorderX, fBorderY;
+    if (!GetLayerRect(pElement, afX[0], afY[0], afX[1], afY[1], fBorderX, fBorderY))
+    {
+        return false;
+    }
+    float fMinX = FLT_MAX;
+    float fMaxX = -FLT_MAX;
+    float fMinY = FLT_MAX;
+    float fMaxY = -FLT_MAX;
+    for (unsigned int i = 0; i < 2; ++i)
+    {
+        for (unsigned int j = 0; j < 2; ++j)
+        {
+            const float fX = afX[i] * mContext.m[0][0] + afY[j] * mContext.m[1][0] + mContext.m[3][0];
+            const float fY = afX[i] * mContext.m[0][1] + afY[j] * mContext.m[1][1] + mContext.m[3][1];
+            fMinX = fX < fMinX ? fX : fMinX;
+            fMaxX = fX > fMaxX ? fX : fMaxX;
+            fMinY = fY < fMinY ? fY : fMinY;
+            fMaxY = fY > fMaxY ? fY : fMaxY;
+        }
+    }
+    return fMinX <= 0.0f && fMaxX >= fWidth && fMinY <= 0.0f && fMaxY >= fHeight;
+}
+
+static void WidenToScreen(RedInterfaceElement* pElement, const PblMatrix& mContext, float fWidth)
+{
+    const float fScaleX = mContext.m[0][0];
+    if (fScaleX == 0.0f || mContext.m[1][0] != 0.0f || mContext.m[0][1] != 0.0f)
+    {
+        return;
+    }
+    float fLeft, fTop, fRight, fBottom, fBorderX, fBorderY;
+    GetLayerRect(pElement, fLeft, fTop, fRight, fBottom, fBorderX, fBorderY);
+    const float fCenter = fWidth * 0.5f;
+    const float fGrow = 1.0f - RedInterfaceScreen::GetScreenToHudWidth();
+    fLeft += (fCenter - (fLeft * fScaleX + mContext.m[3][0])) * fGrow / fScaleX;
+    fRight += (fCenter - (fRight * fScaleX + mContext.m[3][0])) * fGrow / fScaleX;
+    if (pElement->IsBitmap())
+    {
+        static_cast<RedBitmapElement*>(pElement)->SetRect(fLeft, fTop, fRight, fBottom);
+    }
+    else
+    {
+        static_cast<RedBorderElement*>(pElement)->SetBorderRect(fLeft, fTop, fRight, fBottom,
+                                                                fBorderX, fBorderY);
+    }
+}
+
+static bool VisitFullScreenLayers(RedInterfaceElement* pElement, const PblMatrix& mParent,
+                                  float fWidth, float fHeight, bool bWiden)
+{
+    const PblMatrix mContext = pElement->GetMatrix() * mParent;
+    if (CoversHudArea(pElement, mContext, fWidth, fHeight))
+    {
+        if (bWiden)
+        {
+            WidenToScreen(pElement, mContext, fWidth);
+        }
+        return true;
+    }
+    bool bFound = false;
+    if (pElement->IsGroup())
+    {
+        RedGroupElement* pGroup = static_cast<RedGroupElement*>(pElement);
+        for (PblList<RedInterfaceElement>::Itor it = pGroup->GetChildrenList().Begin();
+             it != pGroup->GetChildrenList().End(); ++it)
+        {
+            if (VisitFullScreenLayers(it, mContext, fWidth, fHeight, bWiden))
+            {
+                bFound = true;
+            }
+        }
+    }
+    return bFound;
+}
+
+bool HUD::Element::IsWorldPlaced() const
+{
+    return dynamic_cast<const HUD::ElementTarget*>(this) != 0;
+}
+
+static float GetAnchor(float fPos, float fSize)
+{
+    if (fPos < fSize / 3.0f)
+    {
+        return 0.0f;
+    }
+    if (fPos > fSize * 2.0f / 3.0f)
+    {
+        return fSize;
+    }
+    return fSize * 0.5f;
+}
+
+void HUD::Element::ApplyHudLayout()
+{
+    if (IsWorldPlaced())
+    {
+        return;
+    }
+    const float fWidth = GetContainerViewWidth();
+    const float fHeight = GetContainerViewHeight();
+    if (VisitFullScreenLayers(mElement, gMatrixIdentity, fWidth, fHeight,
+                              RedInterfaceScreen::IsWiderThan169()))
+    {
+        return;
+    }
+    const float fScale = RedInterfaceScreen::GetHudUserScale();
+    if (fScale == 1.0f)
+    {
+        return;
+    }
+    PblMatrix matrix = mElement->m_mLocal;
+    const float fX = matrix.m[3][0];
+    const float fY = matrix.m[3][1];
+    const float fAnchorX = GetAnchor(fX, fWidth);
+    const float fAnchorY = GetAnchor(fY, fHeight);
+    matrix.m[3][0] = fAnchorX + (fX - fAnchorX) * fScale;
+    matrix.m[3][1] = fAnchorY + (fY - fAnchorY) * fScale;
+    for (unsigned int i = 0; i < 3; ++i)
+    {
+        matrix.m[0][i] *= fScale;
+        matrix.m[1][i] *= fScale;
+    }
+    mElement->SetMatrix(matrix);
 }

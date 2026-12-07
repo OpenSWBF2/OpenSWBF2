@@ -248,6 +248,12 @@ int MinVerbosity()
     return iMin;
 }
 
+bool Enabled(Category eCategory, Severity eSeverity)
+{
+    return (int)eCategory >= 0 && (int)eCategory < CategoryCount &&
+           (int)eSeverity >= sVerbosity[eCategory];
+}
+
 void Apply(char const* pcBuildId)
 {
     RedWarning::SetSeverityToDestination((unsigned int)RED_LOG_DESTINATION_FILE,

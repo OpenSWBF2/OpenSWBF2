@@ -662,7 +662,7 @@ void HUD::Editor::Update(RawControllerInputs* const pInputs, float fDelta)
             fTop = 0.0f;
             const float fViewportWidth = HUD::Element::GetViewportWidth();
             const float fViewportHeight = HUD::Element::GetViewportHeight();
-            const float fScale = fViewportHeight / RedRenderer::GetScreenAspectRatio() /
+            const float fScale = fViewportHeight / RedInterfaceScreen::GetHudAspectRatio() /
                                  fViewportWidth;
             fRight *= fScale;
 

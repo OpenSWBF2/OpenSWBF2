@@ -715,6 +715,7 @@ static void SyncDisplayLayout()
         return;
     }
     sDisplayGeneration = uiGeneration;
+    FLRenderer::RefreshViewScreens();
     float fCamera = 0.0f;
     if (CameraManager::sInstance)
     {
@@ -727,7 +728,6 @@ static void SyncDisplayLayout()
             fCamera = pCamera->_fUnzoomedTanHalfFOVHeight / pCamera->_fUnzoomedTanHalfFOVWidth;
         }
     }
-    FLRenderer::RefreshViewScreens();
     HUD::Manager::RefreshViewport();
     unsigned int uiViewW = 0;
     unsigned int uiViewH = 0;
@@ -746,6 +746,7 @@ static void SyncDisplayLayout()
                                             uiViewW, uiViewH, (int)HUD::Element::GetViewportWidth(),
                                             (int)HUD::Element::GetViewportHeight(), RedRenderer::GetScreenAspectRatio(),
                                             fCamera));
+    RedInterfaceScreen::RequestRectLog();
 }
 
 static bool sbRunningLogged;
@@ -1204,6 +1205,7 @@ int GameLoop::PostLoad()
     LuaHelper::CloseScript();
     FLInputManager::s_instance.Update(0.0f);
     NetGame::CreateVeryLast();
+    RedInterfaceScreen::RequestRectLog();
     return 0;
 }
 

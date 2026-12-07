@@ -84,6 +84,7 @@ struct MenuFields
     unsigned int uiFov;
     unsigned int uiHudScale;
     unsigned int uiAnisotropy;
+    bool bLiveOnly;
 };
 
 struct PendingAdapter

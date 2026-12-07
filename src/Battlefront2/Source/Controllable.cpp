@@ -22,6 +22,7 @@
 #include "Aimer.h"
 #include "EntitySoldier.h"
 #include "EntityCarrier.h"
+#include "OdfValue.h"
 
 
 
@@ -685,12 +686,10 @@ bool ControllableClass::SetProperty(unsigned int uProperty, const char* pszValue
         sscanf(pszValue, "%f", &mCockpitTension);
         return true;
     case 0x20728C12: /* "ThirdPersonFOV" */
-        sscanf(pszValue, "%f", &mThirdPersonFOV);
-        mThirdPersonFOV *= 0.017453292f;
+        OdfValue::ReadFov(uProperty, pszValue, false, mThirdPersonFOV);
         return true;
     case 0x4785D6B7: /* "FirstPersonFOV" */
-        sscanf(pszValue, "%f", &mFirstPersonFOV);
-        mFirstPersonFOV *= 0.017453292f;
+        OdfValue::ReadFov(uProperty, pszValue, false, mFirstPersonFOV);
         return true;
     case 0x325F7C20: /* "CapturePosts" */
         mCanCapturePosts = atoi(pszValue) != 0;

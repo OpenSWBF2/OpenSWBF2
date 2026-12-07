@@ -16,6 +16,24 @@ static const unsigned int kViewport2UseSafezone = 0x5d23bd7d /* "Viewport2UseSaf
 static const unsigned int kViewport3UseSafezone = 0x04abb610 /* "Viewport3UseSafezone" */;
 static const unsigned int kEventNameFilter = 0x4ee68dbe /* "EventNameFilter" */;
 
+static PblVector3 HudLayoutToGroup(const PblVector3& vPos)
+{
+    const float fRes = RedInterfaceScreen::GetHudReferenceScale();
+    return PblVector3(vPos.x * fRes, vPos.y * fRes, vPos.z);
+}
+
+static PblVector3 GroupToHudLayout(const PblVector3& vPos)
+{
+    const float fRes = RedInterfaceScreen::GetHudReferenceScale();
+    return PblVector3(vPos.x / fRes, vPos.y / fRes, vPos.z);
+}
+
+static void SetLayoutPosition(RedScreenGroupElement& rGroup, float fX, float fY, float fZ)
+{
+    const float fRes = RedInterfaceScreen::GetHudReferenceScale();
+    rGroup.SetPosition(fX * fRes, fY * fRes, fZ);
+}
+
 // FUNCTION: SWBF2 0x00568a50
 HUD::Item* HUD::ViewPort::Factory::CreateItem(const char* const pName, ItemCallback pCallback,
                                               void* const pUserData)
@@ -108,28 +126,28 @@ bool HUD::ViewPort::SetProperty(const unsigned int uHashID, const void* const pV
         switch (uHashID)
         {
         case kViewport0Position:
-            gScreenGroup[1].SetPosition(*(const PblVector3*)pValue);
+            gScreenGroup[1].SetPosition(HudLayoutToGroup(*(const PblVector3*)pValue));
             mViewportPosSet |= 1;
             return true;
         case kViewport0UseSafezone:
             gScreenGroup[1].SetUseSafezone(*(const bool*)pValue);
             return true;
         case kViewport1Position:
-            gScreenGroup[2].SetPosition(*(const PblVector3*)pValue);
+            gScreenGroup[2].SetPosition(HudLayoutToGroup(*(const PblVector3*)pValue));
             mViewportPosSet |= 2;
             return true;
         case kViewport1UseSafezone:
             gScreenGroup[2].SetUseSafezone(*(const bool*)pValue);
             return true;
         case kViewport2Position:
-            gScreenGroup[3].SetPosition(*(const PblVector3*)pValue);
+            gScreenGroup[3].SetPosition(HudLayoutToGroup(*(const PblVector3*)pValue));
             mViewportPosSet |= 4;
             return true;
         case kViewport2UseSafezone:
             gScreenGroup[3].SetUseSafezone(*(const bool*)pValue);
             return true;
         case kViewport3Position:
-            gScreenGroup[4].SetPosition(*(const PblVector3*)pValue);
+            gScreenGroup[4].SetPosition(HudLayoutToGroup(*(const PblVector3*)pValue));
             mViewportPosSet |= 8;
             return true;
         case kViewport3UseSafezone:
@@ -148,25 +166,25 @@ bool HUD::ViewPort::GetProperty(const unsigned int uHashID, void* const pValue)
         switch (uHashID)
         {
         case kViewport0Position:
-            *(PblVector3*)pValue = gScreenGroup[1].GetPosition();
+            *(PblVector3*)pValue = GroupToHudLayout(gScreenGroup[1].GetPosition());
             return true;
         case kViewport0UseSafezone:
             *(bool*)pValue = gScreenGroup[1].GetUseSafezone();
             return true;
         case kViewport1Position:
-            *(PblVector3*)pValue = gScreenGroup[2].GetPosition();
+            *(PblVector3*)pValue = GroupToHudLayout(gScreenGroup[2].GetPosition());
             return true;
         case kViewport1UseSafezone:
             *(bool*)pValue = gScreenGroup[2].GetUseSafezone();
             return true;
         case kViewport2Position:
-            *(PblVector3*)pValue = gScreenGroup[3].GetPosition();
+            *(PblVector3*)pValue = GroupToHudLayout(gScreenGroup[3].GetPosition());
             return true;
         case kViewport2UseSafezone:
             *(bool*)pValue = gScreenGroup[3].GetUseSafezone();
             return true;
         case kViewport3Position:
-            *(PblVector3*)pValue = gScreenGroup[4].GetPosition();
+            *(PblVector3*)pValue = GroupToHudLayout(gScreenGroup[4].GetPosition());
             return true;
         case kViewport3UseSafezone:
             *(bool*)pValue = gScreenGroup[4].GetUseSafezone();
@@ -210,6 +228,10 @@ void HUD::ViewPort::Read(PblConfig& config, HUD::Item::Factory::ItemCallback pCa
                     {
                         PblConfig scope(configPass.ReadNextScope(), true);
                         pItem->Read(scope, ItemConstructionCallback, this);
+                        if (pFactory->GetType() == Item::Factory::type_Element)
+                        {
+                            ((HUD::Element*)pItem)->ApplyHudLayout();
+                        }
                         pItem->mWriteEnabled = false;
                         if (bFirst && mNumItems < 512)
                         {
@@ -242,28 +264,28 @@ bool HUD::ViewPort::ReadData(PblConfig& config, PblConfig::Data& data)
     switch (data.GetId())
     {
     case kViewport0Position:
-        gScreenGroup[1].SetPosition(data.GetFloatArg(0), data.GetFloatArg(1), data.GetFloatArg(2));
+        SetLayoutPosition(gScreenGroup[1], data.GetFloatArg(0), data.GetFloatArg(1), data.GetFloatArg(2));
         mViewportPosSet |= 1;
         return true;
     case kViewport0UseSafezone:
         gScreenGroup[1].SetUseSafezone(data.GetBoolArg(0));
         return true;
     case kViewport1Position:
-        gScreenGroup[2].SetPosition(data.GetFloatArg(0), data.GetFloatArg(1), data.GetFloatArg(2));
+        SetLayoutPosition(gScreenGroup[2], data.GetFloatArg(0), data.GetFloatArg(1), data.GetFloatArg(2));
         mViewportPosSet |= 2;
         return true;
     case kViewport1UseSafezone:
         gScreenGroup[2].SetUseSafezone(data.GetBoolArg(0));
         return true;
     case kViewport2Position:
-        gScreenGroup[3].SetPosition(data.GetFloatArg(0), data.GetFloatArg(1), data.GetFloatArg(2));
+        SetLayoutPosition(gScreenGroup[3], data.GetFloatArg(0), data.GetFloatArg(1), data.GetFloatArg(2));
         mViewportPosSet |= 4;
         return true;
     case kViewport2UseSafezone:
         gScreenGroup[3].SetUseSafezone(data.GetBoolArg(0));
         return true;
     case kViewport3Position:
-        gScreenGroup[4].SetPosition(data.GetFloatArg(0), data.GetFloatArg(1), data.GetFloatArg(2));
+        SetLayoutPosition(gScreenGroup[4], data.GetFloatArg(0), data.GetFloatArg(1), data.GetFloatArg(2));
         mViewportPosSet |= 8;
         return true;
     case kViewport3UseSafezone:
@@ -293,25 +315,25 @@ void HUD::ViewPort::WriteData(HUD::File& file, unsigned int uTabs)
 
     if (mViewportPosSet & 1)
     {
-        const PblVector3& vPos = gScreenGroup[1].GetPosition();
+        const PblVector3 vPos = GroupToHudLayout(gScreenGroup[1].GetPosition());
         file.WriteProperty("Viewport0Position", uTabs, vPos.x, vPos.y, vPos.z, 0.0f, 0.0f, 0.0f);
     }
     file.WriteProperty("Viewport0UseSafezone", uTabs, (int)gScreenGroup[1].GetUseSafezone(), 0);
     if (mViewportPosSet & 2)
     {
-        const PblVector3& vPos = gScreenGroup[2].GetPosition();
+        const PblVector3 vPos = GroupToHudLayout(gScreenGroup[2].GetPosition());
         file.WriteProperty("Viewport1Position", uTabs, vPos.x, vPos.y, vPos.z, 0.0f, 0.0f, 0.0f);
     }
     file.WriteProperty("Viewport1UseSafezone", uTabs, (int)gScreenGroup[2].GetUseSafezone(), 0);
     if (mViewportPosSet & 4)
     {
-        const PblVector3& vPos = gScreenGroup[3].GetPosition();
+        const PblVector3 vPos = GroupToHudLayout(gScreenGroup[3].GetPosition());
         file.WriteProperty("Viewport2Position", uTabs, vPos.x, vPos.y, vPos.z, 0.0f, 0.0f, 0.0f);
     }
     file.WriteProperty("Viewport2UseSafezone", uTabs, (int)gScreenGroup[3].GetUseSafezone(), 0);
     if (mViewportPosSet & 8)
     {
-        const PblVector3& vPos = gScreenGroup[4].GetPosition();
+        const PblVector3 vPos = GroupToHudLayout(gScreenGroup[4].GetPosition());
         file.WriteProperty("Viewport3Position", uTabs, vPos.x, vPos.y, vPos.z, 0.0f, 0.0f, 0.0f);
     }
     file.WriteProperty("Viewport3UseSafezone", uTabs, (int)gScreenGroup[4].GetUseSafezone(), 0);

@@ -44,7 +44,7 @@ RedMovie::RedMovie()
 
     mSubtitleGroup.AddElement(&mSubtitles);
 
-    if (0.75f > RedRenderer::GetScreenAspectRatio())
+    if (RedInterfaceScreen::IsWiderThan43())
     {
         mSubtitleGroup.SetUsePerspectiveHack(true);
     }

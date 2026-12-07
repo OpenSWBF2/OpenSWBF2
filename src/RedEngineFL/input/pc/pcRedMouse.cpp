@@ -1,3 +1,4 @@
+#include <math.h>
 #include <string.h>
 #include "PebbleFL/Common/PblMath.h"
 
@@ -40,6 +41,30 @@ static unsigned int suiLatched;
 #ifdef OPENSWBF2_TEST
 static const char* spcBuiltImage = "";
 #endif
+
+static void ClientToBackBuffer(int x, int y, unsigned int cW, unsigned int cH, unsigned int bbW,
+                               unsigned int bbH, int& ox, int& oy)
+{
+    if (RedRenderer::pcShellPresented())
+    {
+        DisplayLogic::MapClientToBackBufferRect(x, y, DisplayLogic::ShellPresentRect(bbW, bbH, cW, cH),
+                                                bbW, bbH, ox, oy);
+        return;
+    }
+    DisplayLogic::MapClientToBackBuffer(x, y, cW, cH, bbW, bbH, ox, oy);
+}
+
+static void BackBufferToClient(int x, int y, unsigned int bbW, unsigned int bbH, unsigned int cW,
+                               unsigned int cH, int& ox, int& oy)
+{
+    if (RedRenderer::pcShellPresented())
+    {
+        DisplayLogic::MapBackBufferToClientRect(x, y, bbW, bbH,
+                                                DisplayLogic::ShellPresentRect(bbW, bbH, cW, cH), ox, oy);
+        return;
+    }
+    DisplayLogic::MapBackBufferToClient(x, y, bbW, bbH, cW, cH, ox, oy);
+}
 
 static HCURSOR MakeCursorFromCache(unsigned int uiW, unsigned int uiH)
 {
@@ -322,8 +347,8 @@ void RedMouse::Init(unsigned char ucPortNum)
     }
     const int iSw = (int)RedInterfaceScreen::GetScreenWidth();
     const int iSh = (int)RedInterfaceScreen::GetScreenHeight();
-    DisplayLogic::MapClientToBackBuffer(point.x, point.y, (unsigned int)iCw, (unsigned int)iCh,
-                                        (unsigned int)iSw, (unsigned int)iSh, m_X, m_Y);
+    ClientToBackBuffer(point.x, point.y, (unsigned int)iCw, (unsigned int)iCh, (unsigned int)iSw,
+                       (unsigned int)iSh, m_X, m_Y);
     m_X = (m_X < 0) ? 0 : (m_X > iSw ? iSw : m_X);
     m_Y = (m_Y < 0) ? 0 : (m_Y > iSh ? iSh : m_Y);
     m_Z = 0;
@@ -432,10 +457,9 @@ void RedMouse::SetCursorPos(int iX, int iY)
         int iCx = 0;
         int iCy = 0;
         GetClientRect(hGlobalWnd, &rc);
-        DisplayLogic::MapBackBufferToClient(m_X, m_Y, RedInterfaceScreen::GetScreenWidth(),
-                                            RedInterfaceScreen::GetScreenHeight(),
-                                            (unsigned int)rc.right, (unsigned int)rc.bottom, iCx,
-                                            iCy);
+        BackBufferToClient(m_X, m_Y, RedInterfaceScreen::GetScreenWidth(),
+                           RedInterfaceScreen::GetScreenHeight(), (unsigned int)rc.right,
+                           (unsigned int)rc.bottom, iCx, iCy);
         POINT pt = { iCx, iCy };
         ClientToScreen(hGlobalWnd, &pt);
         LOG(LogCore, Inform, "Cursor warp x=%d y=%d", (int)pt.x, (int)pt.y);
@@ -546,10 +570,127 @@ static void ReconcileCursor(RedMouse& kMouse)
     }
 }
 
+static const RedHotSpot* FindHotSpot(RedInterfaceElement* pElement)
+{
+    if (!pElement->IsEnabled())
+    {
+        return 0;
+    }
+    const RedHotSpot* pSpot = pElement->m_pHotSpot;
+    if (pSpot && pSpot->m_fRight > pSpot->m_fLeft && pSpot->m_fBottom > pSpot->m_fTop &&
+        pSpot->m_mWorld[2][2] != 0.0f)
+    {
+        return pSpot;
+    }
+    if (!pElement->IsGroup())
+    {
+        return 0;
+    }
+    RedGroupElement* pGroup = static_cast<RedGroupElement*>(pElement);
+    for (PblList<RedInterfaceElement>::Itor it = pGroup->m_children.Begin();
+         it != pGroup->m_children.End(); ++it)
+    {
+        const RedHotSpot* pFound = FindHotSpot(it);
+        if (pFound)
+        {
+            return pFound;
+        }
+    }
+    return 0;
+}
+
+static void ProjectHotSpotPoint(const RedHotSpot& kSpot, float fLocalX, float fLocalY, int& riX,
+                                int& riY)
+{
+    const float fZ = kSpot.m_mWorld[0][2] * fLocalX + kSpot.m_mWorld[1][2] * fLocalY +
+                     kSpot.m_mWorld[2][2];
+    if (fZ == 0.0f)
+    {
+        riX = 0;
+        riY = 0;
+        return;
+    }
+    const float fNX = -(kSpot.m_mWorld[0][0] * fLocalX + kSpot.m_mWorld[1][0] * fLocalY +
+                        kSpot.m_mWorld[2][0]) / fZ;
+    const float fNY = -(kSpot.m_mWorld[0][1] * fLocalX + kSpot.m_mWorld[1][1] * fLocalY +
+                        kSpot.m_mWorld[2][1]) / fZ;
+    riX = (int)floorf((fNX + 1.0f) * (float)RedInterfaceScreen::GetScreenWidth() * 0.5f + 0.5f);
+    riY = (int)floorf((1.0f - fNY) * (float)RedInterfaceScreen::GetScreenHeight() * 0.5f + 0.5f);
+}
+
+static void LogCursorMap()
+{
+    if (g_bNoRender || !hGlobalWnd || !RedLog::Enabled(RedLog::LogRender, RedLog::Verbose))
+    {
+        return;
+    }
+    const RedHotSpot* pSpot = 0;
+    for (PblList<RedScreenGroupElement>::Itor it = RedInterfaceScreen::s_screenFull.m_children.Begin();
+         it != RedInterfaceScreen::s_screenFull.m_children.End() && !pSpot; ++it)
+    {
+        RedScreenGroupElement* pGroup = it;
+        pSpot = FindHotSpot(pGroup);
+    }
+    if (!pSpot)
+    {
+        return;
+    }
+    RECT kRc;
+    if (!GetClientRect(hGlobalWnd, &kRc))
+    {
+        return;
+    }
+    const unsigned int uiBbW = RedInterfaceScreen::GetScreenWidth();
+    const unsigned int uiBbH = RedInterfaceScreen::GetScreenHeight();
+    const unsigned int uiCw = (unsigned int)kRc.right;
+    const unsigned int uiCh = (unsigned int)kRc.bottom;
+    static unsigned int suiLogBbW;
+    static unsigned int suiLogBbH;
+    static unsigned int suiLogCw;
+    static unsigned int suiLogCh;
+    static const RedHotSpot* spLogSpot;
+    static bool sbLogPresented;
+    const bool bPresented = RedRenderer::pcShellPresented();
+    if (uiBbW == suiLogBbW && uiBbH == suiLogBbH && uiCw == suiLogCw && uiCh == suiLogCh &&
+        pSpot == spLogSpot && bPresented == sbLogPresented)
+    {
+        return;
+    }
+    sbLogPresented = bPresented;
+    suiLogBbW = uiBbW;
+    suiLogBbH = uiBbH;
+    suiLogCw = uiCw;
+    suiLogCh = uiCh;
+    spLogSpot = pSpot;
+
+    int aiB[4];
+    ProjectHotSpotPoint(*pSpot, pSpot->m_fLeft, pSpot->m_fTop, aiB[0], aiB[1]);
+    ProjectHotSpotPoint(*pSpot, pSpot->m_fRight, pSpot->m_fBottom, aiB[2], aiB[3]);
+    int aiW[4];
+    int aiR[4];
+    for (int i = 0; i < 4; i += 2)
+    {
+        BackBufferToClient(aiB[i], aiB[i + 1], uiBbW, uiBbH, uiCw, uiCh, aiW[i], aiW[i + 1]);
+        ClientToBackBuffer(aiW[i], aiW[i + 1], uiCw, uiCh, uiBbW, uiBbH, aiR[i], aiR[i + 1]);
+    }
+    DisplayLogic::PresentRect kRect = { 0, 0, uiCw, uiCh };
+    if (bPresented)
+    {
+        kRect = DisplayLogic::ShellPresentRect(uiBbW, uiBbH, uiCw, uiCh);
+    }
+    LOG(LogRender, Verbose,
+        "Cursor map backbuffer=%ux%u client=%ux%u button=%d,%d-%d,%d window=%d,%d-%d,%d "
+        "back=%d,%d-%d,%d present=%u,%u-%u,%u",
+        uiBbW, uiBbH, uiCw, uiCh, aiB[0], aiB[1], aiB[2], aiB[3], aiW[0], aiW[1], aiW[2], aiW[3],
+        aiR[0], aiR[1], aiR[2], aiR[3], kRect.uiLeft, kRect.uiTop, kRect.uiLeft + kRect.uiWidth,
+        kRect.uiTop + kRect.uiHeight);
+}
+
 // FUNCTION: SWBF2 0x006da560
 void RedMouse::Update(float fDeltaTime)
 {
     ReconcileCursor(*this);
+    LogCursorMap();
 
     if (!pc_device)
     {
@@ -593,10 +734,9 @@ void RedMouse::Update(float fDeltaTime)
                                  && kClientPt.y < kRc.bottom
                                  && WindowFromPoint(kScreen) == hGlobalWnd;
             bBlockNew = RedRenderer::GetDisplayMode() != DisplayLogic::kModeFullscreen && !bInside;
-            DisplayLogic::MapClientToBackBuffer(
-                kClientPt.x, kClientPt.y, (unsigned int)kRc.right, (unsigned int)kRc.bottom,
-                RedInterfaceScreen::GetScreenWidth(), RedInterfaceScreen::GetScreenHeight(), m_X,
-                m_Y);
+            ClientToBackBuffer(kClientPt.x, kClientPt.y, (unsigned int)kRc.right,
+                               (unsigned int)kRc.bottom, RedInterfaceScreen::GetScreenWidth(),
+                               RedInterfaceScreen::GetScreenHeight(), m_X, m_Y);
         }
         else
         {

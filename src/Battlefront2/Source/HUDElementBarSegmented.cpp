@@ -6,6 +6,7 @@
 #include "PebbleFL/Common/PblMath.h"
 #include "PebbleFL/Common/PblMatrix.h"
 #include "RedEngineFL/Graphics/PC/pcRedRenderer.h"
+#include "RedEngineFL/Interface/RedInterfaceScreen.h"
 
 // FUNCTION: SWBF2 0x0054baf0
 HUD::ElementBarSegmented::Factory::Factory()
@@ -206,7 +207,7 @@ float HUD::ElementBarSegmented::SetValue(const float fValue)
             PblMath::SinCos(&fSin, &fCos, fAngle);
             const float fX = fSin * fHalfWidth + fHalfWidth;
             const float fCosHeight = fCos * fHalfHeight;
-            const float fY = -(0.75f / RedRenderer::GetScreenAspectRatio() * fCosHeight) + fHalfHeight;
+            const float fY = -(RedInterfaceScreen::GetHudAspectCorrection() * fCosHeight) + fHalfHeight;
 
             matrix.SetRotateZ(fAngle);
             matrix.SetTranslation(fX, fY, 0.0f, 1.0f);

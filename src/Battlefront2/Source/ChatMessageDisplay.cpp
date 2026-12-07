@@ -40,7 +40,7 @@ ChatMessageDisplay::~ChatMessageDisplay()
 void ChatMessageDisplay::Init()
 {
     float fScreenWidth = (float)RedInterfaceScreen::GetScreenWidth() *
-                         RedInterfaceScreen::GetScreenSafeZone();
+                         RedInterfaceScreen::GetScreenSafeAreaWidth();
     unsigned int uiFont = RedFont::GAMEFONT_SMALL;
     if (fScreenWidth < 1024.0f)
     {
@@ -128,7 +128,7 @@ void ChatMessageDisplay::Show(bool bShow, unsigned short usType)
     }
 
     float fScreenWidth = (float)RedInterfaceScreen::GetScreenWidth() *
-                         RedInterfaceScreen::GetScreenSafeZone();
+                         RedInterfaceScreen::GetScreenSafeAreaWidth();
     float fLeft, fTop, fRight, fBottom;
     mTextElementPrompt.GetRect(fLeft, fTop, fRight, fBottom);
     mTextElement.SetPosition(mTextElementPrompt.GetPosition().x + fRight + 4.0f,

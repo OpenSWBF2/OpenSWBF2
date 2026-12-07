@@ -46,6 +46,7 @@ public:
     float m_fScreenRelativeY;
     bool m_bUseSafeZone : 1;
     bool m_bUsePerspectiveHack : 1;
+    bool m_bHudReferenceLayout : 1;
 };
 
  
@@ -91,9 +92,34 @@ public:
     // FUNCTION: SWBF2 0x0044d270
     static unsigned int GetScreenHeight() { return s_screenFull.m_uiHeightInPixels; }
 
-    static float GetScreenSafeZone() { return s_screenFull.m_fSafeZoneWidth; }
+    static float GetScreenSafeZone() { return s_fScreenSafeZone; }
+    static void SetScreenSafeZone(float fPercent);
+    static float GetScreenSafeAreaWidth() { return s_screenFull.m_fSafeZoneWidth; }
+    static float GetScreenSafeAreaHeight() { return s_screenFull.m_fSafeZoneHeight; }
 
     static float GetScreenBottomV() { return s_fScreenBottomV; }
+
+    static void RequestRectLog();
+
+    static float GetScreenAspect();
+    static float GetAspectCorrection();
+    static float GetAspectCorrectionInverse();
+    static bool IsWiderThan43();
+    static bool IsWiderThan169();
+
+    static float GetHudWidth();
+    static float GetHudHeight();
+    static float GetHudLeft();
+    static float GetHudLeftRelative();
+    static float GetHudAspectRatio();
+    static float GetHudAspectCorrection();
+    static float GetScreenToHudWidth();
+    static float GetHudUserScale();
+    static float GetHudResolutionScale();
+    static float GetHudReferenceScale() { return s_fHudReferenceScale; }
+    static float FixHudReferenceScale();
+    static float ScreenToHudLayout(float fPixels);
+    static float GetHudModelDepthMultiplier();
 
     unsigned int m_uiWidthInPixels;
     unsigned int m_uiHeightInPixels;
@@ -119,6 +145,8 @@ public:
     static const float BOTTOM;
 
     static float s_fScreenBottomV;
+    static float s_fScreenSafeZone;
+    static float s_fHudReferenceScale;
 
     static float sSQRT3;
     static const float sfNear;

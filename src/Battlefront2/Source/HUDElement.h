@@ -170,6 +170,9 @@ public:
     static Element* GetPrevious(Element* const pElement);
 
     PblMatrix CalculateScreenMatrix() const;
+
+    bool IsWorldPlaced() const;
+    void ApplyHudLayout();
 protected:
 
     PblMatrix CalculateGroupMatrix(HUD::ElementGroupBase* const pGroup) const;

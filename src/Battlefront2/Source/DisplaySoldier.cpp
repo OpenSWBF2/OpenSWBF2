@@ -19,6 +19,7 @@
 #include "RedEngineFL/Graphics/RedPose.h"
 #include "RedEngineFL/Graphics/RedShadingState.h"
 #include "RedEngineFL/Graphics/PC/pcRedRenderer.h"
+#include "RedEngineFL/Interface/RedInterfaceScreen.h"
 
 #include "GameLoop.h"
 
@@ -223,7 +224,7 @@ void SoldierElement::RenderUsingContext(const PblMatrix& mContext, const RedColo
     mScreen[1] = mScreen[1] * -1.0f;
     mScreen.m[1][3] = 0.0f;
 
-    float fScale = 0.75f / RedRenderer::GetScreenAspectRatio() * mDepth;
+    float fScale = RedInterfaceScreen::GetAspectCorrection() * mDepth;
     mScreen[3] = mScreen[3] * fScale;
     mScreen.m[3][3] = 1.0f;
 

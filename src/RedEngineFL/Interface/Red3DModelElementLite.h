@@ -33,6 +33,7 @@ public:
     float GetDepth() const { return m_fDepth; }
 
     static float GetDepthMultiplier(bool bScreenScale);
+    static float GetLayoutDepthMultiplier(bool bScreenScale, float fLayoutScale);
     void SetDepth(float fDepth) { m_fDepth = fDepth; }
 
     // FUNCTION: SWBF2 0x00555c40
@@ -40,6 +41,8 @@ public:
 
     static void SetPerspectiveHack(bool bEnable);
     static bool sPerspectiveHackEnabled;
+    static void SetPerspectiveLayoutScale(float fScale);
+    static float sPerspectiveLayoutScale;
 
     bool FindModel();
     unsigned int GetRenderFlags() const;

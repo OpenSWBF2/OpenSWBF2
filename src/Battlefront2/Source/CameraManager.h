@@ -22,6 +22,16 @@ namespace Snd
 class Listener;
 }
 
+enum CameraFovKind
+{
+    CAMERA_FOV_BASE,
+    CAMERA_FOV_SHOT,
+    CAMERA_FOV_CHASE,
+    CAMERA_FOV_FREE,
+    CAMERA_FOV_MAP,
+    CAMERA_FOV_DEATH
+};
+
 // VTABLE: SWBF2 0x007970c8
 class CameraManager : public Thread
 {
@@ -34,6 +44,9 @@ public:
     static void CreateClient();
     void SetNumCameras(unsigned int uiNumCameras);
     void RefreshAspect();
+    void ApplyViewFov(RedCamera* pCamera, unsigned int uiView, CameraFovKind eKind, float fClassFov, float fZoom,
+                      float fLerp, bool bPlanes);
+    float GetHeldFov(unsigned int uiView) const;
     int GetCameraIdForView(unsigned int uiView) const;
 
     void EnableScene(bool bEnable);

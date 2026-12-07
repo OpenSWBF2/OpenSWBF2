@@ -327,14 +327,16 @@ static void LayoutViewScreen(unsigned int uiView)
         (unsigned int)((float)RedInterfaceScreen::GetScreenWidth() * rViewport.fWidth),
         (unsigned int)((float)RedInterfaceScreen::GetScreenHeight() * rViewport.fHeight));
 
-    float fMargin = 0.5f - RedInterfaceScreen::s_screenFull.m_fSafeZoneWidth * 0.5f;
-    float fLeft = (fMargin >= rViewport.fOffsetX) ? fMargin : rViewport.fOffsetX + 0.01f;
-    float fTop = (fMargin >= rViewport.fOffsetY) ? fMargin : rViewport.fOffsetY + 0.01f;
-    float fLimit = 1.0f - fMargin;
+    float fMarginX = 0.5f - RedInterfaceScreen::s_screenFull.m_fSafeZoneWidth * 0.5f;
+    float fMarginY = 0.5f - RedInterfaceScreen::s_screenFull.m_fSafeZoneHeight * 0.5f;
+    float fLeft = (fMarginX >= rViewport.fOffsetX) ? fMarginX : rViewport.fOffsetX + 0.01f;
+    float fTop = (fMarginY >= rViewport.fOffsetY) ? fMarginY : rViewport.fOffsetY + 0.01f;
+    float fLimitX = 1.0f - fMarginX;
+    float fLimitY = 1.0f - fMarginY;
     float fRight = rViewport.fOffsetX + rViewport.fWidth;
-    fRight = (fRight >= fLimit) ? fLimit : fRight - 0.01f;
+    fRight = (fRight >= fLimitX) ? fLimitX : fRight - 0.01f;
     float fBottom = rViewport.fOffsetY + rViewport.fHeight;
-    fBottom = (fBottom >= fLimit) ? fLimit : fBottom - 0.01f;
+    fBottom = (fBottom >= fLimitY) ? fLimitY : fBottom - 0.01f;
 
     FLRenderer::m_pViewInterfaceScreen[uiView]->SetSafeZone(
         (fRight - fLeft) / rViewport.fWidth,

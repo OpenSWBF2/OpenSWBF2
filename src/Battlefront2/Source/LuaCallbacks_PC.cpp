@@ -963,7 +963,11 @@ int ScriptCB_SetPCVideoOptions(lua_State* L)
     if (opts.bumpMapping != pProfile->mPCOptions.renderOptions.bumpMapping) { pProfile->mPCOptions.renderOptions.bumpMapping = opts.bumpMapping; bChanged = true; }
     if (opts.motionBlur != pProfile->mPCOptions.renderOptions.motionBlur) { pProfile->mPCOptions.renderOptions.motionBlur = opts.motionBlur; bChanged = true; }
     if (opts.distortion != pProfile->mPCOptions.renderOptions.distortion) { pProfile->mPCOptions.renderOptions.distortion = opts.distortion; bChanged = true; }
-    if (bWindowed != pProfile->mPCOptions.mWindowed) { pProfile->mPCOptions.mWindowed = bWindowed; bChanged = true; }
+    if (bWindowed != pProfile->mPCOptions.mWindowed && bWindowed != PlayerProfile::SessionWindowed(pProfile->mPCOptions))
+    {
+        pProfile->mPCOptions.mWindowed = bWindowed;
+        bChanged = true;
+    }
     if (bVSync != pProfile->mPCOptions.mVSync) { pProfile->mPCOptions.mVSync = bVSync; bChanged = true; }
     if (opts.mGammaBrightness != pProfile->mPCOptions.renderOptions.mGammaBrightness) { pProfile->mPCOptions.renderOptions.mGammaBrightness = opts.mGammaBrightness; bChanged = true; }
     if (opts.mGammaContrast != pProfile->mPCOptions.renderOptions.mGammaContrast) { pProfile->mPCOptions.renderOptions.mGammaContrast = opts.mGammaContrast; bChanged = true; }
@@ -1345,12 +1349,23 @@ int Lua_Callbacks::ScriptCB_SetDisplayOptions(lua_State* L)
     unsigned int uiVsync = 0;
     unsigned int uiFps = 0;
     unsigned int uiFutureFrames = 0;
-    bOk = bOk && ReadMenuUInt(1, "mode", DisplayCfg::kModeMax + 1, uiMode) && uiMode >= 1;
-    bOk = bOk && ReadMenuUInt(1, "refresh", DisplayCfg::kRefreshMax, uiRefresh);
-    bOk = bOk && ReadMenuUInt(1, "vsync", DisplayCfg::kVsyncMax + 1, uiVsync) && uiVsync >= 1;
+    bool bLiveOnly = false;
+    if (bOk)
+    {
+        lua_pushstring(LuaHelper::mState, "mode");
+        lua_gettable(LuaHelper::mState, 1);
+        bLiveOnly = lua_isnil(LuaHelper::mState, -1);
+        lua_pop(LuaHelper::mState, 1);
+    }
+    bOk = bOk && (bLiveOnly
+                  || (ReadMenuUInt(1, "mode", DisplayCfg::kModeMax + 1, uiMode) && uiMode >= 1));
+    bOk = bOk && (bLiveOnly || ReadMenuUInt(1, "refresh", DisplayCfg::kRefreshMax, uiRefresh));
+    bOk = bOk && (bLiveOnly
+                  || (ReadMenuUInt(1, "vsync", DisplayCfg::kVsyncMax + 1, uiVsync) && uiVsync >= 1));
     bool bFpsAuto = false;
     bOk = bOk && ReadMenuFps(1, bFpsAuto, uiFps);
-    bOk = bOk && ReadMenuUInt(1, "futureframes", 2, uiFutureFrames) && uiFutureFrames >= 1;
+    bOk = bOk && (bLiveOnly
+                  || (ReadMenuUInt(1, "futureframes", 2, uiFutureFrames) && uiFutureFrames >= 1));
     const DisplayCfg::DisplaySettings& rDisplay = DisplayCfg::gDisplay;
     unsigned int uiFov = rDisplay.uiFov;
     unsigned int uiHudScale = rDisplay.uiHudScale;
@@ -1362,12 +1377,13 @@ int Lua_Callbacks::ScriptCB_SetDisplayOptions(lua_State* L)
 
     DisplayCfg::MenuFields kFields;
     DisplayCfg::MenuFieldsFrom(rDisplay, kFields);
-    kFields.uiMode = bOk ? uiMode - 1 : 0;
-    kFields.uiRefresh = uiRefresh;
-    kFields.uiVsync = bOk ? uiVsync - 1 : 0;
+    kFields.bLiveOnly = bLiveOnly;
+    kFields.uiMode = bOk && !bLiveOnly ? uiMode - 1 : 0;
+    kFields.uiRefresh = bLiveOnly ? kFields.uiRefresh : uiRefresh;
+    kFields.uiVsync = bOk && !bLiveOnly ? uiVsync - 1 : 0;
     kFields.bFpsAuto = bFpsAuto;
     kFields.uiFps = uiFps;
-    kFields.bWaitQuery = uiFutureFrames == 1;
+    kFields.bWaitQuery = bLiveOnly ? kFields.bWaitQuery : uiFutureFrames == 1;
     kFields.uiFov = uiFov;
     kFields.uiHudScale = uiHudScale;
     kFields.uiAnisotropy = uiAnisotropy;

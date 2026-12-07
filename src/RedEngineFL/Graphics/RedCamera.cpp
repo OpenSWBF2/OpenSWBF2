@@ -416,6 +416,22 @@ void RedCamera::SetFOV(float fFOV, float fAspectRatio)
     UpdateFrustumDependents();
 }
 
+void RedCamera::SetFOVTangents(float fTanW, float fTanH)
+{
+    _fUnzoomedTanHalfFOVWidth = fTanW;
+    _fUnzoomedTanHalfFOVHeight = fTanH;
+    UpdateFrustumDependents();
+}
+
+void RedCamera::SetPerspectiveTangents(float fNear, float fFar, float fTanW, float fTanH)
+{
+    _fUnzoomedTanHalfFOVWidth = fTanW;
+    _fNear = fNear;
+    _fFar = fFar;
+    _fUnzoomedTanHalfFOVHeight = fTanH;
+    UpdateFrustumDependents();
+}
+
 // FUNCTION: SWBF2 0x006cbea0
 void RedCamera::SetFrustum(float fNear, float fFar, float fWidth, float fHeight)
 {

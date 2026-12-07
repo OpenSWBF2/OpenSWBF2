@@ -939,8 +939,8 @@ void GameState::PreStateInit(bool bMission)
     if (pProfile && !pProfile->mInitialized)
     {
         pProfile->mPCOptions.renderOptions = RedAutoSettings::GetRenderOptions();
-        pProfile->mPCOptions.mResolutionX = (unsigned short)pProfile->mPCOptions.renderOptions.defaultWidth;
-        pProfile->mPCOptions.mResolutionY = (unsigned short)pProfile->mPCOptions.renderOptions.defaultHeight;
+        pProfile->mPCOptions.mResolutionX = (unsigned short)RedRenderer::m_clientW;
+        pProfile->mPCOptions.mResolutionY = (unsigned short)RedRenderer::m_clientH;
     }
 
     GameSoundEngine::Create();
