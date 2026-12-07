@@ -565,24 +565,54 @@ void GameState::UpdateTime()
     {
         FrameLimiter::FrameOps ops;
         FrameLimiter::FramePlan plan;
+        static bool sbCapLogged = false;
         static bool sbCapSuppressed = false;
+        static DisplayLogic::FpsCap skLoggedCap = {0, DisplayLogic::kCapAuto};
+        static DisplayLogic::RefreshRead skLoggedRead = {0, 0, DisplayLogic::kRefreshNone};
+        const DisplayLogic::RefreshRead kRead = RedRenderer::pcGetRefreshRead();
+        const DisplayLogic::FpsCap kCap =
+            DisplayLogic::ResolveFpsCap((DisplayCfg::gDisplay.uiSet & DisplayCfg::kFps) != 0,
+                                        DisplayCfg::gDisplay.uiFps, kRead);
         bool bThrottled = RedRenderer::pcPresentThrottles();
-        bool bSuppressed = bThrottled && DisplayCfg::gDisplay.uiFps != 0;
-        if (bSuppressed != sbCapSuppressed)
+        bool bSuppressed = bThrottled && kCap.uiFps != 0;
+        if (!sbCapLogged || bSuppressed != sbCapSuppressed || kCap.uiFps != skLoggedCap.uiFps ||
+            kCap.eSource != skLoggedCap.eSource || kRead.uiNum != skLoggedRead.uiNum ||
+            kRead.uiDen != skLoggedRead.uiDen)
         {
+            sbCapLogged = true;
             sbCapSuppressed = bSuppressed;
-            if (bSuppressed)
+            skLoggedCap = kCap;
+            skLoggedRead = kRead;
+            char acSuffix[64];
+            const char* pcSource = DisplayLogic::FpsCapSourceName(kCap.eSource);
+            if (kCap.eSource == DisplayLogic::kCapAuto)
             {
-                LOG(LogRender, Inform, "Pacing vsync on, fps cap %u not applied",
-                    DisplayCfg::gDisplay.uiFps);
+                _snprintf(acSuffix, sizeof(acSuffix), " source=%s refresh=%u/%u read=%s", pcSource,
+                          kRead.uiNum, kRead.uiDen,
+                          kRead.eHow == DisplayLogic::kRefreshFraction ? "fraction" : "whole");
+            }
+            else if (kCap.eSource == DisplayLogic::kCapFallback)
+            {
+                _snprintf(acSuffix, sizeof(acSuffix), " source=%s reason=%s", pcSource,
+                          g_bNoRender ? "norender"
+                                      : (kCap.bOutOfRange ? "refresh out of range" : "refresh unknown"));
             }
             else
             {
-                LOG(LogRender, Inform, "Pacing fps cap %u applied",
-                    DisplayCfg::gDisplay.uiFps);
+                _snprintf(acSuffix, sizeof(acSuffix), " source=%s", pcSource);
+            }
+            acSuffix[sizeof(acSuffix) - 1] = 0;
+            if (bSuppressed)
+            {
+                LOG(LogRender, Inform, "Pacing vsync on, fps cap %u not applied%s", kCap.uiFps,
+                    acSuffix);
+            }
+            else
+            {
+                LOG(LogRender, Inform, "Pacing fps cap %u applied%s", kCap.uiFps, acSuffix);
             }
         }
-        FrameLimiter::BindReal(ops, plan, DisplayLogic::EffectiveFpsCap(DisplayCfg::gDisplay.uiFps, bThrottled));
+        FrameLimiter::BindReal(ops, plan, DisplayLogic::EffectiveFpsCap(kCap.uiFps, bThrottled));
         __int64 iNowTicks = 0;
         iDeltaTicks = FrameLimiter::Pace(ops, plan, oldPerfCount.QuadPart, iNowTicks);
         perfCount.QuadPart = iNowTicks;

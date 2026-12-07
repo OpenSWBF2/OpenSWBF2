@@ -258,29 +258,167 @@ unsigned int RedRenderer::pcGetValidDisplayModes(unsigned int uiAdapter,
 static DisplayLogic::PresentWatch sPresentWatch = {0, 0.0, false, false};
 static LARGE_INTEGER sLastPresentTicks;
 static unsigned int sWatchRefreshHz = 0;
+static DisplayLogic::RefreshRead sRefreshRead = {0, 0, DisplayLogic::kRefreshNone};
+static HMONITOR sRefreshMonitor = 0;
 
-static unsigned int WatchRefreshHz()
+static HMONITOR RefreshMonitor()
 {
-    if (g_bNoRender || RedRenderer::m_adaptorIdentifier.DeviceName[0] == 0)
+    if (g_bNoRender || hGlobalWnd == 0)
     {
         return 0;
     }
-    DEVMODEA dm;
+    if (RedRenderer::m_displayMode == DisplayLogic::kModeFullscreen)
+    {
+        return RedGetBackend().HasInterface()
+                   ? (HMONITOR)RedGetBackend().GetAdapterMonitor(gAdapter)
+                   : 0;
+    }
+    return MonitorFromWindow(hGlobalWnd, MONITOR_DEFAULTTONEAREST);
+}
+
+static DisplayLogic::RefreshRead ReadRefresh(HMONITOR hMon)
+{
+    DisplayLogic::RefreshRead kNone = {0, 0, DisplayLogic::kRefreshNone};
+    if (hMon == 0)
+    {
+        return kNone;
+    }
+    MONITORINFOEXW mi;
+    ZeroMemory(&mi, sizeof(mi));
+    mi.cbSize = sizeof(mi);
+    if (!GetMonitorInfoW(hMon, &mi))
+    {
+        return kNone;
+    }
+    DISPLAYCONFIG_PATH_INFO* pPaths = 0;
+    DISPLAYCONFIG_MODE_INFO* pModes = 0;
+    UINT32 uiPaths = 0;
+    UINT32 uiModes = 0;
+    LONG lResult = ERROR_INSUFFICIENT_BUFFER;
+    for (int iTry = 0; iTry < 2 && lResult == ERROR_INSUFFICIENT_BUFFER; iTry++)
+    {
+        free(pPaths);
+        free(pModes);
+        pPaths = 0;
+        pModes = 0;
+        lResult = GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, &uiPaths, &uiModes);
+        if (lResult != ERROR_SUCCESS)
+        {
+            break;
+        }
+        pPaths = (DISPLAYCONFIG_PATH_INFO*)malloc(sizeof(*pPaths) * (uiPaths ? uiPaths : 1));
+        pModes = (DISPLAYCONFIG_MODE_INFO*)malloc(sizeof(*pModes) * (uiModes ? uiModes : 1));
+        if (pPaths == 0 || pModes == 0)
+        {
+            lResult = ERROR_OUTOFMEMORY;
+            break;
+        }
+        lResult = QueryDisplayConfig(QDC_ONLY_ACTIVE_PATHS, &uiPaths, pPaths, &uiModes, pModes, 0);
+    }
+    static LONG slQueryResult = ERROR_SUCCESS;
+    if (lResult != slQueryResult)
+    {
+        if (lResult != ERROR_SUCCESS)
+        {
+            LOG(LogRender, Warning,
+                "Display refresh query failed error=%ld, reading the whole-number rate", lResult);
+        }
+        slQueryResult = lResult;
+    }
+    DisplayLogic::RefreshRead kFraction = kNone;
+    if (lResult == ERROR_SUCCESS)
+    {
+        for (UINT32 i = 0; i < uiPaths; i++)
+        {
+            const DISPLAYCONFIG_PATH_INFO& kPath = pPaths[i];
+            DISPLAYCONFIG_SOURCE_DEVICE_NAME kSource;
+            ZeroMemory(&kSource, sizeof(kSource));
+            kSource.header.type = DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME;
+            kSource.header.size = sizeof(kSource);
+            kSource.header.adapterId = kPath.sourceInfo.adapterId;
+            kSource.header.id = kPath.sourceInfo.id;
+            if (DisplayConfigGetDeviceInfo(&kSource.header) != ERROR_SUCCESS ||
+                wcscmp(kSource.viewGdiDeviceName, mi.szDevice) != 0)
+            {
+                continue;
+            }
+            const DISPLAYCONFIG_RATIONAL& kRate = kPath.targetInfo.refreshRate;
+            if (kRate.Denominator != 0 &&
+                DisplayLogic::RoundRefresh(kRate.Numerator, kRate.Denominator) > 1)
+            {
+                kFraction.uiNum = kRate.Numerator;
+                kFraction.uiDen = kRate.Denominator;
+                kFraction.eHow = DisplayLogic::kRefreshFraction;
+                break;
+            }
+        }
+    }
+    free(pPaths);
+    free(pModes);
+    if (kFraction.eHow != DisplayLogic::kRefreshNone)
+    {
+        return kFraction;
+    }
+    DEVMODEW dm;
     ZeroMemory(&dm, sizeof(dm));
     dm.dmSize = sizeof(dm);
-    if (!EnumDisplaySettingsA(RedRenderer::m_adaptorIdentifier.DeviceName, ENUM_CURRENT_SETTINGS,
-                              &dm))
+    if (EnumDisplaySettingsW(mi.szDevice, ENUM_CURRENT_SETTINGS, &dm) && dm.dmDisplayFrequency > 1)
     {
-        return 0;
+        DisplayLogic::RefreshRead kRead = {dm.dmDisplayFrequency, 1, DisplayLogic::kRefreshWhole};
+        return kRead;
     }
-    return dm.dmDisplayFrequency;
+    return kNone;
+}
+
+static const char* RefreshHowName(DisplayLogic::RefreshHow eHow)
+{
+    if (eHow == DisplayLogic::kRefreshFraction)
+    {
+        return "fraction";
+    }
+    return eHow == DisplayLogic::kRefreshWhole ? "whole" : "none";
+}
+
+static void RereadRefresh()
+{
+    const HMONITOR hMon = RefreshMonitor();
+    const DisplayLogic::RefreshRead kRead = ReadRefresh(hMon);
+    sRefreshMonitor = hMon;
+    sWatchRefreshHz = (kRead.eHow == DisplayLogic::kRefreshNone)
+                          ? 0
+                          : DisplayLogic::RoundRefresh(kRead.uiNum, kRead.uiDen);
+    if (kRead.uiNum != sRefreshRead.uiNum || kRead.uiDen != sRefreshRead.uiDen ||
+        kRead.eHow != sRefreshRead.eHow)
+    {
+        LOG(LogRender, Inform, "Display refresh %u/%u read=%s", kRead.uiNum, kRead.uiDen,
+            RefreshHowName(kRead.eHow));
+    }
+    sRefreshRead = kRead;
+}
+
+DisplayLogic::RefreshRead RedRenderer::pcGetRefreshRead()
+{
+    return sRefreshRead;
+}
+
+void RedRenderer::pcNoteMonitorChange(bool bDisplayChanged)
+{
+    if (g_bNoRender || hGlobalWnd == 0 || !RedGetBackend().HasDevice())
+    {
+        return;
+    }
+    if (!bDisplayChanged && RefreshMonitor() == sRefreshMonitor)
+    {
+        return;
+    }
+    RereadRefresh();
 }
 
 static void ResetPresentWatch()
 {
     DisplayLogic::PresentWatchReset(sPresentWatch);
     sLastPresentTicks.QuadPart = 0;
-    sWatchRefreshHz = WatchRefreshHz();
+    RereadRefresh();
 }
 
 static bool SavedDesktopMode(unsigned int uiAdapter, DEVMODEA& dm)
@@ -1180,9 +1318,18 @@ void RedRenderer::Init()
         const char* pcVsync = ulInterval == D3DPRESENT_INTERVAL_IMMEDIATE
                                   ? "off"
                                   : (ulInterval == D3DPRESENT_INTERVAL_TWO ? "half" : "on");
-        LOG(LogRender, Inform, "Pacing fps=%u vsync=%s interval=0x%08X waitquery=%d timer=%s",
-            DisplayCfg::gDisplay.uiFps, pcVsync, ulInterval, sWaitForFrameQuery ? 1 : 0,
-            FrameLimiter::KindName(FrameLimiter::Kind()));
+        if ((DisplayCfg::gDisplay.uiSet & DisplayCfg::kFps) == 0)
+        {
+            LOG(LogRender, Inform, "Pacing fps=auto vsync=%s interval=0x%08X waitquery=%d timer=%s",
+                pcVsync, ulInterval, sWaitForFrameQuery ? 1 : 0,
+                FrameLimiter::KindName(FrameLimiter::Kind()));
+        }
+        else
+        {
+            LOG(LogRender, Inform, "Pacing fps=%u vsync=%s interval=0x%08X waitquery=%d timer=%s",
+                DisplayCfg::gDisplay.uiFps, pcVsync, ulInterval, sWaitForFrameQuery ? 1 : 0,
+                FrameLimiter::KindName(FrameLimiter::Kind()));
+        }
     }
 
     WINDOWPLACEMENT wndpl;
@@ -2270,20 +2417,7 @@ static const char* VsyncName(unsigned int uiInterval)
 
 static unsigned int ReadbackRefresh()
 {
-    if (g_bNoRender || RedRenderer::m_displayMode != DisplayLogic::kModeFullscreen ||
-        RedRenderer::m_adaptorIdentifier.DeviceName[0] == 0)
-    {
-        return 0;
-    }
-    DEVMODEA dm;
-    ZeroMemory(&dm, sizeof(dm));
-    dm.dmSize = sizeof(dm);
-    if (!EnumDisplaySettingsA(RedRenderer::m_adaptorIdentifier.DeviceName, ENUM_CURRENT_SETTINGS,
-                              &dm))
-    {
-        return 0;
-    }
-    return dm.dmDisplayFrequency;
+    return RedRenderer::m_displayMode == DisplayLogic::kModeFullscreen ? sWatchRefreshHz : 0;
 }
 
 static void LogDisplayReverted(const D3DPRESENT_PARAMETERS& ppAsked,

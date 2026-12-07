@@ -1102,6 +1102,40 @@ static bool ReadMenuUInt(int iTable, const char* pcKey, unsigned int uiMax, unsi
     return bOk;
 }
 
+static const int kMenuFpsAuto = -1;
+
+static bool ReadMenuFps(int iTable, bool& bAuto, unsigned int& uiOut)
+{
+    lua_pushstring(LuaHelper::mState, "fps");
+    lua_gettable(LuaHelper::mState, iTable);
+    const bool bIsAuto = lua_isnumber(LuaHelper::mState, -1)
+        && (double)lua_tonumber(LuaHelper::mState, -1) == (double)kMenuFpsAuto;
+    lua_pop(LuaHelper::mState, 1);
+    if (bIsAuto)
+    {
+        bAuto = true;
+        uiOut = 0;
+        return true;
+    }
+    bAuto = false;
+    return ReadMenuUInt(iTable, "fps", DisplayCfg::kFpsMax, uiOut);
+}
+
+static bool ReadMenuKeep(int iTable, const char* pcKey, unsigned int uiMax, unsigned int uiCurrent,
+                         unsigned int& uiOut)
+{
+    lua_pushstring(LuaHelper::mState, pcKey);
+    lua_gettable(LuaHelper::mState, iTable);
+    const bool bNil = lua_isnil(LuaHelper::mState, -1);
+    lua_pop(LuaHelper::mState, 1);
+    if (bNil)
+    {
+        uiOut = uiCurrent;
+        return true;
+    }
+    return ReadMenuUInt(iTable, pcKey, uiMax, uiOut);
+}
+
 static bool ReadMenuSize(int iIndex, unsigned int& uiOut)
 {
     double dValue = (double)lua_tonumber(LuaHelper::mState, iIndex);
@@ -1180,7 +1214,11 @@ int Lua_Callbacks::ScriptCB_GetDisplayOptions(lua_State* L)
     LuaHelper::TableWriteVal("running", (int)uiRunning + 1);
     LuaHelper::TableWriteVal("clirefresh", (rDisplay.uiCliMask & DisplayCfg::kRefresh) ? (int)rDisplay.uiRefresh : 0);
     LuaHelper::TableWriteVal("vsync", (int)uiVsync + 1);
-    LuaHelper::TableWriteVal("fps", (int)rDisplay.uiFps);
+    const bool bAuto = (rDisplay.uiSet & DisplayCfg::kFps) == 0;
+    LuaHelper::TableWriteVal("fps", bAuto ? kMenuFpsAuto : (int)rDisplay.uiFps);
+    LuaHelper::TableWriteVal("fov", (int)rDisplay.uiFov);
+    LuaHelper::TableWriteVal("hudscale", (int)rDisplay.uiHudScale);
+    LuaHelper::TableWriteVal("anisotropy", (int)rDisplay.uiAnisotropy);
     LuaHelper::TableWriteVal("futureframes", rDisplay.bNoWaitQuery ? 2 : 1);
     LuaHelper::TableWriteVal("cliMask", (int)rDisplay.uiCliMask);
 
@@ -1247,14 +1285,26 @@ int Lua_Callbacks::ScriptCB_GetDisplayOptions(lua_State* L)
     lua_rawset(LuaHelper::mState, -3);
 
     unsigned int auiCaps[16];
-    unsigned int uiCaps = DisplayLogic::FrameCapList(rDisplay.uiFps, auiCaps, 16);
+    unsigned int uiCaps = DisplayLogic::FrameCapList(bAuto ? 0 : rDisplay.uiFps, auiCaps, 16);
     if (uiCaps > 16)
     {
         uiCaps = 16;
     }
 
+    const DisplayLogic::FpsCap kAuto =
+        DisplayLogic::ResolveFpsCap(false, 0, RedRenderer::pcGetRefreshRead());
+    const bool bAutoRate = kAuto.eSource == DisplayLogic::kCapAuto;
+    const char* pcAutoFormat = bAutoRate ? "Auto (%d Hz)" : "Auto (%d)";
+    const int iAutoFps = (int)(bAutoRate ? kAuto.uiFps : DisplayLogic::kFallbackFps);
+    char acAuto[32];
+    _snprintf(acAuto, sizeof(acAuto), pcAutoFormat, iAutoFps);
+    acAuto[sizeof(acAuto) - 1] = '\0';
+
     lua_pushstring(LuaHelper::mState, "fpscaps");
     lua_newtable(LuaHelper::mState);
+    PblUnicode::usnprintf(usLabel, 255, pcAutoFormat, iAutoFps);
+    usLabel[255] = 0;
+    AddDisplayEntry(1, usLabel, kMenuFpsAuto);
     for (unsigned int i = 0; i < uiCaps; ++i)
     {
         if (auiCaps[i] == 0)
@@ -1266,9 +1316,23 @@ int Lua_Callbacks::ScriptCB_GetDisplayOptions(lua_State* L)
             PblUnicode::usnprintf(usLabel, 255, "%d", (int)auiCaps[i]);
         }
         usLabel[255] = 0;
-        AddDisplayEntry((int)i + 1, usLabel, (int)auiCaps[i]);
+        AddDisplayEntry((int)i + 2, usLabel, (int)auiCaps[i]);
     }
     lua_rawset(LuaHelper::mState, -3);
+
+    static char sacCapsLogged[32] = "";
+    static int siCapsSel = -2;
+    const int iCapsSel = bAuto ? kMenuFpsAuto : (int)rDisplay.uiFps;
+    if (strcmp(sacCapsLogged, acAuto) != 0 || siCapsSel != iCapsSel)
+    {
+        strcpy(sacCapsLogged, acAuto);
+        siCapsSel = iCapsSel;
+        char acSel[16];
+        _snprintf(acSel, sizeof(acSel), "%u", rDisplay.uiFps);
+        acSel[sizeof(acSel) - 1] = '\0';
+        LOG(LogRender, Inform, "Display menu frame caps first='%s' selected=%s count=%u", acAuto,
+            bAuto ? "auto" : acSel, uiCaps + 1);
+    }
 
     return 1;
 }
@@ -1284,15 +1348,29 @@ int Lua_Callbacks::ScriptCB_SetDisplayOptions(lua_State* L)
     bOk = bOk && ReadMenuUInt(1, "mode", DisplayCfg::kModeMax + 1, uiMode) && uiMode >= 1;
     bOk = bOk && ReadMenuUInt(1, "refresh", DisplayCfg::kRefreshMax, uiRefresh);
     bOk = bOk && ReadMenuUInt(1, "vsync", DisplayCfg::kVsyncMax + 1, uiVsync) && uiVsync >= 1;
-    bOk = bOk && ReadMenuUInt(1, "fps", DisplayCfg::kFpsMax, uiFps);
+    bool bFpsAuto = false;
+    bOk = bOk && ReadMenuFps(1, bFpsAuto, uiFps);
     bOk = bOk && ReadMenuUInt(1, "futureframes", 2, uiFutureFrames) && uiFutureFrames >= 1;
+    const DisplayCfg::DisplaySettings& rDisplay = DisplayCfg::gDisplay;
+    unsigned int uiFov = rDisplay.uiFov;
+    unsigned int uiHudScale = rDisplay.uiHudScale;
+    unsigned int uiAnisotropy = rDisplay.uiAnisotropy;
+    bOk = bOk && ReadMenuKeep(1, "fov", DisplayCfg::kFovMax, rDisplay.uiFov, uiFov);
+    bOk = bOk && ReadMenuKeep(1, "hudscale", DisplayCfg::kHudScaleMax, rDisplay.uiHudScale, uiHudScale);
+    bOk = bOk
+        && ReadMenuKeep(1, "anisotropy", DisplayCfg::kAnisotropyMax, rDisplay.uiAnisotropy, uiAnisotropy);
 
     DisplayCfg::MenuFields kFields;
+    DisplayCfg::MenuFieldsFrom(rDisplay, kFields);
     kFields.uiMode = bOk ? uiMode - 1 : 0;
     kFields.uiRefresh = uiRefresh;
     kFields.uiVsync = bOk ? uiVsync - 1 : 0;
+    kFields.bFpsAuto = bFpsAuto;
     kFields.uiFps = uiFps;
     kFields.bWaitQuery = uiFutureFrames == 1;
+    kFields.uiFov = uiFov;
+    kFields.uiHudScale = uiHudScale;
+    kFields.uiAnisotropy = uiAnisotropy;
     bOk = bOk && DisplayCfg::ValidateMenu(kFields);
 
     if (!bOk)

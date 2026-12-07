@@ -667,6 +667,10 @@ public:
 
     static bool pcPresentThrottles();
 
+    static DisplayLogic::RefreshRead pcGetRefreshRead();
+
+    static void pcNoteMonitorChange(bool bDisplayChanged);
+
     static void pcGetMaxTextureSize(unsigned int& uiW, unsigned int& uiH);
 
     static void pcSetDisplayMode(unsigned int uiWidth, unsigned int uiHeight,

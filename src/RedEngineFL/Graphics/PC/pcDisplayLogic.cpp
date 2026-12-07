@@ -4,6 +4,7 @@
 #include <d3d9.h>
 
 #include "pcDisplayLogic.h"
+#include "pcDisplaySettings.h"
 
 #include "RedEngineFL/Util/RedLog.h"
 
@@ -808,6 +809,63 @@ void FakeMultisampleLevels(unsigned int* auiLevels)
 unsigned int EffectiveFpsCap(unsigned int uiFps, bool bPresentThrottled)
 {
     return bPresentThrottled ? 0 : uiFps;
+}
+
+unsigned int RoundRefresh(unsigned int uiNum, unsigned int uiDen)
+{
+    if (uiDen == 0)
+    {
+        return 0;
+    }
+    const unsigned long long ullNum = uiNum;
+    const unsigned long long ullDen = uiDen;
+    return (unsigned int)((2 * ullNum + ullDen) / (2 * ullDen));
+}
+
+FpsCap ResolveFpsCap(bool bFpsSet, unsigned int uiFps, const RefreshRead& kRead)
+{
+    FpsCap kCap;
+    kCap.bOutOfRange = false;
+    if (bFpsSet && uiFps == 0)
+    {
+        kCap.uiFps = 0;
+        kCap.eSource = kCapUncapped;
+        return kCap;
+    }
+    if (bFpsSet)
+    {
+        kCap.uiFps = uiFps;
+        kCap.eSource = kCapSet;
+        return kCap;
+    }
+    const unsigned int uiHz =
+        (kRead.eHow == kRefreshNone) ? 0 : RoundRefresh(kRead.uiNum, kRead.uiDen);
+    if (uiHz > 1 && uiHz <= DisplayCfg::kFpsMax)
+    {
+        kCap.uiFps = uiHz;
+        kCap.eSource = kCapAuto;
+        return kCap;
+    }
+    kCap.bOutOfRange = uiHz > DisplayCfg::kFpsMax;
+    kCap.uiFps = kFallbackFps;
+    kCap.eSource = kCapFallback;
+    return kCap;
+}
+
+const char* FpsCapSourceName(FpsCapSource eSource)
+{
+    switch (eSource)
+    {
+    case kCapAuto:
+        return "auto";
+    case kCapSet:
+        return "set";
+    case kCapUncapped:
+        return "uncapped";
+    case kCapFallback:
+        return "fallback";
+    }
+    return "?";
 }
 
 void PresentWatchReset(PresentWatch& w)

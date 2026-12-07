@@ -217,6 +217,43 @@ void FakeMultisampleLevels(unsigned int* auiLevels);
 
 unsigned int EffectiveFpsCap(unsigned int uiFps, bool bPresentThrottled);
 
+enum RefreshHow
+{
+    kRefreshNone = 0,
+    kRefreshWhole = 1,
+    kRefreshFraction = 2
+};
+
+struct RefreshRead
+{
+    unsigned int uiNum;
+    unsigned int uiDen;
+    RefreshHow eHow;
+};
+
+unsigned int RoundRefresh(unsigned int uiNum, unsigned int uiDen);
+
+enum FpsCapSource
+{
+    kCapAuto = 0,
+    kCapSet = 1,
+    kCapUncapped = 2,
+    kCapFallback = 3
+};
+
+struct FpsCap
+{
+    unsigned int uiFps;
+    FpsCapSource eSource;
+    bool bOutOfRange;
+};
+
+const unsigned int kFallbackFps = 80;
+
+FpsCap ResolveFpsCap(bool bFpsSet, unsigned int uiFps, const RefreshRead& kRead);
+
+const char* FpsCapSourceName(FpsCapSource eSource);
+
 struct PresentWatch
 {
     unsigned int uiFrames;
