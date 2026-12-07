@@ -13,6 +13,7 @@
 #include "GameModel.h"
 #include "GameSound.h"
 #include "PlayableEntitySounds.h"
+#include "SimCadence.h"
 #include "Trackable.h"
 #include "VehicleEngine.h"
 #include "Weapon.h"
@@ -645,6 +646,7 @@ public:
     DamageOwner mDebuffDamageOwner;
     unsigned char mCanChangeClass : 1;
     unsigned char mDoNotPlayCollisionEffect : 4;
+    SimCadence mStompCadence;
     PblHandle<FLEffectObject> mHealthGainEffectHandle;
     PblHandle<FLEffectObject> mAmmoGainEffectHandle;
     PblHandle<FLEffectObject> mEnergyGainEffectHandle;

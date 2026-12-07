@@ -258,6 +258,7 @@
     <ClCompile Include="src\Battlefront2\Source\Fsm.cpp" />
     <ClCompile Include="src\Battlefront2\Source\GameCamera.cpp" />
     <ClCompile Include="src\Battlefront2\Source\GameLoop.cpp" />
+    <ClCompile Include="src\Battlefront2\Source\SimCadence.cpp" />
     <ClCompile Include="src\Battlefront2\Source\GameMemory.cpp" />
     <ClCompile Include="src\Battlefront2\Source\GameModel.cpp" />
     <ClCompile Include="src\Battlefront2\Source\GameMovie.cpp" />
@@ -772,6 +773,7 @@
     <ClInclude Include="src\Battlefront2\Source\Fsm.h" />
     <ClInclude Include="src\Battlefront2\Source\GameCamera.h" />
     <ClInclude Include="src\Battlefront2\Source\GameLoop.h" />
+    <ClInclude Include="src\Battlefront2\Source\SimCadence.h" />
     <ClInclude Include="src\Battlefront2\Source\GameMemory.h" />
     <ClInclude Include="src\Battlefront2\Source\GameModel.h" />
     <ClInclude Include="src\Battlefront2\Source\GameMovie.h" />

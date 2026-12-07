@@ -5,6 +5,7 @@
 #include <stddef.h>
 
 #include "EntityProp.h"
+#include "SimCadence.h"
 #include "Thread.h"
 #include "PebbleFL/Common/PblHashTable.h"
 #include "RedEngineFL/Graphics/RedPose.h"
@@ -116,8 +117,8 @@ public:
     bool mIsLocked : 1;
     bool mJustRendered : 1;
     bool mTriggerSkipLastResult : 1;
-    unsigned char mTriggerSkipCnt : 2;
     float mTimeSinceLastTriggered;
+    SimCadence mTriggerCadence;
 };
  
  

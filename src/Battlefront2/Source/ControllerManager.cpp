@@ -31,6 +31,7 @@
 #include "Ordnance.h"
 #include "CombatUtil.h"
 #include "VOHelper.h"
+#include "SimCadence.h"
 
 namespace ControllerManager
 {
@@ -51,6 +52,10 @@ int sClientFrameCount;
 // GLOBAL: SWBF2 0x01e3092c
 float sClientPeriodicUpdateTime;
 }
+
+static SimCadence sPeriodicCadence;
+static SimCadence sVehicleCadence;
+static SimCadence sVisRegionCadence;
 
 namespace ControllerManager
 {
@@ -125,6 +130,9 @@ void ControllerManager::Init()
     sAICtrls = new PblOrderedList<UnitController, float>;
     sFrameCount = 0;
     sPeriodicUpdateTime = 0.0f;
+    sPeriodicCadence.Reset(SimCadence::Turns(15, kSimCadenceRate));
+    sVehicleCadence.Reset(0);
+    sVisRegionCadence.Reset(0);
     sHostPlayerCtrls = sPlayerCtrls;
     sHostAICtrls = sAICtrls;
     EnterClient();
@@ -438,16 +446,27 @@ void ControllerManager::Update(float fDeltaTime)
 
     AI::VOHelper::Update();
 
-    if (++sFrameCount > 15)
+    if (NetGame::IsEnabled() ? (++sFrameCount > 15) : (sPeriodicCadence.Take(SimCadence::Turns(15, kSimCadenceRate), 1) != 0))
     {
         sFrameCount = 1;
         float fTime = GameLoop::GetMissionTime();
         DoPeriodicUpdate(fTime - sPeriodicUpdateTime);
         sPeriodicUpdateTime = fTime;
+        sPeriodicCadence.Count(SIMCADENCE_PERIODIC, 1);
     }
 
-    VehicleManager::Update();
-    AIVisRegionManager::UpdateNextRegion();
+    unsigned int uiVehicleSteps = NetGame::IsEnabled() ? 1 : sVehicleCadence.Take(SimCadence::Turns(1, kSimCadenceRate), 31);
+    for (unsigned int i = 0; i < uiVehicleSteps; ++i)
+    {
+        VehicleManager::Update();
+    }
+    sVehicleCadence.Count(SIMCADENCE_VEHICLE, uiVehicleSteps);
+    unsigned int uiRegionSteps = NetGame::IsEnabled() ? 1 : sVisRegionCadence.Take(SimCadence::Turns(1, kSimCadenceRate), (unsigned int)AIVisRegionManager::sRegions.GetLength());
+    for (unsigned int i = 0; i < uiRegionSteps; ++i)
+    {
+        AIVisRegionManager::UpdateNextRegion();
+    }
+    sVisRegionCadence.Count(SIMCADENCE_VISREGION, uiRegionSteps);
 
     int iMaxUpdates = AIUtil::IsUberMode() ? 100 : 10;
     float fTime = GameLoop::GetMissionTime();

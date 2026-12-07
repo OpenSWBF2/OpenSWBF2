@@ -148,6 +148,7 @@
     <ClCompile Include="..\src\Battlefront2\Source\PathFinder.cpp" />
     <ClCompile Include="..\src\Battlefront2\Source\PathManager.cpp" />
     <ClCompile Include="..\src\Battlefront2\Source\ControllerManager.cpp" />
+    <ClCompile Include="..\src\Battlefront2\Source\SimCadence.cpp" />
     <ClCompile Include="..\src\Battlefront2\Source\Navigator.cpp" />
     <ClCompile Include="..\src\Battlefront2\Source\Cloth.cpp" />
     <ClCompile Include="..\src\Battlefront2\Source\NetWire.cpp" />
