@@ -10,6 +10,21 @@ enum SimCadenceId
     SIMCADENCE_COUNT
 };
 
+enum FrameStatId
+{
+    FRAMESTAT_TICK,
+    FRAMESTAT_FLICKERSYNC,
+    FRAMESTAT_FLICKERUNSYNC,
+    FRAMESTAT_TRAIL,
+    FRAMESTAT_CLOTH,
+    FRAMESTAT_SOLDIERRESET,
+    FRAMESTAT_SOLDIERKEEP,
+    FRAMESTAT_LOCKON,
+    FRAMESTAT_IFACESPIN,
+    FRAMESTAT_IFACEANIM,
+    FRAMESTAT_COUNT
+};
+
 const unsigned int kSimCadenceRate = 80;
 
 struct SimCadence
@@ -26,4 +41,7 @@ struct SimCadence
     void Count(SimCadenceId eId, unsigned int uiFires);
     static void ResetStats();
     static void LogStats();
+    static void Note(FrameStatId eId, float fValue, float fWeight);
+    static void LogFrameStats();
+    static void LogAll();
 };

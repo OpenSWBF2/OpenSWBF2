@@ -29,6 +29,7 @@
 #include "MountedTurret.h"
 #include <float.h>
 #include "CollisionManager.h"
+#include "SimCadence.h"
 
 
 // GLOBAL: SWBF2 0x01e573f8
@@ -90,6 +91,7 @@ LockOnManager::LockOnManager(int iPlayerIndex)
 
     mLockedObjChangedTurn = 0;
     mForceNewLock = 0;
+    mForceNewLockTick = 0xFFFFFFFFu;
     ClearHandle(mForceNewLockTarget);
     mDisplayIconsOnEverything = false;
     mTimeSinceLastForceLock = 0.0f;
@@ -726,14 +728,23 @@ void LockOnManager::SetupNearestTargets(Controllable* const playerControllable, 
                                         unsigned int arrayStartIndex, unsigned int arrayEndIndex, float deltaTime,
                                         unsigned int teamMask)
 {
-    mForceNewLock--;
-    if (mForceNewLock == 0)
+    const unsigned int uiTick = GameLoop::GetFrameTick();
+    if (uiTick != mForceNewLockTick)
     {
-        mForceNewLockTarget = NULL;
-    }
-    else if (mForceNewLock < 0)
-    {
-        mForceNewLock = 0;
+        mForceNewLockTick = uiTick;
+        if (mForceNewLock > 0)
+        {
+            SimCadence::Note(FRAMESTAT_LOCKON, 1.0f, 0.0f);
+        }
+        mForceNewLock--;
+        if (mForceNewLock == 0)
+        {
+            mForceNewLockTarget = NULL;
+        }
+        else if (mForceNewLock < 0)
+        {
+            mForceNewLock = 0;
+        }
     }
 
     if (mForceNewLockTarget)

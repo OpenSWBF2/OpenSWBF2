@@ -50,6 +50,8 @@ public:
     float m_scale;
     float m_OmegaY;
     float m_Yaw;
+    unsigned __int64 m_uiSpinStamp;
+    int m_iSpinFrame;
     PblQuaternion m_rotation;
     PblVector3 m_translation;
     PblMatrix m_PosedMatrix;

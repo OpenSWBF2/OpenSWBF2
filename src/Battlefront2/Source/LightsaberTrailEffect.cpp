@@ -58,6 +58,7 @@ void LightsaberTrailEffect::Destroy()
 }
 
 #include "GameLoop.h"
+#include "SimCadence.h"
 
 
 
@@ -75,10 +76,13 @@ LightsaberTrail::LightsaberTrail(const LightsaberTrailClass* pClass)
     m_bTrailOn = false;
     m_bTrailWasOn = false;
     m_bEffectActive = true;
+    m_bTrailFull = false;
     m_fTimer = 0.0f;
     m_uiSampleNext = 0;
     m_uiSampleFirst = 0;
     m_uiNumSamples = 0;
+    m_vVelPrevSaved = PblVector3(0.0f, 0.0f, 0.0f);
+    m_vOmgPrevSaved = PblVector3(0.0f, 0.0f, 0.0f);
 }
 
 
@@ -130,6 +134,10 @@ void LightsaberTrail::_Update(float fDeltaTime, const PblVector3& vPos, const Pb
     }
 
     m_fTimer += fDeltaTime;
+    const float fPersist = LightsaberTrailEffect::s_pInstance->m_fLIGHTSABER_TRAIL_PERSIST_TIME;
+    const float fSpacing =
+        fDeltaTime < fPersist / MAX_SAMPLES_PER_TRAIL ? fPersist / (MAX_SAMPLES_PER_TRAIL - 2) : 0.0f;
+    const float fStep = fDeltaTime > fSpacing ? fDeltaTime : fSpacing;
 
     unsigned char i;
     for (i = 0; i < m_uiNumSamples; ++i)
@@ -138,7 +146,7 @@ void LightsaberTrail::_Update(float fDeltaTime, const PblVector3& vPos, const Pb
         if (m_afTime[uiSample] >=
             m_fTimer - LightsaberTrailEffect::s_pInstance->m_fLIGHTSABER_TRAIL_PERSIST_TIME)
         {
-            if (m_afDist[uiSample] > 0.0f)
+            if (i != 0 && m_afDist[uiSample] > 0.0f)
             {
                 --i;
             }
@@ -155,7 +163,7 @@ void LightsaberTrail::_Update(float fDeltaTime, const PblVector3& vPos, const Pb
         }
         else
         {
-            m_uiNumSamples = m_afTime[m_uiNumSamples - 1] >= m_fTimer - fDeltaTime * 1.5f;
+            m_uiNumSamples = m_afTime[m_uiNumSamples - 1] >= m_fTimer - fStep * 1.5f;
         }
         m_uiSampleFirst = (unsigned char)((m_uiSampleNext - m_uiNumSamples + MAX_SAMPLES_PER_TRAIL) %
                                           MAX_SAMPLES_PER_TRAIL);
@@ -163,11 +171,44 @@ void LightsaberTrail::_Update(float fDeltaTime, const PblVector3& vPos, const Pb
 
     if (bTrailOn || m_bTrailWasOn)
     {
-        if (!m_uiNumSamples || m_fTimer - GetLastTime() > fDeltaTime * 1.5f)
+        if (!m_uiNumSamples || m_fTimer - GetLastTime() > fStep * 1.5f)
         {
             _AddSample(m_fTimer - fDeltaTime, vPosPrev, vDirPrev, false);
         }
+        const unsigned char uiHead =
+            (unsigned char)((m_uiSampleNext + MAX_SAMPLES_PER_TRAIL - 1) % MAX_SAMPLES_PER_TRAIL);
+        const unsigned char uiBeforeHead =
+            (unsigned char)((m_uiSampleNext + MAX_SAMPLES_PER_TRAIL - 2) % MAX_SAMPLES_PER_TRAIL);
+        if (m_uiNumSamples >= 2 && m_afDist[uiHead] > 0.0f && m_afTime[uiHead] - m_afTime[uiBeforeHead] < fSpacing)
+        {
+            m_uiSampleNext = uiHead;
+            --m_uiNumSamples;
+            m_avVel[uiBeforeHead] = m_vVelPrevSaved;
+            m_avOmg[uiBeforeHead] = m_vOmgPrevSaved;
+        }
+        else if (m_uiNumSamples)
+        {
+            m_vVelPrevSaved = m_avVel[uiHead];
+            m_vOmgPrevSaved = m_avOmg[uiHead];
+        }
         _AddSample(m_fTimer, vPos, vDir, true);
+        unsigned char uiStart =
+            (unsigned char)((m_uiSampleNext + MAX_SAMPLES_PER_TRAIL - 1) % MAX_SAMPLES_PER_TRAIL);
+        while (uiStart != m_uiSampleFirst && m_afDist[uiStart] > 0.0f)
+        {
+            uiStart = (unsigned char)((uiStart + MAX_SAMPLES_PER_TRAIL - 1) % MAX_SAMPLES_PER_TRAIL);
+        }
+        const float fSpan = m_fTimer - m_afTime[uiStart];
+        if (m_bTrailFull || (uiStart == m_uiSampleFirst && m_uiNumSamples == MAX_SAMPLES_PER_TRAIL) ||
+            fSpan >= fPersist)
+        {
+            m_bTrailFull = true;
+            SimCadence::Note(FRAMESTAT_TRAIL, fSpan < fPersist ? fSpan : fPersist, 1.0f);
+        }
+    }
+    if (!bTrailOn)
+    {
+        m_bTrailFull = false;
     }
     m_bTrailWasOn = bTrailOn;
 }

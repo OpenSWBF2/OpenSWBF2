@@ -22,6 +22,24 @@ static const char* const sSimCadenceNames[SIMCADENCE_COUNT] =
     "periodic", "vehicle", "visregion", "door", "droideka"
 };
 
+struct FrameStat
+{
+    unsigned int uiCount;
+    double dSum;
+    double dWeight;
+    float fMin;
+    float fMax;
+};
+
+static FrameStat sFrameStats[FRAMESTAT_COUNT];
+static bool sbStatsLogged = false;
+
+static const char* const sFrameStatNames[FRAMESTAT_COUNT] =
+{
+    "tick", "flickersync", "flickerunsync", "trail", "cloth", "soldierreset", "soldierkeep", "lockon",
+    "ifacespin", "ifaceanim"
+};
+
 unsigned __int64 SimCadence::Now()
 {
     if (sMissionTimeInitialized && GameState::_TimeBase._iValue > GameLoop::sMissionTime._iValue)
@@ -88,6 +106,56 @@ void SimCadence::Count(SimCadenceId eId, unsigned int uiFires)
 void SimCadence::ResetStats()
 {
     memset(sSimCadenceStats, 0, sizeof(sSimCadenceStats));
+    memset(sFrameStats, 0, sizeof(sFrameStats));
+    sbStatsLogged = false;
+}
+
+void SimCadence::Note(FrameStatId eId, float fValue, float fWeight)
+{
+    if ((eId == FRAMESTAT_FLICKERSYNC || eId == FRAMESTAT_FLICKERUNSYNC) && NetGame::IsHost() &&
+        NetGame::IsClient())
+    {
+        return;
+    }
+    FrameStat& rStat = sFrameStats[eId];
+    if (rStat.uiCount == 0 || fValue < rStat.fMin)
+    {
+        rStat.fMin = fValue;
+    }
+    if (rStat.uiCount == 0 || fValue > rStat.fMax)
+    {
+        rStat.fMax = fValue;
+    }
+    ++rStat.uiCount;
+    rStat.dSum += fValue;
+    rStat.dWeight += fWeight;
+}
+
+void SimCadence::LogFrameStats()
+{
+    const float fTime = GameLoop::GetMissionTime();
+    for (int i = 0; i < FRAMESTAT_COUNT; ++i)
+    {
+        const FrameStat& rStat = sFrameStats[i];
+        const double dPerSec = fTime > 0.0f ? rStat.dSum / fTime : 0.0;
+        const double dPerWeight = rStat.dWeight != 0.0 ? rStat.dSum / rStat.dWeight : 0.0;
+        LOG(LogSim, Inform,
+            "Frame stat %s n=%u sum=%.5f weight=%.5f min=%.5f max=%.5f persec=%.3f perweight=%.3f time=%.3f",
+            sFrameStatNames[i], rStat.uiCount, rStat.dSum, rStat.dWeight,
+            rStat.uiCount != 0 ? rStat.fMin : 0.0f, rStat.uiCount != 0 ? rStat.fMax : 0.0f, dPerSec, dPerWeight,
+            fTime);
+    }
+}
+
+void SimCadence::LogAll()
+{
+    if (sbStatsLogged)
+    {
+        return;
+    }
+    sbStatsLogged = true;
+    LogStats();
+    LogFrameStats();
 }
 
 void SimCadence::LogStats()

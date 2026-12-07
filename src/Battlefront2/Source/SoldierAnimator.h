@@ -131,6 +131,7 @@ public:
     PblVector3 mMovement;
     PblVector3 mLegDirection;
     int mLastFrameUsed;
+    unsigned __int64 mLastTimeUsed;
     unsigned int mNetTurn;
     float mExtraDt;
     ZephyrSkeleton<32> mZephyrSkeleton;
