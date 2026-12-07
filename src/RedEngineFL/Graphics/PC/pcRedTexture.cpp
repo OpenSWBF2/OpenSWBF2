@@ -130,6 +130,7 @@ RedTexture::~RedTexture()
     {
         s_defaultPoolTextures.Remove(&m_listNode);
     }
+    RedRenderer::pcForgetCopyFailures(this);
 }
 
 // FUNCTION: SWBF2 0x006ba260

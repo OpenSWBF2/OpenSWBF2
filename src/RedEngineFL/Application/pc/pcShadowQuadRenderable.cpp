@@ -291,7 +291,7 @@ void pcShadowQuadRenderable::Render(unsigned int value) const
         RECT source = { (int)left, (int)top, (int)right, (int)bottom };
         RECT dest = { 0, 0, (int)target->m_uiWidth, (int)target->m_uiHeight };
 
-        RedRenderer::pcCopyBackBuffer(&source, target, &dest);
+        RedRenderer::pcCopyBackBuffer(&source, target, &dest, "shadow quad");
 
         RedRenderer::pcRenderPrimitive(mesh,
                                        m_pScreenShader,

@@ -14,6 +14,7 @@
 #include "RedEngineFL/Graphics/PC/Shaders/pcFlareShader.h"
 #include "RedEngineFL/Graphics/PC/Shaders/pcSampleShader.h"
 #include "RedEngineFL/Application/pc/pcRenderHelpers.h"
+#include "RedEngineFL/Application/pc/pcFLRender.h"
 #include "PebbleFL/Common/PblConfig.h"
 #include "PebbleFL/Common/PblMath.h"
 #include "RedEngineFL/Application/RedWater.h"
@@ -135,6 +136,35 @@ void EmitRing(VERTEX*& pVertices, const PblVector3& vPosition, float, float, flo
 
 
 
+static const unsigned int kSunTextureSize = 256;
+
+static RedTexture* CreateSunTexture()
+{
+    unsigned int uiWidth = 0;
+    unsigned int uiHeight = 0;
+    FLRenderer::pcGetEffectTargetSize(kSunTextureSize, kSunTextureSize, uiWidth, uiHeight);
+    return new RedTexture(uiWidth, uiHeight, RED_FMT_A8R8G8B8, 1, RED_USAGE_RENDERTARGET,
+                          RED_POOL_DEFAULT, 0);
+}
+
+static void __cdecl SunTextureReset(ResetFlagsT eFlags)
+{
+    if (!(eFlags & RESETFLAGS_FREE_RESOURCES) || !SunFlareEffect::s_pInstance)
+    {
+        return;
+    }
+    for (PblList<SunFlare>::Itor it = SunFlareEffect::s_pInstance->_List.Begin();
+         it != SunFlareEffect::s_pInstance->_List.End(); ++it)
+    {
+        RedTexture* pTexture = it->m_sunTex;
+        if (pTexture)
+        {
+            FLRenderer::pcGetEffectTargetSize(kSunTextureSize, kSunTextureSize,
+                                              pTexture->m_uiWidth, pTexture->m_uiHeight);
+        }
+    }
+}
+
 // FUNCTION: SWBF2 0x0042d8b0
 void SunFlareEffect::Init()
 {
@@ -142,6 +172,7 @@ void SunFlareEffect::Init()
                                  RED_POOL_DEFAULT, 0);
     s_intensityTex = new RedTexture(2, 2, RED_FMT_A8R8G8B8, 1, RED_USAGE_RENDERTARGET,
                                     RED_POOL_DEFAULT, 0);
+    RedRenderer::pcRegisterResetFunction(&SunTextureReset);
     s_pClearShader = (pcClearShader*)pcRedShader::Create(
         0x5c6e1222 /* "clear" */, 0x203, 0, 0, 0x80000, RedColor::WHITE, RedColor::BLACK, 32.0f);
 
@@ -338,6 +369,7 @@ void SunFlareEffect::Cleanup()
         s_samplePoints->Release();
         s_samplePoints = 0;
     }
+    RedRenderer::pcUnregisterResetFunction(&SunTextureReset);
     delete s_sampleTex;
     delete s_intensityTex;
     if (s_pClearShader)
@@ -420,6 +452,26 @@ void SunFlareEffect::SunFlareList::Remove(SunFlare* pFlare)
     PblList<SunFlare>::Remove(&pFlare->_Node);
 }
 
+unsigned int SunFlareEffect::pcGetSunTextures(const RedTexture*& pFirst)
+{
+    pFirst = 0;
+    if (!s_pInstance)
+    {
+        return 0;
+    }
+    unsigned int uiCount = 0;
+    for (PblList<SunFlare>::Itor it = s_pInstance->_List.Begin(); it != s_pInstance->_List.End();
+         ++it)
+    {
+        if (!pFirst)
+        {
+            pFirst = it->m_sunTex;
+        }
+        ++uiCount;
+    }
+    return uiCount;
+}
+
 // FUNCTION: SWBF2 0x0042e070
 FLEffectObject* SunFlare::BuildEffect()
 {
@@ -439,6 +491,14 @@ void SunFlare::ActivateEffect()
 {
     if (!IsEffectActive())
     {
+        unsigned int uiWidth = 0;
+        unsigned int uiHeight = 0;
+        FLRenderer::pcGetEffectTargetSize(kSunTextureSize, kSunTextureSize, uiWidth, uiHeight);
+        if (m_sunTex->m_uiWidth != uiWidth || m_sunTex->m_uiHeight != uiHeight)
+        {
+            delete m_sunTex;
+            m_sunTex = CreateSunTexture();
+        }
         SunFlareEffect::s_pInstance->_List.Add(this);
         FLEffectObject::ActivateEffect();
     }
@@ -468,8 +528,7 @@ SunFlare::SunFlare()
     _sunHaloSize[0] = 0.0f;
     _sunHaloSize[1] = 5.0f;
     _sunHaloSize[2] = 40.0f;
-    m_sunTex = new RedTexture(256, 256, RED_FMT_A8R8G8B8, 1, RED_USAGE_RENDERTARGET,
-                              RED_POOL_DEFAULT, 0);
+    m_sunTex = CreateSunTexture();
 }
 
 // SYNTHETIC: SWBF2 0x0042e320
@@ -485,8 +544,7 @@ SunFlare::SunFlare(const SunFlare& that)
     , _iNumFlareOuts(that._iNumFlareOuts)
     , _flareEnable(that._flareEnable)
 {
-    m_sunTex = new RedTexture(256, 256, RED_FMT_A8R8G8B8, 1, RED_USAGE_RENDERTARGET,
-                              RED_POOL_DEFAULT, 0);
+    m_sunTex = CreateSunTexture();
 }
 
 // SYNTHETIC: SWBF2 0x00433dd8
@@ -692,16 +750,13 @@ bool CreateTextures(RedTexture* pTexture, const PblVector3& vPosition, float fSi
             scaleY = (float)backInfo.uiHeight / (float)skyInfo.uiHeight;
         }
     }
-    if (sourceWidth > (float)pTexture->GetWidth() || sourceHeight > (float)pTexture->GetHeight())
+    if (sourceWidth * scaleX > (float)pTexture->GetWidth())
     {
-        if (sourceWidth > sourceHeight)
-        {
-            scaleX *= (float)pTexture->GetWidth() / sourceWidth;
-        }
-        else
-        {
-            scaleY *= (float)pTexture->GetHeight() / sourceHeight;
-        }
+        scaleX = (float)pTexture->GetWidth() / sourceWidth;
+    }
+    if (sourceHeight * scaleY > (float)pTexture->GetHeight())
+    {
+        scaleY = (float)pTexture->GetHeight() / sourceHeight;
     }
     float destWidth = sourceWidth * scaleX;
     float destHeight = sourceHeight * scaleY;
@@ -806,7 +861,7 @@ bool CreateTextures(RedTexture* pTexture, const PblVector3& vPosition, float fSi
 
     RECT sampleDest = { 0, 0, 16, 16 };
     RedRenderer::pcCopyRenderTarget(&source, pTexture, &dest, s_sampleTex, &sampleDest,
-                                    !bSunAndHalo);
+                                    !bSunAndHalo, bSunAndHalo ? "sun sky" : "sun");
     if (!bSunAndHalo)
     {
         RedTexture* pOld = RedRenderer::pcGetRenderTarget();

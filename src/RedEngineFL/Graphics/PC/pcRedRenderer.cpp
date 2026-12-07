@@ -5892,31 +5892,161 @@ bool RedRenderer::pcCanStretchFromTextures()
     return (m_deviceCaps.DevCaps2 & D3DDEVCAPS2_CAN_STRETCHRECT_FROM_TEXTURES) != 0;
 }
 
+struct CopyLatchT
+{
+    const char* pcSite;
+    const RedTexture* pDest;
+};
+
+static CopyLatchT sCopyLatches[32];
+static unsigned int sCopyLatchCount;
+
+void RedRenderer::pcForgetCopyFailures(const RedTexture* pDest)
+{
+    unsigned int uiLatch = 0;
+    while (uiLatch < sCopyLatchCount)
+    {
+        if (sCopyLatches[uiLatch].pDest == pDest)
+        {
+            sCopyLatches[uiLatch] = sCopyLatches[--sCopyLatchCount];
+        }
+        else
+        {
+            ++uiLatch;
+        }
+    }
+}
+
+static void PrintCopyRect(char* pcOut, size_t uiSize, const RECT* pRect)
+{
+    if (pRect)
+    {
+        _snprintf(pcOut, uiSize, "(%ld,%ld,%ld,%ld)", (long)pRect->left, (long)pRect->top,
+                  (long)pRect->right, (long)pRect->bottom);
+    }
+    else
+    {
+        _snprintf(pcOut, uiSize, "full");
+    }
+    pcOut[uiSize - 1] = 0;
+}
+
+static const char* CopyDestName(const RedTexture* pDest)
+{
+    if (pDest == RedRenderer::pcGetBuffer(PC_BUFFER_TEMP))
+    {
+        return "temp";
+    }
+    if (pDest == RedRenderer::pcGetBuffer(PC_BUFFER_SKY))
+    {
+        return "sky";
+    }
+    if (pDest == RedRenderer::pcGetBuffer(PC_BUFFER_REFRACTION))
+    {
+        return "refraction";
+    }
+    return "texture";
+}
+
+static HRESULT CheckedCopy(const char* pcSite, const char* pcDestName, const RedTexture* pDest,
+                           RedGpuSurface* pSrc, const RECT* pSrcRects, RedGpuSurface* pDst,
+                           const RECT* pDstRects, int iCount, D3DTEXTUREFILTERTYPE eFilter)
+{
+    HRESULT hrFirst = S_OK;
+    int iFirst = -1;
+    for (int i = 0; i < iCount; i++)
+    {
+        const RECT* pSrcRect = pSrcRects ? &pSrcRects[i] : 0;
+        const RECT* pDstRect = pDstRects ? &pDstRects[i] : 0;
+        const HRESULT hr = dx::StateManager_DX::GetInstance().StretchRect(pSrc, pSrcRect, pDst,
+                                                                         pDstRect, eFilter);
+        if (FAILED(hr) && iFirst < 0)
+        {
+            hrFirst = hr;
+            iFirst = i;
+        }
+    }
+    unsigned int uiLatch = 0;
+    while (uiLatch < sCopyLatchCount &&
+           (sCopyLatches[uiLatch].pcSite != pcSite || sCopyLatches[uiLatch].pDest != pDest))
+    {
+        ++uiLatch;
+    }
+    const bool bLatched = uiLatch < sCopyLatchCount;
+    if (iFirst < 0)
+    {
+        if (bLatched)
+        {
+            sCopyLatches[uiLatch] = sCopyLatches[--sCopyLatchCount];
+        }
+        return S_OK;
+    }
+    if (bLatched)
+    {
+        return hrFirst;
+    }
+    if (sCopyLatchCount < sizeof(sCopyLatches) / sizeof(sCopyLatches[0]))
+    {
+        sCopyLatches[sCopyLatchCount].pcSite = pcSite;
+        sCopyLatches[sCopyLatchCount].pDest = pDest;
+        ++sCopyLatchCount;
+    }
+
+    RedGpuSurfaceDesc kSrcDesc;
+    memset(&kSrcDesc, 0, sizeof(kSrcDesc));
+    RedGpuSurfaceDesc kDstDesc;
+    memset(&kDstDesc, 0, sizeof(kDstDesc));
+    if (pSrc)
+    {
+        RedGetBackend().GetDesc(pSrc, &kSrcDesc);
+    }
+    if (pDst)
+    {
+        RedGetBackend().GetDesc(pDst, &kDstDesc);
+    }
+    char acSrcRect[64];
+    char acDstRect[64];
+    PrintCopyRect(acSrcRect, sizeof(acSrcRect), pSrcRects ? &pSrcRects[iFirst] : 0);
+    PrintCopyRect(acDstRect, sizeof(acDstRect), pDstRects ? &pDstRects[iFirst] : 0);
+    char acIndex[32] = "";
+    if (iCount > 1)
+    {
+        _snprintf(acIndex, sizeof(acIndex), " idx=%d of %d", iFirst, iCount);
+        acIndex[sizeof(acIndex) - 1] = 0;
+    }
+    LOG(LogRender, Error,
+        "Render target copy failed site=%s dest=%s src=%ux%u rect=%s dst=%ux%u rect=%s hr=0x%08X%s",
+        pcSite, pcDestName, (unsigned int)kSrcDesc.Width, (unsigned int)kSrcDesc.Height, acSrcRect,
+        (unsigned int)kDstDesc.Width, (unsigned int)kDstDesc.Height, acDstRect,
+        (unsigned int)hrFirst, acIndex);
+    return hrFirst;
+}
+
 void RedRenderer::pcCopyBackBuffer(const RECT* pSrc, const RedTexture* pDest,
-                                   const RECT* pDestRect)
+                                   const RECT* pDestRect, const char* pcSite)
 {
     RedGpuSurface* pBackBuffer;
     dx::StateManager_DX::GetInstance().GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &pBackBuffer);
     RedGpuSurface* pSurface;
     RedGetBackend().GetSurfaceLevel((RedGpuTexture*)pDest->m_pTexture, 0, &pSurface);
-    dx::StateManager_DX::GetInstance().StretchRect(pBackBuffer, pSrc, pSurface, pDestRect,
-                                                   D3DTEXF_NONE);
+    CheckedCopy(pcSite, CopyDestName(pDest), pDest, pBackBuffer, pSrc, pSurface, pDestRect, 1,
+                D3DTEXF_NONE);
     RedGetBackend().Release(pBackBuffer);
     RedGetBackend().Release(pSurface);
 }
 
 void RedRenderer::pcCopyBackBufferRects(const RedTexture* pDest, const RECT* pSrc,
-                                        const RECT* pDst, int iCount)
+                                        const RECT* pDst, int iCount, const char* pcSite)
 {
     RedGpuSurface* pBackBuffer;
     dx::StateManager_DX::GetInstance().GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &pBackBuffer);
     RedGpuSurface* pSampleSurface;
     RedGetBackend().GetSurfaceLevel((RedGpuTexture*)pDest->m_pTexture, 0, &pSampleSurface);
     dx::StateManager_DX::GetInstance().ColorFill(pSampleSurface, 0, RedColor(0, 0, 0, 0));
-    for (int i = 0; i < iCount; i++)
+    if (iCount > 0)
     {
-        dx::StateManager_DX::GetInstance().StretchRect(pBackBuffer, &pSrc[i], pSampleSurface,
-                                                       &pDst[i], D3DTEXF_NONE);
+        CheckedCopy(pcSite, CopyDestName(pDest), pDest, pBackBuffer, pSrc, pSampleSurface, pDst,
+                    iCount, D3DTEXF_NONE);
     }
     RedGetBackend().Release(pBackBuffer);
     RedGetBackend().Release(pSampleSurface);
@@ -5924,7 +6054,8 @@ void RedRenderer::pcCopyBackBufferRects(const RedTexture* pDest, const RECT* pSr
 
 void RedRenderer::pcCopyRenderTarget(const RECT* pSrc, const RedTexture* pSun,
                                      const RECT* pSunRect, const RedTexture* pSample,
-                                     const RECT* pSampleRect, bool bCopySample)
+                                     const RECT* pSampleRect, bool bCopySample,
+                                     const char* pcSite)
 {
     RedGpuSurface* pSource;
     RedGpuSurface* pSunSurface;
@@ -5932,12 +6063,12 @@ void RedRenderer::pcCopyRenderTarget(const RECT* pSrc, const RedTexture* pSun,
     dx::StateManager_DX::GetInstance().GetRenderTarget(0, &pSource);
     RedGetBackend().GetSurfaceLevel((RedGpuTexture*)pSun->pcGetD3DTexture(), 0, &pSunSurface);
     RedGetBackend().GetSurfaceLevel((RedGpuTexture*)pSample->pcGetD3DTexture(), 0, &pSampleSurface);
-    dx::StateManager_DX::GetInstance().StretchRect(pSource, pSrc, pSunSurface, pSunRect,
-                                                   D3DTEXF_NONE);
+    CheckedCopy(pcSite, "sun texture", pSun, pSource, pSrc, pSunSurface, pSunRect, 1,
+                D3DTEXF_NONE);
     if (bCopySample)
     {
-        dx::StateManager_DX::GetInstance().StretchRect(pSource, pSrc, pSampleSurface,
-                                                       pSampleRect, D3DTEXF_NONE);
+        CheckedCopy(pcSite, "sun sample", pSample, pSource, pSrc, pSampleSurface, pSampleRect, 1,
+                    D3DTEXF_NONE);
     }
     RedGetBackend().Release(pSource);
     RedGetBackend().Release(pSunSurface);

@@ -8,6 +8,7 @@
 #include "RedEngineFL/Graphics/PC/Shaders/pcClearShader.h"
 #include "RedEngineFL/Graphics/PC/Shaders/pcFilterCopyShader.h"
 #include "RedEngineFL/Application/pc/pcRenderHelpers.h"
+#include "RedEngineFL/Application/pc/pcFLRender.h"
 
 namespace FLRenderer
 {
@@ -39,6 +40,33 @@ static FilterCopyShaderSample BoxFilter[9] = {
     { 0.125f, 1.0f, -1.0f },  { 0.125f, 2.0f, -2.0f },  { 0.125f, 4.0f, -4.0f },
 };
 
+static const unsigned int kScopeBlurSize = 256;
+
+static void ScopeBlurSize(unsigned int& uiWidth, unsigned int& uiHeight)
+{
+    FLRenderer::pcGetEffectTargetSize(kScopeBlurSize, kScopeBlurSize, uiWidth, uiHeight);
+    const RedTexture* pTemp = RedRenderer::pcGetBuffer(PC_BUFFER_TEMP);
+    if (uiWidth > pTemp->m_uiWidth)
+    {
+        uiWidth = pTemp->m_uiWidth;
+    }
+    if (uiHeight > pTemp->m_uiHeight)
+    {
+        uiHeight = pTemp->m_uiHeight;
+    }
+}
+
+static void __cdecl ScopeBlurReset(ResetFlagsT eFlags)
+{
+    if (!(eFlags & RESETFLAGS_FREE_RESOURCES) || !ScopeBlurEffect::s_pInstance ||
+        !ScopeBlurEffect::s_pInstance->m_pBlurTexture)
+    {
+        return;
+    }
+    RedTexture* pTexture = ScopeBlurEffect::s_pInstance->m_pBlurTexture;
+    ScopeBlurSize(pTexture->m_uiWidth, pTexture->m_uiHeight);
+}
+
 void ScopeBlurEffect::PlatformReadConfigData(PblConfig::Data& data)
 {
     (void)data;
@@ -51,13 +79,18 @@ void ScopeBlurEffect::PlatformInit()
         0x5c6e1222 /* "clear" */, 0x403, 0, 0, 4, RedColor::WHITE, RedColor::BLACK, 32.0f);
     m_pFilterShader = (pcFilterCopyShader*)pcRedShader::Create(
         0xfb9eb106 /* "FilterCopy" */, 0x202, 0, 0, 0, RedColor::WHITE, RedColor::BLACK, 32.0f);
-    m_pBlurTexture = new RedTexture(256, 256, RED_FMT_A8R8G8B8, 1, RED_USAGE_RENDERTARGET,
+    unsigned int uiWidth = 0;
+    unsigned int uiHeight = 0;
+    ScopeBlurSize(uiWidth, uiHeight);
+    m_pBlurTexture = new RedTexture(uiWidth, uiHeight, RED_FMT_A8R8G8B8, 1, RED_USAGE_RENDERTARGET,
                                     RED_POOL_DEFAULT, 0);
+    RedRenderer::pcRegisterResetFunction(&ScopeBlurReset);
 }
 
 // FUNCTION: SWBF2 0x00426880
 void ScopeBlurEffect::PlatformCleanup()
 {
+    RedRenderer::pcUnregisterResetFunction(&ScopeBlurReset);
     if (m_pClearShader)
     {
         m_pClearShader->Release();
@@ -122,7 +155,16 @@ void ScopeBlurEffect::Render(unsigned int value) const
         pPrimitive->EndVertexData();
 
         m_pFilterShader->SetTextures(m_pBlurTexture, RedRenderer::pcGetBuffer(PC_BUFFER_TEMP));
-        m_pFilterShader->SetSamples(9, BoxFilter);
+        const float fTapScaleX = (float)m_pBlurTexture->GetWidth() / (float)kScopeBlurSize;
+        const float fTapScaleY = (float)m_pBlurTexture->GetHeight() / (float)kScopeBlurSize;
+        FilterCopyShaderSample akTaps[9];
+        for (unsigned int i = 0; i < 9; ++i)
+        {
+            akTaps[i].fValue = BoxFilter[i].fValue;
+            akTaps[i].fOffsetX = BoxFilter[i].fOffsetX * fTapScaleX;
+            akTaps[i].fOffsetY = BoxFilter[i].fOffsetY * fTapScaleY;
+        }
+        m_pFilterShader->SetSamples(9, akTaps);
         RedRenderer::pcRenderPrimitive(pPrimitive, m_pFilterShader, gMatrixIdentity,
                                        RedColor::WHITE, 0x200, 0, 0, 0);
         pPrimitive->Release();
@@ -187,5 +229,10 @@ void ScopeBlurEffect::pcCopyBackBuffer() const
     destRect.right = m_pBlurTexture->GetWidth();
     destRect.bottom = m_pBlurTexture->GetHeight();
 
-    RedRenderer::pcCopyBackBuffer(&srcRect, m_pBlurTexture, &destRect);
+    RedRenderer::pcCopyBackBuffer(&srcRect, m_pBlurTexture, &destRect, "scope blur");
+}
+
+const RedTexture* ScopeBlurEffect::pcGetBlurTexture()
+{
+    return s_pInstance ? s_pInstance->m_pBlurTexture : 0;
 }

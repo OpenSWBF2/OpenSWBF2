@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "GameLoop.h"
+#include "HDREffect.h"
 #include "SimCadence.h"
 #include "AutomationTest.h"
 #include "pcCrash.h"
@@ -1209,6 +1210,7 @@ int GameLoop::PostLoad()
     FLInputManager::s_instance.Update(0.0f);
     NetGame::CreateVeryLast();
     RedInterfaceScreen::RequestRectLog();
+    HDREffect::LogEffectTargets();
     return 0;
 }
 

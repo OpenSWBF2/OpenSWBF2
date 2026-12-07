@@ -647,7 +647,8 @@ void LensFlareEffect::LensFlareList::Render<FlareVertex, 642>() const
         RedRenderer::pcRenderPrimitive(pFillPrimitive, s_pFillShader,
                                        RedRenderer::GetCamera()->GetMatrix(), fillColor, 0x200, 0, 0, 0);
 
-        RedRenderer::pcCopyBackBufferRects(s_sampleTex, sourceRects, destRects, iNumFlares);
+        RedRenderer::pcCopyBackBufferRects(s_sampleTex, sourceRects, destRects, iNumFlares,
+                                          "lens flare sample");
 
         RedTexture* pRenderTarget = RedRenderer::pcGetRenderTarget();
         RedDepthSurface* pDepthTarget = RedRenderer::pcGetDepthTarget();
@@ -871,7 +872,8 @@ void LensFlareEffect::LensFlareList::Render<FlareCompressedVertex, 37506>() cons
         RedRenderer::pcRenderPrimitive(pFillPrimitive, s_pFillShader,
                                        RedRenderer::GetCamera()->GetMatrix(), fillColor, 0x200, 0, 0, 0);
 
-        RedRenderer::pcCopyBackBufferRects(s_sampleTex, sourceRects, destRects, iNumFlares);
+        RedRenderer::pcCopyBackBufferRects(s_sampleTex, sourceRects, destRects, iNumFlares,
+                                          "lens flare sample");
 
         RedTexture* pRenderTarget = RedRenderer::pcGetRenderTarget();
         RedDepthSurface* pDepthTarget = RedRenderer::pcGetDepthTarget();

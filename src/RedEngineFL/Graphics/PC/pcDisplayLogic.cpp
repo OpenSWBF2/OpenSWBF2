@@ -1027,14 +1027,57 @@ static unsigned int Pow2Floor(unsigned int uiValue, unsigned int uiCap)
     return uiPow2;
 }
 
+static unsigned int EffectTargetAxis(unsigned int uiRetail, unsigned int uiBackH,
+                                     unsigned int uiMaxTex)
+{
+    if (uiBackH <= kEffectTargetLines)
+    {
+        return uiRetail;
+    }
+    const unsigned int uiScaled =
+        (uiRetail * uiBackH + kEffectTargetLines - 1) / kEffectTargetLines;
+    unsigned int uiPow2 = 1;
+    while (uiPow2 < uiScaled)
+    {
+        uiPow2 <<= 1;
+    }
+    if (uiMaxTex != 0)
+    {
+        const unsigned int uiMax = Pow2Floor(uiMaxTex, 0);
+        if (uiPow2 > uiMax)
+        {
+            uiPow2 = uiMax;
+        }
+    }
+    return uiPow2;
+}
+
+BufferSize EffectTargetSize(unsigned int uiRetailW, unsigned int uiRetailH, unsigned int uiBackH,
+                            unsigned int uiMaxTexW, unsigned int uiMaxTexH)
+{
+    BufferSize out;
+    out.uiW = EffectTargetAxis(uiRetailW, uiBackH, uiMaxTexW);
+    out.uiH = EffectTargetAxis(uiRetailH, uiBackH, uiMaxTexH);
+    return out;
+}
+
+float BloomDownSizeFactor(float fLevel, float fHeight)
+{
+    const float fFactor = fLevel * ((float)kEffectTargetLines / fHeight);
+    return fFactor < 1.0f ? fFactor : 1.0f;
+}
+
 BufferSet BufferSizes(unsigned int uiBackW, unsigned int uiBackH, unsigned int uiMaxTexW,
                       unsigned int uiMaxTexH, bool bNonPow2)
 {
     const unsigned int uiPow2W = Pow2Floor(uiBackW, uiMaxTexW);
     const unsigned int uiPow2H = Pow2Floor(uiBackH, uiMaxTexH);
+    const BufferSize kTempCap = EffectTargetSize(0x200, 0x200, uiBackH, uiMaxTexW, uiMaxTexH);
+    const BufferSize kRefractionCap =
+        EffectTargetSize(0x100, 0x100, uiBackH, uiMaxTexW, uiMaxTexH);
     BufferSet out;
-    out.akBuf[0].uiW = uiPow2W > 0x200 ? 0x200 : uiPow2W;
-    out.akBuf[0].uiH = uiPow2H > 0x200 ? 0x200 : uiPow2H;
+    out.akBuf[0].uiW = uiPow2W > kTempCap.uiW ? kTempCap.uiW : uiPow2W;
+    out.akBuf[0].uiH = uiPow2H > kTempCap.uiH ? kTempCap.uiH : uiPow2H;
     if (bNonPow2)
     {
         out.akBuf[1].uiW = (uiMaxTexW && uiBackW > uiMaxTexW) ? uiMaxTexW : (uiBackW ? uiBackW : 1);
@@ -1045,8 +1088,8 @@ BufferSet BufferSizes(unsigned int uiBackW, unsigned int uiBackH, unsigned int u
         out.akBuf[1].uiW = uiPow2W;
         out.akBuf[1].uiH = uiPow2H;
     }
-    out.akBuf[2].uiW = uiPow2W > 0x100 ? 0x100 : uiPow2W;
-    out.akBuf[2].uiH = uiPow2H > 0x100 ? 0x100 : uiPow2H;
+    out.akBuf[2].uiW = uiPow2W > kRefractionCap.uiW ? kRefractionCap.uiW : uiPow2W;
+    out.akBuf[2].uiH = uiPow2H > kRefractionCap.uiH ? kRefractionCap.uiH : uiPow2H;
     return out;
 }
 
