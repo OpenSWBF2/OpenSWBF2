@@ -31,6 +31,7 @@
 #include "MedalsMgr.h"
 #include "NetComm.h"
 #include "NetGame.h"
+#include "SoldierTrace.h"
 #include "PauseMenu.h"
 #include "PlayerProfile.h"
 #include "PlayerStats.h"
@@ -909,6 +910,10 @@ void Character::Spawn(const PblMatrix& mMatrix)
     if (AIDebug::GetTestSpawnMode())
     {
         desc.mMatrix = AIDebug::GetTestSpawnMatrix(this);
+    }
+    if (mPlayerId >= 0 && mPlayerId == PlayerPrefs::FindByViewport(0))
+    {
+        SoldierTrace::TakeStart(desc.mMatrix);
     }
 
     if ((NetGame::IsPreGame() || gNoAIRespawn) && mPlayerId < 0)
