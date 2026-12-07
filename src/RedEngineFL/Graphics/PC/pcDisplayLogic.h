@@ -303,6 +303,13 @@ struct BufferSet
 BufferSet BufferSizes(unsigned int uiBackW, unsigned int uiBackH, unsigned int uiMaxTexW,
                       unsigned int uiMaxTexH, bool bNonPow2);
 
+const unsigned int kEffectTargetLines = 1080;
+
+BufferSize EffectTargetSize(unsigned int uiRetailW, unsigned int uiRetailH, unsigned int uiBackH,
+                            unsigned int uiMaxTexW, unsigned int uiMaxTexH);
+
+float BloomDownSizeFactor(float fLevel, float fHeight);
+
 bool ShadowQuadSharesSky(unsigned int uiBackW, unsigned int uiBackH, unsigned int uiMsType,
                          bool bDriverMs, unsigned int uiSkyW, unsigned int uiSkyH);
 

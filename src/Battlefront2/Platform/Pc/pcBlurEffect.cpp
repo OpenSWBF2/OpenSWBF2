@@ -30,6 +30,10 @@ float TempDownSizeFactor(float fFactor)
     const RedTexture* pTemp = RedRenderer::pcGetBuffer(PC_BUFFER_TEMP);
     const float fWidth = fMaxX - fMinX;
     const float fHeight = fMaxY - fMinY;
+    if (fHeight > (float)DisplayLogic::kEffectTargetLines)
+    {
+        fFactor *= (float)DisplayLogic::kEffectTargetLines / fHeight;
+    }
     if (fWidth * fFactor > (float)pTemp->m_uiWidth)
     {
         fFactor = (float)pTemp->m_uiWidth / fWidth;
@@ -204,5 +208,5 @@ void BlurEffect::pcCopyBackBuffer() const
     dest.bottom = (int)((fMaxY - fMinY) * fDownSize);
 
     RedTexture* pBuffer = RedRenderer::pcGetBuffer(PC_BUFFER_TEMP);
-    RedRenderer::pcCopyBackBuffer(&src, pBuffer, &dest);
+    RedRenderer::pcCopyBackBuffer(&src, pBuffer, &dest, "blur temp");
 }

@@ -1,15 +1,90 @@
 #include "Battlefront2/Source/HDREffect.h"
 #include "PebbleFL/Common/PblHashTable.h"
 #include "RedEngineFL/Graphics/RedColor.h"
+#include "RedEngineFL/Graphics/PC/pcDisplayLogic.h"
 #include "RedEngineFL/Graphics/PC/pcRedPrimitive.h"
 #include "RedEngineFL/Graphics/PC/pcRedRenderer.h"
 #include "RedEngineFL/Graphics/PC/pcRedShader.h"
 #include "RedEngineFL/Graphics/PC/pcRedTexture.h"
 #include "RedEngineFL/Graphics/PC/Shaders/pcHDRShader.h"
 #include "RedEngineFL/Application/pc/pcRenderHelpers.h"
+#include "RedEngineFL/Application/pc/pcFLRender.h"
+#include "RedEngineFL/Util/RedLog.h"
+#include "Battlefront2/Source/ScopeBlurEffect.h"
+#include "Battlefront2/Source/SunFlare.h"
+#include <stdio.h>
 
 // GLOBAL: SWBF2 0x01f9ae34
 RedTexture* s_glowTextures[2];
+
+static float sfLoggedViewW;
+static float sfLoggedViewH;
+static float sfLoggedLevel;
+static float sfLoggedRegionW;
+static float sfLoggedRegionH;
+
+static void PrintTargetSize(char* pcOut, size_t uiSize, const RedTexture* pTexture)
+{
+    if (pTexture)
+    {
+        _snprintf(pcOut, uiSize, "%ux%u", pTexture->m_uiWidth, pTexture->m_uiHeight);
+    }
+    else
+    {
+        _snprintf(pcOut, uiSize, "none");
+    }
+    pcOut[uiSize - 1] = 0;
+}
+
+void HDREffect::LogEffectTargets()
+{
+    RedSurfaceInfo kBack;
+    RedRenderer::pcGetPresentInfo(kBack);
+    char acTemp[32];
+    char acSky[32];
+    char acRefraction[32];
+    char acGlow[32];
+    char acPrev[32];
+    char acReflection[32];
+    char acScope[32];
+    char acSun[32];
+    PrintTargetSize(acTemp, sizeof(acTemp), RedRenderer::pcGetBuffer(PC_BUFFER_TEMP));
+    PrintTargetSize(acSky, sizeof(acSky), RedRenderer::pcGetBuffer(PC_BUFFER_SKY));
+    PrintTargetSize(acRefraction, sizeof(acRefraction),
+                    RedRenderer::pcGetBuffer(PC_BUFFER_REFRACTION));
+    PrintTargetSize(acGlow, sizeof(acGlow), s_glowTextures[0]);
+    PrintTargetSize(acPrev, sizeof(acPrev), FLRenderer::pcGetPreviousFrameTexture());
+    PrintTargetSize(acReflection, sizeof(acReflection), FLRenderer::pcGetReflectionTexture(0));
+    PrintTargetSize(acScope, sizeof(acScope), ScopeBlurEffect::pcGetBlurTexture());
+    const RedTexture* pSunTex = 0;
+    const unsigned int uiSuns = SunFlareEffect::pcGetSunTextures(pSunTex);
+    PrintTargetSize(acSun, sizeof(acSun), pSunTex);
+    char acDepth[32];
+    unsigned int uiDepthW = 0;
+    unsigned int uiDepthH = 0;
+    if (FLRenderer::pcGetReflectionDepthSize(uiDepthW, uiDepthH))
+    {
+        _snprintf(acDepth, sizeof(acDepth), "%ux%u", uiDepthW, uiDepthH);
+    }
+    else
+    {
+        _snprintf(acDepth, sizeof(acDepth), "none");
+    }
+    acDepth[sizeof(acDepth) - 1] = 0;
+    LOG(LogRender, Inform,
+        "Effect targets back=%ux%u temp=%s sky=%s refraction=%s glow=%s prevframe=%s "
+        "reflection=%s reflectiondepth=%s scope=%s sun=%u@%s",
+        kBack.uiWidth, kBack.uiHeight, acTemp, acSky, acRefraction, acGlow, acPrev, acReflection,
+        acDepth, acScope, uiSuns, acSun);
+}
+
+static void __cdecl EffectTargetsReset(ResetFlagsT eFlags)
+{
+    if (eFlags & RESETFLAGS_CREATE_RESOURCES)
+    {
+        HDREffect::LogEffectTargets();
+    }
+}
 
 static void __cdecl GlowReset(ResetFlagsT eFlags)
 {
@@ -36,6 +111,11 @@ void HDREffect::PlatformInit()
     m_maxTotalWeight = 1.2f;
     m_glowThreshold = 0.5f;
     m_glowFactor = 1.0f;
+    sfLoggedViewW = -1.0f;
+    sfLoggedViewH = -1.0f;
+    sfLoggedLevel = -1.0f;
+    sfLoggedRegionW = -1.0f;
+    sfLoggedRegionH = -1.0f;
 
     RedSurfaceInfo backInfo;
     RedSurfaceInfo bufferInfo;
@@ -45,6 +125,7 @@ void HDREffect::PlatformInit()
                                        1, RED_USAGE_RENDERTARGET, RED_POOL_DEFAULT, 0);
     s_glowTextures[1] = RedRenderer::pcGetBuffer(PC_BUFFER_SKY);
     RedRenderer::pcRegisterResetFunction(&GlowReset);
+    RedRenderer::pcRegisterResetFunction(&EffectTargetsReset);
 }
 
 // FUNCTION: SWBF2 0x00419260
@@ -56,6 +137,7 @@ void HDREffect::PlatformCleanup()
         m_pHDRShader = 0;
     }
     RedRenderer::pcUnregisterResetFunction(&GlowReset);
+    RedRenderer::pcUnregisterResetFunction(&EffectTargetsReset);
     delete s_glowTextures[0];
     s_glowTextures[0] = 0;
 }
@@ -68,11 +150,33 @@ void HDREffect::Render(unsigned int value) const
         return;
     }
 
-    float fOffset = (1.0f - m_downSizeFactor) * 0.5f;
-    float fSpread = (float)m_numBloomPasses * 0.015f * (1.0f - m_downSizeFactor);
-
     RedViewport viewport;
     RedRenderer::pcGetViewport(viewport);
+
+    float fExtMinX;
+    float fExtMinY;
+    float fExtMaxX;
+    float fExtMaxY;
+    RedRenderer::pcGetViewportExtents(fExtMinX, fExtMinY, fExtMaxX, fExtMaxY);
+    const float fViewW = fExtMaxX - fExtMinX;
+    const float fViewH = fExtMaxY - fExtMinY;
+    const float fDownSize = DisplayLogic::BloomDownSizeFactor(m_downSizeFactor, fViewH);
+    float fOffset = (1.0f - fDownSize) * 0.5f;
+    float fSpread = (float)m_numBloomPasses * 0.015f * (1.0f - fDownSize);
+    const float fRegionW = fDownSize * viewport.fWidth * (float)s_glowTextures[0]->m_uiWidth;
+    const float fRegionH = fDownSize * viewport.fHeight * (float)s_glowTextures[0]->m_uiHeight;
+    if (fViewW != sfLoggedViewW || fViewH != sfLoggedViewH || m_downSizeFactor != sfLoggedLevel ||
+        fRegionW != sfLoggedRegionW || fRegionH != sfLoggedRegionH)
+    {
+        sfLoggedViewW = fViewW;
+        sfLoggedViewH = fViewH;
+        sfLoggedLevel = m_downSizeFactor;
+        sfLoggedRegionW = fRegionW;
+        sfLoggedRegionH = fRegionH;
+        LOG(LogRender, Inform,
+            "Bloom region viewport=%.0fx%.0f level=%f factor=%f region=%.0fx%.0f fraction=%f",
+            fViewW, fViewH, m_downSizeFactor, fDownSize, fRegionW, fRegionH, fDownSize);
+    }
 
     RedColor black;
     black.b = 0;
@@ -102,16 +206,16 @@ void HDREffect::Render(unsigned int value) const
     pVerts[1] = fOffset;
     pVerts[2] = viewport.fOffsetX;
     pVerts[3] = viewport.fOffsetY;
-    pVerts[4] = m_downSizeFactor * viewport.fWidth + fOffset;
+    pVerts[4] = fDownSize * viewport.fWidth + fOffset;
     pVerts[5] = fOffset;
     pVerts[6] = viewport.fWidth + viewport.fOffsetX;
     pVerts[7] = viewport.fOffsetY;
     pVerts[8] = fOffset;
-    pVerts[9] = m_downSizeFactor * viewport.fHeight + fOffset;
+    pVerts[9] = fDownSize * viewport.fHeight + fOffset;
     pVerts[10] = viewport.fOffsetX;
     pVerts[11] = viewport.fHeight + viewport.fOffsetY;
-    pVerts[12] = m_downSizeFactor * viewport.fWidth + fOffset;
-    pVerts[13] = m_downSizeFactor * viewport.fHeight + fOffset;
+    pVerts[12] = fDownSize * viewport.fWidth + fOffset;
+    pVerts[13] = fDownSize * viewport.fHeight + fOffset;
     pVerts[14] = viewport.fWidth + viewport.fOffsetX;
     pVerts[15] = viewport.fHeight + viewport.fOffsetY;
     pPrimitive->EndVertexData();
@@ -144,18 +248,18 @@ void HDREffect::Render(unsigned int value) const
     pVerts[1] = fLo;
     pVerts[2] = fLo;
     pVerts[3] = fLo;
-    pVerts[4] = m_downSizeFactor * viewport.fWidth + fHi;
+    pVerts[4] = fDownSize * viewport.fWidth + fHi;
     pVerts[5] = fLo;
-    pVerts[6] = m_downSizeFactor * viewport.fWidth + fHi;
+    pVerts[6] = fDownSize * viewport.fWidth + fHi;
     pVerts[7] = fLo;
     pVerts[8] = fLo;
-    pVerts[9] = m_downSizeFactor * viewport.fHeight + fHi;
+    pVerts[9] = fDownSize * viewport.fHeight + fHi;
     pVerts[10] = fLo;
-    pVerts[11] = m_downSizeFactor * viewport.fHeight + fHi;
-    pVerts[12] = m_downSizeFactor * viewport.fWidth + fHi;
-    pVerts[13] = m_downSizeFactor * viewport.fHeight + fHi;
-    pVerts[14] = m_downSizeFactor * viewport.fWidth + fHi;
-    pVerts[15] = m_downSizeFactor * viewport.fHeight + fHi;
+    pVerts[11] = fDownSize * viewport.fHeight + fHi;
+    pVerts[12] = fDownSize * viewport.fWidth + fHi;
+    pVerts[13] = fDownSize * viewport.fHeight + fHi;
+    pVerts[14] = fDownSize * viewport.fWidth + fHi;
+    pVerts[15] = fDownSize * viewport.fHeight + fHi;
     pBloom->EndVertexData();
 
     RedTexture* pSource = s_glowTextures[0];
@@ -190,16 +294,16 @@ void HDREffect::Render(unsigned int value) const
     pVerts[3] = fOffset;
     pVerts[4] = viewport.fWidth + viewport.fOffsetX;
     pVerts[5] = viewport.fOffsetY;
-    pVerts[6] = m_downSizeFactor * viewport.fWidth + fOffset;
+    pVerts[6] = fDownSize * viewport.fWidth + fOffset;
     pVerts[7] = fOffset;
     pVerts[8] = viewport.fOffsetX;
     pVerts[9] = viewport.fHeight + viewport.fOffsetY;
     pVerts[10] = fOffset;
-    pVerts[11] = m_downSizeFactor * viewport.fHeight + fOffset;
+    pVerts[11] = fDownSize * viewport.fHeight + fOffset;
     pVerts[12] = viewport.fWidth + viewport.fOffsetX;
     pVerts[13] = viewport.fHeight + viewport.fOffsetY;
-    pVerts[14] = m_downSizeFactor * viewport.fWidth + fOffset;
-    pVerts[15] = m_downSizeFactor * viewport.fHeight + fOffset;
+    pVerts[14] = fDownSize * viewport.fWidth + fOffset;
+    pVerts[15] = fDownSize * viewport.fHeight + fOffset;
     pPrimitive->EndVertexData();
 
     m_pHDRShader->SetTextures(pDest, 0);
@@ -215,5 +319,5 @@ void HDREffect::pcCopyBackBuffer(const RedTexture* pTexture) const
 {
     float left, top, right, bottom;
     RedRenderer::pcGetViewportExtents(left, top, right, bottom);
-    RedRenderer::pcCopyBackBuffer(0, pTexture, 0);
+    RedRenderer::pcCopyBackBuffer(0, pTexture, 0, "hdr sky");
 }

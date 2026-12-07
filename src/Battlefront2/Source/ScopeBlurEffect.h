@@ -60,6 +60,8 @@ public:
     void PlatformReadConfigData(PblConfig::Data& data);
 
     void pcCopyBackBuffer() const;
+
+    static const RedTexture* pcGetBlurTexture();
 };
  
  

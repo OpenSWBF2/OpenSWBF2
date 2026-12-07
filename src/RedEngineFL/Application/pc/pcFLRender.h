@@ -60,6 +60,9 @@ void SetFadeAdjustWithZoom(bool bEnable);
 void SetReflectionFogColor(const RedColor& color);
 void SetWorldFogRange(float fStart, float fEnd);
 RedTexture* pcGetReflectionTexture(char reflectionID);
+bool pcGetReflectionDepthSize(unsigned int& uiWidth, unsigned int& uiHeight);
+void pcGetEffectTargetSize(unsigned int uiRetailW, unsigned int uiRetailH, unsigned int& uiWidth,
+                           unsigned int& uiHeight);
 
 void SetTransitionBlurColor(int iView, RedColor const& rColor);
 void SetTransitionBlurZoom(int iView, float fZoom);

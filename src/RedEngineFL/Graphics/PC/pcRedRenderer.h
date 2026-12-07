@@ -845,12 +845,14 @@ public:
     static void pcGetPresentInfo(RedSurfaceInfo& kOut);
     static bool pcCanStretchFromTextures();
     static void pcCopyBackBuffer(const RECT* pSrc, const RedTexture* pDest,
-                                 const RECT* pDestRect);
+                                 const RECT* pDestRect, const char* pcSite);
     static void pcCopyBackBufferRects(const RedTexture* pDest, const RECT* pSrc,
-                                      const RECT* pDst, int iCount);
+                                      const RECT* pDst, int iCount, const char* pcSite);
     static void pcCopyRenderTarget(const RECT* pSrc, const RedTexture* pSun,
                                    const RECT* pSunRect, const RedTexture* pSample,
-                                   const RECT* pSampleRect, bool bCopySample);
+                                   const RECT* pSampleRect, bool bCopySample,
+                                   const char* pcSite);
+    static void pcForgetCopyFailures(const RedTexture* pDest);
     static void pcQueryBegin(RedQuery*& pQuery);
     static bool pcQuerySupported();
     static bool pcQueryResult(RedQuery* pQuery, unsigned int& uiValue);

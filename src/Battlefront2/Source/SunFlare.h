@@ -44,6 +44,8 @@ public:
 
     static SunFlareEffect* s_pInstance;
 
+    static unsigned int pcGetSunTextures(const RedTexture*& pFirst);
+
     SunFlareList _List;
 };
  

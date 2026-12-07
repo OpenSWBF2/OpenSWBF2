@@ -57,6 +57,8 @@ public:
     void pcCopyBackBuffer(const RedTexture* pTexture) const;
 
     void UpdateHDREnabled();
+
+    static void LogEffectTargets();
 };
  
  

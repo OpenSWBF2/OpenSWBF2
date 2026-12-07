@@ -209,6 +209,21 @@ RedTexture* FLRenderer::pcGetReflectionTexture(char)
     return m_reflectionRenderTarget;
 }
 
+static const unsigned int kReflectionW = 512;
+static const unsigned int kReflectionH = 256;
+static const unsigned int kPreviousFrameW = 512;
+static const unsigned int kPreviousFrameH = 256;
+
+void FLRenderer::pcGetEffectTargetSize(unsigned int uiRetailW, unsigned int uiRetailH,
+                                       unsigned int& uiWidth, unsigned int& uiHeight)
+{
+    const DisplayLogic::BufferSize kSize = DisplayLogic::EffectTargetSize(
+        uiRetailW, uiRetailH, RedRenderer::m_d3dpp.BackBufferHeight,
+        RedRenderer::m_deviceCaps.MaxTextureWidth, RedRenderer::m_deviceCaps.MaxTextureHeight);
+    uiWidth = kSize.uiW;
+    uiHeight = kSize.uiH;
+}
+
 // FUNCTION: SWBF2 0x006bf690
 void ReflectionRegion::_UpdateReflectionMatrix()
 {
@@ -318,6 +333,20 @@ template void PblOrderedList<Renderable, int>::Add(PblOrderedList<Renderable, in
 void FLRenderer::RenderableList::Add(Renderable* pRenderable, int iOrder)
 {
     PblOrderedList<Renderable, int>::Add(&pRenderable->_RenderableNode, pRenderable, iOrder);
+}
+
+bool FLRenderer::pcGetReflectionDepthSize(unsigned int& uiWidth, unsigned int& uiHeight)
+{
+    RedGpuSurfaceDesc kDesc;
+    memset(&kDesc, 0, sizeof(kDesc));
+    if (!m_reflectionDepthBuffer ||
+        FAILED(RedGetBackend().GetDesc((RedGpuSurface*)m_reflectionDepthBuffer, &kDesc)))
+    {
+        return false;
+    }
+    uiWidth = kDesc.Width;
+    uiHeight = kDesc.Height;
+    return true;
 }
 
 static void LayoutViewScreen(unsigned int uiView)
@@ -478,7 +507,10 @@ void FLRenderer::Init(bool bUberMode)
 
     if (!g_bNoRender)
     {
-        m_previousFrameTex = new RedTexture(512, 256, RED_FMT_A8R8G8B8, 1,
+        unsigned int uiPrevW = 0;
+        unsigned int uiPrevH = 0;
+        pcGetEffectTargetSize(kPreviousFrameW, kPreviousFrameH, uiPrevW, uiPrevH);
+        m_previousFrameTex = new RedTexture(uiPrevW, uiPrevH, RED_FMT_A8R8G8B8, 1,
                                             RED_USAGE_RENDERTARGET, RED_POOL_DEFAULT, 0);
 
         if (RedRenderer::pcCheckDepthStencilMatch(RED_FMT_R5G6B5, RED_FMT_D24S8))
@@ -745,6 +777,16 @@ void FLRenderer::pcReset(ResetFlagsT flags)
     {
         RedRenderer::pcReleaseDepthSurface(FLRenderer::m_reflectionDepthBuffer);
         RedRenderer::pcReleaseDepthSurface(FLRenderer::m_FarSceneDepthBuffer);
+        if (m_previousFrameTex)
+        {
+            pcGetEffectTargetSize(kPreviousFrameW, kPreviousFrameH, m_previousFrameTex->m_uiWidth,
+                                  m_previousFrameTex->m_uiHeight);
+        }
+        if (m_reflectionRenderTarget)
+        {
+            pcGetEffectTargetSize(kReflectionW, kReflectionH, m_reflectionRenderTarget->m_uiWidth,
+                                  m_reflectionRenderTarget->m_uiHeight);
+        }
     }
 }
 
@@ -897,7 +939,8 @@ void FLRenderer::CaptureFrame(unsigned int uiView)
     rcDest.bottom = (LONG)((m_Viewport[uiView].fHeight + m_Viewport[uiView].fOffsetY) *
                            (float)m_previousFrameTex->m_uiHeight);
 
-    RedRenderer::pcCopyBackBuffer(&rcSource, m_previousFrameTex, &rcDest);
+    RedRenderer::pcCopyBackBuffer(&rcSource, m_previousFrameTex, &rcDest,
+                                  "motion blur previous frame");
 }
 
 // TEMPLATE: SWBF2 0x006bbe40
@@ -1589,12 +1632,17 @@ void FLRenderer::RenderReflections()
     }
     if (!m_reflectionRenderTarget)
     {
-        m_reflectionRenderTarget = new RedTexture(512, 256, RED_FMT_A8R8G8B8, 1,
+        unsigned int uiReflectionW = 0;
+        unsigned int uiReflectionH = 0;
+        pcGetEffectTargetSize(kReflectionW, kReflectionH, uiReflectionW, uiReflectionH);
+        m_reflectionRenderTarget = new RedTexture(uiReflectionW, uiReflectionH, RED_FMT_A8R8G8B8, 1,
                                                   RED_USAGE_RENDERTARGET, RED_POOL_DEFAULT, 0);
     }
     if (!FLRenderer::m_reflectionDepthBuffer)
     {
-        RedRenderer::pcCreateDepthSurface(512, 256, &FLRenderer::m_reflectionDepthBuffer);
+        RedRenderer::pcCreateDepthSurface(m_reflectionRenderTarget->m_uiWidth,
+                                          m_reflectionRenderTarget->m_uiHeight,
+                                          &FLRenderer::m_reflectionDepthBuffer);
     }
 
     bool bShadowMap = RedShadowMap::IsShadowMapEnabled();
@@ -2011,7 +2059,7 @@ void FLRenderer::pcUpdateRefractionBuffer()
     destRect.bottom = RedRenderer::pcGetBuffer(PC_BUFFER_REFRACTION)->m_uiHeight;
 
     RedRenderer::pcCopyBackBuffer(&srcRect, RedRenderer::pcGetBuffer(PC_BUFFER_REFRACTION),
-                                  &destRect);
+                                  &destRect, "refraction");
 }
 
 namespace FLRenderer
