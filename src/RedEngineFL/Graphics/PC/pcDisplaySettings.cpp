@@ -41,6 +41,8 @@ const char* KeyName(unsigned int uiKey)
         return "Fov";
     case kHudScale:
         return "HudScale";
+    case kHudWidth:
+        return "HudWidth";
     case kAnisotropy:
         return "Anisotropy";
     }
@@ -223,6 +225,13 @@ bool SetFromText(DisplaySettings& kSettings, unsigned int uiKey, const char* pcV
             kSettings.uiHudScale = uiValue;
         }
         break;
+    case kHudWidth:
+        bValid = ParseUInt(pcValue, 0, kHudWidthMax, uiValue);
+        if (bValid)
+        {
+            kSettings.uiHudWidth = uiValue;
+        }
+        break;
     case kAnisotropy:
         bValid = ParseUInt(pcValue, 0, kAnisotropyMax, uiValue) && ValidAnisotropy(uiValue);
         if (bValid)
@@ -332,6 +341,10 @@ void Merge(DisplaySettings& dst, const DisplaySettings& cli)
     {
         dst.uiHudScale = cli.uiHudScale;
     }
+    if (cli.uiSet & kHudWidth)
+    {
+        dst.uiHudWidth = cli.uiHudWidth;
+    }
     if (cli.uiSet & kAnisotropy)
     {
         dst.uiAnisotropy = cli.uiAnisotropy;
@@ -365,7 +378,8 @@ void LoadIni(DisplaySettings& kSettings, const char* pcPath)
     }
     static const unsigned int auiKeys[] = {kAdapter, kAdapterName, kBorderless, kRefresh,
                                            kVsync,   kFps,         kNoWaitQuery, kNoDpi,
-                                           kSoftwareCursor, kFov, kHudScale, kAnisotropy};
+                                           kSoftwareCursor, kFov, kHudScale, kAnisotropy,
+                                           kHudWidth};
     for (unsigned int i = 0; i < sizeof(auiKeys) / sizeof(auiKeys[0]); ++i)
     {
         char acValue[256];
@@ -439,6 +453,11 @@ bool SaveIni(const DisplaySettings& kSettings, const char* pcPath, bool bGoodFra
     {
         sprintf(acValue, "%u", kSettings.uiHudScale);
         bOk = PutKey("HudScale", acValue, acTemp) && bOk;
+    }
+    if (ShouldWrite(kSettings, kHudWidth))
+    {
+        sprintf(acValue, "%u", kSettings.uiHudWidth);
+        bOk = PutKey("HudWidth", acValue, acTemp) && bOk;
     }
     if (ShouldWrite(kSettings, kAnisotropy))
     {
@@ -564,6 +583,7 @@ bool ValidateMenu(const MenuFields& kFields)
            kFields.uiVsync <= kVsyncMax && kFields.uiFps <= kFpsMax &&
            kFields.uiFov >= kFovMin && kFields.uiFov <= kFovMax &&
            kFields.uiHudScale >= kHudScaleMin && kFields.uiHudScale <= kHudScaleMax &&
+           kFields.uiHudWidth <= kHudWidthMax &&
            ValidAnisotropy(kFields.uiAnisotropy);
 }
 
@@ -577,6 +597,7 @@ void MenuFieldsFrom(const DisplaySettings& kSettings, MenuFields& kFields)
     kFields.bWaitQuery = !kSettings.bNoWaitQuery;
     kFields.uiFov = kSettings.uiFov;
     kFields.uiHudScale = kSettings.uiHudScale;
+    kFields.uiHudWidth = kSettings.uiHudWidth;
     kFields.uiAnisotropy = kSettings.uiAnisotropy;
     kFields.bLiveOnly = false;
 }
@@ -611,6 +632,10 @@ unsigned int MenuDiff(const DisplaySettings& kMark, const DisplaySettings& kNow)
     if (kMark.uiHudScale != kNow.uiHudScale)
     {
         uiMask |= kHudScale;
+    }
+    if (kMark.uiHudWidth != kNow.uiHudWidth)
+    {
+        uiMask |= kHudWidth;
     }
     if (kMark.uiAnisotropy != kNow.uiAnisotropy)
     {
@@ -675,6 +700,11 @@ SaveResult SaveMenu(const DisplaySettings& kMark, const DisplaySettings& kNow, c
         sprintf(acValue, "%u", kNow.uiHudScale);
         bOk = SetFromText(kSave, kHudScale, acValue, "menu") && bOk;
     }
+    if (uiMask & kHudWidth)
+    {
+        sprintf(acValue, "%u", kNow.uiHudWidth);
+        bOk = SetFromText(kSave, kHudWidth, acValue, "menu") && bOk;
+    }
     if (uiMask & kAnisotropy)
     {
         sprintf(acValue, "%u", kNow.uiAnisotropy);
@@ -711,6 +741,10 @@ SaveResult SaveMenu(const DisplaySettings& kMark, const DisplaySettings& kNow, c
     if (uiMask & kHudScale)
     {
         gIniDisplay.uiHudScale = kSave.uiHudScale;
+    }
+    if (uiMask & kHudWidth)
+    {
+        gIniDisplay.uiHudWidth = kSave.uiHudWidth;
     }
     if (uiMask & kAnisotropy)
     {

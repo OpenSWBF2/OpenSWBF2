@@ -35,6 +35,9 @@ public:
     static float GetDepthMultiplier(bool bScreenScale);
     static float GetLayoutDepthMultiplier(bool bScreenScale, float fLayoutScale);
     void SetDepth(float fDepth) { m_fDepth = fDepth; }
+    float GetScreenShiftX() const { return m_fScreenShiftX; }
+    void SetScreenShiftX(float fShiftX) { m_fScreenShiftX = fShiftX; }
+    float GetContextShiftX() const;
 
     // FUNCTION: SWBF2 0x00555c40
     virtual bool IsModel() const { return true; }
@@ -61,6 +64,7 @@ public:
     unsigned int m_boneHash;
     bool m_bLightingEnabled : 1;
     bool m_searchForModel : 1;
+    float m_fScreenShiftX;
 };
  
  

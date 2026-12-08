@@ -607,8 +607,9 @@ void HUD::ElementMap::PostReadSetup()
 void HUD::ElementMap::AnchorModePosition(Mode eMode)
 {
     mPosition[eMode] = mLayoutPosition[eMode];
-    AnchorHudPosition(mPosition[eMode].x, mPosition[eMode].y, mPosition[eMode].x,
-                      mPosition[eMode].y, RedInterfaceScreen::GetHudUserScale());
+    mModeShift[eMode] =
+        AnchorHudPosition(mPosition[eMode].x, mPosition[eMode].y, mPosition[eMode].x,
+                          mPosition[eMode].y, RedInterfaceScreen::GetHudUserScale());
 }
 
 void HUD::ElementMap::SetModePosition(Mode eMode, const PblVector3& vPosition)
@@ -652,7 +653,8 @@ float HUD::ElementMap::AnchorHudLayout(PblMatrix& rMatrix)
             AnchorModePosition((Mode)i);
         }
     }
-    AnchorHudPosition(rMatrix.m[3][0], rMatrix.m[3][1], rMatrix.m[3][0], rMatrix.m[3][1], fScale);
+    mHudLayoutShift = AnchorHudPosition(rMatrix.m[3][0], rMatrix.m[3][1], rMatrix.m[3][0],
+                                        rMatrix.m[3][1], fScale);
     ScaleHudMatrix(rMatrix, fScale);
     return fScale;
 }
@@ -1717,6 +1719,10 @@ void HUD::ElementMap::SetMode(Mode eMode)
 
     RedGroupElement::SetPosition(mPosition[eMode]);
     mGroupMatrix.SetTranslation(mPosition[mMode]);
+    if (mHudLayoutApplied && !mHudLayoutRestored)
+    {
+        SetHudModelShift(mModeShift[eMode]);
+    }
     EnableModeElements(true);
 
     if (mMode != mode_Small && mInitialized)

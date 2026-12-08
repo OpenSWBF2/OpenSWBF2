@@ -735,6 +735,9 @@ RedLightingState* RedRenderer::m_pLightingState;
 // GLOBAL: SWBF2 0x007fbeac
 // RedRenderer::m_pmObjWorldPrev
 const PblMatrix* RedRenderer::m_pmObjWorldPrev;
+float RedRenderer::m_fClipShiftX;
+float RedRenderer::m_fClipShiftXPrev;
+PblMatrix RedRenderer::m_mSceneViewProjection;
 // GLOBAL: SWBF2 0x007fbeb0
 // RedRenderer::m_pmBoneMatricesPrev
 const PblMatrix* RedRenderer::m_pmBoneMatricesPrev;
@@ -864,6 +867,7 @@ void RedRenderer::pcRenderPrimitive(pcRedPrimitive* pPrim, pcRedShader* pShader,
     pItem->pPrim = pPrim;
     pItem->pPrim->AddRef();
     pItem->pmObjWorld = (PblMatrix*)pmObjWorld;
+    pItem->fClipShiftX = m_fClipShiftX;
 
     pItem->tweakColor = tweakColor;
     pItem->pShadingState = pShadingState;
@@ -3204,6 +3208,7 @@ void RedRenderer::internalEndConstants()
     RedRenderer::m_pmObjWorldPrev = 0;
     RedRenderer::m_pPrimPrev = 0;
     RedRenderer::m_pLightingStatePrev = 0;
+    internalSetClipShiftX(0.0f);
 }
 
 // FUNCTION: SWBF2 0x006b71b0
@@ -3407,6 +3412,8 @@ void RedRenderer::internalUpdateSceneConstants()
 
     pcRedVertexShaderConstantRegister* pRegs = m_VSConstants.GetRegisterArray(2, 7);
     pRegs[2].SetMatrix4x4(RedRenderer::m_mViewProjection);
+    RedRenderer::m_mSceneViewProjection = RedRenderer::m_mViewProjection;
+    RedRenderer::m_fClipShiftXPrev = 0.0f;
 
     const PblMatrix& rCamera = ((const RedCamera*)RedRenderer::m_camera)->GetMatrix();
     pRegs[6].component[0] = rCamera.m[3][0];
@@ -4331,6 +4338,7 @@ void RedRenderer::FlushOcclusionQueries()
     pItem->pLightingState = &RedRenderer::m_aLightingStatePool[RedRenderer::kLightingStateWhite];
     pItem->uiEnvState = 0;
     pItem->pVisibilityQuery = 0;
+    pItem->fClipShiftX = 0.0f;
 
     SortIdT sortId;
     sortId.id = 0;
@@ -5049,6 +5057,8 @@ void __cdecl RedRenderer::internalRenderProg1(RenderItem* pItem, unsigned int ui
         }
     }
 
+    internalSetClipShiftX(pItem->fClipShiftX);
+
     if (RedRenderer::m_pmObjWorldPrev != pItem->pmObjWorld)
     {
         RedRenderer::m_pmObjWorldPrev = pItem->pmObjWorld;
@@ -5371,6 +5381,8 @@ void RedRenderer::internalRenderZPrepassProg1(RenderItem* pItem, unsigned int ui
             pRegs[15].SetFloats(1.0f, 0.0f, 0.0f, 1.0f);
         }
     }
+
+    internalSetClipShiftX(pItem->fClipShiftX);
 
     if (RedRenderer::m_pmObjWorldPrev != pItem->pmObjWorld)
     {
@@ -5826,6 +5838,27 @@ void RedRenderer::SetLightingState(const RedLightingState& state)
     RedLightingState* pState = AllocLightingStateInCache();
     *pState = state;
     RedRenderer::m_pLightingState = pState;
+}
+
+void RedRenderer::SetClipShiftX(float fShiftX)
+{
+    RedRenderer::m_fClipShiftX = fShiftX;
+}
+
+void RedRenderer::internalSetClipShiftX(float fShiftX)
+{
+    if (RedRenderer::m_fClipShiftXPrev == fShiftX)
+    {
+        return;
+    }
+    RedRenderer::m_fClipShiftXPrev = fShiftX;
+    PblMatrix mViewProj = RedRenderer::m_mSceneViewProjection;
+    for (int row = 0; row < 4; ++row)
+    {
+        mViewProj.m[row][0] += fShiftX * mViewProj.m[row][3];
+    }
+    pcRedVertexShaderConstantRegister* pRegs = m_VSConstants.GetRegisterArray(2, 4);
+    pRegs[2].SetMatrix4x4(mViewProj);
 }
 
 // FUNCTION: SWBF2 0x006b8180

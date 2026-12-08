@@ -1222,6 +1222,7 @@ int Lua_Callbacks::ScriptCB_GetDisplayOptions(lua_State* L)
     LuaHelper::TableWriteVal("fps", bAuto ? kMenuFpsAuto : (int)rDisplay.uiFps);
     LuaHelper::TableWriteVal("fov", (int)rDisplay.uiFov);
     LuaHelper::TableWriteVal("hudscale", (int)rDisplay.uiHudScale);
+    LuaHelper::TableWriteVal("hudwidth", (int)rDisplay.uiHudWidth);
     LuaHelper::TableWriteVal("anisotropy", (int)rDisplay.uiAnisotropy);
     LuaHelper::TableWriteVal("futureframes", rDisplay.bNoWaitQuery ? 2 : 1);
     LuaHelper::TableWriteVal("cliMask", (int)rDisplay.uiCliMask);
@@ -1386,9 +1387,11 @@ int Lua_Callbacks::ScriptCB_SetDisplayOptions(lua_State* L)
     const DisplayCfg::DisplaySettings& rDisplay = DisplayCfg::gDisplay;
     unsigned int uiFov = rDisplay.uiFov;
     unsigned int uiHudScale = rDisplay.uiHudScale;
+    unsigned int uiHudWidth = rDisplay.uiHudWidth;
     unsigned int uiAnisotropy = rDisplay.uiAnisotropy;
     bOk = bOk && ReadMenuKeep(1, "fov", DisplayCfg::kFovMax, rDisplay.uiFov, uiFov);
     bOk = bOk && ReadMenuKeep(1, "hudscale", DisplayCfg::kHudScaleMax, rDisplay.uiHudScale, uiHudScale);
+    bOk = bOk && ReadMenuKeep(1, "hudwidth", DisplayCfg::kHudWidthMax, rDisplay.uiHudWidth, uiHudWidth);
     bOk = bOk
         && ReadMenuKeep(1, "anisotropy", DisplayCfg::kAnisotropyMax, rDisplay.uiAnisotropy, uiAnisotropy);
 
@@ -1403,6 +1406,7 @@ int Lua_Callbacks::ScriptCB_SetDisplayOptions(lua_State* L)
     kFields.bWaitQuery = bLiveOnly ? kFields.bWaitQuery : uiFutureFrames == 1;
     kFields.uiFov = uiFov;
     kFields.uiHudScale = uiHudScale;
+    kFields.uiHudWidth = uiHudWidth;
     kFields.uiAnisotropy = uiAnisotropy;
     bOk = bOk && DisplayCfg::ValidateMenu(kFields);
 

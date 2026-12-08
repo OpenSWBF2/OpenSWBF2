@@ -83,7 +83,9 @@ void Red3DModelElement::RenderUsingContext(const PblMatrix& mContext,
         if (m_bHavePoseMatrix)
         {
             PblMatrix mWorld = m_PosedMatrix * m_DrawMatrix;
+            RedRenderer::SetClipShiftX(m_fScreenShiftX);
             m_Model->Render(&mWorld, 0, color, uiFlags, 0);
+            RedRenderer::SetClipShiftX(0.0f);
         }
         return;
     }
@@ -129,7 +131,9 @@ void Red3DModelElement::RenderUsingContext(const PblMatrix& mContext,
     }
 
     m_Model->SetupPose(*pPose);
+    RedRenderer::SetClipShiftX(m_fScreenShiftX);
     m_Model->Render(&mWorld, pPose, color, uiFlags, 0);
+    RedRenderer::SetClipShiftX(0.0f);
 
     if (m_AttachedObj && m_uiHardpointHash)
     {

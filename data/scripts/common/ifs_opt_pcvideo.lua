@@ -176,9 +176,11 @@ function ifs_opt_pcvideo_fnReadDisplay(this)
 		this.iFrameCap = display.fps
 		this.iDisplayFov = display.fov
 		this.iDisplayHudScale = display.hudscale
+		this.iDisplayHudWidth = display.hudwidth
 		this.iDisplayAnisotropy = display.anisotropy
 		generalForm.elements["fov"].selValue = this.iDisplayFov
 		generalForm.elements["hudsize"].selValue = this.iDisplayHudScale
+		generalForm.elements["hudwidth"].selValue = this.iDisplayHudWidth
 		generalForm.elements["framecap"].locked = nil
 		ifs_opt_pcvideo_fnFillList(generalForm, "adapter", display.adapters, display.adapter - 1)
 		ifs_opt_pcvideo_fnFillList(generalForm, "framecap", display.fpscaps, display.fps)
@@ -411,6 +413,7 @@ ifs_opt_pcvideo = NewIFShellScreen {
 			futureframes = bShell and generalForm.elements["futureframes"].selValue or nil,
 			fov = this.iDisplayFov,
 			hudscale = this.iDisplayHudScale,
+			hudwidth = this.iDisplayHudWidth,
 			anisotropy = this.iDisplayAnisotropy,
 		})
 
@@ -870,6 +873,10 @@ ifs_opt_pcvideo = NewIFShellScreen {
 			element.selValue = math.floor(element.selValue / 5 + 0.5) * 5
 			this.iDisplayHudScale = element.selValue
 			Form_SetValues(form)
+		elseif ( element.tag == "hudwidth" ) then
+			element.selValue = math.floor(element.selValue / 5 + 0.5) * 5
+			this.iDisplayHudWidth = element.selValue
+			Form_SetValues(form)
 		elseif ( element.tag == "anisotropy" ) then
 			this.iDisplayAnisotropy = ifs_opt_pcvideo_fnSelData(form, "anisotropy", 0)
 		end
@@ -1011,6 +1018,7 @@ ifs_opt_pcvideo_general_options_layout = {
         { tag = "futureframes", title = "Future Frame Rendering", fnChanged = ifs_opt_pcvideo.OnRadioChanged, selValue = 2, control = "radio", values = {"common.off", "common.on"} },
         { tag = "fov", title = "Field of view", fnChanged = ifs_opt_pcvideo.OnElementChanged, selValue = 48, control = "slider", minValue = 40, maxValue = 100, sliderMultiplier = 1 },
         { tag = "hudsize", title = "HUD size", fnChanged = ifs_opt_pcvideo.OnElementChanged, selValue = 100, control = "slider", minValue = 50, maxValue = 200, sliderMultiplier = 1 },
+        { tag = "hudwidth", title = "HUD width", fnChanged = ifs_opt_pcvideo.OnElementChanged, selValue = 0, control = "slider", minValue = 0, maxValue = 100, sliderMultiplier = 1 },
         { tag = "anisotropy", title = "Anisotropic filtering", fnChanged = ifs_opt_pcvideo.OnElementChanged, selValue = 1, control = "dropdown", values = {} },
         { tag = "hudscale",  hidden = 1, title = "ifs.videoopt.hudscale", fnChanged = ifs_opt_pcvideo.OnElementChanged, selValue = 1.0, control = "slider", minValue = 0.25, maxValue = 1.0 },
         { tag = "overallquality", title = "ifs.videoopt.overallquality", fnChanged = ifs_opt_pcvideo.OnElementChanged, selValue = 1, control = "dropdown", values = {"ifs.VideoOpt.low", "ifs.VideoOpt.med", "ifs.VideoOpt.high", "ifs.VideoOpt.custom"} },

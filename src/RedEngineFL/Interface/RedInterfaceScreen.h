@@ -117,6 +117,7 @@ public:
     static float GetHudAreaWidth();
     static float GetHudLeft();
     static float GetHudLeftRelative();
+    static float GetHudAnchorShift();
     static float GetHudAspectRatio();
     static float GetHudAspectCorrection();
     static float GetScreenToHudWidth();
@@ -124,6 +125,8 @@ public:
     static float GetHudResolutionScale();
     static float GetHudReferenceScale() { return s_fHudReferenceScale; }
     static float FixHudReferenceScale();
+    static unsigned int GetHudWidthPercent() { return s_uiHudWidth; }
+    static void FixHudWidth();
     static float ScreenToHudLayout(float fPixels);
     static float GetHudModelDepthMultiplier();
 
@@ -163,6 +166,7 @@ public:
     static float s_fScreenBottomV;
     static float s_fScreenSafeZone;
     static float s_fHudReferenceScale;
+    static unsigned int s_uiHudWidth;
     static bool s_bReferenceLayoutActive;
 
     static float sSQRT3;

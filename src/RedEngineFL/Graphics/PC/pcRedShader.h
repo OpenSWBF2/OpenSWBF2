@@ -61,6 +61,7 @@ struct RenderItem
     unsigned int uiEnvState;
     float fStencilShadowLength;
     unsigned int unknown44;
+    float fClipShiftX;
 
     RenderItem();
 

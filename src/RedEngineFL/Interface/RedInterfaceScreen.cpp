@@ -270,6 +270,28 @@ static float GetHudScreenLeft()
     return 0.0f;
 }
 
+unsigned int RedInterfaceScreen::s_uiHudWidth = 0;
+
+void RedInterfaceScreen::FixHudWidth()
+{
+    s_uiHudWidth = DisplayCfg::gDisplay.uiHudWidth;
+}
+
+static float GetHudAnchorWidth()
+{
+    if (RedInterfaceScreen::IsWiderThan169())
+    {
+        const unsigned int uiExtra = RedInterfaceScreen::GetScreenWidth() - GetHud169Width();
+        return (float)(GetHud169Width() + uiExtra * RedInterfaceScreen::GetHudWidthPercent() / 100u);
+    }
+    return GetHudScreenWidth();
+}
+
+static float GetHudAnchorLeft()
+{
+    return (float)(int)(((float)(int)RedInterfaceScreen::GetScreenWidth() - GetHudAnchorWidth()) * 0.5f);
+}
+
 static const unsigned int kHudReferenceHeight = 1080;
 static const float kHudDesignWidth = 800.0f;
 static const float kHudDesignHeight = 600.0f;
@@ -355,7 +377,7 @@ float RedInterfaceScreen::GetLayoutHeight()
 
 float RedInterfaceScreen::GetLayoutLeftRelative()
 {
-    return s_bReferenceLayoutActive ? GetHudLeftRelative() : 0.0f;
+    return s_bReferenceLayoutActive ? GetHudScreenLeft() / (float)GetScreenWidth() : 0.0f;
 }
 
 float RedInterfaceScreen::GetLayoutAspectCorrection()
@@ -390,12 +412,12 @@ float RedInterfaceScreen::GetHudHeight()
 
 float RedInterfaceScreen::GetHudAreaWidth()
 {
-    return ScreenToHudLayout(GetHudScreenWidth());
+    return ScreenToHudLayout(GetHudAnchorWidth());
 }
 
 float RedInterfaceScreen::GetHudLeft()
 {
-    return ScreenToHudLayout(GetHudScreenLeft());
+    return ScreenToHudLayout(GetHudAnchorLeft());
 }
 
 float RedInterfaceScreen::GetScreenToHudWidth()
@@ -424,7 +446,12 @@ float RedInterfaceScreen::GetHudUserScale()
 
 float RedInterfaceScreen::GetHudLeftRelative()
 {
-    return GetHudScreenLeft() / (float)GetScreenWidth();
+    return GetHudAnchorLeft() / (float)GetScreenWidth();
+}
+
+float RedInterfaceScreen::GetHudAnchorShift()
+{
+    return 2.0f * (GetHudScreenLeft() - GetHudAnchorLeft()) / (float)GetScreenWidth();
 }
 
 float RedInterfaceScreen::GetHudAspectRatio()
@@ -579,12 +606,23 @@ static void LogRectTree(RedInterfaceElement* pElement, const PblMatrix& mParent,
     SnapToPixels(mContext);
     mContext.m[3][3] = 1.0f;
 
+    PblMatrix mScale = mContext;
+    if (pElement->IsModel())
+    {
+        const Red3DModelElementLite* pModel = static_cast<Red3DModelElementLite*>(pElement);
+        if (pModel->GetScreenShiftX() != 0.0f)
+        {
+            mScale.m[3][0] -= pModel->GetContextShiftX();
+        }
+    }
+
     float fOX, fOY, fAX, fAY, fBX, fBY;
-    ProjectRectPoint(mContext, 0.0f, 0.0f, fOX, fOY);
-    ProjectRectPoint(mContext, 1.0f, 0.0f, fAX, fAY);
-    ProjectRectPoint(mContext, 0.0f, 1.0f, fBX, fBY);
+    ProjectRectPoint(mScale, 0.0f, 0.0f, fOX, fOY);
+    ProjectRectPoint(mScale, 1.0f, 0.0f, fAX, fAY);
+    ProjectRectPoint(mScale, 0.0f, 1.0f, fBX, fBY);
     const float fSX = sqrtf((fAX - fOX) * (fAX - fOX) + (fAY - fOY) * (fAY - fOY));
     const float fSY = sqrtf((fBX - fOX) * (fBX - fOX) + (fBY - fOY) * (fBY - fOY));
+    ProjectRectPoint(mContext, 0.0f, 0.0f, fOX, fOY);
 
     bVisible = bVisible && pElement->IsEnabled();
     const unsigned char ucAlpha = iParentAlpha < 0

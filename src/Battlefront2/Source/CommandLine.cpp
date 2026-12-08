@@ -1223,6 +1223,16 @@ void ParseCommandLine(int iArgc, char** const apcArgv)
                 LOG(LogCore, Warning, "-hudscale needs a value, ignored");
             }
             break;
+        case DisplayCfg::kHashHudWidth:
+            if (i + 1 < iArgc)
+            {
+                DisplayCfg::SetFromText(DisplayCfg::gCliDisplay, DisplayCfg::kHudWidth, apcArgv[++i], "command line");
+            }
+            else
+            {
+                LOG(LogCore, Warning, "-hudwidth needs a value, ignored");
+            }
+            break;
         case DisplayCfg::kHashAnisotropy:
             if (i + 1 < iArgc)
             {

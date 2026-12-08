@@ -286,6 +286,7 @@ void HUD::Manager::Open()
 
     HUD::gNumConfigFiles = 0;
     sHudScaleLogged = false;
+    RedInterfaceScreen::FixHudWidth();
 
     HUD::GameEvents::Open();
 
@@ -459,6 +460,7 @@ void HUD::Manager::Load(PblFileChunk& chunk)
     {
         sHudScaleLogged = true;
         LOG(LogRender, Inform, "HUD scale %u applied", DisplayCfg::gDisplay.uiHudScale);
+        LOG(LogRender, Inform, "HUD width %u applied", RedInterfaceScreen::GetHudWidthPercent());
     }
 
     while (!config.IsDone())
