@@ -71,7 +71,6 @@ enum
     WARN_TYPE = 0x10,
     WARN_STATE = 0x20,
     WARN_STREAM = 0x40,
-    WARN_BLIT = 0x80,
     WARN_TARGETSIZE = 0x100,
     WARN_READLOCK = 0x200,
     WARN_BUFFERLOCK = 0x400,
@@ -1196,7 +1195,7 @@ void RedBackendD3D11::DrawInternal(ID3D11PixelShader* pPixel, ID3D11BlendState* 
     ApplyViewport();
 }
 
-bool RedBackendD3D11::WriteInternalConstants(unsigned long ulColor, float fZ)
+bool RedBackendD3D11::WriteInternalConstants(unsigned long ulColor, float fZ, const float* pfTex)
 {
     D3D11_MAPPED_SUBRESOURCE kMapped;
     if (FAILED(m_pContext->Map(m_pInternalConst, 0, D3D11_MAP_WRITE_DISCARD, 0, &kMapped)))
@@ -1207,6 +1206,10 @@ bool RedBackendD3D11::WriteInternalConstants(unsigned long ulColor, float fZ)
     memset(pafRegister, 0, 98 * 4 * sizeof(float));
     ColorToFloats(ulColor, pafRegister[16]);
     pafRegister[97][0] = fZ;
+    if (pfTex)
+    {
+        memcpy(pafRegister[17], pfTex, 4 * sizeof(float));
+    }
     m_pContext->Unmap(m_pInternalConst, 0);
     return true;
 }
@@ -1219,28 +1222,18 @@ long RedBackendD3D11::BlitRect(RedD3D11Surface* pSource, const RedGpuRect& rSour
     {
         return RED_ERR_INVALIDCALL;
     }
-    const float fScaleX = (float)(rDest.right - rDest.left) / (float)(rSource.right - rSource.left);
-    const float fScaleY = (float)(rDest.bottom - rDest.top) / (float)(rSource.bottom - rSource.top);
     D3D11_VIEWPORT kViewport;
-    kViewport.TopLeftX = (float)rDest.left - (float)rSource.left * fScaleX;
-    kViewport.TopLeftY = (float)rDest.top - (float)rSource.top * fScaleY;
-    kViewport.Width = (float)pSource->kDesc.Width * fScaleX;
-    kViewport.Height = (float)pSource->kDesc.Height * fScaleY;
+    kViewport.TopLeftX = (float)rDest.left;
+    kViewport.TopLeftY = (float)rDest.top;
+    kViewport.Width = (float)(rDest.right - rDest.left);
+    kViewport.Height = (float)(rDest.bottom - rDest.top);
     kViewport.MinDepth = 0.0f;
     kViewport.MaxDepth = 1.0f;
-    if (kViewport.TopLeftX < (float)D3D11_VIEWPORT_BOUNDS_MIN || kViewport.TopLeftY < (float)D3D11_VIEWPORT_BOUNDS_MIN ||
-        kViewport.TopLeftX + kViewport.Width > (float)D3D11_VIEWPORT_BOUNDS_MAX ||
-        kViewport.TopLeftY + kViewport.Height > (float)D3D11_VIEWPORT_BOUNDS_MAX)
-    {
-        if (WarnOnce(WARN_BLIT))
-        {
-            LOG(LogRender, Warning, "Direct3D 11 cannot stretch %ldx%ld to %ldx%ld: scale outside the viewport range",
-                rSource.right - rSource.left, rSource.bottom - rSource.top, rDest.right - rDest.left,
-                rDest.bottom - rDest.top);
-        }
-        return RED_ERR_INVALIDCALL;
-    }
-    if (!WriteInternalConstants(0, 0.0f))
+    const float afTex[4] = {(float)(rSource.right - rSource.left) / (float)pSource->kDesc.Width,
+                            (float)(rSource.bottom - rSource.top) / (float)pSource->kDesc.Height,
+                            (float)rSource.left / (float)pSource->kDesc.Width,
+                            (float)rSource.top / (float)pSource->kDesc.Height};
+    if (!WriteInternalConstants(0, 0.0f, afTex))
     {
         return RED_E_FAIL;
     }
@@ -3983,6 +3976,11 @@ long RedBackendD3D11::CreateTargets(RedGpuPresentParams* pParams)
     const unsigned long ulQuality = bMulti ? pParams->MultiSampleQuality : 0;
     D3D11_TEXTURE2D_DESC kTexture;
     m_pChainBuffer->GetDesc(&kTexture);
+    if (pParams->BackBufferWidth != 0 && pParams->BackBufferHeight != 0)
+    {
+        kTexture.Width = pParams->BackBufferWidth;
+        kTexture.Height = pParams->BackBufferHeight;
+    }
     D3D11_TEXTURE2D_DESC kEngine;
     memset(&kEngine, 0, sizeof(kEngine));
     kEngine.Width = kTexture.Width;
@@ -4793,6 +4791,12 @@ long RedBackendD3D11::TestCooperativeLevel()
     return RED_OK;
 }
 
+void RedBackendD3D11::SetExclusiveSize(unsigned int uiWidth, unsigned int uiHeight)
+{
+    m_uiExclusiveW = uiWidth;
+    m_uiExclusiveH = uiHeight;
+}
+
 long RedBackendD3D11::Reset(RedGpuPresentParams* pParams)
 {
     if (!m_pSwapChain || !pParams)
@@ -4808,6 +4812,9 @@ long RedBackendD3D11::Reset(RedGpuPresentParams* pParams)
     ReleaseTargets();
     m_bExclusive = pParams->Windowed == FALSE;
     m_bExclusiveRefused = false;
+    const bool bOwnSize = m_bExclusive && m_uiExclusiveW != 0 && m_uiExclusiveH != 0;
+    const unsigned int uiChainW = bOwnSize ? m_uiExclusiveW : pParams->BackBufferWidth;
+    const unsigned int uiChainH = bOwnSize ? m_uiExclusiveH : pParams->BackBufferHeight;
     DXGI_MODE_DESC kMode;
     memset(&kMode, 0, sizeof(kMode));
     HRESULT hr = S_OK;
@@ -4816,8 +4823,8 @@ long RedBackendD3D11::Reset(RedGpuPresentParams* pParams)
         IDXGIOutput* pOutput = m_akAdapters[m_uiAdapter].pOutput;
         DXGI_MODE_DESC kWant;
         memset(&kWant, 0, sizeof(kWant));
-        kWant.Width = pParams->BackBufferWidth;
-        kWant.Height = pParams->BackBufferHeight;
+        kWant.Width = uiChainW;
+        kWant.Height = uiChainH;
         kWant.RefreshRate.Numerator = pParams->FullScreen_RefreshRateInHz;
         kWant.RefreshRate.Denominator = pParams->FullScreen_RefreshRateInHz ? 1 : 0;
         kWant.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
@@ -4863,8 +4870,7 @@ long RedBackendD3D11::Reset(RedGpuPresentParams* pParams)
     }
     if (SUCCEEDED(hr))
     {
-        hr = m_pSwapChain->ResizeBuffers(0, pParams->BackBufferWidth, pParams->BackBufferHeight,
-                                         DXGI_FORMAT_UNKNOWN, m_uiChainFlags);
+        hr = m_pSwapChain->ResizeBuffers(0, uiChainW, uiChainH, DXGI_FORMAT_UNKNOWN, m_uiChainFlags);
     }
     if (SUCCEEDED(hr))
     {

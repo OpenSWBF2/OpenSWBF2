@@ -529,14 +529,15 @@ function ifs_opt_general_fnBuildScreen(this)
 	this.formcontainergeneral.form.buttons.x = ifs_opt_general_layout.width + 35
 
 	if( not ScriptCB_GetShellActive() ) then	
+		local aw, ah, av, awide, sw = ScriptCB_GetScreenInfo()
 		this.Background = NewIFImage 
 		{
  				ZPos = 255, 
  				x = w/2,  --centered on the x
  				y = h/2, -- inertUVs = 1,
  				alpha = 1,
- 				localpos_l = -w/1.5, localpos_t = -h/1.5,
- 				localpos_r = w/1.5, localpos_b =  h/1.5,
+ 				localpos_l = -sw, localpos_t = -h/1.5,
+ 				localpos_r = sw, localpos_b =  h/1.5,
 				texture = "opaque_black",
 				ColorR = 0, ColorG = 0, ColorB = 0, -- black
  		}

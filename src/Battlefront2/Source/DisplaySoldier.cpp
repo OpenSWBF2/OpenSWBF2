@@ -224,7 +224,7 @@ void SoldierElement::RenderUsingContext(const PblMatrix& mContext, const RedColo
     mScreen[1] = mScreen[1] * -1.0f;
     mScreen.m[1][3] = 0.0f;
 
-    float fScale = RedInterfaceScreen::GetAspectCorrection() * mDepth;
+    float fScale = RedInterfaceScreen::GetLayoutAspectCorrection() * mDepth;
     mScreen[3] = mScreen[3] * fScale;
     mScreen.m[3][3] = 1.0f;
 

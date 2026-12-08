@@ -1350,8 +1350,7 @@ static void ApplyCurrentMode(bool bMinimized)
     }
     unsigned int uiClientW = RedRenderer::m_d3dpp.BackBufferWidth;
     unsigned int uiClientH = RedRenderer::m_d3dpp.BackBufferHeight;
-    if (RedRenderer::m_displayMode != DisplayLogic::kModeFullscreen && RedRenderer::m_clientW &&
-        RedRenderer::m_clientH)
+    if (RedRenderer::m_clientW && RedRenderer::m_clientH)
     {
         uiClientW = RedRenderer::m_clientW;
         uiClientH = RedRenderer::m_clientH;
@@ -1445,6 +1444,7 @@ void RedRenderer::Init()
         if (eAction == DisplayLogic::kResetNow)
         {
             sInReset = true;
+            RedGetBackend().SetExclusiveSize(m_clientW, m_clientH);
             hr = RedGetBackend().Reset((RedGpuPresentParams*)&pp);
             sInReset = false;
             ExitIfDeviceRemoved(hr);
@@ -1887,8 +1887,8 @@ void RedRenderer::pcSetDisplayMode(unsigned int uiWidth, unsigned int uiHeight,
                 uiDesktopHz = dm.dmDisplayFrequency;
             }
             m_d3dpp.FullScreen_RefreshRateInHz = DisplayLogic::PickRefresh(
-                pList, uiCount, uiWidth, uiHeight, DisplayCfg::gDisplay.uiRefresh, false,
-                uiDesktopHz);
+                pList, uiCount, uiClientW ? uiClientW : uiWidth, uiClientH ? uiClientH : uiHeight,
+                DisplayCfg::gDisplay.uiRefresh, false, uiDesktopHz);
             delete[] pList;
         }
     }
@@ -2583,6 +2583,7 @@ void RedRenderer::internalReset()
 
     D3DPRESENT_PARAMETERS pp = m_d3dpp;
     sInReset = true;
+    RedGetBackend().SetExclusiveSize(m_clientW, m_clientH);
     const HRESULT hr = RedGetBackend().Reset((RedGpuPresentParams*)&pp);
     sInReset = false;
     ExitIfDeviceRemoved(hr);
@@ -3895,14 +3896,11 @@ static bool EnsureShellStretch(bool bIsShell)
         return false;
     }
     const D3DPRESENT_PARAMETERS& pp = RedRenderer::m_d3dpp;
-    DisplayLogic::DisplayMode eMode =
-        pp.Windowed ? RedRenderer::m_displayMode : DisplayLogic::kModeFullscreen;
     unsigned int uiClientW = RedRenderer::m_clientW;
     unsigned int uiClientH = RedRenderer::m_clientH;
     if (GetResetScript().eKind == kResetKindShellStretch)
     {
         bIsShell = true;
-        eMode = DisplayLogic::kModeWindowed;
         uiClientW = pp.BackBufferWidth * 2;
         uiClientH = pp.BackBufferHeight * 2;
     }
@@ -3910,8 +3908,8 @@ static bool EnsureShellStretch(bool bIsShell)
     const bool bLinearCaps =
         (RedRenderer::m_deviceCaps.StretchRectFilterCaps & dwLinear) == dwLinear;
     const DisplayLogic::ShellStretch kPlan =
-        DisplayLogic::ShellStretchPlan(eMode, bIsShell, pp.BackBufferWidth, pp.BackBufferHeight,
-                                       uiClientW, uiClientH, bLinearCaps);
+        DisplayLogic::ShellStretchPlan(bIsShell, pp.BackBufferWidth, pp.BackBufferHeight, uiClientW,
+                                       uiClientH, bLinearCaps);
     if (!kPlan.bActive)
     {
         ReleaseShellStretch();
@@ -3936,7 +3934,7 @@ static bool EnsureShellStretch(bool bIsShell)
     kChain.BackBufferWidth = uiClientW;
     kChain.BackBufferHeight = uiClientH;
     kChain.BackBufferCount = 1;
-    kChain.Windowed = TRUE;
+    kChain.Windowed = pp.Windowed;
     kChain.SwapEffect = D3DSWAPEFFECT_DISCARD;
     kChain.MultiSampleType = D3DMULTISAMPLE_NONE;
     kChain.MultiSampleQuality = 0;
@@ -4131,7 +4129,7 @@ void RedRenderer::EndFrame()
         }
     }
     sShellPresented = bPresented;
-    if (!bPresented)
+    if (!bPresented && hr != D3DERR_DEVICELOST)
     {
         hr = RedGetBackend().Present();
     }

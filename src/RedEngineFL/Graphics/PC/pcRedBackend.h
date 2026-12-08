@@ -529,6 +529,7 @@ public:
                                       RedMultiSampleType eType, unsigned long* pulQuality) = 0;
     virtual long GetCaps(RedGpuCaps& rCaps) = 0;
     virtual long TestCooperativeLevel() = 0;
+    virtual void SetExclusiveSize(unsigned int uiWidth, unsigned int uiHeight) = 0;
     virtual long Reset(RedGpuPresentParams* pParams) = 0;
     virtual long Present() = 0;
     virtual long BeginScene() = 0;

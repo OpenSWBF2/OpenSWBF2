@@ -210,6 +210,32 @@ void AddTipsToDatabase(LoadDisplay::IDDatabase& database, const char* pcName)
     }
 }
 
+static float LoadAreaWidth()
+{
+    const float fWidth = (float)RedInterfaceScreen::GetScreenWidth();
+    const float fHeight = (float)RedInterfaceScreen::GetScreenHeight();
+    return Min(fWidth, fHeight * 4.0f / 3.0f) / fWidth;
+}
+
+static float LoadAreaHeight()
+{
+    const float fWidth = (float)RedInterfaceScreen::GetScreenWidth();
+    const float fHeight = (float)RedInterfaceScreen::GetScreenHeight();
+    return Min(fHeight, fWidth * 3.0f / 4.0f) / fHeight;
+}
+
+static float LoadLayoutHeight()
+{
+    return RedInterfaceScreen::ScreenToLayout((float)RedInterfaceScreen::GetScreenHeight() *
+                                              LoadAreaHeight());
+}
+
+static float LoadAreaToSafe(float fRelative)
+{
+    const float fSafe = RedInterfaceScreen::GetScreenSafeZone();
+    return (fRelative - (1.0f - fSafe) * 0.5f) / fSafe;
+}
+
 // FUNCTION: SWBF2 0x00575640
 void LoadDisplay::Create()
 {
@@ -222,9 +248,10 @@ LoadDisplay::LoadDisplay()
 {
     if (!g_bNoRender)
     {
-        float fWidth, fHeight, fOffsetX, fOffsetY;
-        RedInterfaceScreen::s_screenFull.GetSafeZone(fWidth, fHeight, fOffsetX, fOffsetY);
-        m_loadingScreen.SetSafeZone(fWidth, fHeight, fOffsetX, fOffsetY);
+        const float fWidth = RedInterfaceScreen::GetScreenSafeZone() * LoadAreaWidth();
+        const float fHeight = RedInterfaceScreen::GetScreenSafeZone() * LoadAreaHeight();
+        m_loadingScreen.SetSafeZone(fWidth, fHeight, (1.0f - fWidth) * 0.5f,
+                                    (1.0f - fHeight) * 0.5f);
         m_loadingScreen.SetDimensions(RedInterfaceScreen::GetScreenWidth(),
                                       RedInterfaceScreen::GetScreenHeight());
         m_bDisplay = false;
@@ -273,8 +300,8 @@ void LoadDisplay::SetTextElementDefaults(RedTextElement& element)
 // FUNCTION: SWBF2 0x00575b30
 void LoadDisplay::BuildCampaignLayout()
 {
-    const float fWidth = (float)RedInterfaceScreen::GetScreenWidth();
-    const float fHeight = (float)RedInterfaceScreen::GetScreenHeight();
+    const float fWidth = 800.0f;
+    const float fHeight = 600.0f;
     const RedColor color = { 0xc8, 0xc8, 0xc8, 0xff };
 
     SetTextElementDefaults(m_textCampaignTitle);
@@ -298,12 +325,11 @@ void LoadDisplay::BuildCampaignLayout()
 // FUNCTION: SWBF2 0x00575c90
 void LoadDisplay::BuildLoadingTips()
 {
-    const unsigned int uiWidth = RedInterfaceScreen::GetScreenWidth();
-    const unsigned int uiHeight = RedInterfaceScreen::GetScreenHeight();
+    const float fWidth = 800.0f;
+    const float fHeight = 600.0f;
 
     SetTextElementDefaults(m_textLevelTips);
-    m_textLevelTips.SetTextBox((unsigned int)((float)uiWidth * 0.525f),
-                               (unsigned int)((float)uiHeight * 0.64f));
+    m_textLevelTips.SetTextBox((unsigned int)(fWidth * 0.525f), (unsigned int)(fHeight * 0.64f));
     m_groupLoadingTips.AddElement(&m_tipsBox);
     m_groupLoadingTips.AddElement(&m_textLevelTips);
 }
@@ -359,18 +385,33 @@ void LoadDisplay::BuildSimpleLoadingBar()
 // FUNCTION: SWBF2 0x00575ff0
 void LoadDisplay::PostLoad()
 {
+    m_groupCampaign.m_bReferenceLayout = true;
+    m_groupLoadingTips.m_bReferenceLayout = true;
+    m_groupTitleBar.m_bReferenceLayout = true;
+    m_groupTopLeft.m_bReferenceLayout = true;
+    m_groupTopRight.m_bReferenceLayout = true;
+    m_groupBottomLeft.m_bReferenceLayout = true;
+    m_groupBottomRight.m_bReferenceLayout = true;
+
+    const float fScale = LoadLayoutHeight() / 600.0f;
+    m_groupCampaign.SetMatrixPosScale(0.0f, 0.0f, fScale, fScale);
+    m_groupLoadingTips.SetMatrixPosScale(0.0f, 0.0f, fScale, fScale);
+    m_groupTitleBar.SetMatrixPosScale(0.0f, 0.0f, fScale, fScale);
+    m_groupTopLeft.SetMatrixPosScale(0.0f, 0.0f, fScale, fScale);
+    m_groupTopRight.SetMatrixPosScale(0.0f, 0.0f, fScale, fScale);
+    m_groupBottomLeft.SetMatrixPosScale(0.0f, 0.0f, fScale, fScale);
+    m_groupBottomRight.SetMatrixPosScale(0.0f, 0.0f, fScale, fScale);
+
     m_loadingScreen.AddElement(&m_groupCampaign);
     m_groupCampaign.SetZOrder(0);
-    m_groupCampaign.SetUseSafezone(false);
-    m_groupCampaign.SetScreenRelativePos(0.0f, 0.0f);
-    if (RedInterfaceScreen::IsWiderThan43())
-    {
-        m_groupCampaign.SetUsePerspectiveHack(true);
-    }
+    m_groupCampaign.SetUseSafezone(true);
+    m_groupCampaign.SetScreenRelativePos(LoadAreaToSafe(0.0f), LoadAreaToSafe(0.0f));
 
     m_groupLoadingTips.SetZOrder(0);
     m_loadingScreen.AddElement(&m_groupLoadingTips);
-    m_groupLoadingTips.SetScreenRelativePos(LOADING_TIPS_POSITION_X, LOADING_TIPS_POSITION_Y);
+    m_groupLoadingTips.SetUseSafezone(true);
+    m_groupLoadingTips.SetScreenRelativePos(LoadAreaToSafe(LOADING_TIPS_POSITION_X),
+                                            LoadAreaToSafe(LOADING_TIPS_POSITION_Y));
     m_textLoading.SetZOrder(0);
 
     m_loadingScreen.AddElement(&m_groupTitleBar);
@@ -764,8 +805,11 @@ void LoadDisplay::Render()
 // FUNCTION: SWBF2 0x00577280
 void LoadDisplay::RenderScreen() const
 {
-    PlatformRenderTexture(m_backDropHash, 0.0f, 0.0f, 1.0f, 1.0f, RedColor::WHITE, false, 0.0f,
-                          0.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0.0f, 0.0f);
+    const float fLeft = (1.0f - LoadAreaWidth()) * 0.5f;
+    const float fTop = (1.0f - LoadAreaHeight()) * 0.5f;
+    PlatformRenderTexture(m_backDropHash, fLeft, fTop, fLeft + LoadAreaWidth(),
+                          fTop + LoadAreaHeight(), RedColor::WHITE, false, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f,
+                          1.0f, 0.0f, 0.0f);
 }
 
 // FUNCTION: SWBF2 0x005772f0

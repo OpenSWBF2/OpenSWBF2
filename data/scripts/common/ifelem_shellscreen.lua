@@ -411,9 +411,10 @@ function NewIFShellScreen_common(temp,Template)
 
 	if(Template.bDimBackdrop) then
 		Template.bDimBackdrop = nil -- clear flag
-		w,h,v,widescreen=ScriptCB_GetScreenInfo()
-		
-		-- Make semitransparent 
+		local sw
+		w,h,v,widescreen,sw=ScriptCB_GetScreenInfo()
+
+		-- Make semitransparent
 		temp.DimBackground = NewIFImage 
 		{
 				UseSafezone = 0,
@@ -423,9 +424,9 @@ function NewIFShellScreen_common(temp,Template)
 --				alpha = 1,
 --				x = 0,  --centered on the x
 --  				y = 0,
- 				localpos_l = w * -1.0,
+ 				localpos_l = sw * -1.0,
  				localpos_t = h * -0.5,
- 				localpos_r = w *  1.0,
+ 				localpos_r = sw *  1.0,
  				localpos_b = h *  0.5,
  				uvs_b = v,
 				texture = "opaque_black",

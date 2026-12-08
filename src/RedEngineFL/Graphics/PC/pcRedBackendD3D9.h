@@ -9,7 +9,11 @@ class RedBackendD3D9 : public RedBackend
 {
 public:
 
-    constexpr RedBackendD3D9() : m_pD3D(0), m_pDevice(0), m_pStateBlock(0) {}
+    constexpr RedBackendD3D9()
+        : m_pD3D(0), m_pDevice(0), m_pStateBlock(0), m_uiExclusiveW(0), m_uiExclusiveH(0), m_pScaledTarget(0),
+          m_pScaledDepth(0)
+    {
+    }
 
     IDirect3D9* GetDirect3D();
 
@@ -140,6 +144,7 @@ public:
                               unsigned long* pulQuality) override;
     long GetCaps(RedGpuCaps& rCaps) override;
     long TestCooperativeLevel() override;
+    void SetExclusiveSize(unsigned int uiWidth, unsigned int uiHeight) override;
     long Reset(RedGpuPresentParams* pParams) override;
     long Present() override;
     long BeginScene() override;
@@ -162,9 +167,15 @@ public:
 
 private:
 
+    void ReleaseScaledTarget();
+
     IDirect3D9* m_pD3D;
     IDirect3DDevice9* m_pDevice;
     IDirect3DStateBlock9* m_pStateBlock;
+    unsigned int m_uiExclusiveW;
+    unsigned int m_uiExclusiveH;
+    IDirect3DSurface9* m_pScaledTarget;
+    IDirect3DSurface9* m_pScaledDepth;
 };
 
 RedBackendD3D9& RedGetBackendD3D9();

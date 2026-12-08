@@ -214,6 +214,7 @@ public:
                               unsigned long* pulQuality) override;
     long GetCaps(RedGpuCaps& rCaps) override;
     long TestCooperativeLevel() override;
+    void SetExclusiveSize(unsigned int uiWidth, unsigned int uiHeight) override;
     long Reset(RedGpuPresentParams* pParams) override;
     long Present() override;
     long BeginScene() override;

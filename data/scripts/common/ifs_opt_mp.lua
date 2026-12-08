@@ -583,14 +583,15 @@ function ifs_opt_mp_fnBuildScreen(this)
 	this.formcontainer.form.radiobuttons.x = ifs_opt_mp_form_layout.xSpacing
 	this.formcontainer.form.dropdowns.x = w * 0.1 + ifs_opt_mp_form_layout.xSpacing
 
-	this.Background = NewIFImage 
+	local aw, ah, av, awide, sw = ScriptCB_GetScreenInfo()
+	this.Background = NewIFImage
 	{
-		ZPos = 255, 
+		ZPos = 255,
 		x = w/2,  --centered on the x
 		y = h/2, -- inertUVs = 1,
 		alpha = 10,
-		localpos_l = -w/1.5, localpos_t = -h/1.5,
-		localpos_r = w/1.5, localpos_b =  h/1.5,
+		localpos_l = -sw, localpos_t = -h/1.5,
+		localpos_r = sw, localpos_b =  h/1.5,
 		texture = "opaque_black",
 		ColorR = 20, ColorG = 20, ColorB = 150, -- blue
 	}

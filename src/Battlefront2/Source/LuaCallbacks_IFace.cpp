@@ -591,6 +591,7 @@ bool Util_AddToHierarchy(RedInterfaceElement* pElement, const char* pcName)
     {
         RedScreenGroupElement* pGroup = new RedScreenGroupElement(pcName);
         pGroup->SetUseSafezone(true);
+        pGroup->m_bReferenceLayout = true;
         pCurCreateScreenGroup = pGroup;
         pGroup->AddElement(pCurCreateObject);
         pScreen->AddToScreen(pCurCreateScreenGroup);
@@ -622,6 +623,7 @@ bool Util_CreateGroupInHierarchy(const char* pcName)
     {
         RedScreenGroupElement* pGroup = new RedScreenGroupElement(pcName);
         pGroup->SetUseSafezone(true);
+        pGroup->m_bReferenceLayout = true;
         pCurCreateScreenGroup = pGroup;
         pCurCreateObject = pGroup;
         pGroup->AddToSearchList(pcName);
@@ -643,6 +645,7 @@ bool Util_CreateGroupInHierarchy(const char* pcName)
         {
             RedScreenGroupElement* pGroup = new RedScreenGroupElement(pcName);
             pGroup->SetUseSafezone(true);
+            pGroup->m_bReferenceLayout = true;
             pCurCreateScreenGroup = pGroup;
             pCurCreateObject = pGroup;
             pScreen->AddToScreen(pGroup);
@@ -2386,11 +2389,14 @@ int ScriptCB_PlayMovie(lua_State* L)
                               ? luaL_checklstring(LuaHelper::mState, 3, 0)
                               : 0;
     float fFlag = (float)luaL_checknumber(LuaHelper::mState, 2);
+    const float fScale = RedInterfaceScreen::GetLayoutScale();
+    const float fLeft =
+        RedInterfaceScreen::GetLayoutLeftRelative() * (float)RedInterfaceScreen::GetScreenWidth();
     GameMovie::Play(luaL_checklstring(LuaHelper::mState, 1, 0), pcAtEnd,
-                    LuaHelper::GetInt(4),
-                    LuaHelper::GetInt(5),
-                    LuaHelper::GetInt(6),
-                    LuaHelper::GetInt(7),
+                    (int)(fLeft + (float)LuaHelper::GetInt(4) * fScale),
+                    (int)((float)LuaHelper::GetInt(5) * fScale),
+                    (int)((float)LuaHelper::GetInt(6) * fScale),
+                    (int)((float)LuaHelper::GetInt(7) * fScale),
                     (int)fFlag > 0);
     return 0;
 }
@@ -2431,21 +2437,22 @@ int ScriptCB_SetMovieAudioBus(lua_State* L)
 int ScriptCB_GetScreenInfo(lua_State* L)
 {
     LuaHelper::GetTop();
-    LuaHelper::PushFloat((float)RedInterfaceScreen::GetScreenWidth());
-    LuaHelper::PushFloat((float)RedInterfaceScreen::GetScreenHeight());
+    LuaHelper::PushFloat(RedInterfaceScreen::GetLayoutWidth());
+    LuaHelper::PushFloat(RedInterfaceScreen::GetLayoutHeight());
     LuaHelper::PushFloat(RedInterfaceScreen::GetScreenBottomV());
-    LuaHelper::PushFloat(RedInterfaceScreen::GetAspectCorrection());
-    return 4;
+    LuaHelper::PushFloat(RedInterfaceScreen::GetLayoutAspectCorrection());
+    LuaHelper::PushFloat(RedInterfaceScreen::ScreenToLayout((float)RedInterfaceScreen::GetScreenWidth()));
+    return 5;
 }
 
 // FUNCTION: SWBF2 0x00585920
 int ScriptCB_GetSafeScreenInfo(lua_State* L)
 {
     LuaHelper::GetTop();
-    LuaHelper::PushFloat((float)RedInterfaceScreen::GetScreenWidth() *
-                         RedInterfaceScreen::GetScreenSafeAreaWidth());
-    LuaHelper::PushFloat((float)RedInterfaceScreen::GetScreenHeight() *
-                         RedInterfaceScreen::GetScreenSafeAreaHeight());
+    LuaHelper::PushFloat(RedInterfaceScreen::ScreenToLayout(
+        (float)RedInterfaceScreen::GetScreenWidth() * RedInterfaceScreen::GetScreenSafeAreaWidth()));
+    LuaHelper::PushFloat(RedInterfaceScreen::ScreenToLayout(
+        (float)RedInterfaceScreen::GetScreenHeight() * RedInterfaceScreen::GetScreenSafeAreaHeight()));
     LuaHelper::PushFloat(1.0f);
     return 3;
 }

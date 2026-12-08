@@ -1233,6 +1233,7 @@ void SpawnDisplay::Initialize()
     mTextSpawnTimer.SetTextAlign(RedTextElement::TEXT_HALIGN_CENTER, RedTextElement::TEXT_VALIGN_CENTER);
     mTextSpawnTimer.SetTextStyle(RedGlyphCacheElement::TEXT_STYLE_SHADOW);
     mGroupTimer.AddElement(&mTextSpawnTimer);
+    mGroupTimer.m_bReferenceLayout = true;
 
     sprintf(acBuffer, "ifs_pc_SpawnSelect.Info");
     if (RedInterfaceElement* pInfo = RedInterfaceElement::Find(acBuffer))
@@ -1292,7 +1293,7 @@ void SpawnDisplay::Initialize()
         m_pSideModel[i]->Enable(true);
         m_pSideModel[i]->Visible(true);
         m_pSideModel[i]->BringToFront();
-        m_pSideModel[i]->SetModelScale(RedInterfaceScreen::GetAspectCorrectionInverse());
+        m_pSideModel[i]->SetModelScale(1.0f / RedInterfaceScreen::GetLayoutAspectCorrection());
     }
 
     sprintf(acBuffer, "ifs_pc_SpawnSelect.Info.UnitCount");
@@ -1337,11 +1338,15 @@ void SpawnDisplay::Initialize()
     unsigned int uiWidth, uiHeight;
     m_pInfoBoxText[0]->GetTextBox(uiWidth, uiHeight);
 
-    float fScreenScale = (float)RedInterfaceScreen::GetScreenWidth() / 800.0f;
+    float fScreenScale = RedInterfaceScreen::GetLayoutWidth() / 800.0f;
     float fDepth = 0.006f / fScreenScale;
     m_pEntityElement->SetDepth(fDepth);
     float fLeft, fTop, fRight, fBottom;
     RedInterfaceScreen::s_screenFull.GetSafeArea(fLeft, fTop, fRight, fBottom);
+    fLeft = RedInterfaceScreen::ScreenToLayout(fLeft);
+    fTop = RedInterfaceScreen::ScreenToLayout(fTop);
+    fRight = RedInterfaceScreen::ScreenToLayout(fRight);
+    fBottom = RedInterfaceScreen::ScreenToLayout(fBottom);
     m_pEntityElement->SetPosition((fRight - fLeft) * 0.5f, (fBottom - fTop) * 0.85f);
     m_pEntityElement->Enable(true);
     m_pEntityElement->Visible(true);

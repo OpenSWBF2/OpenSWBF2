@@ -177,9 +177,8 @@ struct ShellStretch
     bool bLinear;
 };
 
-ShellStretch ShellStretchPlan(DisplayMode m, bool bIsShell, unsigned int uiBackW,
-                              unsigned int uiBackH, unsigned int uiClientW, unsigned int uiClientH,
-                              bool bLinearCaps);
+ShellStretch ShellStretchPlan(bool bIsShell, unsigned int uiBackW, unsigned int uiBackH,
+                              unsigned int uiClientW, unsigned int uiClientH, bool bLinearCaps);
 
 struct DisplayRec
 {
