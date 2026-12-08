@@ -4,7 +4,9 @@
 #include <string.h>
 #include "NetPacket.h"
 #include "NetComm.h"
+#include "NetMatch.h"
 #include "PebbleFL/Common/PblJournal.h"
+#include "RedEngineFL/Util/RedLog.h"
 #include "Steam/galaxy_api.h"
 
 extern int hostshort;
@@ -48,20 +50,103 @@ void NetSocket::StartSockets()
     WSAStartup(0x0202, &wsaData);
 }
 
+struct BroadcastInterface
+{
+    unsigned long mAddr;
+    unsigned long mMask;
+    SOCKET mSocket;
+};
+
+static const int sBroadcastInterfaceMax = 16;
+static BroadcastInterface sBroadcastInterfaces[sBroadcastInterfaceMax + 1];
+static int sBroadcastInterfaceCount = 0;
+static unsigned long sBroadcastReplySource = 0;
+
+static SOCKET OpenBroadcastSendSocket(unsigned long ulLocal)
+{
+    SOCKET uSocket = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+    if (uSocket == INVALID_SOCKET)
+    {
+        DecodeError(WSAGetLastError());
+        return INVALID_SOCKET;
+    }
+    BOOL bBroadcast = TRUE;
+    setsockopt(uSocket, SOL_SOCKET, SO_BROADCAST, (const char*)&bBroadcast, sizeof(bBroadcast));
+    sockaddr_in addr;
+    memset(&addr, 0, sizeof(addr));
+    addr.sin_family = AF_INET;
+    addr.sin_addr.s_addr = ulLocal;
+    if (bind(uSocket, (const sockaddr*)&addr, sizeof(addr)) < 0)
+    {
+        DecodeError(WSAGetLastError());
+        closesocket(uSocket);
+        return INVALID_SOCKET;
+    }
+    addr.sin_addr.s_addr = INADDR_BROADCAST;
+    addr.sin_port = htons(3656);
+    if (connect(uSocket, (const sockaddr*)&addr, sizeof(addr)) < 0)
+    {
+        DecodeError(WSAGetLastError());
+    }
+    return uSocket;
+}
+
+static bool BroadcastSubnetHasSocket(unsigned long ulAddr, unsigned long ulMask, int iEnd)
+{
+    if (!ulMask)
+    {
+        return false;
+    }
+    for (int i = 0; i < iEnd; ++i)
+    {
+        const BroadcastInterface& other = sBroadcastInterfaces[i];
+        if (other.mSocket != INVALID_SOCKET && other.mMask == ulMask &&
+            ((ulAddr ^ other.mAddr) & ulMask) == 0)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 // FUNCTION: SWBF2 0x00617c10
 void NetSocket::OpenBroadcastSockets()
 {
     sockaddr_in addr;
-    netBroadcastSendSocket = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
-    BOOL bBroadcast = TRUE;
-    setsockopt(netBroadcastSendSocket, SOL_SOCKET, SO_BROADCAST, (const char*)&bBroadcast,
-               sizeof(bBroadcast));
-    addr.sin_family = AF_INET;
-    addr.sin_addr.s_addr = INADDR_BROADCAST;
-    addr.sin_port = htons(3656);
-    if (connect(netBroadcastSendSocket, (const sockaddr*)&addr, sizeof(addr)) < 0)
+    CloseBroadcastSockets();
+    unsigned long aulAddr[sBroadcastInterfaceMax];
+    unsigned long aulMask[sBroadcastInterfaceMax];
+    int iFound = GetPrivateInterfaces(aulAddr, aulMask, sBroadcastInterfaceMax);
+    if (iFound > sBroadcastInterfaceMax)
     {
-        DecodeError(WSAGetLastError());
+        LOG(LogNet, Warning, "LAN search uses the first %d of %d private addresses",
+            sBroadcastInterfaceMax, iFound);
+        iFound = sBroadcastInterfaceMax;
+    }
+    int iSocketCount = 0;
+    for (int i = 0; i < iFound; ++i)
+    {
+        BroadcastInterface& iface = sBroadcastInterfaces[i];
+        iface.mAddr = aulAddr[i];
+        iface.mMask = aulMask[i];
+        iface.mSocket = INVALID_SOCKET;
+        if (!BroadcastSubnetHasSocket(iface.mAddr, iface.mMask, i))
+        {
+            iface.mSocket = OpenBroadcastSendSocket(iface.mAddr);
+        }
+        if (iface.mSocket != INVALID_SOCKET)
+        {
+            ++iSocketCount;
+        }
+    }
+    sBroadcastInterfaceCount = iFound;
+    if (!iSocketCount)
+    {
+        BroadcastInterface& iface = sBroadcastInterfaces[sBroadcastInterfaceCount];
+        iface.mAddr = INADDR_ANY;
+        iface.mMask = INADDR_NONE;
+        iface.mSocket = OpenBroadcastSendSocket(INADDR_ANY);
+        ++sBroadcastInterfaceCount;
     }
 
     netBroadcastRecvSocket = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
@@ -79,10 +164,55 @@ void NetSocket::OpenBroadcastSockets()
 // FUNCTION: SWBF2 0x00617d10
 void NetSocket::CloseBroadcastSockets()
 {
-    closesocket((SOCKET)netBroadcastSendSocket);
-    netBroadcastSendSocket = INVALID_SOCKET;
-    closesocket((SOCKET)netBroadcastRecvSocket);
+    for (int i = 0; i < sBroadcastInterfaceCount; ++i)
+    {
+        if (sBroadcastInterfaces[i].mSocket != INVALID_SOCKET)
+        {
+            closesocket(sBroadcastInterfaces[i].mSocket);
+        }
+    }
+    sBroadcastInterfaceCount = 0;
+    if (netBroadcastRecvSocket != INVALID_SOCKET)
+    {
+        closesocket((SOCKET)netBroadcastRecvSocket);
+    }
     netBroadcastRecvSocket = INVALID_SOCKET;
+}
+
+void NetSocket::SetBroadcastReplySource(int iIP)
+{
+    sBroadcastReplySource = (unsigned long)iIP;
+}
+
+int NetSocket::GetBroadcastSourceAddr(int iIP)
+{
+    for (int i = 0; i < sBroadcastInterfaceCount; ++i)
+    {
+        if (iIP && sBroadcastInterfaces[i].mAddr == (unsigned long)iIP)
+        {
+            return (int)sBroadcastInterfaces[0].mAddr;
+        }
+    }
+    return iIP;
+}
+
+static int FindBroadcastReplyInterface()
+{
+    int iBest = -1;
+    if (sBroadcastReplySource)
+    {
+        for (int i = 0; i < sBroadcastInterfaceCount; ++i)
+        {
+            const BroadcastInterface& iface = sBroadcastInterfaces[i];
+            if (iface.mSocket != INVALID_SOCKET && iface.mMask &&
+                ((sBroadcastReplySource ^ iface.mAddr) & iface.mMask) == 0 &&
+                (iBest < 0 || ntohl(iface.mMask) > ntohl(sBroadcastInterfaces[iBest].mMask)))
+            {
+                iBest = i;
+            }
+        }
+    }
+    return iBest;
 }
 
 // FUNCTION: SWBF2 0x00617d40
@@ -158,10 +288,30 @@ int NetSocket::SendSocket(int iDest, char* pData, int iLen)
     }
     else
     {
+        if (iDest == 68)
+        {
+            int iSent = SOCKET_ERROR;
+            const int iOnly = FindBroadcastReplyInterface();
+            for (int i = 0; i < sBroadcastInterfaceCount; ++i)
+            {
+                if (sBroadcastInterfaces[i].mSocket == INVALID_SOCKET || (iOnly >= 0 && i != iOnly))
+                {
+                    continue;
+                }
+                int n = send(sBroadcastInterfaces[i].mSocket, pData, iLen, 0);
+                if (n == SOCKET_ERROR)
+                {
+                    DecodeError(WSAGetLastError());
+                }
+                else
+                {
+                    iSent = n;
+                }
+            }
+            return iSent;
+        }
         const NetSocketPeerRecord* pPeer = (const NetSocketPeerRecord*)NetCommP::GetAddr(iDest);
-        int n = iDest > 64 && iDest == 68
-              ? send((SOCKET)netBroadcastSendSocket, pData, iLen, 0)
-              : sendto((SOCKET)netDirectSocket, pData, iLen, 0,
+        int n = sendto((SOCKET)netDirectSocket, pData, iLen, 0,
                        (const sockaddr*)&pPeer->mSocketAddress, sizeof(sockaddr_in));
         if (n == SOCKET_ERROR)
         {

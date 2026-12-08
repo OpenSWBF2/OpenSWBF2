@@ -24,6 +24,8 @@ public:
 
     static void OpenBroadcastSockets();
     static void CloseBroadcastSockets();
+    static void SetBroadcastReplySource(int iIP);
+    static int GetBroadcastSourceAddr(int iIP);
     static int OpenDirectSocket(bool bHost);
 
     static void CloseDirectSocket();
