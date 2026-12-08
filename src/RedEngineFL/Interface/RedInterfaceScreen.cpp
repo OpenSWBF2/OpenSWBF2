@@ -269,14 +269,48 @@ static float GetHudScreenLeft()
 }
 
 static const unsigned int kHudReferenceHeight = 1080;
+static const float kHudDesignWidth = 800.0f;
+static const float kHudDesignHeight = 600.0f;
+
+static float GetReferenceScale()
+{
+    if (RedInterfaceScreen::GetScreenHeight() > kHudReferenceHeight)
+    {
+        return (float)RedInterfaceScreen::GetScreenHeight() / (float)kHudReferenceHeight;
+    }
+    return 1.0f;
+}
+
+static float ScreenToReference(float fPixels)
+{
+    if (RedInterfaceScreen::GetScreenHeight() > kHudReferenceHeight)
+    {
+        return fPixels * (float)kHudReferenceHeight / (float)RedInterfaceScreen::GetScreenHeight();
+    }
+    return fPixels;
+}
+
+static float GetScreenToAreaWidth()
+{
+    if (RedInterfaceScreen::IsWiderThan169())
+    {
+        return (float)(int)RedInterfaceScreen::GetScreenWidth() / GetHudScreenWidth();
+    }
+    return 1.0f;
+}
+
+static float GetAreaAspectRatio()
+{
+    if (RedInterfaceScreen::IsWiderThan169())
+    {
+        return (float)RedInterfaceScreen::GetScreenHeight() / GetHudScreenWidth();
+    }
+    return RedInterfaceScreen::GetScreenAspect();
+}
 
 float RedInterfaceScreen::GetHudResolutionScale()
 {
-    if (GetScreenHeight() > kHudReferenceHeight)
-    {
-        return (float)GetScreenHeight() / (float)kHudReferenceHeight;
-    }
-    return 1.0f;
+    return (float)GetScreenHeight() / kHudDesignHeight;
 }
 
 float RedInterfaceScreen::s_fHudReferenceScale = 1.0f;
@@ -289,34 +323,32 @@ float RedInterfaceScreen::FixHudReferenceScale()
 
 float RedInterfaceScreen::ScreenToHudLayout(float fPixels)
 {
-    if (GetScreenHeight() > kHudReferenceHeight)
-    {
-        return fPixels * (float)kHudReferenceHeight / (float)GetScreenHeight();
-    }
-    return fPixels;
+    return fPixels * kHudDesignHeight / (float)GetScreenHeight();
 }
 
 float RedInterfaceScreen::GetHudModelDepthMultiplier()
 {
     return Red3DModelElementLite::GetLayoutDepthMultiplier(
-        true, GetHudReferenceScale() * GetScreenToLayoutWidth());
+        true, GetHudReferenceScale() * GetScreenToHudWidth());
 }
 
 bool RedInterfaceScreen::s_bReferenceLayoutActive = false;
 
 float RedInterfaceScreen::GetLayoutScale()
 {
-    return s_bReferenceLayoutActive ? GetHudResolutionScale() : 1.0f;
+    return s_bReferenceLayoutActive ? GetReferenceScale() : 1.0f;
 }
 
 float RedInterfaceScreen::GetLayoutWidth()
 {
-    return s_bReferenceLayoutActive ? GetHudWidth() : (float)GetScreenWidth();
+    return s_bReferenceLayoutActive ? ScreenToReference(GetHudScreenWidth())
+                                    : (float)GetScreenWidth();
 }
 
 float RedInterfaceScreen::GetLayoutHeight()
 {
-    return s_bReferenceLayoutActive ? GetHudHeight() : (float)GetScreenHeight();
+    return s_bReferenceLayoutActive ? ScreenToReference((float)(int)GetScreenHeight())
+                                    : (float)GetScreenHeight();
 }
 
 float RedInterfaceScreen::GetLayoutLeftRelative()
@@ -326,27 +358,32 @@ float RedInterfaceScreen::GetLayoutLeftRelative()
 
 float RedInterfaceScreen::GetLayoutAspectCorrection()
 {
-    return s_bReferenceLayoutActive ? GetHudAspectCorrection() : GetAspectCorrection();
+    return s_bReferenceLayoutActive ? 0.75f / GetAreaAspectRatio() : GetAspectCorrection();
 }
 
 float RedInterfaceScreen::GetScreenToLayoutWidth()
 {
-    return s_bReferenceLayoutActive ? GetScreenToHudWidth() : 1.0f;
+    return s_bReferenceLayoutActive ? GetScreenToAreaWidth() : 1.0f;
 }
 
 float RedInterfaceScreen::ScreenToLayout(float fPixels)
 {
-    return s_bReferenceLayoutActive ? ScreenToHudLayout(fPixels) : fPixels;
+    return s_bReferenceLayoutActive ? ScreenToReference(fPixels) : fPixels;
 }
 
 float RedInterfaceScreen::GetHudWidth()
 {
-    return ScreenToHudLayout(GetHudScreenWidth());
+    return kHudDesignWidth;
 }
 
 float RedInterfaceScreen::GetHudHeight()
 {
-    return ScreenToHudLayout((float)(int)GetScreenHeight());
+    return kHudDesignHeight;
+}
+
+float RedInterfaceScreen::GetHudAreaWidth()
+{
+    return ScreenToHudLayout(GetHudScreenWidth());
 }
 
 float RedInterfaceScreen::GetHudLeft()
@@ -356,11 +393,7 @@ float RedInterfaceScreen::GetHudLeft()
 
 float RedInterfaceScreen::GetScreenToHudWidth()
 {
-    if (IsWiderThan169())
-    {
-        return (float)(int)GetScreenWidth() / GetHudScreenWidth();
-    }
-    return 1.0f;
+    return ScreenToHudLayout((float)(int)GetScreenWidth()) / kHudDesignWidth;
 }
 
 float RedInterfaceScreen::s_fScreenSafeZone = 1.0f;
@@ -389,11 +422,7 @@ float RedInterfaceScreen::GetHudLeftRelative()
 
 float RedInterfaceScreen::GetHudAspectRatio()
 {
-    if (IsWiderThan169())
-    {
-        return (float)GetScreenHeight() / GetHudScreenWidth();
-    }
-    return GetScreenAspect();
+    return kHudDesignHeight / kHudDesignWidth;
 }
 
 float RedInterfaceScreen::GetHudAspectCorrection()
@@ -635,7 +664,7 @@ void RedInterfaceScreen::Render() const
         const float fLayout = bReference ? GetLayoutScale() : 1.0f;
         Red3DModelElementLite::SetPerspectiveHack(bPerspective);
         Red3DModelElementLite::SetPerspectiveLayoutScale(
-            pGroup->m_bHudReferenceLayout ? GetHudReferenceScale() * GetScreenToLayoutWidth() : 1.0f);
+            pGroup->m_bHudReferenceLayout ? GetHudReferenceScale() * GetScreenToHudWidth() : 1.0f);
         if (bPerspective)
         {
             mPerspective[3] = PblVector3(

@@ -367,6 +367,20 @@ void HUD::ElementGroupBase::PostReadSetup()
     SetAlignment(eHAlign, eVAlign, true, true, true);
 }
 
+void HUD::ElementGroupBase::AnchorHudLayout(PblMatrix& rMatrix)
+{
+    const float fWidth = GetWidthPixelsFloat();
+    const float fHeight = GetHeightPixelsFloat();
+    if (fWidth < GetContainerViewWidth() && fHeight < GetContainerViewHeight())
+    {
+        AnchorHudMatrix(rMatrix, fWidth, fHeight);
+    }
+    else
+    {
+        AnchorHudMatrix(rMatrix);
+    }
+}
+
 // FUNCTION: SWBF2 0x0054ed90
 void HUD::ElementGroupBase::WriteData(HUD::File& file, unsigned int uTabs)
 {

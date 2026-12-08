@@ -1,6 +1,5 @@
 #include <new>
 #include <string.h>
-#include <math.h>
 
 #include "HUDManager.h"
 
@@ -50,28 +49,12 @@ static float ApplyHudReferenceLayout(RedScreenGroupElement* pGroup)
 // FUNCTION: SWBF2 0x00565060
 void AdjustScreenGroupAspect(RedScreenGroupElement* pGroup)
 {
-    float fHeight = RedInterfaceScreen::GetHudHeight();
-    float fHeight43 = RedInterfaceScreen::GetHudWidth() * 3.0f / 4.0f;
     const float fRes = ApplyHudReferenceLayout(pGroup);
-    if (fabsf(fHeight - fHeight43) < 2.0f)
-        return;
-
+    const float fHeight = (float)(int)RedInterfaceScreen::GetScreenHeight();
+    const float fStretch = 0.75f * (float)(int)RedInterfaceScreen::GetScreenWidth() / fHeight;
     PblVector3 vPos = pGroup->GetPosition();
-    if (fHeight43 > fHeight)
-    {
-        float fExtra = fHeight43 - fHeight;
-        float fY = fExtra * 0.5f;
-        float fScaleY = 1.0f - fExtra / fHeight;
-        const float fScreenWidth =
-            RedInterfaceScreen::ScreenToHudLayout((float)(int)RedInterfaceScreen::GetScreenWidth());
-        if (RedInterfaceScreen::IsWiderThan169())
-        {
-            const float fRatio = RedInterfaceScreen::GetHudWidth() / fScreenWidth;
-            fY = fHeight * 0.5f + (fY - fHeight * 0.5f) * fRatio;
-            fScaleY *= fRatio;
-        }
-        pGroup->SetMatrixPosScale(vPos.x, fY * fRes, fRes, fScaleY * fRes);
-    }
+    pGroup->SetMatrixPosScale(vPos.x, fHeight * 0.5f * (1.0f - 1.0f / fStretch), fRes,
+                              fRes / fStretch);
 }
 
 #pragma warning(disable : 4316)

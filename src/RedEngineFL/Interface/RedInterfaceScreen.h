@@ -109,6 +109,7 @@ public:
 
     static float GetHudWidth();
     static float GetHudHeight();
+    static float GetHudAreaWidth();
     static float GetHudLeft();
     static float GetHudLeftRelative();
     static float GetHudAspectRatio();
