@@ -1,6 +1,7 @@
 #pragma once
 
 #include <stddef.h>
+#include <stdio.h>
 
 #include "RedGroupElement.h"
 
@@ -78,6 +79,10 @@ public:
     void GetScale(float& fScaleX, float& fScaleY, float& fUnitX, float& fUnitY) const;
 
     void Render() const;
+
+    static void DumpLayout(FILE* pFile);
+    void RenderGroups(FILE* pDump, const char* pcDumpScreen) const;
+    float FrustumHeight() const;
 
     // FUNCTION: SWBF2 0x006c14c0
     void SetDimensions(unsigned int uiWidth, unsigned int uiHeight);

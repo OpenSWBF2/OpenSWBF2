@@ -6,6 +6,8 @@
 
 #include "RedInterfaceScreen.h"
 #include "RedBitmapElement.h"
+#include "RedBorderElement.h"
+#include "RedTextElement.h"
 #include "RedEngineFL/Util/RedLog.h"
 #include "Red3DModelElementLite.h"
 #include "RedHotSpot.h"
@@ -483,8 +485,82 @@ static void ProjectRectPoint(const PblMatrix& mContext, float fLocalX, float fLo
     rfY = (1.0f - fNY) * (float)RedInterfaceScreen::GetScreenHeight() * 0.5f;
 }
 
+static void ProjectRectBox(const PblMatrix& mContext, float fLeft, float fTop, float fRight,
+                           float fBottom, char* pcOut, size_t uiCap)
+{
+    const float afLocal[4][2] = {
+        { fLeft, fTop }, { fRight, fTop }, { fLeft, fBottom }, { fRight, fBottom }
+    };
+    float fX0 = 0.0f, fY0 = 0.0f, fX1 = 0.0f, fY1 = 0.0f;
+    for (unsigned int i = 0; i < 4; ++i)
+    {
+        float fX, fY;
+        ProjectRectPoint(mContext, afLocal[i][0], afLocal[i][1], fX, fY);
+        fX0 = i && fX0 < fX ? fX0 : fX;
+        fY0 = i && fY0 < fY ? fY0 : fY;
+        fX1 = i && fX1 > fX ? fX1 : fX;
+        fY1 = i && fY1 > fY ? fY1 : fY;
+    }
+    snprintf(pcOut, uiCap, "%.2f %.2f %.2f %.2f", fX0, fY0, fX1, fY1);
+}
+
+static void DumpRectLine(FILE* pDump, RedInterfaceElement* pElement, const PblMatrix& mContext,
+                         const char* pcScreen, unsigned int uiGroup, const char* pcPath,
+                         bool bVisible, unsigned char ucAlpha, float fSX, float fSY)
+{
+    const char* pcType = "other";
+    char acRect[96] = "- - - -";
+    char acText[96] = "- - - - - -";
+    float fLeft, fTop, fRight, fBottom;
+    if (pElement->IsGroup())
+    {
+        pcType = "group";
+    }
+    else if (pElement->IsModel())
+    {
+        pcType = "model";
+    }
+    else if (pElement->IsBitmap())
+    {
+        pcType = "bitmap";
+        static_cast<RedBitmapElement*>(pElement)->GetRect(fLeft, fTop, fRight, fBottom);
+        ProjectRectBox(mContext, fLeft, fTop, fRight, fBottom, acRect, sizeof(acRect));
+    }
+    else if (pElement->IsBorderElement())
+    {
+        pcType = "border";
+        float fBorderX, fBorderY;
+        static_cast<RedBorderElement*>(pElement)->GetBorderRect(fLeft, fTop, fRight, fBottom,
+                                                                fBorderX, fBorderY);
+        ProjectRectBox(mContext, fLeft, fTop, fRight, fBottom, acRect, sizeof(acRect));
+    }
+    else if (pElement->IsText())
+    {
+        pcType = "text";
+        RedTextElement* pText = static_cast<RedTextElement*>(pElement);
+        const RedFont* pFont = pText->GetFont();
+        if (pFont)
+        {
+            unsigned int uiBoxW, uiBoxH;
+            pText->GetTextBox(uiBoxW, uiBoxH);
+            snprintf(acText, sizeof(acText), "0x%08X %u %.4f %.4f %u %u", pFont->m_crcName,
+                     (unsigned int)pFont->GetHeight(), pText->m_fScaleX, pText->m_fScaleY, uiBoxW,
+                     uiBoxH);
+            if (bVisible && ucAlpha)
+            {
+                pText->GetRect(fLeft, fTop, fRight, fBottom);
+                ProjectRectBox(mContext, fLeft, fTop, fRight, fBottom, acRect, sizeof(acRect));
+            }
+        }
+    }
+    fprintf(pDump, "el %s %u/%s %s 0x%08X %p %d %d %u %s %.4f %.4f %s\n", pcScreen, uiGroup, pcPath,
+            pcType, pElement->m_crcName, (void*)pElement, (int)pElement->IsEnabled(), (int)bVisible,
+            (unsigned int)ucAlpha, acRect, fSX, fSY, acText);
+}
+
 static void LogRectTree(RedInterfaceElement* pElement, const PblMatrix& mParent, const char* pcScreen,
-                        unsigned int uiGroup, int iPersp, char* pcPath, size_t uiLen, size_t uiCap)
+                        unsigned int uiGroup, int iPersp, char* pcPath, size_t uiLen, size_t uiCap,
+                        FILE* pDump, bool bVisible, int iParentAlpha)
 {
     PblMatrix mContext = pElement->GetMatrix() * mParent;
     mContext.m[3][0] = floorf(mContext.m[3][0] + 0.5f);
@@ -498,8 +574,17 @@ static void LogRectTree(RedInterfaceElement* pElement, const PblMatrix& mParent,
     const float fSX = sqrtf((fAX - fOX) * (fAX - fOX) + (fAY - fOY) * (fAY - fOY));
     const float fSY = sqrtf((fBX - fOX) * (fBX - fOX) + (fBY - fOY) * (fBY - fOY));
 
+    bVisible = bVisible && pElement->IsEnabled();
+    const unsigned char ucAlpha = iParentAlpha < 0
+                                      ? pElement->m_color.a
+                                      : (unsigned char)((iParentAlpha * pElement->m_color.a) / 255);
     char acRect[96] = "-";
-    if (pElement->IsBitmap())
+    if (pDump)
+    {
+        DumpRectLine(pDump, pElement, mContext, pcScreen, uiGroup, uiLen ? pcPath : "root",
+                     bVisible, ucAlpha, fSX, fSY);
+    }
+    else if (pElement->IsBitmap())
     {
         float fLeft, fTop, fRight, fBottom;
         static_cast<RedBitmapElement*>(pElement)->GetRect(fLeft, fTop, fRight, fBottom);
@@ -509,11 +594,14 @@ static void LogRectTree(RedInterfaceElement* pElement, const PblMatrix& mParent,
         snprintf(acRect, sizeof(acRect), "%.1f,%.1f,%.1f,%.1f", fX0, fY0, fX1, fY1);
     }
 
-    LOG(LogRender, Verbose,
-        "Interface rect screen=%s group=%u path=%s on=%d persp=%d ox=%.1f oy=%.1f sx=%.4f "
-        "sy=%.4f rect=%s",
-        pcScreen, uiGroup, uiLen ? pcPath : "root", (int)pElement->IsEnabled(), iPersp, fOX, fOY,
-        fSX, fSY, acRect);
+    if (!pDump)
+    {
+        LOG(LogRender, Verbose,
+            "Interface rect screen=%s group=%u path=%s on=%d persp=%d ox=%.1f oy=%.1f sx=%.4f "
+            "sy=%.4f rect=%s",
+            pcScreen, uiGroup, uiLen ? pcPath : "root", (int)pElement->IsEnabled(), iPersp, fOX,
+            fOY, fSX, fSY, acRect);
+    }
 
     if (!pElement->IsGroup())
     {
@@ -534,61 +622,48 @@ static void LogRectTree(RedInterfaceElement* pElement, const PblMatrix& mParent,
                 uiNext = uiCap - 1;
             }
         }
-        LogRectTree(it, mContext, pcScreen, uiGroup, iPersp, pcPath, uiNext, uiCap);
+        LogRectTree(it, mContext, pcScreen, uiGroup, iPersp, pcPath, uiNext, uiCap, pDump, bVisible,
+                    pGroup->GetPropagateAlpha() ? (int)ucAlpha : -1);
         pcPath[uiLen] = '\0';
     }
 }
 
-// FUNCTION: SWBF2 0x006c0de0
-void RedInterfaceElement::Render(const PblMatrix& mParent, const RedColor& color)
+float RedInterfaceScreen::FrustumHeight() const
 {
-    if (!m_bEnabled)
-    {
-        return;
-    }
-
-    PblMatrix mContext = m_mLocal * mParent;
-
-    mContext.m[3][0] = floorf(mContext.m[3][0] + 0.5f);
-    mContext.m[3][1] = floorf(mContext.m[3][1] + 0.5f);
-
-    mContext.m[3][3] = 1.0f;
-
-    RenderUsingContext(mContext, m_color * color);
-
-    if (m_pHotSpot)
-    {
-        m_pHotSpot->SetContext(mContext);
-    }
+    return (float)m_uiHeightInPixels * sfWidth * sfHeight / ((float)m_uiWidthInPixels * sfHeight);
 }
 
-// FUNCTION: SWBF2 0x006c0f70
-void RedInterfaceScreen::Render() const
+void RedInterfaceScreen::DumpLayout(FILE* pFile)
 {
-    const bool bShadowMap = RedShadowMap::IsShadowMapEnabled();
-    if (bShadowMap)
+    const float fCotX = RedHotSpot::s_fCotHalfFOVx;
+    const float fCotY = RedHotSpot::s_fCotHalfFOVy;
+    const float fScaleX = gRedInterfaceScaleX;
+    const float fScaleY = gRedInterfaceScaleY;
+    const float fTranslateZ = gRedInterfaceTranslateZ;
+    const bool bPerspectiveHack = Red3DModelElementLite::sPerspectiveHackEnabled;
+    const float fPerspectiveLayoutScale = Red3DModelElementLite::sPerspectiveLayoutScale;
+    const RedInterfaceScreen* apScreen[2] = { FLRenderer::m_pViewInterfaceScreen[0],
+                                              &s_screenFull };
+    for (unsigned int i = 0; i < 2; ++i)
     {
-        RedShadowMap::_bShadowMapEnable = false;
+        if (apScreen[i])
+        {
+            RedHotSpot::s_fCotHalfFOVx = sfNear * 2.0f / sfWidth;
+            RedHotSpot::s_fCotHalfFOVy = sfNear * 2.0f / apScreen[i]->FrustumHeight();
+            apScreen[i]->RenderGroups(pFile, i ? "full" : "view0");
+        }
     }
-    const bool bFog = RedRenderer::GetFogEnable();
-    RedRenderer::SetFogEnable(false);
-    const RedCamera* pOldCamera = RedRenderer::GetCamera();
+    RedHotSpot::s_fCotHalfFOVx = fCotX;
+    RedHotSpot::s_fCotHalfFOVy = fCotY;
+    gRedInterfaceScaleX = fScaleX;
+    gRedInterfaceScaleY = fScaleY;
+    gRedInterfaceTranslateZ = fTranslateZ;
+    Red3DModelElementLite::SetPerspectiveHack(bPerspectiveHack);
+    Red3DModelElementLite::SetPerspectiveLayoutScale(fPerspectiveLayoutScale);
+}
 
-    // GLOBAL: SWBF2 0x0093e750
-    static RedCamera camera;
-    camera.SetMatrix(gMatrixIdentity);
-    camera.SetFrustum(sfNear, sfFar, sfWidth,
-                      (float)m_uiHeightInPixels * sfWidth * sfHeight /
-                          ((float)m_uiWidthInPixels * sfHeight));
-    RedRenderer::SetCamera(&camera);
-
-    const float fNearSceneStart = RedRenderer::pcGetNearSceneStart();
-    const float fNearSceneEnd = RedRenderer::pcGetNearSceneEnd();
-    RedRenderer::pcSetNearSceneStart(0.0f);
-    RedRenderer::pcSetNearSceneEnd(0.0f);
-    RedRenderer::BeginScene();
-    RedHotSpot::UpdateCamera();
-
+void RedInterfaceScreen::RenderGroups(FILE* pDump, const char* pcDumpScreen) const
+{
     gRedInterfaceScaleX = gRedInterfaceTranslateZ = 640.0f / (float)GetScreenWidth();
     gRedInterfaceScaleY = 480.0f / (float)GetScreenHeight();
     const float fDepth = (float)m_uiWidthInPixels / sfWidth;
@@ -633,7 +708,7 @@ void RedInterfaceScreen::Render() const
     mScreen.m[3][2] = 0.0f;
     mScreen.m[3][3] = 1.0f;
 
-    const bool bRectLog = BeginRectLog(this);
+    const bool bRectLog = !pDump && BeginRectLog(this);
     char acRectScreen[16] = "full";
     if (bRectLog && this != &s_screenFull)
     {
@@ -680,15 +755,70 @@ void RedInterfaceScreen::Render() const
             mScreen[3] = PblVector3((fX - 0.5f) * fScaleX, (fY - 0.5f) * fScaleY, -fDepth);
             mScreen.m[3][3] = 1.0f;
         }
-        if (bRectLog)
+        if (bRectLog || pDump)
         {
             char acPath[128] = "";
-            LogRectTree(pGroup, bPerspective ? mPerspective : mScreen, acRectScreen, uiRectGroup,
-                        (int)bPerspective, acPath, 0, sizeof(acPath));
+            LogRectTree(pGroup, bPerspective ? mPerspective : mScreen,
+                        pDump ? pcDumpScreen : acRectScreen, uiRectGroup, (int)bPerspective, acPath,
+                        0, sizeof(acPath), pDump, true, -1);
         }
         ++uiRectGroup;
-        it->Render(it->m_bUsePerspectiveHack ? mPerspective : mScreen, RedColor::WHITE);
+        if (!pDump)
+        {
+            it->Render(it->m_bUsePerspectiveHack ? mPerspective : mScreen, RedColor::WHITE);
+        }
     }
+}
+
+// FUNCTION: SWBF2 0x006c0de0
+void RedInterfaceElement::Render(const PblMatrix& mParent, const RedColor& color)
+{
+    if (!m_bEnabled)
+    {
+        return;
+    }
+
+    PblMatrix mContext = m_mLocal * mParent;
+
+    mContext.m[3][0] = floorf(mContext.m[3][0] + 0.5f);
+    mContext.m[3][1] = floorf(mContext.m[3][1] + 0.5f);
+
+    mContext.m[3][3] = 1.0f;
+
+    RenderUsingContext(mContext, m_color * color);
+
+    if (m_pHotSpot)
+    {
+        m_pHotSpot->SetContext(mContext);
+    }
+}
+
+// FUNCTION: SWBF2 0x006c0f70
+void RedInterfaceScreen::Render() const
+{
+    const bool bShadowMap = RedShadowMap::IsShadowMapEnabled();
+    if (bShadowMap)
+    {
+        RedShadowMap::_bShadowMapEnable = false;
+    }
+    const bool bFog = RedRenderer::GetFogEnable();
+    RedRenderer::SetFogEnable(false);
+    const RedCamera* pOldCamera = RedRenderer::GetCamera();
+
+    // GLOBAL: SWBF2 0x0093e750
+    static RedCamera camera;
+    camera.SetMatrix(gMatrixIdentity);
+    camera.SetFrustum(sfNear, sfFar, sfWidth, FrustumHeight());
+    RedRenderer::SetCamera(&camera);
+
+    const float fNearSceneStart = RedRenderer::pcGetNearSceneStart();
+    const float fNearSceneEnd = RedRenderer::pcGetNearSceneEnd();
+    RedRenderer::pcSetNearSceneStart(0.0f);
+    RedRenderer::pcSetNearSceneEnd(0.0f);
+    RedRenderer::BeginScene();
+    RedHotSpot::UpdateCamera();
+
+    RenderGroups(0, 0);
 
     RedRenderer::EndScene();
     RedRenderer::SetCamera(pOldCamera);

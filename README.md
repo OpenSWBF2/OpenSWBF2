@@ -40,6 +40,10 @@ The exe is written to `bin\{Platform}\{Config}\BattlefrontII.exe`, with its PDB 
 
 The build automatically finds the Steam install's GameData through Steam's registry entry, or set `SWBF2_GAMEDATA` to the desired GameData directory to use another copy.
 
+## Layout dump
+
+`-layoutdump <file> <turn> <screen>` writes the screen rectangle of every interface and HUD element to `<file>` at simulation turn `<turn>` and exits. `<screen>` is the script screen that must be current (`ifs_sideselect1` is the team select screen), or `-` for whatever is up. It works with `-norender`, so no window is needed. `tools\layoutdump.py draw` outlines a dump as a PNG and `tools\layoutdump.py diff` compares two dumps; the file format is in its header.
+
 ## x64 vendor DLLs
 
 The Win64 build takes its vendor DLLs from a folder outside the repo, named by the `SWBF2_VENDOR_X64` environment variable or `/p:SWBF2_VENDOR_X64=<folder>`. Put `steam_api64.dll` in it, taken from `redistributable_bin\win64\` of the Steamworks SDK release whose `redistributable_bin\steam_api.dll` is byte-identical to the retail `steam_api.dll` (file version 03.75.32.07). The build copies it only when its SHA-256 is the `SteamApi64Sha256` pin in `lib\vendor-pins.props` (`38f6a1dd1e738e142160322638dae7b88dabcc30eea3f15c58eb08c5341f9b29`) and fails otherwise. Without the folder the Win64 build still works, with Steam off.

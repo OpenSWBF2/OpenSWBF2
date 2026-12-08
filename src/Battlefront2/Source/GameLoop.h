@@ -51,6 +51,7 @@ static int Cleanup();
 
 static void PostRunComplete();
 static int EndRun();
+static void RefuseLayoutDump(const char* pcWhy);
 
 #ifdef OPENSWBF2_TEST
 static bool TakeRepeatPending();
