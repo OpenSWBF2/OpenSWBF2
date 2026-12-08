@@ -487,6 +487,7 @@ int ScriptCB_AddProfile(lua_State* L)
     PlayerProfile::SetCurProfile(iViewport);
     PlayerPrefs::mAllUserPrefs[0].pProfile = PlayerProfile::GetCurProfile();
     PlayerProfile::SetCurProfile(iViewport);
+    PlayerProfile::ApplyLiveDisplay();
 
     char acName[130];
     PblUnicode::ustrncnv(acName, pusName, sizeof(acName) / sizeof(acName[0]));
@@ -556,6 +557,7 @@ static void LoadProfileDoneCallback()
         }
     }
     PlayerProfile::SetCurProfile(iViewport);
+    PlayerProfile::ApplyLiveDisplay();
     LuaHelper::CallGlobalProc("ifs_saveop_LoadProfileDone", bSuccess);
 }
 
