@@ -100,6 +100,7 @@ BootDisplay::BootDisplay()
     mStatusText2.SetTextStyle(RedGlyphCacheElement::TEXT_STYLE_SHADOW);
     mStatusText2.Enable(false);
 
+    mStatusGroup.m_bReferenceLayout = true;
     mLobbyMode = false;
     mVisible = true;
 }
@@ -214,15 +215,19 @@ void BootDisplay::UpdateMode()
     }
     else if (mSpawnMode)
     {
-        mStatusText0.SetPosition((float)RedInterfaceScreen::GetScreenWidth() * 0.3f + 20.0f, 140.0f);
-        mStatusText1.SetPosition((float)RedInterfaceScreen::GetScreenWidth() * 0.3f + 20.0f, 155.0f);
-        mStatusText2.SetPosition((float)RedInterfaceScreen::GetScreenWidth() * 0.3f + 20.0f, 170.0f);
+        const float fLeft =
+            RedInterfaceScreen::ScreenToLayout((float)RedInterfaceScreen::GetScreenWidth() * 0.3f) + 20.0f;
+        mStatusText0.SetPosition(fLeft, 140.0f);
+        mStatusText1.SetPosition(fLeft, 155.0f);
+        mStatusText2.SetPosition(fLeft, 170.0f);
     }
     else
     {
-        mStatusText0.SetPosition(0.0f, (float)RedInterfaceScreen::GetScreenHeight() * 0.29f);
-        mStatusText1.SetPosition(0.0f, (float)RedInterfaceScreen::GetScreenHeight() * 0.29f + 15.0f);
-        mStatusText2.SetPosition(0.0f, (float)RedInterfaceScreen::GetScreenHeight() * 0.29f + 30.0f);
+        const float fTop =
+            RedInterfaceScreen::ScreenToLayout((float)RedInterfaceScreen::GetScreenHeight() * 0.29f);
+        mStatusText0.SetPosition(0.0f, fTop);
+        mStatusText1.SetPosition(0.0f, fTop + 15.0f);
+        mStatusText2.SetPosition(0.0f, fTop + 30.0f);
     }
 }
 

@@ -86,6 +86,7 @@ DamageArrowGroup::DamageArrowGroup()
                               RedBitmapElement::BITMAP_VALIGN_BOTTOM);
         arrow.mBitmap.SetMatrixPosRotScale(sData[i].mPosX, sData[i].mPosY, sData[i].mRot, 1.0f, 1.0f);
         arrow.mGroup.AddElement(&arrow.mBitmap);
+        arrow.mGroup.m_bReferenceLayout = true;
         arrow.mGroup.Enable(false);
         arrow.mGroup.Visible(false);
         arrow.mAlpha = 1.0f;
@@ -240,6 +241,7 @@ SquadCommandGroup::SquadCommandGroup()
     Enable(false);
     Visible(false);
     mAlpha = 1.0f;
+    m_bReferenceLayout = true;
     SetPosition(sPosX, sPosY);
 }
 
@@ -298,6 +300,7 @@ OutOfBoundsGroup::OutOfBoundsGroup(StatusDisplay* pParent) : mParent(pParent)
     mText.m_eStyle = RedGlyphCacheElement::TEXT_STYLE_SHADOW;
     mText.SetPosition(0.0f, 0.0f);
     AddElement(&mText);
+    m_bReferenceLayout = true;
     Enable(false);
     Visible(false);
 }
@@ -388,6 +391,7 @@ VoiceChatGroup::VoiceChatGroup(StatusDisplay* pParent) : mParent(pParent)
         mLines[i].mText.SetPosition(0.0f, (float)-i * 16.0f);
         AddElement(&mLines[i].mText);
     }
+    m_bReferenceLayout = true;
     Enable(false);
 }
 
@@ -407,7 +411,7 @@ void VoiceChatGroup::Bind(unsigned int hView)
     RedInterfaceScreen* pScreen = FLRenderer::GetInterfaceView(hView);
     float fWidth, fHeight, fOffsetX, fOffsetY;
     pScreen->GetSafeZone(fWidth, fHeight, fOffsetX, fOffsetY);
-    fWidth = (float)pScreen->m_uiWidthInPixels * fWidth;
+    fWidth = RedInterfaceScreen::ScreenToLayout((float)pScreen->m_uiWidthInPixels * fWidth);
     for (int i = 0; i < 4; ++i)
     {
         mLines[i].mText.SetFont(pFont);

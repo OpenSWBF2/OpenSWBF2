@@ -1239,6 +1239,7 @@ int GameLoop::PostLoad()
             mAttractInfoText.SetText(pText, true);
         }
         mAttractGroup.AddElement(&mAttractInfoText);
+        mAttractGroup.m_bReferenceLayout = true;
         mAttractGroup.Enable(true);
         for (unsigned int i = 0; i < CameraManager::Instance()->GetNumCameras(); ++i)
         {
@@ -1301,6 +1302,7 @@ int GameLoop::PostLoad()
     RedSceneManager::SetupStaticWorld();
 
     mWaitMessageGroup.SetPosition(0.0f, -30.0f);
+    mWaitMessageGroup.m_bReferenceLayout = true;
     mWaitMessageGroup.Enable(false);
     mWaitTextElement.SetIntercharacterSpacing(0);
     mWaitTextElement.SetTextStyle(RedGlyphCacheElement::TEXT_STYLE_SHADOW);

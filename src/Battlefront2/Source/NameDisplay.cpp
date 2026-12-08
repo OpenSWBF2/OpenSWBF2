@@ -90,6 +90,7 @@ void NameDisplay::Init()
         for (int j = 0; j < 64; ++j)
         {
             sNameDisplayThread[i]->mPlayerNames[j].Enable(false);
+            sNameDisplayThread[i]->mPlayerNames[j].m_bReferenceLayout = true;
             sNameDisplayThread[i]->mPlayerNames[j].AddElement(&sNameDisplayThread[i]->mPlayerNamesText[j]);
             sNameDisplayThread[i]->mPlayerNamesText[j].SetFont(RedFont::GAMEFONT_TINY);
             sNameDisplayThread[i]->mPlayerNamesText[j].SetIntercharacterSpacing(0);
@@ -319,11 +320,15 @@ bool NameDisplayThread::Update(float)
         }
         if (iOtherRiders > 0)
         {
-            group.SetScreenRelativePos(xOffset + vScreen.x * 0.5f, yOffset + vScreen.y * 0.5f);
+            group.SetScreenRelativePos(
+                RedInterfaceScreen::ScreenToLayoutRelativeX(xOffset + vScreen.x * 0.5f),
+                yOffset + vScreen.y * 0.5f);
         }
         else
         {
-            group.SetScreenRelativePos(vScreen.x * 0.5f + 0.5f, vScreen.y * 0.5f + 0.5f);
+            group.SetScreenRelativePos(
+                RedInterfaceScreen::ScreenToLayoutRelativeX(vScreen.x * 0.5f + 0.5f),
+                vScreen.y * 0.5f + 0.5f);
         }
         group.Enable(true);
     }

@@ -144,6 +144,7 @@ void QOSDisplay::InitClient()
     displayThread->ActivateThread(0, PER_FRAME);
 
     msgGroup.Enable(false);
+    msgGroup.m_bReferenceLayout = true;
     msgGroup.SetPosition(0.0f, 0.0f);
 
     hostQosText.Enable(false);
