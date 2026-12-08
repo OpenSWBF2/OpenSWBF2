@@ -1249,6 +1249,7 @@ bool GameState::GetKioskMode()
 // FUNCTION: SWBF2 0x0053b980
 void GameState::ShellState::Enter()
 {
+    GameLoop::RefuseLayoutDump("the game entered the shell, the dump needs a running mission");
     PreStateInit(false);
     ShellLoop::Init();
     GameSound::SetupDeferred();

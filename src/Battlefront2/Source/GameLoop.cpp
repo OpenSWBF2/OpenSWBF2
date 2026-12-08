@@ -123,6 +123,8 @@
 #include "RedEngineFL/Graphics/RedColor.h"
 #include "RedEngineFL/Interface/RedFont.h"
 #include "RedEngineFL/Interface/RedInterfaceScreen.h"
+#include "RedEngineFL/Interface/RedIFScreen.h"
+#include "RedEngineFL/Graphics/PC/pcDisplaySettings.h"
 #include "RedEngineFL/Interface/RedTextElement.h"
 #include "RedEngineFL/Memory/RedMemoryPool.h"
 #include "RedEngineFL/Util/RedLocalizeDB.h"
@@ -760,8 +762,109 @@ static bool sbExitPosted;
 static bool sbRunComplete;
 static int siRunExitCode;
 
+extern int pcWidth;
+extern int pcHeight;
+
+static bool sbLayoutDumpWritten;
+static unsigned int suLayoutDumpLastTurn;
+static unsigned int suLayoutDumpIdleUpdates;
+static const unsigned int kuLayoutDumpIdleLimit = 10000;
+
+void GameLoop::RefuseLayoutDump(const char* pcWhy)
+{
+    if (gLayoutDumpTurn && !sbLayoutDumpWritten)
+    {
+        LOG(LogCore, Error, "Layout dump: %s", pcWhy);
+        _exit(3);
+    }
+}
+
+static void CheckLayoutDump()
+{
+    if (sbLayoutDumpWritten || sbExitPosted)
+    {
+        return;
+    }
+    if (NetGame::IsEnabled() && !NetGame::IsHost())
+    {
+        GameLoop::RefuseLayoutDump("a network client does not run the simulation turns");
+    }
+    if (suDigestTurns != suLayoutDumpLastTurn)
+    {
+        suLayoutDumpLastTurn = suDigestTurns;
+        suLayoutDumpIdleUpdates = 0;
+    }
+    else if (++suLayoutDumpIdleUpdates >= kuLayoutDumpIdleLimit)
+    {
+        LOG(LogCore, Error, "Layout dump: no simulation turn in %u updates, stopped at turn %u",
+            suLayoutDumpIdleUpdates, suDigestTurns);
+        _exit(3);
+    }
+}
+
+static void WriteLayoutDump()
+{
+    if (sbLayoutDumpWritten || sbExitPosted || suDigestTurns < (unsigned int)gLayoutDumpTurn)
+    {
+        return;
+    }
+    const IFScreen* pScreen = IFScreen::GetCurScreen(0);
+    const char* pcScreen = pScreen && pScreen->GetNameStr()[0] ? pScreen->GetNameStr() : "-";
+    if (gLayoutDumpScreen[0] && _stricmp(pcScreen, gLayoutDumpScreen) != 0)
+    {
+        if (suDigestTurns >= (unsigned int)gLayoutDumpTurn + 600)
+        {
+            LOG(LogCore, Error, "Layout dump: screen %s not current by turn %u, current screen %s",
+                gLayoutDumpScreen, suDigestTurns, pcScreen);
+            _exit(3);
+        }
+        return;
+    }
+    const unsigned int uiWidth = RedInterfaceScreen::GetScreenWidth();
+    const unsigned int uiHeight = RedInterfaceScreen::GetScreenHeight();
+    if (pcWidth && (uiWidth != (unsigned int)pcWidth || uiHeight != (unsigned int)pcHeight))
+    {
+        LOG(LogCore, Error, "Layout dump: screen is %ux%u, -resolution asked for %dx%d", uiWidth,
+            uiHeight, pcWidth, pcHeight);
+        _exit(3);
+    }
+    FILE* pFile = fopen(gLayoutDumpPath, "w");
+    if (!pFile)
+    {
+        LOG(LogCore, Error, "Layout dump: cannot write %s", gLayoutDumpPath);
+        _exit(3);
+    }
+    fprintf(pFile, "screen %u %u hudscale %u mission %s turn %u ifscreen %s\n", uiWidth, uiHeight,
+            DisplayCfg::gDisplay.uiHudScale,
+            GameLoop::mMissionScript[0] ? GameLoop::mMissionScript : "-", suDigestTurns, pcScreen);
+    for (HUD::Element* pElement = HUD::Element::GetFirst(); pElement;
+         pElement = HUD::Element::GetNext(pElement))
+    {
+        const HUD::Item::Factory* pFactory = pElement->GetFactory();
+        const char* pcFactory = pFactory ? pFactory->GetName() : 0;
+        const char* pcName = pElement->GetName();
+        fprintf(pFile, "hud %p %s %s\n", (void*)&pElement->GetRedInterfaceElement(),
+                pcFactory ? pcFactory : "-", pcName ? pcName : "-");
+    }
+    RedInterfaceScreen::DumpLayout(pFile);
+    fclose(pFile);
+    sbLayoutDumpWritten = true;
+    LOG(LogCore, Inform, "Layout dump written turn=%u screen=%s file=%s", suDigestTurns, pcScreen,
+        gLayoutDumpPath);
+    GameLoop::PostRunComplete();
+}
+
 int GameLoop::EndRun()
 {
+    if (gLayoutDumpTurn && !sbLayoutDumpWritten)
+    {
+        LOG(LogCore, Error, "Layout dump: the run ended at turn %u before the dump was written",
+            suDigestTurns);
+        if (siRunExitCode == 0)
+        {
+            siRunExitCode = 3;
+        }
+    }
     if (sbRunComplete)
     {
         LOG(LogCore, Inform, "Frames count=%d", RedLog::gFrame);
@@ -823,6 +926,8 @@ int GameLoop::Init()
     SoldierTrace::Init();
     sbRunningLogged = false;
     suDigestTurns = 0;
+    suLayoutDumpLastTurn = 0;
+    suLayoutDumpIdleUpdates = 0;
     pcProgress::MissionStart();
 #ifdef OPENSWBF2_RIDERLINK
     RiderLink::NoteMissionStart();
@@ -1284,6 +1389,10 @@ void GameLoop::UpdateDedicatedMsg(float fDeltaTime)
 // FUNCTION: SWBF2 0x005323e0
 void GameLoop::Update(float fDeltaTime, float fSystemDeltaTime)
 {
+    if (gLayoutDumpTurn)
+    {
+        CheckLayoutDump();
+    }
     SyncDisplayLayout();
     if (g_InGameMoviePlayerState)
     {
@@ -1625,6 +1734,10 @@ void GameLoop::Update(float fDeltaTime, float fSystemDeltaTime)
     NetGame::EnterClient();
     GuiManager::UpdateAll(fSystemDeltaTime);
     NetGame::LeaveClient();
+    if (gLayoutDumpTurn)
+    {
+        WriteLayoutDump();
+    }
     SaveGameManager::Update(GameLoop::sDeltaTime);
 
     gPrevFrameTime = frameTimer.GetTime();

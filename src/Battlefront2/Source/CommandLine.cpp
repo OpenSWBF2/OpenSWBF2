@@ -64,6 +64,9 @@ char CollisionDump::gScanPath[CollisionDump::kPathSize];
 char CollisionDump::gDumpPath[CollisionDump::kPathSize];
 float CollisionDump::gDumpRect[4];
 int gDigestDetail;
+char gLayoutDumpPath[260];
+char gLayoutDumpScreen[64];
+int gLayoutDumpTurn;
 int gSoakTurns;
 bool gMissionOnCommandLine;
 bool gFactoryLog;
@@ -707,6 +710,35 @@ void ParseCommandLine(int iArgc, char** const apcArgv)
             strlcpy(CollisionDump::gDumpPath, apcArgv[i + 1], sizeof(CollisionDump::gDumpPath));
             memcpy(CollisionDump::gDumpRect, afRect, sizeof(afRect));
             i += 5;
+            continue;
+        }
+
+        if (_stricmp(apcArgv[i] + 1, "layoutdump") == 0)
+        {
+            const bool bArgs = i + 3 < iArgc;
+            const char* pcFile = bArgs ? apcArgv[i + 1] : "";
+            const char* pcTurn = bArgs ? apcArgv[i + 2] : "";
+            const char* pcScreen = bArgs ? apcArgv[i + 3] : "";
+            char* pcEnd = 0;
+            const unsigned long ulTurn = strtoul(pcTurn, &pcEnd, 10);
+            if (!bArgs || pcTurn[0] < '0' || pcTurn[0] > '9' || *pcEnd || ulTurn == 0 ||
+                ulTurn > 100000ul || !pcFile[0] || strlen(pcFile) >= sizeof(gLayoutDumpPath) ||
+                !pcScreen[0] || (pcScreen[0] == '-' && pcScreen[1]) ||
+                strlen(pcScreen) >= sizeof(gLayoutDumpScreen))
+            {
+                LOG(LogCore, Error,
+                    "-layoutdump needs <file> <turn from 1 to 100000> <screen name, or - for any>");
+                _exit(2);
+            }
+            if (remove(pcFile) != 0 && errno != ENOENT)
+            {
+                LOG(LogCore, Error, "Layout dump: cannot remove the old %s", pcFile);
+                _exit(3);
+            }
+            strcpy(gLayoutDumpPath, pcFile);
+            gLayoutDumpTurn = (int)ulTurn;
+            strcpy(gLayoutDumpScreen, strcmp(pcScreen, "-") == 0 ? "" : pcScreen);
+            i += 3;
             continue;
         }
 
