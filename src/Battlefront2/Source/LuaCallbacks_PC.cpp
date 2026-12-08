@@ -1324,6 +1324,23 @@ int Lua_Callbacks::ScriptCB_GetDisplayOptions(lua_State* L)
     }
     lua_rawset(LuaHelper::mState, -3);
 
+    unsigned int uiAnisotropyMax = 0;
+    const unsigned int uiAnisotropyLevel = RedRenderer::pcAnisotropyLevel(rDisplay.uiAnisotropy, uiAnisotropyMax);
+    lua_pushstring(LuaHelper::mState, "anisotropies");
+    lua_newtable(LuaHelper::mState);
+    PblUnicode::usnprintf(usLabel, 255, "Off");
+    usLabel[255] = 0;
+    AddDisplayEntry(1, usLabel, 0);
+    int iAnisotropyRow = 2;
+    for (unsigned int uiLevel = 2; uiLevel <= DisplayCfg::kAnisotropyMax && uiLevel <= uiAnisotropyMax; uiLevel *= 2)
+    {
+        PblUnicode::usnprintf(usLabel, 255, "%dx", (int)uiLevel);
+        usLabel[255] = 0;
+        AddDisplayEntry(iAnisotropyRow++, usLabel, (int)uiLevel);
+    }
+    lua_rawset(LuaHelper::mState, -3);
+    LuaHelper::TableWriteVal("anisotropyshown", (int)uiAnisotropyLevel);
+
     static char sacCapsLogged[32] = "";
     static int siCapsSel = -2;
     const int iCapsSel = bAuto ? kMenuFpsAuto : (int)rDisplay.uiFps;

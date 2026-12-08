@@ -454,19 +454,21 @@ void FLRenderer::Init(bool bUberMode)
     RedSceneManager::Init();
 
     RedLodManager::Init(4);
+    const int iFactor = (int)RedLodManager::GetBudgetFactor();
     RedLodManager::SetClassMaxCost(2, 100, 18000, 0, 1000, 40000);
     RedLodManager::SetFadeSpeed(2, 10.0f);
     RedLodManager::SetClassLodHint(2, 100, 0, 0);
-    RedLodManager::SetClassMaxCost(1, 600, 100000, 22000, 22000, 40000);
+    RedLodManager::SetClassMaxCost(1, 600 * iFactor, 100000 * iFactor, 22000 * iFactor, 22000 * iFactor,
+                                    40000 * iFactor);
     RedLodManager::SetFadeSpeed(1, 5.0f);
     RedLodManager::SetClassLodHint(1, 12000, 2000, 1000);
     if (bUberMode)
     {
-        RedLodManager::SetClassMaxCost(3, 1500, 10000, 10000, 10000, 40000);
+        RedLodManager::SetClassMaxCost(3, 1500 * iFactor, 10000, 10000, 10000, 40000);
     }
     else
     {
-        RedLodManager::SetClassMaxCost(3, 300, 1000, 1000, 1000, 40000);
+        RedLodManager::SetClassMaxCost(3, 300 * iFactor, 1000, 1000, 1000, 40000);
     }
     RedLodManager::SetFadeSpeed(3, 10.0f);
     RedLodManager::SetClassMaxCost(0, 200, 50000, 3000, 3000, 40000);

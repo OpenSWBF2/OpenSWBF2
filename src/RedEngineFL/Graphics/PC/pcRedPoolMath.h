@@ -5,13 +5,9 @@ namespace PoolMath
 
 inline bool PoolAlloc(unsigned int uiPoolSize, unsigned int& uiOffset, unsigned int uiCount, unsigned int& uiStart)
 {
-    if (uiCount >= uiPoolSize)
+    if (uiCount > uiPoolSize - uiOffset)
     {
         return false;
-    }
-    if (uiOffset + uiCount >= uiPoolSize)
-    {
-        uiOffset = 0;
     }
     uiStart = uiOffset;
     uiOffset += uiCount;

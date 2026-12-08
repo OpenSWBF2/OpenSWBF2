@@ -152,7 +152,8 @@ RedSceneManager::RedSceneManager()
 {
     sInstance = this;
     mDoScene = true;
-    mTransparentObjects = new PblHeap<RedSceneObject*, float>(1024, FLT_MAX, 0);
+    mTransparentObjects =
+        new PblHeap<RedSceneObject*, float>(1024 * (int)RedLodManager::GetBudgetFactor(), FLT_MAX, 0);
     mTransparentPhase = false;
     mState = 0;
 }
@@ -499,7 +500,6 @@ void RenderFarObjects()
     int iMax = Min(sMaxNumFarObjects, 256);
     int iClass2Budget = 10;
     sMaxNumFarObjects = iMax;
-    float fMinRatio = fMinScreenSize * fMinScreenSize / 798720.0f;
 
     for (; iCount < iMax; ++iCount)
     {
@@ -538,6 +538,8 @@ void RenderFarObjects()
         float fDist = DotProduct(p->GetRenderPos() - sRedSceneCamera.mPosition, sRedSceneCamera.mFront)
                     + p->_Sphere.w;
         float fLimit = p->_Sphere.w + fFarRange;
+        float fMinRatio = fMinScreenSize * fMinScreenSize /
+                          (float)RedLodManager::GetPixelCount(p->_pLodData->_LodClass);
         if (!(fDist >= fLimit || fMinRatio > p->_Sphere.w * p->_Sphere.w / (fDist * fDist)))
         {
             if (fDist >= fLimit - 20.0f)

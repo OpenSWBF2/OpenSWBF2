@@ -25,6 +25,9 @@ namespace RedLodManager
     void Cleanup();
     void Init(int iNumClass);
     float GetMinScreenSize();
+    unsigned int GetBudgetFactor();
+    unsigned int GetPixelCount(int iClass);
+    int GetRenderingClass();
     bool IsFull(int iClass);
     void Render(unsigned int uiFlags);
     void SetClassLodHint(int iClass, int iHint0, int iHint1, int iHint2);
