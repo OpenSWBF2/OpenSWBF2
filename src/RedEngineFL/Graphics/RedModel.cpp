@@ -365,6 +365,11 @@ void RedModel::Render(const PblMatrix* pMatrix, const RedPose* pPose, const RedC
         memset(apBoneMatrices, 0, _pSkeleton->m_uiNumBones * sizeof(apBoneMatrices[0]));
     }
 
+    if (!pWorld)
+    {
+        return;
+    }
+
     if (color.a > 0)
     {
         for (int i = 0; i < _iNumSegments; ++i)
@@ -425,6 +430,10 @@ void RedModel::Render(const PblMatrix* pMatrix, const RedPose* pPose, const RedC
                 {
                     PblMatrix mBone = pPose->_GetBoneMatrix(uiBone) * *pMatrix;
                     apBoneMatrices[uiBone] = RedRenderer::AllocMatrixInCache(mBone);
+                    if (!apBoneMatrices[uiBone])
+                    {
+                        continue;
+                    }
                 }
                 const RedColor* pColor =
                     (_apSegments[i]->IsTransparent() || color.a < 0xff) ? &colorCopy : &color;

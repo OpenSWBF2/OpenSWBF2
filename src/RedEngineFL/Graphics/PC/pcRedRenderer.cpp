@@ -25,6 +25,7 @@
 #include "pcRedTexture.h"
 #include "pcRedVertexBuffer.h"
 #include "pcRedPoolMath.h"
+#include "RedEngineFL/Util/RedLodManager.h"
 #include "pcDisplaySettings.h"
 #include "pcDisplayLogic.h"
 #include "pcRenderTier.h"
@@ -152,6 +153,18 @@ RedDepthSurface* RedRenderer::pcGetDepthTarget()
 const RedGpuCaps& RedRenderer::pcGetDeviceCaps()
 {
     return m_deviceCaps;
+}
+
+unsigned int RedRenderer::pcAnisotropyLevel(unsigned int uiSetting, unsigned int& ruiMax)
+{
+    ruiMax = (m_deviceCaps.TextureFilterCaps & D3DPTFILTERCAPS_MINFANISOTROPIC) ? m_deviceCaps.MaxAnisotropy : 0;
+    const unsigned int uiLimit = uiSetting < ruiMax ? uiSetting : ruiMax;
+    unsigned int uiLevel = 0;
+    for (unsigned int uiStep = 2; uiStep <= DisplayCfg::kAnisotropyMax && uiStep <= uiLimit; uiStep *= 2)
+    {
+        uiLevel = uiStep;
+    }
+    return uiLevel;
 }
 
 // FUNCTION: SWBF2 0x006b8500
@@ -767,7 +780,43 @@ RedColor RedRenderer::m_colorFog = RedColor::BLACK;
 int GetPhasePass_(RenderPhaseT ePhase);
 unsigned int GetShaderID_(const pcRedShader* pShader, const RenderItem* pItem, unsigned int uiPass);
 
- 
+enum RenderPoolT
+{
+    RENDERPOOL_ITEMS,
+    RENDERPOOL_MATRICES,
+    RENDERPOOL_LIGHTING,
+    RENDERPOOL_TRANSPARENT,
+    RENDERPOOL_POSTTRANSPARENT,
+    RENDERPOOL_PRESHADOW
+};
+
+static unsigned int sRenderPoolFullLogged;
+static bool sRenderPoolTooLargeLogged;
+
+static void LogRenderPoolFull(RenderPoolT ePool)
+{
+    static const char* const kNames[] = {"items", "matrices", "lighting", "trans", "post", "preshadow"};
+    static const unsigned int kSizes[] = {RedRenderer::kRenderItemPoolSize, RedRenderer::kMatrixPoolSize,
+                                          RedRenderer::kLightingStatePoolSize, RedRenderer::kTransparentHeapSize,
+                                          RedRenderer::kPostTransparentHeapSize, RedRenderer::kPreShadowHeapSize};
+    const unsigned int uiBit = 1u << ePool;
+    if (sRenderPoolFullLogged & uiBit)
+    {
+        return;
+    }
+    sRenderPoolFullLogged |= uiBit;
+    LOG(LogRender, Warning, "Render pool full pool=%s size=%u class=%d", kNames[ePool], kSizes[ePool],
+        RedLodManager::GetRenderingClass());
+}
+
+static void ResetLightingStatePool()
+{
+    RedRenderer::m_uiCurLightingStatePoolOffset = 0;
+    if (RedRenderer::m_pLightingState == &RedRenderer::m_aLightingStatePool[RedRenderer::kLightingStateUnavailable])
+    {
+        RedRenderer::m_pLightingState = &RedRenderer::m_aLightingStatePool[RedRenderer::kLightingStateBlack];
+    }
+}
 
 // FUNCTION: SWBF2 0x006b88f0
 void RedRenderer::pcRenderPrimitive(pcRedPrimitive* pPrim, pcRedShader* pShader,
@@ -782,9 +831,27 @@ void RedRenderer::pcRenderPrimitive(pcRedPrimitive* pPrim, pcRedShader* pShader,
         uiFlags |= 0x10;
     }
 
-    if (m_curRenderItemOffset >= 0x128c)
+    if (!PoolMath::RenderItemHasRoom(m_curRenderItemOffset, kRenderItemPoolSize))
+    {
+        LogRenderPoolFull(RENDERPOOL_ITEMS);
+        return;
+    }
+
+    if (!(uiFlags & 0x10) && m_pLightingState == &m_aLightingStatePool[kLightingStateUnavailable])
     {
         return;
+    }
+
+    int iSavedMatrixOffset = m_uiCurMatrixPoolOffset;
+    const PblMatrix* pmObjWorld = &mWorld;
+    if (!(uiFlags & 0x1000000) &&
+        (&mWorld < &m_amMatrixPool[0] || &mWorld >= &m_amMatrixPool[kMatrixPoolSize]))
+    {
+        pmObjWorld = AllocMatrixInCache(mWorld);
+        if (!pmObjWorld)
+        {
+            return;
+        }
     }
 
     unsigned int uiRVF = pPrim->m_vertexFormat->m_uiVertexBufferRVF;
@@ -796,18 +863,7 @@ void RedRenderer::pcRenderPrimitive(pcRedPrimitive* pPrim, pcRedShader* pShader,
     pItem->uiShaderState = 0;
     pItem->pPrim = pPrim;
     pItem->pPrim->AddRef();
-
-    int iSavedMatrixOffset = m_uiCurMatrixPoolOffset;
-    if (!(uiFlags & 0x1000000) &&
-        (&mWorld < &m_amMatrixPool[0] || &mWorld >= &m_amMatrixPool[3062]))
-    {
-
-        pItem->pmObjWorld = (PblMatrix*)AllocMatrixInCache(mWorld);
-    }
-    else
-    {
-        pItem->pmObjWorld = (PblMatrix*)&mWorld;
-    }
+    pItem->pmObjWorld = (PblMatrix*)pmObjWorld;
 
     pItem->tweakColor = tweakColor;
     pItem->pShadingState = pShadingState;
@@ -826,8 +882,8 @@ void RedRenderer::pcRenderPrimitive(pcRedPrimitive* pPrim, pcRedShader* pShader,
     unsigned int uiEnvState = 0;
     if (uiFlags & 0x10)
     {
-        pItem->pLightingState = (uiRVF & 0x100) ? &m_aLightingStatePool[2048]
-                                                : &m_aLightingStatePool[2049];
+        pItem->pLightingState = (uiRVF & 0x100) ? &m_aLightingStatePool[kLightingStateBlack]
+                                                : &m_aLightingStatePool[kLightingStateWhite];
     }
     else
     {
@@ -1027,7 +1083,7 @@ void RedRenderer::pcRenderPrimitive(pcRedPrimitive* pPrim, pcRedShader* pShader,
 
             unsigned int uiZState = pItem->pRootShader->GetZPrepassState();
             const bool bZStateAccepted = m_systemShaders[SYSTEM_SHADER_ZPREPASS]->AcceptState(uiZState);
-            const bool bZPrepassPoolHasRoom = PoolMath::RenderItemHasRoom(m_curRenderItemOffset, 0x128c);
+            const bool bZPrepassPoolHasRoom = PoolMath::RenderItemHasRoom(m_curRenderItemOffset, kRenderItemPoolSize);
             if (bZStateAccepted && bZPrepassPoolHasRoom)
             {
                 unsigned int uiZPassCaps =
@@ -1049,7 +1105,7 @@ void RedRenderer::pcRenderPrimitive(pcRedPrimitive* pPrim, pcRedShader* pShader,
                 pCopy->uiCurrentShader = 0;
                 pCopy->uiShaderState = uiZState;
                 pCopy->flags |= 0x10;
-                pCopy->pLightingState = &m_aLightingStatePool[2049];
+                pCopy->pLightingState = &m_aLightingStatePool[kLightingStateWhite];
 
                 unsigned char copyLow =
                     (unsigned char)internalGetTransformAndLightingID(uiRVF, uiEnvState, uiZPassCaps);
@@ -1065,11 +1121,15 @@ void RedRenderer::pcRenderPrimitive(pcRedPrimitive* pPrim, pcRedShader* pShader,
                 copyKey.translucent.pass = 2;
                 copyKey.translucent.translucent = 1;
 
-                m_preShadowTransparentItems.Push(pCopy, ~copyKey.id);
+                if (!m_preShadowTransparentItems.Push(pCopy, ~copyKey.id))
+                {
+                    LogRenderPoolFull(RENDERPOOL_PRESHADOW);
+                    pCopy->Free();
+                }
             }
             else if (bZStateAccepted)
             {
-                ensure(bZPrepassPoolHasRoom);
+                LogRenderPoolFull(RENDERPOOL_ITEMS);
             }
         }
         else if ((uiFlags & 0x20000000) &&
@@ -1097,6 +1157,7 @@ void RedRenderer::pcRenderPrimitive(pcRedPrimitive* pPrim, pcRedShader* pShader,
     SortHeap* eighth = &buckets[GetPhasePass_(RENDERPHASE_POSTSHADOW)];
 
     TransparentHeap<RenderItem*, unsigned int>* list;
+    RenderPoolT eListPool;
     switch (phase)
     {
     case 1:
@@ -1111,11 +1172,8 @@ void RedRenderer::pcRenderPrimitive(pcRedPrimitive* pPrim, pcRedShader* pShader,
         }
         return;
     case 2:
-        if (m_preShadowTransparentItems.m_iCount > m_preShadowTransparentItems.m_iMaxSize)
-        {
-            return;
-        }
         list = &m_preShadowTransparentItems;
+        eListPool = RENDERPOOL_PRESHADOW;
         break;
     case 4:
         if (fourth->_numElements > 0x2000000)
@@ -1132,22 +1190,20 @@ void RedRenderer::pcRenderPrimitive(pcRedPrimitive* pPrim, pcRedShader* pShader,
         eighth->Push(pItem, ~key.id);
         return;
     case 32:
-        if (m_posttransparentItems.m_iCount > m_posttransparentItems.m_iMaxSize)
-        {
-            return;
-        }
         list = &m_posttransparentItems;
+        eListPool = RENDERPOOL_POSTTRANSPARENT;
         break;
     default:
-        if (m_transparentItems.m_iCount > m_transparentItems.m_iMaxSize)
-        {
-            return;
-        }
         list = &m_transparentItems;
+        eListPool = RENDERPOOL_TRANSPARENT;
         break;
     }
 
-    list->Push(pItem, ~key.id);
+    if (!list->Push(pItem, ~key.id))
+    {
+        LogRenderPoolFull(eListPool);
+        pItem->Free();
+    }
 }
 
 template <class ITEM, class KEY>
@@ -1526,18 +1582,20 @@ void RedRenderer::Init()
     RedRenderer::m_curRenderItemOffset = 0;
     RedRenderer::m_uiCurMatrixPoolOffset = 0;
     RedRenderer::m_uiCurLightingStatePoolOffset = 0;
+    sRenderPoolFullLogged = 0;
+    sRenderPoolTooLargeLogged = false;
 
-    memset(&RedRenderer::m_aLightingStatePool[2048], 0, sizeof(RedLightingState));
-    memset(&RedRenderer::m_aLightingStatePool[2049], 0, sizeof(RedLightingState));
-    memset(&RedRenderer::m_aLightingStatePool[2050], 0, sizeof(RedLightingState));
+    memset(&RedRenderer::m_aLightingStatePool[RedRenderer::kLightingStateBlack], 0, sizeof(RedLightingState));
+    memset(&RedRenderer::m_aLightingStatePool[RedRenderer::kLightingStateWhite], 0, sizeof(RedLightingState));
+    memset(&RedRenderer::m_aLightingStatePool[RedRenderer::kLightingStateDefault], 0, sizeof(RedLightingState));
 
-    RedRenderer::m_aLightingStatePool[2048].ambientLight = RedAmbientLight::BLACK;
-    RedRenderer::m_aLightingStatePool[2048].pDirectionalLights[0] = &RedDirectionalLight::BLACK;
+    RedRenderer::m_aLightingStatePool[RedRenderer::kLightingStateBlack].ambientLight = RedAmbientLight::BLACK;
+    RedRenderer::m_aLightingStatePool[RedRenderer::kLightingStateBlack].pDirectionalLights[0] = &RedDirectionalLight::BLACK;
 
-    RedRenderer::m_aLightingStatePool[2049].ambientLight = RedAmbientLight::WHITE;
-    RedRenderer::m_aLightingStatePool[2049].pDirectionalLights[0] = &RedDirectionalLight::BLACK;
+    RedRenderer::m_aLightingStatePool[RedRenderer::kLightingStateWhite].ambientLight = RedAmbientLight::WHITE;
+    RedRenderer::m_aLightingStatePool[RedRenderer::kLightingStateWhite].pDirectionalLights[0] = &RedDirectionalLight::BLACK;
 
-    RedRenderer::m_pLightingState = &RedRenderer::m_aLightingStatePool[2048];
+    RedRenderer::m_pLightingState = &RedRenderer::m_aLightingStatePool[RedRenderer::kLightingStateBlack];
 
     m_lightingScale = 1.0f;
     m_lightingScaleColor = RedColor::WHITE;
@@ -2782,7 +2840,7 @@ void RedRenderer::internalResetState()
     rNormalized.fWidth = 1.0f;
     pcSetViewport(rNormalized);
 
-    RedRenderer::m_pLightingState = &RedRenderer::m_aLightingStatePool[2048];
+    RedRenderer::m_pLightingState = &RedRenderer::m_aLightingStatePool[RedRenderer::kLightingStateBlack];
     RedRenderer::m_curVertexShader = 0;
     RedRenderer::m_curPixelShader = 0;
     RedRenderer::m_curFormat = 0;
@@ -3264,7 +3322,7 @@ void RedRenderer::pcFlush(unsigned int uiPhases)
         if (!(uiPhases & 0x80000000))
         {
             RedRenderer::m_uiCurMatrixPoolOffset = 0;
-            RedRenderer::m_uiCurLightingStatePoolOffset = 0;
+            ResetLightingStatePool();
         }
     }
 }
@@ -3422,9 +3480,19 @@ PblMatrix* RedRenderer::AllocBoneMatricesInCache(unsigned int uiCount)
 {
     unsigned int uiOffset = (unsigned int)RedRenderer::m_uiCurMatrixPoolOffset;
     unsigned int uiStart = 0;
-    const bool bBoneMatrixPoolHasRoom = PoolMath::PoolAlloc(3062, uiOffset, uiCount, uiStart);
-    if (!ensure(bBoneMatrixPoolHasRoom))
+    if (uiCount > kMatrixPoolSize)
     {
+        if (!sRenderPoolTooLargeLogged)
+        {
+            sRenderPoolTooLargeLogged = true;
+            LOG(LogRender, Error, "Render pool request too large pool=matrices count=%u size=%u", uiCount,
+                kMatrixPoolSize);
+        }
+        return 0;
+    }
+    if (!PoolMath::PoolAlloc(kMatrixPoolSize, uiOffset, uiCount, uiStart))
+    {
+        LogRenderPoolFull(RENDERPOOL_MATRICES);
         return 0;
     }
     RedRenderer::m_uiCurMatrixPoolOffset = uiOffset;
@@ -3435,8 +3503,16 @@ PblMatrix* RedRenderer::AllocBoneMatricesInCache(unsigned int uiCount)
 RedLightingState* RedRenderer::AllocLightingStateInCache()
 {
     unsigned int uiIndex = RedRenderer::m_uiCurLightingStatePoolOffset;
+    if (uiIndex >= kLightingStatePoolSize)
+    {
+        LogRenderPoolFull(RENDERPOOL_LIGHTING);
+        uiIndex = kLightingStateUnavailable;
+    }
+    else
+    {
+        RedRenderer::m_uiCurLightingStatePoolOffset = uiIndex + 1;
+    }
     RedLightingState* pState = &m_aLightingStatePool[uiIndex];
-    RedRenderer::m_uiCurLightingStatePoolOffset = (uiIndex + 1 < 2048 ? uiIndex : 0) + 1;
     memset(pState, 0, sizeof(RedLightingState));
     return pState;
 }
@@ -3444,14 +3520,25 @@ RedLightingState* RedRenderer::AllocLightingStateInCache()
 // FUNCTION: SWBF2 0x006b02e0
 const PblMatrix* RedRenderer::AllocMatrixInCache(const PblMatrix& mat)
 {
-    PblMatrix* pMatrix = &RedRenderer::m_amMatrixPool[RedRenderer::m_uiCurMatrixPoolOffset];
-    if (RedRenderer::m_uiCurMatrixPoolOffset + 1 >= 3062)
+    if (RedRenderer::m_uiCurMatrixPoolOffset >= kMatrixPoolSize)
     {
-        RedRenderer::m_uiCurMatrixPoolOffset = 0;
+        LogRenderPoolFull(RENDERPOOL_MATRICES);
+        return 0;
     }
+    PblMatrix* pMatrix = &RedRenderer::m_amMatrixPool[RedRenderer::m_uiCurMatrixPoolOffset];
     *pMatrix = mat;
     RedRenderer::m_uiCurMatrixPoolOffset = RedRenderer::m_uiCurMatrixPoolOffset + 1;
     return pMatrix;
+}
+
+bool RedRenderer::HasRenderItemRoom(unsigned int uiCount)
+{
+    if (uiCount > kRenderItemPoolSize - RedRenderer::m_curRenderItemOffset)
+    {
+        LogRenderPoolFull(RENDERPOOL_ITEMS);
+        return false;
+    }
+    return true;
 }
 
 // GLOBAL: SWBF2 0x007de2b0
@@ -3617,6 +3704,9 @@ RedShaderVariantProbe RedProbeShaderVariant(unsigned int uiRenderTypeHash, unsig
 
 bool sEnableOcclusionQueries = true;
 
+static bool sbAnisotropyLogged;
+static unsigned int suiAnisotropyLogged[3];
+
 // FUNCTION: SWBF2 0x006b03e0
 bool RedRenderer::BeginFrame()
 {
@@ -3692,6 +3782,34 @@ bool RedRenderer::BeginFrame()
     static util::VariableSet<util::SingletonAllocator<util::DefaultStaticAllocator> >& s_perFrame =
         util::Globals::GetInstance().GetSet("perFrame");
     s_perFrame.ResetAll();
+
+    unsigned int uiAnisotropyMax = 0;
+    const unsigned int uiAnisotropySetting = DisplayCfg::gDisplay.uiAnisotropy;
+    const unsigned int uiAnisotropyLevel = pcAnisotropyLevel(uiAnisotropySetting, uiAnisotropyMax);
+    unsigned int uiAnisotropicTypes = 0;
+    if (m_deviceCaps.TextureFilterCaps & D3DPTFILTERCAPS_MINFANISOTROPIC)
+    {
+        uiAnisotropicTypes |= 1u << RED_RTYPE_TEXTURE;
+    }
+    if (m_deviceCaps.CubeTextureFilterCaps & D3DPTFILTERCAPS_MINFANISOTROPIC)
+    {
+        uiAnisotropicTypes |= 1u << RED_RTYPE_CUBETEXTURE;
+    }
+    if (m_deviceCaps.VolumeTextureFilterCaps & D3DPTFILTERCAPS_MINFANISOTROPIC)
+    {
+        uiAnisotropicTypes |= 1u << RED_RTYPE_VOLUMETEXTURE;
+    }
+    dx::StateManager_DX::GetInstance().SetAnisotropy(uiAnisotropyLevel, uiAnisotropicTypes);
+    if (!sbAnisotropyLogged || suiAnisotropyLogged[0] != uiAnisotropyLevel ||
+        suiAnisotropyLogged[1] != uiAnisotropySetting || suiAnisotropyLogged[2] != uiAnisotropyMax)
+    {
+        sbAnisotropyLogged = true;
+        suiAnisotropyLogged[0] = uiAnisotropyLevel;
+        suiAnisotropyLogged[1] = uiAnisotropySetting;
+        suiAnisotropyLogged[2] = uiAnisotropyMax;
+        LOG(LogRender, Inform, "Anisotropy level %u applied setting=%u max=%u", uiAnisotropyLevel,
+            uiAnisotropySetting, uiAnisotropyMax);
+    }
     return true;
 }
 
@@ -3701,7 +3819,7 @@ void RedRenderer::BeginScene()
     RedGetBackend().BeginScene();
     RedRenderer::m_curRenderItemOffset = 0;
     RedRenderer::m_uiCurMatrixPoolOffset = 0;
-    RedRenderer::m_uiCurLightingStatePoolOffset = 0;
+    ResetLightingStatePool();
     internalUpdateSceneConstants();
 }
 
@@ -3959,10 +4077,10 @@ void RedRenderer::Cleanup()
     RedRenderer::m_uiPrevShaderState = 0;
     RedRenderer::m_iImmediateMode = 0;
 
-    memset(&RedRenderer::m_aLightingStatePool[2048], 0, sizeof(RedLightingState));
-    memset(&RedRenderer::m_aLightingStatePool[2049], 0, sizeof(RedLightingState));
-    memset(&RedRenderer::m_aLightingStatePool[2050], 0, sizeof(RedLightingState));
-    RedRenderer::m_pLightingState = &RedRenderer::m_aLightingStatePool[2048];
+    memset(&RedRenderer::m_aLightingStatePool[RedRenderer::kLightingStateBlack], 0, sizeof(RedLightingState));
+    memset(&RedRenderer::m_aLightingStatePool[RedRenderer::kLightingStateWhite], 0, sizeof(RedLightingState));
+    memset(&RedRenderer::m_aLightingStatePool[RedRenderer::kLightingStateDefault], 0, sizeof(RedLightingState));
+    RedRenderer::m_pLightingState = &RedRenderer::m_aLightingStatePool[RedRenderer::kLightingStateBlack];
 
     dx::StateManager_DX::ClearInstance();
 }
@@ -4067,7 +4185,7 @@ void RedRenderer::EndScene()
 void RedRenderer::Flush()
 {
     pcFlush(RENDERPHASE_ALL);
-    RedRenderer::m_pLightingState = &RedRenderer::m_aLightingStatePool[2048];
+    RedRenderer::m_pLightingState = &RedRenderer::m_aLightingStatePool[RedRenderer::kLightingStateBlack];
 }
 
 // GLOBAL: SWBF2 0x007fb07a
@@ -4123,7 +4241,7 @@ util::Vector<RedRenderer::SortHeap> RedRenderer::m_opaqueQueues;
 
 // GLOBAL: SWBF2 0x007fbec8
 // RedRenderer::m_preShadowTransparentItems
-TransparentHeap<RenderItem*, unsigned int> RedRenderer::m_preShadowTransparentItems(100);
+TransparentHeap<RenderItem*, unsigned int> RedRenderer::m_preShadowTransparentItems(RedRenderer::kPreShadowHeapSize);
 // SYNTHETIC: SWBF2 0x00407710
 // `dynamic initializer for 'RedRenderer::m_transparentItems''
 // SYNTHETIC: SWBF2 0x00769860
@@ -4131,7 +4249,7 @@ TransparentHeap<RenderItem*, unsigned int> RedRenderer::m_preShadowTransparentIt
 
 // GLOBAL: SWBF2 0x0086ac50
 // RedRenderer::m_transparentItems
-TransparentHeap<RenderItem*, unsigned int> RedRenderer::m_transparentItems(800);
+TransparentHeap<RenderItem*, unsigned int> RedRenderer::m_transparentItems(RedRenderer::kTransparentHeapSize);
 // SYNTHETIC: SWBF2 0x00407680
 // `dynamic initializer for 'RedRenderer::m_posttransparentItems''
 // SYNTHETIC: SWBF2 0x00769820
@@ -4139,14 +4257,14 @@ TransparentHeap<RenderItem*, unsigned int> RedRenderer::m_transparentItems(800);
 
 // GLOBAL: SWBF2 0x0086ac74
 // RedRenderer::m_posttransparentItems
-TransparentHeap<RenderItem*, unsigned int> RedRenderer::m_posttransparentItems(512);
+TransparentHeap<RenderItem*, unsigned int> RedRenderer::m_posttransparentItems(RedRenderer::kPostTransparentHeapSize);
 
 // SYNTHETIC: SWBF2 0x00407590
 // `dynamic initializer for 'RedRenderer::m_amMatrixPool''
 
 // GLOBAL: SWBF2 0x008bef50
 // RedRenderer::m_amMatrixPool
-PblMatrix RedRenderer::m_amMatrixPool[3062];
+PblMatrix RedRenderer::m_amMatrixPool[RedRenderer::kMatrixPoolSize];
 
 // SYNTHETIC: SWBF2 0x004076e0
 // `dynamic initializer for 'RedRenderer::m_renderItemPool''
@@ -4155,7 +4273,7 @@ PblMatrix RedRenderer::m_amMatrixPool[3062];
 
 // GLOBAL: SWBF2 0x008174f0
 // RedRenderer::m_renderItemPool
-RenderItem RedRenderer::m_renderItemPool[4748];
+RenderItem RedRenderer::m_renderItemPool[RedRenderer::kRenderItemPoolSize];
 
 // SYNTHETIC: SWBF2 0x00407560
 // `dynamic initializer for 'RedRenderer::m_aLightingStatePool''
@@ -4166,7 +4284,7 @@ RenderItem RedRenderer::m_renderItemPool[4748];
 
 // GLOBAL: SWBF2 0x0086ad10
 // RedRenderer::m_aLightingStatePool
-RedLightingState RedRenderer::m_aLightingStatePool[2051];
+RedLightingState RedRenderer::m_aLightingStatePool[RedRenderer::kLightingStateCount];
 
 // SYNTHETIC: SWBF2 0x00407630
 // `dynamic initializer for 'RedRenderer::m_mViewUndo''
@@ -4188,9 +4306,10 @@ void RedRenderer::FlushOcclusionQueries()
         return;
     }
 
-    const bool bOcclusionFlushPoolHasRoom = PoolMath::RenderItemHasRoom(RedRenderer::m_curRenderItemOffset, 0x128c);
-    if (!ensure(bOcclusionFlushPoolHasRoom))
+    const bool bOcclusionFlushPoolHasRoom = PoolMath::RenderItemHasRoom(RedRenderer::m_curRenderItemOffset, RedRenderer::kRenderItemPoolSize);
+    if (!bOcclusionFlushPoolHasRoom)
     {
+        LogRenderPoolFull(RENDERPOOL_ITEMS);
         return;
     }
 
@@ -4211,7 +4330,7 @@ void RedRenderer::FlushOcclusionQueries()
     pItem->uiCurrentShader = 0;
     pItem->uiShaderState = 0;
     pItem->flags = 48;
-    pItem->pLightingState = &RedRenderer::m_aLightingStatePool[2049];
+    pItem->pLightingState = &RedRenderer::m_aLightingStatePool[RedRenderer::kLightingStateWhite];
     pItem->uiEnvState = 0;
     pItem->pVisibilityQuery = 0;
 
@@ -4286,7 +4405,7 @@ const RedCamera* RedRenderer::GetCamera()
 // FUNCTION: SWBF2 0x006b11c0
 const RedLightingState& RedRenderer::GetDefaultLightingState()
 {
-    return RedRenderer::m_aLightingStatePool[2050];
+    return RedRenderer::m_aLightingStatePool[RedRenderer::kLightingStateDefault];
 }
 
 // FUNCTION: SWBF2 0x006b1340
@@ -4400,7 +4519,7 @@ void RedRenderer::PostLoad()
 }
 
 template <class ITEM, class KEY>
-void TransparentHeap<ITEM, KEY>::Push(ITEM& rItem, KEY idSort)
+bool TransparentHeap<ITEM, KEY>::Push(ITEM& rItem, KEY idSort)
 {
     Node* pPrev = 0;
     Node* pNext;
@@ -4414,27 +4533,29 @@ void TransparentHeap<ITEM, KEY>::Push(ITEM& rItem, KEY idSort)
     }
 
     Node* pNode = AllocNode();
-    if (pNode)
+    if (!pNode)
     {
-        pNode->idSort = idSort;
-        pNode->Item = rItem;
-        pNode->pNext = pNext;
-        if (pPrev)
-        {
-            pPrev->pNext = pNode;
-            ++m_iCount;
-        }
-        else
-        {
-            ++m_iCount;
-            m_pFirstNode = pNode;
-        }
+        return false;
     }
+    pNode->idSort = idSort;
+    pNode->Item = rItem;
+    pNode->pNext = pNext;
+    if (pPrev)
+    {
+        pPrev->pNext = pNode;
+        ++m_iCount;
+    }
+    else
+    {
+        ++m_iCount;
+        m_pFirstNode = pNode;
+    }
+    return true;
 }
 
 // TEMPLATE: SWBF2 0x006b2820
 // TransparentHeap<RenderItem *,unsigned int>::Push
-template void TransparentHeap<RenderItem*, unsigned int>::Push(RenderItem*&, unsigned int);
+template bool TransparentHeap<RenderItem*, unsigned int>::Push(RenderItem*&, unsigned int);
 
 // FUNCTION: SWBF2 0x006b3ca0
 void RedRenderer::SetSky(bool bEnable) {}
@@ -5141,8 +5262,8 @@ void __cdecl RedRenderer::internalRenderProg1(RenderItem* pItem, unsigned int ui
     else
     {
         const RedLightingState* pDefault =
-            bNormals ? &RedRenderer::m_aLightingStatePool[2048]
-                     : &RedRenderer::m_aLightingStatePool[2049];
+            bNormals ? &RedRenderer::m_aLightingStatePool[RedRenderer::kLightingStateBlack]
+                     : &RedRenderer::m_aLightingStatePool[RedRenderer::kLightingStateWhite];
         if (pDefault != RedRenderer::m_pLightingStatePrev)
         {
             RedRenderer::m_pLightingStatePrev = pDefault;
@@ -5386,6 +5507,10 @@ void RedRenderer::pcSetTextureStageState(unsigned int uiStage, D3DTEXTURESTAGEST
     dx::StateManager_DX::GetInstance().SetTextureStageState(uiStage, eType, ulValue);
 }
 
+static const unsigned int kRvfPositionMask = 3;
+static const unsigned int kRvfPositionPretransformed = 3;
+static const unsigned int kRvfCompressed = 0x1000;
+
 // FUNCTION: SWBF2 0x006b8760
 void RedRenderer::pcLoadFormat(const pcRedVertexFormat* pFormat)
 {
@@ -5394,6 +5519,9 @@ void RedRenderer::pcLoadFormat(const pcRedVertexFormat* pFormat)
         return;
     }
     dx::StateManager_DX::GetInstance().SetVertexDeclaration(pFormat->m_pVertexDeclaration);
+    dx::StateManager_DX::GetInstance().SetPretransformed(
+        (pFormat->m_uiVertexInputRVF & kRvfPositionMask) == kRvfPositionPretransformed &&
+        !(pFormat->m_uiVertexBufferRVF & kRvfCompressed));
     RedRenderer::m_curFormat = pFormat;
 }
 
@@ -5686,13 +5814,13 @@ inline void RedRenderer::SortHeap::Push(RenderItem* pItem, unsigned int uiKey)
 // FUNCTION: SWBF2 0x006b34b0
 void RedRenderer::SetDefaultLightingState(const RedLightingState& state)
 {
-    RedRenderer::m_aLightingStatePool[2050] = state;
+    RedRenderer::m_aLightingStatePool[RedRenderer::kLightingStateDefault] = state;
 }
 
 // FUNCTION: SWBF2 0x006b3770
 void RedRenderer::SetLightingState(const RedLightingState& state)
 {
-    if (&state >= m_aLightingStatePool && &state < m_aLightingStatePool + 2051)
+    if (&state >= m_aLightingStatePool && &state < m_aLightingStatePool + kLightingStateCount)
     {
         RedRenderer::m_pLightingState = (RedLightingState*)&state;
         return;

@@ -4640,6 +4640,7 @@ void RedBackendD3D11::FillCaps(unsigned int uiAdapter, RedGpuCaps& rCaps)
     rCaps.MaxSimultaneousTextures = 8;
     rCaps.PresentationIntervals = D3DPRESENT_INTERVAL_ONE | D3DPRESENT_INTERVAL_TWO | D3DPRESENT_INTERVAL_THREE |
                                   D3DPRESENT_INTERVAL_FOUR | D3DPRESENT_INTERVAL_IMMEDIATE;
+    rCaps.TextureFilterCaps = D3DPTFILTERCAPS_MINFANISOTROPIC | D3DPTFILTERCAPS_MAGFANISOTROPIC;
     rCaps.MaxAnisotropy = D3D11_REQ_MAXANISOTROPY;
     rCaps.NumSimultaneousRTs = 1;
 }

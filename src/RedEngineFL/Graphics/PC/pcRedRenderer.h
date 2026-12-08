@@ -260,7 +260,7 @@ public:
     TransparentHeap(unsigned int uiMaxSize);
     ~TransparentHeap();
 
-    void Push(ITEM& rItem, KEY idSort);
+    bool Push(ITEM& rItem, KEY idSort);
 
     bool IsEmpty() const { return m_pFirstNode == 0; }
 
@@ -464,6 +464,18 @@ class PblMatrix;
 class RedRenderer
 {
 public:
+    static const unsigned int kLodBudgetFactor = 4;
+    static const unsigned int kRenderItemPoolSize = 4748 * kLodBudgetFactor;
+    static const unsigned int kMatrixPoolSize = 3062 * kLodBudgetFactor;
+    static const unsigned int kLightingStatePoolSize = 2048 * kLodBudgetFactor;
+    static const unsigned int kLightingStateBlack = kLightingStatePoolSize;
+    static const unsigned int kLightingStateWhite = kLightingStatePoolSize + 1;
+    static const unsigned int kLightingStateDefault = kLightingStatePoolSize + 2;
+    static const unsigned int kLightingStateUnavailable = kLightingStatePoolSize + 3;
+    static const unsigned int kLightingStateCount = kLightingStatePoolSize + 4;
+    static const unsigned int kTransparentHeapSize = 800 * kLodBudgetFactor;
+    static const unsigned int kPostTransparentHeapSize = 512;
+    static const unsigned int kPreShadowHeapSize = 100 * kLodBudgetFactor;
 
     static void Read(PblFileChunk& chunk);
 
@@ -507,6 +519,7 @@ public:
 
     static const PblMatrix* AllocMatrixInCache(const PblMatrix& mat);
     static PblMatrix* AllocBoneMatricesInCache(unsigned int uiCount);
+    static bool HasRenderItemRoom(unsigned int uiCount);
     static void SetLightingState(const struct RedLightingState& state);
     static float GetStencilShadowLength();
 
@@ -578,15 +591,15 @@ public:
     template <class HEAP>
     static void internalRenderFromHeap(HEAP& heap);
 
-    // GLOBAL: SWBF2 0x0086ad10 -- pdb_globals.tsv `RedLightingState[2051]`.
+    // GLOBAL: SWBF2 0x0086ad10 -- `RedLightingState[8196]` here, pdb_globals.tsv `RedLightingState[2051]`.
 
-    static struct RedLightingState m_aLightingStatePool[2051];
+    static struct RedLightingState m_aLightingStatePool[kLightingStateCount];
 
-    static struct RenderItem m_renderItemPool[4748];
+    static struct RenderItem m_renderItemPool[kRenderItemPoolSize];
 
-    // GLOBAL: SWBF2 0x008bef50 -- pdb_globals.tsv `PblMatrix[3062]` (22, TU 42;
+    // GLOBAL: SWBF2 0x008bef50 -- `PblMatrix[12248]` here, pdb_globals.tsv `PblMatrix[3062]` (22, TU 42;
 
-    static class PblMatrix m_amMatrixPool[3062];
+    static class PblMatrix m_amMatrixPool[kMatrixPoolSize];
 
     // GLOBAL: SWBF2 0x007fbf60 -- pdb_globals.tsv `OcclusionQueryT[1400]`,
 
@@ -618,6 +631,8 @@ public:
     static const D3DADAPTER_IDENTIFIER9& pcGetAdaptorIdentifier();
 
     static const RedGpuCaps& pcGetDeviceCaps();
+
+    static unsigned int pcAnisotropyLevel(unsigned int uiSetting, unsigned int& ruiMax);
 
     static const RenderCapsT& pcGetRenderCaps();
 

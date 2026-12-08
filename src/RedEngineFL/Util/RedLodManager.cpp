@@ -5,6 +5,7 @@
 #include "RedSceneObject.h"
 #include "RedEngineFL/Graphics/RedCamera.h"
 #include "RedEngineFL/Graphics/PC/pcRedRenderer.h"
+#include "RedEngineFL/Util/RedLog.h"
 
 // GLOBAL: SWBF2 0x007e2484
 static float rMinScreenSize = 5.0f;
@@ -18,7 +19,14 @@ bool bRenderSoldiers = true;
 // GLOBAL: SWBF2 0x009cab1c
 bool bShowMissingLOD;
 
-static const float rPixelCount = 798720.0f;
+static const unsigned int kMinPixelCount = 798720;
+static const unsigned int kPixelCountCap = 8294400;
+static const unsigned int kBudgetFactor = RedRenderer::kLodBudgetFactor;
+static const int kModelClass = 1;
+static const int kSoldierClass = 2;
+
+static unsigned int sLoggedPixelCount;
+static int sRenderingClass = -1;
 
 // FUNCTION: SWBF2 0x00717380
 int GetNextAvailableLod(const RedLodData* pLodData, int iLod)
@@ -69,6 +77,7 @@ void Cleanup()
 // FUNCTION: SWBF2 0x007173b0
 void Init(int iNumClass)
 {
+    sLoggedPixelCount = 0;
     mNumClass = iNumClass;
     mClass = new RedLodClass[iNumClass];
     for (int i = 0; i < iNumClass; i++)
@@ -89,6 +98,35 @@ float GetMinScreenSize()
     return rMinScreenSize;
 }
 
+unsigned int GetBudgetFactor()
+{
+    return kBudgetFactor;
+}
+
+unsigned int GetPixelCount(int iClass)
+{
+    if (iClass == kSoldierClass)
+    {
+        return kMinPixelCount;
+    }
+    const D3DPRESENT_PARAMETERS& kParams = RedRenderer::pcGetPresentParameters();
+    unsigned int uiPixels = kParams.BackBufferWidth * kParams.BackBufferHeight;
+    if (uiPixels < kMinPixelCount)
+    {
+        return kMinPixelCount;
+    }
+    if (uiPixels > kPixelCountCap)
+    {
+        return kPixelCountCap;
+    }
+    return uiPixels;
+}
+
+int GetRenderingClass()
+{
+    return sRenderingClass;
+}
+
 // FUNCTION: SWBF2 0x00717490
 bool IsFull(int iClass)
 {
@@ -98,11 +136,21 @@ bool IsFull(int iClass)
 // FUNCTION: SWBF2 0x007174b0
 void Render(unsigned int uiFlags)
 {
-    float fMinSize = rMinScreenSize * rMinScreenSize / rPixelCount;
+    const unsigned int uiPixelCount = GetPixelCount(kModelClass);
+    if (uiPixelCount != sLoggedPixelCount)
+    {
+        sLoggedPixelCount = uiPixelCount;
+        LOG(LogRender, Inform, "LOD pixels=%u cap=%u factor=%u heaps=%d,%d,%d,%d", uiPixelCount, kPixelCountCap,
+            kBudgetFactor, mClass[0].mHeap->GetMaxSize(), mClass[1].mHeap->GetMaxSize(),
+            mClass[2].mHeap->GetMaxSize(), mClass[3].mHeap->GetMaxSize());
+    }
 
     for (int iClass = 0; iClass < mNumClass; iClass++)
     {
+        sRenderingClass = iClass;
         int iCost[4] = {0, 0, 0, 0};
+        const float fPixelCount = (float)GetPixelCount(iClass);
+        float fMinSize = rMinScreenSize * rMinScreenSize / fPixelCount;
 
         if (!bRenderSoldiers && iClass == 2)
         {
@@ -112,7 +160,7 @@ void Render(unsigned int uiFlags)
 
         if (iClass == 3)
         {
-            int iCount = 400;
+            int iCount = 400 * (int)kBudgetFactor;
             while (!mClass[3].mHeap->IsEmpty() && iCount--)
             {
                 RedSceneObject* pObject = mClass[3].mHeap->Get(0);
@@ -143,7 +191,7 @@ void Render(unsigned int uiFlags)
 
                 const RedLodData* pLodData = pObject->GetLodData();
                 float fInvSize = 1.0f / (fPriorityMod * fSize);
-                float fTarget = rMaxVertexDensity * rPixelCount * fDetail;
+                float fTarget = rMaxVertexDensity * fPixelCount * fDetail;
 
                 int iLod;
                 for (iLod = 0; iLod < 4; iLod++)
@@ -226,6 +274,7 @@ void Render(unsigned int uiFlags)
 
         mClass[iClass].mHeap->Flush();
     }
+    sRenderingClass = -1;
 }
 
 // FUNCTION: SWBF2 0x00717830

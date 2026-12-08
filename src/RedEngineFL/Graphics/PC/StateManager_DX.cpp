@@ -278,6 +278,7 @@ void StateManager_DX::ResetAndCaptureStates()
     m_CurrentState.CaptureDeviceState(m_pBackend);
     m_CopyState.CaptureDeviceState(m_pBackend);
     m_ChipState.CaptureDeviceState(m_pBackend);
+    RefreshTextureLevels_();
 }
 
 // FUNCTION: SWBF2 0x00715b00
@@ -302,6 +303,16 @@ StateManager_DX::StateManager_DX(RedBackend* pBackend)
     m_bClearStateLogged = false;
     m_bAlphaFunctionLogged = false;
     memset(m_afShaderConstants, 0, sizeof(m_afShaderConstants));
+    m_bPretransformed = false;
+    m_uiAnisotropy = 0;
+    m_uiAnisotropicTypes = 0;
+    m_uiFilterDirty = 0;
+    m_uiPromotedLogged = 0;
+    memset(m_aulTextureLevels, 0, sizeof(m_aulTextureLevels));
+    for (int i = 0; i < 8; ++i)
+    {
+        m_aeTextureTypes[i] = RED_RTYPE_TEXTURE;
+    }
 }
 
 // FUNCTION: SWBF2 0x00715c90

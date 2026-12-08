@@ -171,6 +171,19 @@ void ShadowRenderable::Render(pcRedShader* pShader, const PblMatrix& matrix,
         return;
     }
 
+    const unsigned int uiNumDraws = 1 + (m_iNumIndicesCapLit ? 1 : 0) + (m_iNumIndicesCapUnlit ? 1 : 0);
+    if (!RedRenderer::HasRenderItemRoom(uiNumDraws))
+    {
+        return;
+    }
+    PblMatrix* pVolumeMatrices = RedRenderer::AllocBoneMatricesInCache(2);
+    if (!pVolumeMatrices)
+    {
+        return;
+    }
+    pVolumeMatrices[0] = mLit;
+    pVolumeMatrices[1] = mUnlit;
+
     const PblVector3* pVertices = m_pShadowData->_pSkinnedVertices;
     if (!pVertices)
     {
@@ -198,7 +211,7 @@ void ShadowRenderable::Render(pcRedShader* pShader, const PblMatrix& matrix,
                                                        uiStartIndexLit, pIndexBuffer);
         pIndexBuffer->Release();
         RedRenderer::pcRenderPrimitive(pPrim, pShader,
-                                       mLit,
+                                       pVolumeMatrices[0],
                                        RedColor::WHITE, 0, 0, 0, 0);
         pPrim->Release();
     }
@@ -215,7 +228,7 @@ void ShadowRenderable::Render(pcRedShader* pShader, const PblMatrix& matrix,
                                                        uiStartIndexUnlit, pIndexBuffer);
         pIndexBuffer->Release();
         RedRenderer::pcRenderPrimitive(pPrim, pShader,
-                                       mUnlit,
+                                       pVolumeMatrices[1],
                                        RedColor::WHITE, 0, 0, 0, 0);
         pPrim->Release();
     }
@@ -230,7 +243,7 @@ void ShadowRenderable::Render(pcRedShader* pShader, const PblMatrix& matrix,
                m_iNumSilhouetteVertices * sizeof(PblVector3));
         pPrim->EndVertexData();
         RedRenderer::pcRenderPrimitive(pPrim, pShader,
-                                       mLit,
+                                       pVolumeMatrices[0],
                                        RedColor::WHITE, 0, 0, 0, 0);
         pPrim->Release();
     }
@@ -341,6 +354,10 @@ void RedStencilShadow::Render(const PblMatrix* pMatrix,
         else if (ppBoneMatrices)
         {
             pWorld = ppBoneMatrices[it->m_uiBoneIndex];
+        }
+        if (!pWorld)
+        {
+            continue;
         }
         it->Render(pWorld, pSkin, uNumBones, 4);
     }

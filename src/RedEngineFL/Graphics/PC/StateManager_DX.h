@@ -182,6 +182,29 @@ public:
         return m_bHlslPrograms;
     }
 
+    void SetAnisotropy(unsigned int uiLevel, unsigned int uiTypes)
+    {
+        if (uiLevel == m_uiAnisotropy && uiTypes == m_uiAnisotropicTypes)
+        {
+            return;
+        }
+        m_uiAnisotropy = uiLevel;
+        m_uiAnisotropicTypes = uiTypes;
+        m_uiFilterDirty = 0xFFFF;
+        m_uiPromotedLogged = 0;
+    }
+    void SetPretransformed(bool bPretransformed)
+    {
+        if (bPretransformed == m_bPretransformed)
+        {
+            return;
+        }
+        m_bPretransformed = bPretransformed;
+        m_uiFilterDirty = 0xFFFF;
+    }
+    void RefreshTextureLevels_();
+    void FlushFilters_();
+
     long DrawPrimitive(RedPrimitiveType PrimitiveType, unsigned int StartVertex,
                        unsigned int PrimitiveCount)
     {
@@ -325,6 +348,13 @@ public:
     float m_afClearConstant[4];
     bool m_bClearConstantValid;
     bool m_bClearStateLogged;
+    bool m_bPretransformed;
+    unsigned int m_uiAnisotropy;
+    unsigned int m_uiAnisotropicTypes;
+    unsigned int m_uiFilterDirty;
+    unsigned int m_uiPromotedLogged;
+    unsigned long m_aulTextureLevels[8];
+    RedResourceType m_aeTextureTypes[8];
 };
 
 static_assert(pcShaderFlush::COMPARE_GREATER == D3DCMP_GREATER && pcShaderFlush::COMPARE_ALWAYS == D3DCMP_ALWAYS,
@@ -343,6 +373,9 @@ inline bool dx::StateManager_DX::SetTexture(unsigned long ulStage, RedGpuBaseTex
     }
     textureStates_.Add(NVStateID(2, ulStage, 0));
     m_CurrentState.m_Textures[ulStage] = pTexture;
+    m_aulTextureLevels[ulStage] = pTexture ? m_pBackend->GetLevelCount(pTexture) : 0;
+    m_aeTextureTypes[ulStage] = pTexture ? m_pBackend->GetType(pTexture) : RED_RTYPE_TEXTURE;
+    m_uiFilterDirty |= 1u << ulStage;
     return true;
 }
 
@@ -365,6 +398,11 @@ inline void dx::StateManager_DX::SetSamplerState(unsigned long ulSampler, D3DSAM
     {
         samplerStates_.Add(NVStateID(4, ulSampler, eType));
         m_CurrentState.m_SamplerStates[ulSampler][eType] = ulValue;
+        if (ulSampler < 16 && (eType == D3DSAMP_MINFILTER || eType == D3DSAMP_MIPFILTER ||
+                               eType == D3DSAMP_ADDRESSU || eType == D3DSAMP_MAXANISOTROPY))
+        {
+            m_uiFilterDirty |= 1u << ulSampler;
+        }
     }
 }
 
@@ -458,6 +496,10 @@ inline void dx::StateManager_DX::FlushStateEx_()
         for (int i = 0; i < samplerStates_.GetSize(); ++i)
         {
             const NVStateID& rId = samplerStates_[i];
+            if (rId.m_SamplerStateType == D3DSAMP_MINFILTER || rId.m_SamplerStateType == D3DSAMP_MAXANISOTROPY)
+            {
+                continue;
+            }
             const unsigned long ulValue =
                 m_CurrentState.m_SamplerStates[rId.m_dwStage][rId.m_SamplerStateType];
             if (m_ChipState.m_SamplerStates[rId.m_dwStage][rId.m_SamplerStateType] != ulValue)
@@ -476,6 +518,66 @@ inline void dx::StateManager_DX::FlushStateEx_()
                 m_pBackend->SetTexture(rId.m_dwStage, m_CurrentState.m_Textures[rId.m_dwStage]);
                 m_ChipState.m_Textures[rId.m_dwStage] = m_CurrentState.m_Textures[rId.m_dwStage];
             }
+        }
+    }
+    FlushFilters_();
+}
+
+inline void dx::StateManager_DX::RefreshTextureLevels_()
+{
+    for (unsigned long ulStage = 0; ulStage < 8; ++ulStage)
+    {
+        RedGpuBaseTexture* pTexture = m_CurrentState.m_Textures[ulStage];
+        m_aulTextureLevels[ulStage] = pTexture ? m_pBackend->GetLevelCount(pTexture) : 0;
+        m_aeTextureTypes[ulStage] = pTexture ? m_pBackend->GetType(pTexture) : RED_RTYPE_TEXTURE;
+    }
+    m_uiFilterDirty = 0xFFFF;
+}
+
+inline void dx::StateManager_DX::FlushFilters_()
+{
+    unsigned int uiDirty = m_uiFilterDirty;
+    m_uiFilterDirty = 0;
+    for (unsigned long ulStage = 0; uiDirty != 0; ++ulStage, uiDirty >>= 1)
+    {
+        if (!(uiDirty & 1))
+        {
+            continue;
+        }
+        const unsigned long* pulWanted = m_CurrentState.m_SamplerStates[ulStage];
+        unsigned long* pulChip = m_ChipState.m_SamplerStates[ulStage];
+        const unsigned long ulLevels = ulStage < 8 ? m_aulTextureLevels[ulStage] : 0;
+        const bool bTypeFiltered = ulStage < 8 && ((m_uiAnisotropicTypes >> m_aeTextureTypes[ulStage]) & 1) != 0;
+        unsigned long ulMin = pulWanted[D3DSAMP_MINFILTER];
+        unsigned long ulMaxAnisotropy = pulWanted[D3DSAMP_MAXANISOTROPY];
+        const bool bPromote = m_uiAnisotropy >= 2 && bTypeFiltered && !m_bPretransformed &&
+                              (ulMin == D3DTEXF_LINEAR || ulMin == D3DTEXF_ANISOTROPIC) &&
+                              pulWanted[D3DSAMP_MIPFILTER] != D3DTEXF_NONE && ulLevels > 1 &&
+                              pulWanted[D3DSAMP_ADDRESSU] == D3DTADDRESS_WRAP;
+        if (bPromote)
+        {
+            ulMin = D3DTEXF_ANISOTROPIC;
+            ulMaxAnisotropy = m_uiAnisotropy;
+        }
+        bool bSent = false;
+        if (pulChip[D3DSAMP_MINFILTER] != ulMin)
+        {
+            m_pBackend->SetSamplerState(ulStage, D3DSAMP_MINFILTER, ulMin);
+            pulChip[D3DSAMP_MINFILTER] = ulMin;
+            bSent = true;
+        }
+        if (pulChip[D3DSAMP_MAXANISOTROPY] != ulMaxAnisotropy)
+        {
+            m_pBackend->SetSamplerState(ulStage, D3DSAMP_MAXANISOTROPY, ulMaxAnisotropy);
+            pulChip[D3DSAMP_MAXANISOTROPY] = ulMaxAnisotropy;
+            bSent = true;
+        }
+        if (bPromote && bSent && m_uiPromotedLogged < 64 && RedLog::Enabled(RedLog::LogRender, RedLog::Verbose))
+        {
+            ++m_uiPromotedLogged;
+            LOG(LogRender, Verbose, "Anisotropy promoted stage=%lu min=%lu mip=%lu addressu=%lu levels=%lu level=%u",
+                ulStage, pulWanted[D3DSAMP_MINFILTER], pulWanted[D3DSAMP_MIPFILTER], pulWanted[D3DSAMP_ADDRESSU],
+                ulLevels, m_uiAnisotropy);
         }
     }
 }
