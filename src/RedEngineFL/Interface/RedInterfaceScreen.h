@@ -135,6 +135,7 @@ public:
     static float GetLayoutAspectCorrection();
     static float GetScreenToLayoutWidth();
     static float ScreenToLayout(float fPixels);
+    static float ScreenToLayoutRelativeX(float fX);
 
     unsigned int m_uiWidthInPixels;
     unsigned int m_uiHeightInPixels;

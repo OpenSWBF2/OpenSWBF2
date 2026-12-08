@@ -1186,6 +1186,21 @@ unsigned int FLRenderer::GetViewWidth(unsigned int uiView)
     return m_pViewInterfaceScreen[uiView]->m_uiWidthInPixels;
 }
 
+static void SizeCursorImage()
+{
+    const RedTexture* pTexture = FLRenderer::mCursorImage.GetTexture();
+    const float fScale = RedInterfaceScreen::GetLayoutScale();
+    if (pTexture)
+    {
+        FLRenderer::mCursorImage.SetRect(0.0f, 0.0f, (float)pTexture->m_uiWidth * fScale,
+                                         (float)pTexture->m_uiHeight * fScale);
+    }
+    else
+    {
+        FLRenderer::mCursorImage.SetRect(0.0f, 0.0f, 32.0f * fScale, 32.0f * fScale);
+    }
+}
+
 // FUNCTION: SWBF2 0x006bcc40
 void FLRenderer::InitCursor(unsigned int uiTextureHash, bool bInit)
 {
@@ -1199,15 +1214,7 @@ void FLRenderer::InitCursor(unsigned int uiTextureHash, bool bInit)
     mCursorImage.SetTexture(uiTextureHash);
     mCursorImage.SetTexCoords(0.0f, 0.0f, 1.0f, 1.0f, false);
 
-    const RedTexture* pTexture = RedTexture::Find(uiTextureHash);
-    if (pTexture)
-    {
-        mCursorImage.SetRect(0.0f, 0.0f, (float)pTexture->m_uiWidth, (float)pTexture->m_uiHeight);
-    }
-    else
-    {
-        mCursorImage.SetRect(0.0f, 0.0f, 32.0f, 32.0f);
-    }
+    SizeCursorImage();
     mCursorImage.Enable(true);
 
     mCursorGroup.AddElement(&mCursorImage);
@@ -1218,6 +1225,7 @@ void FLRenderer::InitCursor(unsigned int uiTextureHash, bool bInit)
 // FUNCTION: SWBF2 0x006befd0
 void FLRenderer::SetCursorPos(float fX, float fY)
 {
+    SizeCursorImage();
     mCursorImage.SetPosition(fX, fY);
     RedColor white;
     white.b = white.g = white.r = white.a = 0xff;

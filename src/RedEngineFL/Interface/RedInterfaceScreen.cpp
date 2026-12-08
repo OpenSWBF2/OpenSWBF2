@@ -373,6 +373,11 @@ float RedInterfaceScreen::ScreenToLayout(float fPixels)
     return s_bReferenceLayoutActive ? ScreenToReference(fPixels) : fPixels;
 }
 
+float RedInterfaceScreen::ScreenToLayoutRelativeX(float fX)
+{
+    return (fX - GetLayoutLeftRelative()) * GetScreenToLayoutWidth();
+}
+
 float RedInterfaceScreen::GetHudWidth()
 {
     return kHudDesignWidth;

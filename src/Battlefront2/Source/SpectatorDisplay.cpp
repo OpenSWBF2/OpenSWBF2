@@ -35,10 +35,10 @@ void SpectatorDisplay::Create()
 // FUNCTION: SWBF2 0x0064eee0
 SpectatorDisplay::SpectatorDisplay()
 {
-    const float fScreenWidth = (float)RedInterfaceScreen::GetScreenWidth() *
-                               RedInterfaceScreen::GetScreenSafeAreaWidth();
-    const float fScreenHeight = (float)RedInterfaceScreen::GetScreenHeight() *
-                                RedInterfaceScreen::GetScreenSafeZone();
+    const float fScreenWidth = RedInterfaceScreen::ScreenToLayout(
+        (float)RedInterfaceScreen::GetScreenWidth() * RedInterfaceScreen::GetScreenSafeAreaWidth());
+    const float fScreenHeight = RedInterfaceScreen::ScreenToLayout(
+        (float)RedInterfaceScreen::GetScreenHeight() * RedInterfaceScreen::GetScreenSafeZone());
     const float fHalfWidth = fScreenWidth * 0.5f;
     float fHeight = 0.06f;
     if (NetGame::IsHost())
@@ -50,6 +50,8 @@ SpectatorDisplay::SpectatorDisplay()
     sCanRender = false;
     sDisable = false;
 
+    mMessageGroup.m_bReferenceLayout = true;
+    mPregameGroup.m_bReferenceLayout = true;
     mMessageGroup.Enable(false);
 
     mBitmapBackground.Enable(false);
@@ -183,8 +185,8 @@ void SpectatorDisplay::Init()
         fWidth = fRight - fLeft;
     }
 
-    float fScreenHeight = (float)RedInterfaceScreen::GetScreenHeight() *
-                          RedInterfaceScreen::GetScreenSafeZone();
+    float fScreenHeight = RedInterfaceScreen::ScreenToLayout(
+        (float)RedInterfaceScreen::GetScreenHeight() * RedInterfaceScreen::GetScreenSafeZone());
     float fHeight = 0.06f;
     if (NetGame::IsHost())
     {
@@ -358,10 +360,10 @@ void SpectatorDisplay::EnableViewport(int iViewport, bool bEnable)
 // FUNCTION: SWBF2 0x0064fdf0
 void SpectatorDisplay::SetPosition()
 {
-    float fWidth = (float)RedInterfaceScreen::GetScreenWidth() *
-                   RedInterfaceScreen::GetScreenSafeAreaWidth();
-    float fHeight = (float)RedInterfaceScreen::GetScreenHeight() *
-                    RedInterfaceScreen::GetScreenSafeZone();
+    float fWidth = RedInterfaceScreen::ScreenToLayout(
+        (float)RedInterfaceScreen::GetScreenWidth() * RedInterfaceScreen::GetScreenSafeAreaWidth());
+    float fHeight = RedInterfaceScreen::ScreenToLayout(
+        (float)RedInterfaceScreen::GetScreenHeight() * RedInterfaceScreen::GetScreenSafeZone());
     unsigned int uiNumCam = CameraManager::sInstance->m_iNumCam;
     switch (uiNumCam)
     {

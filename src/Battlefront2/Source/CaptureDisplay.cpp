@@ -77,6 +77,7 @@ CaptureDisplay::CaptureDisplay()
     mOwner = 0;
     mSplitRatio = 0.0f;
     mFlagGroup.Enable(false);
+    mFlagGroup.m_bReferenceLayout = true;
     mFlagGroup.SetPosition(0.0f, -30.0f);
     mFlagTop.Enable(true);
     mFlagTop.SetStyle(RedBitmapElement::BITMAP_STYLE_SHADOW);

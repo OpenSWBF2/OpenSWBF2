@@ -39,8 +39,8 @@ ChatMessageDisplay::~ChatMessageDisplay()
 // FUNCTION: SWBF2 0x00454850
 void ChatMessageDisplay::Init()
 {
-    float fScreenWidth = (float)RedInterfaceScreen::GetScreenWidth() *
-                         RedInterfaceScreen::GetScreenSafeAreaWidth();
+    float fScreenWidth = RedInterfaceScreen::ScreenToLayout((float)RedInterfaceScreen::GetScreenWidth() *
+                                                             RedInterfaceScreen::GetScreenSafeAreaWidth());
     unsigned int uiFont = RedFont::GAMEFONT_SMALL;
     if (fScreenWidth < 1024.0f)
     {
@@ -58,6 +58,7 @@ void ChatMessageDisplay::Init()
     sDisable = false;
 
     mMessageGroup.Enable(true);
+    mMessageGroup.m_bReferenceLayout = true;
     mMessageGroup.SetPosition(0.0f, -10.0f, 0.0f);
 
     mBitmapBackground.Enable(false);
@@ -127,8 +128,8 @@ void ChatMessageDisplay::Show(bool bShow, unsigned short usType)
         mTextElement.SetColor(RedColor::YELLOW);
     }
 
-    float fScreenWidth = (float)RedInterfaceScreen::GetScreenWidth() *
-                         RedInterfaceScreen::GetScreenSafeAreaWidth();
+    float fScreenWidth = RedInterfaceScreen::ScreenToLayout((float)RedInterfaceScreen::GetScreenWidth() *
+                                                             RedInterfaceScreen::GetScreenSafeAreaWidth());
     float fLeft, fTop, fRight, fBottom;
     mTextElementPrompt.GetRect(fLeft, fTop, fRight, fBottom);
     mTextElement.SetPosition(mTextElementPrompt.GetPosition().x + fRight + 4.0f,

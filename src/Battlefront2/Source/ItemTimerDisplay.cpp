@@ -46,6 +46,7 @@ void ItemTimerDisplay::Init()
         {
             sDisplayThread[i]->mItemArray[j] = 0;
             sDisplayThread[i]->mItemGroup[j].Enable(false);
+            sDisplayThread[i]->mItemGroup[j].m_bReferenceLayout = true;
             sDisplayThread[i]->mItemGroup[j].AddElement(&sDisplayThread[i]->mItemText[j]);
 
             sDisplayThread[i]->mItemText[j].SetFont(RedFont::GAMEFONT_TINY);
@@ -215,7 +216,9 @@ bool ItemTimerDisplay::DisplayThread::Update(float fDeltaTime)
         pText->SetTextFormatted("%d", (int)ceilf(mItemArray[i]->GetLifeTimer()));
 
         RedScreenGroupElement* pGroup = &mItemGroup[i];
-        pGroup->SetScreenRelativePos(vScreen.x * 0.5f + 0.5f, vScreen.y * 0.5f + 0.5f);
+        pGroup->SetScreenRelativePos(
+            RedInterfaceScreen::ScreenToLayoutRelativeX(vScreen.x * 0.5f + 0.5f),
+            vScreen.y * 0.5f + 0.5f);
         pGroup->Enable(true);
     }
     return true;
