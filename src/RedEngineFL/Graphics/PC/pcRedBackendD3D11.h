@@ -301,6 +301,7 @@ public:
                               unsigned long* pulQuality) override;
     long GetCaps(RedGpuCaps& rCaps) override;
     long TestCooperativeLevel() override;
+    void SetExclusiveSize(unsigned int uiWidth, unsigned int uiHeight) override;
     long Reset(RedGpuPresentParams* pParams) override;
     long Present() override;
     long BeginScene() override;
@@ -381,7 +382,7 @@ private:
     long CreateEmptyViews();
     ID3D11ShaderResourceView* EmptySrv(unsigned int uiStage);
     ID3D11DepthStencilState* ClearDepthState(bool bDepth, bool bStencil);
-    bool WriteInternalConstants(unsigned long ulColor, float fZ);
+    bool WriteInternalConstants(unsigned long ulColor, float fZ, const float* pfTex = 0);
     void DrawInternal(ID3D11PixelShader* pPixel, ID3D11BlendState* pBlend, ID3D11DepthStencilState* pDepth,
                       unsigned int uiStencilRef, const D3D11_VIEWPORT& rViewport, const RedGpuRect& rScissor);
     void UnbindSurfaceSrv(const RedD3D11Surface* pSurface);
@@ -417,6 +418,8 @@ private:
     bool m_bTearing;
     bool m_bExclusive;
     bool m_bExclusiveRefused;
+    unsigned int m_uiExclusiveW;
+    unsigned int m_uiExclusiveH;
     bool m_bRemoved;
     ID3D11Texture2D* m_pChainBuffer;
     RedD3D11Surface m_kBackBuffer;

@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "RedEngineFL/Util/RedLog.h"
+#include "pcDisplayLogic.h"
 #include "pcRedTextureChunk.h"
 
 static_assert(RED_OK == D3D_OK, "status ok");
@@ -541,6 +542,12 @@ long RedBackendD3D9::GetDepthStencilSurface(RedGpuSurface** ppSurface)
 long RedBackendD3D9::GetBackBuffer(unsigned int uiSwapChain, unsigned int uiBackBuffer, unsigned long ulType,
                                    RedGpuSurface** ppSurface)
 {
+    if (m_pScaledTarget && uiSwapChain == 0 && uiBackBuffer == 0)
+    {
+        m_pScaledTarget->AddRef();
+        *ppSurface = reinterpret_cast<RedGpuSurface*>(m_pScaledTarget);
+        return D3D_OK;
+    }
     return m_pDevice->GetBackBuffer(uiSwapChain, uiBackBuffer, (D3DBACKBUFFER_TYPE)ulType,
                                     reinterpret_cast<IDirect3DSurface9**>(ppSurface));
 }
@@ -931,6 +938,7 @@ bool RedBackendD3D9::HasDevice()
 
 void RedBackendD3D9::Destroy()
 {
+    ReleaseScaledTarget();
     if (m_pDevice)
     {
         m_pDevice->Release();
@@ -1024,13 +1032,113 @@ long RedBackendD3D9::TestCooperativeLevel()
     return m_pDevice->TestCooperativeLevel();
 }
 
+void RedBackendD3D9::SetExclusiveSize(unsigned int uiWidth, unsigned int uiHeight)
+{
+    m_uiExclusiveW = uiWidth;
+    m_uiExclusiveH = uiHeight;
+}
+
+void RedBackendD3D9::ReleaseScaledTarget()
+{
+    if (m_pScaledTarget)
+    {
+        IDirect3DSurface9* pBackBuffer = 0;
+        if (SUCCEEDED(m_pDevice->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &pBackBuffer)) && pBackBuffer)
+        {
+            m_pDevice->SetRenderTarget(0, pBackBuffer);
+            pBackBuffer->Release();
+        }
+        m_pDevice->SetDepthStencilSurface(0);
+        m_pScaledTarget->Release();
+        m_pScaledTarget = 0;
+    }
+    if (m_pScaledDepth)
+    {
+        m_pScaledDepth->Release();
+        m_pScaledDepth = 0;
+    }
+}
+
 long RedBackendD3D9::Reset(RedGpuPresentParams* pParams)
 {
-    return m_pDevice->Reset(D3D9(pParams));
+    ReleaseScaledTarget();
+    D3DPRESENT_PARAMETERS* pAsked = D3D9(pParams);
+    if (pAsked->Windowed || m_uiExclusiveW == 0 || m_uiExclusiveH == 0 ||
+        (pAsked->BackBufferWidth == m_uiExclusiveW && pAsked->BackBufferHeight == m_uiExclusiveH))
+    {
+        return m_pDevice->Reset(pAsked);
+    }
+    D3DPRESENT_PARAMETERS kDevice = *pAsked;
+    kDevice.BackBufferWidth = m_uiExclusiveW;
+    kDevice.BackBufferHeight = m_uiExclusiveH;
+    HRESULT hr = m_pDevice->Reset(&kDevice);
+    if (FAILED(hr))
+    {
+        return hr;
+    }
+    hr = m_pDevice->CreateRenderTarget(pAsked->BackBufferWidth, pAsked->BackBufferHeight, kDevice.BackBufferFormat,
+                                       kDevice.MultiSampleType, kDevice.MultiSampleQuality, FALSE,
+                                       &m_pScaledTarget, 0);
+    if (SUCCEEDED(hr))
+    {
+        hr = m_pDevice->CreateDepthStencilSurface(pAsked->BackBufferWidth, pAsked->BackBufferHeight,
+                                                  kDevice.AutoDepthStencilFormat, kDevice.MultiSampleType,
+                                                  kDevice.MultiSampleQuality, FALSE, &m_pScaledDepth, 0);
+    }
+    if (SUCCEEDED(hr))
+    {
+        hr = m_pDevice->SetRenderTarget(0, m_pScaledTarget);
+    }
+    if (SUCCEEDED(hr))
+    {
+        hr = m_pDevice->SetDepthStencilSurface(m_pScaledDepth);
+    }
+    if (FAILED(hr))
+    {
+        ReleaseScaledTarget();
+        return hr;
+    }
+    pAsked->BackBufferFormat = kDevice.BackBufferFormat;
+    pAsked->BackBufferCount = kDevice.BackBufferCount;
+    LOG(LogRender, Inform, "Renderer d3d9 reset %ux%u exclusive mode=%ux%u", pAsked->BackBufferWidth,
+        pAsked->BackBufferHeight, kDevice.BackBufferWidth, kDevice.BackBufferHeight);
+    return hr;
 }
 
 long RedBackendD3D9::Present()
 {
+    if (m_pScaledTarget)
+    {
+        IDirect3DSurface9* pBackBuffer = 0;
+        HRESULT hr = m_pDevice->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &pBackBuffer);
+        if (FAILED(hr))
+        {
+            return hr;
+        }
+        D3DSURFACE_DESC kSource;
+        D3DSURFACE_DESC kTarget;
+        m_pScaledTarget->GetDesc(&kSource);
+        pBackBuffer->GetDesc(&kTarget);
+        const DisplayLogic::PresentRect kRect =
+            DisplayLogic::ShellPresentRect(kSource.Width, kSource.Height, kTarget.Width, kTarget.Height);
+        const RECT kDest = { (LONG)kRect.uiLeft, (LONG)kRect.uiTop, (LONG)(kRect.uiLeft + kRect.uiWidth),
+                             (LONG)(kRect.uiTop + kRect.uiHeight) };
+        D3DCAPS9 kCaps;
+        const DWORD dwLinear = D3DPTFILTERCAPS_MINFLINEAR | D3DPTFILTERCAPS_MAGFLINEAR;
+        const bool bLinear = SUCCEEDED(m_pDevice->GetDeviceCaps(&kCaps)) &&
+                             (kCaps.StretchRectFilterCaps & dwLinear) == dwLinear;
+        hr = m_pDevice->ColorFill(pBackBuffer, 0, 0xFF000000);
+        if (SUCCEEDED(hr))
+        {
+            hr = m_pDevice->StretchRect(m_pScaledTarget, 0, pBackBuffer, &kDest,
+                                        bLinear ? D3DTEXF_LINEAR : D3DTEXF_NONE);
+        }
+        pBackBuffer->Release();
+        if (FAILED(hr))
+        {
+            return hr;
+        }
+    }
     return m_pDevice->Present(0, 0, 0, 0);
 }
 
@@ -1046,6 +1154,10 @@ long RedBackendD3D9::EndScene()
 
 long RedBackendD3D9::CreateAdditionalSwapChain(RedGpuPresentParams* pParams, RedGpuSwapChain** ppChain)
 {
+    if (!pParams->Windowed)
+    {
+        return m_pDevice->GetSwapChain(0, reinterpret_cast<IDirect3DSwapChain9**>(ppChain));
+    }
     return m_pDevice->CreateAdditionalSwapChain(D3D9(pParams), reinterpret_cast<IDirect3DSwapChain9**>(ppChain));
 }
 

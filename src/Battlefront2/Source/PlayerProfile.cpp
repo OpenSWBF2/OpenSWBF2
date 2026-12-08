@@ -552,6 +552,8 @@ static void ComputeTargetMode(const PlayerProfile::tPCOpt& rOpt, bool bQuiet, Ta
 
     uiWidth = kSize.uiBackW;
     uiHeight = kSize.uiBackH;
+    unsigned int uiClientW = kSize.uiClientW;
+    unsigned int uiClientH = kSize.uiClientH;
     if (kSize.bClearMsaa)
     {
         msType = (RedMultiSampleType)0;
@@ -591,6 +593,12 @@ static void ComputeTargetMode(const PlayerProfile::tPCOpt& rOpt, bool bQuiet, Ta
                 uiWidth = 0;
                 uiHeight = 0;
             }
+        }
+        if ((uiClientW != uiWidth || uiClientH != uiHeight) &&
+            !RedVideoConfig::VidMode_Usable((int)uiClientW, (int)uiClientH, (RedMultiSampleType)0, 0))
+        {
+            uiClientW = 0;
+            uiClientH = 0;
         }
     }
 
@@ -655,8 +663,8 @@ static void ComputeTargetMode(const PlayerProfile::tPCOpt& rOpt, bool bQuiet, Ta
     rOut.uiWidth = uiWidth;
     rOut.uiHeight = uiHeight;
     rOut.eMode = eMode;
-    rOut.uiClientW = kSize.uiClientW ? kSize.uiClientW : uiWidth;
-    rOut.uiClientH = kSize.uiClientH ? kSize.uiClientH : uiHeight;
+    rOut.uiClientW = uiClientW ? uiClientW : uiWidth;
+    rOut.uiClientH = uiClientH ? uiClientH : uiHeight;
     rOut.bVSync = rOpt.mVSync;
     rOut.msType = msType;
     rOut.ulMSQuality = ulMSQuality;

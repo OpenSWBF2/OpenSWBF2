@@ -1065,6 +1065,10 @@ long RedBackendNull::TestCooperativeLevel()
     return RED_OK;
 }
 
+void RedBackendNull::SetExclusiveSize(unsigned int, unsigned int)
+{
+}
+
 long RedBackendNull::Reset(RedGpuPresentParams* pParams)
 {
     if (m_pHooks)

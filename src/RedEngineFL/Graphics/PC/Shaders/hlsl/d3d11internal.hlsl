@@ -1,4 +1,5 @@
 float4 g_vFillDepth : register(vs, c97);
+float4 g_vFillTex : register(vs, c17);
 float4 g_vFillColor : register(ps, c16);
 
 Texture2D g_tBlit : register(t0);
@@ -15,7 +16,7 @@ FillVertexT fill_vs(uint uiVertex : SV_VertexID)
     FillVertexT kOut;
     float2 vCorner = float2(uiVertex & 1, uiVertex >> 1);
     kOut.vPos = float4(vCorner.x * 2.0 - 1.0, 1.0 - vCorner.y * 2.0, g_vFillDepth.x, 1.0);
-    kOut.vTex = vCorner;
+    kOut.vTex = vCorner * g_vFillTex.xy + g_vFillTex.zw;
     return kOut;
 }
 

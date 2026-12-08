@@ -175,6 +175,7 @@ RedScreenGroupElement::RedScreenGroupElement(const char* pcName)
     m_bUseSafeZone = false;
     m_bUsePerspectiveHack = false;
     m_bHudReferenceLayout = false;
+    m_bReferenceLayout = false;
 
     m_fScreenRelativeY = 0.0f;
     m_fScreenRelativeX = 0.0f;
@@ -186,6 +187,7 @@ RedScreenGroupElement::RedScreenGroupElement()
     m_bUseSafeZone = false;
     m_bUsePerspectiveHack = false;
     m_bHudReferenceLayout = false;
+    m_bReferenceLayout = false;
 
     m_fScreenRelativeY = 0.0f;
     m_fScreenRelativeX = 0.0f;
@@ -231,11 +233,6 @@ float RedInterfaceScreen::GetScreenAspect()
 float RedInterfaceScreen::GetAspectCorrection()
 {
     return 0.75f / GetScreenAspect();
-}
-
-float RedInterfaceScreen::GetAspectCorrectionInverse()
-{
-    return GetScreenAspect() / 0.75f;
 }
 
 bool RedInterfaceScreen::IsWiderThan43()
@@ -301,7 +298,45 @@ float RedInterfaceScreen::ScreenToHudLayout(float fPixels)
 
 float RedInterfaceScreen::GetHudModelDepthMultiplier()
 {
-    return Red3DModelElementLite::GetLayoutDepthMultiplier(true, GetHudReferenceScale());
+    return Red3DModelElementLite::GetLayoutDepthMultiplier(
+        true, GetHudReferenceScale() * GetScreenToLayoutWidth());
+}
+
+bool RedInterfaceScreen::s_bReferenceLayoutActive = false;
+
+float RedInterfaceScreen::GetLayoutScale()
+{
+    return s_bReferenceLayoutActive ? GetHudResolutionScale() : 1.0f;
+}
+
+float RedInterfaceScreen::GetLayoutWidth()
+{
+    return s_bReferenceLayoutActive ? GetHudWidth() : (float)GetScreenWidth();
+}
+
+float RedInterfaceScreen::GetLayoutHeight()
+{
+    return s_bReferenceLayoutActive ? GetHudHeight() : (float)GetScreenHeight();
+}
+
+float RedInterfaceScreen::GetLayoutLeftRelative()
+{
+    return s_bReferenceLayoutActive ? GetHudLeftRelative() : 0.0f;
+}
+
+float RedInterfaceScreen::GetLayoutAspectCorrection()
+{
+    return s_bReferenceLayoutActive ? GetHudAspectCorrection() : GetAspectCorrection();
+}
+
+float RedInterfaceScreen::GetScreenToLayoutWidth()
+{
+    return s_bReferenceLayoutActive ? GetScreenToHudWidth() : 1.0f;
+}
+
+float RedInterfaceScreen::ScreenToLayout(float fPixels)
+{
+    return s_bReferenceLayoutActive ? ScreenToHudLayout(fPixels) : fPixels;
 }
 
 float RedInterfaceScreen::GetHudWidth()
@@ -579,6 +614,7 @@ void RedInterfaceScreen::Render() const
     for (PblList<RedScreenGroupElement>::Itor it = m_children.Begin(); it != m_children.End(); ++it)
     {
         RedScreenGroupElement* pGroup = it;
+        const bool bReference = pGroup->m_bReferenceLayout && s_bReferenceLayoutActive;
         float fX, fY;
         if (pGroup->m_bUseSafeZone)
         {
@@ -589,12 +625,17 @@ void RedInterfaceScreen::Render() const
         {
             fX = pGroup->m_fScreenRelativeX;
             fY = pGroup->m_fScreenRelativeY;
+            if (bReference)
+            {
+                fX = GetLayoutLeftRelative() + fX / GetScreenToLayoutWidth();
+            }
         }
 
         const bool bPerspective = pGroup->m_bUsePerspectiveHack;
+        const float fLayout = bReference ? GetLayoutScale() : 1.0f;
         Red3DModelElementLite::SetPerspectiveHack(bPerspective);
         Red3DModelElementLite::SetPerspectiveLayoutScale(
-            pGroup->m_bHudReferenceLayout ? GetHudReferenceScale() : 1.0f);
+            pGroup->m_bHudReferenceLayout ? GetHudReferenceScale() * GetScreenToLayoutWidth() : 1.0f);
         if (bPerspective)
         {
             mPerspective[3] = PblVector3(
@@ -605,6 +646,8 @@ void RedInterfaceScreen::Render() const
         }
         else
         {
+            mScreen.m[0][0] = fUnitX * fLayout;
+            mScreen.m[1][1] = fUnitY * fLayout;
             mScreen[3] = PblVector3((fX - 0.5f) * fScaleX, (fY - 0.5f) * fScaleY, -fDepth);
             mScreen.m[3][3] = 1.0f;
         }

@@ -581,7 +581,7 @@ ShellSize ShellSizePolicy(DisplayMode m, bool bIsShell, unsigned int uiCliW, uns
     out.uiClientW = uiReqW;
     out.uiClientH = uiReqH;
 
-    if (m == kModeWindowed && !bCli && bProf)
+    if ((m == kModeWindowed || m == kModeFullscreen) && !bCli && bProf)
     {
         out.uiClientW = uiProfW;
         out.uiClientH = uiProfH;
@@ -601,7 +601,7 @@ ShellSize ShellSizePolicy(DisplayMode m, bool bIsShell, unsigned int uiCliW, uns
             out.bWarnIgnoredSize = uiReqW > 0 && uiDeskW > 0 && (uiReqW != uiDeskW || uiReqH != uiDeskH);
         }
     }
-    if (bIsShell && bCli && m != kModeFullscreen)
+    if (bIsShell && bCli)
     {
         out.uiBackW = 0;
         out.uiBackH = 0;
@@ -610,15 +610,14 @@ ShellSize ShellSizePolicy(DisplayMode m, bool bIsShell, unsigned int uiCliW, uns
     return out;
 }
 
-ShellStretch ShellStretchPlan(DisplayMode m, bool bIsShell, unsigned int uiBackW,
-                              unsigned int uiBackH, unsigned int uiClientW, unsigned int uiClientH,
-                              bool bLinearCaps)
+ShellStretch ShellStretchPlan(bool bIsShell, unsigned int uiBackW, unsigned int uiBackH,
+                              unsigned int uiClientW, unsigned int uiClientH, bool bLinearCaps)
 {
     const bool bSizes = uiBackW >= 1 && uiBackW <= kMaxDim && uiBackH >= 1 && uiBackH <= kMaxDim &&
                         uiClientW >= 1 && uiClientW <= kMaxDim && uiClientH >= 1 &&
                         uiClientH <= kMaxDim;
     ShellStretch out;
-    out.bActive = bIsShell && m != kModeFullscreen && bSizes &&
+    out.bActive = bIsShell && bSizes &&
                   (uiBackW != uiClientW || uiBackH != uiClientH);
     out.bLinear = out.bActive && bLinearCaps;
     return out;

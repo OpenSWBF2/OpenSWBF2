@@ -10,8 +10,22 @@ void RedMoviePlayerRenderer::Render(const RedTexture* const pTexture, int iX, in
     RedBitmapElement* pBitmap = mBitmaps[mRenderBitmap++];
     pBitmap->Enable(true);
     pBitmap->SetTexture(pTexture->m_uiNameHash);
-    pBitmap->SetRect((float)iX, (float)iY, (float)uiWidth + (float)iX,
-                     (float)uiHeight + (float)iY);
+    float fX = (float)iX;
+    float fY = (float)iY;
+    float fWidth = (float)uiWidth;
+    float fHeight = (float)uiHeight;
+    const float fFrameWidth = (float)pTexture->GetWidth();
+    const float fFrameHeight = (float)pTexture->GetHeight();
+    if (fFrameWidth > 0.0f && fFrameHeight > 0.0f && fWidth * fFrameHeight != fHeight * fFrameWidth)
+    {
+        const float fFit = fWidth * fFrameHeight < fHeight * fFrameWidth ? fWidth / fFrameWidth
+                                                                         : fHeight / fFrameHeight;
+        fX += (fWidth - fFrameWidth * fFit) * 0.5f;
+        fY += (fHeight - fFrameHeight * fFit) * 0.5f;
+        fWidth = fFrameWidth * fFit;
+        fHeight = fFrameHeight * fFit;
+    }
+    pBitmap->SetRect(fX, fY, fWidth + fX, fHeight + fY);
     pBitmap->m_color.a = ucFlags;
 }
 

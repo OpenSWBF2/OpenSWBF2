@@ -866,6 +866,7 @@ void GameState::CreateBaseEntityClasses()
 // FUNCTION: SWBF2 0x0053af10
 void GameState::PreStateInit(bool bMission)
 {
+    RedInterfaceScreen::SetReferenceLayoutActive(bMission);
     GameMemory::BuildHeaps(!bMission);
     RedSetCurrentHeap(GameMemory::ApplicationHeap);
     OneTimeInit();

@@ -47,6 +47,7 @@ public:
     bool m_bUseSafeZone : 1;
     bool m_bUsePerspectiveHack : 1;
     bool m_bHudReferenceLayout : 1;
+    bool m_bReferenceLayout : 1;
 };
 
  
@@ -103,7 +104,6 @@ public:
 
     static float GetScreenAspect();
     static float GetAspectCorrection();
-    static float GetAspectCorrectionInverse();
     static bool IsWiderThan43();
     static bool IsWiderThan169();
 
@@ -120,6 +120,15 @@ public:
     static float FixHudReferenceScale();
     static float ScreenToHudLayout(float fPixels);
     static float GetHudModelDepthMultiplier();
+
+    static void SetReferenceLayoutActive(bool bActive) { s_bReferenceLayoutActive = bActive; }
+    static float GetLayoutScale();
+    static float GetLayoutWidth();
+    static float GetLayoutHeight();
+    static float GetLayoutLeftRelative();
+    static float GetLayoutAspectCorrection();
+    static float GetScreenToLayoutWidth();
+    static float ScreenToLayout(float fPixels);
 
     unsigned int m_uiWidthInPixels;
     unsigned int m_uiHeightInPixels;
@@ -147,6 +156,7 @@ public:
     static float s_fScreenBottomV;
     static float s_fScreenSafeZone;
     static float s_fHudReferenceScale;
+    static bool s_bReferenceLayoutActive;
 
     static float sSQRT3;
     static const float sfNear;

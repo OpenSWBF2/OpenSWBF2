@@ -61,6 +61,7 @@ EndDisplay::EndDisplay()
                                         RedInterfaceScreen::CENTER, RedInterfaceScreen::CENTER, true);
         mEndText[i].Enable(false);
         mEndGroup[i].AddElement(&mEndText[i]);
+        mEndGroup[i].m_bReferenceLayout = true;
     }
     mDisplayed = false;
     mMoviePlayed = false;
