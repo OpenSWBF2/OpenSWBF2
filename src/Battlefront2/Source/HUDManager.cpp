@@ -367,6 +367,11 @@ bool HUD::Manager::Write()
 {
     HUD::File file;
     unsigned int uConfig = 0;
+    bool bResult = true;
+    for (Element* pElement = Element::GetFirst(); pElement; pElement = Element::GetNext(pElement))
+    {
+        pElement->RestoreHudLayout();
+    }
     for (Item* pItem = Item::GetFirst(); pItem; pItem = Item::GetNext(pItem))
     {
         if ((Item*)gConfigFiles[uConfig] == pItem)
@@ -380,7 +385,8 @@ bool HUD::Manager::Write()
             }
             if (!file.OpenCreate(acName, false, true, false))
             {
-                return false;
+                bResult = false;
+                break;
             }
             ++uConfig;
         }
@@ -393,7 +399,11 @@ bool HUD::Manager::Write()
     {
         file.Close();
     }
-    return true;
+    for (Element* pElement = Element::GetFirst(); pElement; pElement = Element::GetNext(pElement))
+    {
+        pElement->ReapplyHudLayout();
+    }
+    return bResult;
 }
 
 static unsigned int sLoadNumViews;

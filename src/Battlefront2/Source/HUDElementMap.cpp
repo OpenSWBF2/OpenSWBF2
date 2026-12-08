@@ -604,15 +604,57 @@ void HUD::ElementMap::PostReadSetup()
     }
 }
 
-void HUD::ElementMap::AnchorHudLayout(PblMatrix& rMatrix)
+void HUD::ElementMap::AnchorModePosition(Mode eMode)
+{
+    mPosition[eMode] = mLayoutPosition[eMode];
+    AnchorHudPosition(mPosition[eMode].x, mPosition[eMode].y, mPosition[eMode].x,
+                      mPosition[eMode].y, RedInterfaceScreen::GetHudUserScale());
+}
+
+void HUD::ElementMap::SetModePosition(Mode eMode, const PblVector3& vPosition)
+{
+    mPosition[eMode] = vPosition;
+    if (mHudLayoutApplied)
+    {
+        mLayoutPosition[eMode] = vPosition;
+        AnchorModePosition(eMode);
+    }
+}
+
+const PblVector3& HUD::ElementMap::GetModePosition(Mode eMode) const
+{
+    return mHudLayoutApplied ? mLayoutPosition[eMode] : mPosition[eMode];
+}
+
+PblVector3 HUD::ElementMap::GetHudLayoutPosition() const
+{
+    const PblVector3 vPosition = mElement->GetPosition();
+    if (mHudLayoutRestored)
+    {
+        return vPosition;
+    }
+    const PblVector3 vMoved = vPosition - mPosition[mMode];
+    PblVector3 vLayout = GetModePosition(mMode);
+    vLayout.x += vMoved.x / mHudLayoutScale;
+    vLayout.y += vMoved.y / mHudLayoutScale;
+    vLayout.z += vMoved.z;
+    return vLayout;
+}
+
+float HUD::ElementMap::AnchorHudLayout(PblMatrix& rMatrix)
 {
     const float fScale = RedInterfaceScreen::GetHudUserScale();
-    for (unsigned int i = 0; i < mode_MAX; ++i)
+    if (!mHudLayoutApplied)
     {
-        AnchorHudPosition(mPosition[i].x, mPosition[i].y, mPosition[i].x, mPosition[i].y, fScale);
+        for (unsigned int i = 0; i < mode_MAX; ++i)
+        {
+            mLayoutPosition[i] = mPosition[i];
+            AnchorModePosition((Mode)i);
+        }
     }
     AnchorHudPosition(rMatrix.m[3][0], rMatrix.m[3][1], rMatrix.m[3][0], rMatrix.m[3][1], fScale);
     ScaleHudMatrix(rMatrix, fScale);
+    return fScale;
 }
 
 // FUNCTION: SWBF2 0x00554e60
@@ -1789,9 +1831,9 @@ bool HUD::ElementMap::GetProperty(const unsigned int uHashID, void* pValue)
 
     case kEventRefreshPostHash: *(const char**)pValue = mEventRefreshTarget.GetRegisteredClassName(false); return true;
     case kEventRefreshMarkerHash: *(const char**)pValue = mEventRefreshMarker.GetRegisteredClassName(false); return true;
-    case kPositionSmallHash: *(PblVector3*)pValue = mPosition[mode_Small]; return true;
-    case kPositionLargeHash: *(PblVector3*)pValue = mPosition[mode_Large]; return true;
-    case kPositionSpawnHash: *(PblVector3*)pValue = mPosition[mode_Spawn]; return true;
+    case kPositionSmallHash: *(PblVector3*)pValue = GetModePosition(mode_Small); return true;
+    case kPositionLargeHash: *(PblVector3*)pValue = GetModePosition(mode_Large); return true;
+    case kPositionSpawnHash: *(PblVector3*)pValue = GetModePosition(mode_Spawn); return true;
     case 0x2ebfaf89u: /* "PositionRelativeSmall" */ *(unsigned int*)pValue = mMatrix[mode_Small].GetRelativeMode(); return true;
     case 0x5dec0ec1u: /* "PositionRelativeSpawn" */ *(unsigned int*)pValue = mMatrix[mode_Spawn].GetRelativeMode(); return true;
     case 0x69e17625u: /* "PositionRelativeLarge" */ *(unsigned int*)pValue = mMatrix[mode_Large].GetRelativeMode(); return true;
@@ -1811,8 +1853,9 @@ bool HUD::ElementMap::GetProperty(const unsigned int uHashID, void* pValue)
 // FUNCTION: SWBF2 0x005522a0
 bool HUD::ElementMap::SetProperty(const unsigned int uHashID, const void* pValue)
 {
+    RestoreHudLayout();
     PblMatrix matrix = gMatrixIdentity;
-    matrix.SetTranslation(mPosition[mMode]);
+    matrix.SetTranslation(GetModePosition(mMode));
     HUD::Element::mMatrix.SetMatrix(&matrix);
     HUD::Element::mMatrix.ApplyScale();
     HUD::Element::mMatrix.SetMatrix(0);
@@ -1846,13 +1889,13 @@ bool HUD::ElementMap::SetProperty(const unsigned int uHashID, const void* pValue
         mMatrix[mode_Spawn].SetRelativeMode(*(const RelativeMode*)pValue);
         break;
     case kPositionSmallHash:
-        mPosition[mode_Small] = *(const PblVector3*)pValue;
+        SetModePosition(mode_Small, *(const PblVector3*)pValue);
         break;
     case kPositionLargeHash:
-        mPosition[mode_Large] = *(const PblVector3*)pValue;
+        SetModePosition(mode_Large, *(const PblVector3*)pValue);
         break;
     case kPositionSpawnHash:
-        mPosition[mode_Spawn] = *(const PblVector3*)pValue;
+        SetModePosition(mode_Spawn, *(const PblVector3*)pValue);
         break;
     case kBackgroundMaskShapeSmallHash:
         mDim[mode_Small].shape = *(const MaskShape*)pValue;
@@ -1901,18 +1944,21 @@ bool HUD::ElementMap::SetProperty(const unsigned int uHashID, const void* pValue
     case kPositionHash:
         if (!ElementGroupPlayer::SetProperty(kPositionHash, pValue))
         {
+            ReapplyHudLayout();
             return false;
         }
-        mPosition[mMode] = *(const PblVector3*)pValue;
+        SetModePosition(mMode, *(const PblVector3*)pValue);
         break;
     default:
         if (!ElementGroupPlayer::SetProperty(uHashID, pValue))
         {
+            ReapplyHudLayout();
             return false;
         }
         break;
     }
 
+    ReapplyHudLayout();
     mGroupMatrix = RedGroupElement::m_mLocal;
     return true;
 }
@@ -1924,7 +1970,7 @@ void HUD::ElementMap::WriteData(HUD::File& file, unsigned int uTabs)
     {
         PblMatrix matrix;
         matrix.Reset();
-        matrix.SetTranslation(mPosition[i]);
+        matrix.SetTranslation(GetModePosition((Mode)i));
         mMatrix[i].SetMatrix(&matrix);
         char buffer[256];
         _snprintf(buffer, sizeof(buffer), "Position%s", sModeStrings[i]);

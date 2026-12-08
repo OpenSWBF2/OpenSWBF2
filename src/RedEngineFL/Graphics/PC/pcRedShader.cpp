@@ -809,18 +809,15 @@ void pcRedShader::_BindPipeline(const GetStateFuncT* pGetState,
 {
     const int iPipeline = (int)RedRenderer::pcGetRenderCaps().pipeline;
 
-    if (iPipeline != 0)
+    const pcRedShaderDef* pDef = GetShaderDef();
+    if (pDef->m_uiNameHash != 0 && pDef->m_uiNumStates == 0)
     {
-        const pcRedShaderDef* pDef = GetShaderDef();
-        if (pDef->m_uiNameHash != 0 && pDef->m_uiNumStates == 0)
-        {
-            GetStateFunc = &pcRedShader::GetNoState;
-            BeginFunc = 0;
-            EndFunc = 0;
-            RenderFunc = 0;
-            GetShaderDef()->BindOnRead(this);
-            return;
-        }
+        GetStateFunc = &pcRedShader::GetNoState;
+        BeginFunc = 0;
+        EndFunc = 0;
+        RenderFunc = 0;
+        GetShaderDef()->BindOnRead(this);
+        return;
     }
 
     for (int i = PIPELINE_PROG2; i >= PIPELINE_FIXED; --i)

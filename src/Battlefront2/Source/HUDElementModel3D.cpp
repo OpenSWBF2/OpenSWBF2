@@ -163,7 +163,7 @@ HUD::ElementModel3D::Factory::Factory()
 HUD::ElementModel3D::ElementModel3D(const char* const pName, Factory::ItemCallback pCallback,
                                     void* const pUserData)
     : HUD::Element(*(Red3DModelElementLite*)this, pName, pCallback, pUserData),
-      mMeshInfo(0), mNumMeshInfo(0), mInheritedMeshInfo(false), mHudLayoutApplied(false),
+      mMeshInfo(0), mNumMeshInfo(0), mInheritedMeshInfo(false),
       mInheritedMeshInfoName(0),
       mMeshName(0), mHardpointName(0)
 {
@@ -429,12 +429,9 @@ void HUD::ElementModel3D::SetMesh(const RedModel* const pModel)
         MeshInfo* pMeshInfo = FindMeshInfoByHashID(pModel->GetName());
         if (pMeshInfo)
         {
-            PblMatrix matrix = pMeshInfo->GetMatrix();
-            if (mHudLayoutApplied)
-            {
-                AnchorHudMatrix(matrix);
-            }
-            pElement->SetMatrix(matrix);
+            RestoreHudLayout();
+            pElement->SetMatrix(pMeshInfo->GetMatrix());
+            ReapplyHudLayout();
             ((Red3DModelElementLite*)pElement)->SetDepth(pMeshInfo->GetDepth());
         }
     }
@@ -501,12 +498,6 @@ void HUD::ElementModel3D::PostReadSetup()
                                            GetContainerViewWidth(), GetContainerViewHeight(),
                                            InScreenGroup());
     }
-}
-
-void HUD::ElementModel3D::AnchorHudLayout(PblMatrix& rMatrix)
-{
-    HUD::Element::AnchorHudLayout(rMatrix);
-    mHudLayoutApplied = true;
 }
 
 // FUNCTION: SWBF2 0x00556e30

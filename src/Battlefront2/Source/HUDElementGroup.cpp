@@ -367,18 +367,15 @@ void HUD::ElementGroupBase::PostReadSetup()
     SetAlignment(eHAlign, eVAlign, true, true, true);
 }
 
-void HUD::ElementGroupBase::AnchorHudLayout(PblMatrix& rMatrix)
+float HUD::ElementGroupBase::AnchorHudLayout(PblMatrix& rMatrix)
 {
     const float fWidth = GetWidthPixelsFloat();
     const float fHeight = GetHeightPixelsFloat();
     if (fWidth < GetContainerViewWidth() && fHeight < GetContainerViewHeight())
     {
-        AnchorHudMatrix(rMatrix, fWidth, fHeight);
+        return AnchorHudMatrix(rMatrix, fWidth, fHeight);
     }
-    else
-    {
-        AnchorHudMatrix(rMatrix);
-    }
+    return AnchorHudMatrix(rMatrix);
 }
 
 // FUNCTION: SWBF2 0x0054ed90
@@ -470,8 +467,10 @@ void HUD::ElementGroupBase::EventPosition(const HUD::Event& event, void* const p
                                      pGroup->GetContainerFrameHeight(),
                                      pGroup->GetContainerViewHeight(),
                                      RedInterfaceScreen::GetHudHeight());
+    const PblVector3 vOldPosition = pGroup->mElement->GetPosition();
     pGroup->mElement->SetPosition(vPos);
     pGroup->SetAlignment((HAlign)pGroup->mHAlign, (VAlign)pGroup->mVAlign, false, false, true);
+    pGroup->MoveHudLayout(vOldPosition);
 }
 
 
