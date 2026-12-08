@@ -155,6 +155,7 @@ public:
 
 protected:
     virtual void PlayerIndexChanged();
+    virtual void AnchorHudLayout(PblMatrix& rMatrix);
 
     static void __cdecl WriteBitmapElement(HUD::ElementBitmapBase* pBitmap, HUD::File* pFile,
                                               unsigned int uTabs);

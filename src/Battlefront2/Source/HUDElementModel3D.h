@@ -93,6 +93,7 @@ protected:
     virtual bool ReadData(PblConfig& config, PblConfig::Data& data);
     virtual void PostReadSetup();
     virtual void WriteData(HUD::File& file, unsigned int uTabs);
+    virtual void AnchorHudLayout(PblMatrix& rMatrix);
 
     void SetMesh(const RedModel* const pModel);
     void SetMeshName(const char* const pName);
@@ -110,6 +111,7 @@ public:
     unsigned int mNumMeshInfo;
     PblListDouble::Node mModelNode;
     bool mInheritedMeshInfo : 1;
+    bool mHudLayoutApplied : 1;
     char* mInheritedMeshInfoName;
     char* mMeshName;
     char* mHardpointName;

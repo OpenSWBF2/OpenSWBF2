@@ -604,6 +604,17 @@ void HUD::ElementMap::PostReadSetup()
     }
 }
 
+void HUD::ElementMap::AnchorHudLayout(PblMatrix& rMatrix)
+{
+    const float fScale = RedInterfaceScreen::GetHudUserScale();
+    for (unsigned int i = 0; i < mode_MAX; ++i)
+    {
+        AnchorHudPosition(mPosition[i].x, mPosition[i].y, mPosition[i].x, mPosition[i].y, fScale);
+    }
+    AnchorHudPosition(rMatrix.m[3][0], rMatrix.m[3][1], rMatrix.m[3][0], rMatrix.m[3][1], fScale);
+    ScaleHudMatrix(rMatrix, fScale);
+}
+
 // FUNCTION: SWBF2 0x00554e60
 bool HUD::ElementMap::ReadData(PblConfig& config, PblConfig::Data& data)
 {

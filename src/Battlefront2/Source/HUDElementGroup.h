@@ -83,6 +83,7 @@ public:
     float GetHeightPixelsFloat() const;
 
 protected:
+    virtual void AnchorHudLayout(PblMatrix& rMatrix);
 
     void SetAlignment(HAlign eHAlign, VAlign eVAlign, bool bReapply, bool bAdd, bool bStore);
 

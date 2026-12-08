@@ -174,6 +174,12 @@ public:
     bool IsWorldPlaced() const;
     void ApplyHudLayout();
 protected:
+    virtual void AnchorHudLayout(PblMatrix& rMatrix);
+    void AnchorHudPosition(float& rfX, float& rfY, float fCenterX, float fCenterY,
+                           float fScale) const;
+    void AnchorHudMatrix(PblMatrix& rMatrix, float fBoxWidth = 0.0f,
+                         float fBoxHeight = 0.0f) const;
+    static void ScaleHudMatrix(PblMatrix& rMatrix, float fScale);
 
     PblMatrix CalculateGroupMatrix(HUD::ElementGroupBase* const pGroup) const;
 public:
