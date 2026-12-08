@@ -834,8 +834,8 @@ static void WriteLayoutDump()
         LOG(LogCore, Error, "Layout dump: cannot write %s", gLayoutDumpPath);
         _exit(3);
     }
-    fprintf(pFile, "screen %u %u hudscale %u mission %s turn %u ifscreen %s\n", uiWidth, uiHeight,
-            DisplayCfg::gDisplay.uiHudScale,
+    fprintf(pFile, "screen %u %u hudscale %u hudwidth %u mission %s turn %u ifscreen %s\n", uiWidth,
+            uiHeight, DisplayCfg::gDisplay.uiHudScale, RedInterfaceScreen::GetHudWidthPercent(),
             GameLoop::mMissionScript[0] ? GameLoop::mMissionScript : "-", suDigestTurns, pcScreen);
     for (HUD::Element* pElement = HUD::Element::GetFirst(); pElement;
          pElement = HUD::Element::GetNext(pElement))

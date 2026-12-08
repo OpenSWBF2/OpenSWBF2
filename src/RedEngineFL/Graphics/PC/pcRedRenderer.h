@@ -498,6 +498,7 @@ public:
 
     static void OpenDynamic();
     static void internalBeginConstants();
+    static void internalSetClipShiftX(float fShiftX);
     static void internalEndConstants();
     static void internalInitOcclusionQuery();
     static void pcEnableScreenSpaceShadow(bool bEnable);
@@ -521,6 +522,7 @@ public:
     static PblMatrix* AllocBoneMatricesInCache(unsigned int uiCount);
     static bool HasRenderItemRoom(unsigned int uiCount);
     static void SetLightingState(const struct RedLightingState& state);
+    static void SetClipShiftX(float fShiftX);
     static float GetStencilShadowLength();
 
     static void SetLightingScale(float fScale);
@@ -1037,6 +1039,9 @@ public:
     static pcRedShader* m_pPrevShader;
     static int m_uiPrevShaderState;
     static const PblMatrix* m_pmObjWorldPrev;
+    static float m_fClipShiftX;
+    static float m_fClipShiftXPrev;
+    static PblMatrix m_mSceneViewProjection;
     static const PblMatrix* m_pmBoneMatricesPrev;
     static const pcRedPrimitive* m_pPrimPrev;
     static const RedLightingState* m_pLightingStatePrev;

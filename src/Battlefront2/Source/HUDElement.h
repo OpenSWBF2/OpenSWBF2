@@ -191,10 +191,10 @@ public:
 protected:
     virtual float AnchorHudLayout(PblMatrix& rMatrix);
     virtual PblVector3 GetHudLayoutPosition() const;
-    void AnchorHudPosition(float& rfX, float& rfY, float fCenterX, float fCenterY,
-                           float fScale) const;
-    float AnchorHudMatrix(PblMatrix& rMatrix, float fBoxWidth = 0.0f,
-                          float fBoxHeight = 0.0f) const;
+    float AnchorHudPosition(float& rfX, float& rfY, float fCenterX, float fCenterY,
+                            float fScale) const;
+    float AnchorHudMatrix(PblMatrix& rMatrix, float fBoxWidth = 0.0f, float fBoxHeight = 0.0f);
+    void SetHudModelShift(float fShift);
     static void ScaleHudMatrix(PblMatrix& rMatrix, float fScale);
     void AnchorHudElement();
     void MoveHudLayout(const PblVector3& vOldPosition);
@@ -272,6 +272,7 @@ public:
     PblVector3 mHudLayoutOffset;
     float mHudLayoutScale;
     LayoutFit* mHudLayoutFits;
+    float mHudLayoutShift;
     bool mUseChangeColor : 1;
     bool mFaderChanged : 1;
     bool mAnimChanged : 1;

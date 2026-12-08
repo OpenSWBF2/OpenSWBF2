@@ -207,6 +207,7 @@ public:
     PblListSingle::Node mMapNode;
     PblVector3 mPosition[3];
     PblVector3 mLayoutPosition[3];
+    float mModeShift[3];
     HUD::Matrix mMatrix[3];
     Dim mDim[3];
     Mode mMode;

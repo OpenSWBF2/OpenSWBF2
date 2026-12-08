@@ -16,6 +16,7 @@ const unsigned int kSoftwareCursor = 512;
 const unsigned int kFov = 1024;
 const unsigned int kHudScale = 2048;
 const unsigned int kAnisotropy = 4096;
+const unsigned int kHudWidth = 8192;
 
 const unsigned int kAdapterMax = 15;
 const unsigned int kRefreshMax = 1000;
@@ -28,10 +29,12 @@ const unsigned int kFovDefault = 48;
 const unsigned int kHudScaleMin = 50;
 const unsigned int kHudScaleMax = 200;
 const unsigned int kHudScaleDefault = 100;
+const unsigned int kHudWidthMax = 100;
 const unsigned int kAnisotropyMax = 16;
 
 const unsigned int kMenuKeys =
-    kBorderless | kRefresh | kVsync | kFps | kNoWaitQuery | kFov | kHudScale | kAnisotropy;
+    kBorderless | kRefresh | kVsync | kFps | kNoWaitQuery | kFov | kHudScale | kAnisotropy |
+    kHudWidth;
 
 enum SaveResult
 {
@@ -52,6 +55,7 @@ const unsigned int kHashSwCursor = 0x21567C6D;
 const unsigned int kHashFov = 0xB0F389DC;
 const unsigned int kHashHudScale = 0x04B77BC4;
 const unsigned int kHashAnisotropy = 0xC20AEDFD;
+const unsigned int kHashHudWidth = 0xAC0F44F2;
 
 struct DisplaySettings
 {
@@ -63,6 +67,7 @@ struct DisplaySettings
     unsigned int uiFps;
     unsigned int uiFov;
     unsigned int uiHudScale;
+    unsigned int uiHudWidth;
     unsigned int uiAnisotropy;
     bool bNoWaitQuery;
     bool bNoDpi;
@@ -83,6 +88,7 @@ struct MenuFields
     bool bWaitQuery;
     unsigned int uiFov;
     unsigned int uiHudScale;
+    unsigned int uiHudWidth;
     unsigned int uiAnisotropy;
     bool bLiveOnly;
 };

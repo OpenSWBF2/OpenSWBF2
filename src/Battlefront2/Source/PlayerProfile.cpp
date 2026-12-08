@@ -766,6 +766,7 @@ static void WriteDisplayFields(bool bBorderless, unsigned int uiRefresh, unsigne
     const unsigned int uiFps = kLive.uiFps;
     const unsigned int uiFov = kLive.uiFov;
     const unsigned int uiHudScale = kLive.uiHudScale;
+    const unsigned int uiHudWidth = kLive.uiHudWidth;
     const unsigned int uiAnisotropy = kLive.uiAnisotropy;
     const bool bNoWaitQuery = kLive.bNoWaitQuery;
     DisplayCfg::DisplaySettings& rDisplay = DisplayCfg::gDisplay;
@@ -791,6 +792,7 @@ static void WriteDisplayFields(bool bBorderless, unsigned int uiRefresh, unsigne
     }
     rDisplay.uiFov = uiFov;
     rDisplay.uiHudScale = uiHudScale;
+    rDisplay.uiHudWidth = uiHudWidth;
     rDisplay.uiAnisotropy = uiAnisotropy;
     rDisplay.bNoWaitQuery = bNoWaitQuery;
     RedRenderer::pcSetWaitForFrameQuery(!bNoWaitQuery);
@@ -827,6 +829,7 @@ static unsigned int WriteMenuIni()
         { DisplayCfg::kFov, "Fov", "fov", rDisplay.uiFov },
         { DisplayCfg::kHudScale, "HudScale", "hudscale", rDisplay.uiHudScale },
         { DisplayCfg::kAnisotropy, "Anisotropy", "anisotropy", rDisplay.uiAnisotropy },
+        { DisplayCfg::kHudWidth, "HudWidth", "hudwidth", rDisplay.uiHudWidth },
     };
     for (unsigned int i = 0; i < sizeof(akKeys) / sizeof(akKeys[0]); ++i)
     {
@@ -1126,9 +1129,10 @@ bool PlayerProfile::ApplyMenuDisplay(const DisplayCfg::MenuFields& kFields)
     {
         LOG(LogRender, Warning,
             "Display menu options rejected mode=%u refresh=%u vsync=%u fps=%u auto=%d fov=%u "
-            "hudscale=%u anisotropy=%u",
+            "hudscale=%u anisotropy=%u hudwidth=%u",
             kFields.uiMode, kFields.uiRefresh, kFields.uiVsync, kFields.uiFps,
-            kFields.bFpsAuto ? 1 : 0, kFields.uiFov, kFields.uiHudScale, kFields.uiAnisotropy);
+            kFields.bFpsAuto ? 1 : 0, kFields.uiFov, kFields.uiHudScale, kFields.uiAnisotropy,
+            kFields.uiHudWidth);
         return false;
     }
 
@@ -1163,6 +1167,7 @@ bool PlayerProfile::ApplyMenuDisplay(const DisplayCfg::MenuFields& kFields)
     }
     rDisplay.uiFov = kFields.uiFov;
     rDisplay.uiHudScale = kFields.uiHudScale;
+    rDisplay.uiHudWidth = kFields.uiHudWidth;
     rDisplay.uiAnisotropy = kFields.uiAnisotropy;
 
     if (kFields.bLiveOnly)

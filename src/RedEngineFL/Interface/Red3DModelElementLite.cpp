@@ -2,8 +2,10 @@
 #include "Red3DModelElementLite.h"
 
 #include "PebbleFL/Common/PblHashTable.h"
+#include "RedEngineFL/Graphics/PC/pcRedRenderer.h"
 #include "RedEngineFL/Graphics/RedModel.h"
 #include "RedEngineFL/Graphics/RedPose.h"
+#include "RedInterfaceScreen.h"
 
 extern float gRedInterfaceTranslateZ;
 
@@ -23,6 +25,7 @@ void Red3DModelElementLite::Init()
     m_searchForModel = false;
     m_bLightingEnabled = true;
     m_boneHash = 0;
+    m_fScreenShiftX = 0.0f;
 }
 
 // FUNCTION: SWBF2 0x006d6fc0
@@ -94,7 +97,9 @@ void Red3DModelElementLite::RenderUsingContext(const PblMatrix& mContext,
 
     LocalToWorld(mWorld);
     m_Model->SetupPose(pose);
+    RedRenderer::SetClipShiftX(m_fScreenShiftX);
     m_Model->Render(&mWorld, &pose, color, uiFlags, 0);
+    RedRenderer::SetClipShiftX(0.0f);
 }
 
 // FUNCTION: SWBF2 0x006d6f90
@@ -146,6 +151,12 @@ unsigned int Red3DModelElementLite::GetRenderFlags() const
     return uFlags;
 }
 
+float Red3DModelElementLite::GetContextShiftX() const
+{
+    return m_fScreenShiftX * 0.5f * (float)RedInterfaceScreen::GetScreenWidth() *
+           GetDepthMultiplier(sPerspectiveHackEnabled);
+}
+
 // FUNCTION: SWBF2 0x006d6d90
 void Red3DModelElementLite::LocalToWorld(PblMatrix& mMatrix) const
 {
@@ -154,5 +165,9 @@ void Red3DModelElementLite::LocalToWorld(PblMatrix& mMatrix) const
 
     const float fScale =
         GetLayoutDepthMultiplier(sPerspectiveHackEnabled, sPerspectiveLayoutScale) * m_fDepth;
+    if (m_fScreenShiftX != 0.0f)
+    {
+        mMatrix.m[3][0] -= GetContextShiftX();
+    }
     mMatrix.SetTranslation(fScale * mMatrix.GetTranslation());
 }

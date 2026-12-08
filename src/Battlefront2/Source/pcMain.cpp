@@ -609,9 +609,9 @@ int __stdcall GameWinMain(HINSTANCE hInstance, HINSTANCE, char* lpCmdLine, int)
 
     char acFpsText[16];
     DisplayCfg::FpsText(DisplayCfg::gDisplay, acFpsText, sizeof(acFpsText));
-    LOG(LogCore, Inform, "Display settings fps=%s fov=%u hudscale=%u anisotropy=%u", acFpsText,
-        DisplayCfg::gDisplay.uiFov, DisplayCfg::gDisplay.uiHudScale,
-        DisplayCfg::gDisplay.uiAnisotropy);
+    LOG(LogCore, Inform, "Display settings fps=%s fov=%u hudscale=%u anisotropy=%u hudwidth=%u",
+        acFpsText, DisplayCfg::gDisplay.uiFov, DisplayCfg::gDisplay.uiHudScale,
+        DisplayCfg::gDisplay.uiAnisotropy, DisplayCfg::gDisplay.uiHudWidth);
 
 #ifdef OPENSWBF2_RIDERLINK
     RiderLink::Start(g_bNoRender);
