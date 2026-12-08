@@ -145,6 +145,42 @@ unsigned long GetPrivateIP()
     return 0;
 }
 
+int GetPrivateInterfaces(unsigned long* pulAddr, unsigned long* pulMask, int iMax)
+{
+    int iCount = 0;
+    SOCKET uSocket = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+    if (uSocket == INVALID_SOCKET)
+    {
+        return 0;
+    }
+    INTERFACE_INFO aInfo[64];
+    DWORD dwBytes = 0;
+    if (WSAIoctl(uSocket, SIO_GET_INTERFACE_LIST, 0, 0, aInfo, sizeof(aInfo), &dwBytes, 0, 0) == 0)
+    {
+        const int iInfoCount = (int)(dwBytes / sizeof(INTERFACE_INFO));
+        for (int i = 0; i < iInfoCount; ++i)
+        {
+            const unsigned long ip = aInfo[i].iiAddress.AddressIn.sin_addr.s_addr;
+            if (!(aInfo[i].iiFlags & IFF_UP) || !IsPrivateIP(ip))
+            {
+                continue;
+            }
+            if (iCount < iMax)
+            {
+                pulAddr[iCount] = ip;
+                pulMask[iCount] = aInfo[i].iiNetmask.AddressIn.sin_addr.s_addr;
+            }
+            ++iCount;
+        }
+    }
+    else
+    {
+        LOG(LogNet, Warning, "LAN interface list failed, error %d", WSAGetLastError());
+    }
+    closesocket(uSocket);
+    return iCount;
+}
+
 // FUNCTION: SWBF2 0x005d5a40
 bool PumpGalaxyMatchmaking()
 {
@@ -484,7 +520,11 @@ void __fastcall NetMatch::ReceiveLanRegisterPacket(NetPacket* packet, const void
 {
     if (netIsHost)
     {
+        int sourceIp, sourcePort;
+        NetSocket::GetAddr(source, sourceIp, sourcePort);
+        NetSocket::SetBroadcastReplySource(sourceIp);
         HandleFindPacket(packet);
+        NetSocket::SetBroadcastReplySource(0);
     }
     else
     {
@@ -578,7 +618,7 @@ void __fastcall HandleFoundPacket(NetPacket* packet, const void* source)
                     group.ReadBits(bits, 16);
                     int sourceIp, sourcePort;
                     NetSocket::GetAddr(source, sourceIp, sourcePort);
-                    address = NetAddr(sourceIp, bits, 0);
+                    address = NetAddr(NetSocket::GetBroadcastSourceAddr(sourceIp), bits, 0);
                     addressOk = address.hasPriv;
                 }
                 unsigned int maxPlayers, numPlayers;

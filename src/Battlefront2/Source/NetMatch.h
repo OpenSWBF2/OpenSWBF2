@@ -144,6 +144,7 @@ public:
 };
 
 unsigned long GetPrivateIP();
+int GetPrivateInterfaces(unsigned long* pulAddr, unsigned long* pulMask, int iMax);
 void __fastcall HandleFindPacket(NetPacket* pPacket);
 void __fastcall HandleFoundPacket(NetPacket* pPacket, const void* pSource);
 void UpdateFindLanGames();
