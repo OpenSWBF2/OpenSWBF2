@@ -18,6 +18,7 @@
 #include "GameSoundEngine.h"
 #include "HeroMessageDisplay.h"
 #include "HUDGameEvents.h"
+#include "HUDEditor.h"
 #include "HUDElementMap.h"
 #include "HUDEvent.h"
 #include "HUDManager.h"
@@ -220,6 +221,11 @@ bool PauseMenu::IsPauseAllowed()
     return !NetGame::IsEnabled();
 }
 
+static bool IsHudEditorPause()
+{
+    return PauseMenu::IsPauseAllowed() && HUD::gEditMode != HUD::Editor::mode_Disabled;
+}
+
 // FUNCTION: SWBF2 0x006165c0
 void PauseMenu::_SetPauseAudio(bool bPause)
 {
@@ -289,6 +295,10 @@ void PauseMenu::_SetPauseAudio(bool bPause)
 void PauseMenu::_SetPaused(bool bPaused)
 {
     if (bPaused == mVisible || mDebounceTime > 0.0f)
+    {
+        return;
+    }
+    if (bPaused && IsHudEditorPause())
     {
         return;
     }
@@ -469,6 +479,7 @@ bool PauseMenu::Update(float fDeltaTime)
     iViewport = bGameOver ? 0 : iViewport;
 
     if ((PauseMenu::sPausingViewport == -1 || PauseMenu::sPausingViewport == iViewport) && !gAttractMode && !mVisible &&
+        !IsHudEditorPause() &&
         mDebounceTime <= 0.0f && !FLInputManager::s_instance.AnyMissing() && pSpawn->mMode != SpawnDisplay::eFINISHED &&
         (bStart || bPlayerList))
     {

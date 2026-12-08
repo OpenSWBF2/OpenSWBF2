@@ -459,6 +459,11 @@ HUD::Element::Element(RedInterfaceElement& element, const char* const pName,
     mHUDEditOnly = false;
     mDynamicAlloc = true;
     mScalable = false;
+    mHudLayoutApplied = false;
+    mHudLayoutOffset.SetAll(0.0f);
+    mHudLayoutScale = 1.0f;
+    mHudLayoutFits = 0;
+    mHudLayoutRestored = false;
 
     mEventEnable.Init(EventEnable, this);
     mEventDisable.Init(EventDisable, this);
@@ -477,6 +482,12 @@ HUD::Element::Element(RedInterfaceElement& element, const char* const pName,
 // FUNCTION: SWBF2 0x005480b0
 HUD::Element::~Element()
 {
+    while (mHudLayoutFits)
+    {
+        LayoutFit* pFit = mHudLayoutFits;
+        mHudLayoutFits = pFit->mNext;
+        delete pFit;
+    }
     if (mElement)
     {
         if (mGroup)
@@ -611,6 +622,10 @@ HUD::Element& HUD::Element::operator=(const Element& other)
     mElement->SetBlendMode(other.mElement->GetBlendMode());
     mElement->SetColor(other.mElement->m_color);
     mElement->SetMatrix(other.mElement->m_mLocal);
+    mHudLayoutOffset = other.mHudLayoutOffset;
+    mHudLayoutScale = other.mHudLayoutScale;
+    mHudLayoutApplied = other.mHudLayoutApplied;
+    mHudLayoutRestored = other.mHudLayoutRestored;
     mHUDEditOnly = other.mHUDEditOnly;
     return *this;
 }
@@ -807,7 +822,7 @@ bool HUD::Element::GetProperty(const unsigned int uHashID, void* pValue)
         *(float*)pValue = mFader.GetPhaseTime(Envelope::phase_Hold);
         return true;
     case kPosition:
-        *(PblVector3*)pValue = mElement->GetPosition();
+        *(PblVector3*)pValue = GetHudLayoutPosition();
         return true;
     case kColorChangeRate:
         *(float*)pValue = mColorIntRate;
@@ -1023,6 +1038,7 @@ void HUD::Element::PostReadSetup()
 void HUD::Element::WriteData(HUD::File& file, unsigned int uTabs)
 {
     PblMatrix matrix = mElement->m_mLocal;
+    matrix.SetTranslation(GetHudLayoutPosition());
     mMatrix.SetMatrix(&matrix);
     file.WriteProperty("EditOnly", uTabs, (int)mHUDEditOnly, 0);
     file.WriteProperty("Viewport", uTabs, (int)GetViewport(), 0);
@@ -1409,7 +1425,8 @@ static float GetScreenEdge(float fPos, float fSize, float fScreenMin, float fScr
 }
 
 static void FitToScreen(RedInterfaceElement* pElement, const PblMatrix& mLayout,
-                        const PblMatrix& mContext, float fWidth, float fHeight)
+                        const PblMatrix& mContext, float fWidth, float fHeight,
+                        HUD::Element::LayoutFit*& rpFits)
 {
     if (mContext.m[0][0] == 0.0f || mContext.m[1][1] == 0.0f || mContext.m[1][0] != 0.0f ||
         mContext.m[0][1] != 0.0f || mLayout.m[1][0] != 0.0f || mLayout.m[0][1] != 0.0f)
@@ -1418,6 +1435,16 @@ static void FitToScreen(RedInterfaceElement* pElement, const PblMatrix& mLayout,
     }
     float afX[2], afY[2], fBorderX, fBorderY;
     GetLayerRect(pElement, afX[0], afY[0], afX[1], afY[1], fBorderX, fBorderY);
+    HUD::Element::LayoutFit* pFit = new HUD::Element::LayoutFit;
+    pFit->mNext = rpFits;
+    pFit->mElement = pElement;
+    pFit->mLeft = afX[0];
+    pFit->mTop = afY[0];
+    pFit->mRight = afX[1];
+    pFit->mBottom = afY[1];
+    pFit->mBorderX = fBorderX;
+    pFit->mBorderY = fBorderY;
+    rpFits = pFit;
     const float fViewShare = fWidth / RedInterfaceScreen::GetHudWidth();
     const float fScreenLeft = -RedInterfaceScreen::GetHudLeft() * fViewShare;
     const float fScreenRight = fScreenLeft + RedInterfaceScreen::GetScreenToHudWidth() * fWidth;
@@ -1442,11 +1469,12 @@ static void FitToScreen(RedInterfaceElement* pElement, const PblMatrix& mLayout,
 }
 
 static void FitFullScreenLayers(RedInterfaceElement* pElement, const PblMatrix& mLayout,
-                                const PblMatrix& mContext, float fWidth, float fHeight)
+                                const PblMatrix& mContext, float fWidth, float fHeight,
+                                HUD::Element::LayoutFit*& rpFits)
 {
     if (CoversHudArea(pElement, mLayout, fWidth, fHeight))
     {
-        FitToScreen(pElement, mLayout, mContext, fWidth, fHeight);
+        FitToScreen(pElement, mLayout, mContext, fWidth, fHeight, rpFits);
     }
     if (pElement->IsGroup())
     {
@@ -1456,7 +1484,7 @@ static void FitFullScreenLayers(RedInterfaceElement* pElement, const PblMatrix& 
         {
             RedInterfaceElement* pChild = it;
             FitFullScreenLayers(pChild, pChild->GetMatrix() * mLayout,
-                                pChild->GetMatrix() * mContext, fWidth, fHeight);
+                                pChild->GetMatrix() * mContext, fWidth, fHeight, rpFits);
         }
     }
 }
@@ -1557,7 +1585,7 @@ void HUD::Element::AnchorHudPosition(float& rfX, float& rfY, float fCenterX, flo
     rfY = fAnchorY + (rfY - fAnchorY) * fScale;
 }
 
-void HUD::Element::AnchorHudMatrix(PblMatrix& rMatrix, float fBoxWidth, float fBoxHeight) const
+float HUD::Element::AnchorHudMatrix(PblMatrix& rMatrix, float fBoxWidth, float fBoxHeight) const
 {
     float afMin[2] = { FLT_MAX, FLT_MAX };
     float afMax[2] = { -FLT_MAX, -FLT_MAX };
@@ -1576,6 +1604,7 @@ void HUD::Element::AnchorHudMatrix(PblMatrix& rMatrix, float fBoxWidth, float fB
                           (afMin[1] + afMax[1]) * 0.5f, fScale);
     }
     ScaleHudMatrix(rMatrix, fScale);
+    return fScale;
 }
 
 void HUD::Element::ScaleHudMatrix(PblMatrix& rMatrix, float fScale)
@@ -1587,9 +1616,9 @@ void HUD::Element::ScaleHudMatrix(PblMatrix& rMatrix, float fScale)
     }
 }
 
-void HUD::Element::AnchorHudLayout(PblMatrix& rMatrix)
+float HUD::Element::AnchorHudLayout(PblMatrix& rMatrix)
 {
-    AnchorHudMatrix(rMatrix);
+    return AnchorHudMatrix(rMatrix);
 }
 
 void HUD::Element::ApplyHudLayout()
@@ -1600,13 +1629,89 @@ void HUD::Element::ApplyHudLayout()
     {
         return;
     }
+    AnchorHudElement();
+}
+
+void HUD::Element::AnchorHudElement()
+{
     const PblMatrix mLayout = mElement->m_mLocal;
     PblMatrix matrix = mLayout;
-    AnchorHudLayout(matrix);
+    mHudLayoutScale = AnchorHudLayout(matrix);
+    mHudLayoutOffset = matrix.GetTranslation() - mLayout.GetTranslation();
+    mHudLayoutApplied = true;
+    mHudLayoutRestored = false;
     mElement->SetMatrix(matrix);
-    if (!bDesignWidth)
+    if (RedInterfaceScreen::GetHudAreaWidth() != RedInterfaceScreen::GetHudWidth())
     {
         FitFullScreenLayers(mElement, mLayout, matrix, GetContainerViewWidth(),
-                            GetContainerViewHeight());
+                            GetContainerViewHeight(), mHudLayoutFits);
     }
+}
+
+PblVector3 HUD::Element::GetHudLayoutPosition() const
+{
+    return mElement->GetPosition() - mHudLayoutOffset;
+}
+
+void HUD::Element::RestoreHudLayout()
+{
+    if (!mHudLayoutApplied || mHudLayoutRestored)
+    {
+        return;
+    }
+    PblMatrix matrix = mElement->m_mLocal;
+    matrix.SetTranslation(GetHudLayoutPosition());
+    ScaleHudMatrix(matrix, 1.0f / mHudLayoutScale);
+    mElement->SetMatrix(matrix);
+    mHudLayoutOffset.SetAll(0.0f);
+    mHudLayoutScale = 1.0f;
+    mHudLayoutRestored = true;
+    while (mHudLayoutFits)
+    {
+        LayoutFit* pFit = mHudLayoutFits;
+        mHudLayoutFits = pFit->mNext;
+        if (pFit->mElement->IsBitmap())
+        {
+            static_cast<RedBitmapElement*>(pFit->mElement)
+                ->SetRect(pFit->mLeft, pFit->mTop, pFit->mRight, pFit->mBottom);
+        }
+        else
+        {
+            static_cast<RedBorderElement*>(pFit->mElement)
+                ->SetBorderRect(pFit->mLeft, pFit->mTop, pFit->mRight, pFit->mBottom,
+                                pFit->mBorderX, pFit->mBorderY);
+        }
+        delete pFit;
+    }
+}
+
+void HUD::Element::ReapplyHudLayout()
+{
+    if (mHudLayoutApplied && mHudLayoutRestored)
+    {
+        AnchorHudElement();
+    }
+}
+
+HUD::Element* HUD::Element::GetHudLayoutOwner()
+{
+    for (RedInterfaceElement* pAncestor = mElement; pAncestor; pAncestor = pAncestor->GetGroup())
+    {
+        for (Element* pElement = GetFirst(); pElement; pElement = GetNext(pElement))
+        {
+            if (pElement->mElement == pAncestor && pElement->mHudLayoutApplied)
+            {
+                return pElement;
+            }
+        }
+    }
+    return this;
+}
+
+void HUD::Element::MoveHudLayout(const PblVector3& vOldPosition)
+{
+    const PblVector3 vMoved = mElement->GetPosition() - vOldPosition;
+    const float fDesignShare = 1.0f - 1.0f / mHudLayoutScale;
+    mHudLayoutOffset.x += vMoved.x * fDesignShare;
+    mHudLayoutOffset.y += vMoved.y * fDesignShare;
 }

@@ -73,6 +73,7 @@
 #include "GameState.h"
 #include "HeroMessageDisplay.h"
 #include "HUDEventQueue.h"
+#include "HUDEditor.h"
 #include "HUDElement.h"
 #include "HUDManager.h"
 #include "LockOnManager.h"
@@ -1398,6 +1399,12 @@ void GameLoop::Update(float fDeltaTime, float fSystemDeltaTime)
         if (CameraManager::Instance()->IsFreeLook(0))
         {
             CameraManager::Instance()->Update(fSystemDeltaTime);
+        }
+        if (HUD::gEditMode != HUD::Editor::mode_Disabled)
+        {
+            NetGame::LeaveTurn();
+            HUD::Manager::Update(fSystemDeltaTime);
+            NetGame::EnterTurn();
         }
         FLRenderer::Render();
         PauseMenu::DoUpdate(fSystemDeltaTime);

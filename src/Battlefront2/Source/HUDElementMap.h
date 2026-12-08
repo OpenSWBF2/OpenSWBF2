@@ -155,7 +155,11 @@ public:
 
 protected:
     virtual void PlayerIndexChanged();
-    virtual void AnchorHudLayout(PblMatrix& rMatrix);
+    virtual float AnchorHudLayout(PblMatrix& rMatrix);
+    virtual PblVector3 GetHudLayoutPosition() const;
+    void AnchorModePosition(Mode eMode);
+    void SetModePosition(Mode eMode, const PblVector3& vPosition);
+    const PblVector3& GetModePosition(Mode eMode) const;
 
     static void __cdecl WriteBitmapElement(HUD::ElementBitmapBase* pBitmap, HUD::File* pFile,
                                               unsigned int uTabs);
@@ -202,6 +206,7 @@ public:
     EventHandler mEventRefreshMarker;
     PblListSingle::Node mMapNode;
     PblVector3 mPosition[3];
+    PblVector3 mLayoutPosition[3];
     HUD::Matrix mMatrix[3];
     Dim mDim[3];
     Mode mMode;

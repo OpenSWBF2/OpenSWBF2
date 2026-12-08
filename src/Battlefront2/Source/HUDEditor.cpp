@@ -114,6 +114,10 @@ HUD::Editor::Editor()
 // FUNCTION: SWBF2 0x00544ee0
 HUD::Editor::~Editor()
 {
+    if (mMode != mode_Disabled)
+    {
+        SetMode(mode_Disabled);
+    }
     Enable(false);
     RedInputEventHandler::RemoveEventHandler(this);
 }
@@ -129,6 +133,8 @@ void HUD::Editor::Enable(bool bEnable)
     if (bEnable)
     {
         mScreenElement.SetUseSafezone(false);
+        const float fScale = RedInterfaceScreen::GetHudResolutionScale();
+        mScreenElement.SetMatrixPosScale(0.0f, 0.0f, fScale, fScale);
         FLRenderer::AddInterfaceElement(&mScreenElement,
                                         RedInterfaceScreen::LEFT,
                                         RedInterfaceScreen::TOP, true);
@@ -614,8 +620,11 @@ void HUD::Editor::Update(RawControllerInputs* const pInputs, float fDelta)
 
         if (bChanged)
         {
+            Element* pOwner = mElement->GetHudLayoutOwner();
+            pOwner->RestoreHudLayout();
             mElement->SetProperty(mProperty->GetHashID(), &mValue);
             mElement->GetProperty(mProperty->GetHashID(), &mValue);
+            pOwner->ReapplyHudLayout();
             DisplayProperty(true);
             UpdateElementDisplay();
         }
@@ -656,9 +665,9 @@ void HUD::Editor::Update(RawControllerInputs* const pInputs, float fDelta)
 
             float fLeft, fTop, fRight, fBottom;
             RedInterfaceScreen::s_screenFull.GetSafeArea(fLeft, fTop, fRight, fBottom);
-            fRight -= fLeft;
+            fRight = RedInterfaceScreen::ScreenToHudLayout(fRight - fLeft);
             fLeft = 0.0f;
-            fBottom -= fTop;
+            fBottom = RedInterfaceScreen::ScreenToHudLayout(fBottom - fTop);
             fTop = 0.0f;
             const float fViewportWidth = HUD::Element::GetViewportWidth();
             const float fViewportHeight = HUD::Element::GetViewportHeight();
@@ -826,7 +835,8 @@ void HUD::Editor::HighlightElement(bool bHighlight)
         mInfo.SetText(mElement->GetDisplayName(), true);
         mInfo.Enable(true);
         mBackdrop.SetRect(mInfo.GetPosition().x, mInfo.GetPosition().y,
-                          (float)mInfo.m_iTextExtent, 15.0f);
+                          mInfo.GetPosition().x + (float)mInfo.m_iTextExtent,
+                          mInfo.GetPosition().y + 15.0f);
     }
 }
 
@@ -877,7 +887,10 @@ bool HUD::Editor::PropertyString(const HUD::Item::Factory::Property* const pProp
     typedef Item::Factory::Property Property;
 
     Value value;
+    Element* pOwner = mElement->GetHudLayoutOwner();
+    pOwner->RestoreHudLayout();
     bool bResult = mElement->GetProperty(pProperty->GetHashID(), &value);
+    pOwner->ReapplyHudLayout();
     if (bResult)
     {
         switch (pProperty->GetType())
@@ -992,14 +1005,18 @@ void HUD::Editor::DisplayProperties()
             pProperty = mElement->GetFactory()->PropertyGetNext(pProperty);
         } while (pProperty);
     }
-    mBackdrop.SetRect(0.0f, 0.0f, (float)RedInterfaceScreen::GetScreenWidth(),
+    mBackdrop.SetRect(0.0f, 0.0f,
+                      RedInterfaceScreen::ScreenToHudLayout((float)RedInterfaceScreen::GetScreenWidth()),
                       (float)uCount * 15.0f);
     for (unsigned int i = uCount; i < 26; i++)
     {
         mMenu[i].Enable(false);
     }
 
+    Element* pOwner = mElement->GetHudLayoutOwner();
+    pOwner->RestoreHudLayout();
     mElement->GetProperty(mProperty->GetHashID(), &mValue);
+    pOwner->ReapplyHudLayout();
 }
 
 // FUNCTION: SWBF2 0x00546ab0
@@ -1014,8 +1031,11 @@ PblVector3 HUD::Editor::GetScreenElementPosition()
     {
         float fWidth, fHeight, fOffsetX, fOffsetY;
         RedInterfaceScreen::s_screenFull.GetSafeZone(fWidth, fHeight, fOffsetX, fOffsetY);
-        fOffsetX = (float)RedInterfaceScreen::GetScreenWidth() * fOffsetX;
-        fOffsetY = (float)RedInterfaceScreen::GetScreenHeight() * fOffsetY;
+        fOffsetX = RedInterfaceScreen::ScreenToHudLayout(
+                       (float)RedInterfaceScreen::GetScreenWidth() * fOffsetX) -
+                   RedInterfaceScreen::GetHudLeft();
+        fOffsetY = RedInterfaceScreen::ScreenToHudLayout(
+            (float)RedInterfaceScreen::GetScreenHeight() * fOffsetY);
         PblMatrix mScreen = mElement->CalculateScreenMatrix();
         mInfo.SetMatrix(mScreen);
         vPos = mScreen.GetTranslation();
@@ -1041,7 +1061,8 @@ void HUD::Editor::DisplayProperty(bool bDisplay)
             mInfo.SetText(acBuffer, true);
             mInfo.Enable(true);
             mBackdrop.SetRect(mInfo.GetPosition().x, mInfo.GetPosition().y,
-                              (float)mInfo.m_iTextExtent, 15.0f);
+                              mInfo.GetPosition().x + (float)mInfo.m_iTextExtent,
+                              mInfo.GetPosition().y + 15.0f);
         }
     }
     else
@@ -1098,7 +1119,10 @@ void HUD::Editor::KeyboardEvent(RedInputEventType eType, RedKeyboard* pKeyboard,
     case DIK_E:
         if (mMode == mode_Disabled)
         {
-            SetMode(mode_SelectElement);
+            if (!GameLoop::sPauseMode)
+            {
+                SetMode(mode_SelectElement);
+            }
         }
         else
         {
@@ -1119,7 +1143,6 @@ void HUD::Editor::SetMode(Mode eMode)
     {
         Manager::OpenEditHeap();
     }
-    gEditMode = eMode;
     const Mode eOldMode = mMode;
     mMode = eMode;
 
@@ -1129,7 +1152,11 @@ void HUD::Editor::SetMode(Mode eMode)
         if (!mElement)
         {
             mElement = Element::GetFirst();
-            if (!mElement || !mElement->GetDisplayName())
+            while (mElement && !mElement->GetDisplayName())
+            {
+                mElement = Element::GetNext(mElement);
+            }
+            if (!mElement)
             {
                 mMode = mode_Disabled;
             }
@@ -1153,6 +1180,7 @@ void HUD::Editor::SetMode(Mode eMode)
         bEnable = true;
         break;
     }
+    gEditMode = mMode;
 
     if (bEnable)
     {

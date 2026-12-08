@@ -173,13 +173,31 @@ public:
 
     bool IsWorldPlaced() const;
     void ApplyHudLayout();
+    void RestoreHudLayout();
+    void ReapplyHudLayout();
+    Element* GetHudLayoutOwner();
+
+    struct LayoutFit
+    {
+        LayoutFit* mNext;
+        RedInterfaceElement* mElement;
+        float mLeft;
+        float mTop;
+        float mRight;
+        float mBottom;
+        float mBorderX;
+        float mBorderY;
+    };
 protected:
-    virtual void AnchorHudLayout(PblMatrix& rMatrix);
+    virtual float AnchorHudLayout(PblMatrix& rMatrix);
+    virtual PblVector3 GetHudLayoutPosition() const;
     void AnchorHudPosition(float& rfX, float& rfY, float fCenterX, float fCenterY,
                            float fScale) const;
-    void AnchorHudMatrix(PblMatrix& rMatrix, float fBoxWidth = 0.0f,
-                         float fBoxHeight = 0.0f) const;
+    float AnchorHudMatrix(PblMatrix& rMatrix, float fBoxWidth = 0.0f,
+                          float fBoxHeight = 0.0f) const;
     static void ScaleHudMatrix(PblMatrix& rMatrix, float fScale);
+    void AnchorHudElement();
+    void MoveHudLayout(const PblVector3& vOldPosition);
 
     PblMatrix CalculateGroupMatrix(HUD::ElementGroupBase* const pGroup) const;
 public:
@@ -251,12 +269,17 @@ public:
     unsigned char mViewport;
     HUD::ElementGroupBase* mGroup;
     float mRuntimeScale;
+    PblVector3 mHudLayoutOffset;
+    float mHudLayoutScale;
+    LayoutFit* mHudLayoutFits;
     bool mUseChangeColor : 1;
     bool mFaderChanged : 1;
     bool mAnimChanged : 1;
     bool mHUDEditOnly : 1;
     bool mDynamicAlloc : 1;
     bool mScalable : 1;
+    bool mHudLayoutApplied : 1;
+    bool mHudLayoutRestored : 1;
 };
 }
 
