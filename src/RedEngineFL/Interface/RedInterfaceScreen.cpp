@@ -472,6 +472,14 @@ static bool BeginRectLog(const RedInterfaceScreen* pScreen)
     return true;
 }
 
+static float sfSnapPixelsPerUnit = 1.0f;
+
+static void SnapToPixels(PblMatrix& rContext)
+{
+    rContext.m[3][0] = floorf(rContext.m[3][0] * sfSnapPixelsPerUnit + 0.5f) / sfSnapPixelsPerUnit;
+    rContext.m[3][1] = floorf(rContext.m[3][1] * sfSnapPixelsPerUnit + 0.5f) / sfSnapPixelsPerUnit;
+}
+
 static void ProjectRectPoint(const PblMatrix& mContext, float fLocalX, float fLocalY, float& rfX,
                              float& rfY)
 {
@@ -563,8 +571,7 @@ static void LogRectTree(RedInterfaceElement* pElement, const PblMatrix& mParent,
                         FILE* pDump, bool bVisible, int iParentAlpha)
 {
     PblMatrix mContext = pElement->GetMatrix() * mParent;
-    mContext.m[3][0] = floorf(mContext.m[3][0] + 0.5f);
-    mContext.m[3][1] = floorf(mContext.m[3][1] + 0.5f);
+    SnapToPixels(mContext);
     mContext.m[3][3] = 1.0f;
 
     float fOX, fOY, fAX, fAY, fBX, fBY;
@@ -737,6 +744,7 @@ void RedInterfaceScreen::RenderGroups(FILE* pDump, const char* pcDumpScreen) con
 
         const bool bPerspective = pGroup->m_bUsePerspectiveHack;
         const float fLayout = bReference ? GetLayoutScale() : 1.0f;
+        sfSnapPixelsPerUnit = bPerspective ? (float)GetScreenWidth() / 640.0f : 1.0f;
         Red3DModelElementLite::SetPerspectiveHack(bPerspective);
         Red3DModelElementLite::SetPerspectiveLayoutScale(
             pGroup->m_bHudReferenceLayout ? GetHudReferenceScale() * GetScreenToHudWidth() : 1.0f);
@@ -780,8 +788,7 @@ void RedInterfaceElement::Render(const PblMatrix& mParent, const RedColor& color
 
     PblMatrix mContext = m_mLocal * mParent;
 
-    mContext.m[3][0] = floorf(mContext.m[3][0] + 0.5f);
-    mContext.m[3][1] = floorf(mContext.m[3][1] + 0.5f);
+    SnapToPixels(mContext);
 
     mContext.m[3][3] = 1.0f;
 
