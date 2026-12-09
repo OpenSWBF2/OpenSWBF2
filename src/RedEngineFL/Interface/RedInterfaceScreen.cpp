@@ -295,6 +295,7 @@ static float GetHudAnchorLeft()
 static const unsigned int kHudReferenceHeight = 1080;
 static const float kHudDesignWidth = 800.0f;
 static const float kHudDesignHeight = 600.0f;
+static const float kHudRowStretch = 0.75f * 1280.0f / 720.0f;
 
 static float GetReferenceScale()
 {
@@ -452,6 +453,11 @@ float RedInterfaceScreen::GetHudLeftRelative()
 float RedInterfaceScreen::GetHudAnchorShift()
 {
     return 2.0f * (GetHudScreenLeft() - GetHudAnchorLeft()) / (float)GetScreenWidth();
+}
+
+float RedInterfaceScreen::GetHudRowScale()
+{
+    return kHudRowStretch * (2.0f - kHudRowStretch);
 }
 
 float RedInterfaceScreen::GetHudAspectRatio()

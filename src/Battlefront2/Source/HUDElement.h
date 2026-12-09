@@ -191,13 +191,12 @@ public:
 protected:
     virtual float AnchorHudLayout(PblMatrix& rMatrix);
     virtual PblVector3 GetHudLayoutPosition() const;
-    float AnchorHudPosition(float& rfX, float& rfY, float fCenterX, float fCenterY,
-                            float fScale) const;
+    float AnchorHudPosition(float& rfX, float& rfY, float fCenterX, float fCenterY, float fScale,
+                            bool bRowOrigin, float& rfRowScale) const;
     float AnchorHudMatrix(PblMatrix& rMatrix, float fBoxWidth = 0.0f, float fBoxHeight = 0.0f);
     void SetHudModelShift(float fShift);
     static void ScaleHudMatrix(PblMatrix& rMatrix, float fScale);
     void AnchorHudElement();
-    void MoveHudLayout(const PblVector3& vOldPosition);
 
     PblMatrix CalculateGroupMatrix(HUD::ElementGroupBase* const pGroup) const;
 public:
@@ -269,8 +268,10 @@ public:
     unsigned char mViewport;
     HUD::ElementGroupBase* mGroup;
     float mRuntimeScale;
-    PblVector3 mHudLayoutOffset;
+    PblVector3 mHudLayoutDesign;
+    PblVector3 mHudLayoutAnchor;
     float mHudLayoutScale;
+    float mHudLayoutRowScale;
     LayoutFit* mHudLayoutFits;
     float mHudLayoutShift;
     bool mUseChangeColor : 1;
