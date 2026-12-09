@@ -6,7 +6,7 @@
 -- Screens to show, with time per screen
 gLegalScreenList = {
 -- 	{ texture = "bootESRB", time = 4, bNoPAL = 1, },
-	{ texture = "bootlegal", time = 5, },
+	{ texture = "bootlegal", time = 5, aspect = 1, },
 	{ texture = "lucasarts_logo", time = 3, bSkippable = 1, },
 	{ texture = "pandemic_logo", time = 3, bSkippable = 1, },
 --	{ texture = "nvidia_logo", time = 3, bSkippable = 1, bNoPS2 = 1, bNoXBox = 1, },
@@ -17,6 +17,15 @@ gLegalScreenList = {
 --	{ texture = "logodolby", time = 3, bSkippable = 1, },
 	{ texture = "dolby_logo", time = 3, bSkippable = 1, },
 }
+
+function ifs_legal_fnShowPage(this, image, page)
+	local halfW = this.fullW * 0.5
+	if(page.aspect) then
+		halfW = this.fullH * page.aspect * 0.5
+	end
+	IFImage_fnSetTexturePos(image, -halfW, this.fullH * -0.5, halfW, this.fullH * 0.5)
+	IFImage_fnSetTexture(image, page.texture)
+end
 
 function ifs_legal_GotoNext(this,bWasSkip)
 	
@@ -76,7 +85,7 @@ function ifs_legal_GotoNext(this,bWasSkip)
 	-- set the texture that will fade out (this.ShowTexture)
 	print("prev = ", prev, " iLastPage = ", iLastPage)
 	if(prev == "texture") then
-		IFImage_fnSetTexture(this.ShowTexture, gLegalScreenList[iLastPage].texture)
+		ifs_legal_fnShowPage(this, this.ShowTexture, gLegalScreenList[iLastPage])
 
 		AnimationMgr_AddAnimation(this.ShowTexture , { fTotalTime = 0.25, fStartAlpha = 1, fEndAlpha = 0,})
 		IFObj_fnSetVis(this.ShowTexture, 1)
@@ -88,7 +97,7 @@ function ifs_legal_GotoNext(this,bWasSkip)
 	
 	-- set the texture that will fade in (this.ShowTexture2)
 	if(next == "texture") then
-		IFImage_fnSetTexture(this.ShowTexture2, gLegalScreenList[this.iOnPage].texture)
+		ifs_legal_fnShowPage(this, this.ShowTexture2, gLegalScreenList[this.iOnPage])
 		AnimationMgr_AddAnimation(this.ShowTexture2, { fTotalTime = 0.4, fStartAlpha = 0, fEndAlpha = 1,})
 		if(this.bEverSkipped) then
 			this.Timer = 0.4 -- fast-forward thru rest of screens
@@ -124,7 +133,7 @@ function ifs_legal_fnTryToSkip(this)
 
 				-- switch to the backup texture for this screen
 				ifelem_shellscreen_fnStopMovie()
-				IFImage_fnSetTexture(this.ShowTexture2, gLegalScreenList[this.iOnPage].texture)
+				ifs_legal_fnShowPage(this, this.ShowTexture2, gLegalScreenList[this.iOnPage])
 				AnimationMgr_AddAnimation(this.ShowTexture2, { fTotalTime = 0.4, fStartAlpha = 0, fEndAlpha = 1,})
 				this.Timer = 0.6
 			end
@@ -286,6 +295,8 @@ function ifs_legal_fnBuildScreen(this)
 	-- Ask game for screen size, fill in values
 	local w, h, v, widescreen
 	w,h,v,widescreen=ScriptCB_GetScreenInfo()
+	this.fullW = w
+	this.fullH = h
 	this.ShowTexture.localpos_l =-w*0.5
 	this.ShowTexture.localpos_t =-h*0.5
 	this.ShowTexture.localpos_r = w*0.5 
