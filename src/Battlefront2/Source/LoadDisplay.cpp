@@ -210,30 +210,39 @@ void AddTipsToDatabase(LoadDisplay::IDDatabase& database, const char* pcName)
     }
 }
 
-static float LoadAreaWidth()
+static const float sLoadAreaAspectH = 3.0f;
+
+static float LoadAreaWidth(float fAspectW)
 {
     const float fWidth = (float)RedInterfaceScreen::GetScreenWidth();
     const float fHeight = (float)RedInterfaceScreen::GetScreenHeight();
-    return Min(fWidth, fHeight * 4.0f / 3.0f) / fWidth;
+    return Min(fWidth, fHeight * fAspectW / sLoadAreaAspectH) / fWidth;
 }
 
-static float LoadAreaHeight()
+static float LoadAreaHeight(float fAspectW)
 {
     const float fWidth = (float)RedInterfaceScreen::GetScreenWidth();
     const float fHeight = (float)RedInterfaceScreen::GetScreenHeight();
-    return Min(fHeight, fWidth * 3.0f / 4.0f) / fHeight;
+    return Min(fHeight, fWidth * sLoadAreaAspectH / fAspectW) / fHeight;
 }
 
-static float LoadLayoutHeight()
+static float LoadLayoutHeight(float fAspectW)
 {
     return RedInterfaceScreen::ScreenToLayout((float)RedInterfaceScreen::GetScreenHeight() *
-                                              LoadAreaHeight());
+                                              LoadAreaHeight(fAspectW));
 }
 
 static float LoadAreaToSafe(float fRelative)
 {
     const float fSafe = RedInterfaceScreen::GetScreenSafeZone();
     return (fRelative - (1.0f - fSafe) * 0.5f) / fSafe;
+}
+
+static void ApplyLoadArea(RedInterfaceScreen& rScreen, float fAspectW)
+{
+    const float fWidth = RedInterfaceScreen::GetScreenSafeZone() * LoadAreaWidth(fAspectW);
+    const float fHeight = RedInterfaceScreen::GetScreenSafeZone() * LoadAreaHeight(fAspectW);
+    rScreen.SetSafeZone(fWidth, fHeight, (1.0f - fWidth) * 0.5f, (1.0f - fHeight) * 0.5f);
 }
 
 // FUNCTION: SWBF2 0x00575640
@@ -246,12 +255,12 @@ void LoadDisplay::Create()
 // FUNCTION: SWBF2 0x005756f0
 LoadDisplay::LoadDisplay()
 {
+    m_areaAspectW = 4.0f;
+    m_backDropAspectW = 4.0f;
+    m_shellBackDropFileName[0] = 0;
     if (!g_bNoRender)
     {
-        const float fWidth = RedInterfaceScreen::GetScreenSafeZone() * LoadAreaWidth();
-        const float fHeight = RedInterfaceScreen::GetScreenSafeZone() * LoadAreaHeight();
-        m_loadingScreen.SetSafeZone(fWidth, fHeight, (1.0f - fWidth) * 0.5f,
-                                    (1.0f - fHeight) * 0.5f);
+        ApplyLoadArea(m_loadingScreen, m_areaAspectW);
         m_loadingScreen.SetDimensions(RedInterfaceScreen::GetScreenWidth(),
                                       RedInterfaceScreen::GetScreenHeight());
         m_bDisplay = false;
@@ -393,7 +402,7 @@ void LoadDisplay::PostLoad()
     m_groupBottomLeft.m_bReferenceLayout = true;
     m_groupBottomRight.m_bReferenceLayout = true;
 
-    const float fScale = LoadLayoutHeight() / 600.0f;
+    const float fScale = LoadLayoutHeight(m_areaAspectW) / 600.0f;
     m_groupCampaign.SetMatrixPosScale(0.0f, 0.0f, fScale, fScale);
     m_groupLoadingTips.SetMatrixPosScale(0.0f, 0.0f, fScale, fScale);
     m_groupTitleBar.SetMatrixPosScale(0.0f, 0.0f, fScale, fScale);
@@ -619,9 +628,18 @@ void LoadDisplay::Begin()
     m_numLEDs = 20;
     LED_OFF_INTENSITY = 0.5f;
     m_randomBackDropFileName[0] = 0;
+    m_shellBackDropFileName[0] = 0;
 
     SetLoadState();
     LoadData();
+    const bool bMissionLayout = m_missionHash != MISSION_SHELL &&
+                                m_missionHash != MISSION_GAL_CAM_SHELL && m_missionHash != MISSION_GAL_CAM;
+    m_backDropAspectW = m_randomBackDropFileName[0] &&
+                                _stricmp(m_randomBackDropFileName, m_shellBackDropFileName) == 0
+                            ? sLoadAreaAspectH
+                            : 4.0f;
+    m_areaAspectW = bMissionLayout ? 4.0f : m_backDropAspectW;
+    ApplyLoadArea(m_loadingScreen, m_areaAspectW);
 
     m_groupBottomRight.Enable(true);
     m_groupBottomLeft.Enable(true);
@@ -805,10 +823,12 @@ void LoadDisplay::Render()
 // FUNCTION: SWBF2 0x00577280
 void LoadDisplay::RenderScreen() const
 {
-    const float fLeft = (1.0f - LoadAreaWidth()) * 0.5f;
-    const float fTop = (1.0f - LoadAreaHeight()) * 0.5f;
-    PlatformRenderTexture(m_backDropHash, fLeft, fTop, fLeft + LoadAreaWidth(),
-                          fTop + LoadAreaHeight(), RedColor::WHITE, false, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f,
+    const float fWidth = LoadAreaWidth(m_backDropAspectW);
+    const float fHeight = LoadAreaHeight(m_backDropAspectW);
+    const float fLeft = (1.0f - fWidth) * 0.5f;
+    const float fTop = (1.0f - fHeight) * 0.5f;
+    PlatformRenderTexture(m_backDropHash, fLeft, fTop, fLeft + fWidth,
+                          fTop + fHeight, RedColor::WHITE, false, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f,
                           1.0f, 0.0f, 0.0f);
 }
 
@@ -1157,13 +1177,23 @@ void LoadDisplay::LoadConfig(PblFileChunk& chunk)
         {
             const unsigned int uiMission = PblHash(data.GetStringArg(0));
             PblConfig scope(config.ReadNextScope(), true);
-            if (m_missionHash != uiMission && m_entireMissionHash != uiMission)
+            const bool bCurrent = m_missionHash == uiMission || m_entireMissionHash == uiMission;
+            if (!bCurrent && uiMission != MISSION_SHELL)
             {
                 continue;
             }
             while (!scope.IsDone())
             {
                 PblConfig::Data item = scope.ReadNextData();
+                if (uiMission == MISSION_SHELL && item.GetId() == CFG_RANDOMBACKDROP &&
+                    strlen(item.GetStringArg(0)) <= sizeof(m_shellBackDropFileName) - 1)
+                {
+                    strcpy(m_shellBackDropFileName, item.GetStringArg(0));
+                }
+                if (!bCurrent)
+                {
+                    continue;
+                }
                 switch (item.GetId())
                 {
                 case CFG_BACKDROP:

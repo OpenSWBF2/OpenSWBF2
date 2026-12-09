@@ -217,6 +217,9 @@ public:
     int m_numModels;
     int m_numTextures;
     int m_numSkeletons;
+    float m_areaAspectW;
+    float m_backDropAspectW;
+    char m_shellBackDropFileName[64];
 public:
     static int m_ShowCount;
 };
