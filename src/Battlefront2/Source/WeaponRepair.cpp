@@ -442,7 +442,7 @@ bool WeaponRepair::Fire(float fDeltaTime)
         pTarget = mOwner->GetGameObject();
     }
 
-    mClass->CreateMuzzleFlash(mFirePointMatrix);
+    mClass->CreateMuzzleFlash(FlashPointMatrix());
 
     if (!pTarget)
     {

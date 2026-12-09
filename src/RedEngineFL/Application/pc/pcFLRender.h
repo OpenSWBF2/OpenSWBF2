@@ -34,6 +34,10 @@ void Cleanup();
 void pcReset(ResetFlagsT flags);
 
 unsigned int AddView(const RedViewport& rViewport, RedCamera* pCamera);
+void SetFirstPersonTangents(const RedCamera* pCamera, float fViewTanW, float fViewTanH,
+                            float fTanW, float fTanH);
+bool FirstPersonPassRemapped();
+PblVector3 FirstPersonPassToView(const PblVector3& vPoint);
 void RefreshViewScreens();
 void RemoveView(unsigned int uiView);
 float GetNearPlane();
