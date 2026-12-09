@@ -753,7 +753,7 @@ void WeaponAreaEffect::Fire()
 {
     if (!NetGame::IsEnabled() || (NetGame::IsClient() && netIsLocalTurn))
     {
-        mClass->CreateMuzzleFlash(mFirePointMatrix);
+        mClass->CreateMuzzleFlash(FlashPointMatrix());
     }
 }
 

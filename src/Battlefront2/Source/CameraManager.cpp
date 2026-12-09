@@ -88,6 +88,11 @@ struct ViewFovState
     float fTanW;
     float fTanH;
     float fHeldFov;
+    bool bModel;
+    float fCamW;
+    float fCamH;
+    float fModelW;
+    float fModelH;
 };
 
 static ViewFovState sViewFov[2];
@@ -232,6 +237,7 @@ void CameraManager::ApplyViewFov(RedCamera* pCamera, unsigned int uiView, Camera
     }
 
     float fTanW = PblCrtTanF(fClassFov * 0.5f);
+    float fModelTanW = fTanW;
     unsigned int uiSlider = 0;
     float fScale = 1.0f;
     if (bSlider)
@@ -243,6 +249,7 @@ void CameraManager::ApplyViewFov(RedCamera* pCamera, unsigned int uiView, Camera
     if (m_iNumCam == 1 && (bOwned || fAspect < 0.75f))
     {
         fTanW *= 0.75f / fAspect;
+        fModelTanW *= 0.75f / fAspect;
     }
     const float fTanCap = PblCrtTanF(1.0471976f);
     int iCapped = 0;
@@ -251,14 +258,40 @@ void CameraManager::ApplyViewFov(RedCamera* pCamera, unsigned int uiView, Camera
         fTanW = fTanCap;
         iCapped = 1;
     }
+    if (fModelTanW > fTanCap)
+    {
+        fModelTanW = fTanCap;
+    }
     const float fTanH = fTanW * fAspect;
+    const float fModelTanH = fModelTanW * fAspect;
+
+    const float fPrevW = pCamera->_fUnzoomedTanHalfFOVWidth;
+    const float fPrevH = pCamera->_fUnzoomedTanHalfFOVHeight;
+    float fPrevModelW = fPrevW;
+    float fPrevModelH = fPrevH;
+    const bool bView = uiView < sizeof(sViewFov) / sizeof(sViewFov[0]);
+    if (bView && sViewFov[uiView].bModel && sViewFov[uiView].fCamW == fPrevW &&
+        sViewFov[uiView].fCamH == fPrevH)
+    {
+        fPrevModelW = sViewFov[uiView].fModelW;
+        fPrevModelH = sViewFov[uiView].fModelH;
+    }
 
     float fNewW = fTanW;
     float fNewH = fTanH;
+    float fModelW = fModelTanW;
+    float fModelH = fModelTanH;
     if (fLerp > 0.0f)
     {
-        fNewW = (pCamera->_fUnzoomedTanHalfFOVWidth - fTanW) * fLerp + fTanW;
-        fNewH = (pCamera->_fUnzoomedTanHalfFOVHeight - fTanH) * fLerp + fTanH;
+        fNewW = (fPrevW - fTanW) * fLerp + fTanW;
+        fNewH = (fPrevH - fTanH) * fLerp + fTanH;
+        fModelW = (fPrevModelW - fModelTanW) * fLerp + fModelTanW;
+        fModelH = (fPrevModelH - fModelTanH) * fLerp + fModelTanH;
+    }
+    if (fScale == 1.0f && fLerp < 1.0f && fNewW == fPrevW && fNewH == fPrevH)
+    {
+        fModelW = fNewW;
+        fModelH = fNewH;
     }
     if (bPlanes)
     {
@@ -269,11 +302,17 @@ void CameraManager::ApplyViewFov(RedCamera* pCamera, unsigned int uiView, Camera
         pCamera->SetFOVTangents(fNewW, fNewH);
     }
 
-    if (uiView >= sizeof(sViewFov) / sizeof(sViewFov[0]))
+    if (!bView)
     {
         return;
     }
     ViewFovState& rState = sViewFov[uiView];
+    rState.bModel = true;
+    rState.fCamW = fNewW;
+    rState.fCamH = fNewH;
+    rState.fModelW = fModelW;
+    rState.fModelH = fModelH;
+    FLRenderer::SetFirstPersonTangents(pCamera, fNewW, fNewH, fModelW, fModelH);
     if (eKind == CAMERA_FOV_BASE || eKind == CAMERA_FOV_CHASE)
     {
         rState.fHeldFov = fClassFov;

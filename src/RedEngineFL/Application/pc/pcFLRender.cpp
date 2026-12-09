@@ -374,6 +374,67 @@ static void LayoutViewScreen(unsigned int uiView)
         (fTop - rViewport.fOffsetY) / rViewport.fHeight);
 }
 
+struct FirstPersonFov
+{
+    const RedCamera* pCamera;
+    float fViewTanW;
+    float fViewTanH;
+    float fTanW;
+    float fTanH;
+};
+
+static FirstPersonFov sFirstPersonFov[2];
+static const FirstPersonFov* sFirstPersonPass;
+
+static FirstPersonFov* FindFirstPersonFov(const RedCamera* pCamera)
+{
+    for (unsigned int i = 0; i < sizeof(sFirstPersonFov) / sizeof(sFirstPersonFov[0]); ++i)
+    {
+        if (sFirstPersonFov[i].pCamera == pCamera)
+        {
+            return &sFirstPersonFov[i];
+        }
+    }
+    return 0;
+}
+
+void FLRenderer::SetFirstPersonTangents(const RedCamera* pCamera, float fViewTanW, float fViewTanH,
+                                        float fTanW, float fTanH)
+{
+    FirstPersonFov* pFov = FindFirstPersonFov(pCamera);
+    if (!pFov)
+    {
+        pFov = FindFirstPersonFov(0);
+    }
+    if (!pFov)
+    {
+        return;
+    }
+    pFov->pCamera = pCamera;
+    pFov->fViewTanW = fViewTanW;
+    pFov->fViewTanH = fViewTanH;
+    pFov->fTanW = fTanW;
+    pFov->fTanH = fTanH;
+}
+
+bool FLRenderer::FirstPersonPassRemapped()
+{
+    return sFirstPersonPass != 0;
+}
+
+PblVector3 FLRenderer::FirstPersonPassToView(const PblVector3& vPoint)
+{
+    if (!sFirstPersonPass)
+    {
+        return vPoint;
+    }
+    const RedCamera* pCamera = m_pViewCamera[mView];
+    PblVector3 vCamera = pCamera->TransformWorldPointToCameraSpace(vPoint);
+    vCamera.x *= sFirstPersonPass->fViewTanW / sFirstPersonPass->fTanW;
+    vCamera.y *= sFirstPersonPass->fViewTanH / sFirstPersonPass->fTanH;
+    return pCamera->GetMatrix().ApplyTransform(vCamera);
+}
+
 // FUNCTION: SWBF2 0x006bb8c0
 unsigned int FLRenderer::AddView(const RedViewport& rViewport, RedCamera* pCamera)
 {
@@ -1317,6 +1378,11 @@ void FLRenderer::RemoveInterfaceElement(RedScreenGroupElement* pElement)
 // FUNCTION: SWBF2 0x006bd040
 void FLRenderer::RemoveView(unsigned int uiView)
 {
+    FirstPersonFov* pFov = m_pViewCamera[uiView] ? FindFirstPersonFov(m_pViewCamera[uiView]) : 0;
+    if (pFov)
+    {
+        pFov->pCamera = 0;
+    }
     m_pViewCamera[uiView] = 0;
     while (mViewCount && !m_pViewCamera[mViewCount - 1])
     {
@@ -1434,6 +1500,16 @@ void FLRenderer::Render()
                 {
                     m_pViewCamera[mView]->SetMatrix(mSaved);
                 }
+                const float fViewTanW = m_pViewCamera[mView]->_fUnzoomedTanHalfFOVWidth;
+                const float fViewTanH = m_pViewCamera[mView]->_fUnzoomedTanHalfFOVHeight;
+                const FirstPersonFov* pFov = FindFirstPersonFov(m_pViewCamera[mView]);
+                const bool bFirstPersonFov =
+                    pFov && pFov->fViewTanW == fViewTanW && pFov->fViewTanH == fViewTanH &&
+                    (pFov->fTanW != fViewTanW || pFov->fTanH != fViewTanH);
+                if (bFirstPersonFov)
+                {
+                    m_pViewCamera[mView]->SetFOVTangents(pFov->fTanW, pFov->fTanH);
+                }
                 m_pViewCamera[mView]->SetNearFarPlane(0.3f, GetNearSceneFadeEnd());
                 RedRenderer::SetCamera(m_pViewCamera[mView]);
 
@@ -1446,8 +1522,15 @@ void FLRenderer::Render()
                         RedShadowMap::_bShadowMapEnable = false;
                     }
                 }
+                sFirstPersonPass = bFirstPersonFov ? pFov : 0;
                 _RenderableLists[RENDERABLE_FIRSTPERSON].Render();
                 RedRenderer::Flush();
+                sFirstPersonPass = 0;
+                if (bFirstPersonFov)
+                {
+                    m_pViewCamera[mView]->SetFOVTangents(fViewTanW, fViewTanH);
+                    RedRenderer::SetCamera(m_pViewCamera[mView]);
+                }
                 if (bShadowMap)
                 {
                     RedRenderer::pcEnableScreenSpaceShadow(false);

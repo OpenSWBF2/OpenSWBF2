@@ -491,7 +491,7 @@ bool WeaponGrenade::Fire()
     }
     if (bFlash)
     {
-        mClass->CreateMuzzleFlash(mFirePointMatrix);
+        mClass->CreateMuzzleFlash(FlashPointMatrix());
     }
 
     mClass->mOrdnanceClass->Build(desc);

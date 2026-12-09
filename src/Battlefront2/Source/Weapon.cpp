@@ -33,6 +33,7 @@
 #include "RedEngineFL/Graphics/RedPose.h"
 #include "RedEngineFL/Util/RedLocalizeDB.h"
 #include "RedEngineFL/Graphics/RedMaterial.h"
+#include "RedEngineFL/Application/pc/pcFLRender.h"
 #include "PebbleFL/Common/PblMath.h"
 
 // FUNCTION: SWBF2 0x00679250
@@ -1381,8 +1382,20 @@ Weapon::Weapon(const WeaponClass* pClass, const WeaponDesc& desc)
 }
 
 // FUNCTION: SWBF2 0x00677ab0
+static const Weapon* sFlashPointWeapon;
+static PblMatrix sFlashPointMatrix;
+
+const PblMatrix& Weapon::FlashPointMatrix() const
+{
+    return sFlashPointWeapon == this ? sFlashPointMatrix : mFirePointMatrix;
+}
+
 Weapon::~Weapon()
 {
+    if (sFlashPointWeapon == this)
+    {
+        sFlashPointWeapon = 0;
+    }
     mSoundControl.Stop(true);
     mSoundControlFire.Stop(true);
     mFoleyFXControl.Stop(true);
@@ -2287,16 +2300,25 @@ void Weapon::Render(const PblMatrix& mat, const RedPose* pPose, const RedColor& 
     }
 
     pThis->mFirePointMatrix = *pMatrix;
-    {
-        PblVector3 vFirePos = pMatrix->ApplyTransform(mRenderClass->mFirePointOffset);
-        pThis->mFirePointMatrix[3] = vFirePos;
-    }
+    const PblVector3 vFirePos = pMatrix->ApplyTransform(mRenderClass->mFirePointOffset);
+    pThis->mFirePointMatrix[3] = vFirePos;
     pThis->mFirePointMatrix.m[3][3] = 1.0f;
+    if (FLRenderer::FirstPersonPassRemapped())
+    {
+        sFlashPointWeapon = this;
+        sFlashPointMatrix = mFirePointMatrix;
+        sFlashPointMatrix[3] = FLRenderer::FirstPersonPassToView(vFirePos);
+        sFlashPointMatrix.m[3][3] = 1.0f;
+    }
+    else if (sFlashPointWeapon == this)
+    {
+        sFlashPointWeapon = 0;
+    }
 
     float fFlash = mMuzzleFlashStartTime - GameLoop::GetMissionTime();
     if (fFlash > 0.0f)
     {
-        mRenderClass->RenderFlash(mFirePointMatrix.GetTranslation(), mAimer->mDirection,
+        mRenderClass->RenderFlash(vFirePos, mAimer->mDirection,
                                   (1.0f / mClass->mFlashLength) * fFlash);
     }
 

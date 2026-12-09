@@ -227,6 +227,8 @@ public:
     }
     static MemoryPool sMemoryPool;
 
+    const PblMatrix& FlashPointMatrix() const;
+
     PblMatrix mFirePointMatrix;
     const WeaponClass* mStart;
     const WeaponClass* mClass;

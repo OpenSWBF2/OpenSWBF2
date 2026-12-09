@@ -214,7 +214,7 @@ bool WeaponLaser::Fire(float fTime)
     }
     if (bFlash)
     {
-        mClass->CreateMuzzleFlash(mFirePointMatrix);
+        mClass->CreateMuzzleFlash(FlashPointMatrix());
     }
     mClass->mOrdnanceClass->Build(desc);
     CombatUtil::SendDamageEvent(mOwner, (const GameObject*)mTarget, mTrigger);
