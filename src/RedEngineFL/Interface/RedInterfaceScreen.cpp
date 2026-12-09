@@ -242,14 +242,24 @@ bool RedInterfaceScreen::IsWiderThan43()
     return GetScreenAspect() < 0.75f;
 }
 
+static unsigned int Hud169Width(unsigned int uiHeight)
+{
+    return (uiHeight * 16u + 8u) / 9u;
+}
+
 static unsigned int GetHud169Width()
 {
-    return (RedInterfaceScreen::GetScreenHeight() * 16u + 8u) / 9u;
+    return Hud169Width(RedInterfaceScreen::GetScreenHeight());
+}
+
+bool RedInterfaceScreen::IsWiderThan169(unsigned int uiWidth, unsigned int uiHeight)
+{
+    return uiWidth > Hud169Width(uiHeight);
 }
 
 bool RedInterfaceScreen::IsWiderThan169()
 {
-    return GetScreenWidth() > GetHud169Width();
+    return IsWiderThan169(GetScreenWidth(), GetScreenHeight());
 }
 
 static float GetHudScreenWidth()
