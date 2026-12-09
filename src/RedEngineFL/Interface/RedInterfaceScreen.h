@@ -118,6 +118,7 @@ public:
     static float GetHudLeft();
     static float GetHudLeftRelative();
     static float GetHudAnchorShift();
+    static float GetHudRowScale();
     static float GetHudAspectRatio();
     static float GetHudAspectCorrection();
     static float GetScreenToHudWidth();

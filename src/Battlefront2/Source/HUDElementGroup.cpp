@@ -467,10 +467,8 @@ void HUD::ElementGroupBase::EventPosition(const HUD::Event& event, void* const p
                                      pGroup->GetContainerFrameHeight(),
                                      pGroup->GetContainerViewHeight(),
                                      RedInterfaceScreen::GetHudHeight());
-    const PblVector3 vOldPosition = pGroup->mElement->GetPosition();
     pGroup->mElement->SetPosition(vPos);
     pGroup->SetAlignment((HAlign)pGroup->mHAlign, (VAlign)pGroup->mVAlign, false, false, true);
-    pGroup->MoveHudLayout(vOldPosition);
 }
 
 

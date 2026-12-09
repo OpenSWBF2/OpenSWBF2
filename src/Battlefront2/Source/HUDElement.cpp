@@ -461,8 +461,10 @@ HUD::Element::Element(RedInterfaceElement& element, const char* const pName,
     mDynamicAlloc = true;
     mScalable = false;
     mHudLayoutApplied = false;
-    mHudLayoutOffset.SetAll(0.0f);
+    mHudLayoutDesign.SetAll(0.0f);
+    mHudLayoutAnchor.SetAll(0.0f);
     mHudLayoutScale = 1.0f;
+    mHudLayoutRowScale = 1.0f;
     mHudLayoutFits = 0;
     mHudLayoutShift = 0.0f;
     mHudLayoutRestored = false;
@@ -625,8 +627,10 @@ HUD::Element& HUD::Element::operator=(const Element& other)
     mElement->SetColor(other.mElement->m_color);
     mElement->SetMatrix(other.mElement->m_mLocal);
     const bool bWasAnchored = mHudLayoutApplied && !mHudLayoutRestored;
-    mHudLayoutOffset = other.mHudLayoutOffset;
+    mHudLayoutDesign = other.mHudLayoutDesign;
+    mHudLayoutAnchor = other.mHudLayoutAnchor;
     mHudLayoutScale = other.mHudLayoutScale;
+    mHudLayoutRowScale = other.mHudLayoutRowScale;
     mHudLayoutApplied = other.mHudLayoutApplied;
     mHudLayoutRestored = other.mHudLayoutRestored;
     mHudLayoutShift = other.mHudLayoutShift;
@@ -1588,13 +1592,25 @@ static float GetAnchor(float fPos, float fSize)
 }
 
 float HUD::Element::AnchorHudPosition(float& rfX, float& rfY, float fCenterX, float fCenterY,
-                                      float fScale) const
+                                      float fScale, bool bRowOrigin, float& rfRowScale) const
 {
     const float fArea = RedInterfaceScreen::GetHudAreaWidth() / RedInterfaceScreen::GetHudWidth();
     const float fAnchorX = GetAnchor(fCenterX, GetContainerViewWidth());
     const float fAnchorY = GetAnchor(fCenterY, GetContainerViewHeight());
+    const float fRowCenter = GetContainerViewHeight() * 0.5f;
+    const float fRowScale = RedInterfaceScreen::GetHudRowScale();
+    const float fContentY = fAnchorY + (fCenterY - fAnchorY) * fScale;
     rfX = fAnchorX * fArea + (rfX - fAnchorX) * fScale;
     rfY = fAnchorY + (rfY - fAnchorY) * fScale;
+    if (bRowOrigin)
+    {
+        rfY = fRowCenter + (rfY - fRowCenter) * fRowScale;
+    }
+    else
+    {
+        rfY += (fRowCenter - fContentY) * (1.0f - fRowScale);
+    }
+    rfRowScale = fScale * fRowScale;
     return (fAnchorX / GetContainerViewWidth() * 2.0f - 1.0f) *
            RedInterfaceScreen::GetHudAnchorShift();
 }
@@ -1635,11 +1651,13 @@ float HUD::Element::AnchorHudMatrix(PblMatrix& rMatrix, float fBoxWidth, float f
         const float afY[2] = { 0.0f, fBoxHeight };
         AddContentBox(rMatrix, afX, afY, afMin, afMax);
     }
+    mHudLayoutRowScale = 1.0f;
     if (afMin[0] <= afMax[0])
     {
         mHudLayoutShift =
             AnchorHudPosition(rMatrix.m[3][0], rMatrix.m[3][1], (afMin[0] + afMax[0]) * 0.5f,
-                              (afMin[1] + afMax[1]) * 0.5f, fScale);
+                              (afMin[1] + afMax[1]) * 0.5f, fScale, !bFullScreen,
+                              mHudLayoutRowScale);
     }
     ScaleHudMatrix(rMatrix, fScale);
     return fScale;
@@ -1661,9 +1679,7 @@ float HUD::Element::AnchorHudLayout(PblMatrix& rMatrix)
 
 void HUD::Element::ApplyHudLayout()
 {
-    const bool bDesignWidth =
-        RedInterfaceScreen::GetHudAreaWidth() == RedInterfaceScreen::GetHudWidth();
-    if (IsWorldPlaced() || (bDesignWidth && RedInterfaceScreen::GetHudUserScale() == 1.0f))
+    if (IsWorldPlaced())
     {
         return;
     }
@@ -1676,21 +1692,29 @@ void HUD::Element::AnchorHudElement()
     PblMatrix matrix = mLayout;
     mHudLayoutShift = 0.0f;
     mHudLayoutScale = AnchorHudLayout(matrix);
-    mHudLayoutOffset = matrix.GetTranslation() - mLayout.GetTranslation();
+    mHudLayoutDesign = mLayout.GetTranslation();
+    mHudLayoutAnchor = matrix.GetTranslation();
     mHudLayoutApplied = true;
     mHudLayoutRestored = false;
     mElement->SetMatrix(matrix);
     SetHudModelShift(mHudLayoutShift);
-    if (RedInterfaceScreen::GetHudAreaWidth() != RedInterfaceScreen::GetHudWidth())
-    {
-        FitFullScreenLayers(mElement, mLayout, matrix, GetContainerViewWidth(),
-                            GetContainerViewHeight(), mHudLayoutFits);
-    }
+    FitFullScreenLayers(mElement, mLayout, matrix, GetContainerViewWidth(),
+                        GetContainerViewHeight(), mHudLayoutFits);
 }
 
 PblVector3 HUD::Element::GetHudLayoutPosition() const
 {
-    return mElement->GetPosition() - mHudLayoutOffset;
+    const PblVector3 vPosition = mElement->GetPosition();
+    if (!mHudLayoutApplied || mHudLayoutRestored)
+    {
+        return vPosition;
+    }
+    const PblVector3 vMoved = vPosition - mHudLayoutAnchor;
+    PblVector3 vLayout = mHudLayoutDesign;
+    vLayout.x += vMoved.x / mHudLayoutScale;
+    vLayout.y += vMoved.y / mHudLayoutRowScale;
+    vLayout.z += vMoved.z;
+    return vLayout;
 }
 
 void HUD::Element::RestoreHudLayout()
@@ -1703,8 +1727,8 @@ void HUD::Element::RestoreHudLayout()
     matrix.SetTranslation(GetHudLayoutPosition());
     ScaleHudMatrix(matrix, 1.0f / mHudLayoutScale);
     mElement->SetMatrix(matrix);
-    mHudLayoutOffset.SetAll(0.0f);
     mHudLayoutScale = 1.0f;
+    mHudLayoutRowScale = 1.0f;
     mHudLayoutRestored = true;
     SetHudModelShift(0.0f);
     while (mHudLayoutFits)
@@ -1747,12 +1771,4 @@ HUD::Element* HUD::Element::GetHudLayoutOwner()
         }
     }
     return this;
-}
-
-void HUD::Element::MoveHudLayout(const PblVector3& vOldPosition)
-{
-    const PblVector3 vMoved = mElement->GetPosition() - vOldPosition;
-    const float fDesignShare = 1.0f - 1.0f / mHudLayoutScale;
-    mHudLayoutOffset.x += vMoved.x * fDesignShare;
-    mHudLayoutOffset.y += vMoved.y * fDesignShare;
 }
