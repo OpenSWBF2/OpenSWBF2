@@ -798,6 +798,64 @@ static void WriteDisplayFields(bool bBorderless, unsigned int uiRefresh, unsigne
     RedRenderer::pcSetWaitForFrameQuery(!bNoWaitQuery);
 }
 
+static unsigned int sStoreFreshKeys;
+
+static void CopyDisplayKeys(DisplayCfg::DisplaySettings& rTo, const DisplayCfg::DisplaySettings& kFrom,
+                            unsigned int uiKeys)
+{
+    if (uiKeys & DisplayCfg::kBorderless)
+    {
+        rTo.bBorderless = kFrom.bBorderless;
+    }
+    if (uiKeys & DisplayCfg::kRefresh)
+    {
+        rTo.uiRefresh = kFrom.uiRefresh;
+    }
+    if (uiKeys & DisplayCfg::kVsync)
+    {
+        rTo.uiVsync = kFrom.uiVsync;
+    }
+    if (uiKeys & DisplayCfg::kFps)
+    {
+        rTo.uiFps = kFrom.uiFps;
+    }
+    if (uiKeys & DisplayCfg::kNoWaitQuery)
+    {
+        rTo.bNoWaitQuery = kFrom.bNoWaitQuery;
+    }
+    if (uiKeys & DisplayCfg::kFov)
+    {
+        rTo.uiFov = kFrom.uiFov;
+    }
+    if (uiKeys & DisplayCfg::kHudScale)
+    {
+        rTo.uiHudScale = kFrom.uiHudScale;
+    }
+    if (uiKeys & DisplayCfg::kHudWidth)
+    {
+        rTo.uiHudWidth = kFrom.uiHudWidth;
+    }
+    if (uiKeys & DisplayCfg::kAnisotropy)
+    {
+        rTo.uiAnisotropy = kFrom.uiAnisotropy;
+    }
+    const unsigned int uiSetKeys = uiKeys & (DisplayCfg::kVsync | DisplayCfg::kFps);
+    rTo.uiSet = (rTo.uiSet & ~uiSetKeys) | (kFrom.uiSet & uiSetKeys);
+}
+
+static void NoteStoredKeys(const DisplayCfg::MenuFields& kFields,
+                           const DisplayCfg::DisplaySettings& kBefore)
+{
+    const unsigned int uiLiveKeys = DisplayCfg::kFps | DisplayCfg::kFov | DisplayCfg::kHudScale |
+                                    DisplayCfg::kHudWidth | DisplayCfg::kAnisotropy;
+    const unsigned int uiApplied = kFields.bLiveOnly ? uiLiveKeys : DisplayCfg::kMenuKeys;
+    sStoreFreshKeys &= ~DisplayCfg::MenuDiff(kBefore, DisplayCfg::gDisplay);
+    if (kFields.bDefaults)
+    {
+        sStoreFreshKeys |= DisplayCfg::gCliDisplay.uiSet & uiApplied;
+    }
+}
+
 static unsigned int WriteMenuIni()
 {
     char acPath[MAX_PATH];
@@ -809,10 +867,20 @@ static unsigned int WriteMenuIni()
     }
 
     const DisplayCfg::DisplaySettings& rDisplay = DisplayCfg::gDisplay;
-    const DisplayCfg::DisplaySettings& rBase = sSaveDeferred ? sDeferBase : sMarkDisplay;
+    DisplayCfg::DisplaySettings kBase = sSaveDeferred ? sDeferBase : sMarkDisplay;
+    DisplayCfg::DisplaySettings kStore = rDisplay;
+    if (sStoreFreshKeys)
+    {
+        DisplayCfg::DisplaySettings kFresh;
+        DisplayCfg::SetDefaults(kFresh);
+        kFresh.uiVsync = DisplayLogic::EffectiveVsync(false, kFresh.uiVsync, false);
+        kFresh.uiSet |= DisplayCfg::kVsync;
+        CopyDisplayKeys(kStore, kFresh, sStoreFreshKeys);
+        CopyDisplayKeys(kBase, DisplayCfg::gIniDisplay, sStoreFreshKeys);
+    }
     unsigned int uiWritten = 0;
     const DisplayCfg::SaveResult eResult = DisplayCfg::SaveMenu(
-        rBase, rDisplay, acPath, sConfirmPhase == DisplayLogic::kConfirmNone, uiWritten);
+        kBase, kStore, acPath, sConfirmPhase == DisplayLogic::kConfirmNone, uiWritten);
 
     const struct
     {
@@ -821,15 +889,15 @@ static unsigned int WriteMenuIni()
         const char* pcSwitch;
         unsigned int uiValue;
     } akKeys[] = {
-        { DisplayCfg::kBorderless, "Borderless", "borderless", rDisplay.bBorderless ? 1u : 0u },
-        { DisplayCfg::kRefresh, "Refresh", "refresh", rDisplay.uiRefresh },
-        { DisplayCfg::kVsync, "Vsync", "vsync", rDisplay.uiVsync },
-        { DisplayCfg::kFps, "Fps", "fps", rDisplay.uiFps },
-        { DisplayCfg::kNoWaitQuery, "NoWaitQuery", "nowaitquery", rDisplay.bNoWaitQuery ? 1u : 0u },
-        { DisplayCfg::kFov, "Fov", "fov", rDisplay.uiFov },
-        { DisplayCfg::kHudScale, "HudScale", "hudscale", rDisplay.uiHudScale },
-        { DisplayCfg::kAnisotropy, "Anisotropy", "anisotropy", rDisplay.uiAnisotropy },
-        { DisplayCfg::kHudWidth, "HudWidth", "hudwidth", rDisplay.uiHudWidth },
+        { DisplayCfg::kBorderless, "Borderless", "borderless", kStore.bBorderless ? 1u : 0u },
+        { DisplayCfg::kRefresh, "Refresh", "refresh", kStore.uiRefresh },
+        { DisplayCfg::kVsync, "Vsync", "vsync", kStore.uiVsync },
+        { DisplayCfg::kFps, "Fps", "fps", kStore.uiFps },
+        { DisplayCfg::kNoWaitQuery, "NoWaitQuery", "nowaitquery", kStore.bNoWaitQuery ? 1u : 0u },
+        { DisplayCfg::kFov, "Fov", "fov", kStore.uiFov },
+        { DisplayCfg::kHudScale, "HudScale", "hudscale", kStore.uiHudScale },
+        { DisplayCfg::kAnisotropy, "Anisotropy", "anisotropy", kStore.uiAnisotropy },
+        { DisplayCfg::kHudWidth, "HudWidth", "hudwidth", kStore.uiHudWidth },
     };
     for (unsigned int i = 0; i < sizeof(akKeys) / sizeof(akKeys[0]); ++i)
     {
@@ -856,6 +924,7 @@ static unsigned int WriteMenuIni()
     {
         sSaveDeferred = false;
         sMarkDisplay = rDisplay;
+        sStoreFreshKeys = 0;
     }
     else if (eResult == DisplayCfg::kSaveDeferred)
     {
@@ -1172,6 +1241,7 @@ bool PlayerProfile::ApplyMenuDisplay(const DisplayCfg::MenuFields& kFields)
 
     if (kFields.bLiveOnly)
     {
+        NoteStoredKeys(kFields, kBefore);
         LogMenuApplied(kBefore);
         return true;
     }
@@ -1180,15 +1250,27 @@ bool PlayerProfile::ApplyMenuDisplay(const DisplayCfg::MenuFields& kFields)
     rDisplay.uiRefresh = kFields.uiRefresh;
     rDisplay.uiVsync = kFields.uiVsync;
     rDisplay.uiSet |= DisplayCfg::kVsync;
-    bool bProfChanged = false;
-    if (kFields.uiMode != (unsigned int)eSession && rPC.mWindowed != kFlags.bWindowed)
+    const bool bCliWindowed = kFields.bDefaults && pcCliWindowed &&
+                              kFields.uiMode == DisplayLogic::kModeWindowed;
+    if (bCliWindowed && !pcWindowed)
     {
-        rPC.mWindowed = kFlags.bWindowed;
+        sConfirmCliPrev = false;
+        sConfirmCliCleared = true;
+        pcWindowed = true;
+    }
+    const bool bStoreWindowed = kFields.bDefaults ? false : kFlags.bWindowed;
+    bool bProfChanged = false;
+    if ((kFields.bDefaults || kFields.uiMode != (unsigned int)eSession) &&
+        rPC.mWindowed != bStoreWindowed)
+    {
+        rPC.mWindowed = bStoreWindowed;
         bProfChanged = true;
     }
-    if (rPC.mVSync != kFlags.bVsync)
+    const bool bStoreVsync =
+        kFields.bDefaults && (DisplayCfg::gCliDisplay.uiSet & DisplayCfg::kVsync) ? false : kFlags.bVsync;
+    if (rPC.mVSync != bStoreVsync)
     {
-        rPC.mVSync = kFlags.bVsync;
+        rPC.mVSync = bStoreVsync;
         bProfChanged = true;
     }
     if (bProfChanged)
@@ -1210,6 +1292,7 @@ bool PlayerProfile::ApplyMenuDisplay(const DisplayCfg::MenuFields& kFields)
     ApplyLiveDisplay();
     sArmMenuConfirm = false;
 
+    NoteStoredKeys(kFields, kBefore);
     LogMenuApplied(kBefore);
     return true;
 }
@@ -1266,6 +1349,7 @@ void PlayerProfile::RestoreDisplay()
     WriteDisplayFields(sMarkDisplay.bBorderless, sMarkDisplay.uiRefresh, sMarkDisplay.uiVsync,
                        (sMarkDisplay.uiSet & DisplayCfg::kVsync) != 0, sMarkDisplay);
     pcWindowed = sMarkCliWindowed;
+    sStoreFreshKeys = 0;
 
     sConfirmPhase = DisplayLogic::kConfirmNone;
     sConfirmHaveTarget = false;

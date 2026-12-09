@@ -113,6 +113,7 @@ namespace PlayerPrefs
 }
 
 extern bool pcWindowed;
+bool pcCliWindowed;
 extern bool pcEnableLogging;
 extern bool pcPostInstall;
 extern int pcWidth;
@@ -1302,6 +1303,7 @@ void ParseCommandLine(int iArgc, char** const apcArgv)
             break;
         case 0x0BF7CB59: /* "win" */
             pcWindowed = true;
+            pcCliWindowed = true;
             break;
         case 0x0D3D814F: /* "noaim" */
             netAutoAim = false;

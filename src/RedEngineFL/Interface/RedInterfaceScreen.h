@@ -111,6 +111,7 @@ public:
     static float GetAspectCorrection();
     static bool IsWiderThan43();
     static bool IsWiderThan169();
+    static bool IsWiderThan169(unsigned int uiWidth, unsigned int uiHeight);
 
     static float GetHudWidth();
     static float GetHudHeight();

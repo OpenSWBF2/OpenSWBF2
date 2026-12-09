@@ -102,9 +102,13 @@ function ifs_opt_pcvideo_fnFillList(form, tag, list, data)
 	Form_UpdateElement(form, tag)
 end
 
-function ifs_opt_pcvideo_fnShowRows(this)
+function ifs_opt_pcvideo_fnShowRows(this, display)
 	local generalForm = this.formcontainergeneral.form
 	local customForm = this.formcontainercustom.form
+	display = display or ifs_opt_pcvideo_fnGetDisplay(this)
+	if(display) then
+		generalForm.elements["hudwidth"].hidden = (not display.ultrawide) and 1 or nil
+	end
 	if(not generalForm.elements["framecap"].hidden) then
 		local element = generalForm.elements["framecap"]
 		if(generalForm.elements["vsync"].selValue == 2) then
@@ -186,7 +190,7 @@ function ifs_opt_pcvideo_fnReadDisplay(this)
 		ifs_opt_pcvideo_fnFillList(generalForm, "framecap", display.fpscaps, display.fps)
 		ifs_opt_pcvideo_fnFillList(generalForm, "anisotropy", display.anisotropies, display.anisotropyshown)
 	end
-	ifs_opt_pcvideo_fnShowRows(this)
+	ifs_opt_pcvideo_fnShowRows(this, display)
 	Form_SetValues(generalForm)
 	Form_SetValues(customForm)
 end
@@ -257,18 +261,25 @@ function ifs_opt_pcvideo_fnConfirmEnded(this)
 	if(ScriptCB_GetShellActive()) then
 		local customForm = this.formcontainercustom.form
 		local element = customForm.elements["resolution"]
-		local index = ScriptCB_FillResolutionTable(this.iMultiSample, this.iMultiSampleQuality)
+		local index = ScriptCB_FillResolutionTable(nil, nil)
 		element.values = ifs_opt_pcvideo_reslistbox_contents
 		element.selValue = index
-		ListManager_fnFillContents(customForm.dropdowns["resolution"].listbox, element.values, customForm.dropdowns["resolution"].listbox.Layout)
-		Form_UpdateElement(customForm, "resolution")
 		local item = element.values[index]
 		if(type(item) == "table" and type(item.data) == "table") then
 			this.resX = item.data.resX
 			this.resY = item.data.resY
 		end
+		ifs_opt_pcvideo_fnReadDisplay(this)
+		this.iMultiSample = nil
+		this.iMultiSampleQuality = nil
+		ifs_opt_pcvideo_fnFillMultisample(this, true)
+		element.selValue = ScriptCB_FillResolutionTable(this.iMultiSample, this.iMultiSampleQuality)
+		element.values = ifs_opt_pcvideo_reslistbox_contents
+		ListManager_fnFillContents(customForm.dropdowns["resolution"].listbox, element.values, customForm.dropdowns["resolution"].listbox.Layout)
+		Form_UpdateElement(customForm, "resolution")
+	else
+		ifs_opt_pcvideo_fnReadDisplay(this)
 	end
-	ifs_opt_pcvideo_fnReadDisplay(this)
 	if(this.bMarkPending) then
 		ifs_opt_pcvideo_fnMark(this)
 	end
@@ -415,6 +426,7 @@ ifs_opt_pcvideo = NewIFShellScreen {
 			hudscale = this.iDisplayHudScale,
 			hudwidth = this.iDisplayHudWidth,
 			anisotropy = this.iDisplayAnisotropy,
+			defaults = this.bApplyDefaults,
 		})
 
 		ScriptCB_SetPCBrightnessContrast(generalForm.elements["brightness"].selValue, generalForm.elements["contrast"].selValue)
@@ -678,7 +690,47 @@ ifs_opt_pcvideo = NewIFShellScreen {
 			autodetect.lightbloom, autodetect.bumpmapping, autodetect.motionblur, autodetect.distortion,
 			windowed, vsync = ScriptCB_GetAutodetectPCVideoOptions()
 
+			for key, value in pairs(autodetect) do
+				if( generalForm.elements[key] and (not generalForm.elements[key].hidden) ) then
+					generalForm.elements[key].selValue = value
+				elseif( customForm.elements[key] and (not customForm.elements[key].hidden) ) then
+					customForm.elements[key].selValue = value
+				end
+			end
+
+			local display = ifs_opt_pcvideo_fnGetDisplay(this)
+			local defaults = display and display.defaults
+			if(defaults) then
+				if(ScriptCB_GetShellActive()) then
+					generalForm.elements["futureframes"].selValue = defaults.futureframes
+				end
+				this.iFrameCap = defaults.fps
+				generalForm.elements["framecap"].locked = nil
+				ifs_opt_pcvideo_fnFillList(generalForm, "framecap", this.framecapList, defaults.fps)
+				this.iDisplayFov = defaults.fov
+				generalForm.elements["fov"].selValue = defaults.fov
+				this.iDisplayHudScale = defaults.hudscale
+				generalForm.elements["hudsize"].selValue = defaults.hudscale
+				this.iDisplayHudWidth = defaults.hudwidth
+				generalForm.elements["hudwidth"].selValue = defaults.hudwidth
+				this.iDisplayAnisotropy = defaults.anisotropy
+				ifs_opt_pcvideo_fnFillList(generalForm, "anisotropy", display.anisotropies, defaults.anisotropy)
+			end
+
+			Form_SetValues(generalForm)
+			Form_SetValues(customForm)
+			
+			this.bApplyDefaults = 1
+			this:ApplySettings(true)
+
 			if( ScriptCB_GetShellActive() ) then
+				local multisampleIndex = 1
+				customForm.elements["multisample"].selValue = multisampleIndex
+				this.iMultiSample = customForm.elements["multisample"].values[multisampleIndex].data.multisampleType
+				this.iMultiSampleQuality = customForm.elements["multisample"].values[multisampleIndex].data.multisampleQuality
+				ScriptCB_FillResolutionTable(this.iMultiSample, this.iMultiSampleQuality)
+				customForm.elements["resolution"].values = ifs_opt_pcvideo_reslistbox_contents
+				ListManager_fnFillContents(customForm.dropdowns["resolution"].listbox, customForm.elements["resolution"].values, customForm.dropdowns["resolution"].listbox.Layout)
 				this.resX, this.resY = ScriptCB_GetIdealResolution()
 				--go from res to index?
 				for idx, resItem in customForm.elements["resolution"].values do
@@ -690,24 +742,18 @@ ifs_opt_pcvideo = NewIFShellScreen {
 					end
 				end
 				
-				local multisampleIndex = 1
-				customForm.elements["multisample"].selValue = multisampleIndex
-				this.iMultiSample = customForm.elements["multisample"].values[multisampleIndex].data.multisampleType
-				this.iMultiSampleQuality = customForm.elements["multisample"].values[multisampleIndex].data.multisampleQuality
-			end
-
-			for key, value in pairs(autodetect) do
-				if( generalForm.elements[key] and (not generalForm.elements[key].hidden) ) then
-					generalForm.elements[key].selValue = value
-				elseif( customForm.elements[key] and (not customForm.elements[key].hidden) ) then
-					customForm.elements[key].selValue = value
+				if(defaults) then
+					generalForm.elements["displaymode"].selValue = defaults.mode
+					generalForm.elements["vsync"].selValue = (defaults.vsync == 1) and 1 or 2
+					this.bVsyncHalf = (defaults.vsync == 3)
+					ifs_opt_pcvideo_fnFillMultisample(this, true)
 				end
+				Form_SetValues(generalForm)
+				Form_SetValues(customForm)
+				this:ApplySettings(true)
 			end
-
-			Form_SetValues(generalForm)
-			Form_SetValues(customForm)
-			
-			this:ApplySettings(true)
+			this.bApplyDefaults = nil
+			ifs_opt_pcvideo_fnShowRows(this)
 			
 			this.bChangedSettings = true
 			if(gPlatformStr == "PC") and this.bShellMode then
@@ -863,7 +909,6 @@ ifs_opt_pcvideo = NewIFShellScreen {
 			Form_UpdateElement(form, "brightness")
 			Form_UpdateElement(form, "contrast")
 		elseif ( element.tag == "displaymode" ) then
-			ifs_opt_pcvideo_fnShowRows(this)
 			ifs_opt_pcvideo_fnFillMultisample(this, true)
 		elseif ( element.tag == "fov" ) then
 			element.selValue = math.floor(element.selValue + 0.5)
@@ -883,6 +928,9 @@ ifs_opt_pcvideo = NewIFShellScreen {
 
 		this.bChangedSettings = true
 		this:ApplySettings(true)
+		if(element.tag == "resolution" or element.tag == "displaymode" or element.tag == "overallquality" or element.tag == "multisample") then
+			ifs_opt_pcvideo_fnShowRows(this)
+		end
 		if(gPlatformStr == "PC") and this.bShellMode then
 			--IFObj_fnSetVis(this.donebutton, this.bChangedSettings)
 			IFObj_fnSetVis(this.cancelbutton, this.bChangedSettings)

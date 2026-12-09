@@ -8,6 +8,7 @@
 #include "FLInputManager.h"
 #include "PlayerProfile.h"
 #include "ColorControl.h"
+#include "CommandLine.h"
 #include "LuaFL/include/lauxlib.h"
 #include "PebbleFL/Common/PblHashTable.h"
 #include "PebbleFL/Common/PblUnicode.h"
@@ -18,6 +19,8 @@
 #include "RedEngineFL/Util/RedLocalizeDB.h"
 #include "RedEngineFL/Util/RedLog.h"
 #include "pcCrash.h"
+#include "GameState.h"
+#include "RedEngineFL/Interface/RedInterfaceScreen.h"
 
 #include "RedEngineFL/input/RedKeyboard.h"
 #include "RedEngineFL/Application/pc/pcFLRender.h"
@@ -1081,6 +1084,8 @@ int Lua_Callbacks::ScriptCB_SetPCDisplayAdapter(lua_State* L)
 }
 
 extern bool pcWindowed;
+extern int pcWidth;
+extern int pcHeight;
 
 static bool ReadMenuUInt(int iTable, const char* pcKey, unsigned int uiMax, unsigned int& uiOut)
 {
@@ -1159,6 +1164,24 @@ static void AddDisplayEntry(int iIndex, const unsigned short* pusLabel, int iDat
     lua_rawseti(LuaHelper::mState, -2, iIndex);
 }
 
+static void WriteDisplayValues(const DisplayCfg::DisplaySettings& rDisplay, const PlayerProfile::tPCOpt& rPC,
+                               bool bCliWindowed)
+{
+    const DisplayLogic::DisplayMode eMode =
+        DisplayLogic::ResolveMode(rDisplay.bBorderless, bCliWindowed, rPC.mWindowed != 0);
+    const unsigned int uiVsync = DisplayLogic::EffectiveVsync(
+        (rDisplay.uiSet & DisplayCfg::kVsync) != 0, rDisplay.uiVsync, rPC.mVSync != 0);
+    const bool bAuto = (rDisplay.uiSet & DisplayCfg::kFps) == 0;
+    LuaHelper::TableWriteVal("mode", (int)eMode + 1);
+    LuaHelper::TableWriteVal("vsync", (int)uiVsync + 1);
+    LuaHelper::TableWriteVal("fps", bAuto ? kMenuFpsAuto : (int)rDisplay.uiFps);
+    LuaHelper::TableWriteVal("fov", (int)rDisplay.uiFov);
+    LuaHelper::TableWriteVal("hudscale", (int)rDisplay.uiHudScale);
+    LuaHelper::TableWriteVal("hudwidth", (int)rDisplay.uiHudWidth);
+    LuaHelper::TableWriteVal("anisotropy", (int)rDisplay.uiAnisotropy);
+    LuaHelper::TableWriteVal("futureframes", rDisplay.bNoWaitQuery ? 2 : 1);
+}
+
 int Lua_Callbacks::ScriptCB_GetDisplayOptions(lua_State* L)
 {
     static bool sBuiltLogged = false;
@@ -1209,23 +1232,38 @@ int Lua_Callbacks::ScriptCB_GetDisplayOptions(lua_State* L)
 
     const DisplayLogic::DisplayMode eMode =
         DisplayLogic::ResolveMode(rDisplay.bBorderless, pcWindowed, rPC.mWindowed != 0);
-    const unsigned int uiVsync = DisplayLogic::EffectiveVsync(
-        (rDisplay.uiSet & DisplayCfg::kVsync) != 0, rDisplay.uiVsync, rPC.mVSync != 0);
+    unsigned int uiDeskW = 0;
+    unsigned int uiDeskH = 0;
+    if (eMode == DisplayLogic::kModeBorderless)
+    {
+        RedRenderer::pcGetAdapterDesktop(gAdapter, uiDeskW, uiDeskH);
+    }
+    const bool bCli = pcWidth > 0 && pcHeight > 0;
+    const DisplayLogic::ShellSize kMission = DisplayLogic::ShellSizePolicy(
+        eMode, false, bCli ? (unsigned int)pcWidth : 0, bCli ? (unsigned int)pcHeight : 0, uiResX,
+        uiResY, uiDeskW, uiDeskH);
+    const bool bUltrawide = GameState::GetState() == 0x11E1FC01 /* "shell" */
+                                ? RedInterfaceScreen::IsWiderThan169(kMission.uiBackW, kMission.uiBackH)
+                                : RedInterfaceScreen::IsWiderThan169();
 
     lua_newtable(LuaHelper::mState);
-    LuaHelper::TableWriteVal("mode", (int)eMode + 1);
+    WriteDisplayValues(rDisplay, rPC, pcWindowed);
     LuaHelper::TableWriteVal("adapter", (int)uiNextAdapter + 1);
     LuaHelper::TableWriteVal("running", (int)uiRunning + 1);
     LuaHelper::TableWriteVal("clirefresh", (rDisplay.uiCliMask & DisplayCfg::kRefresh) ? (int)rDisplay.uiRefresh : 0);
-    LuaHelper::TableWriteVal("vsync", (int)uiVsync + 1);
     const bool bAuto = (rDisplay.uiSet & DisplayCfg::kFps) == 0;
-    LuaHelper::TableWriteVal("fps", bAuto ? kMenuFpsAuto : (int)rDisplay.uiFps);
-    LuaHelper::TableWriteVal("fov", (int)rDisplay.uiFov);
-    LuaHelper::TableWriteVal("hudscale", (int)rDisplay.uiHudScale);
-    LuaHelper::TableWriteVal("hudwidth", (int)rDisplay.uiHudWidth);
-    LuaHelper::TableWriteVal("anisotropy", (int)rDisplay.uiAnisotropy);
-    LuaHelper::TableWriteVal("futureframes", rDisplay.bNoWaitQuery ? 2 : 1);
     LuaHelper::TableWriteVal("cliMask", (int)rDisplay.uiCliMask);
+    LuaHelper::TableWriteVal("ultrawide", bUltrawide);
+
+    DisplayCfg::DisplaySettings kDefault;
+    DisplayCfg::SetDefaults(kDefault);
+    DisplayCfg::Merge(kDefault, DisplayCfg::gCliDisplay);
+    PlayerProfile::tPCOpt kDefaultPC;
+    kDefaultPC.ResetToDefault();
+    lua_pushstring(LuaHelper::mState, "defaults");
+    lua_newtable(LuaHelper::mState);
+    WriteDisplayValues(kDefault, kDefaultPC, pcCliWindowed);
+    lua_rawset(LuaHelper::mState, -3);
 
     unsigned short usLabel[256];
 
@@ -1375,6 +1413,14 @@ int Lua_Callbacks::ScriptCB_SetDisplayOptions(lua_State* L)
         bLiveOnly = lua_isnil(LuaHelper::mState, -1);
         lua_pop(LuaHelper::mState, 1);
     }
+    bool bDefaults = false;
+    if (bOk)
+    {
+        lua_pushstring(LuaHelper::mState, "defaults");
+        lua_gettable(LuaHelper::mState, 1);
+        bDefaults = lua_toboolean(LuaHelper::mState, -1) != 0;
+        lua_pop(LuaHelper::mState, 1);
+    }
     bOk = bOk && (bLiveOnly
                   || (ReadMenuUInt(1, "mode", DisplayCfg::kModeMax + 1, uiMode) && uiMode >= 1));
     bOk = bOk && (bLiveOnly || ReadMenuUInt(1, "refresh", DisplayCfg::kRefreshMax, uiRefresh));
@@ -1398,6 +1444,7 @@ int Lua_Callbacks::ScriptCB_SetDisplayOptions(lua_State* L)
     DisplayCfg::MenuFields kFields;
     DisplayCfg::MenuFieldsFrom(rDisplay, kFields);
     kFields.bLiveOnly = bLiveOnly;
+    kFields.bDefaults = bDefaults;
     kFields.uiMode = bOk && !bLiveOnly ? uiMode - 1 : 0;
     kFields.uiRefresh = bLiveOnly ? kFields.uiRefresh : uiRefresh;
     kFields.uiVsync = bOk && !bLiveOnly ? uiVsync - 1 : 0;

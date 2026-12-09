@@ -34,6 +34,7 @@ extern unsigned int gGamespyAutoPass;
 extern bool gBootLagger;
 extern bool gShowLoadSpam;
 extern bool gLogFinalScore;
+extern bool pcCliWindowed;
 extern bool gExitOnGameOver;
 extern bool gNoVictory;
 extern int gDigestTrace;
