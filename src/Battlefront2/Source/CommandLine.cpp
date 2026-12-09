@@ -615,7 +615,7 @@ void ParseCommandLine(int iArgc, char** const apcArgv)
                 else
                 {
                     RedWarning::SetLogFileName(pcPath);
-                    pcCrash::SetLogPath(pcPath);
+                    pcCrash::SetLogPath(RedWarning::GetLogFileName());
                     pcEnableLogging = true;
                 }
             }

@@ -13,10 +13,12 @@
 #include "Entity.h"
 #include "EntitySoldier.h"
 #include "FLJoystick.h"
+#include "GameLoop.h"
 #include "NetGame.h"
 #include "NetSetup.h"
 #include "PlayerProfile.h"
 #include "SpawnManager.h"
+#include "Battlefront2/Platform/Pc/pcSpawnDisplay.h"
 #include "PebbleFL/Common/PblCrtTrig.h"
 #include "RedEngineFL/Graphics/PC/pcDisplaySettings.h"
 #include "RedEngineFL/Graphics/RedCamera.h"
@@ -43,12 +45,26 @@ struct ScriptRow
     unsigned int uSteps;
 };
 
+struct TurnCursor
+{
+    unsigned int uTurn;
+    unsigned int uRow;
+    unsigned int uRowStep;
+    unsigned int uStep;
+};
+
+const unsigned int kTurnRing = netLocalTurnSlots;
+
 ScriptRow saRows[kMaxRows];
 unsigned int suRowCount;
 unsigned int suCursorRow;
 unsigned int suCursorStep;
 unsigned int suTotalSteps;
 unsigned int suStep;
+TurnCursor saTurnCursor[kTurnRing];
+unsigned int suNextTurn;
+unsigned int suLastTurn;
+bool sbCompleteTaken;
 bool sbHasStart;
 bool sbStartTaken;
 float sfStart[4];
@@ -57,6 +73,7 @@ bool sbInited;
 bool sbDone;
 bool sbApplied;
 bool sbSpawnRequested;
+int siSpawnSelectCount;
 bool sbSeenSoldier;
 float sfTime;
 
@@ -73,13 +90,18 @@ float sfTime;
     _exit(2);
 }
 
+Character* LocalCharacter()
+{
+    return Character::FindPlayer(NetGame::IsEnabled() ? NetGame::GetLocalIndex(0) : PlayerPrefs::FindByViewport(0));
+}
+
 void RequestSpawn()
 {
     if (sbSpawnRequested)
     {
         return;
     }
-    Character* pCharacter = Character::FindPlayer(PlayerPrefs::FindByViewport(0));
+    Character* pCharacter = LocalCharacter();
     if (!pCharacter || pCharacter->GetUnit())
     {
         return;
@@ -135,7 +157,7 @@ unsigned int SplitFields(const char* pcLine, size_t uLength, const char** apcFie
     return uCount;
 }
 
-void ParseScript(const char* pcPath)
+void ParseScript(const char* pcPath, double dStepRate)
 {
     FILE* pFile = fopen(pcPath, "rb");
     if (!pFile)
@@ -210,6 +232,11 @@ void ParseScript(const char* pcPath)
                 }
                 sfStart[i] = (float)dValue;
             }
+            if (NetGame::IsEnabled())
+            {
+                free(pcBuffer);
+                Fail("#start does not run in a network game", uLineNumber);
+            }
             sbHasStart = true;
             bFirstContent = false;
             continue;
@@ -254,7 +281,7 @@ void ParseScript(const char* pcPath)
             free(pcBuffer);
             Fail("the input script has more than 4096 rows", uLineNumber);
         }
-        const double dSteps = floor(adValues[0] * (double)g_fFixedRate + 0.5);
+        const double dSteps = floor(adValues[0] * dStepRate + 0.5);
         if (dSteps < 1.0)
         {
             free(pcBuffer);
@@ -278,7 +305,7 @@ void ParseScript(const char* pcPath)
 
 EntitySoldier* FindSoldier()
 {
-    Character* pCharacter = Character::FindPlayer(PlayerPrefs::FindByViewport(0));
+    Character* pCharacter = LocalCharacter();
     if (!pCharacter)
     {
         return 0;
@@ -354,25 +381,56 @@ void WriteRow(const EntitySoldier& rSoldier, float fDeltaTime)
 
 bool SoldierTrace::Init()
 {
-    if (sbInited || (!gTracePath[0] && !gScriptPath[0]))
+    if (!gTracePath[0] && !gScriptPath[0])
     {
         return true;
     }
-    if (NetGame::IsEnabled())
+    const bool bNet = NetGame::IsEnabled();
+    if (bNet && gTracePath[0])
     {
-        Fail("-soldiertrace and -inputscript do not run in a network game", 0);
+        Fail("-soldiertrace does not run in a network game", 0);
     }
     if (gScriptPath[0])
     {
-        if (!(g_fFixedRate > 0.0f))
+        suRowCount = 0;
+        suTotalSteps = 0;
+        suCursorRow = 0;
+        suCursorStep = 0;
+        suStep = 0;
+        suNextTurn = 0;
+        suLastTurn = 0;
+        sbCompleteTaken = false;
+        for (unsigned int i = 0; i < kTurnRing; ++i)
         {
-            Fail("-inputscript needs -fixedrate", 0);
+            saTurnCursor[i].uTurn = 0xFFFFFFFFu;
         }
-        ParseScript(gScriptPath);
+        sbDone = false;
+        sbApplied = false;
+        sbSpawnRequested = false;
+        sbHasStart = false;
+        sbStartTaken = false;
+        sbSeenSoldier = false;
+        sfTime = 0.0f;
+        if (bNet)
+        {
+            if (netTurnsPerSecond <= 0)
+            {
+                Fail("-inputscript found no network turn rate", 0);
+            }
+            ParseScript(gScriptPath, (double)netTurnsPerSecond);
+        }
+        else
+        {
+            if (!(g_fFixedRate > 0.0f))
+            {
+                Fail("-inputscript needs -fixedrate", 0);
+            }
+            ParseScript(gScriptPath, (double)g_fFixedRate);
+        }
     }
-    if (gTracePath[0])
+    if (gTracePath[0] && !spTrace)
     {
-        spTrace = fopen(gTracePath, "wb");
+        spTrace = fopen(gTracePath, sbInited ? "ab" : "wb");
         if (!spTrace)
         {
             Fail("cannot open the trace file for writing", 0);
@@ -419,7 +477,10 @@ void SoldierTrace::OverrideInputs(ProcessedInputs& rInputs)
     }
     if (!FindSoldier())
     {
-        RequestSpawn();
+        if (!NetGame::IsEnabled())
+        {
+            RequestSpawn();
+        }
         return;
     }
     const ScriptRow& rRow = saRows[suCursorRow];
@@ -429,6 +490,103 @@ void SoldierTrace::OverrideInputs(ProcessedInputs& rInputs)
     }
     rInputs.bits.mBoolInputs = rRow.uButtons;
     sbApplied = true;
+}
+
+void SoldierTrace::OnSubmit(ProcessedInputs& rInputs, unsigned int uTurn)
+{
+    if (sbInited)
+    {
+        if (uTurn < suNextTurn)
+        {
+            if (suNextTurn - uTurn > kTurnRing && suStep > 0)
+            {
+                Fail("the client turn number went back by more turns than the input script keeps", 0);
+            }
+            for (unsigned int u = uTurn; u < suNextTurn; ++u)
+            {
+                const TurnCursor& rKept = saTurnCursor[u % kTurnRing];
+                if (rKept.uTurn == u)
+                {
+                    suCursorRow = rKept.uRow;
+                    suCursorStep = rKept.uRowStep;
+                    suStep = rKept.uStep;
+                    break;
+                }
+            }
+        }
+        TurnCursor& rCursor = saTurnCursor[uTurn % kTurnRing];
+        rCursor.uTurn = uTurn;
+        rCursor.uRow = suCursorRow;
+        rCursor.uRowStep = suCursorStep;
+        rCursor.uStep = suStep;
+        suNextTurn = uTurn + 1;
+        sbDone = suStep >= suTotalSteps;
+    }
+    OverrideInputs(rInputs);
+    if (!sbApplied)
+    {
+        return;
+    }
+    sbApplied = false;
+    sbSpawnRequested = false;
+    ++suStep;
+    if (++suCursorStep >= saRows[suCursorRow].uSteps)
+    {
+        suCursorStep = 0;
+        ++suCursorRow;
+    }
+    if (suStep >= suTotalSteps)
+    {
+        sbDone = true;
+        suLastTurn = uTurn;
+    }
+}
+
+bool SoldierTrace::TakeComplete(unsigned int uHostTurns)
+{
+    if (!sbInited || !sbDone || sbCompleteTaken || suLastTurn >= uHostTurns)
+    {
+        return false;
+    }
+    sbCompleteTaken = true;
+    return true;
+}
+
+void SoldierTrace::UpdateSpawn()
+{
+    if (!sbInited || sbDone || GameLoop::IsGameOver())
+    {
+        return;
+    }
+    Character* pCharacter = LocalCharacter();
+    if (!pCharacter || pCharacter->GetUnit())
+    {
+        return;
+    }
+    if (sbSpawnRequested && NetGame::GetSpawnSelectCount(0) == siSpawnSelectCount)
+    {
+        return;
+    }
+    SpawnDisplay* pDisplay = SpawnDisplay::Instance(0);
+    if (!pDisplay || NetGame::IsSpawnSelectPending(0))
+    {
+        return;
+    }
+    if (pDisplay->IsSelectingTeam())
+    {
+        pDisplay->AcceptSide(3);
+        pDisplay->mMode = SpawnDisplay::eSPAWNDISPLAY;
+        return;
+    }
+    if (pDisplay->IsWaitingForTeam())
+    {
+        return;
+    }
+    const int iTeam = NetGame::GetStartTeam(pCharacter->GetPlayerId());
+    NetGame::SelectSpawn(0, iTeam, 0, 0);
+    pCharacter->SelectSpawn(iTeam, 0, 0);
+    sbSpawnRequested = true;
+    siSpawnSelectCount = NetGame::GetSpawnSelectCount(0);
 }
 
 bool SoldierTrace::OnTurn(float fDeltaTime)

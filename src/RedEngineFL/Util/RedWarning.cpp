@@ -71,7 +71,94 @@ bool g_bInitialized;
 // GLOBAL: SWBF2 0x009c8498
 char g_pcLogFileName[260];
 bool g_bSuppressDialogs;
+HANDLE g_hLogFileClaim;
+char g_acLogFileClaim[48];
 
+static bool ClaimLogFile(char const* pcPath)
+{
+    HANDLE hFile = CreateFileA(pcPath, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, 0,
+                               OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+    if (hFile == INVALID_HANDLE_VALUE)
+    {
+        return false;
+    }
+    char acFinal[1024];
+    const DWORD uLength = GetFinalPathNameByHandleA(hFile, acFinal, sizeof(acFinal), FILE_NAME_NORMALIZED);
+    CloseHandle(hFile);
+    if (uLength == 0 || uLength >= sizeof(acFinal))
+    {
+        return false;
+    }
+    CharLowerBuffA(acFinal, uLength);
+    unsigned __int64 uHash = 14695981039346656037ULL;
+    for (DWORD i = 0; i < uLength; ++i)
+    {
+        uHash = (uHash ^ (unsigned char)acFinal[i]) * 1099511628211ULL;
+    }
+    char acClaim[sizeof(g_acLogFileClaim)];
+    _snprintf(acClaim, sizeof(acClaim), "Global\\OpenSWBF2Log-%016I64x", uHash);
+    if (g_hLogFileClaim && strcmp(acClaim, g_acLogFileClaim) == 0)
+    {
+        return true;
+    }
+    HANDLE hClaim = CreateMutexA(0, FALSE, acClaim);
+    if (!hClaim)
+    {
+        return false;
+    }
+    if (GetLastError() == ERROR_ALREADY_EXISTS)
+    {
+        CloseHandle(hClaim);
+        return false;
+    }
+    if (g_hLogFileClaim)
+    {
+        CloseHandle(g_hLogFileClaim);
+    }
+    g_hLogFileClaim = hClaim;
+    memcpy(g_acLogFileClaim, acClaim, sizeof(acClaim));
+    return true;
+}
+
+static void ClaimLogFileName()
+{
+    if (ClaimLogFile(g_pcLogFileName))
+    {
+        return;
+    }
+    size_t uStem = strlen(g_pcLogFileName);
+    for (size_t i = uStem; i > 0; --i)
+    {
+        const char c = g_pcLogFileName[i - 1];
+        if (c == '\\' || c == '/')
+        {
+            break;
+        }
+        if (c == '.')
+        {
+            uStem = i - 1;
+            break;
+        }
+    }
+    char acName[sizeof(g_pcLogFileName)];
+    const int iLength = _snprintf(acName, sizeof(acName), "%.*s-%lu%s", (int)uStem, g_pcLogFileName,
+                                  GetCurrentProcessId(), g_pcLogFileName + uStem);
+    if (iLength > 0 && (size_t)iLength < sizeof(acName))
+    {
+        memcpy(g_pcLogFileName, acName, (size_t)iLength + 1);
+        ClaimLogFile(g_pcLogFileName);
+    }
+    else
+    {
+        g_pcLogFileName[0] = '\0';
+    }
+}
+
+}
+
+char const* __cdecl RedWarning::GetLogFileName()
+{
+    return g_pcLogFileName;
 }
 
 void __cdecl RedWarning::SetLogFileName(char const* pcPath)
@@ -84,6 +171,7 @@ void __cdecl RedWarning::SetLogFileName(char const* pcPath)
     _snprintf(g_pcLogFileName, sizeof(g_pcLogFileName), "%s", pcPath);
     g_pcLogFileName[sizeof(g_pcLogFileName) - 1] = '\0';
     g_bValidLogFile = false;
+    ClaimLogFileName();
 }
 
 void __cdecl RedWarning::SetSuppressDialogs(bool bSuppress)

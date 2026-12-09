@@ -90,6 +90,7 @@ protected:
     CommandPost* FindPost(float fX, float fY);
 public:
 
+    void AcceptSide(int iSelection);
     void SendSpawnCancelMessage();
     void SendSpawnReadyMessage();
     void Read(NetPktGroup& group);

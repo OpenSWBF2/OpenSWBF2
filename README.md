@@ -40,6 +40,8 @@ The exe is written to `bin\{Platform}\{Config}\BattlefrontII.exe`, with its PDB 
 
 The build automatically finds the Steam install's GameData through Steam's registry entry, or set `SWBF2_GAMEDATA` to the desired GameData directory to use another copy.
 
+More than one instance can run at once; they share the settings and save files, and a second instance given the same `-log` file writes to one with its process id in the name.
+
 ## Layout dump
 
 `-layoutdump <file> <turn> <screen>` writes the screen rectangle of every interface and HUD element to `<file>` at simulation turn `<turn>` and exits. `<screen>` is the script screen that must be current (`ifs_sideselect1` is the team select screen), or `-` for whatever is up. It works with `-norender`, so no window is needed. `tools\layoutdump.py draw` outlines a dump as a PNG and `tools\layoutdump.py diff` compares two dumps; the file format is in its header.

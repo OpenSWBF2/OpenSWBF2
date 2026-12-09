@@ -327,7 +327,7 @@ NetTurn remoteClientTurns;
 
 // GLOBAL: SWBF2 0x01ee4b40
 // localClientTurns
-ProcessedInputs localClientTurns[32][2];
+ProcessedInputs localClientTurns[netLocalTurnSlots][2];
 // SYNTHETIC: SWBF2 0x004047b0
 // `dynamic initializer for 'hostTurns''
 // SYNTHETIC: SWBF2 0x00768de0
@@ -4930,7 +4930,7 @@ void NetGame::SendClient()
             NetPktGroup group(true);
             group.BeginWrite();
             group.Write(true);
-            int iSlot = (clientTurnNumber - 1) & 0x1f;
+            int iSlot = (clientTurnNumber - 1) & (netLocalTurnSlots - 1);
             ProcessedInputs* inputs = &localClientTurns[iSlot][0];
             WriteMiniMove(group, inputs);
             group.EndWrite();
@@ -5023,7 +5023,7 @@ void NetGame::SendClient()
             group.Write(bCockpitCam);
 
             uTurn = uLastTurn;
-            int iSlot = uTurn & 0x1f;
+            int iSlot = uTurn & (netLocalTurnSlots - 1);
             ProcessedInputs* pPrev = &localClientTurns[iSlot][curIndex];
             WriteMove(group, &noInputs, pPrev);
             unsigned int uOldest = sendTurnNumber - 4;
@@ -5034,7 +5034,7 @@ void NetGame::SendClient()
             while (uTurn > uOldest)
             {
                 uTurn--;
-                iSlot = uTurn & 0x1f;
+                iSlot = uTurn & (netLocalTurnSlots - 1);
                 ProcessedInputs* pCur = &localClientTurns[iSlot][curIndex];
                 WriteMove(group, pPrev, pCur);
                 pPrev = pCur;
@@ -5764,7 +5764,11 @@ int SpawnDisplay::GetTeamSelection()
 // FUNCTION: SWBF2 0x005cbe10
 void SpawnDisplay::AcceptSideSelect()
 {
-    int iSelection = GetTeamSelection();
+    AcceptSide(GetTeamSelection());
+}
+
+void SpawnDisplay::AcceptSide(int iSelection)
+{
     mSpectateMode = false;
     switch (iSelection)
     {
@@ -6112,7 +6116,7 @@ void NetGame::SubmitMove(int iTurns)
     int iTurn;
     for (iTurn = 0; iTurn < iTurns; ++iTurn)
     {
-        int iSlot = clientTurnNumber & 0x1f;
+        int iSlot = clientTurnNumber & (netLocalTurnSlots - 1);
         for (i = 0; i < 2; ++i)
         {
             if (apInputs[i])
@@ -6128,9 +6132,32 @@ void NetGame::SubmitMove(int iTurns)
                 {
                     localClientTurns[iSlot][i].Clear();
                 }
+                if (i == 0 && SoldierTrace::IsScripted())
+                {
+                    NetGame::EnterClient();
+                    SoldierTrace::OnSubmit(localClientTurns[iSlot][i], clientTurnNumber);
+                    NetGame::LeaveClient();
+                    ClampMove(&localClientTurns[iSlot][i]);
+                    if (iTurn > 0)
+                    {
+                        ClearPressed(&localClientTurns[iSlot][i]);
+                    }
+                }
             }
         }
         ++clientTurnNumber;
+    }
+    if (apInputs[0] && SoldierTrace::IsScripted())
+    {
+        NetGame::EnterClient();
+        SoldierTrace::UpdateSpawn();
+        NetGame::LeaveClient();
+        const unsigned int uHostTurns =
+            NetGame::IsHost() && NetGame::IsOneWorld() ? hostTurnNumber : clientAckedTurnNumber + 1;
+        if (SoldierTrace::TakeComplete(uHostTurns))
+        {
+            GameLoop::PostRunComplete();
+        }
     }
 }
 
@@ -7549,6 +7576,16 @@ void NetGame::SelectSpawn(int player, int team, int classIndex, CommandPost* pos
     spawnInfo[player].team = team;
     spawnInfo[player].post = post;
     spawnInfo[player].postHandle = post ? post->GetGameObject() : 0;
+}
+
+int NetGame::GetSpawnSelectCount(int player)
+{
+    return spawnInfo[player].changeCount;
+}
+
+bool NetGame::IsSpawnSelectPending(int player)
+{
+    return spawnInfo[player].changedTurn > (unsigned int)clientAckedTurnNumber;
 }
 
 // FUNCTION: SWBF2 0x005cfc60
@@ -10439,7 +10476,7 @@ void ReadSpawnSelect(NetPktGroup& group, int player)
                             int team2 = 0;
                             for (int j = 0; j < netCurMaxPlayers; ++j)
                             {
-                                if (NetGame::IsPlaying(j, false) && netPlayers[j].selectedSide)
+                                if (j != id && NetGame::IsPlaying(j, false) && netPlayers[j].selectedSide)
                                 {
                                     if (netPlayers[j].isTeam1)
                                     {
@@ -12898,7 +12935,7 @@ bool IsSkippedND(const GameObject* pObject)
 // FUNCTION: SWBF2 0x005be3a0
 void PredictTurn()
 {
-    int iTurn = predictTurnNumber & 31;
+    int iTurn = predictTurnNumber & (netLocalTurnSlots - 1);
     for (int iPlayer = 0; iPlayer < netCurMaxPlayers; ++iPlayer)
     {
         if (NetGame::IsPlaying(iPlayer, false))

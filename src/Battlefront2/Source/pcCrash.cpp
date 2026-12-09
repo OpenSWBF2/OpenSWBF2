@@ -17,6 +17,7 @@
 #include "RedEngineFL/Memory/RedMemoryMi.h"
 #include "RedEngineFL/Memory/RedMemoryPool.h"
 #include "RedEngineFL/Util/RedLog.h"
+#include "RedEngineFL/Util/RedWarning.h"
 #include "RedEngineFL/Application/pc/pcFrameLimiter.h"
 #include "RedEngineFL/Graphics/PC/pcDisplayLogic.h"
 #include "RedEngineFL/Graphics/PC/pcDisplaySettings.h"
@@ -370,7 +371,8 @@ static void ReadLogArg()
         char acPath[MAX_PATH];
         memcpy(acPath, pcVal, iLen);
         acPath[iLen] = 0;
-        pcCrash::SetLogPath(acPath);
+        RedWarning::SetLogFileName(acPath);
+        pcCrash::SetLogPath(RedWarning::GetLogFileName());
     }
 }
 

@@ -14,6 +14,8 @@ extern bool netIsOneWorld;
 extern bool netClientActive;
 extern bool netIsLocalTurn;
 extern bool netIsLateTurn;
+extern int netTurnsPerSecond;
+const unsigned int netLocalTurnSlots = 32;
 
 class Character;
 class ChunkCluster;
@@ -363,6 +365,8 @@ public:
     static void ClearLastHero(int team);
     static int GetObjectsInRange(const PblVector3& position, float radius, GameObject** const found, int capacity, GameObject* excluded, CollisionObjectType type);
     static void SelectSpawn(int player, int team, int classIndex, CommandPost* post);
+    static int GetSpawnSelectCount(int player);
+    static bool IsSpawnSelectPending(int player);
     static void CancelSpawn(int player);
     static void SpectateSpawn(int player, bool spectate);
     static void AutoAssignSpawn(int player, bool autoassign);
