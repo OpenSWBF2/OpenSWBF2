@@ -272,6 +272,9 @@ tProfile* GetProfile(unsigned int uiIndex);
 
 tProfile* GetCurProfile();
 
+const tPCOpt* LoadRemembered(bool bShellStart);
+void InstallRemembered();
+void LoginRemembered();
 void ApplyLiveDisplay();
 void PollApplyNotice();
 bool ApplyMenuDisplay(const DisplayCfg::MenuFields& kFields);

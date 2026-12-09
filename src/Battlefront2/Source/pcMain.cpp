@@ -609,8 +609,11 @@ int __stdcall GameWinMain(HINSTANCE hInstance, HINSTANCE, char* lpCmdLine, int)
         return 0;
     }
 
+    const PlayerProfile::tPCOpt* pRemembered =
+        PlayerProfile::LoadRemembered(GameLoop::mMissionScript[0] == 0);
     const DisplayLogic::DisplayMode eMode =
-        DisplayLogic::ResolveMode(DisplayCfg::gDisplay.bBorderless, pcWindowed, false);
+        DisplayLogic::ResolveMode(DisplayCfg::gDisplay.bBorderless, pcWindowed,
+                                  pRemembered && pRemembered->mWindowed);
     DisplayLogic::WinStyle ws =
         DisplayLogic::WindowStyleFor(eMode, eMode != DisplayLogic::kModeWindowed && !g_bNoRender);
     if (g_bNoRender)
@@ -619,8 +622,11 @@ int __stdcall GameWinMain(HINSTANCE hInstance, HINSTANCE, char* lpCmdLine, int)
         ws.exStyle = 0;
     }
 
-    const unsigned long ulClientW = pcWidth ? pcWidth : 800;
-    const unsigned long ulClientH = pcHeight ? pcHeight : 600;
+    const bool bRememberedSize =
+        pRemembered && !(pcWidth > 0 && pcHeight > 0) &&
+        DisplayLogic::SizeInBounds(pRemembered->mResolutionX, pRemembered->mResolutionY);
+    const unsigned long ulClientW = bRememberedSize ? pRemembered->mResolutionX : (pcWidth ? pcWidth : 800);
+    const unsigned long ulClientH = bRememberedSize ? pRemembered->mResolutionY : (pcHeight ? pcHeight : 600);
 
     DisplayLogic::Rect monitor = {0, 0, 0, 0};
     DisplayLogic::Rect work = {0, 0, 0, 0};

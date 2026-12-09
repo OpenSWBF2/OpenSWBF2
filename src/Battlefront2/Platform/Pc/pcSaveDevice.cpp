@@ -209,7 +209,10 @@ int SaveDevice::StartDeleteFile(const unsigned short* pName, int iType, int iArg
     _wmakepath(search, 0, (const wchar_t*)SAVE_DIRECTORY, (const wchar_t*)pName,
                (const wchar_t*)SFTPrefix[iType]);
     _wfullpath(path, search, _MAX_PATH);
-    _wremove(path);
+    if (_wremove(path) != 0 && errno != ENOENT)
+    {
+        return -1;
+    }
 
     int iResult = StartRefreshFileList();
     if (iResult == 0)
@@ -251,6 +254,119 @@ SaveFile* SaveDevice::FindFileInList(const unsigned short* pName, int iType)
         }
     }
     return 0;
+}
+
+static bool LastProfilePath(wchar_t* path, const wchar_t* ext = L"txt")
+{
+    wchar_t search[_MAX_PATH];
+    _wmakepath(search, 0, (const wchar_t*)SAVE_DIRECTORY, L"LastProfile", ext);
+    return _wfullpath(path, search, _MAX_PATH) != 0;
+}
+
+bool SaveDevice::ClaimLastProfile()
+{
+    static HANDLE shClaim;
+    if (shClaim)
+    {
+        return true;
+    }
+    wchar_t folder[_MAX_PATH];
+    if (!_wfullpath(folder, (const wchar_t*)SAVE_DIRECTORY, _MAX_PATH))
+    {
+        return false;
+    }
+    wchar_t resolved[1024];
+    wchar_t* pcKey = folder;
+    HANDLE hFolder = CreateFileW(folder, 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, 0,
+                                 OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, 0);
+    if (hFolder != INVALID_HANDLE_VALUE)
+    {
+        const DWORD uLength = GetFinalPathNameByHandleW(hFolder, resolved, sizeof(resolved) / sizeof(resolved[0]),
+                                                        FILE_NAME_NORMALIZED);
+        CloseHandle(hFolder);
+        if (uLength != 0 && uLength < sizeof(resolved) / sizeof(resolved[0]))
+        {
+            pcKey = resolved;
+        }
+    }
+    CharLowerW(pcKey);
+    unsigned __int64 uHash = 14695981039346656037ULL;
+    for (const wchar_t* pc = pcKey; *pc; ++pc)
+    {
+        uHash = (uHash ^ (unsigned short)*pc) * 1099511628211ULL;
+    }
+    wchar_t name[64];
+    _snwprintf(name, sizeof(name) / sizeof(name[0]), L"Global\\OpenSWBF2LastProfile-%016I64x", uHash);
+    HANDLE hClaim = CreateMutexW(0, FALSE, name);
+    if (!hClaim)
+    {
+        return false;
+    }
+    if (GetLastError() == ERROR_ALREADY_EXISTS)
+    {
+        CloseHandle(hClaim);
+        return false;
+    }
+    shClaim = hClaim;
+    return true;
+}
+
+bool SaveDevice::ReadLastProfile(unsigned short* pName, unsigned int uiChars)
+{
+    wchar_t path[_MAX_PATH];
+    if (!LastProfilePath(path))
+    {
+        return false;
+    }
+    FILE* pFile = _wfopen(path, L"rt, ccs=UTF-16LE");
+    if (pFile == 0)
+    {
+        return false;
+    }
+    wchar_t line[64] = {};
+    fgetws(line, sizeof(line) / sizeof(line[0]), pFile);
+    fclose(pFile);
+    line[wcscspn(line, L"\r\n")] = 0;
+    if (!line[0] || wcslen(line) >= uiChars || wcspbrk(line, L"/\\:*?\"<>|"))
+    {
+        _wremove(path);
+        return false;
+    }
+    wcscpy((wchar_t*)pName, line);
+    return true;
+}
+
+void SaveDevice::WriteLastProfile(const unsigned short* pName)
+{
+    wchar_t path[_MAX_PATH];
+    wchar_t temp[_MAX_PATH];
+    if (!LastProfilePath(path) || !LastProfilePath(temp, L"tmp"))
+    {
+        return;
+    }
+    const bool bName = pName != 0 && pName[0] != 0;
+    bool bStored = false;
+    if (bName)
+    {
+        FILE* pFile = _wfopen(temp, L"wt, ccs=UTF-16LE");
+        const bool bWritten = pFile && fputws((const wchar_t*)pName, pFile) >= 0;
+        const bool bClosed = pFile && fclose(pFile) == 0;
+        bStored = bWritten && bClosed &&
+                  MoveFileExW(temp, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
+        if (!bStored)
+        {
+            _wremove(temp);
+            LOG(LogLoad, Warning, "Remembered profile record could not be written, removing it");
+        }
+    }
+    if (!bStored)
+    {
+        SetFileAttributesW(path, FILE_ATTRIBUTE_NORMAL);
+    }
+    if (!bStored && _wremove(path) != 0 && errno != ENOENT)
+    {
+        LOG(LogLoad, Warning, "Remembered profile record could not be removed");
+    }
 }
 
 // FUNCTION: SWBF2 0x00425f80

@@ -507,6 +507,7 @@ void GameState::OneTimeInit()
     TotalTimeStamp.Mark(&_TotalTimeBase);
 
     PlayerPrefs::InitAll();
+    PlayerProfile::InstallRemembered();
     NetGame::Init();
     RedInputManager::Init();
     RedRenderer::InitStatic();
