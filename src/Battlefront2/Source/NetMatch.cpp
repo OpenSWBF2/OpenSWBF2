@@ -10,6 +10,7 @@
 #include "NetGame.h"
 #include "GameSpyFL/nonport.h"
 #include "NetPacket.h"
+#include "NetWire.h"
 #include "PebbleFL/Common/PblJournal.h"
 #include "PebbleFL/Common/PblUnicode.h"
 #include "Steam/gfGalaxy.h"
@@ -625,7 +626,7 @@ void __fastcall HandleFoundPacket(NetPacket* packet, const void* source)
                 group.ReadBits(maxPlayers, 6);
                 group.ReadBits(numPlayers, 6);
                 data.mNumPlayers = numPlayers;
-                data.mMaxPlayers = maxPlayers;
+                data.mMaxPlayers = maxPlayers ? maxPlayers : NetWire::kMaxPlayers;
                 data.mMapName[0] = 0;
                 if (addressOk)
                 {
