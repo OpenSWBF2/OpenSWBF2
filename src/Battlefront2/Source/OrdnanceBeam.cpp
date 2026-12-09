@@ -330,9 +330,13 @@ void OrdnanceBeam::CreateRicochet(const PblVector3& vPos, const PblVector3& vNor
 }
 
 // FUNCTION: SWBF2 0x005f9ef0
-void OrdnanceBeam::Render(unsigned char, float, unsigned int)
+void OrdnanceBeam::Render(unsigned char, float, unsigned int uiFlags)
 {
-    const PblVector3 vStart = mPosition;
+    PblVector3 vStart = mPosition;
+    if (DrawsShifted(uiFlags))
+    {
+        vStart += mDrawShift * mDrawWeight;
+    }
     const PblVector3 vEnd = mPosition + mLength * mDirection;
 
     const float fBeamWidth = ((OrdnanceBeamClass*)mClass)->mBeamWidth;

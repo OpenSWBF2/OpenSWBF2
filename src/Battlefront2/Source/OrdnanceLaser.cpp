@@ -308,7 +308,7 @@ bool OrdnanceLaser::Update(float fDeltaTime)
 }
 
 // FUNCTION: SWBF2 0x006014c0
-void OrdnanceLaser::Render(unsigned char, float, unsigned int)
+void OrdnanceLaser::Render(unsigned char, float, unsigned int uiFlags)
 {
     const OrdnanceLaserClass* pClass = (const OrdnanceLaserClass*)mClass;
     const OrdnanceLaserClass* pNext = (const OrdnanceLaserClass*)pClass->mNextCharge;
@@ -359,9 +359,19 @@ void OrdnanceLaser::Render(unsigned char, float, unsigned int)
     fLaserLength = Min(fLaserLength, mGrowLength);
     fGlowLength = Min(fGlowLength, mGrowLength);
 
+    PblVector3 vHead = mPosition;
+    PblVector3 vLaserTail = mPosition - vDir * fLaserLength;
+    PblVector3 vGlowTail = mPosition - vDir * fGlowLength;
+    if (DrawsShifted(uiFlags))
+    {
+        vHead += DrawShift(vHead);
+        vLaserTail += DrawShift(vLaserTail);
+        vGlowTail += DrawShift(vGlowTail);
+    }
+
     const float fRadius = (fWidth * 3.0f + mGrowLength) * 2.0f;
     const PblVector3 vExtent(fRadius, fRadius, fRadius);
-    RedParticleRenderer::SubmitBounds(mPosition - vExtent, mPosition + vExtent);
+    RedParticleRenderer::SubmitBounds(vHead - vExtent, vHead + vExtent);
 
     RedParticleRenderer::TexCoords texCoords;
     texCoords.u0 = 0;
@@ -374,10 +384,10 @@ void OrdnanceLaser::Render(unsigned char, float, unsigned int)
         RedColor laserColor = mRenderColor;
         laserColor.a = (unsigned char)(int)(mRenderColor.a * mFadeOutTime);
         RedParticleRenderer::SubmitTexture(pClass->mTextureId, BLEND_NORMAL, 0);
-        RedParticleRenderer::SubmitParticle(PIT_LASER_START, mPosition, laserColor, fWidth, 1.0f,
+        RedParticleRenderer::SubmitParticle(PIT_LASER_START, vHead, laserColor, fWidth, 1.0f,
                                             texCoords, gVectorUnitX, gVectorUnitY);
-        RedParticleRenderer::SubmitParticle(PIT_LASER_END, mPosition - vDir * fLaserLength, laserColor, fWidth * 0.5f, 1.0f,
-                                            texCoords, gVectorUnitX, gVectorUnitY);
+        RedParticleRenderer::SubmitParticle(PIT_LASER_END, vLaserTail, laserColor, fWidth * 0.5f,
+                                            1.0f, texCoords, gVectorUnitX, gVectorUnitY);
     }
 
     if (fGlowLength >= 0.0f)
@@ -386,10 +396,10 @@ void OrdnanceLaser::Render(unsigned char, float, unsigned int)
         const RedColor glowColor = color * mRenderColor;
         RedParticleRenderer::SubmitTexture(0x716BD81A /* "lightglow" */, BLEND_ADDITIVE, 0);
         fWidth *= 2.0f;
-        RedParticleRenderer::SubmitParticle(PIT_LASER_START, mPosition, glowColor, fWidth, 1.0f,
+        RedParticleRenderer::SubmitParticle(PIT_LASER_START, vHead, glowColor, fWidth, 1.0f,
                                             texCoords, gVectorUnitX, gVectorUnitY);
-        RedParticleRenderer::SubmitParticle(PIT_LASER_END, mPosition - vDir * fGlowLength, glowColor, fWidth * 0.8f, 1.0f,
-                                            texCoords, gVectorUnitX, gVectorUnitY);
+        RedParticleRenderer::SubmitParticle(PIT_LASER_END, vGlowTail, glowColor, fWidth * 0.8f,
+                                            1.0f, texCoords, gVectorUnitX, gVectorUnitY);
     }
 }
 

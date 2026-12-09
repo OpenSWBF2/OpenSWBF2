@@ -103,6 +103,7 @@ public:
     virtual void CreateRicochet(const PblVector3& vPos, const PblVector3& vNormal,
                                 GameObject* pObject) const;
     virtual void Render(unsigned char ucViewport, float fDist, unsigned int uiFlags);
+    PblVector3 DrawHead() const;
 
     PblVector3 mOldPosition;
     PblVector3 mVelocity;

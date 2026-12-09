@@ -340,8 +340,31 @@ void OrdnanceBullet::Render(unsigned char, float, unsigned int uiFlags)
         netInterpolator.GetVec(mInterpIndex, vPos);
     }
     mOffscreenTime = 0.0f;
-    const PblMatrix mat = DirectionMatrix(mVelocity, gVectorUnitY, vPos);
+    PblVector3 vDir = mVelocity;
+    if (DrawsShifted(uiFlags))
+    {
+        vPos = mDrawHead;
+        const float fSpeed = Length(mVelocity);
+        if (fSpeed > 0.0f)
+        {
+            const PblVector3 vTail = vPos - mVelocity * (1.0f / fSpeed);
+            vDir = (vPos + DrawShift(vPos)) - (vTail + DrawShift(vTail));
+        }
+        vPos += DrawShift(vPos);
+    }
+    const PblMatrix mat = DirectionMatrix(vDir, gVectorUnitY, vPos);
     ((OrdnanceBulletClass*)mClass)->mModel->Render(&mat, 0, mRenderColor, uiFlags, 0);
+}
+
+PblVector3 OrdnanceBullet::DrawHead() const
+{
+    PblVector3 vPos = mPosition;
+    if (!netFrameLock && NetGame::IsEnabled() &&
+        netInterpolator.HasIndex(mInterpIndex, 0, PblHandled::GetHandleId()))
+    {
+        netInterpolator.GetVec(mInterpIndex, vPos);
+    }
+    return vPos;
 }
 
 // FUNCTION: SWBF2 0x005fa890

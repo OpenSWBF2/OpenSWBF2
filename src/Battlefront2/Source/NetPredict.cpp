@@ -35,6 +35,11 @@ bool NetInterpolator::GetIndex(int& iIndex, int iId, unsigned int uHandleId)
     return true;
 }
 
+bool NetInterpolator::HasIndex(int iIndex, int iId, unsigned int uHandleId) const
+{
+    return iIndex >= 0 && iId == interpCat[iIndex] && uHandleId == interpId[iIndex];
+}
+
 // FUNCTION: SWBF2 0x005daaf0
 void NetInterpolator::Prev(int iIndex)
 {

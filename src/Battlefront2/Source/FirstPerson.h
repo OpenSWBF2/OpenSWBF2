@@ -23,6 +23,7 @@ struct CamPathInfo
 
 class Aimer;
 class Controllable;
+class GameObject;
 class RedModel;
 class Weapon;
 class ZephyrAnim;
@@ -164,6 +165,10 @@ namespace FirstPerson
     void UpdateCamera(unsigned int uPlayer, PblMatrix& rMatrix);
 
     void UpdateAimer(unsigned int uPlayer, const PblMatrix& rMatrix);
+
+    bool IsViewOwner(const GameObject* pOwner);
+    bool DrawsMuzzle(const GameObject* pOwner);
+    bool MuzzleShift(const GameObject* pOwner, const PblVector3& vPoint, PblVector3& vShift);
 
     const RedModel* LoadDynamicModel(const char* pszName, bool bArg);
 }

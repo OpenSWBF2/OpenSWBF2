@@ -417,6 +417,27 @@ void FLRenderer::SetFirstPersonTangents(const RedCamera* pCamera, float fViewTan
     pFov->fTanH = fTanH;
 }
 
+static const FirstPersonFov* RemappedFov(const RedCamera* pCamera)
+{
+    const FirstPersonFov* pFov = pCamera ? FindFirstPersonFov(pCamera) : 0;
+    if (!pFov || pFov->fViewTanW != pCamera->_fUnzoomedTanHalfFOVWidth ||
+        pFov->fViewTanH != pCamera->_fUnzoomedTanHalfFOVHeight ||
+        (pFov->fTanW == pFov->fViewTanW && pFov->fTanH == pFov->fViewTanH))
+    {
+        return 0;
+    }
+    return pFov;
+}
+
+static PblVector3 RemapToView(const FirstPersonFov* pFov, const RedCamera* pCamera,
+                              const PblVector3& vPoint)
+{
+    PblVector3 vCamera = pCamera->TransformWorldPointToCameraSpace(vPoint);
+    vCamera.x *= pFov->fViewTanW / pFov->fTanW;
+    vCamera.y *= pFov->fViewTanH / pFov->fTanH;
+    return pCamera->GetMatrix().ApplyTransform(vCamera);
+}
+
 bool FLRenderer::FirstPersonPassRemapped()
 {
     return sFirstPersonPass != 0;
@@ -428,11 +449,19 @@ PblVector3 FLRenderer::FirstPersonPassToView(const PblVector3& vPoint)
     {
         return vPoint;
     }
-    const RedCamera* pCamera = m_pViewCamera[mView];
-    PblVector3 vCamera = pCamera->TransformWorldPointToCameraSpace(vPoint);
-    vCamera.x *= sFirstPersonPass->fViewTanW / sFirstPersonPass->fTanW;
-    vCamera.y *= sFirstPersonPass->fViewTanH / sFirstPersonPass->fTanH;
-    return pCamera->GetMatrix().ApplyTransform(vCamera);
+    return RemapToView(sFirstPersonPass, m_pViewCamera[mView], vPoint);
+}
+
+bool FLRenderer::FirstPersonViewShift(const PblVector3& vPoint, PblVector3& vShift)
+{
+    const RedCamera* pCamera = mView < mViewCount ? m_pViewCamera[mView] : 0;
+    const FirstPersonFov* pFov = RemappedFov(pCamera);
+    if (!pFov || pCamera->GetZoom() != 1.0f)
+    {
+        return false;
+    }
+    vShift = RemapToView(pFov, pCamera, vPoint) - vPoint;
+    return true;
 }
 
 // FUNCTION: SWBF2 0x006bb8c0
@@ -1502,10 +1531,8 @@ void FLRenderer::Render()
                 }
                 const float fViewTanW = m_pViewCamera[mView]->_fUnzoomedTanHalfFOVWidth;
                 const float fViewTanH = m_pViewCamera[mView]->_fUnzoomedTanHalfFOVHeight;
-                const FirstPersonFov* pFov = FindFirstPersonFov(m_pViewCamera[mView]);
-                const bool bFirstPersonFov =
-                    pFov && pFov->fViewTanW == fViewTanW && pFov->fViewTanH == fViewTanH &&
-                    (pFov->fTanW != fViewTanW || pFov->fTanH != fViewTanH);
+                const FirstPersonFov* pFov = RemappedFov(m_pViewCamera[mView]);
+                const bool bFirstPersonFov = pFov != 0;
                 if (bFirstPersonFov)
                 {
                     m_pViewCamera[mView]->SetFOVTangents(pFov->fTanW, pFov->fTanH);
