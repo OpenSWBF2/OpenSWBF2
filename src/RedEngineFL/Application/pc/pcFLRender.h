@@ -38,6 +38,7 @@ void SetFirstPersonTangents(const RedCamera* pCamera, float fViewTanW, float fVi
                             float fTanW, float fTanH);
 bool FirstPersonPassRemapped();
 PblVector3 FirstPersonPassToView(const PblVector3& vPoint);
+bool FirstPersonViewShift(const PblVector3& vPoint, PblVector3& vShift);
 void RefreshViewScreens();
 void RemoveView(unsigned int uiView);
 float GetNearPlane();

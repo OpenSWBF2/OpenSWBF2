@@ -805,6 +805,7 @@ bool WeaponCannon::Fire()
     }
 
     Ordnance* pOrdnance = CreateOrdnance(desc);
+    Ordnance::FiredFromWeapon(pOrdnance);
     if (mClass->mInstantPlayFireAnim)
     {
         mFiredFlag = 0;
@@ -812,7 +813,8 @@ bool WeaponCannon::Fire()
     SetOrdnance(pOrdnance);
     if (bSecondary)
     {
-        ((const WeaponCannonClass*)mClass)->mSecondaryOrdnanceClass->Build(desc);
+        Ordnance::FiredFromWeapon(
+            ((const WeaponCannonClass*)mClass)->mSecondaryOrdnanceClass->Build(desc));
     }
 
     pClass = (const WeaponCannonClass*)mClass;

@@ -69,6 +69,7 @@ class NetInterpolator
 {
 public:
     bool GetIndex(int& iIndex, int iId, unsigned int uHandleId);
+    bool HasIndex(int iIndex, int iId, unsigned int uHandleId) const;
     void GetVec(int iIndex, PblVector3& vVec);
 
     void Prev(int iIndex);

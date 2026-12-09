@@ -25,6 +25,7 @@
 #include "RedEngineFL/Graphics/RedShadingState.h"
 #include "RedEngineFL/Graphics/PC/pcRedStencilShadow.h"
 #include "RedEngineFL/Graphics/RedPose.h"
+#include "RedEngineFL/Application/pc/pcFLRender.h"
 #include "RedEngineFL/Util/RedAnimation.h"
 #include "Zephyr/Source/ZephyrAnimBank.h"
 #include "PebbleFL/Common/PblHermite.h"
@@ -1408,6 +1409,36 @@ void FirstPerson::UpdateAimer(unsigned int uPlayer, const PblMatrix& rMatrix)
     {
         s_pRenderable[uPlayer]->UpdateAimer(rMatrix);
     }
+}
+
+bool FirstPerson::IsViewOwner(const GameObject* pOwner)
+{
+    const FirstPersonRenderable* pView = s_pRenderable[0];
+    if (!pOwner || !pView || !IsActive(0) || !pView->bReadyToRender || !pView->mOwner)
+    {
+        return false;
+    }
+    if (pView->mObjectType != TYPE_SOLDIER && pView->mObjectType != TYPE_DROIDEKA)
+    {
+        return false;
+    }
+    return pView->mOwner->GetGameObject() == pOwner;
+}
+
+bool FirstPerson::DrawsMuzzle(const GameObject* pOwner)
+{
+    if (!IsViewOwner(pOwner) || s_pRenderable[0]->mOwner->mTargetInfo.mIsAiming ||
+        HideFirstPersonHands(0))
+    {
+        return false;
+    }
+    return CameraManager::sInstance && CameraManager::sInstance->IsChaseMode(0);
+}
+
+bool FirstPerson::MuzzleShift(const GameObject* pOwner, const PblVector3& vPoint,
+                              PblVector3& vShift)
+{
+    return DrawsMuzzle(pOwner) && FLRenderer::FirstPersonViewShift(vPoint, vShift);
 }
 
 // FUNCTION: SWBF2 0x00520e60

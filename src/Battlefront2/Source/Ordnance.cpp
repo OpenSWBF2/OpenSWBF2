@@ -9,17 +9,28 @@
 #include "PlayerStats.h"
 #include "CollisionManager.h"
 #include "Controllable.h"
+#include "EntityLight.h"
 #include "Explosion.h"
+#include "FirstPerson.h"
 #include "FLEffect.h"
+#include "GameLoop.h"
 #include "GameObject.h"
 #include "NetGame.h"
 #include "OdfValue.h"
+#include "OrdnanceBeam.h"
+#include "OrdnanceFatRay.h"
+#include "OrdnanceLaser.h"
+#include "OrdnanceMissile.h"
+#include "OrdnanceShell.h"
 #include "UnitController.h"
 #include "VisionManager.h"
 #include "WeaponCannon.h"
 #include "PebbleFL/Common/PblChunk.h"
 #include "PebbleFL/Common/PblFile.h"
+#include "PebbleFL/Common/PblTime.h"
 #include "RedEngineFL/Application/RedWater.h"
+#include "RedEngineFL/Application/Renderable.h"
+#include "RedEngineFL/Graphics/RedOmniLight.h"
 
 
 namespace
@@ -68,6 +79,206 @@ const char OrdnanceClass::rttiNameOrdnanceClass[] = "OrdnanceClass";
 // GLOBAL: SWBF2 0x01ef25c0
 // Ordnance::sMemoryPool
 MemoryPool Ordnance::sMemoryPool("Ordnance", sizeof(Ordnance));
+
+namespace
+{
+
+const int kDrawSlotCount = 64;
+const float kDrawRampTime = 0.15f;
+const float kDrawMaxStep = 1.0f / 30.0f;
+
+Ordnance* sOrdnanceDrawSlots[kDrawSlotCount];
+unsigned __int64 sDrawTick;
+
+class OrdnanceDrawPass : public Renderable
+{
+public:
+    OrdnanceDrawPass() : Renderable(RENDERABLE_PREWORLD) {}
+
+    virtual void Render(unsigned int) const;
+    virtual bool IsReflected() { return false; }
+};
+
+class OrdnanceLightRestore : public Renderable
+{
+public:
+    OrdnanceLightRestore() : Renderable(RENDERABLE_SCREENEFFECT) {}
+
+    virtual void Render(unsigned int) const;
+    virtual bool IsReflected() { return false; }
+};
+
+OrdnanceDrawPass sOrdnanceDrawPass;
+OrdnanceLightRestore sOrdnanceLightRestore;
+
+bool IsBeam(const Ordnance* pOrdnance)
+{
+    return OrdnanceBeam::rttiHashOrdnanceBeam == pOrdnance->GetDerivedRtti();
+}
+
+bool IsLaser(const Ordnance* pOrdnance)
+{
+    return OrdnanceLaser::rttiHashOrdnanceLaser == pOrdnance->GetDerivedRtti();
+}
+
+bool IsDrawShiftClass(const Ordnance* pOrdnance)
+{
+    const unsigned int uRtti = pOrdnance->GetDerivedRtti();
+    if (!(OrdnanceLaser::rttiHashOrdnanceLaser == uRtti ||
+          OrdnanceBullet::rttiHashOrdnanceBullet == uRtti ||
+          OrdnanceMissile::rttiHashOrdnanceMissile == uRtti ||
+          OrdnanceShell::rttiHashOrdnanceShell == uRtti ||
+          OrdnanceFatRay::rttiHashOrdnanceFatRay == uRtti) ||
+        pOrdnance->mTrailEmitterObj)
+    {
+        return false;
+    }
+    const EntityLight* pLight = ((const OrdnanceBullet*)pOrdnance)->m_pLight;
+    if (!pLight)
+    {
+        return true;
+    }
+    return pLight->_light->m_eType == RedLight::TYPE_POINT && pLight->_fBeamLength == 0.0f &&
+           pLight->_fBeamWidthX == 0.0f && pLight->_fBeamWidthZ == 0.0f &&
+           pLight->_LightBeam._fFlareIntensity == 0.0f;
+}
+
+bool HasHit(const Ordnance* pOrdnance)
+{
+    if (((const OrdnanceBullet*)pOrdnance)->mFinalCollisionOnNextUpdate)
+    {
+        return true;
+    }
+    return IsLaser(pOrdnance) && ((const OrdnanceLaser*)pOrdnance)->mDeadFlag;
+}
+
+void PlaceDrawLight(const Ordnance* pOrdnance, const PblVector3& vShift)
+{
+    if (IsBeam(pOrdnance))
+    {
+        return;
+    }
+    EntityLight* pLight = ((const OrdnanceBullet*)pOrdnance)->m_pLight;
+    if (pLight)
+    {
+        ((RedOmniLight*)pLight->_light)
+            ->SetPosition(pLight->m_mWorldMatrix.GetTranslation() + vShift);
+    }
+}
+
+void ReleaseDrawSlot(Ordnance* pOrdnance)
+{
+    if (pOrdnance->mDrawSlot >= 0 && sOrdnanceDrawSlots[pOrdnance->mDrawSlot] == pOrdnance)
+    {
+        sOrdnanceDrawSlots[pOrdnance->mDrawSlot] = 0;
+    }
+    pOrdnance->mDrawSlot = -1;
+    pOrdnance->mDrawWeight = 0.0f;
+}
+
+float DrawRampStep()
+{
+    const unsigned __int64 uNow = PblTime::GetTickCount();
+    const unsigned __int64 uRate = PblTime::GetTicksPerSecond();
+    float fStep = kDrawMaxStep;
+    if (sDrawTick && uRate && uNow >= sDrawTick)
+    {
+        const float fElapsed = (float)((double)(uNow - sDrawTick) / (double)uRate);
+        fStep = fElapsed < kDrawMaxStep ? fElapsed : kDrawMaxStep;
+    }
+    sDrawTick = uNow;
+    return fStep / kDrawRampTime;
+}
+
+void UpdateBeamShift(Ordnance* pOrdnance, float fStep)
+{
+    PblVector3 vShift;
+    const bool bView =
+        FirstPerson::MuzzleShift(pOrdnance->GetOwner(), pOrdnance->mPosition, vShift);
+    if (bView)
+    {
+        pOrdnance->mDrawShift = vShift;
+    }
+    if (!pOrdnance->mDrawDecided)
+    {
+        pOrdnance->mDrawDecided = true;
+        pOrdnance->mDrawWeight = bView ? 1.0f : 0.0f;
+        return;
+    }
+    const float fWeight = pOrdnance->mDrawWeight + (bView ? fStep : -fStep);
+    pOrdnance->mDrawWeight = fWeight > 1.0f ? 1.0f : (fWeight > 0.0f ? fWeight : 0.0f);
+}
+
+void UpdateDrawShift(Ordnance* pOrdnance, float fStep)
+{
+    if (IsBeam(pOrdnance))
+    {
+        UpdateBeamShift(pOrdnance, fStep);
+        return;
+    }
+    if (HasHit(pOrdnance))
+    {
+        PlaceDrawLight(pOrdnance, gVectorZero);
+        ReleaseDrawSlot(pOrdnance);
+        return;
+    }
+    const OrdnanceBullet* pBullet = (const OrdnanceBullet*)pOrdnance;
+    pOrdnance->mDrawHead = IsLaser(pOrdnance) ? pOrdnance->mPosition : pBullet->DrawHead();
+    PblVector3 vShift;
+    const bool bView =
+        FirstPerson::MuzzleShift(pOrdnance->GetOwner(), pOrdnance->mDrawStart, vShift);
+    if (!pOrdnance->mDrawDecided)
+    {
+        pOrdnance->mDrawDecided = true;
+        if (!bView)
+        {
+            ReleaseDrawSlot(pOrdnance);
+            return;
+        }
+        pOrdnance->mDrawWeight = 1.0f;
+    }
+    if (bView && pOrdnance->mDrawWeight == 1.0f)
+    {
+        pOrdnance->mDrawShift = vShift;
+    }
+    else
+    {
+        const float fWeight = pOrdnance->mDrawWeight - fStep;
+        pOrdnance->mDrawWeight = fWeight > 0.0f ? fWeight : 0.0f;
+    }
+    PlaceDrawLight(pOrdnance, pOrdnance->DrawShift(pOrdnance->mDrawHead));
+    const float fTail = IsLaser(pOrdnance) ? ((const OrdnanceLaser*)pOrdnance)->mMaxLength : 1.0f;
+    if (pOrdnance->mDrawWeight > 0.0f &&
+        Length(pOrdnance->mDrawHead - pOrdnance->mDrawStart) < pOrdnance->mDrawFade + fTail)
+    {
+        return;
+    }
+    ReleaseDrawSlot(pOrdnance);
+}
+
+void OrdnanceDrawPass::Render(unsigned int) const
+{
+    const float fStep = DrawRampStep();
+    for (int i = 0; i < kDrawSlotCount; ++i)
+    {
+        if (sOrdnanceDrawSlots[i])
+        {
+            UpdateDrawShift(sOrdnanceDrawSlots[i], fStep);
+        }
+    }
+}
+
+void OrdnanceLightRestore::Render(unsigned int) const
+{
+    for (int i = 0; i < kDrawSlotCount; ++i)
+    {
+        if (sOrdnanceDrawSlots[i])
+        {
+            PlaceDrawLight(sOrdnanceDrawSlots[i], gVectorZero);
+        }
+    }
+}
+}
 
 // FUNCTION: SWBF2 0x005f7e70
 OrdnanceClass::OrdnanceClass(unsigned int uHash)
@@ -206,6 +417,13 @@ Ordnance::Ordnance(OrdnanceClass* pClass, const OrdnanceDesc& desc)
     }
 
     mInterpIndex = -1;
+    mDrawStart = desc.mPosition;
+    mDrawShift = gVectorZero;
+    mDrawHead = desc.mPosition;
+    mDrawFade = 0.0f;
+    mDrawWeight = 0.0f;
+    mDrawSlot = -1;
+    mDrawDecided = false;
     mRenderColor = RedColor::WHITE;
     if (GetOwner() && GetControllable(GetOwner()))
     {
@@ -229,10 +447,69 @@ Ordnance::~Ordnance()
         mTrailEmitterObj->DeactivateEffect();
     }
     mSoundOrdnance.Stop(true);
+    ReleaseDrawSlot(this);
 }
 
 // SYNTHETIC: SWBF2 0x005f8ace
 // ??_EOrdnance@@WBI@AEPAXI@Z
+
+void Ordnance::FiredFromWeapon(Ordnance* pOrdnance)
+{
+    if (!pOrdnance || pOrdnance->mDrawSlot >= 0)
+    {
+        return;
+    }
+    GameObject* pOwner = pOrdnance->GetOwner();
+    if (IsBeam(pOrdnance))
+    {
+        if (!FirstPerson::IsViewOwner(pOwner))
+        {
+            return;
+        }
+    }
+    else
+    {
+        Controllable* pControllable = pOwner ? GetControllable(pOwner) : 0;
+        if (!pControllable || !IsDrawShiftClass(pOrdnance) || !FirstPerson::DrawsMuzzle(pOwner))
+        {
+            return;
+        }
+        const PblVector3 vAim = pControllable->mTargetInfo.mAimPoint - pOrdnance->mDrawStart;
+        const float fAim = Length(vAim) * 0.5f;
+        const float fSpeed = Length(((const OrdnanceBullet*)pOrdnance)->mVelocity);
+        const float fMax = Min(fSpeed * 0.5f, 30.0f);
+        const float fFade = fAim < fMax ? fAim : fMax;
+        pOrdnance->mDrawFade = fFade > 1.0f ? fFade : 1.0f;
+    }
+    if (!sOrdnanceDrawPass.IsActive())
+    {
+        for (int i = 0; i < kDrawSlotCount; ++i)
+        {
+            sOrdnanceDrawSlots[i] = 0;
+        }
+        sOrdnanceDrawPass.Activate(0);
+        sOrdnanceLightRestore.Activate(0);
+    }
+    for (int i = 0; i < kDrawSlotCount; ++i)
+    {
+        if (!sOrdnanceDrawSlots[i])
+        {
+            sOrdnanceDrawSlots[i] = pOrdnance;
+            pOrdnance->mDrawSlot = i;
+            return;
+        }
+    }
+}
+
+PblVector3 Ordnance::DrawShift(const PblVector3& vPoint) const
+{
+    const float fGone = Length(vPoint - mDrawStart) / mDrawFade;
+    if (!(fGone < 1.0f))
+    {
+        return gVectorZero;
+    }
+    return mDrawShift * ((1.0f - fGone * fGone * (3.0f - 2.0f * fGone)) * mDrawWeight);
+}
 
 // FUNCTION: SWBF2 0x005f7880
 void Ordnance::AddOrdnanceToCollisionManager()

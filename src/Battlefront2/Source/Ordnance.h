@@ -165,6 +165,12 @@ public:
     GameObject* GetOwner() const;
     DamageDesc GetDamage();
     void AddOrdnanceToCollisionManager();
+    static void FiredFromWeapon(Ordnance* pOrdnance);
+    PblVector3 DrawShift(const PblVector3& vPoint) const;
+    bool DrawsShifted(unsigned int uiFlags) const
+    {
+        return mDrawWeight > 0.0f && !(uiFlags & 0x340000);
+    }
 
     // SYNTHETIC: SWBF2 0x005f71e0
     // Ordnance::operator delete
@@ -198,6 +204,13 @@ public:
     PblHandle<FLEffectObject> mTrailEmitterObj;
     GameSoundControllable mSoundOrdnance;
     int mInterpIndex;
+    PblVector3 mDrawStart;
+    PblVector3 mDrawShift;
+    PblVector3 mDrawHead;
+    float mDrawFade;
+    float mDrawWeight;
+    int mDrawSlot;
+    bool mDrawDecided;
 
     static MemoryPool sMemoryPool;
 };
