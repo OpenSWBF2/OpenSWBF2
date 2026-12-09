@@ -134,6 +134,29 @@ void SaveFsm::ProcessQueuedFiles()
     SetNextState(31);
 }
 
+SaveLoadNowResult SaveFsm::LoadNow(unsigned short const* pusFilename, int iType, void* pDest,
+                                   unsigned int uiSize)
+{
+    if (!IsDone())
+    {
+        return LOADNOW_UNAVAILABLE;
+    }
+    mSaveDevice.StartRefreshFileList();
+    SaveFile* pFile = mSaveDevice.FindFileInList(pusFilename, iType);
+    if (!pFile)
+    {
+        return LOADNOW_REJECTED;
+    }
+    if (mSaveDevice.StartOpenFile(*pFile, false) != 0)
+    {
+        return LOADNOW_UNAVAILABLE;
+    }
+    unsigned int uiChecksum = 0;
+    const bool bRead = mSaveDevice.StartReadFile(*pFile, &uiChecksum, CRC_SIZE) == 0 &&
+                       mSaveDevice.StartReadFile(*pFile, pDest, uiSize) == 0;
+    return mSaveDevice.StartCloseFile(*pFile, false) == 0 && bRead ? LOADNOW_LOADED : LOADNOW_REJECTED;
+}
+
 // FUNCTION: SWBF2 0x006318b0
 bool SaveFsm::InputAccept(int iAnswer)
 {
@@ -779,7 +802,7 @@ void SaveFsm::Enter_Delete()
     if (mCurSaveFile)
     {
         int iResult = mSaveDevice.StartDeleteFile(mLoadFilename[mLoadQueueCnt - 1], mLoadType[mLoadQueueCnt - 1], 0);
-        if (iResult == 0 || iResult == 1)
+        if (iResult == 0 || iResult == 1 || mLoadOp[mLoadQueueCnt - 1] == QOP_SILENTDELETE)
         {
             return;
         }

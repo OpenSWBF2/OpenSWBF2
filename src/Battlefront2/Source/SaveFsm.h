@@ -12,6 +12,13 @@ enum SaveFsmQueueOp
     QOP_SILENTDELETE = 3
 };
 
+enum SaveLoadNowResult
+{
+    LOADNOW_LOADED = 0,
+    LOADNOW_REJECTED = 1,
+    LOADNOW_UNAVAILABLE = 2
+};
+
 // VTABLE: SWBF2 0x007ae3a8
 class SaveFsm : public Fsm
 {
@@ -38,6 +45,8 @@ public:
     bool InputAccept(int iAnswer);
 
     void ProcessQueuedFiles();
+
+    SaveLoadNowResult LoadNow(unsigned short const* pusFilename, int iType, void* pDest, unsigned int uiSize);
 
     SaveFile* GetNextFile();
 

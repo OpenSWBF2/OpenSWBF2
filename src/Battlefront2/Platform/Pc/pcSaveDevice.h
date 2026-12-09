@@ -37,6 +37,9 @@ public:
     int StartFormat();
     int CycleFormat();
     SaveFile* FindFileInList(const unsigned short* pName, int iType);
+    static bool ReadLastProfile(unsigned short* pName, unsigned int uiChars);
+    static void WriteLastProfile(const unsigned short* pName);
+    static bool ClaimLastProfile();
 private:
     void EmptyFileList();
 public:

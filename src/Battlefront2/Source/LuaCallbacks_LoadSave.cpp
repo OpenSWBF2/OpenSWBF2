@@ -27,6 +27,14 @@
 #include "NetGame.h"
 #include "PauseMenu.h"
 #include "Team.h"
+#include "CommandLine.h"
+#include "GameSoundEngine.h"
+#include "SoldierTrace.h"
+#include "pcCrash.h"
+#include "SaveFsm.h"
+#include "RedEngineFL/Util/RedLog.h"
+
+extern bool g_bNoRender;
 
 namespace SaveGameManager
 {
@@ -40,6 +48,8 @@ void SetMemoryMode(bool bMemoryMode);
 bool CheckIfOkToExitMemoryMode();
 void StartQueue();
 void QueueLoad(unsigned short const* pusFilename, unsigned int uiType, void* pDest, unsigned int uiSize);
+SaveLoadNowResult LoadNow(unsigned short const* pusFilename, unsigned int uiType, void* pDest,
+                          unsigned int uiSize);
 void QueueSave(unsigned short const* pusFilename, unsigned int uiType, void* pSrc, unsigned int uiSize);
 void QueueDelete(unsigned short const* pusFilename, unsigned int uiType, bool bSilent);
 void FinishQueue(void (*pfnDone)());
@@ -510,10 +520,66 @@ int ScriptCB_SwapActiveProfileSlots(lua_State* L)
 
 }
 
-// FUNCTION: SWBF2 0x00588d20
-static void LoadProfileDoneCallback()
+static bool sRememberEnabled;
+static bool sRememberedLoaded;
+static bool sRememberedLogin;
+static PlayerProfile::tProfile sRemembered;
+static const unsigned int kRememberNameChars =
+    sizeof(sRemembered.mName) / sizeof(sRemembered.mName[0]);
+
+static bool ProfileNamedAsFile(const PlayerProfile::tProfile& kProfile,
+                               const unsigned short* pusFile)
 {
-    bool bSuccess = SaveGameManager::GetSuccess();
+    return PblUnicode::ustrlen(pusFile) < kRememberNameChars &&
+           _wcsnicmp((const wchar_t*)kProfile.mName, (const wchar_t*)pusFile, kRememberNameChars) == 0;
+}
+
+static bool AnyByteSet(const unsigned char* pucBytes, unsigned int uiCount)
+{
+    for (unsigned int i = 0; i < uiCount; ++i)
+    {
+        if (pucBytes[i])
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+static bool ProfileKeptBySanity(const PlayerProfile::tProfile& kLoaded,
+                                PlayerProfile::tProfile& kChecked)
+{
+    if (kLoaded.mMustBeZero1 || AnyByteSet(kLoaded.mPadding, sizeof(kLoaded.mPadding)) ||
+        kLoaded.mPCOptions.mMustBeZero ||
+        AnyByteSet(kLoaded.mPCOptions.mPadding, sizeof(kLoaded.mPCOptions.mPadding)))
+    {
+        return false;
+    }
+    kChecked = kLoaded;
+    kChecked.SanityCheck();
+    return PblUnicode::ustrcmp(kChecked.mName, kLoaded.mName) == 0;
+}
+
+static void RememberProfile(const unsigned short* pusName)
+{
+    if (sRememberEnabled)
+    {
+        SaveDevice::WriteLastProfile(pusName);
+    }
+}
+
+static void ForgetProfile(const unsigned short* pusName)
+{
+    unsigned short ausLast[kRememberNameChars];
+    if (sRememberEnabled && SaveDevice::ReadLastProfile(ausLast, kRememberNameChars) &&
+        !_wcsicmp((const wchar_t*)ausLast, (const wchar_t*)pusName))
+    {
+        SaveDevice::WriteLastProfile(0);
+    }
+}
+
+static void FinishProfileLoad(bool bSuccess)
+{
     if (bSuccess)
     {
         if (gProfilesLoaded & 1)
@@ -558,7 +624,91 @@ static void LoadProfileDoneCallback()
     }
     PlayerProfile::SetCurProfile(iViewport);
     PlayerProfile::ApplyLiveDisplay();
+}
+
+// FUNCTION: SWBF2 0x00588d20
+static void LoadProfileDoneCallback()
+{
+    bool bSuccess = SaveGameManager::GetSuccess();
+    FinishProfileLoad(bSuccess);
     LuaHelper::CallGlobalProc("ifs_saveop_LoadProfileDone", bSuccess);
+}
+
+const PlayerProfile::tPCOpt* PlayerProfile::LoadRemembered(bool bShellStart)
+{
+    sRememberEnabled = bShellStart && !g_bNoRender && !autoNetEnabled && !gLayoutDumpPath[0] &&
+                       !SoldierTrace::gScriptPath[0] && !PblBuildType::gCreateMemoryProfile;
+#ifdef OPENSWBF2_TEST
+    sRememberEnabled = sRememberEnabled && !pcCrash::HandsOffRequested();
+#endif
+    sRememberEnabled = sRememberEnabled && SaveDevice::ClaimLastProfile();
+    unsigned short ausName[kRememberNameChars];
+    if (!sRememberEnabled || gGamespyAutoName[0] ||
+        !SaveDevice::ReadLastProfile(ausName, kRememberNameChars))
+    {
+        return 0;
+    }
+    char acName[32];
+    PblUnicode::ustrncnv(acName, ausName, sizeof(acName));
+    const SaveLoadNowResult eLoad =
+        SaveGameManager::LoadNow(ausName, 1, &sRemembered, sizeof(sRemembered));
+    if (eLoad == LOADNOW_UNAVAILABLE)
+    {
+        LOG(LogLoad, Warning, "Remembered profile \"%s\" could not be opened, record kept", acName);
+        return 0;
+    }
+    if (eLoad != LOADNOW_LOADED ||
+        !ProfileNamedAsFile(sRemembered, ausName) ||
+        !PlayerProfile::CheckLoadedCRC(sRemembered, ausName))
+    {
+        SaveDevice::WriteLastProfile(0);
+        LOG(LogLoad, Warning, "Remembered profile \"%s\" did not load, record cleared", acName);
+        return 0;
+    }
+    static tProfile sChecked;
+    if (!ProfileKeptBySanity(sRemembered, sChecked))
+    {
+        SaveDevice::WriteLastProfile(0);
+        LOG(LogLoad, Warning, "Remembered profile \"%s\" needs a reset, record cleared", acName);
+        return 0;
+    }
+    sRememberedLoaded = true;
+    LOG(LogLoad, Inform, "Remembered profile \"%s\" loaded", acName);
+    return &sChecked.mPCOptions;
+}
+
+void PlayerProfile::InstallRemembered()
+{
+    if (!sRememberedLoaded)
+    {
+        return;
+    }
+    sRememberedLoaded = false;
+    tProfile* pProfile = GetProfile(0);
+    memcpy(pProfile, &sRemembered, sizeof(tProfile));
+    pProfile->mIsDirty = false;
+    pProfile->mbFakeProfile = false;
+    pProfile->SanityCheck();
+    sRememberedLogin = true;
+}
+
+void PlayerProfile::LoginRemembered()
+{
+    if (!sRememberedLogin)
+    {
+        return;
+    }
+    sRememberedLogin = false;
+    gProfilesLoaded = 1;
+    FinishProfileLoad(true);
+    char acName[130];
+    PblUnicode::ustrncnv(acName, GetProfile(0)->mName, sizeof(acName) / sizeof(acName[0]));
+    NetSetup::SetLoginName(FLInputManager::Instance()->GetPrimaryPort(), acName);
+    if (GameSoundEngine::MixConfigChanged())
+    {
+        LuaHelper::CallGlobalProc("ifs_opt_sound_closeShellSound");
+        LuaHelper::CallGlobalProc("ifs_opt_sound_restoreShellSound");
+    }
 }
 
 static unsigned short sLoadProfileName[66];
@@ -567,7 +717,12 @@ static void LoadProfileFileDoneCallback()
 {
     if (SaveGameManager::GetSuccess() && (gProfilesLoaded & 1))
     {
-        PlayerProfile::CheckLoadedCRC(*PlayerProfile::GetProfile(0), sLoadProfileName);
+        PlayerProfile::tProfile kChecked;
+        const bool bChecked =
+            PlayerProfile::CheckLoadedCRC(*PlayerProfile::GetProfile(0), sLoadProfileName) &&
+            ProfileNamedAsFile(*PlayerProfile::GetProfile(0), sLoadProfileName) &&
+            ProfileKeptBySanity(*PlayerProfile::GetProfile(0), kChecked);
+        RememberProfile(bChecked ? sLoadProfileName : 0);
     }
     LoadProfileDoneCallback();
 }
@@ -721,10 +876,17 @@ int ScriptCB_HasProfileChanged(lua_State* L)
 
 }
 
+static unsigned short sDeleteProfileName[66];
+
 // FUNCTION: SWBF2 0x00589130
 static void DeleteProfileDoneCallback()
 {
-    LuaHelper::CallGlobalProc("ifs_saveop_DeleteProfileDone", SaveGameManager::GetSuccess());
+    const bool bSuccess = SaveGameManager::GetSuccess();
+    if (bSuccess)
+    {
+        ForgetProfile(sDeleteProfileName);
+    }
+    LuaHelper::CallGlobalProc("ifs_saveop_DeleteProfileDone", bSuccess);
 }
 
 namespace Lua_Callbacks
@@ -742,6 +904,8 @@ int ScriptCB_StartDeleteProfile(lua_State* L)
     if (!SaveGameManager::InMemoryMode())
     {
         SaveGameManager::StartQueue();
+        PblUnicode::ustrlcpy(sDeleteProfileName, pusName,
+                             sizeof(sDeleteProfileName) / sizeof(sDeleteProfileName[0]));
         SaveGameManager::QueueDelete(pusName, 1, false);
         SaveGameManager::FinishQueue(DeleteProfileDoneCallback);
         return 0;
@@ -773,6 +937,7 @@ static void SaveProfileDoneCallback()
         PlayerProfile::SetNumMemoryProfiles(0);
         SaveGameManager::SetMemoryMode(false);
         PlayerProfile::GetProfile(savedWhich)->mIsDirty = false;
+        RememberProfile(PlayerProfile::GetProfile(savedWhich)->GetTrueProfileName());
     }
     LuaHelper::CallGlobalProc("ifs_saveop_SaveProfileDone", bSuccess);
 }

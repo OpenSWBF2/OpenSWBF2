@@ -139,6 +139,12 @@ void QueueDelete(unsigned short const* pusFilename, unsigned int uiType, bool bS
     }
 }
 
+SaveLoadNowResult LoadNow(unsigned short const* pusFilename, unsigned int uiType, void* pDest,
+                          unsigned int uiSize)
+{
+    return mSaveFsm.LoadNow(pusFilename, (int)uiType, pDest, uiSize);
+}
+
 // GLOBAL: SWBF2 0x01eaf004
 // mOnDone
 void (*mOnDone)();

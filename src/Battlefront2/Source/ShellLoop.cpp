@@ -240,6 +240,7 @@ int ShellLoop::PostLoad()
     FLInputManager::s_instance.RescanForMissing();
 
     RedRenderer::SetSoftnessEnable(false);
+    PlayerProfile::LoginRemembered();
     return 0;
 }
 
