@@ -59,10 +59,6 @@ char appName[260] = "Star Wars Battlefront II";
 // GLOBAL: SWBF2 0x007e8eeb
 bool gAppActive = true;
 
-// GLOBAL: SWBF2 0x01fa8c54
-// g_hMutex
-void* g_hMutex;
-
 // GLOBAL: SWBF2 0x01eaedd4
 bool gAltMeleeHitEffects;
 
@@ -81,9 +77,6 @@ bool pcPostInstall;
 bool gIsQuitting;
 // GLOBAL: SWBF2 0x01eaede6
 bool pcEnableLogging;
-// GLOBAL: SWBF2 0x01eaede7
-// gbMutexValid
-bool gbMutexValid;
 // GLOBAL: SWBF2 0x01eaede8
 // hGlobalInstance
 HINSTANCE hGlobalInstance;
@@ -121,30 +114,6 @@ bool ToggleSoundPitch()
     }
     Snd::Source3D::sPitchMultiplier = 1.0f;
     return false;
-}
-
-// FUNCTION: SWBF2 0x00617150
-static bool AcquireMutex()
-{
-    g_hMutex = CreateMutexA(0, FALSE, "PlayBF");
-    if (g_hMutex != 0 && GetLastError() != ERROR_ALREADY_EXISTS)
-    {
-        gbMutexValid = true;
-        return true;
-    }
-
-    CloseHandle(g_hMutex);
-    return false;
-}
-
-// FUNCTION: SWBF2 0x00617190
-static void ReleaseMutex()
-{
-    if (gbMutexValid)
-    {
-        CloseHandle(g_hMutex);
-    }
-    gbMutexValid = false;
 }
 
 static bool sbMiPurgeArgRejected;
@@ -275,6 +244,14 @@ LRESULT CALLBACK WindowProc(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM lParam)
             return 0;
         }
         gIsQuitting = true;
+        if (postLoadHostGame)
+        {
+            postLoadHostGame->Cancel();
+        }
+        else if (postLoadJoinGame)
+        {
+            postLoadJoinGame->Cancel();
+        }
 
         if (GameSoundEngine::gDefaultSpeakerConfig)
         {
@@ -488,8 +465,6 @@ int __stdcall GameWinMain(HINSTANCE hInstance, HINSTANCE, char* lpCmdLine, int)
     }
     pcCrash::Reinstall();
 
-    atexit(ReleaseMutex);
-
     bool bDedicated = strstr(lpCmdLine, "/autonet") != 0 &&
                       strstr(lpCmdLine, "dedicated") != 0;
     RedWarning::Init();
@@ -506,20 +481,6 @@ int __stdcall GameWinMain(HINSTANCE hInstance, HINSTANCE, char* lpCmdLine, int)
     DisplayCfg::Init();
     PcWindow::InitDpi(DisplayCfg::gDisplay.bNoDpi);
 
-#ifdef OPENSWBF2_TEST
-    const bool bHandsOff = pcCrash::HandsOffRequested();
-#else
-    const bool bHandsOff = false;
-#endif
-
-    if (!bDedicated && !g_bNoRender && !bHandsOff)
-    {
-        if (!AcquireMutex())
-        {
-            return 0;
-        }
-    }
-
     if (g_bNoRender || bDedicated)
     {
         SetErrorMode(SEM_FAILCRITICALERRORS);
@@ -533,16 +494,6 @@ int __stdcall GameWinMain(HINSTANCE hInstance, HINSTANCE, char* lpCmdLine, int)
     if (gSeedSet)
     {
         srand(gSeed);
-    }
-
-    if (!g_bNoRender && !bHandsOff)
-    {
-        HWND hRunning = FindWindowA(appName, 0);
-        if (hRunning)
-        {
-            ShowWindow(hRunning, SW_RESTORE);
-            return 0;
-        }
     }
 
     RedWarning::SetSeverityToDestination(

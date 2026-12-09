@@ -15,6 +15,9 @@ bool Init();
 bool IsScripted();
 bool TakeStart(PblMatrix& rMatrix);
 void OverrideInputs(ProcessedInputs& rInputs);
+void OnSubmit(ProcessedInputs& rInputs, unsigned int uTurn);
+bool TakeComplete(unsigned int uHostTurns);
+void UpdateSpawn();
 bool OnTurn(float fDeltaTime);
 
 }
