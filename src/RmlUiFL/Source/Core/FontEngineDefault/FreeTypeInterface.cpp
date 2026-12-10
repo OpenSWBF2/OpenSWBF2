@@ -8,6 +8,7 @@
 #include <string.h>
 #include FT_FREETYPE_H
 #include FT_MULTIPLE_MASTERS_H
+#include FT_OUTLINE_H
 #include FT_TRUETYPE_TABLES_H
 
 namespace Rml {
@@ -304,6 +305,11 @@ static bool BuildGlyph(FT_Face ft_face, const Character character, FontGlyphMap&
 		Rml::Log::Message(Rml::Log::LT_WARNING, "Unable to load glyph at index '%u' in font face '%s %s'; FreeType error 0x%x.",
 			(unsigned int)index, ft_face->family_name, ft_face->style_name, error);
 #endif
+	}
+	else if (ft_face->glyph->format == FT_GLYPH_FORMAT_OUTLINE)
+	{
+		const float em = float(FT_MulFix(ft_face->units_per_EM, ft_face->size->metrics.y_scale));
+		FT_Outline_Embolden(&ft_face->glyph->outline, -FT_Pos(OPENSWBF2_FONT_THINNING * em));
 	}
 
 	error = FT_Render_Glyph(ft_face->glyph, FT_RENDER_MODE_NORMAL);

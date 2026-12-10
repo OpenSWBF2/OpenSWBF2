@@ -14,7 +14,7 @@
   <ItemDefinitionGroup>
     <ClCompile>
       <CompileAs>CompileAsCpp</CompileAs>
-      <PreprocessorDefinitions>$(OpenSWBF2RmlUiDefines);RMLUI_FONT_ENGINE_FREETYPE;RMLUI_NO_FILE_INTERFACE_DEFAULT;RMLUI_VERSION="6.3";FT_CONFIG_MODULES_H=&lt;openswbf2/ftmodule.h&gt;;FT_CONFIG_OPTIONS_H=&lt;openswbf2/ftoption.h&gt;;FT_CONFIG_STANDARD_LIBRARY_H=&lt;openswbf2/ftstdlib.h&gt;;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>$(OpenSWBF2RmlUiDefines);RMLUI_FONT_ENGINE_FREETYPE;RMLUI_NO_FILE_INTERFACE_DEFAULT;RMLUI_VERSION="6.3";OPENSWBF2_FONT_THINNING=0.02f;FT_CONFIG_MODULES_H=&lt;openswbf2/ftmodule.h&gt;;FT_CONFIG_OPTIONS_H=&lt;openswbf2/ftoption.h&gt;;FT_CONFIG_STANDARD_LIBRARY_H=&lt;openswbf2/ftstdlib.h&gt;;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <AdditionalIncludeDirectories>$(OpenSWBF2RmlUiIncludes);$(OpenSWBF2Root)src\RmlUiFL\Source;$(OpenSWBF2Root)src\FreeTypeFL\include;$(OpenSWBF2Root)src\FreeTypeFL;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
   </ItemDefinitionGroup>

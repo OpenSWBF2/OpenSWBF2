@@ -7,7 +7,8 @@ Generated: 2026-12-09
 - Source SHA-256: d977298bb6147610e5984d5db85ddf284020d655a8713913f6982074f1dbdede
 - Tag commit: ba95ffe8bfb6370efb2cdcca927eaad4710c5413 (refs/tags/6.3, checked with git ls-remote https://github.com/mikke89/RmlUi)
 - Licence: MIT, LICENSE.txt; NOTICE.txt is ours
-- Bytes: every vendored file is copied byte for byte from the archive; line endings are not changed
+- Bytes: every vendored file except the one under Changed is copied byte for byte from the archive; line endings are not changed
+- Changed: Source/Core/FontEngineDefault/FreeTypeInterface.cpp includes FT_OUTLINE_H and, after a successful FT_Load_Glyph of an outline glyph, calls FT_Outline_Embolden with -OPENSWBF2_FONT_THINNING x the em in 26.6 pixels before FT_Render_Glyph. OPENSWBF2_FONT_THINNING is defined in RmlUiFL.vcxproj as a fraction of the em; 0 makes FT_Outline_Embolden return without touching the outline. Reason: Arial Black drawn from its unhinted outlines has heavier stems than the retail gamefont, and thinning by a fraction of the em looks the same at every size. Glyph advances and metrics are not changed, so letter spacing and layout stay the same. FT_Outline_Embolden is in src/base/ftoutln.c, which src/base/ftbase.c already compiles
 - Sources: 191 .cpp files, all of Source/Core/** (Core, Elements, Layout, FontEngineDefault); upstream's CMake build compiles every one of them
 - Headers: 248 files from Include/RmlUi/Core.h, Include/RmlUi/Config/** and Include/RmlUi/Core/** and the private headers under Source/Core/**
 - Reference only, not compiled: Backends/RmlUi_Renderer_DX11.h and Backends/RmlUi_Renderer_DX11.cpp, kept unchanged so the engine's copy of the renderer can be compared with them
