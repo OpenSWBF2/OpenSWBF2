@@ -13,6 +13,7 @@
 #include <RmlUi/Core/MeshUtilities.h>
 #include <RmlUi/Core/Platform.h>
 #include <RmlUi/Core/SystemInterface.h>
+#include <algorithm>
 
 // Helper for a common cleanup pattern in DX11
 template <typename T>
