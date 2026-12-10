@@ -143,7 +143,7 @@ div
     decorator: tiled-horizontal(lvl:BF2_basicbutton_left, lvl:BF2_basicbutton_mid, lvl:BF2_basicbutton_right);
 }
 
-.dropdown
+.dd-art
 {
     image-color: var(--piece-rest);
     decorator: tiled-horizontal(lvl:BF2_basicbutton_left, lvl:BF2_basicbutton_mid, lvl:BF2_dropdown_arrow);
@@ -153,6 +153,11 @@ div
 {
     image-color: #FFFFFF;
     animation: 0.35s linear-in-out infinite alternate accent-pulse;
+}
+
+.focus .dd-art
+{
+    image-color: #FFFFFF;
 }
 
 .focus .caption

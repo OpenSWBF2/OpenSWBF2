@@ -81,11 +81,45 @@ body
     width: 165dp;
     height: 13dp;
 }
+.dd-face, .dd-rim
+{
+    position: absolute;
+    left: 0dp;
+    top: 2.4375dp;
+    width: 165dp;
+    height: 8.125dp;
+    clip: always;
+}
+.dd-rim
+{
+    top: 0dp;
+    height: 2.4375dp;
+}
+.dd-rim.dd-low
+{
+    top: 10.5625dp;
+}
+.dd-art
+{
+    position: absolute;
+    left: 0dp;
+    top: 0dp;
+    width: 165dp;
+    height: 13dp;
+}
+.dd-face .dd-art
+{
+    top: -2.4375dp;
+}
+.dd-low .dd-art
+{
+    top: -10.5625dp;
+}
 .dropdown .caption
 {
     position: absolute;
     left: 12.5dp;
-    top: 0dp;
+    top: -2.4375dp;
     width: 131.2dp;
     height: 13dp;
     overflow: hidden;
@@ -263,7 +297,7 @@ body
 <div class="track" data-if="row.kind == 1" data-class-focus="row.hot == 1"></div>
 <div class="thumb" data-if="row.kind == 1" data-style-left="(row.t * 144 - 43.5) + 'dp'"></div>
 <div class="readout" data-if="row.kind == 1">{{row.value}}</div>
-<div class="dropdown" data-if="row.kind == 2" data-class-focus="row.hot == 1"><div class="caption">{{row.value}}</div></div>
+<div class="dropdown" data-if="row.kind == 2" data-class-focus="row.hot == 1"><div class="dd-face"><div class="dd-art"></div><div class="caption">{{row.value}}</div></div><div class="dd-rim"><div class="dd-art"></div></div><div class="dd-rim dd-low"><div class="dd-art"></div></div></div>
 <div data-if="row.kind == 3" data-class-radio-on="row.t == 1" data-class-radio-off="row.t != 1" data-class-focus="row.hot == 1" class="radio1"></div>
 <div data-if="row.kind == 3" data-class-radio-on="row.t == 2" data-class-radio-off="row.t != 2" data-class-focus="row.hot == 2" class="radio2"></div>
 <div class="radiotext1" data-if="row.kind == 3">{{row.value}}</div>
@@ -280,7 +314,7 @@ body
 <div class="track" data-if="row.kind == 1" data-class-focus="row.hot == 1"></div>
 <div class="thumb" data-if="row.kind == 1" data-style-left="(row.t * 144 - 43.5) + 'dp'"></div>
 <div class="readout" data-if="row.kind == 1">{{row.value}}</div>
-<div class="dropdown" data-if="row.kind == 2" data-class-focus="row.hot == 1"><div class="caption">{{row.value}}</div></div>
+<div class="dropdown" data-if="row.kind == 2" data-class-focus="row.hot == 1"><div class="dd-face"><div class="dd-art"></div><div class="caption">{{row.value}}</div></div><div class="dd-rim"><div class="dd-art"></div></div><div class="dd-rim dd-low"><div class="dd-art"></div></div></div>
 <div data-if="row.kind == 3" data-class-radio-on="row.t == 1" data-class-radio-off="row.t != 1" data-class-focus="row.hot == 1" class="radio1"></div>
 <div data-if="row.kind == 3" data-class-radio-on="row.t == 2" data-class-radio-off="row.t != 2" data-class-focus="row.hot == 2" class="radio2"></div>
 <div class="radiotext1" data-if="row.kind == 3">{{row.value}}</div>
