@@ -314,6 +314,21 @@ $rmlFiles.Add('LICENSE.txt')
 $rmlVendored = [string[]]$rmlFiles.ToArray()
 [Array]::Sort($rmlVendored, [StringComparer]::Ordinal)
 foreach ($f in $rmlVendored) { Copy-Rel $rmlSrc $rmlStage $f }
+$thinRel = 'Source\Core\FontEngineDefault\FreeTypeInterface.cpp'
+$thinPath = Join-Path $rmlStage $thinRel
+$thinText = [IO.File]::ReadAllText($thinPath)
+$thinEdits = @(
+    @("#include FT_MULTIPLE_MASTERS_H`n", "#include FT_MULTIPLE_MASTERS_H`n#include FT_OUTLINE_H`n"),
+    @("`t}`n`n`terror = FT_Render_Glyph(", ("`t}`n`telse if (ft_face->glyph->format == FT_GLYPH_FORMAT_OUTLINE)`n`t{`n" +
+        "`t`tconst float em = float(FT_MulFix(ft_face->units_per_EM, ft_face->size->metrics.y_scale));`n" +
+        "`t`tFT_Outline_Embolden(&ft_face->glyph->outline, -FT_Pos(OPENSWBF2_FONT_THINNING * em));`n`t}`n`n`terror = FT_Render_Glyph("))
+)
+foreach ($e in $thinEdits) {
+    $at = $thinText.IndexOf($e[0], [StringComparison]::Ordinal)
+    if ($at -lt 0 -or $thinText.IndexOf($e[0], $at + 1, [StringComparison]::Ordinal) -ge 0) { Fail "$thinRel no longer has exactly one '$($e[0].Trim())'" }
+    $thinText = $thinText.Remove($at, $e[0].Length).Insert($at, $e[1])
+}
+Write-Bytes $thinPath $utf8.GetBytes($thinText)
 $rmlCpp = @($rmlVendored | Where-Object { $_.StartsWith('Source/Core/') -and $_.EndsWith('.cpp') })
 $rmlHdr = @($rmlVendored | Where-Object { ($_.StartsWith('Include/') -or $_.StartsWith('Source/Core/')) -and ($_.EndsWith('.h') -or $_.EndsWith('.inl') -or $_.EndsWith('.hpp')) })
 $rmlOther = @($rmlVendored | Where-Object { ($_.StartsWith('Include/') -or $_.StartsWith('Source/')) -and $rmlCpp -notcontains $_ -and $rmlHdr -notcontains $_ })
@@ -389,7 +404,8 @@ Write-CrlfText (Join-Path $rmlStage 'UPSTREAM.md') @(
     "- Source SHA-256: $RmlUiSha256",
     "- Tag commit: $RmlUiCommit (refs/tags/$RmlUiVersion, checked with git ls-remote $rmlRepo)",
     '- Licence: MIT, LICENSE.txt; NOTICE.txt is ours',
-    '- Bytes: every vendored file is copied byte for byte from the archive; line endings are not changed',
+    '- Bytes: every vendored file except the one under Changed is copied byte for byte from the archive; line endings are not changed',
+    "- Changed: $($thinRel -replace '\\', '/') includes FT_OUTLINE_H and, after a successful FT_Load_Glyph of an outline glyph, calls FT_Outline_Embolden with -OPENSWBF2_FONT_THINNING x the em in 26.6 pixels before FT_Render_Glyph. OPENSWBF2_FONT_THINNING is defined in RmlUiFL.vcxproj as a fraction of the em; 0 makes FT_Outline_Embolden return without touching the outline. Reason: Arial Black drawn from its unhinted outlines has heavier stems than the retail gamefont, and thinning by a fraction of the em looks the same at every size. Glyph advances and metrics are not changed, so letter spacing and layout stay the same. FT_Outline_Embolden is in src/base/ftoutln.c, which src/base/ftbase.c already compiles",
     "- Sources: $($rmlCpp.Count) .cpp files, all of Source/Core/** (Core, Elements, Layout, FontEngineDefault); upstream's CMake build compiles every one of them",
     "- Headers: $($rmlHdr.Count) files from Include/RmlUi/Core.h, Include/RmlUi/Config/** and Include/RmlUi/Core/** and the private headers under Source/Core/**",
     "- Reference only, not compiled: Backends/RmlUi_Renderer_DX11.h and Backends/RmlUi_Renderer_DX11.cpp, kept unchanged so the engine's copy of the renderer can be compared with them",

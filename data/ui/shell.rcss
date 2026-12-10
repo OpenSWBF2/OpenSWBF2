@@ -6,14 +6,29 @@ body
     --text-locked: #6E6E6E;
     --text-unselectable: #FF0000;
     --piece-rest: #969696;
-    font-family: Arial Black;
-    color: var(--text-label);
     white-space: nowrap;
 }
 
 div
 {
     display: block;
+}
+
+.hit
+{
+    pointer-events: auto;
+}
+
+.hit *
+{
+    pointer-events: none;
+}
+
+.text
+{
+    --ink: var(--text-label);
+    font-family: Arial Black;
+    color: var(--ink);
 }
 
 .gamefont_large
@@ -127,47 +142,237 @@ div
     to { opacity: 1; }
 }
 
-.label
-{
-    color: var(--text-label);
-}
-
-.label.locked
-{
-    color: var(--text-locked);
-}
-
 .button
 {
     image-color: var(--piece-rest);
     decorator: tiled-horizontal(lvl:BF2_basicbutton_left, lvl:BF2_basicbutton_mid, lvl:BF2_basicbutton_right);
 }
 
-.dropdown
-{
-    image-color: var(--piece-rest);
-    decorator: tiled-horizontal(lvl:BF2_basicbutton_left, lvl:BF2_basicbutton_mid, lvl:BF2_dropdown_arrow);
-}
-
-.button.focus, .dropdown.focus
+.button.focus
 {
     image-color: #FFFFFF;
     animation: 0.35s linear-in-out infinite alternate accent-pulse;
 }
 
-.focus .caption
+.dropdown
 {
-    color: var(--text-accent);
+    position: absolute;
+    width: 165dp;
+    height: 13dp;
+}
+
+.dropdown.focus
+{
+    animation: 0.35s linear-in-out infinite alternate accent-pulse;
+}
+
+.dd-face, .dd-rim
+{
+    position: absolute;
+    left: 0dp;
+    top: 2.4375dp;
+    width: 165dp;
+    height: 8.125dp;
+    clip: always;
+}
+
+.dd-rim
+{
+    top: 0dp;
+    height: 2.4375dp;
+}
+
+.dd-rim.dd-low
+{
+    top: 10.5625dp;
+}
+
+.dd-art
+{
+    position: absolute;
+    left: 0dp;
+    top: 0dp;
+    width: 165dp;
+    height: 13dp;
+    image-color: var(--piece-rest);
+    decorator: tiled-horizontal(lvl:BF2_basicbutton_left, lvl:BF2_basicbutton_mid, lvl:BF2_dropdown_arrow);
+}
+
+.dd-face .dd-art
+{
+    top: -2.4375dp;
+}
+
+.dd-low .dd-art
+{
+    top: -10.5625dp;
+}
+
+.focus .dd-art
+{
+    image-color: #FFFFFF;
+}
+
+.dropdown .caption
+{
+    position: absolute;
+    left: 12.5dp;
+    top: -2.9375dp;
+    width: 131.2dp;
+    height: 13.5dp;
+    overflow: hidden;
+}
+
+.track
+{
+    position: absolute;
+    width: 158.4dp;
+    height: 24dp;
+    opacity: 0.5;
+    decorator: image(lvl:slider_sound fill);
+}
+
+.track.focus
+{
+    opacity: 1;
+}
+
+.thumb
+{
+    position: absolute;
+    width: 14.4dp;
+    height: 24dp;
+    decorator: image(lvl:slider_fg fill);
+}
+
+.radio
+{
+    position: absolute;
+    width: 14dp;
+    height: 14dp;
+}
+
+.radio-on
+{
+    decorator: image(lvl:BF2_radiobutton_on fill);
+}
+
+.radio-off
+{
+    decorator: image(lvl:BF2_radiobutton_off fill);
+}
+
+.radio-on.focus, .radio-off.focus
+{
+    animation: 0.35s linear-in-out infinite alternate radio-pulse;
+}
+
+.listbox
+{
+    position: absolute;
+    width: 152dp;
+    decorator: tiled-box(dd-tl, dd-t, dd-tr, dd-l, dd-c, dd-r, dd-bl, dd-b, dd-br);
+}
+
+.listslot
+{
+    position: absolute;
+    left: 0dp;
+    top: 0dp;
+}
+
+.listrow
+{
+    position: absolute;
+    width: 129.6dp;
+    height: 21dp;
+}
+
+.listrow .list-cursor, .listrow .list-hilight
+{
+    position: absolute;
+    left: 0dp;
+    top: 5.5dp;
+    width: 129.6dp;
+    height: 31dp;
+}
+
+.list-cursor
+{
+    decorator: tiled-box(cur-tl, cur-t, cur-tr, cur-l, cur-c, cur-r, cur-bl, cur-b, cur-br);
+    animation: 0.5s linear-in-out infinite alternate cursor-pulse;
+}
+
+.list-hilight
+{
+    decorator: tiled-box(hi-tl, hi-t, hi-tr, hi-l, hi-c, hi-r, hi-bl, hi-b, hi-br);
+}
+
+.listrow .item
+{
+    position: absolute;
+    left: 10dp;
+    top: 10.5dp;
+    width: 119.6dp;
+    height: 13dp;
+    overflow: hidden;
+}
+
+.item
+{
+    --ink: var(--text-normal);
+}
+
+.item.plain, .item.plain.selected
+{
+    --ink: var(--text-label);
+}
+
+.list-bar
+{
+    position: absolute;
+    left: 133dp;
+    top: 15dp;
+    width: 16dp;
+    height: 210dp;
+    decorator: image(lvl:bf2_buttons_scroll_box fill);
+}
+
+.list-tab
+{
+    position: absolute;
+    left: 0dp;
+    width: 16dp;
+    decorator: image(lvl:bf2_buttons_scroll_tab fill);
 }
 
 .popup
 {
+    position: absolute;
     decorator: tiled-box(pp-tl, pp-t, pp-tr, pp-l, pp-c, pp-r, pp-bl, pp-b, pp-br);
+}
+
+.popup-text
+{
+    position: absolute;
+    text-align: center;
+    white-space: normal;
 }
 
 .pbutton
 {
+    position: absolute;
+    height: 23dp;
     image-color: var(--piece-rest);
+}
+
+.pbutton .caption
+{
+    position: absolute;
+    left: 0dp;
+    top: 3dp;
+    width: 100%;
+    text-align: center;
 }
 
 .pb-top
@@ -191,135 +396,33 @@ div
     animation: 0.35s linear-in-out infinite alternate accent-pulse;
 }
 
-.track
+.text.locked
 {
-    opacity: 0.5;
-    decorator: image(lvl:slider_sound fill);
+    --ink: var(--text-locked);
 }
 
-.track.focus
+.focus .text, .text.selected
 {
-    opacity: 1;
+    --ink: var(--text-accent);
 }
 
-.thumb
+.text.unselectable
 {
-    decorator: image(lvl:slider_fg fill);
-}
-
-.radio-on
-{
-    decorator: image(lvl:BF2_radiobutton_on fill);
-}
-
-.radio-off
-{
-    decorator: image(lvl:BF2_radiobutton_off fill);
-}
-
-.radio-on.focus, .radio-off.focus
-{
-    animation: 0.35s linear-in-out infinite alternate radio-pulse;
-}
-
-.listbox
-{
-    decorator: tiled-box(dd-tl, dd-t, dd-tr, dd-l, dd-c, dd-r, dd-bl, dd-b, dd-br);
-}
-
-.list-cursor
-{
-    decorator: tiled-box(cur-tl, cur-t, cur-tr, cur-l, cur-c, cur-r, cur-bl, cur-b, cur-br);
-    animation: 0.5s linear-in-out infinite alternate cursor-pulse;
-}
-
-.list-hilight
-{
-    decorator: tiled-box(hi-tl, hi-t, hi-tr, hi-l, hi-c, hi-r, hi-bl, hi-b, hi-br);
-}
-
-.list-bar
-{
-    decorator: image(lvl:bf2_buttons_scroll_box fill);
-}
-
-.list-tab
-{
-    decorator: image(lvl:bf2_buttons_scroll_tab fill);
-}
-
-.item
-{
-    color: var(--text-normal);
-}
-
-.item.plain
-{
-    color: var(--text-label);
-}
-
-.item.sel
-{
-    color: var(--text-accent);
-}
-
-.item.plain.sel
-{
-    color: var(--text-label);
-}
-
-.item.bad
-{
-    color: var(--text-unselectable);
+    --ink: var(--text-unselectable);
 }
 
 @media (min-resolution: 1.5x)
 {
-    body
+    .text
     {
         --soft: 2px;
-        font-effect: blur(var(--soft) var(--text-label));
-    }
-
-    .label.locked
-    {
-        font-effect: blur(var(--soft) var(--text-locked));
-    }
-
-    .focus .caption
-    {
-        font-effect: blur(var(--soft) var(--text-accent));
-    }
-
-    .item
-    {
-        font-effect: blur(var(--soft) var(--text-normal));
-    }
-
-    .item.plain
-    {
-        font-effect: blur(var(--soft) var(--text-label));
-    }
-
-    .item.sel
-    {
-        font-effect: blur(var(--soft) var(--text-accent));
-    }
-
-    .item.plain.sel
-    {
-        font-effect: blur(var(--soft) var(--text-label));
-    }
-
-    .item.bad
-    {
-        font-effect: blur(var(--soft) var(--text-unselectable));
+        font-effect: blur(var(--soft) var(--ink));
     }
 }
 
 @media (min-resolution: 2.5x)
 {
-    body
+    .text
     {
         --soft: 3px;
     }
@@ -327,7 +430,7 @@ div
 
 @media (min-resolution: 3.5x)
 {
-    body
+    .text
     {
         --soft: 4px;
     }
