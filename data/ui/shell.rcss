@@ -217,9 +217,9 @@ div
 {
     position: absolute;
     left: 12.5dp;
-    top: -3.4375dp;
+    top: -2.9375dp;
     width: 131.2dp;
-    height: 14dp;
+    height: 13.5dp;
     overflow: hidden;
 }
 
