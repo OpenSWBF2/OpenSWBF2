@@ -51,6 +51,7 @@ void RedMiFailHeapCreate(bool bFail);
 void* RedMiAlloc(int heap, size_t size, size_t* pReserved);
 size_t RedMiFree(void* block);
 int RedMiOwner(const void* block);
+int RedMiOwnerLive(const void* block);
 int RedMiMoveEnd(int iHeap, int iDelta, bool* pbAllocFailed);
 bool RedMiVisit(int heap, bool (*pfnBlock)(void* pUser, size_t uSize, void* pArg), void* pArg);
 void RedMiTrim();

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <ClCompile Include="$(MSBuildThisFileDirectory)src\base\ftsystem.c" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)src\base\ftinit.c" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)src\base\ftdebug.c" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)src\base\ftbase.c" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)src\base\ftbitmap.c" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)src\base\ftmm.c" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)src\truetype\truetype.c" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)src\cff\cff.c" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)src\psaux\psaux.c" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)src\psnames\psnames.c" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)src\pshinter\pshinter.c" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)src\sfnt\sfnt.c" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)src\smooth\smooth.c" />
+  </ItemGroup>
+</Project>

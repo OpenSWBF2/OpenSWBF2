@@ -10,6 +10,7 @@
     <ConfigurationType>StaticLibrary</ConfigurationType>
   </PropertyGroup>
   <Import Project="..\..\OpenSWBF2.Game.props" />
+  <Import Project="..\..\OpenSWBF2.RmlUi.props" />
   <ItemGroup>
     <ClCompile Include="Application\RedPath.cpp" />
     <ClCompile Include="Application\RedTerrain.cpp" />
@@ -65,6 +66,10 @@
     <ClCompile Include="Application\pc\pcMessageDrain.cpp" />
     <ClCompile Include="Graphics\PC\pcRedBackend.cpp" />
     <ClCompile Include="Graphics\PC\pcRedBackendD3D11.cpp" />
+    <ClCompile Include="Graphics\PC\pcRedUiRenderer.cpp">
+      <AdditionalIncludeDirectories>$(OpenSWBF2RmlUiIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>$(OpenSWBF2RmlUiDefines);%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
     <ClCompile Include="Graphics\PC\pcRedFpuPrecision.cpp" Condition="'$(Platform)'=='Win32'" />
     <ClCompile Include="Graphics\PC\pcRedFpuPrecisionX64.cpp" Condition="'$(Platform)'=='x64'" />
     <ClCompile Include="Graphics\PC\pcRedBackendD3D9.cpp" />
@@ -219,6 +224,7 @@
     <ClInclude Include="Graphics\PC\pcRedAutoSettings.h" />
     <ClInclude Include="Graphics\PC\pcRedBackend.h" />
     <ClInclude Include="Graphics\PC\pcRedBackendD3D11.h" />
+    <ClInclude Include="Graphics\PC\pcRedUiRenderer.h" />
     <ClInclude Include="Graphics\PC\pcRedFpuPrecision.h" />
     <ClInclude Include="Graphics\PC\pcRedBackendD3D9.h" />
     <ClInclude Include="Graphics\PC\pcRedBackendNull.h" />
@@ -347,6 +353,7 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="Graphics\PC\pcGammaPass.hlsl" />
+    <None Include="Graphics\PC\Shaders\hlsl\rmlui.hlsl" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <Import Project="..\..\OpenSWBF2.Shaders.props" />

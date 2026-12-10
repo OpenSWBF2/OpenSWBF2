@@ -19,6 +19,7 @@
 #include "LuaCallbacks_Sound.h"
 #include "ScreenTransition.h"
 #include "Thread.h"
+#include "UiSystem.h"
 #include "PebbleFL/Common/PblHashTable.h"
 #include "RedEngineFL/Interface/RedShadowBlob.h"
 #include "RedEngineFL/Util/RedLocalizeDB.h"
@@ -273,7 +274,9 @@ int ShellLoop::Update(float fDeltaTime)
     ShellLoop::clientRenderAcc += fDeltaTime;
     Lua_Callbacks::DoPeriodicLuaGC(false);
     FLInputManager::Instance()->Update(sDeltaTime);
+    UiSystem::BeginFrame();
     GuiManager::UpdateAll(sDeltaTime);
+    UiSystem::Update(sDeltaTime);
     SaveGameManager::Update(sDeltaTime);
     if (ScreenTransition::sInstance)
     {

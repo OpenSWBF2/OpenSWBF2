@@ -56,6 +56,7 @@ extern "C"
     void RedMoveHeapEnd(int heap, int offset);
     bool RedGetHeapStats(int heap, RedHeapStats* pOut);
     int RedHeapOwner(const void* p);
+    int RedHeapOwnerLive(const void* p);
     bool RedVisitHeap(int heap, bool (*pfnBlock)(void* pUser, size_t uSize, void* pArg), void* pArg);
     void RedTrimHeaps();
 #ifdef OPENSWBF2_TEST
@@ -87,6 +88,8 @@ extern "C"
 }
 
 unsigned int RedGetHeapSize(int heap);
+void RedSetThrowingHeap(int heap);
+int RedGetThrowingHeap();
 void RedPurgeHeapHandles(int heap, const char* name);
 unsigned int RedCountStaleHandles();
 long RedParseMiPurgeArg(const char* pcVal, int iLen, bool* pbRejected);

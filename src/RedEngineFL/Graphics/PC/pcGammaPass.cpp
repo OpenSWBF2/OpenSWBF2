@@ -424,6 +424,11 @@ bool GammaPass::IsEnsuring()
     return sbEnsuring;
 }
 
+RedGpuTexture* GammaPass::GetCompositeLut()
+{
+    return sePath == DisplayLogic::kGammaPass && !sbIdentity ? sLutTexture : 0;
+}
+
 #ifdef OPENSWBF2_TEST
 const char* GammaPass::TestPathName()
 {

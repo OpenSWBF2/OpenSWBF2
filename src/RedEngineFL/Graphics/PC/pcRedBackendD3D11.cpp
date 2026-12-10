@@ -74,7 +74,8 @@ enum
     WARN_TARGETSIZE = 0x100,
     WARN_READLOCK = 0x200,
     WARN_BUFFERLOCK = 0x400,
-    WARN_CONSTMAP = 0x800
+    WARN_CONSTMAP = 0x800,
+    WARN_OVERLAY = 0x1000
 };
 
 static unsigned int RenderStateGroup(unsigned long ulState)
@@ -4083,6 +4084,8 @@ void RedBackendD3D11::DropChainSurface()
     ReleaseCom(m_kChainSurface.pTexture);
     m_kChainSurface.pRtv = 0;
     m_kChainSurface.pTexture = 0;
+    ReleaseCom(m_pOverlayRtv);
+    m_pOverlayRtv = 0;
 }
 
 long RedBackendD3D11::ResizeChain(unsigned int uiWidth, unsigned int uiHeight)
@@ -4915,7 +4918,51 @@ long RedBackendD3D11::Present()
     {
         m_pContext->CopyResource(m_pChainBuffer, m_kBackBuffer.pTexture);
     }
+    const long lOverlay = RunOverlay();
+    if (FAILED(lOverlay))
+    {
+        return lOverlay;
+    }
     return PresentChain();
+}
+
+long RedBackendD3D11::RunOverlay()
+{
+    if (!m_pfnOverlay || !m_pChainBuffer || !m_pDevice1 || !m_pContext1 ||
+        (m_pfnOverlayActive && !m_pfnOverlayActive(m_pOverlayUser)))
+    {
+        return RED_OK;
+    }
+    if (!m_pOverlayRtv)
+    {
+        const HRESULT hr = m_pDevice->CreateRenderTargetView(m_pChainBuffer, 0, &m_pOverlayRtv);
+        if (FAILED(hr))
+        {
+            m_pOverlayRtv = 0;
+            if (CheckRemoved(hr) == RED_ERR_DEVICEREMOVED)
+            {
+                return RED_ERR_DEVICEREMOVED;
+            }
+            if (WarnOnce(WARN_OVERLAY))
+            {
+                LOG(LogRender, Warning, "Direct3D 11 overlay target failed hr=0x%08X; overlay skipped",
+                    (unsigned int)hr);
+            }
+            return RED_OK;
+        }
+    }
+    D3D11_TEXTURE2D_DESC kBuffer;
+    m_pChainBuffer->GetDesc(&kBuffer);
+    m_pfnOverlay(m_pOverlayUser, m_pDevice1, m_pContext1, m_pOverlayRtv, kBuffer.Width, kBuffer.Height);
+    MarkAllDirty();
+    return RED_OK;
+}
+
+void RedBackendD3D11::SetOverlay(RedOverlayFn pfnOverlay, RedOverlayActiveFn pfnActive, void* pUser)
+{
+    m_pfnOverlay = pfnOverlay;
+    m_pfnOverlayActive = pfnActive;
+    m_pOverlayUser = pUser;
 }
 
 long RedBackendD3D11::PresentChain()
@@ -5021,6 +5068,11 @@ long RedBackendD3D11::Present(RedGpuSwapChain* pChain)
         !m_kChainSurface.pTexture)
     {
         return RED_ERR_INVALIDCALL;
+    }
+    const long lOverlay = RunOverlay();
+    if (FAILED(lOverlay))
+    {
+        return lOverlay;
     }
     return PresentChain();
 }

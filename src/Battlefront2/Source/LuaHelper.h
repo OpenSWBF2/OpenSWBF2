@@ -127,6 +127,8 @@ bool CallTableProcWThis(char const* pcTable, char const* pcFunc);
 bool CallTableProcWThis(char const* pcTable, char const* pcFunc, float fArg);
 bool CallTableProcWThis(char const* pcTable, char const* pcFunc, unsigned short const* pusArg);
 bool CallTableProcWThis(char const* pcTable, char const* pcFunc, float fArg1, float fArg2);
+bool CallTableProcWThis(char const* pcTable, char const* pcFunc, char const* pcArg1, char const* pcArg2, float fArg3,
+                        float fArg4);
 void TableWriteNil(char const* pcKey);
 
 // FUNCTION: SWBF2 0x00527f80

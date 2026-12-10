@@ -10,6 +10,7 @@
 #include "LuaCallbacks_Net.h"
 #include "LuaCallbacks_Options.h"
 #include "LuaCallbacks_PC.h"
+#include "LuaCallbacks_Ui.h"
 #include "LuaCallbacks_Sound.h"
 #include "LuaCallbacks_Stats.h"
 #include "LocalizedFormatArgs.h"
@@ -1956,6 +1957,7 @@ void Init()
     InitNet();
     InitStats();
     InitPC();
+    InitUi();
 }
 
 }

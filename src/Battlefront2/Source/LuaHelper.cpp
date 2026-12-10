@@ -424,6 +424,21 @@ bool LuaHelper::CallTableProcWThis(char const* pcTable, char const* pcFunc, floa
     return true;
 }
 
+bool LuaHelper::CallTableProcWThis(char const* pcTable, char const* pcFunc, char const* pcArg1, char const* pcArg2,
+                                   float fArg3, float fArg4)
+{
+    if (!PushTableProcWThis(pcTable, pcFunc))
+    {
+        return false;
+    }
+    lua_pushstring(mState, pcArg1);
+    lua_pushstring(mState, pcArg2);
+    PushFloat(fArg3);
+    PushFloat(fArg4);
+    CallProc(0);
+    return true;
+}
+
 namespace LuaHelper
 {
 

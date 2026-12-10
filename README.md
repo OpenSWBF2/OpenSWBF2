@@ -18,7 +18,7 @@ Repo where I'm playing around with new features and modernization. Nothing here 
 - Visual C++ Redistributable for Visual Studio 2013 (x86), which provides `msvcr120.dll` and `msvcp120.dll` for the x86 Galaxy DLLs; only x86 Galaxy online play needs it, and the Win64 build does not use it
   https://support.microsoft.com/help/3179560
 
-`openswbf2-ffmpeg.dll`, which decodes the movies, is built from `src/FFmpegFL` under the LGPL v2.1 or later and ships beside the exe with `NOTICE.txt` and `COPYING.LGPLv2.1`. The CRT is not shipped beside the exe; install the official redistributables. No DirectX runtime or d3dx DLL is needed beside the exe.
+`openswbf2-ffmpeg.dll`, which decodes the movies, is built from `src/FFmpegFL` under the LGPL v2.1 or later and ships beside the exe with `NOTICE.txt` and `COPYING.LGPLv2.1`. RmlUi (MIT) and FreeType (FreeType License: "Portions of this software are copyright © 2026 The FreeType Project (https://freetype.org). All rights reserved.") are built into the exe from `src/RmlUiFL` and `src/FreeTypeFL`, with their notices and licences in `licenses\` beside the exe. No font ships with the game: the RmlUi menus read Arial Black from the Windows Fonts folder at run time, and without it the old menus are used. The CRT is not shipped beside the exe; install the official redistributables. No DirectX runtime or d3dx DLL is needed beside the exe.
 
 ## Renderers
 

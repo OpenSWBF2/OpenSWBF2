@@ -9,6 +9,7 @@
 
 static bool sbInHandler;
 static int siCount;
+static int siUiCount;
 
 void MemFail::OnAllocFailure(int iHeap, unsigned int uiSize)
 {
@@ -17,9 +18,10 @@ void MemFail::OnAllocFailure(int iHeap, unsigned int uiSize)
         return;
     }
     sbInHandler = true;
-    if (siCount < 16)
+    int& riCount = iHeap >= 0 && iHeap == RedGetThrowingHeap() ? siUiCount : siCount;
+    if (riCount < 16)
     {
-        ++siCount;
+        ++riCount;
         MEMORYSTATUSEX kStatus;
         memset(&kStatus, 0, sizeof(kStatus));
         kStatus.dwLength = sizeof(kStatus);
@@ -48,10 +50,10 @@ void MemFail::OnAllocFailure(int iHeap, unsigned int uiSize)
         RedMemoryReport::FormatMemFail(kInfo, acLine, sizeof(acLine));
         LOG(LogMemory, Error, "%s", acLine);
     }
-    else if (siCount == 16)
+    else if (riCount == 16)
     {
-        ++siCount;
-        LOG(LogMemory, Warning, "further allocation failures suppressed");
+        ++riCount;
+        LOG(LogMemory, Warning, "further allocation failures in heap %s suppressed", RedGetHeapName(iHeap));
     }
     sbInHandler = false;
 }

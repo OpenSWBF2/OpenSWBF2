@@ -1,0 +1,334 @@
+body
+{
+    --text-normal: #F0F0F0;
+    --text-label: #FFFFFF;
+    --text-accent: #FFD119;
+    --text-locked: #6E6E6E;
+    --text-unselectable: #FF0000;
+    --piece-rest: #969696;
+    font-family: Arial Black;
+    color: var(--text-label);
+    white-space: nowrap;
+}
+
+div
+{
+    display: block;
+}
+
+.gamefont_large
+{
+    font-size: 14dp;
+    line-height: 22dp;
+    letter-spacing: 2dp;
+}
+
+.gamefont_medium
+{
+    font-size: 12.6dp;
+    line-height: 19dp;
+    letter-spacing: 2dp;
+}
+
+.gamefont_small
+{
+    font-size: 11.9dp;
+    line-height: 17dp;
+    letter-spacing: 2dp;
+}
+
+.gamefont_tiny
+{
+    font-size: 8.4dp;
+    line-height: 13dp;
+    letter-spacing: 1.5dp;
+}
+
+.gamefont_super_tiny
+{
+    font-size: 8.4dp;
+    line-height: 13dp;
+    letter-spacing: 1.5dp;
+}
+
+@spritesheet border-dropdown
+{
+    src: lvl:border_dropdown;
+    resolution: 2x;
+    dd-tl: 0px 0px 32px 32px;
+    dd-t: 32px 0px 64px 32px;
+    dd-tr: 96px 0px 32px 32px;
+    dd-l: 0px 32px 32px 64px;
+    dd-c: 32px 32px 64px 64px;
+    dd-r: 96px 32px 32px 64px;
+    dd-bl: 0px 96px 32px 32px;
+    dd-b: 32px 96px 64px 32px;
+    dd-br: 96px 96px 32px 32px;
+}
+
+@spritesheet border-popup
+{
+    src: lvl:border_popup;
+    resolution: 2x;
+    pp-tl: 0px 0px 32px 32px;
+    pp-t: 32px 0px 64px 32px;
+    pp-tr: 96px 0px 32px 32px;
+    pp-l: 0px 32px 32px 64px;
+    pp-c: 32px 32px 64px 64px;
+    pp-r: 96px 32px 32px 64px;
+    pp-bl: 0px 96px 32px 32px;
+    pp-b: 32px 96px 64px 32px;
+    pp-br: 96px 96px 32px 32px;
+}
+
+@spritesheet listbox-cursor
+{
+    src: lvl:listbox_cursor;
+    cur-tl: 0px 0px 16px 16px;
+    cur-t: 16px 0px 32px 16px;
+    cur-tr: 48px 0px 16px 16px;
+    cur-l: 0px 16px 16px 32px;
+    cur-c: 16px 16px 32px 32px;
+    cur-r: 48px 16px 16px 32px;
+    cur-bl: 0px 48px 16px 16px;
+    cur-b: 16px 48px 32px 16px;
+    cur-br: 48px 48px 16px 16px;
+}
+
+@spritesheet listbox-hilight
+{
+    src: lvl:listbox_hilight;
+    hi-tl: 0px 0px 16px 16px;
+    hi-t: 16px 0px 32px 16px;
+    hi-tr: 48px 0px 16px 16px;
+    hi-l: 0px 16px 16px 32px;
+    hi-c: 16px 16px 32px 32px;
+    hi-r: 48px 16px 16px 32px;
+    hi-bl: 0px 48px 16px 16px;
+    hi-b: 16px 48px 32px 16px;
+    hi-br: 48px 48px 16px 16px;
+}
+
+@keyframes accent-pulse
+{
+    from { opacity: 0.3; }
+    to { opacity: 1; }
+}
+
+@keyframes cursor-pulse
+{
+    from { opacity: 0.5; }
+    to { opacity: 1; }
+}
+
+@keyframes radio-pulse
+{
+    from { opacity: 0.3; }
+    to { opacity: 1; }
+}
+
+.label
+{
+    color: var(--text-label);
+}
+
+.label.locked
+{
+    color: var(--text-locked);
+}
+
+.button
+{
+    image-color: var(--piece-rest);
+    decorator: tiled-horizontal(lvl:BF2_basicbutton_left, lvl:BF2_basicbutton_mid, lvl:BF2_basicbutton_right);
+}
+
+.dropdown
+{
+    image-color: var(--piece-rest);
+    decorator: tiled-horizontal(lvl:BF2_basicbutton_left, lvl:BF2_basicbutton_mid, lvl:BF2_dropdown_arrow);
+}
+
+.button.focus, .dropdown.focus
+{
+    image-color: #FFFFFF;
+    animation: 0.35s linear-in-out infinite alternate accent-pulse;
+}
+
+.focus .caption
+{
+    color: var(--text-accent);
+}
+
+.popup
+{
+    decorator: tiled-box(pp-tl, pp-t, pp-tr, pp-l, pp-c, pp-r, pp-bl, pp-b, pp-br);
+}
+
+.pbutton
+{
+    image-color: var(--piece-rest);
+}
+
+.pb-top
+{
+    decorator: tiled-horizontal(lvl:bf2_buttons_upleft, lvl:bf2_buttons_items_center, lvl:bf2_buttons_upright);
+}
+
+.pb-bot
+{
+    decorator: tiled-horizontal(lvl:bf2_buttons_botleft, lvl:bf2_buttons_items_center, lvl:bf2_buttons_botright);
+}
+
+.pb-mid
+{
+    decorator: tiled-horizontal(lvl:bf2_buttons_midleft, lvl:bf2_buttons_items_center, lvl:bf2_buttons_midright);
+}
+
+.pbutton.focus
+{
+    image-color: #FFFFFF;
+    animation: 0.35s linear-in-out infinite alternate accent-pulse;
+}
+
+.track
+{
+    opacity: 0.5;
+    decorator: image(lvl:slider_sound fill);
+}
+
+.track.focus
+{
+    opacity: 1;
+}
+
+.thumb
+{
+    decorator: image(lvl:slider_fg fill);
+}
+
+.radio-on
+{
+    decorator: image(lvl:BF2_radiobutton_on fill);
+}
+
+.radio-off
+{
+    decorator: image(lvl:BF2_radiobutton_off fill);
+}
+
+.radio-on.focus, .radio-off.focus
+{
+    animation: 0.35s linear-in-out infinite alternate radio-pulse;
+}
+
+.listbox
+{
+    decorator: tiled-box(dd-tl, dd-t, dd-tr, dd-l, dd-c, dd-r, dd-bl, dd-b, dd-br);
+}
+
+.list-cursor
+{
+    decorator: tiled-box(cur-tl, cur-t, cur-tr, cur-l, cur-c, cur-r, cur-bl, cur-b, cur-br);
+    animation: 0.5s linear-in-out infinite alternate cursor-pulse;
+}
+
+.list-hilight
+{
+    decorator: tiled-box(hi-tl, hi-t, hi-tr, hi-l, hi-c, hi-r, hi-bl, hi-b, hi-br);
+}
+
+.list-bar
+{
+    decorator: image(lvl:bf2_buttons_scroll_box fill);
+}
+
+.list-tab
+{
+    decorator: image(lvl:bf2_buttons_scroll_tab fill);
+}
+
+.item
+{
+    color: var(--text-normal);
+}
+
+.item.plain
+{
+    color: var(--text-label);
+}
+
+.item.sel
+{
+    color: var(--text-accent);
+}
+
+.item.plain.sel
+{
+    color: var(--text-label);
+}
+
+.item.bad
+{
+    color: var(--text-unselectable);
+}
+
+@media (min-resolution: 1.5x)
+{
+    body
+    {
+        --soft: 2px;
+        font-effect: blur(var(--soft) var(--text-label));
+    }
+
+    .label.locked
+    {
+        font-effect: blur(var(--soft) var(--text-locked));
+    }
+
+    .focus .caption
+    {
+        font-effect: blur(var(--soft) var(--text-accent));
+    }
+
+    .item
+    {
+        font-effect: blur(var(--soft) var(--text-normal));
+    }
+
+    .item.plain
+    {
+        font-effect: blur(var(--soft) var(--text-label));
+    }
+
+    .item.sel
+    {
+        font-effect: blur(var(--soft) var(--text-accent));
+    }
+
+    .item.plain.sel
+    {
+        font-effect: blur(var(--soft) var(--text-label));
+    }
+
+    .item.bad
+    {
+        font-effect: blur(var(--soft) var(--text-unselectable));
+    }
+}
+
+@media (min-resolution: 2.5x)
+{
+    body
+    {
+        --soft: 3px;
+    }
+}
+
+@media (min-resolution: 3.5x)
+{
+    body
+    {
+        --soft: 4px;
+    }
+}

@@ -189,6 +189,9 @@
     <ClCompile Include="Graphics\PC\pcRedBackendD3D11.cpp">
       <Filter>Graphics\PC</Filter>
     </ClCompile>
+    <ClCompile Include="Graphics\PC\pcRedUiRenderer.cpp">
+      <Filter>Graphics\PC</Filter>
+    </ClCompile>
     <ClCompile Include="Graphics\PC\pcRedFpuPrecision.cpp">
       <Filter>Graphics\PC</Filter>
     </ClCompile>
@@ -629,6 +632,9 @@
     <ClInclude Include="Graphics\PC\pcRedBackendD3D11.h">
       <Filter>Graphics\PC</Filter>
     </ClInclude>
+    <ClInclude Include="Graphics\PC\pcRedUiRenderer.h">
+      <Filter>Graphics\PC</Filter>
+    </ClInclude>
     <ClInclude Include="Graphics\PC\pcRedFpuPrecision.h">
       <Filter>Graphics\PC</Filter>
     </ClInclude>
@@ -999,6 +1005,9 @@
   <ItemGroup>
     <None Include="Graphics\PC\pcGammaPass.hlsl">
       <Filter>Graphics\PC</Filter>
+    </None>
+    <None Include="Graphics\PC\Shaders\hlsl\rmlui.hlsl">
+      <Filter>Graphics\PC\Shaders</Filter>
     </None>
   </ItemGroup>
 </Project>

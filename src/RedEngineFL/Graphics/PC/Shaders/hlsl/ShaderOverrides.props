@@ -107,5 +107,19 @@
     <ShaderNamed Include="blit_ps" Kind="ps" Source="d3d11internal.hlsl" Entry="blit_ps" Profile5Only="true" />
     <ShaderNamed Include="xyzrhw_vs" Kind="vs" Source="d3d11internal.hlsl" Entry="xyzrhw_vs" Profile5Only="true" />
     <ShaderNamed Include="gamma_ps" Kind="ps" Source="d3d11internal.hlsl" Entry="gamma_ps" Profile5Only="true" />
+    <ShaderNamed Include="rmlui_vert_main" Kind="vs" Source="rmlui.hlsl" Entry="rmlui_vert_main" Profile5Only="true" Defines="RMLUI_VERT_MAIN=1" />
+    <ShaderNamed Include="rmlui_vert_passthrough" Kind="vs" Source="rmlui.hlsl" Entry="rmlui_vert_passthrough" Profile5Only="true" Defines="RMLUI_VERT_PASSTHROUGH=1" />
+    <ShaderNamed Include="rmlui_vert_blur" Kind="vs" Source="rmlui.hlsl" Entry="rmlui_vert_blur" Profile5Only="true" Defines="RMLUI_VERT_BLUR=1;BLUR_SIZE=7;BLUR_NUM_WEIGHTS=4" />
+    <ShaderNamed Include="rmlui_frag_color" Kind="ps" Source="rmlui.hlsl" Entry="rmlui_frag_color" Profile5Only="true" Defines="RMLUI_FRAG_COLOR=1" />
+    <ShaderNamed Include="rmlui_frag_texture" Kind="ps" Source="rmlui.hlsl" Entry="rmlui_frag_texture" Profile5Only="true" Defines="RMLUI_FRAG_TEXTURE=1" />
+    <ShaderNamed Include="rmlui_frag_texture_straight" Kind="ps" Source="rmlui.hlsl" Entry="rmlui_frag_texture_straight" Profile5Only="true" Defines="RMLUI_FRAG_TEXTURE_STRAIGHT=1" />
+    <ShaderNamed Include="rmlui_frag_gradient" Kind="ps" Source="rmlui.hlsl" Entry="rmlui_frag_gradient" Profile5Only="true" Defines="RMLUI_FRAG_GRADIENT=1;MAX_NUM_STOPS=16;MAX_NUM_STOPS_PACKED=(uint)4" />
+    <ShaderNamed Include="rmlui_frag_creation" Kind="ps" Source="rmlui.hlsl" Entry="rmlui_frag_creation" Profile5Only="true" Defines="RMLUI_FRAG_CREATION=1" />
+    <ShaderNamed Include="rmlui_frag_passthrough" Kind="ps" Source="rmlui.hlsl" Entry="rmlui_frag_passthrough" Profile5Only="true" Defines="RMLUI_FRAG_PASSTHROUGH=1" />
+    <ShaderNamed Include="rmlui_frag_passthrough_gamma" Kind="ps" Source="rmlui.hlsl" Entry="rmlui_frag_passthrough_gamma" Profile5Only="true" Defines="RMLUI_FRAG_PASSTHROUGH_GAMMA=1" />
+    <ShaderNamed Include="rmlui_frag_color_matrix" Kind="ps" Source="rmlui.hlsl" Entry="rmlui_frag_color_matrix" Profile5Only="true" Defines="RMLUI_FRAG_COLOR_MATRIX=1" />
+    <ShaderNamed Include="rmlui_frag_blend_mask" Kind="ps" Source="rmlui.hlsl" Entry="rmlui_frag_blend_mask" Profile5Only="true" Defines="RMLUI_FRAG_BLEND_MASK=1" />
+    <ShaderNamed Include="rmlui_frag_blur" Kind="ps" Source="rmlui.hlsl" Entry="rmlui_frag_blur" Profile5Only="true" Defines="RMLUI_FRAG_BLUR=1;BLUR_SIZE=7;BLUR_NUM_WEIGHTS=4" />
+    <ShaderNamed Include="rmlui_frag_drop_shadow" Kind="ps" Source="rmlui.hlsl" Entry="rmlui_frag_drop_shadow" Profile5Only="true" Defines="RMLUI_FRAG_DROP_SHADOW=1" />
   </ItemGroup>
 </Project>

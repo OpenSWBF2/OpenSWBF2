@@ -24,6 +24,7 @@
 #include "NetGame.h"
 #include "NetSetup.h"
 #include "ShellLoop.h"
+#include "UiSystem.h"
 #include "CollisionBody.h"
 #include "CollisionObject.h"
 #include "GameMemory.h"
@@ -543,6 +544,7 @@ void GameState::OneTimeCleanup()
 
     sbDidOneTimeInit = false;
     GameSoundEngine::Term(true);
+    UiSystem::Shutdown();
     RedRenderer::CleanupStatic();
     RedInputManager::Cleanup();
 }
@@ -1317,6 +1319,7 @@ void GameState::ShellState::Exit()
 {
     RedProfile::DisplayCountersByGroup();
     ShellLoop::Cleanup();
+    UiSystem::ReleaseShell();
     PostStateCleanup(false);
 }
 
@@ -1499,7 +1502,7 @@ static uintptr_t HandleIdOffset()
 static const unsigned int kHandleTypes = 6;
 static uintptr_t sauHandleIdOffset[kHandleTypes];
 
-static const int kHandleScanPersistent = 4;
+static const int kHandleScanPersistent = 5;
 
 struct HandleScan
 {
@@ -1569,7 +1572,7 @@ static PBL_ASAN_NO_SANITIZE void ScanHandleRange(HandleScan& rScan, const uintpt
         {
             continue;
         }
-        const int iObject = RedHeapOwner((const void*)uObject);
+        const int iObject = RedHeapOwnerLive((const void*)uObject);
         if (!IsMissionHeap(rScan, iObject))
         {
             continue;
@@ -1578,7 +1581,7 @@ static PBL_ASAN_NO_SANITIZE void ScanHandleRange(HandleScan& rScan, const uintpt
         {
             const uintptr_t uAt = uObject + sauHandleIdOffset[i];
             const uintptr_t uBefore = uAt - sizeof(void*);
-            if (RedHeapOwner((const void*)uAt) != iObject || RedHeapOwner((const void*)uBefore) != iObject ||
+            if (RedHeapOwnerLive((const void*)uAt) != iObject || RedHeapOwnerLive((const void*)uBefore) != iObject ||
                 !HandleScanReadable(rScan, uAt))
             {
                 continue;
@@ -1637,6 +1640,7 @@ static void ScanStaleHandles(bool bMission)
     kScan.aiPersistent[1] = GameMemory::GamespyHeap;
     kScan.aiPersistent[2] = __RedDebugHeap;
     kScan.aiPersistent[3] = HUD::gEditHeap;
+    kScan.aiPersistent[4] = UiSystem::Heap();
     kScan.uReadLo = 0;
     kScan.uReadHi = 0;
     kScan.uNext = PblHandled::GetNextHandleId();
