@@ -170,6 +170,10 @@ struct RedD3D11Stream
     unsigned int uiStride;
 };
 
+typedef void (*RedOverlayFn)(void* pUser, ID3D11Device1* pDevice, ID3D11DeviceContext1* pContext,
+                             ID3D11RenderTargetView* pTarget, unsigned int uiWidth, unsigned int uiHeight);
+typedef bool (*RedOverlayActiveFn)(void* pUser);
+
 class RedBackendD3D11 : public RedBackend
 {
 public:
@@ -322,6 +326,9 @@ public:
     long DrawPrimitiveUP(unsigned long ulType, unsigned int uiCount, const void* pData,
                          unsigned int uiStride) override;
 
+    void SetOverlay(RedOverlayFn pfnOverlay, RedOverlayActiveFn pfnActive, void* pUser);
+    ID3D11Device* GetDevice() const { return m_pDevice; }
+
 private:
 
     void HoldSurface(RedGpuSurface* pSurface);
@@ -358,6 +365,7 @@ private:
     long SizeChain(unsigned int uiWidth, unsigned int uiHeight);
     long BuildChainSurface();
     long PresentChain();
+    long RunOverlay();
     long CheckRemoved(long hr);
     void ApplyParams(const RedGpuPresentParams* pParams);
     void ResetShadow();
@@ -428,6 +436,10 @@ private:
     ID3D11Texture2D* m_pScreenRead;
     RedD3D11Chain m_kChain;
     RedD3D11Surface m_kChainSurface;
+    RedOverlayFn m_pfnOverlay;
+    RedOverlayActiveFn m_pfnOverlayActive;
+    void* m_pOverlayUser;
+    ID3D11RenderTargetView* m_pOverlayRtv;
 
     unsigned long m_aulRenderState[256];
     unsigned long m_aulStageState[8][33];

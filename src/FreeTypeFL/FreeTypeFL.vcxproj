@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" ToolsVersion="12.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{67ADF1F8-1544-4AB0-84B8-744EDE6E7BF0}</ProjectGuid>
+    <Keyword>Win32Proj</Keyword>
+    <RootNamespace>FreeTypeFL</RootNamespace>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>StaticLibrary</ConfigurationType>
+  </PropertyGroup>
+  <Import Project="..\..\OpenSWBF2.Game.props" />
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <CompileAs>CompileAsC</CompileAs>
+      <PreprocessorDefinitions>FT2_BUILD_LIBRARY;FT_CONFIG_MODULES_H=&lt;openswbf2/ftmodule.h&gt;;FT_CONFIG_OPTIONS_H=&lt;openswbf2/ftoption.h&gt;;FT_CONFIG_STANDARD_LIBRARY_H=&lt;openswbf2/ftstdlib.h&gt;;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(OpenSWBF2Root)src\FreeTypeFL\include;$(OpenSWBF2Root)src\FreeTypeFL;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <Import Project="FreeTypeFL.files.props" />
+  <ItemGroup>
+    <ClCompile Update="@(ClCompile)">
+      <ObjectFileName>$(IntDir)$([MSBuild]::MakeRelative('$(MSBuildThisFileDirectory)', '%(RootDir)%(Directory)'))</ObjectFileName>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="openswbf2\ftmodule.h" />
+    <ClInclude Include="openswbf2\ftoption.h" />
+    <ClInclude Include="openswbf2\ftstdlib.h" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>

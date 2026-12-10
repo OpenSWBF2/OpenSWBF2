@@ -4,6 +4,8 @@
 
 extern const DWORD kGammaPassPS[];
 
+struct RedGpuTexture;
+
 namespace GammaPass
 {
 
@@ -12,6 +14,7 @@ void Draw();
 void ReleaseDefault();
 void Shutdown();
 bool IsEnsuring();
+RedGpuTexture* GetCompositeLut();
 #ifdef OPENSWBF2_TEST
 const char* TestPathName();
 const char* TestReason();

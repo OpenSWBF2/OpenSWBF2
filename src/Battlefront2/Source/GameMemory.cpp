@@ -68,7 +68,7 @@ void GameMemory::InitApplicationMemory(char* pStart, char* pEnd)
 {
     gArenaStart = pStart;
     gArenaEnd = pEnd;
-    gArenaStart = (char*)RedInitHeap(pStart, pEnd, 9);
+    gArenaStart = (char*)RedInitHeap(pStart, pEnd, kRedHeapSlots);
 
     char* pAppEnd = gArenaStart + kApplicationHeapSize;
     ApplicationHeap = RedCreateHeap(gArenaStart, pAppEnd, kHeapAlignment, "Application");

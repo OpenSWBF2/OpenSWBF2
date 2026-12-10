@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="openswbf2"><UniqueIdentifier>{B8756AC2-A2F1-E826-4DB9-300FB41F711A}</UniqueIdentifier></Filter>
+    <Filter Include="src"><UniqueIdentifier>{7EAC8AD4-5883-9580-2218-FC4D0B4BEA3D}</UniqueIdentifier></Filter>
+    <Filter Include="src\base"><UniqueIdentifier>{1E58DA18-0378-439A-73D6-1833DA816C9B}</UniqueIdentifier></Filter>
+    <Filter Include="src\cff"><UniqueIdentifier>{502162D3-BE7A-B72A-AE58-90D9CB700F5E}</UniqueIdentifier></Filter>
+    <Filter Include="src\psaux"><UniqueIdentifier>{7A97CDE3-D5C6-5138-F469-E8BE8AB48B5B}</UniqueIdentifier></Filter>
+    <Filter Include="src\pshinter"><UniqueIdentifier>{1CF3C0F0-E96F-1455-B68D-51CA54688C90}</UniqueIdentifier></Filter>
+    <Filter Include="src\psnames"><UniqueIdentifier>{F9FD87BA-165E-9A96-FCF7-1451DEF6CFA4}</UniqueIdentifier></Filter>
+    <Filter Include="src\sfnt"><UniqueIdentifier>{BD86FFF5-6C3D-E160-DAA7-0FAF02B62105}</UniqueIdentifier></Filter>
+    <Filter Include="src\smooth"><UniqueIdentifier>{8384DABC-FB91-6C71-498C-DB0AC6B86488}</UniqueIdentifier></Filter>
+    <Filter Include="src\truetype"><UniqueIdentifier>{9F298213-AB0D-5F81-43AA-7EB5672D2925}</UniqueIdentifier></Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="$(MSBuildThisFileDirectory)src\base\ftsystem.c"><Filter>src\base</Filter></ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)src\base\ftinit.c"><Filter>src\base</Filter></ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)src\base\ftdebug.c"><Filter>src\base</Filter></ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)src\base\ftbase.c"><Filter>src\base</Filter></ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)src\base\ftbitmap.c"><Filter>src\base</Filter></ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)src\base\ftmm.c"><Filter>src\base</Filter></ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)src\truetype\truetype.c"><Filter>src\truetype</Filter></ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)src\cff\cff.c"><Filter>src\cff</Filter></ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)src\psaux\psaux.c"><Filter>src\psaux</Filter></ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)src\psnames\psnames.c"><Filter>src\psnames</Filter></ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)src\pshinter\pshinter.c"><Filter>src\pshinter</Filter></ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)src\sfnt\sfnt.c"><Filter>src\sfnt</Filter></ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)src\smooth\smooth.c"><Filter>src\smooth</Filter></ClCompile>
+    <ClInclude Include="openswbf2\ftmodule.h"><Filter>openswbf2</Filter></ClInclude>
+    <ClInclude Include="openswbf2\ftoption.h"><Filter>openswbf2</Filter></ClInclude>
+    <ClInclude Include="openswbf2\ftstdlib.h"><Filter>openswbf2</Filter></ClInclude>
+  </ItemGroup>
+</Project>

@@ -11,6 +11,7 @@
     <CopyAsanBinariesToOutDir Condition="'$(Configuration)'=='Asan'">true</CopyAsanBinariesToOutDir>
   </PropertyGroup>
   <Import Project="OpenSWBF2.Game.props" />
+  <Import Project="OpenSWBF2.RmlUi.props" />
   <Import Project="lib\vendor-pins.props" />
   <PropertyGroup>
     <TargetName>BattlefrontII</TargetName>
@@ -35,8 +36,8 @@
       <GenerateMapFile>true</GenerateMapFile>
       <ProgramDatabaseFile>$(OutDir)$(TargetName).pdb</ProgramDatabaseFile>
       <MapFileName>$(IntDir)$(TargetName).map</MapFileName>
-      <AdditionalDependencies Condition="'$(Platform)'=='Win32'">kernel32.lib;user32.lib;gdi32.lib;advapi32.lib;winmm.lib;d3d9.lib;d3d11.lib;dxgi.lib;ws2_32.lib;dinput8.lib;dxguid.lib;dsound.lib;ole32.lib;dmoguids.lib;$(IntDir)FFmpegFL\openswbf2-ffmpeg.lib;lib\Win32\steam_api.lib;lib\Win32\Galaxy.lib;delayimp.lib</AdditionalDependencies>
-      <AdditionalDependencies Condition="'$(Platform)'=='x64'">kernel32.lib;user32.lib;gdi32.lib;advapi32.lib;winmm.lib;d3d9.lib;d3d11.lib;dxgi.lib;ws2_32.lib;dinput8.lib;dxguid.lib;dsound.lib;ole32.lib;dmoguids.lib;$(IntDir)FFmpegFL\openswbf2-ffmpeg.lib;$(IntDir)steam_api64.lib;$(IntDir)Galaxy64.lib;delayimp.lib</AdditionalDependencies>
+      <AdditionalDependencies Condition="'$(Platform)'=='Win32'">kernel32.lib;user32.lib;gdi32.lib;advapi32.lib;winmm.lib;d3d9.lib;d3d11.lib;dxgi.lib;ws2_32.lib;dinput8.lib;dxguid.lib;dsound.lib;ole32.lib;shell32.lib;dmoguids.lib;$(IntDir)FFmpegFL\openswbf2-ffmpeg.lib;lib\Win32\steam_api.lib;lib\Win32\Galaxy.lib;delayimp.lib</AdditionalDependencies>
+      <AdditionalDependencies Condition="'$(Platform)'=='x64'">kernel32.lib;user32.lib;gdi32.lib;advapi32.lib;winmm.lib;d3d9.lib;d3d11.lib;dxgi.lib;ws2_32.lib;dinput8.lib;dxguid.lib;dsound.lib;ole32.lib;shell32.lib;dmoguids.lib;$(IntDir)FFmpegFL\openswbf2-ffmpeg.lib;$(IntDir)steam_api64.lib;$(IntDir)Galaxy64.lib;delayimp.lib</AdditionalDependencies>
       <DelayLoadDLLs Condition="'$(Platform)'=='Win32'">steam_api.dll;Galaxy.dll</DelayLoadDLLs>
       <DelayLoadDLLs Condition="'$(Platform)'=='x64'">steam_api64.dll;Galaxy64.dll</DelayLoadDLLs>
     </Link>
@@ -341,6 +342,7 @@
     <ClCompile Include="src\Battlefront2\Source\LuaCallbacks_PC.cpp" />
     <ClCompile Include="src\Battlefront2\Source\LuaCallbacks_Sound.cpp" />
     <ClCompile Include="src\Battlefront2\Source\LuaCallbacks_Stats.cpp" />
+    <ClCompile Include="src\Battlefront2\Source\LuaCallbacks_Ui.cpp" />
     <ClCompile Include="src\Battlefront2\Source\LuaEvent.cpp" />
     <ClCompile Include="src\Battlefront2\Source\LuaHelper.cpp" />
     <ClCompile Include="src\Battlefront2\Source\LuaMemory.cpp" />
@@ -499,6 +501,14 @@
     <ClCompile Include="src\Battlefront2\Source\TreeLine.cpp" />
     <ClCompile Include="src\Battlefront2\Source\TriggerRegionManager.cpp" />
     <ClCompile Include="src\Battlefront2\Source\TriggerSoundRegion.cpp" />
+    <ClCompile Include="src\Battlefront2\Source\UiFiles.cpp">
+      <AdditionalIncludeDirectories>src;$(OpenSWBF2RmlUiIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>$(OpenSWBF2RmlUiDefines);%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="src\Battlefront2\Source\UiSystem.cpp">
+      <AdditionalIncludeDirectories>src;$(OpenSWBF2RmlUiIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>$(OpenSWBF2RmlUiDefines);%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
     <ClCompile Include="src\Battlefront2\Source\UnitAgent.cpp" />
     <ClCompile Include="src\Battlefront2\Source\UnitAttackPatterns.cpp" />
     <ClCompile Include="src\Battlefront2\Source\UnitBoardAgent.cpp" />
@@ -856,6 +866,7 @@
     <ClInclude Include="src\Battlefront2\Source\LuaCallbacks_PC.h" />
     <ClInclude Include="src\Battlefront2\Source\LuaCallbacks_Sound.h" />
     <ClInclude Include="src\Battlefront2\Source\LuaCallbacks_Stats.h" />
+    <ClInclude Include="src\Battlefront2\Source\LuaCallbacks_Ui.h" />
     <ClInclude Include="src\Battlefront2\Source\LuaEvent.h" />
     <ClInclude Include="src\Battlefront2\Source\LuaHelper.h" />
     <ClInclude Include="src\Battlefront2\Source\LuaMemory.h" />
@@ -1015,6 +1026,8 @@
     <ClInclude Include="src\Battlefront2\Source\Trigger.h" />
     <ClInclude Include="src\Battlefront2\Source\TriggerRegionManager.h" />
     <ClInclude Include="src\Battlefront2\Source\TriggerSoundRegion.h" />
+    <ClInclude Include="src\Battlefront2\Source\UiFiles.h" />
+    <ClInclude Include="src\Battlefront2\Source\UiSystem.h" />
     <ClInclude Include="src\Battlefront2\Source\UnitAgent.h" />
     <ClInclude Include="src\Battlefront2\Source\UnitAttackPatterns.h" />
     <ClInclude Include="src\Battlefront2\Source\UnitBoardAgent.h" />
@@ -1269,6 +1282,11 @@
       <Project>{FB9761BA-C926-4F38-9FFF-05A352FD4310}</Project>
       <LinkLibraryDependencies>false</LinkLibraryDependencies>
     </ProjectReference>
+    <ProjectReference Include="src\FreeTypeFL\FreeTypeFL.vcxproj">
+      <Project>{67ADF1F8-1544-4AB0-84B8-744EDE6E7BF0}</Project>
+      <LinkLibraryDependencies>true</LinkLibraryDependencies>
+      <UseLibraryDependencyInputs>true</UseLibraryDependencyInputs>
+    </ProjectReference>
     <ProjectReference Include="src\LuaFL\LuaFL.vcxproj">
       <Project>{DD72C068-B8B9-5F2D-9E36-3960F2129E79}</Project>
       <LinkLibraryDependencies>true</LinkLibraryDependencies>
@@ -1276,6 +1294,11 @@
     </ProjectReference>
     <ProjectReference Include="src\RedEngineFL\RedEngineFL.vcxproj">
       <Project>{C3E30B7D-A395-5FA0-9B64-F5CA244C6B92}</Project>
+      <LinkLibraryDependencies>true</LinkLibraryDependencies>
+      <UseLibraryDependencyInputs>true</UseLibraryDependencyInputs>
+    </ProjectReference>
+    <ProjectReference Include="src\RmlUiFL\RmlUiFL.vcxproj">
+      <Project>{3F03051E-7404-4E16-A3F5-333CA6FD87D0}</Project>
       <LinkLibraryDependencies>true</LinkLibraryDependencies>
       <UseLibraryDependencyInputs>true</UseLibraryDependencyInputs>
     </ProjectReference>
@@ -1329,10 +1352,21 @@
     <WriteLinesToFile File="$(OutDir)steam_appid.txt" Lines="6060" Overwrite="true" />
     <MakeDir Directories="$(OutDir)SaveGames" />
   </Target>
+  <Target Name="StageUi" AfterTargets="Build" DependsOnTargets="StageGameData" Condition="'$(SWBF2_GAMEDATA)' != '' and '$(SWBF2_NOSTAGE)' != 'true'">
+    <ItemGroup>
+      <UiFile Include="data\ui\**\*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(UiFile)" DestinationFiles="@(UiFile->'$(OutDir)data\ui\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+  </Target>
   <Target Name="DeleteStaleDlls" AfterTargets="Build">
     <Delete Files="$(OutDir)unicows.dll" />
     <Delete Files="$(OutDir)binkw32.dll" />
     <Delete Files="$(OutDir)d3dx9_43.dll" />
+  </Target>
+  <Target Name="StageUiNotices" AfterTargets="Build">
+    <Copy SourceFiles="$(MSBuildThisFileDirectory)src\RmlUiFL\NOTICE.txt;$(MSBuildThisFileDirectory)src\RmlUiFL\LICENSE.txt" DestinationFolder="$(OutDir)licenses\RmlUi" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(MSBuildThisFileDirectory)src\FreeTypeFL\NOTICE.txt;$(MSBuildThisFileDirectory)src\FreeTypeFL\LICENSE.TXT" DestinationFolder="$(OutDir)licenses\FreeType" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(MSBuildThisFileDirectory)src\FreeTypeFL\docs\FTL.TXT" DestinationFolder="$(OutDir)licenses\FreeType\docs" SkipUnchangedFiles="true" />
   </Target>
   <Target Name="StageVendor" AfterTargets="Build" Condition="'$(SWBF2_NOSTAGE)' != 'true'">
     <VerifyFileHash Condition="'$(Platform)'=='x64' and '$(SWBF2_VENDOR_X64)' != '' and Exists('$(SWBF2_VENDOR_X64)\steam_api64.dll')" File="$(SWBF2_VENDOR_X64)\steam_api64.dll" Algorithm="SHA256" Hash="$(SteamApi64Sha256)" />

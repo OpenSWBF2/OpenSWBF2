@@ -114,6 +114,12 @@ static bool MiIsCrtBlock(const void* p)
     (void)p;
     return false;
 #else
+    MEMORY_BASIC_INFORMATION kInfo;
+    if (VirtualQuery(p, &kInfo, sizeof(kInfo)) != sizeof(kInfo) || kInfo.State != MEM_COMMIT ||
+        (kInfo.Protect & (PAGE_NOACCESS | PAGE_GUARD)) != 0)
+    {
+        return false;
+    }
     HANDLE hHeap = GetProcessHeap();
     if (!HeapLock(hHeap))
     {
@@ -401,6 +407,19 @@ int RedMiOwner(const void* p)
         return kRedOwnerStale;
     }
     return MiInReservation(p) && !MiIsCrtBlock(p) ? kRedOwnerStale : -1;
+}
+
+int RedMiOwnerLive(const void* p)
+{
+    mi_heap_t* pOwnerHeap = mi_heap_of(p);
+    for (int i = 0; pOwnerHeap != 0 && i < kRedHeapSlots; ++i)
+    {
+        if (sMiHeap[i] == pOwnerHeap)
+        {
+            return i;
+        }
+    }
+    return -1;
 }
 
 int RedMiMoveEnd(int iHeap, int iDelta, bool* pbAllocFailed)

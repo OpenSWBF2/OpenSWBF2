@@ -2,6 +2,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <new>
+
 #include "RedMemory.h"
 #include "RedMemoryMi.h"
 #include "RedScriptLimits.h"
@@ -817,10 +819,33 @@ static void RedNoteOffThread(int heap, unsigned int size, unsigned int uiTid)
 
 extern "C" void Startup_RedInitHeap(int, int);
 
+static int siThrowingHeap = -1;
+
+void RedSetThrowingHeap(int heap)
+{
+    siThrowingHeap = heap;
+}
+
+int RedGetThrowingHeap()
+{
+    return siThrowingHeap;
+}
+
+static void* NewFromCurrentHeap(size_t size)
+{
+    const int heap = __RedCurrHeap;
+    void* p = RedAllocFromHeap(heap, size, 0);
+    if (!p && heap == siThrowingHeap)
+    {
+        throw std::bad_alloc();
+    }
+    return p;
+}
+
 // FUNCTION: SWBF2 0x006c3540
 void* __cdecl operator new(size_t size)
 {
-    return RedAllocFromHeap(__RedCurrHeap, size, 0);
+    return NewFromCurrentHeap(size);
 }
 
 // FUNCTION: SWBF2 0x006c3560
@@ -835,7 +860,7 @@ void __cdecl operator delete(void* block)
 // FUNCTION: SWBF2 0x006c3580
 void* __cdecl operator new[](size_t size)
 {
-    return RedAllocFromHeap(__RedCurrHeap, size, 0);
+    return NewFromCurrentHeap(size);
 }
 
 // FUNCTION: SWBF2 0x006c35a0
@@ -1376,6 +1401,12 @@ extern "C" int RedHeapOwner(const void* p)
 {
     const int iOwner = RedMiOwner(p);
     return iOwner >= 0 && (iOwner >= kRedHeapSlots || !gRedHeapSlots[iOwner].bLive) ? -1 : iOwner;
+}
+
+extern "C" int RedHeapOwnerLive(const void* p)
+{
+    const int iOwner = RedMiOwnerLive(p);
+    return iOwner >= 0 && gRedHeapSlots[iOwner].bLive ? iOwner : -1;
 }
 
 // FUNCTION: SWBF2 0x006c3a00

@@ -9,6 +9,7 @@ if( ScriptCB_GetShellActive() ) then
 	image_background = "iface_bg_1"
 	dim_backdrop = nil
 end
+local ui_capable = ScriptCB_GetShellActive() and ScriptCB_UiAvailable()
 
 function ifs_opt_pcvideo_StartSaveProfile()
 	--  print("ifs_opt_top_StartSaveProfile")
@@ -196,14 +197,19 @@ function ifs_opt_pcvideo_fnReadDisplay(this)
 end
 
 function ifs_opt_pcvideo_fnSaveFailed(fnNext)
+	local this = ifs_opt_pcvideo
 	Popup_Ok.fnDone = function()
 		Popup_Ok.fnDone = nil
+		ifs_opt_pcvideo_fnUiPopupClose(this, Popup_Ok)
 		if(fnNext) then
 			fnNext()
 		end
 	end
 	Popup_Ok:fnActivate(1)
-	gPopup_fnSetTitleStr(Popup_Ok, "Display settings could not be saved.")
+	local text = "Display settings could not be saved."
+	gPopup_fnSetTitleStr(Popup_Ok, text)
+	ifs_opt_pcvideo_fnUiPopupOpen(this, Popup_Ok)
+	this.uiPopupText = ifs_opt_pcvideo_fnUiText(text)
 end
 
 function ifs_opt_pcvideo_fnSaveDisplay(fnNext)
@@ -296,6 +302,7 @@ function ifs_opt_pcvideo_fnConfirmClose()
 	Popup_YesNo.fnDone = nil
 	Popup_YesNo.CurButton = this.SavedYesNoButton
 	this.SavedYesNoButton = nil
+	ifs_opt_pcvideo_fnUiPopupClose(this, Popup_YesNo)
 	this.bConfirmOpen = nil
 	this.iConfirmSecs = nil
 end
@@ -325,6 +332,7 @@ function ifs_opt_pcvideo_fnConfirmOpen(this)
 	end
 	Popup_YesNo.fnDone = ifs_opt_pcvideo_fnConfirmDone
 	Popup_YesNo:fnActivate(1)
+	ifs_opt_pcvideo_fnUiPopupOpen(this, Popup_YesNo)
 	this.bConfirmOpen = 1
 	this.iConfirmSecs = nil
 end
@@ -342,6 +350,7 @@ function ifs_opt_pcvideo_fnConfirmUpdate(this)
 				text = string.format("Keep these display settings? Reverting in %d seconds.", secs)
 			end
 			gPopup_fnSetTitleUStr(Popup_YesNo, ScriptCB_tounicode(text))
+			this.uiPopupText = ScriptCB_tounicode(text)
 		end
 	elseif(state == 0) then
 		if(this.bConfirmOpen) then
@@ -362,6 +371,416 @@ function ifs_opt_pcvideo_fnConfirmUpdate(this)
 	this.iKeepSave = keepsave
 end
 
+function ifs_opt_pcvideo_fnSetCancelVis(this, bVis)
+	this.bCancelVis = bVis
+	IFObj_fnSetVis(this.cancelbutton, bVis and not this.bUi)
+end
+
+function ifs_opt_pcvideo_fnUiViews(this)
+	if(not this.bUi and not this.uiHandle) then
+		return
+	end
+	local bOld = not this.bUi or this.bUiForeign
+	IFObj_fnSetVis(this.formcontainergeneral, bOld)
+	IFObj_fnSetVis(this.formcontainercustom, bOld)
+	IFObj_fnSetVis(this.formcontainergeneral.title, bOld)
+	IFObj_fnSetVis(this.formcontainercustom.title, bOld)
+	IFObj_fnSetVis(this.autodetectbutton, bOld)
+	IFObj_fnSetVis(this.donebutton, bOld)
+	if(this.bUi) then
+		IFObj_fnSetVis(this.cancelbutton, nil)
+	end
+	ScriptCB_UiShow(this.uiHandle, this.bUi and not this.bUiForeign and true or false)
+end
+
+function ifs_opt_pcvideo_fnUiText(key)
+	ifs_opt_pcvideo_UiTextCache = ifs_opt_pcvideo_UiTextCache or {}
+	local text = ifs_opt_pcvideo_UiTextCache[key]
+	if(not text) then
+		text = ScriptCB_getlocalizestr(key, 1) or ScriptCB_tounicode(key)
+		ifs_opt_pcvideo_UiTextCache[key] = text
+	end
+	return text
+end
+
+function ifs_opt_pcvideo_fnUiValueText(value)
+	if(type(value) == "table") then
+		return value.label or ifs_opt_pcvideo_fnUiText("")
+	end
+	return ifs_opt_pcvideo_fnUiText(value or "")
+end
+
+function ifs_opt_pcvideo_fnUiRows(this, form)
+	local rows = {}
+	local open = nil
+	local i
+	for i = 1, table.getn(form.layout.elements) do
+		local tag = form.layout.elements[i].tag
+		local element = form.elements[tag]
+		if(not element.hidden) then
+			local row = {
+				id = ScriptCB_tounicode(tag),
+				kind = 0,
+				label = ifs_opt_pcvideo_fnUiText(element.title),
+				lock = element.locked and true or false,
+				hot = 0,
+			}
+			if(element.control == "slider") then
+				local mult = element.sliderMultiplier or 100
+				row.kind = 1
+				row.t = form.sliders[tag].thumbposn or 0
+				row.value = ScriptCB_tounicode(string.format("%d", element.selValue * mult))
+				if(gMouseOverHorz and gMouseOverHorz == form.sliders[tag]) then
+					row.hot = 1
+				end
+			elseif(element.control == "dropdown") then
+				row.kind = 2
+				row.value = ifs_opt_pcvideo_fnUiValueText(element.values[element.selValue])
+				if(this.CurButton == "button_" .. tag) then
+					row.hot = 1
+				end
+				if(form.dropdowns[tag].expanded) then
+					open = { tag = tag, index = table.getn(rows) }
+				end
+			elseif(element.control == "radio") then
+				local group = form.radiobuttons[tag]
+				row.kind = 3
+				row.t = element.selValue
+				row.value = ifs_opt_pcvideo_fnUiValueText(element.values[1])
+				row.r2 = ifs_opt_pcvideo_fnUiValueText(element.values[2])
+				if(gMouseOverImage and group) then
+					if(group[1] and gMouseOverImage == group[1].radiobutton) then
+						row.hot = 1
+					elseif(group[2] and gMouseOverImage == group[2].radiobutton) then
+						row.hot = 2
+					end
+				end
+			end
+			rows[table.getn(rows) + 1] = row
+		end
+	end
+	return rows, open
+end
+
+function ifs_opt_pcvideo_fnUiList(this, form, open, column)
+	local listbox = form.dropdowns[open.tag].listbox
+	local layout = listbox.Layout
+	local contents = listbox.Contents or {}
+	local count = table.getn(contents)
+	local first = layout.FirstShownIdx or 1
+	local shown = math.min(layout.showcount, count)
+	local items = {}
+	local i
+	for i = 1, shown do
+		local idx = first + i - 1
+		local data = contents[idx]
+		if(data) then
+			items[table.getn(items) + 1] = {
+				n = idx,
+				text = ifs_opt_pcvideo_fnUiValueText(data),
+				sel = (idx == layout.SelectedIdx),
+				hover = (layout.CursorIdx ~= nil and layout.CursorIdx ~= layout.SelectedIdx and idx == layout.CursorIdx),
+				plain = (type(data) ~= "table"),
+				bad = (type(data) == "table" and data.bUnselectable ~= nil),
+			}
+		end
+	end
+	local h = this.uiHandle
+	local bList = ScriptCB_UiSetList(h, "list", items)
+	ScriptCB_UiSet(h, "list_col", column)
+	ScriptCB_UiSet(h, "list_row", open.index)
+	ScriptCB_UiSet(h, "list_show", layout.showcount)
+	ScriptCB_UiSet(h, "list_bar", layout.slider ~= nil)
+	local top = 0
+	local bot = 0
+	if(layout.slider and count > 0) then
+		local height = layout.showcount * (layout.yHeight + layout.ySpacing)
+		top = height * ((first - 1) / count)
+		bot = height * ((first - 1 + shown) / count)
+		bot = math.max(bot, top + 6)
+	end
+	ScriptCB_UiSet(h, "list_tab_y", top)
+	ScriptCB_UiSet(h, "list_tab_h", bot - top)
+	return bList
+end
+
+function ifs_opt_pcvideo_fnUiNoList(this)
+	local h = this.uiHandle
+	local bList = ScriptCB_UiSetList(h, "list", {})
+	ScriptCB_UiSet(h, "list_col", 0)
+	ScriptCB_UiSet(h, "list_row", 0)
+	ScriptCB_UiSet(h, "list_show", 0)
+	ScriptCB_UiSet(h, "list_bar", false)
+	ScriptCB_UiSet(h, "list_tab_y", 0)
+	ScriptCB_UiSet(h, "list_tab_h", 0)
+	return bList
+end
+
+function ifs_opt_pcvideo_fnUiRefused(this)
+	if(this.uiPopup) then
+		ifs_opt_pcvideo_fnUiPopupClose(this, this.uiPopup)
+	end
+	this.bUi = nil
+	ifs_opt_pcvideo_fnUiViews(this)
+	ifs_opt_pcvideo_fnSetCancelVis(this, this.bCancelVis)
+end
+
+function ifs_opt_pcvideo_fnUiSync(this)
+	if(not this.bUi) then
+		return
+	end
+	if(this.uiPopup and gCurPopup ~= this.uiPopup) then
+		ifs_opt_pcvideo_fnUiPopupClose(this, this.uiPopup)
+	end
+	local bForeign = ScriptCB_IsPopupOpen() and not this.uiPopup and true or nil
+	if(bForeign ~= this.bUiForeign) then
+		this.bUiForeign = bForeign
+		ifs_opt_pcvideo_fnUiViews(this)
+	end
+	local h = this.uiHandle
+	local generalForm = this.formcontainergeneral.form
+	local customForm = this.formcontainercustom.form
+	local generalRows, generalOpen = ifs_opt_pcvideo_fnUiRows(this, generalForm)
+	local customRows, customOpen = ifs_opt_pcvideo_fnUiRows(this, customForm)
+	local bLists = ScriptCB_UiSetList(h, "general", generalRows)
+	bLists = ScriptCB_UiSetList(h, "custom", customRows) and bLists
+	if(generalOpen) then
+		bLists = ifs_opt_pcvideo_fnUiList(this, generalForm, generalOpen, 0) and bLists
+	elseif(customOpen) then
+		bLists = ifs_opt_pcvideo_fnUiList(this, customForm, customOpen, 1) and bLists
+	else
+		bLists = ifs_opt_pcvideo_fnUiNoList(this) and bLists
+	end
+	if(not bLists) then
+		ifs_opt_pcvideo_fnUiRefused(this)
+		return
+	end
+	ScriptCB_UiSet(h, "list_open", (generalOpen or customOpen) ~= nil)
+	ScriptCB_UiSet(h, "title_general", ifs_opt_pcvideo_fnUiText("ifs.videoopt.titlegeneral"))
+	ScriptCB_UiSet(h, "title_custom", ifs_opt_pcvideo_fnUiText("ifs.videoopt.titlecustom"))
+	ScriptCB_UiSet(h, "text_cancel", ifs_opt_pcvideo_fnUiText("common.cancel"))
+	ScriptCB_UiSet(h, "text_autodetect", ifs_opt_pcvideo_fnUiText("common.reset"))
+	ScriptCB_UiSet(h, "text_apply", ifs_opt_pcvideo_fnUiText("common.accept"))
+	ScriptCB_UiSet(h, "cancel_visible", this.bCancelVis and true or false)
+	local focus = 0
+	if(this.CurButton == "cancel") then
+		focus = 1
+	elseif(this.CurButton == "autodetect") then
+		focus = 2
+	elseif(this.CurButton == "apply") then
+		focus = 3
+	end
+	ScriptCB_UiSet(h, "focus_btn", focus)
+	ifs_opt_pcvideo_fnUiPopup(this, h)
+end
+
+function ifs_opt_pcvideo_fnUiPopupMap(this, popup)
+	local tags = { pp_yes = "yes", pp_no = "no", pp_ok = "ok" }
+	local tag = this.uiHover and tags[this.uiHover]
+	if(tag and popup.buttons) then
+		ifs_opt_pcvideo_fnUiButton(popup.buttons[tag])
+	end
+end
+
+function ifs_opt_pcvideo_fnUiPopupMouse(popup, x, y)
+	ifs_opt_pcvideo_fnUiMouse(popup, x, y, PopupHandleMouse, ifs_opt_pcvideo_fnUiPopupMap)
+end
+
+function ifs_opt_pcvideo_fnUiPopupVis(popup, bVis)
+	IFObj_fnSetVis(popup.skin, bVis)
+	IFObj_fnSetVis(popup.title, bVis)
+	IFObj_fnSetVis(popup.buttons, bVis)
+end
+
+function ifs_opt_pcvideo_fnUiPopupOpen(this, popup)
+	if(not this.bUi or this.uiPopup == popup) then
+		return
+	end
+	if(this.uiPopup) then
+		ifs_opt_pcvideo_fnUiPopupClose(this, this.uiPopup)
+	end
+	this.uiPopup = popup
+	this.fnSavedPopupMouse = popup.HandleMouse
+	popup.HandleMouse = ifs_opt_pcvideo_fnUiPopupMouse
+	ifs_opt_pcvideo_fnUiPopupVis(popup, nil)
+end
+
+function ifs_opt_pcvideo_fnUiPopupClose(this, popup)
+	if(this.uiPopup ~= popup) then
+		return
+	end
+	popup.HandleMouse = this.fnSavedPopupMouse
+	this.fnSavedPopupMouse = nil
+	ifs_opt_pcvideo_fnUiPopupVis(popup, 1)
+	this.uiPopup = nil
+	this.uiPopupText = nil
+end
+
+function ifs_opt_pcvideo_fnOkDone()
+	Popup_Ok.fnDone = nil
+	ifs_opt_pcvideo_fnUiPopupClose(ifs_opt_pcvideo, Popup_Ok)
+end
+
+function ifs_opt_pcvideo_fnUiPopupButton(h, popup, tag, label)
+	local button = popup and popup.buttons and popup.buttons[tag]
+	local bShow = (type(button) == "table" and not button.hidden)
+	local x = 0
+	local y = 0
+	local w = 0
+	if(bShow) then
+		x = 400 + (popup.buttons.x or 0) + (button.x or 0)
+		y = 300 + (popup.buttons.y or 0) + (button.y or 0)
+		w = button.width or 0
+	end
+	ScriptCB_UiSet(h, tag .. "_show", bShow)
+	ScriptCB_UiSet(h, tag .. "_x", x)
+	ScriptCB_UiSet(h, tag .. "_y", y)
+	ScriptCB_UiSet(h, tag .. "_cx", x + w * 0.5)
+	ScriptCB_UiSet(h, tag .. "_text", ifs_opt_pcvideo_fnUiText(bShow and label or ""))
+end
+
+function ifs_opt_pcvideo_fnUiPopup(this, h)
+	local popup = this.uiPopup
+	local boxW = 0
+	local boxH = 0
+	local textY = 0
+	local buttonW = 0
+	local focus = 0
+	if(popup) then
+		boxW = (popup.LastTextW or 0) + 16 + gPopupHeightPad
+		boxH = 2 * ((popup.skin.y or 0) - (popup.title.y or 0) + 16)
+		textY = popup.title.y or 0
+		buttonW = (popup.fMinWidth or 20) - 20
+		if(popup.CurButton == "yes") then
+			focus = 1
+		elseif(popup.CurButton == "no") then
+			focus = 2
+		elseif(popup.CurButton == "ok") then
+			focus = 3
+		end
+	end
+	ScriptCB_UiSet(h, "popup_open", popup ~= nil)
+	ScriptCB_UiSet(h, "popup_x", 400 - boxW * 0.5)
+	ScriptCB_UiSet(h, "popup_y", 300 + (popup and popup.skin.y or 0) - boxH * 0.5)
+	ScriptCB_UiSet(h, "popup_w", boxW)
+	ScriptCB_UiSet(h, "popup_h", boxH)
+	ScriptCB_UiSet(h, "popup_ty", 300 + textY)
+	ScriptCB_UiSet(h, "popup_text", this.uiPopupText or ifs_opt_pcvideo_fnUiText(""))
+	ScriptCB_UiSet(h, "popup_bw", buttonW)
+	ScriptCB_UiSet(h, "popup_focus", focus)
+	local yesno = popup and popup ~= Popup_Ok and popup
+	local ok = popup == Popup_Ok and popup
+	ifs_opt_pcvideo_fnUiPopupButton(h, yesno, "yes", "Keep")
+	ifs_opt_pcvideo_fnUiPopupButton(h, yesno, "no", "Revert")
+	ifs_opt_pcvideo_fnUiPopupButton(h, ok, "ok", "common.ok")
+end
+
+function ifs_opt_pcvideo_fnUiFind(this, part, tag)
+	local forms = { this.formcontainergeneral.form, this.formcontainercustom.form }
+	local i
+	for i = 1, 2 do
+		local item = forms[i][part][tag]
+		if(type(item) == "table") then
+			return item
+		end
+	end
+	return nil
+end
+
+function ifs_opt_pcvideo_fnUiOpenList(this)
+	local forms = { this.formcontainergeneral.form, this.formcontainercustom.form }
+	local i
+	for i = 1, 2 do
+		local key, dropdown
+		for key, dropdown in pairs(forms[i].dropdowns) do
+			if(type(dropdown) == "table" and dropdown.expanded and dropdown.listbox) then
+				return dropdown.listbox
+			end
+		end
+	end
+	return nil
+end
+
+function ifs_opt_pcvideo_fnUiButton(button)
+	if(type(button) ~= "table" or button.alpha == 0 or button.hidden == 1 or button.bDimmed) then
+		return
+	end
+	SetCurButtonTable(button)
+end
+
+function ifs_opt_pcvideo_fnUiMap(this, target)
+	local id = this.uiHover
+	if(not id) then
+		return
+	end
+	local _, _, kind, rest = string.find(id, "^(%a%a)_(.+)$")
+	if(kind == "dd") then
+		local dropdown = ifs_opt_pcvideo_fnUiFind(this, "dropdowns", rest)
+		if(dropdown) then
+			ifs_opt_pcvideo_fnUiButton(dropdown.button)
+		end
+	elseif(kind == "bt") then
+		local buttons = { cancel = this.cancelbutton, autodetect = this.autodetectbutton, apply = this.donebutton }
+		ifs_opt_pcvideo_fnUiButton(buttons[rest])
+	elseif(kind == "sl") then
+		local slider = ifs_opt_pcvideo_fnUiFind(this, "sliders", rest)
+		if(slider and slider.type == "hslider") then
+			slider.fHitX = this.uiHoverX
+			slider.fHitY = this.uiHoverY
+			gMouseOverHorz = slider
+			gbWantMousedownEvents = 1
+		end
+	elseif(kind == "rb") then
+		local _, _, tag, n = string.find(rest, "^(.+)_(%d+)$")
+		local group = tag and ifs_opt_pcvideo_fnUiFind(this, "radiobuttons", tag)
+		local item = group and group[tonumber(n)]
+		if(type(item) == "table" and type(item.radiobutton) == "table") then
+			SetCurButton(item.radiobutton.tag)
+			gMouseOverImage = item.radiobutton
+		end
+	elseif(kind == "li") then
+		local listbox = ifs_opt_pcvideo_fnUiOpenList(this)
+		local idx = tonumber(rest)
+		if(listbox and idx and listbox.Contents) then
+			local layout = listbox.Layout
+			local first = layout.FirstShownIdx or 1
+			if(idx >= first and idx < first + layout.showcount and idx <= table.getn(listbox.Contents)) then
+				if(layout.CursorIdx ~= idx) then
+					layout.CursorIdx = idx
+					ListManager_fnFillContents(listbox, listbox.Contents, layout)
+				end
+				gMouseListBox = listbox
+			end
+		end
+	elseif(kind == "ls" and rest == "bar") then
+		local listbox = ifs_opt_pcvideo_fnUiOpenList(this)
+		if(listbox and listbox.sliderbg) then
+			listbox.fHitX = this.uiHoverX
+			listbox.fHitY = this.uiHoverY
+			gMouseListBoxSlider = listbox
+			gbWantMousedownEvents = 1
+		end
+	end
+end
+
+function ifs_opt_pcvideo_fnUiMouse(target, x, y, fnDefault, fnMap)
+	local entryHorz = gMouseOverHorz
+	local entryListSlider = gMouseListBoxSlider
+	local entryImage = gMouseOverImage
+	local entryButton = target.CurButton
+	fnDefault(target, x, y)
+	if(target.CurButton or gMouseOverHorz or gMouseListBox or gMouseListBoxSlider or gMouseOverImage or gMouseOverButtonWindow or gCurEditbox) then
+		return
+	end
+	fnMap(ifs_opt_pcvideo, target)
+	if(((not entryHorz) and gMouseOverHorz) or ((not entryListSlider) and gMouseListBoxSlider) or
+			((not entryImage) and gMouseOverImage) or (entryButton ~= target.CurButton)) then
+		if(target.CurButton or gMouseOverImage or gMouseListBoxSlider or gMouseOverHorz) then
+			ScriptCB_SndPlaySound("shell_select_change")
+		end
+	end
+end
+
 ifs_opt_pcvideo = NewIFShellScreen {
     nologo = 1,
     movieIntro      = nil, -- played before the screen is displayed
@@ -369,6 +788,29 @@ ifs_opt_pcvideo = NewIFShellScreen {
     bNohelptext_backPC = 1,
 	bg_texture = image_background,
 	bDimBackdrop = dim_backdrop,
+	bUiCapable = ui_capable,
+
+	OnUiEvent = function(this, event, id, fx, fy)
+		if(event == "mouseout") then
+			if(this.uiHover == id) then
+				this.uiHover = nil
+			end
+		elseif(id ~= "") then
+			this.uiHover = id
+			this.uiHoverX = fx
+			this.uiHoverY = fy
+		elseif(event == "mousemove") then
+			this.uiHover = nil
+		end
+	end,
+
+	HandleMouse = function(this, x, y)
+		if(not this.bUi) then
+			gIFShellScreenTemplate_fnHandleMouse(this, x, y)
+			return
+		end
+		ifs_opt_pcvideo_fnUiMouse(this, x, y, gIFShellScreenTemplate_fnHandleMouse, ifs_opt_pcvideo_fnUiMap)
+	end,
 
 	ApplySettings = function(this, bCancelable)
 		local generalForm = this.formcontainergeneral.form
@@ -434,7 +876,7 @@ ifs_opt_pcvideo = NewIFShellScreen {
 		this.bChangedSettings = nil or bCancelable
 		if(gPlatformStr == "PC") and this.bShellMode then
 			--IFObj_fnSetVis(this.donebutton, this.bChangedSettings)
-			IFObj_fnSetVis(this.cancelbutton, this.bChangedSettings)
+			ifs_opt_pcvideo_fnSetCancelVis(this, this.bChangedSettings)
 		end
 	end,
 
@@ -452,12 +894,21 @@ ifs_opt_pcvideo = NewIFShellScreen {
 				ScriptCB_GetShellActive() and 
 				ScriptCB_GetGameRules() ~= "metagame" and 
 				ScriptCB_GetGameRules() ~= "campaign"
-				
+			this.bUi = this.bUiCapable and this.bShellMode
+			this.bUiForeign = nil
+			if(this.bUi) then
+				this.uiHandle = this.uiHandle or ScriptCB_UiOpen("video_options.rml", "ifs_opt_pcvideo", { "Popup_YesNo", "Popup_Ok" })
+				if(not this.uiHandle) then
+					this.bUi = nil
+				end
+			end
+			ifs_opt_pcvideo_fnUiViews(this)
+
 			-- if in the shell...
 			if( this.bShellMode ) then
 				-- hide done and cancel buttons
 				--IFObj_fnSetVis(this.donebutton, false)
-				IFObj_fnSetVis(this.cancelbutton, false)
+				ifs_opt_pcvideo_fnSetCancelVis(this, false)
 				
 				-- show options and video tabs
 				ifelem_tabmanager_SetSelected(this, gPCMainTabsLayout, "_tab_options")
@@ -556,9 +1007,10 @@ ifs_opt_pcvideo = NewIFShellScreen {
 		this.fOriginalContrast = generalForm.elements["contrast"].selValue
 
 		SetCurButton(this.CurButton)
-				
+
 		Form_SetValues(generalForm)
 		Form_SetValues(customForm)
+		ifs_opt_pcvideo_fnUiSync(this)
 	end, -- function Enter()
   
 	Exit = function(this)
@@ -575,6 +1027,9 @@ ifs_opt_pcvideo = NewIFShellScreen {
 		end      
 		if(gCurHiliteButton) then
 			IFButton_fnSelect(gCurHiliteButton,nil)
+		end
+		if(this.uiHandle) then
+			ScriptCB_UiShow(this.uiHandle, false)
 		end
 	end,
 
@@ -758,7 +1213,7 @@ ifs_opt_pcvideo = NewIFShellScreen {
 			this.bChangedSettings = true
 			if(gPlatformStr == "PC") and this.bShellMode then
 				--IFObj_fnSetVis(this.donebutton, this.bChangedSettings)
-				IFObj_fnSetVis(this.cancelbutton, this.bChangedSettings)
+				ifs_opt_pcvideo_fnSetCancelVis(this, this.bChangedSettings)
 			end
 		end
 	end,
@@ -800,7 +1255,7 @@ ifs_opt_pcvideo = NewIFShellScreen {
 			this.bChangedSettings = true
 			if(gPlatformStr == "PC") and this.bShellMode then
 				--IFObj_fnSetVis(this.donebutton, this.bChangedSettings)
-				IFObj_fnSetVis(this.cancelbutton, this.bChangedSettings)
+				ifs_opt_pcvideo_fnSetCancelVis(this, this.bChangedSettings)
 			end
 		end
     end,
@@ -833,7 +1288,7 @@ ifs_opt_pcvideo = NewIFShellScreen {
 		this:ApplySettings(true)
 		if(gPlatformStr == "PC") and this.bShellMode then
 			--IFObj_fnSetVis(this.donebutton, this.bChangedSettings)
-			IFObj_fnSetVis(this.cancelbutton, this.bChangedSettings)
+			ifs_opt_pcvideo_fnSetCancelVis(this, this.bChangedSettings)
 		end
 	end,
   
@@ -850,9 +1305,12 @@ ifs_opt_pcvideo = NewIFShellScreen {
 
 		if( element.tag == "adapter" ) then
 			if( ScriptCB_SetPCDisplayAdapter(ifs_opt_pcvideo_fnSelData(form, "adapter")) ) then
-				Popup_Ok.fnDone = nil
+				Popup_Ok.fnDone = ifs_opt_pcvideo_fnOkDone
 				Popup_Ok:fnActivate(1)
-				gPopup_fnSetTitleStr(Popup_Ok, "Restart the game to use the new monitor.")
+				local text = "Restart the game to use the new monitor."
+				gPopup_fnSetTitleStr(Popup_Ok, text)
+				ifs_opt_pcvideo_fnUiPopupOpen(this, Popup_Ok)
+				this.uiPopupText = ifs_opt_pcvideo_fnUiText(text)
 			end
 			return
 		end
@@ -933,7 +1391,7 @@ ifs_opt_pcvideo = NewIFShellScreen {
 		end
 		if(gPlatformStr == "PC") and this.bShellMode then
 			--IFObj_fnSetVis(this.donebutton, this.bChangedSettings)
-			IFObj_fnSetVis(this.cancelbutton, this.bChangedSettings)
+			ifs_opt_pcvideo_fnSetCancelVis(this, this.bChangedSettings)
 		end
     end,
   
@@ -1036,6 +1494,7 @@ ifs_opt_pcvideo = NewIFShellScreen {
 		if(ScriptCB_GetShellActive()) then
 			ifs_opt_pcvideo_fnConfirmUpdate(this)
 		end
+		ifs_opt_pcvideo_fnUiSync(this)
     end,
 }
 

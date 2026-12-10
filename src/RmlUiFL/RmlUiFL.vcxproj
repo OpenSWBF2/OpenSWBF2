@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" ToolsVersion="12.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{3F03051E-7404-4E16-A3F5-333CA6FD87D0}</ProjectGuid>
+    <Keyword>Win32Proj</Keyword>
+    <RootNamespace>RmlUiFL</RootNamespace>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>StaticLibrary</ConfigurationType>
+  </PropertyGroup>
+  <Import Project="..\..\OpenSWBF2.Game.props" />
+  <Import Project="..\..\OpenSWBF2.RmlUi.props" />
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <CompileAs>CompileAsCpp</CompileAs>
+      <PreprocessorDefinitions>$(OpenSWBF2RmlUiDefines);RMLUI_FONT_ENGINE_FREETYPE;RMLUI_NO_FILE_INTERFACE_DEFAULT;RMLUI_VERSION="6.3";FT_CONFIG_MODULES_H=&lt;openswbf2/ftmodule.h&gt;;FT_CONFIG_OPTIONS_H=&lt;openswbf2/ftoption.h&gt;;FT_CONFIG_STANDARD_LIBRARY_H=&lt;openswbf2/ftstdlib.h&gt;;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(OpenSWBF2RmlUiIncludes);$(OpenSWBF2Root)src\RmlUiFL\Source;$(OpenSWBF2Root)src\FreeTypeFL\include;$(OpenSWBF2Root)src\FreeTypeFL;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <Import Project="RmlUiFL.files.props" />
+  <ItemGroup>
+    <ClCompile Update="@(ClCompile)">
+      <ObjectFileName>$(IntDir)$([MSBuild]::MakeRelative('$(MSBuildThisFileDirectory)', '%(RootDir)%(Directory)'))</ObjectFileName>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\FreeTypeFL\FreeTypeFL.vcxproj">
+      <Project>{67ADF1F8-1544-4AB0-84B8-744EDE6E7BF0}</Project>
+      <LinkLibraryDependencies>false</LinkLibraryDependencies>
+    </ProjectReference>
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>
