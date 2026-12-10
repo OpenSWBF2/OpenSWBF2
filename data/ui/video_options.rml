@@ -1,307 +1,22 @@
 <rml>
 <head>
 <link type="text/rcss" href="shell.rcss"/>
-<style>
-body
-{
-    position: absolute;
-    left: 0dp;
-    top: 0dp;
-    width: 800dp;
-    height: 600dp;
-    pointer-events: none;
-}
-.hit
-{
-    pointer-events: auto;
-}
-.hit *
-{
-    pointer-events: none;
-}
-.abs
-{
-    position: absolute;
-}
-.title
-{
-    position: absolute;
-    top: 70.5dp;
-    width: 360dp;
-    height: 19dp;
-    text-align: center;
-}
-.column
-{
-    position: absolute;
-    top: 96.5dp;
-    width: 0dp;
-}
-.row
-{
-    position: relative;
-    height: 23dp;
-}
-.row .label
-{
-    position: absolute;
-    left: -244dp;
-    top: 5dp;
-    width: 180dp;
-    height: 13dp;
-    text-align: right;
-}
-.row .track
-{
-    position: absolute;
-    left: -44dp;
-    top: 0dp;
-    width: 158.4dp;
-    height: 24dp;
-}
-.row .thumb
-{
-    position: absolute;
-    top: 0dp;
-    width: 14.4dp;
-    height: 24dp;
-}
-.row .readout
-{
-    position: absolute;
-    left: 130dp;
-    top: 5dp;
-    height: 13dp;
-}
-.row .dropdown
-{
-    position: absolute;
-    left: -46.5dp;
-    top: 4dp;
-    width: 165dp;
-    height: 13dp;
-}
-.dd-face, .dd-rim
-{
-    position: absolute;
-    left: 0dp;
-    top: 2.4375dp;
-    width: 165dp;
-    height: 8.125dp;
-    clip: always;
-}
-.dd-rim
-{
-    top: 0dp;
-    height: 2.4375dp;
-}
-.dd-rim.dd-low
-{
-    top: 10.5625dp;
-}
-.dd-art
-{
-    position: absolute;
-    left: 0dp;
-    top: 0dp;
-    width: 165dp;
-    height: 13dp;
-}
-.dd-face .dd-art
-{
-    top: -2.4375dp;
-}
-.dd-low .dd-art
-{
-    top: -10.5625dp;
-}
-.dropdown .caption
-{
-    position: absolute;
-    left: 12.5dp;
-    top: -2.4375dp;
-    width: 131.2dp;
-    height: 13dp;
-    overflow: hidden;
-}
-.row .radio1
-{
-    position: absolute;
-    left: -44.6dp;
-    top: 2dp;
-    width: 14dp;
-    height: 14dp;
-}
-.row .radio2
-{
-    position: absolute;
-    left: 46.4dp;
-    top: 2dp;
-    width: 14dp;
-    height: 14dp;
-}
-.row .radiotext1
-{
-    position: absolute;
-    left: -25.6dp;
-    top: 5dp;
-    width: 53dp;
-    height: 13dp;
-}
-.row .radiotext2
-{
-    position: absolute;
-    left: 65.4dp;
-    top: 5dp;
-    width: 53dp;
-    height: 13dp;
-}
-.listbox
-{
-    position: absolute;
-    width: 152dp;
-}
-.listslot
-{
-    position: absolute;
-    left: 0dp;
-    top: 0dp;
-}
-.listrow
-{
-    position: absolute;
-    width: 129.6dp;
-    height: 21dp;
-}
-.listrow .list-cursor, .listrow .list-hilight
-{
-    position: absolute;
-    left: 0dp;
-    top: 5.5dp;
-    width: 129.6dp;
-    height: 31dp;
-}
-.listrow .item
-{
-    position: absolute;
-    left: 10dp;
-    top: 10.5dp;
-    width: 119.6dp;
-    height: 13dp;
-    overflow: hidden;
-}
-.list-bar
-{
-    position: absolute;
-    left: 133dp;
-    top: 15dp;
-    width: 16dp;
-    height: 210dp;
-}
-.list-tab
-{
-    position: absolute;
-    left: 0dp;
-    width: 16dp;
-}
-.row .slhit
-{
-    position: absolute;
-    left: -44dp;
-    top: 0dp;
-    width: 158.4dp;
-    height: 24dp;
-}
-.row .ddhit
-{
-    position: absolute;
-    left: -40dp;
-    top: 1.5dp;
-    width: 151.2dp;
-    height: 15dp;
-}
-.row .rbhit1
-{
-    position: absolute;
-    left: -44.6dp;
-    top: 2dp;
-    width: 14dp;
-    height: 14dp;
-}
-.row .rbhit2
-{
-    position: absolute;
-    left: 46.4dp;
-    top: 2dp;
-    width: 14dp;
-    height: 14dp;
-}
-.bthit
-{
-    position: absolute;
-    top: 536dp;
-    height: 25dp;
-}
-.popup
-{
-    position: absolute;
-}
-.popup-text
-{
-    position: absolute;
-    text-align: center;
-    white-space: normal;
-}
-.pbutton
-{
-    position: absolute;
-    height: 23dp;
-}
-.pbutton .caption
-{
-    position: absolute;
-    left: 0dp;
-    top: 3dp;
-    width: 100%;
-    text-align: center;
-}
-.pphit
-{
-    position: absolute;
-    width: 316dp;
-    height: 24dp;
-}
-.bottom
-{
-    position: absolute;
-    color: var(--text-label);
-    top: 545.5dp;
-    height: 19dp;
-}
-.bottom .caption
-{
-    position: absolute;
-    left: 11.5dp;
-    top: 0dp;
-    height: 19dp;
-    text-align: center;
-}
-</style>
+<link type="text/rcss" href="video_options.rcss"/>
 </head>
 <body data-model="video_options">
-<div class="title gamefont_medium label" style="left: 33dp;">{{v.title_general}}</div>
-<div class="title gamefont_medium label" style="left: 414dp;">{{v.title_custom}}</div>
+<div class="title text gamefont_medium" style="left: 33dp;">{{v.title_general}}</div>
+<div class="title text gamefont_medium" style="left: 414dp;">{{v.title_custom}}</div>
 <div class="column gamefont_tiny" style="left: 213dp;">
 <div class="row" data-for="row : v.general">
-<div class="label" data-class-locked="row.lock">{{row.label}}</div>
+<div class="label text" data-class-locked="row.lock">{{row.label}}</div>
 <div class="track" data-if="row.kind == 1" data-class-focus="row.hot == 1"></div>
 <div class="thumb" data-if="row.kind == 1" data-style-left="(row.t * 144 - 43.5) + 'dp'"></div>
-<div class="readout" data-if="row.kind == 1">{{row.value}}</div>
-<div class="dropdown" data-if="row.kind == 2" data-class-focus="row.hot == 1"><div class="dd-face"><div class="dd-art"></div><div class="caption">{{row.value}}</div></div><div class="dd-rim"><div class="dd-art"></div></div><div class="dd-rim dd-low"><div class="dd-art"></div></div></div>
-<div data-if="row.kind == 3" data-class-radio-on="row.t == 1" data-class-radio-off="row.t != 1" data-class-focus="row.hot == 1" class="radio1"></div>
-<div data-if="row.kind == 3" data-class-radio-on="row.t == 2" data-class-radio-off="row.t != 2" data-class-focus="row.hot == 2" class="radio2"></div>
-<div class="radiotext1" data-if="row.kind == 3">{{row.value}}</div>
-<div class="radiotext2" data-if="row.kind == 3">{{row.r2}}</div>
+<div class="readout text" data-if="row.kind == 1">{{row.value}}</div>
+<div class="dropdown" data-if="row.kind == 2" data-class-focus="row.hot == 1"><div class="dd-face"><div class="dd-art"></div><div class="caption text">{{row.value}}</div></div><div class="dd-rim"><div class="dd-art"></div></div><div class="dd-rim dd-low"><div class="dd-art"></div></div></div>
+<div data-if="row.kind == 3" data-class-radio-on="row.t == 1" data-class-radio-off="row.t != 1" data-class-focus="row.hot == 1" class="radio radio1"></div>
+<div data-if="row.kind == 3" data-class-radio-on="row.t == 2" data-class-radio-off="row.t != 2" data-class-focus="row.hot == 2" class="radio radio2"></div>
+<div class="radiotext1 text" data-if="row.kind == 3">{{row.value}}</div>
+<div class="radiotext2 text" data-if="row.kind == 3">{{row.r2}}</div>
 <div class="hit slhit" data-if="row.kind == 1" data-attr-id="'sl_' + row.id"></div>
 <div class="hit ddhit" data-if="row.kind == 2" data-attr-id="'dd_' + row.id"></div>
 <div class="hit rbhit1" data-if="row.kind == 3" data-attr-id="'rb_' + row.id + '_1'"></div>
@@ -310,15 +25,15 @@ body
 </div>
 <div class="column gamefont_tiny" style="left: 594dp;">
 <div class="row" data-for="row : v.custom">
-<div class="label" data-class-locked="row.lock">{{row.label}}</div>
+<div class="label text" data-class-locked="row.lock">{{row.label}}</div>
 <div class="track" data-if="row.kind == 1" data-class-focus="row.hot == 1"></div>
 <div class="thumb" data-if="row.kind == 1" data-style-left="(row.t * 144 - 43.5) + 'dp'"></div>
-<div class="readout" data-if="row.kind == 1">{{row.value}}</div>
-<div class="dropdown" data-if="row.kind == 2" data-class-focus="row.hot == 1"><div class="dd-face"><div class="dd-art"></div><div class="caption">{{row.value}}</div></div><div class="dd-rim"><div class="dd-art"></div></div><div class="dd-rim dd-low"><div class="dd-art"></div></div></div>
-<div data-if="row.kind == 3" data-class-radio-on="row.t == 1" data-class-radio-off="row.t != 1" data-class-focus="row.hot == 1" class="radio1"></div>
-<div data-if="row.kind == 3" data-class-radio-on="row.t == 2" data-class-radio-off="row.t != 2" data-class-focus="row.hot == 2" class="radio2"></div>
-<div class="radiotext1" data-if="row.kind == 3">{{row.value}}</div>
-<div class="radiotext2" data-if="row.kind == 3">{{row.r2}}</div>
+<div class="readout text" data-if="row.kind == 1">{{row.value}}</div>
+<div class="dropdown" data-if="row.kind == 2" data-class-focus="row.hot == 1"><div class="dd-face"><div class="dd-art"></div><div class="caption text">{{row.value}}</div></div><div class="dd-rim"><div class="dd-art"></div></div><div class="dd-rim dd-low"><div class="dd-art"></div></div></div>
+<div data-if="row.kind == 3" data-class-radio-on="row.t == 1" data-class-radio-off="row.t != 1" data-class-focus="row.hot == 1" class="radio radio1"></div>
+<div data-if="row.kind == 3" data-class-radio-on="row.t == 2" data-class-radio-off="row.t != 2" data-class-focus="row.hot == 2" class="radio radio2"></div>
+<div class="radiotext1 text" data-if="row.kind == 3">{{row.value}}</div>
+<div class="radiotext2 text" data-if="row.kind == 3">{{row.r2}}</div>
 <div class="hit slhit" data-if="row.kind == 1" data-attr-id="'sl_' + row.id"></div>
 <div class="hit ddhit" data-if="row.kind == 2" data-attr-id="'dd_' + row.id"></div>
 <div class="hit rbhit1" data-if="row.kind == 3" data-attr-id="'rb_' + row.id + '_1'"></div>
@@ -330,22 +45,22 @@ body
 <div class="listrow hit" data-attr-id="'li_' + item.n" data-style-left="(v.list_bar ? 3 : 11) + 'dp'" data-style-top="(8.5 + 21 * it_index) + 'dp'">
 <div class="list-cursor" data-if="item.sel"></div>
 <div class="list-hilight" data-if="item.hover"></div>
-<div class="item" data-class-plain="item.plain" data-class-sel="item.sel" data-class-bad="item.bad">{{item.text}}</div>
+<div class="item text" data-class-plain="item.plain" data-class-selected="item.sel" data-class-unselectable="item.bad">{{item.text}}</div>
 </div>
 </div>
 <div class="list-bar hit" id="ls_bar" data-if="v.list_bar"><div class="list-tab" data-style-top="(v.list_tab_y * 1) + 'dp'" data-style-height="(v.list_tab_h * 1) + 'dp'"></div></div>
 </div>
-<div class="bottom button gamefont_medium" style="left: 28.5dp; width: 169.4dp;" data-if="v.cancel_visible" data-class-focus="v.focus_btn == 1"><div class="caption" style="width: 150dp;">{{v.text_cancel}}</div></div>
-<div class="bottom button gamefont_medium" style="left: 276dp; width: 244.8dp;" data-class-focus="v.focus_btn == 2"><div class="caption" style="width: 225dp;">{{v.text_autodetect}}</div></div>
-<div class="bottom button gamefont_medium" style="left: 598.5dp; width: 169.4dp;" data-class-focus="v.focus_btn == 3"><div class="caption" style="width: 150dp;">{{v.text_apply}}</div></div>
+<div class="bottom button gamefont_medium" style="left: 28.5dp; width: 169.4dp;" data-if="v.cancel_visible" data-class-focus="v.focus_btn == 1"><div class="caption text" style="width: 150dp;">{{v.text_cancel}}</div></div>
+<div class="bottom button gamefont_medium" style="left: 276dp; width: 244.8dp;" data-class-focus="v.focus_btn == 2"><div class="caption text" style="width: 225dp;">{{v.text_autodetect}}</div></div>
+<div class="bottom button gamefont_medium" style="left: 598.5dp; width: 169.4dp;" data-class-focus="v.focus_btn == 3"><div class="caption text" style="width: 150dp;">{{v.text_apply}}</div></div>
 <div class="hit bthit" id="bt_cancel" style="left: 34dp; width: 150dp;" data-if="v.cancel_visible"></div>
 <div class="hit bthit" id="bt_autodetect" style="left: 281.5dp; width: 225dp;"></div>
 <div class="hit bthit" id="bt_apply" style="left: 604dp; width: 150dp;"></div>
 <div class="popup" data-if="v.popup_open" data-style-left="(v.popup_x * 1) + 'dp'" data-style-top="(v.popup_y * 1) + 'dp'" data-style-width="(v.popup_w * 1) + 'dp'" data-style-height="(v.popup_h * 1) + 'dp'"></div>
-<div class="popup-text gamefont_small label" data-if="v.popup_open" data-style-left="(v.popup_x + 8) + 'dp'" data-style-top="(v.popup_ty * 1) + 'dp'" data-style-width="(v.popup_w - 16) + 'dp'">{{v.popup_text}}</div>
-<div class="pbutton pb-top gamefont_small" data-if="v.yes_show" data-class-focus="v.popup_focus == 1" data-style-left="(v.yes_cx - v.popup_bw * 0.5 - 12) + 'dp'" data-style-top="(v.yes_y - 11.5) + 'dp'" data-style-width="(v.popup_bw + 23) + 'dp'"><div class="caption">{{v.yes_text}}</div></div>
-<div class="pbutton pb-bot gamefont_small" data-if="v.no_show" data-class-focus="v.popup_focus == 2" data-style-left="(v.no_cx - v.popup_bw * 0.5 - 12) + 'dp'" data-style-top="(v.no_y - 11.5) + 'dp'" data-style-width="(v.popup_bw + 23) + 'dp'"><div class="caption">{{v.no_text}}</div></div>
-<div class="pbutton pb-mid gamefont_small" data-if="v.ok_show" data-class-focus="v.popup_focus == 3" data-style-left="(v.ok_cx - v.popup_bw * 0.5 - 12) + 'dp'" data-style-top="(v.ok_y - 11.5) + 'dp'" data-style-width="(v.popup_bw + 23) + 'dp'"><div class="caption">{{v.ok_text}}</div></div>
+<div class="popup-text text gamefont_small" data-if="v.popup_open" data-style-left="(v.popup_x + 8) + 'dp'" data-style-top="(v.popup_ty * 1) + 'dp'" data-style-width="(v.popup_w - 16) + 'dp'">{{v.popup_text}}</div>
+<div class="pbutton pb-top gamefont_small" data-if="v.yes_show" data-class-focus="v.popup_focus == 1" data-style-left="(v.yes_cx - v.popup_bw * 0.5 - 12) + 'dp'" data-style-top="(v.yes_y - 11.5) + 'dp'" data-style-width="(v.popup_bw + 23) + 'dp'"><div class="caption text">{{v.yes_text}}</div></div>
+<div class="pbutton pb-bot gamefont_small" data-if="v.no_show" data-class-focus="v.popup_focus == 2" data-style-left="(v.no_cx - v.popup_bw * 0.5 - 12) + 'dp'" data-style-top="(v.no_y - 11.5) + 'dp'" data-style-width="(v.popup_bw + 23) + 'dp'"><div class="caption text">{{v.no_text}}</div></div>
+<div class="pbutton pb-mid gamefont_small" data-if="v.ok_show" data-class-focus="v.popup_focus == 3" data-style-left="(v.ok_cx - v.popup_bw * 0.5 - 12) + 'dp'" data-style-top="(v.ok_y - 11.5) + 'dp'" data-style-width="(v.popup_bw + 23) + 'dp'"><div class="caption text">{{v.ok_text}}</div></div>
 <div class="hit pphit" id="pp_yes" data-if="v.yes_show" data-style-left="(v.yes_x * 1) + 'dp'" data-style-top="(v.yes_y - 13.5) + 'dp'"></div>
 <div class="hit pphit" id="pp_no" data-if="v.no_show" data-style-left="(v.no_x * 1) + 'dp'" data-style-top="(v.no_y - 13.5) + 'dp'"></div>
 <div class="hit pphit" id="pp_ok" data-if="v.ok_show" data-style-left="(v.ok_x * 1) + 'dp'" data-style-top="(v.ok_y - 13.5) + 'dp'"></div>

@@ -1,0 +1,162 @@
+body
+{
+    position: absolute;
+    left: 0dp;
+    top: 0dp;
+    width: 800dp;
+    height: 600dp;
+    pointer-events: none;
+}
+
+.title
+{
+    position: absolute;
+    top: 70.5dp;
+    width: 360dp;
+    height: 19dp;
+    text-align: center;
+}
+
+.column
+{
+    position: absolute;
+    top: 96.5dp;
+    width: 0dp;
+}
+
+.row
+{
+    position: relative;
+    height: 23dp;
+}
+
+.row .label
+{
+    position: absolute;
+    left: -244dp;
+    top: 5dp;
+    width: 180dp;
+    height: 13dp;
+    text-align: right;
+}
+
+.row .track
+{
+    left: -44dp;
+    top: 0dp;
+}
+
+.row .thumb
+{
+    top: 0dp;
+}
+
+.row .readout
+{
+    position: absolute;
+    left: 130dp;
+    top: 5dp;
+    height: 13dp;
+}
+
+.row .dropdown
+{
+    left: -46.5dp;
+    top: 4dp;
+}
+
+.row .radio1
+{
+    left: -44.6dp;
+    top: 2dp;
+}
+
+.row .radio2
+{
+    left: 46.4dp;
+    top: 2dp;
+}
+
+.row .radiotext1
+{
+    position: absolute;
+    left: -25.6dp;
+    top: 5dp;
+    width: 53dp;
+    height: 13dp;
+}
+
+.row .radiotext2
+{
+    position: absolute;
+    left: 65.4dp;
+    top: 5dp;
+    width: 53dp;
+    height: 13dp;
+}
+
+.row .slhit
+{
+    position: absolute;
+    left: -44dp;
+    top: 0dp;
+    width: 158.4dp;
+    height: 24dp;
+}
+
+.row .ddhit
+{
+    position: absolute;
+    left: -40dp;
+    top: 1.5dp;
+    width: 151.2dp;
+    height: 15dp;
+}
+
+.row .rbhit1
+{
+    position: absolute;
+    left: -44.6dp;
+    top: 2dp;
+    width: 14dp;
+    height: 14dp;
+}
+
+.row .rbhit2
+{
+    position: absolute;
+    left: 46.4dp;
+    top: 2dp;
+    width: 14dp;
+    height: 14dp;
+}
+
+.bthit
+{
+    position: absolute;
+    top: 536dp;
+    height: 25dp;
+}
+
+.pphit
+{
+    position: absolute;
+    width: 316dp;
+    height: 24dp;
+}
+
+.bottom
+{
+    position: absolute;
+    top: 545.5dp;
+    height: 19dp;
+}
+
+.bottom .caption
+{
+    position: absolute;
+    left: 11.5dp;
+    top: 0dp;
+    height: 19dp;
+    text-align: center;
+}
