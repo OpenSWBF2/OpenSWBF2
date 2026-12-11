@@ -1,0 +1,28 @@
+<rml>
+<head>
+<link type="text/rcss" href="shell.rcss"/>
+</head>
+<body data-model="sp_campaign_list">
+<div class="pctitle-left text gamefont_tiny">{{v.title_profile}}</div>
+<div class="pctitle-right text gamefont_tiny">{{v.title_version}}</div>
+<div class="text gamefont_large" data-if="v.title_show" style="position: absolute; left: 170dp; width: 460dp; text-align: center;" data-style-top="(v.title_y * 1) + 'dp'">{{v.title_text}}</div>
+<div class="gamefont_medium">
+<div class="dropdown" data-if="v.dd_show" data-class-focus="v.dd_hot" data-style-left="(v.dd_l * 1) + 'dp'" data-style-top="(v.dd_t * 1) + 'dp'" data-style-width="(v.dd_w * 1) + 'dp'" data-style-height="(v.dd_h * 1) + 'dp'"><div class="dd-face" data-style-top="(v.dd_h * 0.1875) + 'dp'" data-style-width="(v.dd_w * 1) + 'dp'" data-style-height="(v.dd_h * 0.625) + 'dp'"><div class="dd-art" data-style-top="(v.dd_h * -0.1875) + 'dp'" data-style-width="(v.dd_w * 1) + 'dp'" data-style-height="(v.dd_h * 1) + 'dp'"></div></div><div class="dd-rim" data-style-width="(v.dd_w * 1) + 'dp'" data-style-height="(v.dd_h * 0.1875) + 'dp'"><div class="dd-art" data-style-width="(v.dd_w * 1) + 'dp'" data-style-height="(v.dd_h * 1) + 'dp'"></div></div><div class="dd-rim dd-low" data-style-top="(v.dd_h * 0.8125) + 'dp'" data-style-width="(v.dd_w * 1) + 'dp'" data-style-height="(v.dd_h * 0.1875) + 'dp'"><div class="dd-art" data-style-top="(v.dd_h * -0.8125) + 'dp'" data-style-width="(v.dd_w * 1) + 'dp'" data-style-height="(v.dd_h * 1) + 'dp'"></div></div><div class="caption text" data-style-left="(v.dd_tx * 1) + 'dp'" data-style-top="(v.dd_ty * 1) + 'dp'" data-style-width="(v.dd_tw * 1) + 'dp'" style="height: 19dp; text-align: left;">{{v.dd_text}}</div></div>
+<div class="hit" id="dd_clist" data-if="v.dd_show" style="position: absolute; z-index: 2;" data-style-left="(v.dh_l * 1) + 'dp'" data-style-top="(v.dh_t * 1) + 'dp'" data-style-width="(v.dh_w * 1) + 'dp'" data-style-height="(v.dh_h * 1) + 'dp'"></div>
+</div>
+<div class="listbox gamefont_medium" data-if="v.list_open" style="z-index: 3;" data-style-left="(v.lb_l * 1) + 'dp'" data-style-top="(v.lb_t * 1) + 'dp'" data-style-width="(v.lb_w * 1) + 'dp'" data-style-height="(v.lb_h * 1) + 'dp'">
+<div class="listslot" data-for="item : v.list" data-visible="item.show">
+<div class="hit" data-attr-id="'li_' + item.n" style="position: absolute;" data-style-left="(v.li_l * 1) + 'dp'" data-style-top="(v.li_t + v.li_h * it_index) + 'dp'" data-style-width="(v.li_w * 1) + 'dp'" data-style-height="(v.li_h * 1) + 'dp'">
+<div class="list-cursor" data-if="item.sel" style="position: absolute; left: 0dp;" data-style-top="(v.li_c * 1) + 'dp'" data-style-width="(v.li_w * 1) + 'dp'" data-style-height="(v.li_h + 10) + 'dp'"></div>
+<div class="list-hilight" data-if="item.hover" style="position: absolute; left: 0dp;" data-style-top="(v.li_c * 1) + 'dp'" data-style-width="(v.li_w * 1) + 'dp'" data-style-height="(v.li_h + 10) + 'dp'"></div>
+<div class="item text" data-class-plain="item.plain" data-class-selected="item.sel" data-class-unselectable="item.bad" style="position: absolute; left: 10dp; height: 19dp; overflow: hidden;" data-style-top="(v.li_tx * 1) + 'dp'" data-style-width="(v.li_w - 10) + 'dp'">{{item.text}}</div>
+</div>
+</div>
+<div class="list-bar hit" id="ls_bar" data-if="v.list_bar" data-style-left="(v.bar_l * 1) + 'dp'" data-style-top="(v.bar_t * 1) + 'dp'" data-style-height="(v.bar_h * 1) + 'dp'"><div class="list-tab" data-style-top="(v.list_tab_y * 1) + 'dp'" data-style-height="(v.list_tab_h * 1) + 'dp'"></div></div>
+</div>
+<div class="bottom button gamefont_small" data-if="v.back_show" data-class-focus="v.focus_btn == 1" style="left: 28dp; top: 561dp; width: 167dp; height: 17dp;"><div class="caption text" style="left: 12dp; top: 0.79dp; width: 150dp; height: 17dp;">{{v.text_back}}</div></div>
+<div class="bottom button gamefont_small" data-if="v.accept_show" data-class-focus="v.focus_btn == 2" style="left: 598dp; top: 561dp; width: 167dp; height: 17dp;"><div class="caption text" style="left: 12dp; top: 0.79dp; width: 150dp; height: 17dp;">{{v.text_accept}}</div></div>
+<div class="hit bthit" id="bt_back" data-if="v.back_show" style="left: 34dp; top: 550dp; width: 150dp;"></div>
+<div class="hit bthit" id="bt_accept" data-if="v.accept_show" style="left: 604dp; top: 550dp; width: 150dp;"></div>
+</body>
+</rml>

@@ -25,6 +25,25 @@ function ifs_legal_fnShowPage(this, image, page)
 	end
 	IFImage_fnSetTexturePos(image, -halfW, this.fullH * -0.5, halfW, this.fullH * 0.5)
 	IFImage_fnSetTexture(image, page.texture)
+	image.uiHalfW = halfW
+end
+
+function ifs_legal_fnUiImage(this, key, image)
+	local h = this.uiHandle
+	local w = 800 * (image.uiHalfW or this.fullW * 0.5) * 2 / this.fullW
+	ScriptCB_UiSet(h, key .. "_show", gUi_fnWant(image) and true or false)
+	ScriptCB_UiSet(h, key .. "_l", 400 - w * 0.5)
+	ScriptCB_UiSet(h, key .. "_w", w)
+	ScriptCB_UiSet(h, key .. "_tex", gUi_fnUStr(image.uiTexture or "opaque_black"))
+	ScriptCB_UiSet(h, key .. "_alpha", image.uiAlpha or 1)
+end
+
+function ifs_legal_fnUiSync(this)
+	if(not this.bUi) then
+		return
+	end
+	ifs_legal_fnUiImage(this, "a", this.ShowTexture)
+	ifs_legal_fnUiImage(this, "b", this.ShowTexture2)
 end
 
 function ifs_legal_GotoNext(this,bWasSkip)
@@ -156,6 +175,9 @@ ifs_legal = NewIFShellScreen {
 	movieBackground = nil,
 	enterSound      = "",
 	exitSound       = "",
+	uiParts = function(this)
+		return { this.ShowTexture, this.ShowTexture2 }
+	end,
 
 	ShowTexture = NewIFImage { 
 		ScreenRelativeX = 0.5,
@@ -219,8 +241,13 @@ ifs_legal = NewIFShellScreen {
 --			print(" legal.Enter has no Errorbox open")
 			ScriptCB_EnableCursor(0)
 		end
+
+		gUi_fnEnter(this, "legal.rml", "ifs_legal")
+		gUi_fnViews(this)
+
 		IFObj_fnSetVis(this.ShowTexture, nil)
 		IFObj_fnSetVis(this.ShowTexture2, nil)
+		ifs_legal_fnUiSync(this)
 	end,
 	
 	Exit = function(this, bFwd)
@@ -240,6 +267,7 @@ ifs_legal = NewIFShellScreen {
 
 		-- done with textures
 		this:ClearTextures()
+		gUi_fnExit(this)
 	end,
 
 	Update = function(this, fDt)
@@ -266,6 +294,7 @@ ifs_legal = NewIFShellScreen {
 				end
 			end
 		end
+		ifs_legal_fnUiSync(this)
 	end,
 
 	-- Start actually works on this screen

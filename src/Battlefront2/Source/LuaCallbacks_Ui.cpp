@@ -1,10 +1,14 @@
+#include <stdio.h>
 #include <string.h>
 
 #include "LuaCallbacks_Ui.h"
+#include "LuaCallbacks_IFace.h"
 #include "LuaHelper.h"
 #include "LuaWideString.h"
 #include "UiSystem.h"
 #include "LuaFL/include/lauxlib.h"
+#include "RedEngineFL/Interface/RedInterfaceElement.h"
+#include "RedEngineFL/Interface/RedTextElement.h"
 #include "RedEngineFL/Util/RedLog.h"
 
 namespace Lua_Callbacks
@@ -14,7 +18,6 @@ namespace
 {
 
 const size_t kMaxNameBytes = 63;
-const int kMaxFocusNames = 4;
 
 bool Refuse(bool& bLogged, const char* pcFunc, const char* pcWhy)
 {
@@ -69,7 +72,7 @@ bool CheckedHandle(lua_State* L, int iIndex, int& iHandle)
         return false;
     }
     const lua_Number fValue = lua_tonumber(L, iIndex);
-    if (fValue < 1 || fValue > 1000 || fValue != (lua_Number)(int)fValue)
+    if (fValue < 1 || fValue > UiSystem::kMaxHandle || fValue != (lua_Number)(int)fValue)
     {
         return false;
     }
@@ -137,6 +140,7 @@ bool sbLogSetList = false;
 bool sbLogSetListRecord = false;
 bool sbLogSetListLong = false;
 bool sbLogSetListStore = false;
+UiSystem::UiRecord sakRecords[UiSystem::kMaxRecords];
 
 int ScriptCB_UiAvailable(lua_State* L)
 {
@@ -157,36 +161,13 @@ int ScriptCB_UiOpen(lua_State* L)
         lua_pushnil(L);
         return 1;
     }
-    const char* apcFocus[kMaxFocusNames];
-    int iFocusCount = 0;
     if (iTop >= 3 && lua_type(L, 3) != LUA_TNIL)
     {
-        if (!lua_istable(L, 3))
-        {
-            Refuse(sbLogOpen, pcFunc, "focus names must be a list");
-            lua_pushnil(L);
-            return 1;
-        }
-        for (int i = 1;; ++i)
-        {
-            lua_rawgeti(L, 3, i);
-            if (lua_type(L, -1) == LUA_TNIL)
-            {
-                lua_pop(L, 1);
-                break;
-            }
-            const char* pcFocus = CheckedString(L, -1);
-            lua_pop(L, 1);
-            if (iFocusCount == kMaxFocusNames || !TableName(pcFocus))
-            {
-                Refuse(sbLogOpen, pcFunc, "at most 4 focus names of [A-Za-z0-9_]");
-                lua_pushnil(L);
-                return 1;
-            }
-            apcFocus[iFocusCount++] = pcFocus;
-        }
+        Refuse(sbLogOpen, pcFunc, "ScriptCB_UiOpen takes two arguments");
+        lua_pushnil(L);
+        return 1;
     }
-    const int iHandle = UiSystem::Open(pcDoc, pcTable, apcFocus, iFocusCount);
+    const int iHandle = UiSystem::Open(pcDoc, pcTable);
     if (iHandle == 0)
     {
         lua_pushnil(L);
@@ -262,7 +243,7 @@ int ScriptCB_UiSetList(lua_State* L)
         LuaHelper::PushBool(Refuse(sbLogSetList, pcFunc, "expected a document handle, a key and a list"));
         return 1;
     }
-    UiSystem::UiRecord akRecords[UiSystem::kMaxRecords];
+    UiSystem::UiRecord* const akRecords = sakRecords;
     int iCount = 0;
     for (int i = 1; iCount < UiSystem::kMaxRecords; ++i)
     {
@@ -277,9 +258,11 @@ int ScriptCB_UiSetList(lua_State* L)
         if (!bRecord)
         {
             UiSystem::SetList(iHandle, pcKey, akRecords, 0);
-            LuaHelper::PushBool(Refuse(sbLogSetListRecord, pcFunc,
-                                       "records must map at most 8 keys of [a-z0-9_] to numbers, booleans "
-                                       "or game strings"));
+            char acWhy[128];
+            _snprintf_s(acWhy, sizeof(acWhy), _TRUNCATE,
+                        "records must map at most %d keys of [a-z0-9_] to numbers, booleans or game strings",
+                        UiSystem::kMaxRecordFields);
+            LuaHelper::PushBool(Refuse(sbLogSetListRecord, pcFunc, acWhy));
             return 1;
         }
         ++iCount;
@@ -298,6 +281,27 @@ int ScriptCB_UiSetList(lua_State* L)
     return 1;
 }
 
+int ScriptCB_UiWrapText(lua_State* L)
+{
+    RedInterfaceElement* pElement = 0;
+    int iArg = 0;
+    if (lua_gettop(L) != 1 || lua_type(L, 1) != LUA_TLIGHTUSERDATA ||
+        !Util_GetRedInterfaceElement(0, pElement, iArg, true) ||
+        (!pElement->IsText() && !pElement->IsFlashyText()))
+    {
+        lua_pushnil(L);
+        return 1;
+    }
+    unsigned short ausText[1024];
+    if (!((RedTextElement*)pElement)->GetWrappedText(ausText, sizeof(ausText) / sizeof(ausText[0])))
+    {
+        lua_pushnil(L);
+        return 1;
+    }
+    LuaHelper::PushString(ausText);
+    return 1;
+}
+
 const CallbackEntryT sUiCallbacks[] =
 {
     { "ScriptCB_UiAvailable", ScriptCB_UiAvailable },
@@ -306,6 +310,7 @@ const CallbackEntryT sUiCallbacks[] =
     { "ScriptCB_UiShow", ScriptCB_UiShow },
     { "ScriptCB_UiSet", ScriptCB_UiSet },
     { "ScriptCB_UiSetList", ScriptCB_UiSetList },
+    { "ScriptCB_UiWrapText", ScriptCB_UiWrapText },
 };
 
 }

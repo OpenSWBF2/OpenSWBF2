@@ -649,6 +649,144 @@ function ifs_opt_sound_fnAskedResetDone(bResult)
     end
 end
 
+function ifs_opt_sound_fnUiRadio(group)
+	local sel = 0
+	local hot = 0
+	local n
+	for n = 1, 2 do
+		local btn = group[n].radiobutton
+		if(btn.bSelected) then
+			sel = n
+		end
+		if(gMouseOverImage == btn) then
+			hot = n
+		end
+	end
+	return sel, hot
+end
+
+function ifs_opt_sound_fnUiAlpha(obj)
+	return obj.uiAlpha or 1
+end
+
+function ifs_opt_sound_fnUiSync(this)
+	if(not this.bUi) then
+		return
+	end
+	local h = this.uiHandle
+	local rows = {}
+	local tags = { "master", "music", "sfx", "voice", "battlevoice" }
+	local i
+	for i = 1, 5 do
+		local tag = tags[i]
+		local slider = this.sliders[tag]
+		rows[i] = {
+			id = gUi_fnUStr(tag),
+			label = gUi_fnObjText(this.buttonlabels[tag]),
+			t = slider.thumbposn or 0,
+			value = gUi_fnObjText(this.buttons[tag].label),
+			hot = (gMouseOverHorz == slider),
+		}
+	end
+	local infos = {}
+	local infoTags = { "envmorphing", "occulsion", "reverb", "envpanning" }
+	for i = 1, 4 do
+		local info = this.logoInfos[infoTags[i]]
+		if(info and IFObj_fnGetVis(info)) then
+			infos[i] = { show = true, text = gUi_fnObjText(info), a = ifs_opt_sound_fnUiAlpha(info) }
+		else
+			infos[i] = { show = false, text = gUi_fnText(""), a = 1 }
+		end
+	end
+	local which = 0
+	local listbox = nil
+	if(this.bModeDropBoxesOpen) then
+		which = 1
+		listbox = this.modelist_listbox
+	elseif(this.bMixerDropBoxesOpen) then
+		which = 2
+		listbox = this.mixerlist_listbox
+	end
+	local items = {}
+	if(listbox) then
+		local contents = listbox.Contents or {}
+		items = ListManager_fnUiRows(listbox.Layout, table.getn(contents), function(idx, bSel, bHover)
+			local data = contents[idx]
+			if(not data) then
+				return nil
+			end
+			return { n = idx, text = gUi_fnText(data.string), sel = bSel, hover = bHover }
+		end)
+	end
+	local bLists = ScriptCB_UiSetList(h, "rows", rows)
+	bLists = ScriptCB_UiSetList(h, "infos", infos) and bLists
+	bLists = ScriptCB_UiSetList(h, "list", items) and bLists
+	bLists = ScriptCB_UiSetList(h, "tabs1", ifelem_tabmanager_fnUiTabs(this, gPCMainTabsLayout, nil)) and bLists
+	bLists = ScriptCB_UiSetList(h, "tabs2", ifelem_tabmanager_fnUiTabs(this, gPCOptionsTabsLayout, 1)) and bLists
+	if(not bLists) then
+		gUi_fnRefused(this)
+		return
+	end
+	local bassSel, bassHot = ifs_opt_sound_fnUiRadio(this.radiobuttons.bassmang)
+	local fxSel, fxHot = ifs_opt_sound_fnUiRadio(this.radiobuttons.effects)
+	ScriptCB_UiSet(h, "list_which", which)
+	ScriptCB_UiSet(h, "title_profile", this.uiTitleProfile or gUi_fnText(""))
+	ScriptCB_UiSet(h, "title_version", this.uiTitleVersion or gUi_fnText(""))
+	ScriptCB_UiSet(h, "lbl_output", gUi_fnObjText(this.buttonlabels.output))
+	ScriptCB_UiSet(h, "lbl_bass", gUi_fnObjText(this.buttonlabels.bassmang))
+	ScriptCB_UiSet(h, "lbl_mixer", gUi_fnObjText(this.buttonlabels.mixconfig))
+	ScriptCB_UiSet(h, "lbl_effects", gUi_fnObjText(this.buttonlabels.effects))
+	ScriptCB_UiSet(h, "bass_a1", ifs_opt_sound_fnUiAlpha(this.radiobuttons.bassmang[1].radiotext))
+	ScriptCB_UiSet(h, "bass_a2", ifs_opt_sound_fnUiAlpha(this.radiobuttons.bassmang[2].radiotext))
+	ScriptCB_UiSet(h, "fx_a1", ifs_opt_sound_fnUiAlpha(this.radiobuttons.effects[1].radiotext))
+	ScriptCB_UiSet(h, "fx_a2", ifs_opt_sound_fnUiAlpha(this.radiobuttons.effects[2].radiotext))
+	ScriptCB_UiSet(h, "bass_sel", bassSel)
+	ScriptCB_UiSet(h, "bass_hot", bassHot)
+	ScriptCB_UiSet(h, "fx_sel", fxSel)
+	ScriptCB_UiSet(h, "fx_hot", fxHot)
+	ScriptCB_UiSet(h, "text_no", gUi_fnObjText(this.radiobuttons.bassmang[1].radiotext))
+	ScriptCB_UiSet(h, "text_yes", gUi_fnObjText(this.radiobuttons.bassmang[2].radiotext))
+	ScriptCB_UiSet(h, "dd_mode", gUi_fnObjText(this.res_dropdown_btn.label))
+	ScriptCB_UiSet(h, "dd_mixer", gUi_fnObjText(this.mixer_dropdown_btn.label))
+	ScriptCB_UiSet(h, "mode_hot", this.CurButton == "_mode_btn")
+	ScriptCB_UiSet(h, "mixer_hot", this.CurButton == "_mixer_btn")
+	ScriptCB_UiSet(h, "mixer_show", gUi_fnWant(this.mixer_dropdown_btn) and true or false)
+	ScriptCB_UiSet(h, "logo_hd", this.soundlogo.uiTexture == "eaxhd_logo")
+	ScriptCB_UiSet(h, "logo_a", this.soundlogo.uiAlpha or 1)
+	ScriptCB_UiSet(h, "text_cancel", gUi_fnText("common.cancel"))
+	ScriptCB_UiSet(h, "text_reset", gUi_fnText("common.reset"))
+	ScriptCB_UiSet(h, "text_accept", gUi_fnText("common.accept"))
+	ScriptCB_UiSet(h, "cancel_visible", gUi_fnWant(this.cancelbutton) and true or false)
+	local focus = 0
+	if(this.CurButton == "_back") then
+		focus = 1
+	elseif(this.CurButton == "reset") then
+		focus = 2
+	elseif(this.CurButton == "_ok") then
+		focus = 3
+	end
+	ScriptCB_UiSet(h, "focus_btn", focus)
+end
+
+function ifs_opt_sound_fnUiMap(this, target)
+	local id = this.uiHover
+	if(not id) then
+		return
+	end
+	local _, _, kind, rest = string.find(id, "^(%a%a)_(.+)$")
+	if(kind == "li") then
+		local listbox = nil
+		if(this.bModeDropBoxesOpen) then
+			listbox = this.modelist_listbox
+		elseif(this.bMixerDropBoxesOpen) then
+			listbox = this.mixerlist_listbox
+		end
+		gUi_fnListHit(listbox, tonumber(rest))
+	elseif(not gUi_fnMapCommon(this, target, kind, rest)) then
+		ifelem_tabmanager_fnUiMap(this, kind, rest)
+	end
+end
+
 local image_background = nil
 local dim_backdrop = 1
 if( 1 ) then
@@ -667,6 +805,21 @@ ifs_opt_sound = NewIFShellScreen {
     bNohelptext_backPC = 1,
     bDimBackdrop = dim_backdrop,
 	bg_texture = image_background,
+	OnUiEvent = gUi_fnOnEvent,
+
+	uiParts = function(this)
+		return { this.buttonlabels, this.buttons, this.radiobuttons, this.sliders, this.soundlogo, this.logoInfos,
+			this.res_dropdown_btn, this.mixer_dropdown_btn, this.modelist_listbox, this.mixerlist_listbox,
+			this.cancelbutton, this.resetbutton, this.donebutton }
+	end,
+
+	HandleMouse = function(this, x, y)
+		if(not this.bUi) then
+			gIFShellScreenTemplate_fnHandleMouse(this, x, y)
+			return
+		end
+		gUi_fnMouse(this, x, y, gIFShellScreenTemplate_fnHandleMouse, ifs_opt_sound_fnUiMap, ifs_opt_sound)
+	end,
 
     -- Note: this ScreenRelativeX is used to determine the size of
     -- the sliders
@@ -724,7 +877,12 @@ ifs_opt_sound = NewIFShellScreen {
 				ScriptCB_GetShellActive() and 
 				ScriptCB_GetGameRules() ~= "metagame" and 
 				ScriptCB_GetGameRules() ~= "campaign"
-				
+			if(gUi_fnEnter(this, "opt_sound.rml", "ifs_opt_sound", not this.bShellMode)) then
+				this.uiForms = { { sliders = this.sliders, radiobuttons = this.radiobuttons, dropdowns = {} } }
+				this.uiButtons = { back = this.cancelbutton, reset = this.resetbutton, ok = this.donebutton,
+					mode = this.res_dropdown_btn, mixer = this.mixer_dropdown_btn }
+			end
+
 			-- if in the shell...
 			if( this.bShellMode ) then
 				-- hide done and cancel buttons
@@ -851,6 +1009,8 @@ ifs_opt_sound = NewIFShellScreen {
         ifs_opt_sound_fnUpdateRadios(this)
         -- reset the current button to the first item
         this.CurButton = "master"
+        gUi_fnViews(this)
+        ifs_opt_sound_fnUiSync(this)
 
     end, -- function Enter()
     
@@ -865,8 +1025,9 @@ ifs_opt_sound = NewIFShellScreen {
         if(gCurHiliteButton) then
             IFButton_fnSelect(gCurHiliteButton,nil)
         end
+        gUi_fnExit(this)
 
-        -- set label visiblity 
+        -- set label visiblity
         local shellActive = ScriptCB_GetShellActive()
         
         if (not shellActive) then
@@ -1143,9 +1304,10 @@ ifs_opt_sound = NewIFShellScreen {
         --      if (this.CurButton ~= nil) then     
         --          if (ifs_opt_sound_fnIsASlider(this.CurButton)) then
         --              HSlider_fnSetAlpha(this.sliders[this.CurButton],1.0) -- brite selected one
-        --          end            
+        --          end
         --      end
-        
+        ifs_opt_sound_fnUiSync(this)
+
     end
 }
 
@@ -1222,8 +1384,9 @@ function ifs_opt_sound_fnBassMangChangedCB(buttongroup, btnNum)
 	if ScriptCB_GetBassManagement() == oldSetting then
 		return oldSelection
 	end
-	
-    ifs_opt_sound_updateLogo(ifs_opt_sound)
+
+	local this = ifs_opt_sound
+    ifs_opt_sound_updateLogo(this)
 
 	if(gPlatformStr == "PC") and this.bShellMode then
 		IFObj_fnSetVis(this.cancelbutton, ScriptCB_HasProfileChanged())

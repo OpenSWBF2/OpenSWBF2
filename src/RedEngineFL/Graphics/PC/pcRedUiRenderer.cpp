@@ -750,6 +750,14 @@ RedUiRenderer::RedUiRenderer(ID3D11Device* p_d3d_device)
 		{
 			return;
 		}
+
+		samplerDesc.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
+		result = m_d3d_device->CreateSamplerState(&samplerDesc, &m_pGameSampler);
+		RMLUI_DX_ASSERTMSG(result, "failed to CreateSamplerState");
+		if (FAILED(result))
+		{
+			return;
+		}
 	}
 
 	// Create depth stencil states
@@ -844,6 +852,7 @@ RedUiRenderer::~RedUiRenderer()
 	// Cleans up all general resources
 	Dx11CleanupResourceIfCreated(m_sampler_state);
 	Dx11CleanupResourceIfCreated(m_pLutSampler);
+	Dx11CleanupResourceIfCreated(m_pGameSampler);
 	Dx11CleanupResourceIfCreated(m_blend_state_enable);
 	Dx11CleanupResourceIfCreated(m_blend_state_color_filter);
 	Dx11CleanupResourceIfCreated(m_blend_state_disable_color);
@@ -1239,6 +1248,7 @@ void RedUiRenderer::RenderGeometry(Rml::CompiledGeometryHandle handle, Rml::Vect
 	else if (texture)
 	{
 		// Texture available
+		ID3D11SamplerState* pSampler = m_sampler_state;
 		if (texture != TextureEnableWithoutBinding)
 		{
 			const RedUiTexture* pTexture = reinterpret_cast<const RedUiTexture*>(texture);
@@ -1250,12 +1260,16 @@ void RedUiRenderer::RenderGeometry(Rml::CompiledGeometryHandle handle, Rml::Vect
 			}
 			UseProgram(bGame ? ProgramId::TextureStraight : ProgramId::Texture);
 			m_d3d_context->PSSetShaderResources(0, 1, &texture_view);
+			if (bGame)
+			{
+				pSampler = m_pGameSampler;
+			}
 		}
 		else
 		{
 			UseProgram(ProgramId::Texture);
 		}
-		m_d3d_context->PSSetSamplers(0, 1, &m_sampler_state);
+		m_d3d_context->PSSetSamplers(0, 1, &pSampler);
 	}
 	else
 	{

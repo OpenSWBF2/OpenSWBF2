@@ -1365,6 +1365,9 @@
     <ClCompile Include="src\Battlefront2\Source\TriggerSoundRegion.cpp">
       <Filter>src\Battlefront2\Source</Filter>
     </ClCompile>
+    <ClCompile Include="src\Battlefront2\Source\UiBlurEffect.cpp">
+      <Filter>src\Battlefront2\Source</Filter>
+    </ClCompile>
     <ClCompile Include="src\Battlefront2\Source\UiFiles.cpp">
       <Filter>src\Battlefront2\Source</Filter>
     </ClCompile>
@@ -2922,6 +2925,9 @@
       <Filter>src\Battlefront2\Source</Filter>
     </ClInclude>
     <ClInclude Include="src\Battlefront2\Source\TriggerSoundRegion.h">
+      <Filter>src\Battlefront2\Source</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Battlefront2\Source\UiBlurEffect.h">
       <Filter>src\Battlefront2\Source</Filter>
     </ClInclude>
     <ClInclude Include="src\Battlefront2\Source\UiFiles.h">

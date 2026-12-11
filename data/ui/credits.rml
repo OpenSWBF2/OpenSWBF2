@@ -1,0 +1,14 @@
+<rml>
+<head>
+<link type="text/rcss" href="shell.rcss"/>
+</head>
+<body data-model="credits">
+<div class="crview" data-style-perspective="(v.depth * 1) + 'dp'">
+<div class="crplane">
+<div class="crline wrapc" data-for="l : v.lines" data-visible="l.show" data-style-left="(v.x * 1) + 'dp'" data-style-width="(v.w * 1) + 'dp'" data-style-top="(l.y * 1) + 'dp'"><div class="text wrapt" data-class-gamefont_large="l.font == 1" data-class-gamefont_medium="l.font == 2" data-class-gamefont_small="l.font == 3" data-class-gamefont_tiny="l.font == 4" data-class-cryellow="l.yellow">{{l.text}}</div></div>
+</div>
+</div>
+<div class="bottom button back gamefont_medium" data-class-focus="v.focus_back"><div class="caption text">{{v.text_back}}</div></div>
+<div class="hit bthit backhit" id="bt_back"></div>
+</body>
+</rml>

@@ -14,12 +14,11 @@
 #include <RmlUi/Core/EventListener.h>
 #include <RmlUi/Core/Factory.h>
 #include <RmlUi/Core/FontEffectInstancer.h>
-#include <RmlUi/Core/PropertyDefinition.h>
 #include <RmlUi/Core/StringUtilities.h>
-#include "RmlUiFL/Source/Core/FontEffectBlur.h"
 #include "RmlUiFL/Source/Core/FontEngineDefault/FontEngineInterfaceDefault.h"
 
 #include "UiSystem.h"
+#include "UiBlurEffect.h"
 #include "UiFiles.h"
 #include "FLGuiManager.h"
 #include "GameState.h"
@@ -43,17 +42,21 @@ namespace
 const unsigned int kShellState = 0x11E1FC01;
 const unsigned int kShellWidth = 800;
 const unsigned int kShellHeight = 600;
-const int kMaxDocuments = 4;
-const int kMaxFocus = 4;
+const int kMaxDocuments = 32;
+const int kSlotBits = 6;
+const int kSlotMask = (1 << kSlotBits) - 1;
+const int kGenerationMask = kMaxHandle >> kSlotBits;
+static_assert(kMaxDocuments <= kSlotMask, "a handle's slot bits must hold every document slot");
+const char kPopupDocument[] = "popup.rml";
 const size_t kNameBytes = 64;
 const size_t kMaxDocStem = 40;
 const size_t kMaxKey = 40;
 const int kMaxEvents = 64;
 const char* const kapcEventTypes[] = { "mouseover", "mouseout", "mousemove" };
 const char* const kapcFontEffects[] = { "glow", "outline", "shadow" };
-const float kMaxBlurPixels = 4.0f;
 const char* const kFontFamily = "Arial Black";
-const unsigned int kUiHeapSize = 0x1000000;
+const unsigned int kUiHeapSize = 0x400000 * (unsigned int)sizeof(void*);
+const int kListTextUnitsPerField = 96;
 const int kMaxFontPixels = 160;
 
 int siHeap = -1;
@@ -101,35 +104,6 @@ public:
             LOG(LogRender, Warning, "Ui font-effect %.40s refused: ui files may not use font effects", kName.c_str());
         }
         return Rml::SharedPtr<Rml::FontEffect>();
-    }
-
-private:
-    bool mbWarned;
-};
-
-class CappedBlurEffect : public Rml::FontEffectBlurInstancer
-{
-public:
-    CappedBlurEffect() : mbWarned(false)
-    {
-    }
-
-    Rml::SharedPtr<Rml::FontEffect> InstanceFontEffect(const Rml::String& kName,
-                                                       const Rml::PropertyDictionary& kProperties) override
-    {
-        const Rml::PropertyDefinition* pDef = GetPropertySpecification().GetProperty("width");
-        const Rml::Property* pWidth = pDef ? kProperties.GetProperty(pDef->GetId()) : 0;
-        const float fWidth = pWidth ? pWidth->Get<float>() : -1.0f;
-        if (!(fWidth >= 1.0f && fWidth <= kMaxBlurPixels))
-        {
-            if (!mbWarned)
-            {
-                mbWarned = true;
-                LOG(LogRender, Warning, "Ui font-effect blur refused: width must be 1 to %d px", (int)kMaxBlurPixels);
-            }
-            return Rml::SharedPtr<Rml::FontEffect>();
-        }
-        return Rml::FontEffectBlurInstancer::InstanceFontEffect(kName, kProperties);
     }
 
 private:
@@ -192,8 +166,8 @@ struct Document
     Rml::ElementDocument* pDocument;
     DocData* pData;
     char acTable[kNameBytes];
-    char aacFocus[kMaxFocus][kNameBytes];
-    int iFocusCount;
+    int iHandle;
+    bool bPopup;
     bool bShown;
     bool bVisible;
 };
@@ -403,11 +377,12 @@ void DocListener::ProcessEvent(Rml::Event& kEvent)
 }
 
 Document saDocuments[kMaxDocuments];
+int siGeneration = 0;
 UiFiles::FileInterface* spFiles = 0;
 UiFiles::SystemInterface* spSystem = 0;
 UiFontEngine* spFonts = 0;
 RefusedFontEffect* spEffects = 0;
-CappedBlurEffect* spBlur = 0;
+UiBlurEffectInstancer* spBlur = 0;
 RedUiRenderer* spRenderer = 0;
 Rml::Vector<Rml::byte>* spFont = 0;
 Rml::Context* spContext = 0;
@@ -419,30 +394,23 @@ unsigned int suiTargetW = 0;
 unsigned int suiTargetH = 0;
 bool sbHaveRect = false;
 
-bool Visible(const Document& kDoc)
+bool Visible(const Document& kDoc, bool bScreenVisible)
 {
     if (!kDoc.pDocument || !kDoc.bShown)
     {
         return false;
     }
     GuiManager* pGui = GuiManager::Instance();
-    const char* pcFocus = pGui ? pGui->GetCurrentFocus() : 0;
-    if (!pcFocus)
+    if (!pGui)
     {
         return false;
     }
-    if (strcmp(pcFocus, kDoc.acTable) == 0)
+    if (kDoc.bPopup)
     {
-        return true;
+        return bScreenVisible && (pGui->IsPopupOpen() || pGui->IsErrorOpen());
     }
-    for (int i = 0; i < kDoc.iFocusCount; ++i)
-    {
-        if (strcmp(pcFocus, kDoc.aacFocus[i]) == 0)
-        {
-            return true;
-        }
-    }
-    return false;
+    const char* pcScreen = pGui->GetCurrentScreen();
+    return pcScreen && strcmp(pcScreen, kDoc.acTable) == 0;
 }
 
 bool AnyVisible()
@@ -485,7 +453,7 @@ void DropAll()
 }
 
 const char* const kHeapFull = "the Ui heap is full";
-const unsigned int kUiShutdownBytes = 0x1000000;
+const unsigned int kUiShutdownBytes = 0x400000 * (unsigned int)sizeof(void*);
 
 void CloseDocument(Document& kDoc);
 
@@ -531,7 +499,9 @@ void OverlayCallback(void* pUser, ID3D11Device1* pDevice, ID3D11DeviceContext1* 
             skRect = kRect;
             sbHaveRect = true;
             spContext->SetDimensions(Rml::Vector2i((int)kRect.uiWidth, (int)kRect.uiHeight));
-            spContext->SetDensityIndependentPixelRatio((float)kRect.uiHeight / (float)kShellHeight);
+            const float fDpRatio = (float)kRect.uiHeight / (float)kShellHeight;
+            spContext->SetDensityIndependentPixelRatio(fDpRatio);
+            UiBlurEffect::SetDpRatio(fDpRatio);
             Rml::ReleaseFontResources();
         }
         spRenderer->SetViewport((int)kRect.uiWidth, (int)kRect.uiHeight);
@@ -628,7 +598,7 @@ const char* Initialise(ID3D11Device* pDevice, char* pcWhat, size_t uiWhat)
     {
         Rml::Factory::RegisterFontEffectInstancer(kapcFontEffects[i], spEffects);
     }
-    spBlur = new CappedBlurEffect;
+    spBlur = new UiBlurEffectInstancer;
     Rml::Factory::RegisterFontEffectInstancer("blur", spBlur);
     spFont = new Rml::Vector<Rml::byte>;
     const char* pcFont = UiFiles::ReadSystemFont(*spFont);
@@ -721,12 +691,13 @@ bool ShortName(const char* pcName)
 
 Document* Find(int iHandle)
 {
-    if (iHandle < 1 || iHandle > kMaxDocuments)
+    const int iSlot = (iHandle & kSlotMask) - 1;
+    if (iHandle < 1 || iHandle > kMaxHandle || iSlot < 0 || iSlot >= kMaxDocuments)
     {
         return 0;
     }
-    Document* pDoc = &saDocuments[iHandle - 1];
-    return pDoc->pDocument ? pDoc : 0;
+    Document* pDoc = &saDocuments[iSlot];
+    return pDoc->pDocument && pDoc->iHandle == iHandle ? pDoc : 0;
 }
 
 void CloseDocument(Document& kDoc)
@@ -741,15 +712,15 @@ void CloseDocument(Document& kDoc)
     memset(&kDoc, 0, sizeof(kDoc));
 }
 
-void WideToUtf8(const unsigned short* pusText, Rml::String& kOut)
+void WideToUtf8(const unsigned short* pusText, int iMaxUnits, Rml::String& kOut)
 {
     kOut.clear();
-    for (int i = 0; i < kMaxTextUnits && pusText[i]; ++i)
+    for (int i = 0; i < iMaxUnits && pusText[i]; ++i)
     {
         unsigned int uiCode = pusText[i];
         if (uiCode >= 0xD800 && uiCode <= 0xDBFF)
         {
-            const unsigned int uiLow = (i + 1 < kMaxTextUnits) ? pusText[i + 1] : 0;
+            const unsigned int uiLow = (i + 1 < iMaxUnits) ? pusText[i + 1] : 0;
             if (uiLow >= 0xDC00 && uiLow <= 0xDFFF)
             {
                 uiCode = 0x10000 + ((uiCode - 0xD800) << 10) + (uiLow - 0xDC00);
@@ -785,7 +756,7 @@ bool SameValue(const UiValue& kA, const UiValue& kB)
     return kA.kText == kB.kText;
 }
 
-bool MakeValue(const UiField& kField, UiValue& kOut)
+bool MakeValue(const UiField& kField, int iMaxUnits, UiValue& kOut)
 {
     kOut.iKind = kField.iKind;
     kOut.dNumber = 0.0;
@@ -803,7 +774,7 @@ bool MakeValue(const UiField& kField, UiValue& kOut)
     }
     if (kField.iKind == UI_TEXT && kField.pusText)
     {
-        WideToUtf8(kField.pusText, kOut.kText);
+        WideToUtf8(kField.pusText, iMaxUnits, kOut.kText);
         return true;
     }
     return false;
@@ -820,7 +791,7 @@ bool SetValue(int iHandle, const char* pcKey, const UiField& kField)
     {
         HeapScope kScope;
         UiValue kValue;
-        if (!MakeValue(kField, kValue))
+        if (!MakeValue(kField, kMaxTextUnits, kValue))
         {
             return false;
         }
@@ -875,13 +846,24 @@ bool SameList(const UiListData& kA, const UiListData& kB)
     return true;
 }
 
+int TextUnits(const unsigned short* pusText, int iMaxUnits)
+{
+    int iUnits = 0;
+    while (iUnits < iMaxUnits && pusText[iUnits])
+    {
+        ++iUnits;
+    }
+    return iUnits;
+}
+
 bool MakeList(const UiRecord* pkRecords, int iRecordCount, UiListData& kList)
 {
     if (iRecordCount < 0 || iRecordCount > kMaxRecords || (iRecordCount > 0 && !pkRecords))
     {
         return false;
     }
-    kList.resize(iRecordCount);
+    int iTextFields = 0;
+    int iTextUnits = 0;
     for (int i = 0; i < iRecordCount; ++i)
     {
         const UiRecord& kRecord = pkRecords[i];
@@ -889,10 +871,27 @@ bool MakeList(const UiRecord* pkRecords, int iRecordCount, UiListData& kList)
         {
             return false;
         }
+        for (int j = 0; j < kRecord.iFieldCount; ++j)
+        {
+            const UiField& kField = kRecord.akFields[j];
+            if (kField.iKind == UI_TEXT && kField.pusText)
+            {
+                ++iTextFields;
+                iTextUnits += TextUnits(kField.pusText, kMaxTextUnits);
+            }
+        }
+    }
+    const int iMaxUnits =
+        iTextUnits <= iTextFields * kListTextUnitsPerField ? kMaxTextUnits : kListTextUnitsPerField;
+    kList.resize(iRecordCount);
+    for (int i = 0; i < iRecordCount; ++i)
+    {
+        const UiRecord& kRecord = pkRecords[i];
         kList[i].resize(kRecord.iFieldCount);
         for (int j = 0; j < kRecord.iFieldCount; ++j)
         {
-            if (!ValidKey(kRecord.akFields[j].pcKey) || !MakeValue(kRecord.akFields[j], kList[i][j].second))
+            if (!ValidKey(kRecord.akFields[j].pcKey) ||
+                !MakeValue(kRecord.akFields[j], iMaxUnits, kList[i][j].second))
             {
                 return false;
             }
@@ -1027,21 +1026,15 @@ bool ValidKey(const char* pcKey)
     return true;
 }
 
-int Open(const char* pcDoc, const char* pcTable, const char* const* ppcFocus, int iFocusCount)
+int Open(const char* pcDoc, const char* pcTable)
 {
     if (!Available())
     {
         return 0;
     }
-    bool bValid = DocName(pcDoc) && ShortName(pcTable) && iFocusCount >= 0 && iFocusCount <= kMaxFocus &&
-                  (iFocusCount == 0 || ppcFocus);
-    for (int i = 0; bValid && i < iFocusCount; ++i)
+    if (!DocName(pcDoc) || !ShortName(pcTable))
     {
-        bValid = ShortName(ppcFocus[i]);
-    }
-    if (!bValid)
-    {
-        LOG(LogRender, Warning, "Ui open refused: bad document, table or focus names");
+        LOG(LogRender, Warning, "Ui open refused: bad document or table name");
         return 0;
     }
     int iSlot = -1;
@@ -1102,12 +1095,10 @@ int Open(const char* pcDoc, const char* pcTable, const char* const* ppcFocus, in
     kDoc.pDocument = pDocument;
     kDoc.pData = pData;
     memcpy(kDoc.acTable, pcTable, strlen(pcTable) + 1);
-    for (int i = 0; i < iFocusCount; ++i)
-    {
-        memcpy(kDoc.aacFocus[i], ppcFocus[i], strlen(ppcFocus[i]) + 1);
-    }
-    kDoc.iFocusCount = iFocusCount;
-    return iSlot + 1;
+    kDoc.bPopup = strcmp(pcDoc, kPopupDocument) == 0;
+    siGeneration = (siGeneration + 1) & kGenerationMask;
+    kDoc.iHandle = (siGeneration << kSlotBits) | (iSlot + 1);
+    return kDoc.iHandle;
 }
 
 void Close(int iHandle)
@@ -1206,25 +1197,38 @@ void Update(float fDeltaTime)
     try
     {
         HeapScope kScope;
-        for (int i = 0; i < kMaxDocuments; ++i)
+        bool bScreenVisible = false;
+        for (int iPass = 0; iPass < 2; ++iPass)
         {
-            Document& kDoc = saDocuments[i];
-            if (!kDoc.pDocument)
+            const bool bPopupPass = iPass == 1;
+            for (int i = 0; i < kMaxDocuments; ++i)
             {
-                continue;
-            }
-            const bool bVisible = Visible(kDoc);
-            if (bVisible != kDoc.bVisible)
-            {
-                if (bVisible)
+                Document& kDoc = saDocuments[i];
+                if (!kDoc.pDocument || kDoc.bPopup != bPopupPass)
                 {
-                    kDoc.pDocument->Show(Rml::ModalFlag::None, Rml::FocusFlag::None);
+                    continue;
                 }
-                else
+                const bool bVisible = Visible(kDoc, bScreenVisible);
+                if (bVisible && !bPopupPass)
                 {
-                    kDoc.pDocument->Hide();
+                    bScreenVisible = true;
                 }
-                kDoc.bVisible = bVisible;
+                if (bVisible != kDoc.bVisible)
+                {
+                    if (bVisible)
+                    {
+                        kDoc.pDocument->Show(Rml::ModalFlag::None, Rml::FocusFlag::None);
+                    }
+                    else
+                    {
+                        kDoc.pDocument->Hide();
+                    }
+                    kDoc.bVisible = bVisible;
+                }
+                if (bVisible && bPopupPass)
+                {
+                    kDoc.pDocument->PullToFront();
+                }
             }
         }
         spContext->Update();

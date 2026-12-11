@@ -170,6 +170,140 @@ function Form_SetValues(form)
 	end
 end
 
+function Form_UiRows(this, form)
+	local rows = {}
+	local open = nil
+	if(not gUi_bCapable) then
+		return rows, open
+	end
+	local i
+	for i = 1, table.getn(form.layout.elements) do
+		local tag = form.layout.elements[i].tag
+		local element = form.elements[tag]
+		if(not element.hidden) then
+			local row = {
+				id = ScriptCB_tounicode(tag),
+				kind = 0,
+				label = gUi_fnText(element.title),
+				lock = element.locked and true or false,
+				hot = 0,
+			}
+			if(element.control == "slider") then
+				row.kind = 1
+				row.t = form.sliders[tag].thumbposn or 0
+				row.value = gUi_fnObjText(form.buttons[tag].label)
+				if(gMouseOverHorz and gMouseOverHorz == form.sliders[tag]) then
+					row.hot = 1
+				end
+			elseif(element.control == "dropdown") then
+				row.kind = 2
+				row.value = gUi_fnValueText(element.values[element.selValue])
+				if(this.CurButton == "button_" .. tag) then
+					row.hot = 1
+				end
+				if(form.dropdowns[tag].expanded) then
+					open = { tag = tag, index = table.getn(rows) }
+				end
+			elseif(element.control == "radio") then
+				local group = form.radiobuttons[tag]
+				row.kind = 3
+				row.t = element.selValue
+				row.value = gUi_fnValueText(element.values[1])
+				row.r2 = gUi_fnValueText(element.values[2])
+				row.r3 = gUi_fnValueText(element.values[3])
+				if(gMouseOverImage and group) then
+					local n
+					for n = 1, 3 do
+						if(group[n] and gMouseOverImage == group[n].radiobutton) then
+							row.hot = n
+							break
+						end
+					end
+				end
+			end
+			rows[table.getn(rows) + 1] = row
+		end
+	end
+	return rows, open
+end
+
+function Form_UiList(this, form, open, column)
+	if(not gUi_bCapable) then
+		return nil
+	end
+	local listbox = form.dropdowns[open.tag].listbox
+	local layout = listbox.Layout
+	local contents = listbox.Contents or {}
+	local items, top, height = ListManager_fnUiRows(layout, table.getn(contents), function(idx, bSel, bHover)
+		local data = contents[idx]
+		if(not data) then
+			return nil
+		end
+		return {
+			n = idx,
+			text = gUi_fnValueText(data),
+			sel = bSel,
+			hover = bHover,
+			plain = (type(data) ~= "table"),
+			bad = (type(data) == "table" and data.bUnselectable ~= nil),
+		}
+	end)
+	local h = this.uiHandle
+	local bList = ScriptCB_UiSetList(h, "list", items)
+	ScriptCB_UiSet(h, "list_col", column)
+	ScriptCB_UiSet(h, "list_row", open.index)
+	ScriptCB_UiSet(h, "list_show", layout.showcount)
+	ScriptCB_UiSet(h, "list_bar", layout.slider ~= nil)
+	ScriptCB_UiSet(h, "list_tab_y", top)
+	ScriptCB_UiSet(h, "list_tab_h", height)
+	return bList
+end
+
+function Form_UiNoList(this)
+	if(not gUi_bCapable) then
+		return nil
+	end
+	local h = this.uiHandle
+	local bList = ScriptCB_UiSetList(h, "list", {})
+	ScriptCB_UiSet(h, "list_col", 0)
+	ScriptCB_UiSet(h, "list_row", 0)
+	ScriptCB_UiSet(h, "list_show", 0)
+	ScriptCB_UiSet(h, "list_bar", false)
+	ScriptCB_UiSet(h, "list_tab_y", 0)
+	ScriptCB_UiSet(h, "list_tab_h", 0)
+	return bList
+end
+
+function Form_UiFind(this, part, tag)
+	if(not gUi_bCapable or not this.uiForms) then
+		return nil
+	end
+	local i
+	for i = 1, table.getn(this.uiForms) do
+		local item = this.uiForms[i][part][tag]
+		if(type(item) == "table") then
+			return item
+		end
+	end
+	return nil
+end
+
+function Form_UiOpenList(this)
+	if(not gUi_bCapable or not this.uiForms) then
+		return nil
+	end
+	local i
+	for i = 1, table.getn(this.uiForms) do
+		local key, dropdown
+		for key, dropdown in pairs(this.uiForms[i].dropdowns) do
+			if(type(dropdown) == "table" and dropdown.expanded and dropdown.listbox) then
+				return dropdown.listbox
+			end
+		end
+	end
+	return nil
+end
+
 function Form_Update(form, fDt)
 	local key, value
 	for key,value in pairs(form.elements) do

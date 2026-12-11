@@ -230,14 +230,25 @@ function UpdatePCTitleText(this)
 			ShowUStr = ScriptCB_usprintf( "ifs.mp.join.profile_name", ScriptCB_getlocalizestr("common.none") )
 		end
 		IFText_fnSetUString( this.PCTitleText_Profile, ShowUStr )
-		
+		this.uiTitleProfile = ShowUStr
+
 		ShowUStr = ScriptCB_GetCurrentPCTitleVersion()
-		IFText_fnSetString( this.PCTitleText_Title, ShowUStr )	
+		IFText_fnSetString( this.PCTitleText_Title, ShowUStr )
+		this.uiTitleVersion = gUi_fnUStr(ShowUStr)
+	end
+end
+
+function PCTitle_fnUiHide(this, bHide)
+	if(gPlatformStr == "PC" and this.PCTitleText_Profile) then
+		local bVis = not bHide and not this.bPCTitleHidden
+		IFObj_fnSetVis(this.PCTitleText_Profile, bVis)
+		IFObj_fnSetVis(this.PCTitleText_Title, bVis)
 	end
 end
 
 function HidePCTitleText(this)
 	if(gPlatformStr == "PC") then
+		this.bPCTitleHidden = 1
 		IFObj_fnSetVis(this.PCTitleText_Profile,nil)
 
 		IFObj_fnSetVis(this.PCTitleText_Title,nil)

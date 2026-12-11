@@ -1,0 +1,9 @@
+<rml>
+<head>
+<link type="text/rcss" href="shell.rcss"/>
+</head>
+<body data-model="legal">
+<div data-if="v.a_show" style="position: absolute; top: 0dp; height: 600dp; z-index: 1;" data-style-left="(v.a_l * 1) + 'dp'" data-style-width="(v.a_w * 1) + 'dp'" data-style-decorator="'image(lvl:' + v.a_tex + ' fill)'" data-style-opacity="v.a_alpha * 1"></div>
+<div data-if="v.b_show" style="position: absolute; top: 0dp; height: 600dp; z-index: 2;" data-style-left="(v.b_l * 1) + 'dp'" data-style-width="(v.b_w * 1) + 'dp'" data-style-decorator="'image(lvl:' + v.b_tex + ' fill)'" data-style-opacity="v.b_alpha * 1"></div>
+</body>
+</rml>

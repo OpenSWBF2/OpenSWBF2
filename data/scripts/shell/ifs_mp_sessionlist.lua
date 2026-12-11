@@ -222,7 +222,8 @@ function MPSessionList_Listbox_PopulateItem(Dest,Data)
 		end
 
 		local DisplayUStr,iSource = missionlist_GetLocalizedMapName(Data.mapname)
-		
+		Dest.uiMapMissing = (iSource == 2)
+
 		if(iSource ~= 2) then
 			IFObj_fnSetColor(Dest.map, 255, 255, 255)
 		else
@@ -1528,6 +1529,387 @@ function ifs_mp_sessionlist_fnConnectTypeUpdate( this )
 	end
 end
 
+function ifs_mp_sessionlist_fnUiEnter(this)
+	gUi_fnEnter(this, "mp_sessionlist.rml", "ifs_mp_sessionlist")
+	this.uiButtons = {
+		refresh = this.refreshbutton,
+		join = this.donebutton,
+		passok = this.PassBox.passokbutton,
+		passback = this.PassBox.passbackbutton,
+		source = this.source_button,
+	}
+	gUi_fnViews(this)
+end
+
+function ifs_mp_sessionlist_fnUiMain(this, h, ox, oy, frames, bars)
+	local lb = this.listbox
+	local layout = mpsessionlist_listbox_layout
+	local r1 = lb[1]
+	local cx, cy = gUi_fnGeo(h, "m", lb, layout, r1.namefield, ox, oy, "gamefont_super_tiny")
+	local x0 = cx + r1.x
+	local texts = { r1.namefield, r1.numplayers, r1.map, r1.gamemode, r1.eraname, r1.pingtext, r1.servertype }
+	local i
+	for i = 1, 7 do
+		ScriptCB_UiSet(h, "m_w" .. i, gUi_fnCol(h, "m_c" .. i, x0, texts[i]))
+	end
+	local y0 = cy + r1.y
+	local _, _, l, t, r, b = gUi_fnImg(r1.eraicon2)
+	ScriptCB_UiSet(h, "m_el", x0 + l)
+	ScriptCB_UiSet(h, "m_et", y0 + t)
+	ScriptCB_UiSet(h, "m_ew", r - l)
+	ScriptCB_UiSet(h, "m_eh", b - t)
+	_, _, l, t, r, b = gUi_fnImg(r1.lockicon)
+	ScriptCB_UiSet(h, "m_ll", x0 + l)
+	ScriptCB_UiSet(h, "m_lt", y0 + t)
+	ScriptCB_UiSet(h, "m_lw", r - l)
+	ScriptCB_UiSet(h, "m_lh", b - t)
+	local bShow = gUi_fnWant(lb)
+	local count = table.getn(lb.Contents or {})
+	local first = layout.FirstShownIdx or 1
+	local rows = {}
+	for i = 1, layout.showcount do
+		local row = lb[i]
+		local et = IFObj_fnGetVis(row.eraicon2) and gUi_fnIcon(row.eraicon2)
+		local lt = IFObj_fnGetVis(row.lockicon) and gUi_fnIcon(row.lockicon)
+		rows[i] = {
+			n = first + i - 1,
+			show = (bShow and IFObj_fnGetVis(row)) and true or false,
+			hit = (bShow and count > 0) and true or false,
+			name = gUi_fnNet(row.namefield),
+			np = gUi_fnNet(row.numplayers),
+			map = gUi_fnNet(row.map),
+			myel = row.uiMapMissing and true or false,
+			mode = gUi_fnNet(row.gamemode),
+			era = IFObj_fnGetVis(row.eraname) and gUi_fnNet(row.eraname) or gUi_fnText(""),
+			et = gUi_fnUStr(et or ""),
+			ping = gUi_fnNet(row.pingtext),
+			srv = gUi_fnNet(row.servertype),
+			lt = gUi_fnUStr(lt or ""),
+		}
+	end
+	gUi_fnFrames(lb, cx, cy, bShow, frames)
+	table.insert(bars, gUi_fnBar("m", lb, layout, cx, cy, bShow))
+	return rows
+end
+
+function ifs_mp_sessionlist_fnUiInfo(this, h, ox, oy, frames, bars)
+	local lb = this.serverinfo
+	local layout = mpsessionlist_serverinfo_layout
+	local r1 = lb[1]
+	local cx, cy = gUi_fnGeo(h, "i", lb, layout, r1.text, ox, oy, "gamefont_super_tiny")
+	ScriptCB_UiSet(h, "i_w1", gUi_fnCol(h, "i_c1", cx + r1.x, r1.text))
+	local bShow = gUi_fnWant(lb)
+	local count = table.getn(lb.Contents or {})
+	local first = layout.FirstShownIdx or 1
+	local rows = {}
+	local i
+	for i = 1, layout.showcount do
+		local row = lb[i]
+		rows[i] = {
+			n = first + i - 1,
+			show = (bShow and IFObj_fnGetVis(row.text)) and true or false,
+			hit = (bShow and count > 0) and true or false,
+			text = gUi_fnNet(row.text),
+		}
+	end
+	gUi_fnFrames(lb, cx, cy, bShow, frames)
+	table.insert(bars, gUi_fnBar("i", lb, layout, cx, cy, bShow))
+	return rows
+end
+
+function ifs_mp_sessionlist_fnUiPlayers(this, h, ox, oy, frames, bars, icons)
+	local lb = this.playerlist
+	local layout = mpsessionlist_playerlist_layout
+	local r1 = lb[1]
+	local cx, cy = gUi_fnGeo(h, "p", lb, layout, r1.text, ox, oy, "gamefont_super_tiny")
+	local x0 = cx + r1.x
+	ScriptCB_UiSet(h, "p_w1", gUi_fnCol(h, "p_c1", x0, r1.text))
+	ScriptCB_UiSet(h, "p_wn", gUi_fnCol(h, "p_c2", x0, r1.points))
+	gUi_fnCol(h, "p_c3", x0, r1.kills)
+	gUi_fnCol(h, "p_c4", x0, r1.deaths)
+	gUi_fnCol(h, "p_c5", x0, r1.heropoints)
+	local bShow = gUi_fnWant(lb)
+	local count = table.getn(lb.Contents or {})
+	local first = layout.FirstShownIdx or 1
+	local rows = {}
+	local i
+	for i = 1, layout.showcount do
+		local row = lb[i]
+		rows[i] = {
+			n = first + i - 1,
+			show = (bShow and IFObj_fnGetVis(row)) and true or false,
+			hit = (bShow and count > 0) and true or false,
+			text = gUi_fnNet(row.text),
+			pts = gUi_fnNet(row.points),
+			k = gUi_fnNet(row.kills),
+			d = gUi_fnNet(row.deaths),
+			hp = gUi_fnNet(row.heropoints),
+		}
+	end
+	gUi_fnFrames(lb, cx, cy, bShow, frames)
+	table.insert(bars, gUi_fnBar("p", lb, layout, cx, cy, bShow))
+	local imgs = { lb.iconpoints, lb.iconkills, lb.icondeaths, lb.iconheropoints }
+	for i = 1, 4 do
+		local x, y, l, t, r = gUi_fnImg(imgs[i])
+		local tex = gUi_fnIcon(imgs[i])
+		table.insert(icons, {
+			show = (bShow and tex and IFObj_fnGetVis(imgs[i])) and true or false,
+			tex = gUi_fnUStr(tex or ""),
+			l = cx + x + l,
+			t = cy + y + t,
+			s = r - l,
+		})
+	end
+	return rows
+end
+
+function ifs_mp_sessionlist_fnUiDropMax(this)
+	if(not this.uiDropMax) then
+		local layouts = { sourcelist_layout, mpsessionlist_maplist_layout, mpsessionlist_eratypelist_layout,
+			mpsessionlist_gamemodelist_layout, mpsessionlist_servertypelist_layout }
+		local n = 0
+		local i
+		for i = 1, 5 do
+			n = math.max(n, layouts[i].showcount)
+		end
+		this.uiDropMax = n
+	end
+	return this.uiDropMax
+end
+
+function ifs_mp_sessionlist_fnUiOpenDrop(this)
+	return gUi_fnOpenDrop({ this.source_listbox, this.maplistbox, this.eralistbox, this.gamemode_listbox,
+		this.serverlistbox })
+end
+
+function ifs_mp_sessionlist_fnUiFilters(this, sw, sh)
+	local db = this.DropBoxes
+	local ox, oy = gUi_fnOrigin(db, sw, sh)
+	ox = ox + (db.x or 0)
+	oy = oy + (db.y or 0)
+	local bShow = gUi_fnWant(db)
+	local list = {}
+	local i
+	for i = 2, table.getn(gMPSessionList_Listbox_ColumnInfo) do
+		local info = gMPSessionList_Listbox_ColumnInfo[i]
+		local box = db["filter_" .. info.tag]
+		local cx = ox + (box.x or 0)
+		local cy = oy + (box.y or 0)
+		local rec = {
+			id = gUi_fnUStr(info.tag),
+			kind = 1,
+			show = (bShow and IFObj_fnGetVis(box)) and true or false,
+			l = cx - box.width * 0.5,
+			t = cy - box.height * 0.5,
+			w = box.width,
+			h = box.height,
+			focus = false,
+			text = gUi_fnText(""),
+			caret = gUi_fnText(""),
+			tl = 0,
+			tt = 0,
+			tw = 0,
+			et = 0,
+			hl = cx - box.width * 0.5,
+			hw = box.width,
+		}
+		if(box.type == "editbox") then
+			local eb = IFEditbox_fnUiRecord(box, gUi_fnSnapY(oy) + (box.y or 0), rec.t)
+			rec.focus = eb.focus
+			rec.text = eb.text
+			rec.caret = eb.caret
+			rec.et = eb.tt
+		else
+			local st = box.showtext
+			rec.kind = 2
+			rec.text = IFObj_fnGetVis(st) and gUi_fnObjText(st) or gUi_fnText("")
+			rec.tl = cx + st.x
+			rec.tt = gUi_fnTextTop("gamefont_super_tiny", gUi_fnSnapY(gUi_fnSnapY(oy) + (box.y or 0)) + st.y, 0, "top")
+			rec.tw = st.uiTextW
+			rec.hl = cx - info.width * 0.5
+			rec.hw = info.width
+		end
+		table.insert(list, rec)
+	end
+	return list
+end
+
+function ifs_mp_sessionlist_fnUiFilterIcons(this, sw, sh)
+	local list = {}
+	local parts = { this.Era_Filter_Image, this.Era_Filter_Image.Icon1_Era, this.GameMode_Filter_Image,
+		this.GameMode_Filter_Image.Icon1_Mode }
+	local i
+	for i = 1, 3, 2 do
+		local c = parts[i]
+		local img = parts[i + 1]
+		local ox, oy = gUi_fnOrigin(c, sw, sh)
+		local x, y, l, t, r = gUi_fnImg(img)
+		local tex = gUi_fnIcon(img)
+		table.insert(list, {
+			show = (gUi_fnWant(c) and tex and IFObj_fnGetVis(img)) and true or false,
+			tex = gUi_fnUStr(tex or ""),
+			l = ox + c.x + x + l,
+			t = oy + c.y + y + t,
+			s = r - l,
+		})
+	end
+	return list
+end
+
+function ifs_mp_sessionlist_fnUiHeads(this, sw, sh)
+	local rb = this.ResortButtons
+	local ox, oy = gUi_fnOrigin(rb, sw, sh)
+	ox = ox + (rb.x or 0)
+	oy = oy + (rb.y or 0)
+	local bShow = gUi_fnWant(rb)
+	local list = {}
+	local i
+	for i = 1, table.getn(gMPSessionList_Listbox_ColumnInfo) do
+		local tag = gMPSessionList_Listbox_ColumnInfo[i].tag
+		local b = rb[tag .. "Label"]
+		local l = ox + b.x + b.label.x
+		local t = oy + b.y + b.label.y
+		table.insert(list, {
+			id = gUi_fnUStr(tag),
+			show = (bShow and IFObj_fnGetVis(b)) and true or false,
+			text = gUi_fnObjText(b.label),
+			hot = (b.label.uiStyle == "selected"),
+			l = l,
+			t = t,
+			tt = gUi_fnTextTop("gamefont_super_tiny", gUi_fnSnapY(gUi_fnSnapY(oy) + b.y) + b.label.y, b.label.uiTextH or b.btnh, "vcenter"),
+			w = b.btnw,
+			h = b.btnh,
+		})
+	end
+	return list
+end
+
+function ifs_mp_sessionlist_fnUiSync(this)
+	if(not this.bUi) then
+		return
+	end
+	local h = this.uiHandle
+	local sw, sh = ScriptCB_GetSafeScreenInfo()
+	local frames = {}
+	local dframes = {}
+	local bars = {}
+	local picons = {}
+	local ox, oy = gUi_fnOrigin(this.listbox, sw, sh)
+	local rows = ifs_mp_sessionlist_fnUiMain(this, h, ox, oy, frames, bars)
+	local irows = ifs_mp_sessionlist_fnUiInfo(this, h, ox, oy, frames, bars)
+	local prows = ifs_mp_sessionlist_fnUiPlayers(this, h, ox, oy, frames, bars, picons)
+	local dlb = ifs_mp_sessionlist_fnUiOpenDrop(this)
+	local dfont = (dlb == this.source_listbox) and "gamefont_tiny" or "gamefont_super_tiny"
+	local drows = gUi_fnDrop(h, dlb, ifs_mp_sessionlist_fnUiDropMax(this), dfont, sw, sh, dframes)
+	local wins = {
+		gUi_fnWin(this.listbox, ox, oy, "gamefont_super_tiny"),
+		gUi_fnWin(this.serverinfo, ox, oy, "gamefont_super_tiny"),
+		gUi_fnWin(this.playerlist, ox, oy, "gamefont_super_tiny"),
+	}
+	wins[1].show = gUi_fnWant(this.listbox) and true or false
+	wins[2].show = gUi_fnWant(this.serverinfo) and true or false
+	wins[3].show = gUi_fnWant(this.playerlist) and true or false
+	local bx, by = gUi_fnOrigin(this.refreshbutton, sw, sh)
+	local jx, jy = gUi_fnOrigin(this.donebutton, sw, sh)
+	local pb = this.PassBox
+	local px, py = gUi_fnOrigin(pb, sw, sh)
+	local bPass = gUi_fnWant(pb)
+	local btns = {
+		gUi_fnButtonRecord("refresh", this.refreshbutton, bx, by, true),
+		gUi_fnButtonRecord("join", this.donebutton, jx, jy, true),
+		gUi_fnButtonRecord("passok", pb.passokbutton, px, py, bPass),
+		gUi_fnButtonRecord("passback", pb.passbackbutton, px, py, bPass),
+	}
+	local bLists = ScriptCB_UiSetList(h, "rows", rows)
+	bLists = ScriptCB_UiSetList(h, "irows", irows) and bLists
+	bLists = ScriptCB_UiSetList(h, "prows", prows) and bLists
+	bLists = ScriptCB_UiSetList(h, "drows", drows) and bLists
+	bLists = ScriptCB_UiSetList(h, "frames", frames) and bLists
+	bLists = ScriptCB_UiSetList(h, "dframes", dframes) and bLists
+	bLists = ScriptCB_UiSetList(h, "bars", bars) and bLists
+	bLists = ScriptCB_UiSetList(h, "picons", picons) and bLists
+	bLists = ScriptCB_UiSetList(h, "wins", wins) and bLists
+	bLists = ScriptCB_UiSetList(h, "filters", ifs_mp_sessionlist_fnUiFilters(this, sw, sh)) and bLists
+	bLists = ScriptCB_UiSetList(h, "ficons", ifs_mp_sessionlist_fnUiFilterIcons(this, sw, sh)) and bLists
+	bLists = ScriptCB_UiSetList(h, "heads", ifs_mp_sessionlist_fnUiHeads(this, sw, sh)) and bLists
+	bLists = ScriptCB_UiSetList(h, "btns", btns) and bLists
+	bLists = ScriptCB_UiSetList(h, "tabs1", ifelem_tabmanager_fnUiTabs(this, gPCMainTabsLayout, nil)) and bLists
+	bLists = ScriptCB_UiSetList(h, "tabs2", ifelem_tabmanager_fnUiTabs(this, gPCMultiPlayerTabsLayout, 1)) and bLists
+	if(not bLists) then
+		gUi_fnRefused(this)
+		return
+	end
+	ScriptCB_UiSet(h, "title_profile", this.uiTitleProfile or gUi_fnText(""))
+	ScriptCB_UiSet(h, "title_version", this.uiTitleVersion or gUi_fnText(""))
+	ScriptCB_UiSet(h, "fade", (ScriptCB_IFObj_GetAlpha(this.listbox.cp) or 255) / 255)
+	ScriptCB_UiSet(h, "fh_med", ScriptCB_GetFontHeight("gamefont_medium"))
+	ifs_mp_sessionlist_fnUiLogin(this, h, sw, sh)
+	local pe = pb.passedit
+	local pt = pb.title
+	local pr = IFEditbox_fnUiRecord(pe, gUi_fnScreenY(pb.ScreenRelativeY, pb.y or 0) + (pe.y or 0), py + (pe.y or 0) - pe.height * 0.5)
+	ScriptCB_UiSet(h, "pass_show", bPass and true or false)
+	ScriptCB_UiSet(h, "pass_title", gUi_fnObjText(pt))
+	ScriptCB_UiSet(h, "pass_tl", px + pt.x)
+	ScriptCB_UiSet(h, "pass_tt", gUi_fnTextTop("gamefont_large", gUi_fnScreenY(pb.ScreenRelativeY, pb.y or 0) + pt.y, 0, "top"))
+	ScriptCB_UiSet(h, "pass_l", px + (pe.x or 0) - pe.width * 0.5)
+	ScriptCB_UiSet(h, "pass_t", py + (pe.y or 0) - pe.height * 0.5)
+	ScriptCB_UiSet(h, "pass_w", pe.width)
+	ScriptCB_UiSet(h, "pass_h", pe.height)
+	ScriptCB_UiSet(h, "pass_text", pr.text)
+	ScriptCB_UiSet(h, "pass_focus", pr.focus)
+	ScriptCB_UiSet(h, "pass_caret", pr.caret)
+	ScriptCB_UiSet(h, "pass_et", pr.tt)
+end
+
+function ifs_mp_sessionlist_fnUiLogin(this, h, sw, sh)
+	gUi_fnLoginAs(this, h, sw, sh)
+	gUi_fnDropButton(h, "src", this.source_button, sw, sh, "gamefont_small")
+end
+
+function ifs_mp_sessionlist_fnUiMap(this, target)
+	local id = this.uiHover
+	if(not id) then
+		return
+	end
+	local _, _, kind, rest = string.find(id, "^(%a%a)_(.+)$")
+	local _, _, which, n = string.find(rest or "", "^(%a)_(%d+)$")
+	local lists = { m = this.listbox, i = this.serverinfo, p = this.playerlist }
+	if(kind == "li" and which) then
+		local lb = lists[which]
+		if(which == "d") then
+			lb = ifs_mp_sessionlist_fnUiOpenDrop(this)
+		end
+		gUi_fnListHit(lb, tonumber(n))
+	elseif(kind == "ls") then
+		local lb = lists[rest]
+		if(lb and lb.Contents and table.getn(lb.Contents) > 0 and lb.sliderbg) then
+			HandleMouse_ListboxSlider_Apply(lb, this.uiHoverX, this.uiHoverY)
+		end
+	elseif(kind == "hd") then
+		gUi_fnButton(this.ResortButtons[rest .. "Label"])
+	elseif(kind == "eb") then
+		local box = (rest == "pass") and this.PassBox.passedit or this.DropBoxes["filter_" .. rest]
+		if(box) then
+			HandleMouse_Editbox_Apply(box)
+		end
+	elseif(kind == "fl") then
+		local box = this.DropBoxes["filter_" .. rest]
+		if(box) then
+			HandleMouse_ButtonWindow_Apply(box)
+		end
+	elseif(not gUi_fnMapCommon(this, target, kind, rest)) then
+		ifelem_tabmanager_fnUiMap(this, kind, rest)
+	end
+end
+
+function ifs_mp_sessionlist_fnUiMouse(this, x, y)
+	if(not this.bUi) then
+		gIFShellScreenTemplate_fnHandleMouse(this, x, y)
+		return
+	end
+	gUi_fnMouse(this, x, y, gIFShellScreenTemplate_fnHandleMouse, ifs_mp_sessionlist_fnUiMap, this)
+end
+
 
 ifs_mp_sessionlist = NewIFShellScreen {
 	nologo = 1,
@@ -1536,7 +1918,15 @@ ifs_mp_sessionlist = NewIFShellScreen {
 	movieBackground = nil,
 	iSortMode = 1,
 	bNohelptext_backPC = 1,
-	
+	OnUiEvent = gUi_fnOnEvent,
+	HandleMouse = ifs_mp_sessionlist_fnUiMouse,
+	uiParts = function(this)
+		return { this.listbox, this.serverinfo, this.playerlist, this.DropBoxes, this.ResortButtons,
+			this.Era_Filter_Image, this.GameMode_Filter_Image, this.LoginAsText1, this.LoginAsText2, this.source_button,
+			this.source_listbox, this.refreshbutton, this.donebutton, this.PassBox, this.maplistbox, this.eralistbox,
+			this.gamemode_listbox, this.fav_listbox, this.serverlistbox }
+	end,
+
 	Helptext_Refresh = NewIFContainer {
 		ScreenRelativeX = 0.0, -- left
 		ScreenRelativeY = 1.0, -- bottom
@@ -1709,6 +2099,7 @@ ifs_mp_sessionlist = NewIFShellScreen {
 
 		-- set pc profile & title version text
 		UpdatePCTitleText(this)
+		ifs_mp_sessionlist_fnUiEnter(this)
 
 		-- hide dropbox
 		ListManager_fnFillContents(this.source_listbox,sourcelist_content,sourcelist_layout)
@@ -1953,6 +2344,7 @@ ifs_mp_sessionlist = NewIFShellScreen {
 
 			this.bJoinIPOnEntry = nil
 		end
+		ifs_mp_sessionlist_fnUiSync(this)
 	end,
 
 
@@ -1981,6 +2373,7 @@ ifs_mp_sessionlist = NewIFShellScreen {
 			end			
 			ifelm_shellscreen_fnPlaySound(this.exitSound)
 		end
+		gUi_fnExit(this)
 	end,
 
 	LastPasswordStr = "",
@@ -2323,6 +2716,7 @@ ifs_mp_sessionlist = NewIFShellScreen {
 					ScriptCB_GetExtraSessionInfo()
 			end
 		end
+		ifs_mp_sessionlist_fnUiSync(this)
 	end,
 
 	-- Zaps the listbox to empty. Used to clean out lua memory, glyphcache
@@ -3362,5 +3756,9 @@ end
 
 ifs_mp_sessionlist_fnBuildScreen(ifs_mp_sessionlist)
 ifs_mp_sessionlist_fnBuildScreen = nil
+
+gUi_fnWrapInput(ifs_mp_sessionlist, "Input_Accept", ifs_mp_sessionlist_fnUiSync)
+gUi_fnWrapInput(ifs_mp_sessionlist, "Input_Back", ifs_mp_sessionlist_fnUiSync)
+gUi_fnWrapInput(ifs_mp_sessionlist, "Input_KeyDown", ifs_mp_sessionlist_fnUiSync)
 
 AddIFScreen(ifs_mp_sessionlist,"ifs_mp_sessionlist")

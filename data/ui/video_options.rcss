@@ -1,13 +1,3 @@
-body
-{
-    position: absolute;
-    left: 0dp;
-    top: 0dp;
-    width: 800dp;
-    height: 600dp;
-    pointer-events: none;
-}
-
 .title
 {
     position: absolute;
@@ -129,34 +119,4 @@ body
     top: 2dp;
     width: 14dp;
     height: 14dp;
-}
-
-.bthit
-{
-    position: absolute;
-    top: 536dp;
-    height: 25dp;
-}
-
-.pphit
-{
-    position: absolute;
-    width: 316dp;
-    height: 24dp;
-}
-
-.bottom
-{
-    position: absolute;
-    top: 545.5dp;
-    height: 19dp;
-}
-
-.bottom .caption
-{
-    position: absolute;
-    left: 11.5dp;
-    top: 0dp;
-    height: 19dp;
-    text-align: center;
 }

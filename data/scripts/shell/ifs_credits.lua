@@ -952,6 +952,7 @@ function ifs_credits_fnSetLine(this,iLineIdx,iCreditEntry)
 	end
 
 	local Name = string.format("l%d",iLineIdx)
+	this.Lines[Name].uiEntry = iCreditEntry
 	IFText_fnSetFont(this.Lines[Name],CreditLines[iCreditEntry].font or CreditsDefaults.font)
 	IFText_fnSetString(this.Lines[Name],CreditLines[iCreditEntry].str or CreditsDefaults.str)
 	local ColorR = CreditLines[iCreditEntry].ColorR or CreditsDefaults.ColorR
@@ -1033,9 +1034,64 @@ function ifs_credits_fnUpdate(this, fDt)
 end
 
 
+local ifs_credits_uiFonts = { gamefont_large = 1, gamefont_medium = 2, gamefont_small = 3, gamefont_tiny = 4 }
+
+function ifs_credits_fnUiSync(this)
+	if(not this.bUi) then
+		return
+	end
+	local h = this.uiHandle
+	local lines = {}
+	local i
+	for i = 1, this.iMaxLines do
+		local line = this.Lines[string.format("l%d", i)]
+		local entry = CreditLines[line.uiEntry or 1]
+		local str = entry.str or CreditsDefaults.str
+		local bShow = (str ~= "" and line.y > this.uiTopY and line.y < this.uiBotY)
+		lines[i] = {
+			show = bShow,
+			y = line.y,
+			text = bShow and gUi_fnWrapText(line, gUi_fnText(str)) or gUi_fnText(""),
+			font = ifs_credits_uiFonts[entry.font or CreditsDefaults.font] or 3,
+			yellow = ((entry.ColorB or CreditsDefaults.ColorB) == 0),
+		}
+	end
+	if(not ScriptCB_UiSetList(h, "lines", lines)) then
+		gUi_fnRefused(this)
+		return
+	end
+	ScriptCB_UiSet(h, "x", 400 - this.uiTextW * 0.5)
+	ScriptCB_UiSet(h, "w", this.uiTextW)
+	ScriptCB_UiSet(h, "depth", this.uiDepth)
+	ScriptCB_UiSet(h, "text_back", gUi_fnText("common.back"))
+	ScriptCB_UiSet(h, "focus_back", this.CurButton == "_back")
+end
+
+function ifs_credits_fnUiMap(this, target)
+	local id = this.uiHover
+	if(not id) then
+		return
+	end
+	local _, _, kind, rest = string.find(id, "^(%a%a)_(.+)$")
+	gUi_fnMapCommon(this, target, kind, rest)
+end
+
 ifs_credits = NewIFShellScreen {
 	bNohelptext_accept = 1,
 	bg_texture = "ifs_credits",
+	OnUiEvent = gUi_fnOnEvent,
+
+	uiParts = function(this)
+		return { this.Lines, this.Helptext_Back }
+	end,
+
+	HandleMouse = function(this, x, y)
+		if(not this.bUi) then
+			gIFShellScreenTemplate_fnHandleMouse(this, x, y)
+			return
+		end
+		gUi_fnMouse(this, x, y, gIFShellScreenTemplate_fnHandleMouse, ifs_credits_fnUiMap, this)
+	end,
 
 	Lines = NewIFContainer {
 		ScreenRelativeX = 0,
@@ -1050,6 +1106,10 @@ ifs_credits = NewIFShellScreen {
 
 	Enter = function(this, bFwd)
 		gIFShellScreenTemplate_fnEnter(this, bFwd)
+		if(gUi_fnEnter(this, "credits.rml", "ifs_credits")) then
+			this.uiButtons = { back = this.Helptext_Back }
+		end
+		gUi_fnViews(this)
 
 		-- Start items so that the first entry is near the bottom of the screen
 		local r,b,v
@@ -1058,6 +1118,11 @@ ifs_credits = NewIFShellScreen {
 
 		this.Lines.l1.y = 0 -- set first entry to top of screen
 		ifs_credits_fnSetAllLines(this)
+		ifs_credits_fnUiSync(this)
+	end,
+
+	Exit = function(this, bFwd)
+		gUi_fnExit(this)
 	end,
 	
 
@@ -1065,6 +1130,7 @@ ifs_credits = NewIFShellScreen {
 		-- Call base class functionality
 		gIFShellScreenTemplate_fnUpdate(this, fDt)
 		ifs_credits_fnUpdate(this, fDt)
+		ifs_credits_fnUiSync(this)
 	end,
 
 	-- Overrides for most input handlers, as we want to do nothing
@@ -1118,6 +1184,10 @@ function ifs_credits_fnBuildScreen(this)
 	sr,sb=ScriptCB_GetSafeScreenInfo()
 	sr = sr * 0.62 -- angle on text blows things out of safezone by a mile, must shrink it
 	this.fScreenB = b
+	this.uiTextW = sr
+	this.uiDepth = r * w * math.sqrt(3) * 0.5
+	this.uiTopY = -60
+	this.uiBotY = b + 60
 	this.iMaxLines = math.floor(b / CreditsDefaults.MinHeight) + 5
 	this.fTextX = (r*w - sr) * 0.5 -- center text within safezone
 

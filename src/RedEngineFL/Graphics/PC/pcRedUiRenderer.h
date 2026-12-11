@@ -150,6 +150,7 @@ private:
 	bool m_cbuffer_dirty = true;
 	ID3D11SamplerState* m_sampler_state = nullptr;
 	ID3D11SamplerState* m_pLutSampler = nullptr;
+	ID3D11SamplerState* m_pGameSampler = nullptr;
 	bool m_bReady = false;
 
 	// Viewport dimensions

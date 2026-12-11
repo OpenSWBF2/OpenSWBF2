@@ -88,7 +88,48 @@ function ifs_opt_general_fnUpdateStrings(this)
 	end
 	
 	if(gPlatformStr == "PC") and this.bShellMode then
-		IFObj_fnSetVis(this.cancelbutton, ScriptCB_HasProfileChanged())
+		this.bCancelVis = ScriptCB_HasProfileChanged()
+		IFObj_fnSetVis(this.cancelbutton, this.bCancelVis)
+	end
+end
+
+function ifs_opt_general_fnUiSync(this)
+	if(not this.bUi) then
+		return
+	end
+	local h = this.uiHandle
+	local bLists = ScriptCB_UiSetList(h, "rows", (Form_UiRows(this, this.formcontainergeneral.form)))
+	bLists = ScriptCB_UiSetList(h, "tabs1", ifelem_tabmanager_fnUiTabs(this, gPCMainTabsLayout, nil)) and bLists
+	bLists = ScriptCB_UiSetList(h, "tabs2", ifelem_tabmanager_fnUiTabs(this, gPCOptionsTabsLayout, 1)) and bLists
+	if(not bLists) then
+		gUi_fnRefused(this)
+		return
+	end
+	ScriptCB_UiSet(h, "title_profile", this.uiTitleProfile or gUi_fnText(""))
+	ScriptCB_UiSet(h, "title_version", this.uiTitleVersion or gUi_fnText(""))
+	ScriptCB_UiSet(h, "text_cancel", gUi_fnText("common.cancel"))
+	ScriptCB_UiSet(h, "text_reset", gUi_fnText("common.reset"))
+	ScriptCB_UiSet(h, "text_accept", gUi_fnText("common.accept"))
+	ScriptCB_UiSet(h, "cancel_visible", this.bCancelVis and true or false)
+	local focus = 0
+	if(this.CurButton == "_back") then
+		focus = 1
+	elseif(this.CurButton == "reset") then
+		focus = 2
+	elseif(this.CurButton == "_ok") then
+		focus = 3
+	end
+	ScriptCB_UiSet(h, "focus_btn", focus)
+end
+
+function ifs_opt_general_fnUiMap(this, target)
+	local id = this.uiHover
+	if(not id) then
+		return
+	end
+	local _, _, kind, rest = string.find(id, "^(%a%a)_(.+)$")
+	if(not gUi_fnMapCommon(this, target, kind, rest)) then
+		ifelem_tabmanager_fnUiMap(this, kind, rest)
 	end
 end
 
@@ -152,7 +193,20 @@ ifs_opt_general = NewIFShellScreen {
     movieBackground = nil, -- played while the screen is displayed
 	bNohelptext_backPC = 1,
 	bg_texture = image_background,
-	
+	OnUiEvent = gUi_fnOnEvent,
+
+	uiParts = function(this)
+		return { this.formcontainergeneral, this.resetbutton, this.donebutton, this.cancelbutton }
+	end,
+
+	HandleMouse = function(this, x, y)
+		if(not this.bUi) then
+			gIFShellScreenTemplate_fnHandleMouse(this, x, y)
+			return
+		end
+		gUi_fnMouse(this, x, y, gIFShellScreenTemplate_fnHandleMouse, ifs_opt_general_fnUiMap, ifs_opt_general)
+	end,
+
 --	title = NewIFText {
 --		string = "ifs.GameOpt.title",
 --		font = "gamefont_large",
@@ -176,7 +230,11 @@ ifs_opt_general = NewIFShellScreen {
 				ScriptCB_GetShellActive() and 
 				ScriptCB_GetGameRules() ~= "metagame" and 
 				ScriptCB_GetGameRules() ~= "campaign"
-			
+			if(gUi_fnEnter(this, "opt_general.rml", "ifs_opt_general", not this.bShellMode)) then
+				this.uiForms = { this.formcontainergeneral.form }
+				this.uiButtons = { back = this.cancelbutton, reset = this.resetbutton, ok = this.donebutton }
+			end
+
 			-- if in the shell...
 			if( this.bShellMode ) then
 				-- hide done and cancel buttons
@@ -205,6 +263,7 @@ ifs_opt_general = NewIFShellScreen {
 			
 			-- dim tabs for PC Demo
 			ifs_DimTabsPCDemo(this)
+			gUi_fnViews(this)
 		end
 		
 		local generalForm = this.formcontainergeneral.form
@@ -229,7 +288,8 @@ ifs_opt_general = NewIFShellScreen {
 		ifs_opt_general_fnUpdateStrings(this)
 		
 		Form_SetValues(generalForm)
-		
+		ifs_opt_general_fnUiSync(this)
+
 		-- For foreign languages, 'reset tooltips' may need a switch to a
 		-- smaller font
 		--RoundIFButtonLabel_fnSetString(this.buttons.ttreset,"ifs.gameopt.ttreset")
@@ -267,6 +327,7 @@ ifs_opt_general = NewIFShellScreen {
 		if(gCurHiliteButton) then
 			IFButton_fnSelect(gCurHiliteButton,nil)
 		end
+		gUi_fnExit(this)
 	end,
 
 	Input_Accept = function(this) 
@@ -471,6 +532,7 @@ ifs_opt_general = NewIFShellScreen {
     Update = function(this, fDt)
         gIFShellScreenTemplate_fnUpdate(this, fDt)  -- always call base class
         Form_Update(this.formcontainergeneral.form, fDt)
+		ifs_opt_general_fnUiSync(this)
 	end
 }
 

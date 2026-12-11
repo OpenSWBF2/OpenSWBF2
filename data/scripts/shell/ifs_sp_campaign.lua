@@ -205,6 +205,103 @@ function ifs_sp_gc_fnUpdateButtonVis(this)
 	return ShowHideVerticalButtons(this.buttons,ifs_sp_gc_vbutton_layout)
 end
 
+function ifs_sp_campaign_fnUiEnter(this, rml)
+	gUi_fnEnter(this, rml, this.uiName)
+	gUi_fnViews(this)
+end
+
+function ifs_sp_campaign_fnUiParts(this)
+	return { this.buttons }
+end
+
+function ifs_sp_campaign_fnUiButtons(this)
+	local list = {}
+	local buttonlist = this.uiLayout.buttonlist
+	local shown = {}
+	local i
+	for i = 1, table.getn(buttonlist) do
+		local button = this.buttons[buttonlist[i].tag]
+		if(button and not button.hidden) then
+			table.insert(shown, i)
+		end
+	end
+	local n = table.getn(shown)
+	local w = 0
+	for i = 1, n do
+		local entry = buttonlist[shown[i]]
+		local fLeft, fTop, fRight = IFText_fnGetDisplayRect(this.buttons[entry.tag].label)
+		w = math.max(w, fRight - fLeft + gButtonWidthPad)
+		local art = 2
+		if(n > 1 and i == 1) then
+			art = 1
+		elseif(n > 1 and i == n) then
+			art = 3
+		end
+		list[i] = {
+			id = gUi_fnUStr(entry.tag),
+			text = gUi_fnText(entry.string),
+			art = art,
+			gap = entry.yAdd or 0,
+			focus = (this.CurButton == entry.tag),
+			dim = this.buttons[entry.tag].bDimmed and true or false,
+		}
+	end
+	if(this.uiLayout.HardWidthMax) then
+		w = math.min(w, this.uiLayout.HardWidthMax)
+	end
+	return list, n, w
+end
+
+function ifs_sp_campaign_fnUiSync(this)
+	if(not this.bUi) then
+		return
+	end
+	local h = this.uiHandle
+	local list, n, w = ifs_sp_campaign_fnUiButtons(this)
+	local bLists = ScriptCB_UiSetList(h, "vbuttons", list)
+	bLists = ScriptCB_UiSetList(h, "tabs1", ifelem_tabmanager_fnUiTabs(this, gPCMainTabsLayout, nil)) and bLists
+	bLists = ScriptCB_UiSetList(h, "tabs2", ifelem_tabmanager_fnUiTabs(this, gPCSinglePlayerTabsLayout, 1)) and bLists
+	if(not bLists) then
+		gUi_fnRefused(this)
+		return
+	end
+	local layout = this.uiLayout
+	ScriptCB_UiSet(h, "title_profile", this.uiTitleProfile or gUi_fnText(""))
+	ScriptCB_UiSet(h, "title_version", this.uiTitleVersion or gUi_fnText(""))
+	ScriptCB_UiSet(h, "vb_show", gUi_fnWant(this.buttons) and true or false)
+	ScriptCB_UiSet(h, "vw", w + layout.yHeight)
+	local by = gUi_fnScreenY(this.buttons.ScreenRelativeY or 0, this.buttons.y or 0)
+	ScriptCB_UiSet(h, "vtop", gUi_fnSnapY(gUi_fnSnapY(by - n * (layout.yHeight + layout.ySpacing) * 0.5) - layout.yHeight * 0.5))
+end
+
+function ifs_sp_campaign_fnUiMap(this, target)
+	local id = this.uiHover
+	if(not id) then
+		return
+	end
+	local _, _, kind, rest = string.find(id, "^(%a%a)_(.+)$")
+	if(kind == "vb") then
+		if(gUi_fnWant(this.buttons)) then
+			gUi_fnButton(this.buttons[rest])
+		end
+	elseif(not gUi_fnMapCommon(this, target, kind, rest)) then
+		ifelem_tabmanager_fnUiMap(this, kind, rest)
+	end
+end
+
+function ifs_sp_campaign_fnUiMouse(this, x, y)
+	if(not this.bUi) then
+		gIFShellScreenTemplate_fnHandleMouse(this, x, y)
+		return
+	end
+	gUi_fnMouse(this, x, y, gIFShellScreenTemplate_fnHandleMouse, ifs_sp_campaign_fnUiMap, this)
+end
+
+function ifs_sp_campaign_fnUiUpdate(this, fDt)
+	gIFShellScreenTemplate_fnUpdate(this, fDt)
+	ifs_sp_campaign_fnUiSync(this)
+end
+
 -- Callback when the "play training" dialog is done. If bResult is
 -- true, the user selected 'yes'
 function ifs_sp_campaign_fnPostAskTraining(bResult)
@@ -271,6 +368,13 @@ ifs_sp_campaign = NewIFShellScreen {
 	music           = "shell_soundtrack",
 	bg_texture = "single_player_campaign", --image_background,
 	bNohelptext_backPC = 1,
+	uiParts = ifs_sp_campaign_fnUiParts,
+	uiName = "ifs_sp_campaign",
+	uiLayout = ifs_sp_campaign_vbutton_layout,
+
+	OnUiEvent = gUi_fnOnEvent,
+	HandleMouse = ifs_sp_campaign_fnUiMouse,
+	Update = ifs_sp_campaign_fnUiUpdate,
 
 	buttons = NewIFContainer {
 		ScreenRelativeX = 0.5, -- center
@@ -280,10 +384,11 @@ ifs_sp_campaign = NewIFShellScreen {
 	Enter = function(this, bFwd)
 		--gPCBetaBuild = "brad is a crapface"
 		if(gPCBetaBuild) then
-			--ScriptCB_PopScreen()	
+			--ScriptCB_PopScreen()
 			ScriptCB_PushScreen("ifs_mpgs_login")
 			return
 		end
+		ifs_sp_campaign_fnUiEnter(this, "sp_campaign.rml")
 		-- tabs	
 		if(gPlatformStr == "PC") then
 			-- set pc profile & title version text
@@ -339,8 +444,9 @@ ifs_sp_campaign = NewIFShellScreen {
 
 		gMovieAlwaysPlay = 1
 		this.iCheatState = 0
+		ifs_sp_campaign_fnUiSync(this)
 	end,
-	
+
 	Exit = function(this, bFwd)
 		if (not bFwd) then
 			gMovieAlwaysPlay = nil
@@ -348,6 +454,7 @@ ifs_sp_campaign = NewIFShellScreen {
 		end
 
 		gIFShellScreenTemplate_fnLeave(this, bFwd)
+		gUi_fnExit(this)
 	end,
 
 	Input_Accept = function(this)
@@ -355,7 +462,7 @@ ifs_sp_campaign = NewIFShellScreen {
 		if(gPlatformStr == "PC") then
 			-- If the tab manager handled this event, then we're done
 			if( ifelem_tabmanager_HandleInputAccept(this, gPCMainTabsLayout) or
-				ifelem_tabmanager_HandleInputAccept(this, gPCSinglePlayerTabsLayout, 1) ) then			
+				ifelem_tabmanager_HandleInputAccept(this, gPCSinglePlayerTabsLayout, 1) ) then
 				return
 			end
 		end
@@ -499,6 +606,13 @@ ifs_sp_gc_main = NewIFShellScreen {
 	music           = "shell_soundtrack",
 	bg_texture = "single_player_conquest", --image_background,
 	bNohelptext_backPC = 1,
+	uiParts = ifs_sp_campaign_fnUiParts,
+	uiName = "ifs_sp_gc_main",
+	uiLayout = ifs_sp_gc_vbutton_layout,
+
+	OnUiEvent = gUi_fnOnEvent,
+	HandleMouse = ifs_sp_campaign_fnUiMouse,
+	Update = ifs_sp_campaign_fnUiUpdate,
 
 	buttons = NewIFContainer {
 		ScreenRelativeX = 0.5, -- center
@@ -506,7 +620,8 @@ ifs_sp_gc_main = NewIFShellScreen {
 	},
 
 	Enter = function(this, bFwd)
-		-- tabs	
+		ifs_sp_campaign_fnUiEnter(this, "sp_gc_main.rml")
+		-- tabs
 		if(gPlatformStr == "PC") then
 			-- set pc profile & title version text
 			UpdatePCTitleText(this)
@@ -558,8 +673,9 @@ ifs_sp_gc_main = NewIFShellScreen {
 
 		gMovieAlwaysPlay = 1
 		this.iCheatState = 0
+		ifs_sp_campaign_fnUiSync(this)
 	end,
-	
+
 	Exit = function(this, bFwd)
 		if (not bFwd) then
 			gMovieAlwaysPlay = nil
@@ -567,6 +683,7 @@ ifs_sp_gc_main = NewIFShellScreen {
 		end
 
 		gIFShellScreenTemplate_fnLeave(this, bFwd)
+		gUi_fnExit(this)
 	end,
 
 	Input_Accept = function(this)
@@ -574,7 +691,7 @@ ifs_sp_gc_main = NewIFShellScreen {
 		if(gPlatformStr == "PC") then
 			-- If the tab manager handled this event, then we're done
 			if( ifelem_tabmanager_HandleInputAccept(this, gPCMainTabsLayout) or
-				ifelem_tabmanager_HandleInputAccept(this, gPCSinglePlayerTabsLayout, 1) ) then			
+				ifelem_tabmanager_HandleInputAccept(this, gPCSinglePlayerTabsLayout, 1) ) then
 				return
 			end
 		end

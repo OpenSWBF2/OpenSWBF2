@@ -25,6 +25,12 @@ function HandleMouse_Button(this,MouseX,MouseY)
 	end
 
 	--	print("In HandleMouse_Btn. LTRB=",left,top,right,bottom, this.label.halign,this.label.valign, this.width, this.height, this.label.texth )
+	HandleMouse_Button_Apply(this)
+
+	return 1 -- yes, did hit
+end
+
+function HandleMouse_Button_Apply(this)
 	SetCurButtonTable(this)
 	if(gCurPopup) then
 	else
@@ -32,8 +38,6 @@ function HandleMouse_Button(this,MouseX,MouseY)
 			gCurScreenTable.UpdateButtons(gCurScreenTable)
 		end
 	end
-
-	return 1 -- yes, did hit
 end
 
 function HandleMouse_ButtonWindow(this,MouseX,MouseY)
@@ -48,8 +52,12 @@ function HandleMouse_ButtonWindow(this,MouseX,MouseY)
 		return nil
 	end
 
-	gMouseOverButtonWindow = this
+	HandleMouse_ButtonWindow_Apply(this)
 	return 1 -- yes, did hit
+end
+
+function HandleMouse_ButtonWindow_Apply(this)
+	gMouseOverButtonWindow = this
 end
 
 
@@ -64,10 +72,14 @@ function HandleMouse_Editbox(this,MouseX,MouseY)
 		return nil
 	end
 
-	gCurEditbox = this
-	gCurEditbox.bMouseover = 1
+	HandleMouse_Editbox_Apply(this)
 
 	return 1 -- yes, did hit
+end
+
+function HandleMouse_Editbox_Apply(this)
+	gCurEditbox = this
+	gCurEditbox.bMouseover = 1
 end
 
 function HandleMouse_Image(this,MouseX,MouseY)
@@ -79,6 +91,12 @@ function HandleMouse_Image(this,MouseX,MouseY)
 
 --	print("Over Mouse_Image...")
 
+	HandleMouse_Image_Apply(this)
+
+	return 1 -- yes, did hit
+end
+
+function HandleMouse_Image_Apply(this)
 	if(this.tag) then
 		SetCurButton(this.tag)
 		if(gCurScreenTable.UpdateButtons) then
@@ -93,8 +111,6 @@ function HandleMouse_Image(this,MouseX,MouseY)
 	end
 
 	gMouseOverImage = this
-
-	return 1 -- yes, did hit
 end
 
 function HandleMouse_Listbox(this, MouseX, MouseY)
@@ -114,10 +130,7 @@ function HandleMouse_Listbox(this, MouseX, MouseY)
 	if(this.sliderbg) then
 		local bHitSlider,fHitX,fHitY = IFObj_fnIsMouseOver(this.sliderbg, MouseX, MouseY)
 		if(bHitSlider) then
-			this.fHitX = fHitX
-			this.fHitY = fHitY
-			gMouseListBoxSlider = this
-			gbWantMousedownEvents = 1 -- want more mousedown (Input_Accept) events
+			HandleMouse_ListboxSlider_Apply(this, fHitX, fHitY)
 --			print(" HitSlider", fHitX, fHitY)
 			return 1 -- yes, did hit
 		end
@@ -132,49 +145,140 @@ function HandleMouse_Listbox(this, MouseX, MouseY)
 			-- Also recurse into the items on this row, in case any are clickable
 			HandleMouseRecurse(this[i], MouseX, MouseY)
 
-			if((this.Layout.CursorIdx ~= NewIdx) and (NewIdx <= table.getn(this.Contents))) then
-				if(not this.Layout and not this.Layout.noChangeSound) then
-					ScriptCB_SndPlaySound("shell_select_change")
-				end
-				this.Layout.CursorIdx = NewIdx
-				
-				--print( "+++this.Layout.CursorIdx = ", this.Layout.CursorIdx )
-				
-				-- Repaint self
-				ListManager_fnFillContents(this,this.Contents,this.Layout)
-				if(gCurScreenTable.UpdateUI) then
-					gCurScreenTable.UpdateUI(gCurScreenTable)
-				end
-				if(gCurScreenTable.fnClearButtonHilight) then
-					gCurScreenTable.fnClearButtonHilight(gCurScreenTable)
-				end
-			elseif (NewIdx > table.getn(this.Contents)) then
-				-- Moved off the list. Clear cursor if applicable
-				if(this.Layout.CursorIdx) then
-					this.Layout.CursorIdx = nil
-					ListManager_fnFillContents(this,this.Contents,this.Layout)
-				end
-			end
-
-			gMouseListBox = this
+			HandleMouse_Listbox_Apply(this, NewIdx)
 
 			return 1 -- yes, did hit
 		end
 	end
 end
 
+function HandleMouse_ListboxSlider_Apply(this, fHitX, fHitY)
+	this.fHitX = fHitX
+	this.fHitY = fHitY
+	gMouseListBoxSlider = this
+	gbWantMousedownEvents = 1 -- want more mousedown (Input_Accept) events
+end
+
+function HandleMouse_Listbox_Apply(this, NewIdx)
+	if((this.Layout.CursorIdx ~= NewIdx) and (NewIdx <= table.getn(this.Contents))) then
+		this.Layout.CursorIdx = NewIdx
+
+		--print( "+++this.Layout.CursorIdx = ", this.Layout.CursorIdx )
+
+		-- Repaint self
+		ListManager_fnFillContents(this,this.Contents,this.Layout)
+		if(gCurScreenTable.UpdateUI) then
+			gCurScreenTable.UpdateUI(gCurScreenTable)
+		end
+		if(gCurScreenTable.fnClearButtonHilight) then
+			gCurScreenTable.fnClearButtonHilight(gCurScreenTable)
+		end
+	elseif (NewIdx > table.getn(this.Contents)) then
+		-- Moved off the list. Clear cursor if applicable
+		if(this.Layout.CursorIdx) then
+			this.Layout.CursorIdx = nil
+			ListManager_fnFillContents(this,this.Contents,this.Layout)
+		end
+	end
+
+	gMouseListBox = this
+end
+
 
 function HandleMouse_HSlider(this,MouseX,MouseY)
 	local bHitSlider,fHitX,fHitY = IFObj_fnIsMouseOver(this.sliderbg, MouseX, MouseY)
 	if(bHitSlider) then
-		this.fHitX = fHitX
-		this.fHitY = fHitY
-		gMouseOverHorz = this
-		gbWantMousedownEvents = 1 -- want more mousedown (Input_Accept) events
+		HandleMouse_HSlider_Apply(this, fHitX, fHitY)
 		return 1 -- yes, did hit
 	end
 
 	return nil -- nope, didn't hit
+end
+
+function HandleMouse_HSlider_Apply(this, fHitX, fHitY)
+	this.fHitX = fHitX
+	this.fHitY = fHitY
+	gMouseOverHorz = this
+	gbWantMousedownEvents = 1 -- want more mousedown (Input_Accept) events
+end
+
+function gUi_fnButton(button)
+	if(not gUi_bCapable) then
+		return
+	end
+	if(type(button) ~= "table" or button.alpha == 0 or button.hidden == 1 or button.bDimmed) then
+		return
+	end
+	HandleMouse_Button_Apply(button)
+end
+
+function gUi_fnMapCommon(screen, target, kind, rest)
+	if(not gUi_bCapable) then
+		return nil
+	end
+	if(kind == "bt") then
+		gUi_fnButton(screen.uiButtons and screen.uiButtons[rest])
+	elseif(kind == "dd") then
+		local dropdown = Form_UiFind(screen, "dropdowns", rest)
+		if(dropdown) then
+			gUi_fnButton(dropdown.button)
+		end
+	elseif(kind == "sl") then
+		local slider = Form_UiFind(screen, "sliders", rest)
+		if(slider and slider.type == "hslider") then
+			HandleMouse_HSlider_Apply(slider, screen.uiHoverX, screen.uiHoverY)
+		end
+	elseif(kind == "rb") then
+		local _, _, tag, n = string.find(rest, "^(.+)_(%d+)$")
+		local group = tag and Form_UiFind(screen, "radiobuttons", tag)
+		local item = group and group[tonumber(n)]
+		if(type(item) == "table" and type(item.radiobutton) == "table") then
+			HandleMouse_Image_Apply(item.radiobutton)
+		end
+	elseif(kind == "li") then
+		gUi_fnListHit(Form_UiOpenList(screen), tonumber(rest))
+	elseif(kind == "ls" and rest == "bar") then
+		local listbox = Form_UiOpenList(screen)
+		if(listbox and listbox.sliderbg) then
+			HandleMouse_ListboxSlider_Apply(listbox, screen.uiHoverX, screen.uiHoverY)
+		end
+	else
+		return nil
+	end
+	return 1
+end
+
+function gUi_fnMouse(target, x, y, fnDefault, fnMap, screen)
+	if(not gUi_bCapable) then
+		fnDefault(target, x, y)
+		return
+	end
+	local entryHorz = gMouseOverHorz
+	local entryListSlider = gMouseListBoxSlider
+	local entryImage = gMouseOverImage
+	local entryButton = target.CurButton
+	local entryList = gMouseListBox
+	local entryEdit = gCurEditbox
+	gMouseListBox = nil
+	gUi_bDeferEdit = 1
+	fnDefault(target, x, y)
+	gUi_bDeferEdit = nil
+	if(not (target.CurButton or gMouseOverHorz or gMouseListBox or gMouseListBoxSlider or gMouseOverImage or
+			gMouseOverButtonWindow or (gCurEditbox and gCurEditbox.bMouseover))) then
+		fnMap(screen, target)
+		if(((not entryHorz) and gMouseOverHorz) or ((not entryListSlider) and gMouseListBoxSlider) or
+				((not entryImage) and gMouseOverImage) or (entryButton ~= target.CurButton) or
+				((not entryEdit) and gCurEditbox and (not gCurEditbox.noChangeSound))) then
+			if(target.CurButton or gCurEditbox or gMouseOverImage or gMouseListBoxSlider or gMouseOverHorz) then
+				ScriptCB_SndPlaySound("shell_select_change")
+			end
+		end
+	end
+	gHandleMouse_fnEditFocus(entryEdit)
+	if(entryList and (not gMouseListBox) and entryList.Layout.CursorIdx) then
+		entryList.Layout.CursorIdx = nil
+		ListManager_fnFillContents(entryList, entryList.Contents, entryList.Layout)
+	end
 end
 
 function ifutil_mouse_fnListSortCB(a, b)
@@ -296,12 +400,25 @@ function gHandleMouse(this, MouseX,MouseY)
 		end
 	end
 
+	if(not gUi_bDeferEdit) then
+		gHandleMouse_fnEditFocus(EntryEditbox)
+	end
+
+	-- If moved off this listbox this frame, then must clear cursor
+	if((EntryMouseListBox) and (not gMouseListBox) and (EntryMouseListBox.Layout.CursorIdx)) then
+		EntryMouseListBox.Layout.CursorIdx = nil
+		ListManager_fnFillContents(EntryMouseListBox,EntryMouseListBox.Contents,EntryMouseListBox.Layout)
+	end
+
+end
+
+function gHandleMouse_fnEditFocus(EntryEditbox)
 	-- Focus-follows-mouse is the OneTrueWay(tm). [Don't like it? Here's a nickel,
 	-- kid, buy yourself a better computer]
 	--
 	-- But, since whiners complain, be sloppy about edit boxes. They'll keep
 	-- focus until you go to another
-	if((EntryEditbox) and (EntryEditbox.bStickyFocus) and 
+	if((EntryEditbox) and (EntryEditbox.bStickyFocus) and
 		 ((not EntryEditbox.alpha) or (EntryEditbox.alpha > 0))) then
 		gMouseOverEditbox = gCurEditbox
 		gCurEditbox = EntryEditbox
@@ -318,11 +435,4 @@ function gHandleMouse(this, MouseX,MouseY)
 			IFEditbox_fnHilight(gCurEditbox, 1)
 		end
 	end
-
-	-- If moved off this listbox this frame, then must clear cursor
-	if((EntryMouseListBox) and (not gMouseListBox) and (EntryMouseListBox.Layout.CursorIdx)) then
-		EntryMouseListBox.Layout.CursorIdx = nil
-		ListManager_fnFillContents(EntryMouseListBox,EntryMouseListBox.Contents,EntryMouseListBox.Layout)
-	end
-
 end

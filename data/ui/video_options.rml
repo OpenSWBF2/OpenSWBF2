@@ -4,6 +4,18 @@
 <link type="text/rcss" href="video_options.rcss"/>
 </head>
 <body data-model="video_options">
+<div class="pctitle-left text gamefont_tiny">{{v.title_profile}}</div>
+<div class="pctitle-right text gamefont_tiny">{{v.title_version}}</div>
+<div class="gamefont_medium">
+<div class="tabslot" data-for="t : v.tabs1" data-visible="t.show" data-style-opacity="t.a * 1" data-style-top="t.y + 'dp'">
+<div class="tab" data-class-sel="t.sel" data-class-focus="t.hot" data-class-pulse="t.pulse" data-style-left="t.al + 'dp'" data-style-top="t.at + 'dp'" data-style-width="t.aw + 'dp'" data-style-height="t.ah + 'dp'"><div class="tabcap" data-style-top="t.ct + 'dp'" data-style-width="t.bw + 'dp'" data-style-filter="t.a < 1 ? 'opacity(' + t.a + ')' : 'none'"><div class="caption text">{{t.text}}</div></div></div>
+<div class="hit tbhit" data-attr-id="'tb_1_' + t.id" data-style-left="(t.x - t.w * 0.5) + 'dp'" data-style-width="t.w + 'dp'"></div>
+</div>
+<div class="tabslot" data-for="t : v.tabs2" data-visible="t.show" data-style-opacity="t.a * 1" data-style-top="t.y + 'dp'">
+<div class="tab" data-class-sel="t.sel" data-class-focus="t.hot" data-class-pulse="t.pulse" data-style-left="t.al + 'dp'" data-style-top="t.at + 'dp'" data-style-width="t.aw + 'dp'" data-style-height="t.ah + 'dp'"><div class="tabcap" data-style-top="t.ct + 'dp'" data-style-width="t.bw + 'dp'" data-style-filter="t.a < 1 ? 'opacity(' + t.a + ')' : 'none'"><div class="caption text">{{t.text}}</div></div></div>
+<div class="hit tbhit" data-attr-id="'tb_2_' + t.id" data-style-left="(t.x - t.w * 0.5) + 'dp'" data-style-width="t.w + 'dp'"></div>
+</div>
+</div>
 <div class="title text gamefont_medium" style="left: 33dp;">{{v.title_general}}</div>
 <div class="title text gamefont_medium" style="left: 414dp;">{{v.title_custom}}</div>
 <div class="column gamefont_tiny" style="left: 213dp;">
@@ -41,7 +53,7 @@
 </div>
 </div>
 <div class="listbox gamefont_tiny" data-if="v.list_open" data-style-left="(v.list_col == 1 ? 556 : 175) + 'dp'" data-style-top="(112 + 23 * v.list_row) + 'dp'" data-style-height="(v.list_show * 21 + 30) + 'dp'">
-<div class="listslot" data-for="item : v.list">
+<div class="listslot" data-for="item : v.list" data-visible="item.show">
 <div class="listrow hit" data-attr-id="'li_' + item.n" data-style-left="(v.list_bar ? 3 : 11) + 'dp'" data-style-top="(8.5 + 21 * it_index) + 'dp'">
 <div class="list-cursor" data-if="item.sel"></div>
 <div class="list-hilight" data-if="item.hover"></div>
@@ -50,19 +62,11 @@
 </div>
 <div class="list-bar hit" id="ls_bar" data-if="v.list_bar"><div class="list-tab" data-style-top="(v.list_tab_y * 1) + 'dp'" data-style-height="(v.list_tab_h * 1) + 'dp'"></div></div>
 </div>
-<div class="bottom button gamefont_medium" style="left: 28.5dp; width: 169.4dp;" data-if="v.cancel_visible" data-class-focus="v.focus_btn == 1"><div class="caption text" style="width: 150dp;">{{v.text_cancel}}</div></div>
+<div class="bottom button back gamefont_medium" data-if="v.cancel_visible" data-class-focus="v.focus_btn == 1"><div class="caption text">{{v.text_cancel}}</div></div>
 <div class="bottom button gamefont_medium" style="left: 276dp; width: 244.8dp;" data-class-focus="v.focus_btn == 2"><div class="caption text" style="width: 225dp;">{{v.text_autodetect}}</div></div>
 <div class="bottom button gamefont_medium" style="left: 598.5dp; width: 169.4dp;" data-class-focus="v.focus_btn == 3"><div class="caption text" style="width: 150dp;">{{v.text_apply}}</div></div>
-<div class="hit bthit" id="bt_cancel" style="left: 34dp; width: 150dp;" data-if="v.cancel_visible"></div>
+<div class="hit bthit backhit" id="bt_cancel" data-if="v.cancel_visible"></div>
 <div class="hit bthit" id="bt_autodetect" style="left: 281.5dp; width: 225dp;"></div>
 <div class="hit bthit" id="bt_apply" style="left: 604dp; width: 150dp;"></div>
-<div class="popup" data-if="v.popup_open" data-style-left="(v.popup_x * 1) + 'dp'" data-style-top="(v.popup_y * 1) + 'dp'" data-style-width="(v.popup_w * 1) + 'dp'" data-style-height="(v.popup_h * 1) + 'dp'"></div>
-<div class="popup-text text gamefont_small" data-if="v.popup_open" data-style-left="(v.popup_x + 8) + 'dp'" data-style-top="(v.popup_ty * 1) + 'dp'" data-style-width="(v.popup_w - 16) + 'dp'">{{v.popup_text}}</div>
-<div class="pbutton pb-top gamefont_small" data-if="v.yes_show" data-class-focus="v.popup_focus == 1" data-style-left="(v.yes_cx - v.popup_bw * 0.5 - 12) + 'dp'" data-style-top="(v.yes_y - 11.5) + 'dp'" data-style-width="(v.popup_bw + 23) + 'dp'"><div class="caption text">{{v.yes_text}}</div></div>
-<div class="pbutton pb-bot gamefont_small" data-if="v.no_show" data-class-focus="v.popup_focus == 2" data-style-left="(v.no_cx - v.popup_bw * 0.5 - 12) + 'dp'" data-style-top="(v.no_y - 11.5) + 'dp'" data-style-width="(v.popup_bw + 23) + 'dp'"><div class="caption text">{{v.no_text}}</div></div>
-<div class="pbutton pb-mid gamefont_small" data-if="v.ok_show" data-class-focus="v.popup_focus == 3" data-style-left="(v.ok_cx - v.popup_bw * 0.5 - 12) + 'dp'" data-style-top="(v.ok_y - 11.5) + 'dp'" data-style-width="(v.popup_bw + 23) + 'dp'"><div class="caption text">{{v.ok_text}}</div></div>
-<div class="hit pphit" id="pp_yes" data-if="v.yes_show" data-style-left="(v.yes_x * 1) + 'dp'" data-style-top="(v.yes_y - 13.5) + 'dp'"></div>
-<div class="hit pphit" id="pp_no" data-if="v.no_show" data-style-left="(v.no_x * 1) + 'dp'" data-style-top="(v.no_y - 13.5) + 'dp'"></div>
-<div class="hit pphit" id="pp_ok" data-if="v.ok_show" data-style-left="(v.ok_x * 1) + 'dp'" data-style-top="(v.ok_y - 13.5) + 'dp'"></div>
 </body>
 </rml>
