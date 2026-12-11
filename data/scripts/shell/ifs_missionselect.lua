@@ -551,8 +551,278 @@ function ifs_missionselect_ChangeMovieFile(movieFile)
 	
 end
 
+function ifs_missionselect_fnUiList(this, h, prefix, listbox, contents, ox, oy, bPlay, frames, bars)
+	local layout = listbox.Layout
+	local cx = ox + listbox.x
+	local cy = oy + listbox.y
+	local r1 = listbox[1]
+	local step = layout.yHeight + layout.ySpacing
+	local count = table.getn(contents)
+	local first = layout.FirstShownIdx or 1
+	ScriptCB_UiSet(h, prefix .. "_step", step)
+	ScriptCB_UiSet(h, prefix .. "_tl", cx + r1.x + r1.map.x)
+	ScriptCB_UiSet(h, prefix .. "_tt", gUi_fnTextTop("gamefont_tiny", gUi_fnSnapY(gUi_fnSnapY(gUi_fnSnapY(cy) + r1.y) + r1.map.y), r1.map.uiTextH, "vcenter"))
+	ScriptCB_UiSet(h, prefix .. "_tw", r1.map.uiTextW)
+	ScriptCB_UiSet(h, prefix .. "_hl", cx + r1.x)
+	ScriptCB_UiSet(h, prefix .. "_ht", cy + r1.y - layout.yHeight * 0.5)
+	ScriptCB_UiSet(h, prefix .. "_hw", layout.width)
+	ScriptCB_UiSet(h, prefix .. "_hh", layout.yHeight)
+	if(bPlay) then
+		local _, _, l1, t1, r1r = gUi_fnImg(r1.icon)
+		local _, _, l2 = gUi_fnImg(r1.icon2)
+		ScriptCB_UiSet(h, prefix .. "_i1", cx + r1.x + l1)
+		ScriptCB_UiSet(h, prefix .. "_i2", cx + r1.x + l2)
+		ScriptCB_UiSet(h, prefix .. "_it", cy + r1.y + t1)
+		ScriptCB_UiSet(h, prefix .. "_is", r1r - l1)
+	end
+	local rows = {}
+	local i
+	for i = 1, layout.showcount do
+		local row = listbox[i]
+		local idx = first + i - 1
+		local data = contents[idx]
+		local bShow = IFObj_fnGetVis(row.map)
+		local t1 = nil
+		local t2 = nil
+		if(bPlay) then
+			bShow = bShow and IFObj_fnGetVis(row)
+			t1 = IFObj_fnGetVis(row.icon) and gUi_fnIcon(row.icon)
+			t2 = IFObj_fnGetVis(row.icon2) and gUi_fnIcon(row.icon2)
+		end
+		rows[i] = {
+			n = idx,
+			show = (bShow and data) and true or false,
+			text = gUi_fnObjText(row.map),
+			red = (data and data.bSelected) and true or false,
+			mod = (data and not data.bSelected and data.isModLevel) and true or false,
+			hit = (idx <= count) and true or false,
+			i1 = t1 and true or false,
+			i2 = t2 and true or false,
+			t1 = gUi_fnUStr(t1 or ""),
+			t2 = gUi_fnUStr(t2 or ""),
+		}
+	end
+	table.insert(frames, gUi_fnFrame(listbox.cursor, cx, cy, false))
+	table.insert(frames, gUi_fnFrame(listbox.hilight, cx, cy, true))
+	local sb = listbox.sliderbg
+	local sf = listbox.sliderfg
+	local sbx = gUi_fnImg(sb)
+	local _, _, _, ft, _, fb = gUi_fnImg(sf)
+	local tt = ft - layout.slider_top
+	local th = fb - ft
+	table.insert(bars, {
+		id = gUi_fnUStr(prefix == "ml" and "m" or "p"),
+		show = IFObj_fnGetVis(sb) and true or false,
+		hit = (count > 0),
+		l = cx + sbx,
+		t = cy + layout.slider_top,
+		h = layout.slider_bot - layout.slider_top,
+		tab = (IFObj_fnGetVis(sf) and tt == tt and th == th) and true or false,
+		tt = (tt == tt) and tt or 0,
+		th = (th == th) and th or 0,
+	})
+	return rows
+end
+
+function ifs_missionselect_fnUiCheck(id, base_x, base_y, check, icon, text, bOn, bShow)
+	local cx, cy, cl, ct, cr, cb = gUi_fnImg(check)
+	local ix, iy, il, it = gUi_fnImg(icon)
+	local l = math.min(cl, cr)
+	local t = math.min(ct, cb)
+	return {
+		id = gUi_fnUStr(id),
+		show = bShow and true or false,
+		on = bOn and true or false,
+		flash = (gMouseOverImage == check),
+		cl = base_x + cx + l,
+		ct = base_y + cy + t,
+		il = base_x + ix + il,
+		it = base_y + iy + it,
+		icon = gUi_fnUStr(gUi_fnIcon(icon) or ""),
+		tl = base_x + text.x,
+		tt = gUi_fnTextTop("gamefont_super_tiny", gUi_fnSnapY(base_y) + text.y, text.uiTextH, "vcenter"),
+		text = gUi_fnObjText(text),
+		hl = base_x + cx + l,
+		ht = base_y + cy + t,
+		hw = math.abs(cr - cl) + (check.hotspot_width or 0),
+		hh = math.abs(cb - ct),
+	}
+end
+
+function ifs_missionselect_fnUiSyncLists(this, h, ox, oy)
+	local frames = {}
+	local bars = {}
+	local maps = ifs_missionselect_fnUiList(this, h, "ml", this.MapListbox, this.MapListbox.Contents or {}, ox, oy, nil, frames, bars)
+	local plays = ifs_missionselect_fnUiList(this, h, "pl", this.PlayListbox, gPickedMapList, ox, oy, 1, frames, bars)
+	local ib = this.InfoboxBot
+	local wins = {
+		gUi_fnWin(this.MapListbox, ox, oy),
+		gUi_fnWin(this.ModeListbox, ox, oy),
+		gUi_fnWin(this.EraListbox, ox, oy),
+		gUi_fnWin(this.PlayListbox, ox, oy),
+		gUi_fnWin(ib.InfoListbox, gUi_fnScreenX(ib.ScreenRelativeX or 0, ib.x), gUi_fnScreenY(ib.ScreenRelativeY or 0, ib.y)),
+	}
+	if(not gUi_fnWant(ib)) then
+		wins[5].show = false
+	end
+	local checks = {}
+	local mc = this.mode_checkbox
+	local i
+	for i = 1, 6 do
+		local box = mc[i]
+		if(box) then
+			local tex = box.checkbox.uiTexture or box.checkbox.texture
+			table.insert(checks, ifs_missionselect_fnUiCheck("" .. i, ox + mc.x + (box.x or 0), oy + mc.y + (box.y or 0),
+				box.checkbox, box.icon, box.text, tex == "check_yes", IFObj_fnGetVis(box)))
+		end
+	end
+	local eras = { this.Era_C_box, this.Era_G_box }
+	for i = 1, 2 do
+		local box = eras[i]
+		local tex = box.Check_Era.uiTexture or box.Check_Era.texture
+		table.insert(checks, ifs_missionselect_fnUiCheck("e" .. i, ox + box.x, oy + box.y,
+			box.Check_Era, box.Icon2_Era, box.Text_Era, tex == "check_yes", IFObj_fnGetVis(box)))
+	end
+	local mb = this.map_buttons
+	local mx = ox + mb.x
+	local my = oy + mb.y
+	local btns = {}
+	local names = { "selectall", "add", "launch", "remove", "removeall" }
+	local parts = { mb.select_btn, mb.add_btn, mb.launch_btn, mb.remove_btn, mb.remove_all_btn }
+	for i = 1, 5 do
+		table.insert(btns, gUi_fnButtonRecord(names[i], parts[i], mx, my, true))
+	end
+	local arrows = {}
+	local imgs = { mb.up_btn, mb.down_btn }
+	local arrowIds = { "up", "down" }
+	for i = 1, 2 do
+		local img = imgs[i]
+		local x, y, l, t, r, b = gUi_fnImg(img)
+		table.insert(arrows, {
+			id = gUi_fnUStr(arrowIds[i]),
+			show = IFObj_fnGetVis(img) and true or false,
+			flash = (gMouseOverImage == img),
+			flip = (t > b),
+			l = mx + x + math.min(l, r),
+			t = my + y + math.min(t, b),
+		})
+	end
+	local bLists = ScriptCB_UiSetList(h, "maps", maps)
+	bLists = ScriptCB_UiSetList(h, "plays", plays) and bLists
+	bLists = ScriptCB_UiSetList(h, "frames", frames) and bLists
+	bLists = ScriptCB_UiSetList(h, "bars", bars) and bLists
+	bLists = ScriptCB_UiSetList(h, "wins", wins) and bLists
+	bLists = ScriptCB_UiSetList(h, "checks", checks) and bLists
+	bLists = ScriptCB_UiSetList(h, "btns", btns) and bLists
+	bLists = ScriptCB_UiSetList(h, "arrows", arrows) and bLists
+	return bLists
+end
+
+function ifs_missionselect_fnUiSyncTexts(this, h, ox, oy)
+	local ib = this.InfoboxBot
+	ScriptCB_UiSet(h, "title_profile", this.uiTitleProfile or gUi_fnText(""))
+	ScriptCB_UiSet(h, "title_version", this.uiTitleVersion or gUi_fnText(""))
+	local ob = this.option_buttons
+	local st = ob.setting
+	ScriptCB_UiSet(h, "set_show", (gUi_fnWant(ob) and IFObj_fnGetVis(st)) and true or false)
+	ScriptCB_UiSet(h, "set_text", gUi_fnObjText(st))
+	ScriptCB_UiSet(h, "set_l", ox + ob.x + st.x)
+	ScriptCB_UiSet(h, "set_t", gUi_fnTextTop("gamefont_tiny", gUi_fnSnapY(oy + ob.y) + st.y, st.uiTextH, "vcenter"))
+	ScriptCB_UiSet(h, "info_show", gUi_fnWant(ib) and true or false)
+	ScriptCB_UiSet(h, "info_l", ox + ib.x + ib.Text1.x)
+	ScriptCB_UiSet(h, "info_t", gUi_fnTextTop("gamefont_tiny", gUi_fnScreenY(ib.ScreenRelativeY or 0, ib.y) + ib.Text1.y, 0, "top"))
+	ScriptCB_UiSet(h, "info_w", ib.Text1.uiTextW)
+	ScriptCB_UiSet(h, "info1", gUi_fnWrapText(ib.Text1))
+	ScriptCB_UiSet(h, "info2", gUi_fnWrapText(ib.Text2))
+	ScriptCB_UiSet(h, "info3", gUi_fnWrapText(ib.Text3))
+end
+
+function ifs_missionselect_fnUiSync(this)
+	if(not this.bUi) then
+		return
+	end
+	local h = this.uiHandle
+	local sw, sh = ScriptCB_GetSafeScreenInfo()
+	local ox = 400 - 0.5 * sw
+	local oy = 300 - 0.5 * sh
+	local bLists = ifs_missionselect_fnUiSyncLists(this, h, ox, oy)
+	bLists = ScriptCB_UiSetList(h, "tabs1", ifelem_tabmanager_fnUiTabs(this, gPCMainTabsLayout, nil)) and bLists
+	bLists = ScriptCB_UiSetList(h, "tabs2", ifelem_tabmanager_fnUiTabs(this, gPCSinglePlayerTabsLayout, 1)) and bLists
+	bLists = ScriptCB_UiSetList(h, "tabs3", ifelem_tabmanager_fnUiTabs(this, gPCMultiPlayerSettingsTabsLayout, 2)) and bLists
+	if(not bLists) then
+		gUi_fnRefused(this)
+		return
+	end
+	ifs_missionselect_fnUiSyncTexts(this, h, ox, oy)
+	local co = this.cheatOutput
+	ScriptCB_UiSet(h, "cheat_show", gUi_fnWant(co) and true or false)
+	ScriptCB_UiSet(h, "cheat_text", gUi_fnWrapText(co))
+	ScriptCB_UiSet(h, "cheat_l", ox + co.x)
+	ScriptCB_UiSet(h, "cheat_t", gUi_fnTextTop("gamefont_tiny", oy + co.y, co.uiTextH, "vcenter"))
+	ScriptCB_UiSet(h, "cheat_w", co.uiTextW)
+end
+
+function ifs_missionselect_fnUiMap(this, target)
+	local id = this.uiHover
+	if(not id) then
+		return
+	end
+	local _, _, kind, rest = string.find(id, "^(%a%a)_(.+)$")
+	local _, _, which, n = string.find(rest or "", "^([mp])_(%d+)$")
+	local listbox = nil
+	if(which == "m" or rest == "m") then
+		listbox = this.MapListbox
+	elseif(which == "p" or rest == "p") then
+		listbox = this.PlayListbox
+	end
+	if(kind == "li" and listbox and n) then
+		gUi_fnListHit(listbox, tonumber(n))
+	elseif(kind == "ls" and listbox) then
+		if(listbox.Contents and table.getn(listbox.Contents) > 0 and listbox.sliderbg) then
+			HandleMouse_ListboxSlider_Apply(listbox, this.uiHoverX, this.uiHoverY)
+		end
+	elseif(kind == "ck") then
+		local _, _, era = string.find(rest, "^e(%d)$")
+		local img = nil
+		if(era == "1") then
+			img = this.Era_C_box.Check_Era
+		elseif(era == "2") then
+			img = this.Era_G_box.Check_Era
+		elseif(this.mode_checkbox[tonumber(rest) or 0]) then
+			img = this.mode_checkbox[tonumber(rest)].checkbox
+		end
+		if(img) then
+			HandleMouse_Image_Apply(img)
+		end
+	elseif(kind == "ar") then
+		if(rest == "up") then
+			HandleMouse_Image_Apply(this.map_buttons.up_btn)
+		elseif(rest == "down") then
+			HandleMouse_Image_Apply(this.map_buttons.down_btn)
+		end
+	elseif(not gUi_fnMapCommon(this, target, kind, rest)) then
+		ifelem_tabmanager_fnUiMap(this, kind, rest)
+	end
+end
+
 ifs_missionselect = NewIFShellScreen {
 	nologo = 1,
+	OnUiEvent = gUi_fnOnEvent,
+
+	uiParts = function(this)
+		return { this.MapListbox, this.ModeListbox, this.EraListbox, this.PlayListbox, this.InfoboxBot,
+			this.mode_checkbox, this.Era_C_box.Check_Era, this.Era_C_box.Text_Era, this.Era_C_box.Icon2_Era,
+			this.Era_G_box.Check_Era, this.Era_G_box.Text_Era, this.Era_G_box.Icon2_Era, this.map_buttons,
+			this.option_buttons, this.cheatOutput }
+	end,
+
+	HandleMouse = function(this, x, y)
+		if(not this.bUi) then
+			gIFShellScreenTemplate_fnHandleMouse(this, x, y)
+			return
+		end
+		gUi_fnMouse(this, x, y, gIFShellScreenTemplate_fnHandleMouse, ifs_missionselect_fnUiMap, this)
+	end,
 	bg_texture = "iface_bgmeta_space",
 	movieBackground = nil,
 	bNohelptext_backPC = 1,
@@ -712,9 +982,17 @@ ifs_missionselect = NewIFShellScreen {
 		--IFObj_fnSetVis( this.listboxR, nil )
 		--IFObj_fnSetVis( this.listboxL, nil )
 		IFObj_fnSetVis( this.OrderButton, nil )
-		
+
 		-- init Mode and Era checkbox
-		-- ifs_missionselect_pcMulti_fnInitModeEra( this )		
+		-- ifs_missionselect_pcMulti_fnInitModeEra( this )
+
+		if(gUi_fnEnter(this, "missionselect.rml", "ifs_missionselect")) then
+			local mb = this.map_buttons
+			this.uiButtons = { selectall = mb.select_btn, add = mb.add_btn, launch = mb.launch_btn,
+				remove = mb.remove_btn, removeall = mb.remove_all_btn }
+		end
+		gUi_fnViews(this)
+		ifs_missionselect_fnUiSync(this)
 	end,
 
 	Exit = function(this, bFwd)
@@ -724,6 +1002,7 @@ ifs_missionselect = NewIFShellScreen {
 		end
 		-- stop the current movie
 		ifelem_shellscreen_fnStopMovie()
+		gUi_fnExit(this)
 	end,
 	
 	Update = function(this, fDt)
@@ -749,7 +1028,8 @@ ifs_missionselect = NewIFShellScreen {
 		ifs_missionselect_pcMulti_fnUpdateLists( this )
 
 		-- press shift/ctrl key
-		ifs_missionselect_pcMulti_fnUpdateKeyboard( this )		
+		ifs_missionselect_pcMulti_fnUpdateKeyboard( this )
+		ifs_missionselect_fnUiSync(this)
 	end,
 	
 

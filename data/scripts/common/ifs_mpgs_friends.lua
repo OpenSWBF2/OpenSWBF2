@@ -372,6 +372,148 @@ function ifs_mpgs_friends_fnPCShowHideButton( this )
 	
 end
 
+function ifs_mpgs_friends_fnUiEnter(this)
+	gUi_fnEnter(this, "mpgs_friends.rml", "ifs_mpgs_friends")
+	local fb = this.friend_buttons
+	this.uiButtons = { accept = fb.accept_btn, decline = fb.decline_btn, join = fb.join_btn, remove = fb.remove_btn,
+		passok = this.PassBox.passokbutton }
+	gUi_fnViews(this)
+end
+
+function ifs_mpgs_friends_fnUiAlpha(obj)
+	return (ScriptCB_IFObj_GetAlpha(obj.cp) or 255) / 255
+end
+
+function ifs_mpgs_friends_fnUiList(this, h, sw, sh)
+	local lb = this.listbox
+	local layout = gsfriends_listbox_layout
+	local ox, oy = gUi_fnOrigin(lb, sw, sh)
+	local r1 = lb[1]
+	local cx, cy = gUi_fnGeo(h, "m", lb, layout, r1.namefield, ox, oy, layout.font)
+	ScriptCB_UiSet(h, "m_w1", gUi_fnCol(h, "m_c1", cx + r1.x, r1.namefield))
+	local bShow = gUi_fnWant(lb)
+	local count = table.getn(lb.Contents or {})
+	local first = layout.FirstShownIdx or 1
+	local rows = {}
+	local i
+	for i = 1, layout.showcount do
+		local row = lb[i]
+		rows[i] = {
+			n = first + i - 1,
+			show = (bShow and IFObj_fnGetVis(row)) and true or false,
+			hit = (bShow and count > 0) and true or false,
+			sel = (first + i - 1 == layout.SelectedIdx),
+			text = gUi_fnNet(row.namefield),
+		}
+	end
+	local frames = {}
+	local bars = {}
+	gUi_fnFrames(lb, cx, cy, bShow, frames)
+	table.insert(bars, gUi_fnBar("m", lb, layout, cx, cy, bShow))
+	return rows, frames, bars, gUi_fnWin(lb, ox, oy, "gamefont_super_tiny")
+end
+
+function ifs_mpgs_friends_fnUiSync(this)
+	if(not this.bUi) then
+		return
+	end
+	local h = this.uiHandle
+	local sw, sh = ScriptCB_GetSafeScreenInfo()
+	local rows, frames, bars, lwin = ifs_mpgs_friends_fnUiList(this, h, sw, sh)
+	local ib = this.infobox
+	local ix, iy = gUi_fnOrigin(ib, sw, sh)
+	local iwin = gUi_fnWin(ib, ix, iy, "gamefont_super_tiny")
+	local fb = this.friend_buttons
+	local fx, fy = gUi_fnOrigin(fb, sw, sh)
+	fx = fx + (fb.x or 0)
+	fy = fy + (fb.y or 0)
+	local bFb = gUi_fnWant(fb)
+	local btns = {
+		gUi_fnSmallButtonRecord("accept", fb.accept_btn, fx, fy, bFb),
+		gUi_fnSmallButtonRecord("decline", fb.decline_btn, fx, fy, bFb),
+		gUi_fnSmallButtonRecord("join", fb.join_btn, fx, fy, bFb),
+		gUi_fnSmallButtonRecord("remove", fb.remove_btn, fx, fy, bFb),
+	}
+	local pb = this.PassBox
+	local px, py = gUi_fnOrigin(pb, sw, sh)
+	local bPass = gUi_fnWant(pb)
+	local bLists = ScriptCB_UiSetList(h, "rows", rows)
+	bLists = ScriptCB_UiSetList(h, "frames", frames) and bLists
+	bLists = ScriptCB_UiSetList(h, "bars", bars) and bLists
+	bLists = ScriptCB_UiSetList(h, "wins", { lwin, iwin }) and bLists
+	bLists = ScriptCB_UiSetList(h, "btns", btns) and bLists
+	bLists = ScriptCB_UiSetList(h, "pbtns", { gUi_fnButtonRecord("passok", pb.passokbutton, px, py, bPass) }) and bLists
+	bLists = ScriptCB_UiSetList(h, "tabs1", ifelem_tabmanager_fnUiTabs(this, gPCMainTabsLayout, nil)) and bLists
+	bLists = ScriptCB_UiSetList(h, "tabs2", ifelem_tabmanager_fnUiTabs(this, gPCMultiPlayerTabsLayout, 1)) and bLists
+	if(not bLists) then
+		gUi_fnRefused(this)
+		return
+	end
+	ScriptCB_UiSet(h, "title_profile", this.uiTitleProfile or gUi_fnText(""))
+	ScriptCB_UiSet(h, "title_version", this.uiTitleVersion or gUi_fnText(""))
+	ScriptCB_UiSet(h, "fh_med", ScriptCB_GetFontHeight("gamefont_medium"))
+	ScriptCB_UiSet(h, "la_fade", ifs_mpgs_friends_fnUiAlpha(this.listbox))
+	ScriptCB_UiSet(h, "ib_fade", ifs_mpgs_friends_fnUiAlpha(ib))
+	local tt = this.title
+	local tx, ty = gUi_fnOrigin(tt, sw, sh)
+	ScriptCB_UiSet(h, "tt_show", gUi_fnWant(tt) and true or false)
+	ScriptCB_UiSet(h, "tt_text", gUi_fnObjText(tt))
+	ScriptCB_UiSet(h, "tt_l", tx + tt.x)
+	ScriptCB_UiSet(h, "tt_t", gUi_fnTextTop("gamefont_large", gUi_fnScreenY(tt.ScreenRelativeY, tt.y), 0, "top"))
+	ScriptCB_UiSet(h, "tt_w", tt.uiTextW)
+	local it = ib.text
+	ScriptCB_UiSet(h, "it_text", gUi_fnWrapText(it, gUi_fnNet(it)))
+	ScriptCB_UiSet(h, "it_l", ix + ib.x + it.x)
+	ScriptCB_UiSet(h, "it_t", iy + ib.y + it.y)
+	ScriptCB_UiSet(h, "it_w", it.uiTextW)
+	ScriptCB_UiSet(h, "it_h", it.uiTextH)
+	gUi_fnLoginAs(this, h, sw, sh)
+	local pe = pb.passedit
+	local pt = pb.title
+	local pr = IFEditbox_fnUiRecord(pe, gUi_fnScreenY(pb.ScreenRelativeY, pb.y or 0) + (pe.y or 0), py + (pe.y or 0) - pe.height * 0.5)
+	ScriptCB_UiSet(h, "pass_show", bPass and true or false)
+	ScriptCB_UiSet(h, "pass_title", gUi_fnObjText(pt))
+	ScriptCB_UiSet(h, "pass_tl", px + pt.x)
+	ScriptCB_UiSet(h, "pass_tt", gUi_fnTextTop("gamefont_large", gUi_fnScreenY(pb.ScreenRelativeY, pb.y or 0) + pt.y, 0, "top"))
+	ScriptCB_UiSet(h, "pass_l", px + (pe.x or 0) - pe.width * 0.5)
+	ScriptCB_UiSet(h, "pass_t", py + (pe.y or 0) - pe.height * 0.5)
+	ScriptCB_UiSet(h, "pass_w", pe.width)
+	ScriptCB_UiSet(h, "pass_h", pe.height)
+	ScriptCB_UiSet(h, "pass_text", pr.text)
+	ScriptCB_UiSet(h, "pass_focus", pr.focus)
+	ScriptCB_UiSet(h, "pass_caret", pr.caret)
+	ScriptCB_UiSet(h, "pass_et", pr.tt)
+end
+
+function ifs_mpgs_friends_fnUiMap(this, target)
+	local id = this.uiHover
+	if(not id) then
+		return
+	end
+	local _, _, kind, rest = string.find(id, "^(%a%a)_(.+)$")
+	local _, _, n = string.find(rest or "", "^m_(%d+)$")
+	if(kind == "li" and n) then
+		gUi_fnListHit(this.listbox, tonumber(n))
+	elseif(kind == "ls") then
+		local lb = this.listbox
+		if(lb.Contents and table.getn(lb.Contents) > 0 and lb.sliderbg) then
+			HandleMouse_ListboxSlider_Apply(lb, this.uiHoverX, this.uiHoverY)
+		end
+	elseif(kind == "eb") then
+		HandleMouse_Editbox_Apply(this.PassBox.passedit)
+	elseif(not gUi_fnMapCommon(this, target, kind, rest)) then
+		ifelem_tabmanager_fnUiMap(this, kind, rest)
+	end
+end
+
+function ifs_mpgs_friends_fnUiMouse(this, x, y)
+	if(not this.bUi) then
+		gIFShellScreenTemplate_fnHandleMouse(this, x, y)
+		return
+	end
+	gUi_fnMouse(this, x, y, gIFShellScreenTemplate_fnHandleMouse, ifs_mpgs_friends_fnUiMap, this)
+end
+
 local bNo_backPC = nil
 local bBackDrop = 1
 if( (gPlatformStr == "PC") and ScriptCB_IsInShell() ) then
@@ -387,6 +529,12 @@ ifs_mpgs_friends = NewIFShellScreen {
     movieIntro      = nil, -- played before the screen is displayed
     movieBackground = nil, -- played while the screen is displayed
     bNohelptext_backPC = bNo_backPC,
+	OnUiEvent = gUi_fnOnEvent,
+	HandleMouse = ifs_mpgs_friends_fnUiMouse,
+	uiParts = function(this)
+		return { this.title, this.listbox, this.infobox, this.friend_buttons, this.PassBox, this.LoginAsText1,
+			this.LoginAsText2 }
+	end,
 
 	title = NewIFText {
 		string = "ifs.mp.friends.title",
@@ -407,6 +555,7 @@ ifs_mpgs_friends = NewIFShellScreen {
 		-- set pc profile & title version text
 		if(gPlatformStr == "PC") then
 			UpdatePCTitleText(this)
+			ifs_mpgs_friends_fnUiEnter(this)
 		end
 		IFObj_fnSetVis( this.infobox, 1 ) -- on by default until something overrides
 		IFObj_fnSetVis( this.listbox, 1 ) -- on by default until something overrides
@@ -491,6 +640,7 @@ ifs_mpgs_friends = NewIFShellScreen {
 			IFObj_fnSetVis( this.friend_buttons.decline_btn, nil )	
 		end
 		ifs_mpgs_friends_fnPCShowHideButton( this )
+		ifs_mpgs_friends_fnUiSync(this)
 	end,
 
 
@@ -502,6 +652,7 @@ ifs_mpgs_friends = NewIFShellScreen {
 		IFText_fnSetString(this.infobox.text,"")
 		friends_listbox_contents = nil
 		gBlankListbox = nil
+		gUi_fnExit(this)
 	end,
 
 	Input_Accept = function(this)
@@ -722,7 +873,8 @@ ifs_mpgs_friends = NewIFShellScreen {
 		
 		if( not ScriptCB_IsLoggedIn() ) then
 			IFText_fnSetString(this.infobox.text, "ifs.mp.join.notlogin")
-		end		
+		end
+		ifs_mpgs_friends_fnUiSync(this)
 	end,
 
 	-- Brad, call this function from C (with LuaScript::CallTableProcWThis() ) to

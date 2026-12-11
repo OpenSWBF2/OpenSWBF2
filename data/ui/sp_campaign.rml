@@ -1,0 +1,22 @@
+<rml>
+<head>
+<link type="text/rcss" href="shell.rcss"/>
+</head>
+<body data-model="sp_campaign">
+<div class="pctitle-left text gamefont_tiny">{{v.title_profile}}</div>
+<div class="pctitle-right text gamefont_tiny">{{v.title_version}}</div>
+<div class="gamefont_medium">
+<div class="tabslot" data-for="t : v.tabs1" data-visible="t.show" data-style-opacity="t.a * 1" data-style-top="t.y + 'dp'">
+<div class="tab" data-class-sel="t.sel" data-class-focus="t.hot" data-class-pulse="t.pulse" data-style-left="t.al + 'dp'" data-style-top="t.at + 'dp'" data-style-width="t.aw + 'dp'" data-style-height="t.ah + 'dp'"><div class="tabcap" data-style-top="t.ct + 'dp'" data-style-width="t.bw + 'dp'" data-style-filter="t.a < 1 ? 'opacity(' + t.a + ')' : 'none'"><div class="caption text">{{t.text}}</div></div></div>
+<div class="hit tbhit" data-attr-id="'tb_1_' + t.id" data-style-left="(t.x - t.w * 0.5) + 'dp'" data-style-width="t.w + 'dp'"></div>
+</div>
+<div class="tabslot" data-for="t : v.tabs2" data-visible="t.show" data-style-opacity="t.a * 1" data-style-top="t.y + 'dp'">
+<div class="tab" data-class-sel="t.sel" data-class-focus="t.hot" data-class-pulse="t.pulse" data-style-left="t.al + 'dp'" data-style-top="t.at + 'dp'" data-style-width="t.aw + 'dp'" data-style-height="t.ah + 'dp'"><div class="tabcap" data-style-top="t.ct + 'dp'" data-style-width="t.bw + 'dp'" data-style-filter="t.a < 1 ? 'opacity(' + t.a + ')' : 'none'"><div class="caption text">{{t.text}}</div></div></div>
+<div class="hit tbhit" data-attr-id="'tb_2_' + t.id" data-style-left="(t.x - t.w * 0.5) + 'dp'" data-style-width="t.w + 'dp'"></div>
+</div>
+</div>
+<div class="vbcol gamefont_large" data-if="v.vb_show" data-style-top="(v.vtop * 1) + 'dp'" data-style-width="(v.vw * 1) + 'dp'">
+<div class="vb" data-for="b : v.vbuttons" data-class-pb-top="b.art == 1" data-class-pb-mid="b.art == 2" data-class-pb-bot="b.art == 3" data-class-focus="b.focus" data-class-dim="b.dim" data-style-margin-top="(b.gap * 1) + 'dp'"><div class="caption text">{{b.text}}</div><div class="hit vbhit" data-style-left="(v.vw * 0.5 - 152) + 'dp'" data-attr-id="'vb_' + b.id"></div></div>
+</div>
+</body>
+</rml>

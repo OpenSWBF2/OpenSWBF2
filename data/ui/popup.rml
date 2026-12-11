@@ -1,0 +1,18 @@
+<rml>
+<head>
+<link type="text/rcss" href="shell.rcss"/>
+</head>
+<body data-model="popup">
+<div class="pp-anchor" data-style-top="(v.top * 1) + 'dp'">
+<div class="pp-box" data-class-popup="!v.error" data-class-popup-error="v.error" data-class-pp-fixed="v.fixed" data-style-padding-top="(v.pt * 1) + 'dp'" data-style-min-width="(v.minw * 1) + 'dp'" data-style-min-height="(v.minh * 1) + 'dp'">
+<div class="popup-text text" data-class-gamefont_small="!v.medium" data-class-gamefont_medium="v.medium">{{v.text}}</div>
+<div class="pp-line text gamefont_small" data-if="v.line_show" data-style-top="(v.ly * 1) + 'dp'">{{v.line}}</div>
+<div class="pp-foot" data-style-min-height="(v.foot * 1) + 'dp'" data-style-top="(v.ftop * 1) + 'dp'">
+<div class="pp-col gamefont_small" data-style-margin-top="(v.bgap * 1) + 'dp'">
+<div class="pbutton hit" data-for="b : v.buttons" data-visible="b.show" data-class-pb-top="b.art == 1" data-class-pb-mid="b.art == 2" data-class-pb-bot="b.art == 3" data-class-focus="b.focus" data-attr-id="'pp_' + b.tag"><div class="caption text">{{b.text}}</div></div>
+</div>
+</div>
+</div>
+</div>
+</body>
+</rml>

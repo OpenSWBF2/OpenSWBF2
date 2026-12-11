@@ -6,7 +6,21 @@ body
     --text-locked: #6E6E6E;
     --text-unselectable: #FF0000;
     --piece-rest: #969696;
+    --tab-sel: #E6E6E6;
+    --tab-rest: #969696;
+    --tab-text-sel: #D8D8D8;
+    --tab-text-rest: #8D8D8D;
+    --tab-text-hot-sel: #E6BC16;
+    --tab-text-hot-rest: #967B0F;
+    --text-title: #000000;
+    --text-caret: #FFFF00;
     white-space: nowrap;
+    position: absolute;
+    left: 0dp;
+    top: 0dp;
+    width: 800dp;
+    height: 600dp;
+    pointer-events: none;
 }
 
 div
@@ -29,6 +43,7 @@ div
     --ink: var(--text-label);
     font-family: Arial Black;
     color: var(--ink);
+    font-effect: blur(1dp var(--ink));
 }
 
 .gamefont_large
@@ -124,6 +139,50 @@ div
     hi-br: 48px 48px 16px 16px;
 }
 
+@spritesheet border-3
+{
+    src: lvl:border_3_pieces;
+    resolution: 2x;
+    b3-tl: 0px 0px 32px 32px;
+    b3-t: 32px 0px 64px 32px;
+    b3-tr: 96px 0px 32px 32px;
+    b3-l: 0px 32px 32px 64px;
+    b3-c: 32px 32px 64px 64px;
+    b3-r: 96px 32px 32px 64px;
+    b3-bl: 0px 96px 32px 32px;
+    b3-b: 32px 96px 64px 32px;
+    b3-br: 96px 96px 32px 32px;
+}
+
+@spritesheet border-3a
+{
+    src: lvl:border_3a_pieces;
+    resolution: 2x;
+    b3a-tl: 0px 0px 32px 32px;
+    b3a-t: 32px 0px 64px 32px;
+    b3a-tr: 96px 0px 32px 32px;
+    b3a-l: 0px 32px 32px 64px;
+    b3a-c: 32px 32px 64px 64px;
+    b3a-r: 96px 32px 32px 64px;
+    b3a-bl: 0px 96px 32px 32px;
+    b3a-b: 32px 96px 64px 32px;
+    b3a-br: 96px 96px 32px 32px;
+}
+
+@spritesheet opaque-rect
+{
+    src: lvl:opaque_rect;
+    or-tl: 0px 0px 16px 16px;
+    or-t: 16px 0px 32px 16px;
+    or-tr: 48px 0px 16px 16px;
+    or-l: 0px 16px 16px 32px;
+    or-c: 16px 16px 32px 32px;
+    or-r: 48px 16px 16px 32px;
+    or-bl: 0px 48px 16px 16px;
+    or-b: 16px 48px 32px 16px;
+    or-br: 48px 48px 16px 16px;
+}
+
 @keyframes accent-pulse
 {
     from { opacity: 0.3; }
@@ -140,6 +199,12 @@ div
 {
     from { opacity: 0.3; }
     to { opacity: 1; }
+}
+
+@keyframes text-pulse
+{
+    from { filter: opacity(0.3); }
+    to { filter: opacity(1); }
 }
 
 .button
@@ -348,31 +413,86 @@ div
 
 .popup
 {
-    position: absolute;
     decorator: tiled-box(pp-tl, pp-t, pp-tr, pp-l, pp-c, pp-r, pp-bl, pp-b, pp-br);
+}
+
+.pp-anchor
+{
+    position: absolute;
+    left: 0dp;
+    width: 800dp;
+    display: flex;
+    justify-content: center;
+}
+
+.pp-box
+{
+    position: relative;
+    box-sizing: border-box;
+    padding-left: 16dp;
+    padding-right: 16dp;
+    text-align: center;
 }
 
 .popup-text
 {
-    position: absolute;
+    white-space: pre;
+}
+
+.wrapt
+{
+    white-space: pre;
+}
+
+.wrapc
+{
+    display: flex;
+    justify-content: center;
+}
+
+.wrapc .wrapt
+{
+    flex-shrink: 0;
     text-align: center;
-    white-space: normal;
+}
+
+.pp-line
+{
+    position: absolute;
+    left: 0dp;
+    right: 0dp;
+}
+
+.pp-foot
+{
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+}
+
+.pp-fixed .pp-foot
+{
+    position: absolute;
+    left: 0dp;
+    right: 0dp;
+}
+
+.pp-col
+{
+    white-space: nowrap;
 }
 
 .pbutton
 {
-    position: absolute;
     height: 23dp;
+    margin: 0dp -1dp 4dp -2dp;
+    padding: 0dp 61.5dp;
     image-color: var(--piece-rest);
 }
 
 .pbutton .caption
 {
-    position: absolute;
-    left: 0dp;
-    top: 3dp;
-    width: 100%;
-    text-align: center;
+    padding-top: 3.79dp;
 }
 
 .pb-top
@@ -396,6 +516,264 @@ div
     animation: 0.35s linear-in-out infinite alternate accent-pulse;
 }
 
+.vbcol
+{
+    position: absolute;
+    left: 48.3dp;
+    display: flex;
+    flex-direction: column;
+}
+
+.vb
+{
+    position: relative;
+    height: 28dp;
+    margin-bottom: 4dp;
+    text-align: center;
+    image-color: var(--piece-rest);
+}
+
+.vb .caption
+{
+    padding-top: 3.46dp;
+    padding-right: 4dp;
+}
+
+.vb.focus
+{
+    image-color: #FFFFFF;
+    animation: 0.35s linear-in-out infinite alternate accent-pulse;
+}
+
+.vbhit
+{
+    position: absolute;
+    top: -1.2dp;
+    width: 316dp;
+    height: 28dp;
+}
+
+.crview
+{
+    position: absolute;
+    left: 0dp;
+    top: 0dp;
+    width: 800dp;
+    height: 600dp;
+    perspective-origin: 400dp 300dp;
+}
+
+.crplane
+{
+    position: absolute;
+    left: 0dp;
+    top: 0dp;
+    width: 800dp;
+    height: 600dp;
+    transform-origin: 400dp 0dp 0dp;
+    transform: rotateX(40deg);
+}
+
+.crline
+{
+    position: absolute;
+}
+
+.csrow
+{
+    position: absolute;
+    width: 0dp;
+    height: 0dp;
+}
+
+.csrow .text
+{
+    position: absolute;
+    top: 3.5dp;
+    height: 17dp;
+}
+
+.csinfo
+{
+    position: absolute;
+    white-space: pre;
+}
+
+.tabslot
+{
+    position: absolute;
+    left: 0dp;
+    width: 0dp;
+}
+
+.tab
+{
+    position: absolute;
+    image-color: var(--tab-rest);
+    decorator: tiled-horizontal(lvl:headerbuttonleft_highlighted, lvl:headerbuttonmid_highlighted, lvl:headerbuttonright_highlighted);
+}
+
+.tab.sel
+{
+    image-color: var(--tab-sel);
+    decorator: tiled-horizontal(lvl:headerbuttonleft, lvl:headerbuttonmid, lvl:headerbuttonright);
+}
+
+.tab.pulse
+{
+    animation: 0.35s linear-in-out infinite alternate accent-pulse;
+}
+
+.tab .text
+{
+    opacity: 1;
+}
+
+.button.focus .text, .dropdown.focus .text, .pbutton.focus .text, .vb.focus .text, .tab.pulse .text, .cbutton.focus .text
+{
+    opacity: 1;
+    animation: 0.35s linear-in-out infinite alternate text-pulse;
+}
+
+.tabcap
+{
+    position: absolute;
+    left: 12dp;
+}
+
+.tab .caption
+{
+    text-align: center;
+}
+
+.tbhit
+{
+    position: absolute;
+    top: -12.5dp;
+    height: 18dp;
+    margin-left: -4dp;
+}
+
+.pctitle-left, .pctitle-right
+{
+    position: absolute;
+    top: -2dp;
+    width: 600dp;
+    height: 13dp;
+}
+
+.pctitle-left
+{
+    left: 10dp;
+    text-align: left;
+}
+
+.pctitle-right
+{
+    left: 190dp;
+    text-align: right;
+}
+
+.bottom
+{
+    position: absolute;
+    top: 545.5dp;
+    height: 19dp;
+}
+
+.bottom .caption
+{
+    position: absolute;
+    left: 11.5dp;
+    top: 0.02dp;
+    height: 19dp;
+    text-align: center;
+}
+
+.bthit
+{
+    position: absolute;
+    top: 536dp;
+    height: 25dp;
+}
+
+.back
+{
+    left: 28.5dp;
+    width: 169.4dp;
+}
+
+.back .caption
+{
+    width: 150dp;
+}
+
+.backhit
+{
+    left: 34dp;
+    width: 150dp;
+}
+
+.cbutton
+{
+    image-color: var(--piece-rest);
+    decorator: tiled-horizontal(lvl:BackButton_Left, lvl:BackButton_Mid, lvl:BackButton_Right);
+}
+
+.cbutton.flip
+{
+    decorator: tiled-horizontal(lvl:BackButton_Right flip-horizontal, lvl:BackButton_Mid flip-horizontal, lvl:BackButton_Left flip-horizontal);
+}
+
+.cbutton.focus
+{
+    image-color: #FFFFFF;
+    animation: 0.35s linear-in-out infinite alternate accent-pulse;
+}
+
+.window, .editbox
+{
+    position: absolute;
+    decorator: tiled-box(b3-tl, b3-t, b3-tr, b3-l, b3-c, b3-r, b3-bl, b3-b, b3-br);
+}
+
+.window.hot, .editbox.focus
+{
+    decorator: tiled-box(b3a-tl, b3a-t, b3a-tr, b3a-l, b3a-c, b3a-r, b3a-bl, b3a-b, b3a-br);
+}
+
+.popup-error
+{
+    decorator: tiled-box(or-tl, or-t, or-tr, or-l, or-c, or-r, or-bl, or-b, or-br);
+}
+
+.wtitle
+{
+    position: absolute;
+    padding: 3dp 0dp;
+    image-color: var(--piece-rest);
+    decorator: tiled-horizontal(lvl:bf2_buttons_topleft, lvl:bf2_buttons_title_center, lvl:bf2_buttons_topright);
+}
+
+.wtitle .caption
+{
+    text-align: center;
+}
+
+.eb-text
+{
+    position: absolute;
+    left: 10dp;
+    right: 16dp;
+    overflow: hidden;
+}
+
+.eb-caret
+{
+    margin-left: -2dp;
+    animation: 0.35s linear-in-out infinite alternate text-pulse;
+}
+
 .text.locked
 {
     --ink: var(--text-locked);
@@ -411,27 +789,62 @@ div
     --ink: var(--text-unselectable);
 }
 
-@media (min-resolution: 1.5x)
+.tab .text
 {
-    .text
-    {
-        --soft: 2px;
-        font-effect: blur(var(--soft) var(--ink));
-    }
+    --ink: var(--tab-text-rest);
 }
 
-@media (min-resolution: 2.5x)
+.tab.sel .text
 {
-    .text
-    {
-        --soft: 3px;
-    }
+    --ink: var(--tab-text-sel);
 }
 
-@media (min-resolution: 3.5x)
+.tab.focus .text
 {
-    .text
-    {
-        --soft: 4px;
-    }
+    --ink: var(--tab-text-hot-rest);
+}
+
+.tab.sel.focus .text
+{
+    --ink: var(--tab-text-hot-sel);
+}
+
+.wtitle .text
+{
+    --ink: var(--text-title);
+}
+
+.text.cryellow
+{
+    --ink: #FFFF00;
+}
+
+.text.cred
+{
+    --ink: #FF0000;
+}
+
+.text.cmod
+{
+    --ink: #FFBF40;
+}
+
+.flash
+{
+    animation: 0.35s linear-in-out infinite alternate accent-pulse;
+}
+
+.vb.dim .text
+{
+    --ink: var(--text-locked);
+}
+
+.editbox.focus .text
+{
+    --ink: var(--text-label);
+}
+
+.editbox .eb-caret.text
+{
+    --ink: var(--text-caret);
 }

@@ -1,0 +1,49 @@
+<rml>
+<head>
+<link type="text/rcss" href="shell.rcss"/>
+</head>
+<body data-model="login">
+<div class="pctitle-left text gamefont_tiny">{{v.title_profile}}</div>
+<div class="pctitle-right text gamefont_tiny">{{v.title_version}}</div>
+<div class="gamefont_medium">
+<div class="tabslot" data-for="t : v.tabs1" data-visible="t.show" data-style-opacity="t.a * 1" data-style-top="t.y + 'dp'">
+<div class="tab" data-class-sel="t.sel" data-class-focus="t.hot" data-class-pulse="t.pulse" data-style-left="t.al + 'dp'" data-style-top="t.at + 'dp'" data-style-width="t.aw + 'dp'" data-style-height="t.ah + 'dp'"><div class="tabcap" data-style-top="t.ct + 'dp'" data-style-width="t.bw + 'dp'" data-style-filter="t.a < 1 ? 'opacity(' + t.a + ')' : 'none'"><div class="caption text">{{t.text}}</div></div></div>
+<div class="hit tbhit" data-attr-id="'tb_1_' + t.id" data-style-left="(t.x - t.w * 0.5) + 'dp'" data-style-width="t.w + 'dp'"></div>
+</div>
+<div class="tabslot" data-for="t : v.tabs2" data-visible="t.show" data-style-opacity="t.a * 1" data-style-top="t.y + 'dp'">
+<div class="tab" data-class-sel="t.sel" data-class-focus="t.hot" data-class-pulse="t.pulse" data-style-left="t.al + 'dp'" data-style-top="t.at + 'dp'" data-style-width="t.aw + 'dp'" data-style-height="t.ah + 'dp'"><div class="tabcap" data-style-top="t.ct + 'dp'" data-style-width="t.bw + 'dp'" data-style-filter="t.a < 1 ? 'opacity(' + t.a + ')' : 'none'"><div class="caption text">{{t.text}}</div></div></div>
+<div class="hit tbhit" data-attr-id="'tb_2_' + t.id" data-style-left="(t.x - t.w * 0.5) + 'dp'" data-style-width="t.w + 'dp'"></div>
+</div>
+</div>
+<div class="window" style="left: 200dp; top: 150dp; width: 400dp; height: 300dp;"></div>
+<div class="wtitle gamefont_large" style="left: 200.5dp; top: 118.4dp; width: 399.5dp; height: 21.2dp;"><div class="caption text" style="position: absolute; left: -2.5dp; top: 1.9dp; width: 400dp;">{{v.win_title}}</div></div>
+<div class="gamefont_tiny">
+<div class="text" data-if="v.profile_label" style="position: absolute; left: 260dp; top: 219.2dp; width: 300dp; height: 13dp;">{{v.text_profile}}</div>
+<div class="text" data-if="v.diff_label" style="position: absolute; left: 260dp; top: 319.2dp; width: 300dp; height: 13dp;">{{v.text_diff}}</div>
+</div>
+<div class="gamefont_medium">
+<div class="dropdown" data-if="v.profile_show" data-class-focus="v.profile_hot" style="left: 241.7dp; top: 240.6dp; width: 318.3dp; height: 18.3dp; z-index: 2;"><div class="dd-face" style="top: 3.43dp; width: 318.3dp; height: 11.44dp;"><div class="dd-art" style="top: -3.43dp; width: 318.3dp; height: 18.3dp;"></div></div><div class="dd-rim" style="width: 318.3dp; height: 3.43dp;"><div class="dd-art" style="width: 318.3dp; height: 18.3dp;"></div></div><div class="dd-rim dd-low" style="top: 14.87dp; width: 318.3dp; height: 3.43dp;"><div class="dd-art" style="top: -14.87dp; width: 318.3dp; height: 18.3dp;"></div></div><div class="caption text" style="left: 11.4dp; top: -1.4dp; width: 300dp; height: 19dp; text-align: center;">{{v.dd_profile}}</div></div>
+<div class="dropdown" data-if="v.diff_show" data-class-focus="v.diff_hot" style="left: 241.7dp; top: 340.6dp; width: 318.3dp; height: 18.3dp; z-index: 2;"><div class="dd-face" style="top: 3.43dp; width: 318.3dp; height: 11.44dp;"><div class="dd-art" style="top: -3.43dp; width: 318.3dp; height: 18.3dp;"></div></div><div class="dd-rim" style="width: 318.3dp; height: 3.43dp;"><div class="dd-art" style="width: 318.3dp; height: 18.3dp;"></div></div><div class="dd-rim dd-low" style="top: 14.87dp; width: 318.3dp; height: 3.43dp;"><div class="dd-art" style="top: -14.87dp; width: 318.3dp; height: 18.3dp;"></div></div><div class="caption text" style="left: 11.4dp; top: -1.4dp; width: 300dp; height: 19dp; text-align: center;">{{v.dd_diff}}</div></div>
+<div class="hit" id="bt_profile" data-if="v.profile_show" style="position: absolute; left: 247.1dp; top: 236.7dp; width: 300dp; height: 19dp; z-index: 2;"></div>
+<div class="hit" id="bt_diff" data-if="v.diff_show" style="position: absolute; left: 247.1dp; top: 336.7dp; width: 300dp; height: 19dp; z-index: 2;"></div>
+<div class="editbox" data-if="v.eb_show" data-class-focus="v.eb_focus" style="left: 250dp; top: 230dp; width: 300dp; height: 40dp;"><div class="eb-text" data-style-top="(v.eb_tt * 1) + 'dp'"><span class="text">{{v.eb_text}}</span><span class="text eb-caret">{{v.eb_caret}}</span></div></div>
+<div class="hit" id="eb_name" data-if="v.eb_show" style="position: absolute; left: 250dp; top: 230dp; width: 300dp; height: 40dp;"></div>
+</div>
+<div class="listbox gamefont_tiny" data-if="v.list_which != 0" style="left: 252.5dp; width: 295dp; z-index: 3;" data-style-top="(v.list_which == 1 ? 260 : 360) + 'dp'" data-style-height="(v.list_which == 1 ? 120 : 60) + 'dp'">
+<div class="listslot" data-for="item : v.list" data-visible="item.show">
+<div class="hit" data-attr-id="'li_' + item.n" style="position: absolute; width: 260dp; height: 19.5dp;" data-style-left="(v.list_which == 1 ? 9.5 : 17.5) + 'dp'" data-style-top="(10.5 + 20 * it_index) + 'dp'">
+<div class="list-cursor" data-if="item.sel" style="position: absolute; left: 0dp; top: -1.5dp; width: 260dp; height: 30dp;"></div>
+<div class="list-hilight" data-if="item.hover" style="position: absolute; left: 0dp; top: -4.5dp; width: 260dp; height: 30dp;"></div>
+<div class="item plain text" style="position: absolute; left: 10dp; top: 1.8dp; width: 250dp; height: 13dp; overflow: hidden;">{{item.text}}</div>
+</div>
+</div>
+<div class="list-bar hit" id="ls_bar" data-if="v.list_which == 1 && v.list_bar" style="left: 269.5dp; top: 10dp; width: 16dp; height: 100dp;"><div class="list-tab" data-style-top="(v.list_tab_y * 1) + 'dp'" data-style-height="(v.list_tab_h * 1) + 'dp'"></div></div>
+</div>
+<div class="bottom button gamefont_small" data-if="v.left_show" data-class-focus="v.focus_btn == 1" style="left: 28dp; top: 561dp; width: 167dp; height: 17dp;"><div class="caption text" style="left: 12dp; top: 0.79dp; width: 150dp; height: 17dp;">{{v.text_left}}</div></div>
+<div class="bottom button gamefont_small" data-if="v.create_show" data-class-focus="v.focus_btn == 2" style="left: 313dp; top: 561dp; width: 167dp; height: 17dp;"><div class="caption text" style="left: 12dp; top: 0.79dp; width: 150dp; height: 17dp;">{{v.text_create}}</div></div>
+<div class="bottom button gamefont_small" data-if="v.accept_show" data-class-focus="v.focus_btn == 3" style="left: 598dp; top: 561dp; width: 167dp; height: 17dp;"><div class="caption text" style="left: 12dp; top: 0.79dp; width: 150dp; height: 17dp;">{{v.text_accept}}</div></div>
+<div class="hit bthit" data-attr-id="v.left_id" data-if="v.left_show" style="left: 34dp; top: 550dp; width: 150dp;"></div>
+<div class="hit bthit" id="bt_create" data-if="v.create_show" style="left: 319dp; top: 550dp; width: 150dp;"></div>
+<div class="hit bthit" id="bt_accept" data-if="v.accept_show" style="left: 604dp; top: 550dp; width: 150dp;"></div>
+</body>
+</rml>

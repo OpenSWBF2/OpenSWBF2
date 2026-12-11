@@ -118,6 +118,8 @@ function ifelem_tabmanager_DoCreateTabs( aLayout )
 			hotspot_height = hotspotH,
 			--bHidden = 1,
 		}
+		mTabs[TagName].uiX = xPos
+		mTabs[TagName].uiY = yPos
 		--mTabs[TagName].label.string = aLayout[i].string
 		--mTabs[TagName].label.bgleft = "BF2_radiobutton_on"
 		--mTabs[TagName].label.bgright = ""
@@ -149,16 +151,101 @@ end
 
 
 function ifelem_tabmanager_SelectTabGroup(this, bGroup, bGroup1, bGroup2, bGroup3 )
-	IFObj_fnSetVis(this._Tabs, bGroup)
+	ifelem_tabmanager_fnSetGroupVis(this, this._Tabs, bGroup)
 	if( this._Tabs1 ) then
-		IFObj_fnSetVis(this._Tabs1, bGroup1)
+		ifelem_tabmanager_fnSetGroupVis(this, this._Tabs1, bGroup1)
 	end
 	if( this._Tabs2 ) then
-		IFObj_fnSetVis(this._Tabs2, bGroup2)
+		ifelem_tabmanager_fnSetGroupVis(this, this._Tabs2, bGroup2)
 	end
 	if( this._Tabs3 ) then
-		IFObj_fnSetVis(this._Tabs3, bGroup3)
+		ifelem_tabmanager_fnSetGroupVis(this, this._Tabs3, bGroup3)
 	end
+end
+
+function ifelem_tabmanager_fnSetGroupVis(this, Tabs, bVis)
+	Tabs.bUiGroupHidden = not bVis
+	IFObj_fnSetVis(Tabs, bVis and not this.bUiTabsHidden)
+end
+
+function ifelem_tabmanager_fnGroup(this, useTab)
+	if(useTab == 1) then
+		return this._Tabs1
+	elseif(useTab == 2) then
+		return this._Tabs2
+	elseif(useTab == 3) then
+		return this._Tabs3
+	end
+	return this._Tabs
+end
+
+function ifelem_tabmanager_fnUiHide(this, bHide)
+	this.bUiTabsHidden = bHide
+	local i
+	for i = 0, 3 do
+		local Tabs = ifelem_tabmanager_fnGroup(this, i)
+		if(Tabs) then
+			IFObj_fnSetVis(Tabs, not Tabs.bUiGroupHidden and not bHide)
+		end
+	end
+end
+
+function ifelem_tabmanager_fnUiTabs(this, aLayout, useTab)
+	local rows = {}
+	local Tabs = ifelem_tabmanager_fnGroup(this, useTab)
+	local bGroup = Tabs and not Tabs.bUiGroupHidden
+	local font = aLayout.font or "gamefont_medium"
+	local fh = ScriptCB_GetFontHeight(font)
+	local i
+	for i = 1, table.getn(aLayout) do
+		local TagName = aLayout[i].tag
+		local tab = Tabs and Tabs[TagName]
+		if(bGroup and tab and IFObj_fnGetVis(tab)) then
+			local hot = (tab.label.uiStyle == "selected")
+			local pulse = hot and (tab == gCurHiliteButton or tab == gCurHiliteButton2 or
+				tab == gCurHiliteButton3 or tab == gCurHiliteButton4)
+			local x = tab.x or tab.uiX
+			local y = tab.y or tab.uiY
+			local bw = math.floor(tab.btnw - 20)
+			local lx = gUi_fnSnapX(gUi_fnSnapX(x) - tab.btnw * 0.5)
+			local ly = gUi_fnSnapY(gUi_fnSnapY(y) - tab.btnh * 0.5)
+			local at = ly + math.floor(tab.btnh) * 0.5 - fh * 0.5
+			rows[i] = {
+				show = true,
+				id = gUi_fnUStr(TagName),
+				text = gUi_fnText(aLayout[i].string),
+				x = x,
+				y = y,
+				w = tab.btnw,
+				bw = bw,
+				al = lx + math.floor(tab.btnw) * 0.5 - bw * 0.5 - 12,
+				at = at - y,
+				aw = bw + fh,
+				ah = fh,
+				ct = gUi_fnTextTop(font, ly, tab.btnh, "vcenter") - at,
+				sel = tab.bSelected and true or false,
+				hot = hot,
+				pulse = pulse and true or false,
+				a = pulse and 1 or (tab.label.uiAlpha or 1),
+			}
+		else
+			rows[i] = { show = false, id = gUi_fnUStr(TagName), text = gUi_fnText(""), x = 0, y = 0, w = 0, bw = 0,
+				al = 0, at = 0, aw = 0, ah = 0, ct = 0, sel = false, hot = false, pulse = false, a = 1 }
+		end
+	end
+	return rows
+end
+
+function ifelem_tabmanager_fnUiMap(screen, kind, rest)
+	if(kind ~= "tb" or not rest) then
+		return nil
+	end
+	local _, _, n, TagName = string.find(rest, "^(%d)_(.+)$")
+	local Tabs = n and ifelem_tabmanager_fnGroup(screen, tonumber(n) - 1)
+	if(Tabs and Tabs[TagName]) then
+		gUi_fnButton(Tabs[TagName])
+	end
+	return 1
 end
 
 

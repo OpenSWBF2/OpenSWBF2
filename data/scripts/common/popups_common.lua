@@ -72,6 +72,7 @@ function gPopup_fnSetTitle_Internal(this, MsgStr, MsgUStr)
 	end
 
 	IFText_fnSetTextBox(this.title, TotalW, this.height)
+	this.uiWrapW = TotalW
 	IFObj_fnSetPos(this.title, TotalW * -0.5, this.title.y2)
 	if(MsgUStr) then
 		IFText_fnSetUString(this.title, MsgUStr)
@@ -95,6 +96,7 @@ function gPopup_fnSetTitle_Internal(this, MsgStr, MsgUStr)
 		end
 
 		IFText_fnSetTextBox(this.title, (this.width) - 32, this.height)
+		this.uiWrapW = (this.width) - 32
 		IFObj_fnSetPos(this.title, TotalW * -0.5, this.title.y2)
 		if(MsgUStr) then
 			IFText_fnSetUString(this.title, MsgUStr)
@@ -123,6 +125,9 @@ function gPopup_fnSetTitle_Internal(this, MsgStr, MsgUStr)
 
 	-- Ensure total box size gets properly restored for later
 	this.width, this.height = EntryW, EntryH
+	if(this.bUiMirror) then
+		gPopup_fnUiSync()
+	end
 end
 
 function gPopup_fnSetTitleUStr(this, MsgUStr)

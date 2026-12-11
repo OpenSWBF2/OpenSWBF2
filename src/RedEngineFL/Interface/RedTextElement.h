@@ -127,6 +127,8 @@ public:
                             unsigned int uiTextHeight,
                             short& rsCursorX);
 
+    unsigned int GetWrappedText(unsigned short* pusOut, unsigned int uiOutCount);
+
     // FUNCTION: SWBF2 0x006d8060
     unsigned int GetTabSpacing() const;
 

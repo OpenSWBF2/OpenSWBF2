@@ -560,3 +560,36 @@ end
 function ListManager_fnGetFocus()
 	return gListManager_FocusListbox
 end
+
+function ListManager_fnUiRows(layout, count, fnRow)
+	if(not gUi_bCapable) then
+		return {}, 0, 0
+	end
+	local first = layout.FirstShownIdx or 1
+	local shown = math.min(layout.showcount, count)
+	local items = {}
+	local i
+	for i = 1, layout.showcount do
+		local idx = first + i - 1
+		local row = nil
+		if(i <= shown) then
+			row = fnRow(idx, idx == layout.SelectedIdx,
+				layout.CursorIdx ~= nil and layout.CursorIdx ~= layout.SelectedIdx and idx == layout.CursorIdx)
+		end
+		if(row) then
+			row.show = true
+		else
+			row = { n = 0, show = false, sel = false, hover = false }
+		end
+		items[i] = row
+	end
+	local top = 0
+	local bot = 0
+	if(layout.slider and count > 0) then
+		local height = layout.showcount * (layout.yHeight + layout.ySpacing)
+		top = height * ((first - 1) / count)
+		bot = height * ((first - 1 + shown) / count)
+		bot = math.max(bot, top + 6)
+	end
+	return items, top, bot - top
+end

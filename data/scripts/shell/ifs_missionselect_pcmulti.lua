@@ -1824,12 +1824,113 @@ function ifs_missionselect_pcMulti_fnChangeHostOptions( this, mode )
 				end				
 			end			
 			ifs_mspc_HostOptionList_PopulateItem( this.HostOptionListbox[idx], gHostOptionList[idx] )
-		end		
+		end
+	end
+end
+
+function ifs_missionselect_pcMulti_fnUiEdits(this, sw, sh)
+	local list = {}
+	local conts = { this.EditContainer, this.EditPwdContainer }
+	local labels = { this.EditContainer.EditGameText, this.EditPwdContainer.EditPassText }
+	local boxes = { this.EditContainer.EditGameName, this.EditPwdContainer.EditPass }
+	local ids = { "name", "pass" }
+	local i
+	for i = 1, 2 do
+		local c = conts[i]
+		local lab = labels[i]
+		local box = boxes[i]
+		local gx = gUi_fnScreenX(c.ScreenRelativeX or 0, c.x or 0)
+		local gy = gUi_fnScreenY(c.ScreenRelativeY or 0, c.y or 0)
+		local bx = gUi_fnSnapX(gx + (box.x or 0))
+		local by = gUi_fnSnapY(gy + (box.y or 0))
+		local rec = IFEditbox_fnUiRecord(box, by, by - box.height * 0.5)
+		table.insert(list, {
+			id = gUi_fnUStr(ids[i]),
+			show = gUi_fnWant(c) and true or false,
+			a = (ScriptCB_IFObj_GetAlpha(c.cp) or 255) / 255,
+			label = gUi_fnObjText(lab),
+			ll = gUi_fnSnapX(gx + lab.x),
+			lt = gUi_fnTextTop("gamefont_small", gy + lab.y, lab.uiTextH, "vcenter"),
+			lw = lab.uiTextW,
+			l = bx - box.width * 0.5,
+			t = by - box.height * 0.5,
+			w = box.width,
+			h = box.height,
+			text = rec.text,
+			focus = rec.focus,
+			caret = rec.caret,
+			tt = rec.tt,
+		})
+	end
+	return list
+end
+
+function ifs_missionselect_pcMulti_fnUiSync(this)
+	if(not this.bUi) then
+		return
+	end
+	local h = this.uiHandle
+	local sw, sh = ScriptCB_GetSafeScreenInfo()
+	local ox = 400 - 0.5 * sw
+	local oy = 300 - 0.5 * sh
+	local dframes = {}
+	local drows = gUi_fnDrop(h, gUi_fnOpenDrop({ this.source_listbox }), sourcelist_layout.showcount, "gamefont_tiny",
+		sw, sh, dframes)
+	local bLists = ifs_missionselect_fnUiSyncLists(this, h, ox, oy)
+	bLists = ScriptCB_UiSetList(h, "edits", ifs_missionselect_pcMulti_fnUiEdits(this, sw, sh)) and bLists
+	bLists = ScriptCB_UiSetList(h, "drows", drows) and bLists
+	bLists = ScriptCB_UiSetList(h, "dframes", dframes) and bLists
+	bLists = ScriptCB_UiSetList(h, "tabs1", ifelem_tabmanager_fnUiTabs(this, gPCMainTabsLayout, nil)) and bLists
+	bLists = ScriptCB_UiSetList(h, "tabs2", ifelem_tabmanager_fnUiTabs(this, gPCMultiPlayerTabsLayout, 1)) and bLists
+	bLists = ScriptCB_UiSetList(h, "tabs3", ifelem_tabmanager_fnUiTabs(this, gPCMultiPlayerSettingsTabsLayout, 2)) and bLists
+	if(not bLists) then
+		gUi_fnRefused(this)
+		return
+	end
+	ifs_missionselect_fnUiSyncTexts(this, h, ox, oy)
+	gUi_fnLoginAs(this, h, sw, sh)
+	gUi_fnDropButton(h, "src", this.source_button, sw, sh, "gamefont_small")
+end
+
+function ifs_missionselect_pcMulti_fnUiMap(this, target)
+	local id = this.uiHover
+	if(not id) then
+		return
+	end
+	local _, _, kind, rest = string.find(id, "^(%a%a)_(.+)$")
+	local _, _, n = string.find(rest or "", "^d_(%d+)$")
+	if(kind == "eb") then
+		if(rest == "pass") then
+			HandleMouse_Editbox_Apply(this.EditPwdContainer.EditPass)
+		else
+			HandleMouse_Editbox_Apply(this.EditContainer.EditGameName)
+		end
+	elseif(kind == "li" and n) then
+		gUi_fnListHit(gUi_fnOpenDrop({ this.source_listbox }), tonumber(n))
+	else
+		ifs_missionselect_fnUiMap(this, target)
 	end
 end
 
 ifs_missionselect_pcMulti = NewIFShellScreen {
 	nologo = 1,
+	OnUiEvent = gUi_fnOnEvent,
+	uiMap = ifs_missionselect_pcMulti_fnUiMap,
+	uiParts = function(this)
+		return { this.MapListbox, this.ModeListbox, this.EraListbox, this.PlayListbox, this.InfoboxBot,
+			this.mode_checkbox, this.Era_C_box.Check_Era, this.Era_C_box.Text_Era, this.Era_C_box.Icon2_Era,
+			this.Era_G_box.Check_Era, this.Era_G_box.Text_Era, this.Era_G_box.Icon2_Era, this.map_buttons,
+			this.option_buttons, this.EditContainer, this.EditPwdContainer, this.LoginAsText1, this.LoginAsText2,
+			this.source_button, this.source_listbox }
+	end,
+
+	HandleMouse = function(this, x, y)
+		if(not this.bUi) then
+			gIFShellScreenTemplate_fnHandleMouse(this, x, y)
+			return
+		end
+		gUi_fnMouse(this, x, y, gIFShellScreenTemplate_fnHandleMouse, ifs_missionselect_pcMulti_fnUiMap, this)
+	end,
 	bg_texture = "iface_bgmeta_space",
 	movieIntro      = nil,
 	movieBackground = nil,
@@ -2055,9 +2156,17 @@ ifs_missionselect_pcMulti = NewIFShellScreen {
 --		IFObj_fnSetVis( this.listboxL, nil )
 		IFObj_fnSetVis( this.OrderButton, nil )
 		IFObj_fnSetVis( this.source_button, not bHideInterface and ScriptCB_IsLoggedIn() )
-		
+
 		-- init Mode and Era checkbox
 		-- ifs_missionselect_pcMulti_fnInitModeEra( this )
+
+		if(gUi_fnEnter(this, "mp_create.rml", "ifs_missionselect_pcMulti")) then
+			local mb = this.map_buttons
+			this.uiButtons = { selectall = mb.select_btn, add = mb.add_btn, launch = mb.launch_btn,
+				remove = mb.remove_btn, removeall = mb.remove_all_btn, source = this.source_button }
+		end
+		gUi_fnViews(this)
+		ifs_missionselect_pcMulti_fnUiSync(this)
 	end,
 
 	Exit = function(this, bFwd)
@@ -2070,7 +2179,7 @@ ifs_missionselect_pcMulti = NewIFShellScreen {
 		end
 		-- stop the current movie
 		ifelem_shellscreen_fnStopMovie()
-		
+		gUi_fnExit(this)
 	end,
 	
 	Update = function(this, fDt)
@@ -2102,7 +2211,8 @@ ifs_missionselect_pcMulti = NewIFShellScreen {
 		ifs_missionselect_pcMulti_fnUpdateLists( this )
 		
 		-- press shift/ctrl key
-		ifs_missionselect_pcMulti_fnUpdateKeyboard( this )		
+		ifs_missionselect_pcMulti_fnUpdateKeyboard( this )
+		ifs_missionselect_pcMulti_fnUiSync(this)
 	end,
 	
 	Input_KeyDown = function(this, iKey)
@@ -4090,5 +4200,9 @@ end
 
 ifs_missionselect_pcMulti_fnBuildScreen(ifs_missionselect_pcMulti)
 ifs_missionselect_pcMulti_fnBuildScreen = nil -- dump out of memory to save
+
+gUi_fnWrapInput(ifs_missionselect_pcMulti, "Input_Accept", ifs_missionselect_pcMulti_fnUiSync)
+gUi_fnWrapInput(ifs_missionselect_pcMulti, "Input_Back", ifs_missionselect_pcMulti_fnUiSync)
+gUi_fnWrapInput(ifs_missionselect_pcMulti, "Input_KeyDown", ifs_missionselect_pcMulti_fnUiSync)
 
 AddIFScreen(ifs_missionselect_pcMulti,"ifs_missionselect_pcMulti")

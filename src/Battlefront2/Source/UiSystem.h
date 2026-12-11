@@ -21,8 +21,9 @@ enum UiKind
 };
 
 const int kMaxRecords = 64;
-const int kMaxRecordFields = 8;
+const int kMaxRecordFields = 16;
 const int kMaxTextUnits = 512;
+const int kMaxHandle = 0x3FFFFF;
 
 struct UiField
 {
@@ -42,7 +43,7 @@ struct UiRecord
 bool Available();
 int Heap();
 bool ValidKey(const char* pcKey);
-int Open(const char* pcDoc, const char* pcTable, const char* const* ppcFocus, int iFocusCount);
+int Open(const char* pcDoc, const char* pcTable);
 void Close(int iHandle);
 void Show(int iHandle, bool bShow);
 bool SetNumber(int iHandle, const char* pcKey, double dValue);

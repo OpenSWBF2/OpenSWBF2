@@ -1,0 +1,70 @@
+<rml>
+<head>
+<link type="text/rcss" href="shell.rcss"/>
+</head>
+<body data-model="opt_sound">
+<div class="pctitle-left text gamefont_tiny">{{v.title_profile}}</div>
+<div class="pctitle-right text gamefont_tiny">{{v.title_version}}</div>
+<div class="gamefont_medium">
+<div class="tabslot" data-for="t : v.tabs1" data-visible="t.show" data-style-opacity="t.a * 1" data-style-top="t.y + 'dp'">
+<div class="tab" data-class-sel="t.sel" data-class-focus="t.hot" data-class-pulse="t.pulse" data-style-left="t.al + 'dp'" data-style-top="t.at + 'dp'" data-style-width="t.aw + 'dp'" data-style-height="t.ah + 'dp'"><div class="tabcap" data-style-top="t.ct + 'dp'" data-style-width="t.bw + 'dp'" data-style-filter="t.a < 1 ? 'opacity(' + t.a + ')' : 'none'"><div class="caption text">{{t.text}}</div></div></div>
+<div class="hit tbhit" data-attr-id="'tb_1_' + t.id" data-style-left="(t.x - t.w * 0.5) + 'dp'" data-style-width="t.w + 'dp'"></div>
+</div>
+<div class="tabslot" data-for="t : v.tabs2" data-visible="t.show" data-style-opacity="t.a * 1" data-style-top="t.y + 'dp'">
+<div class="tab" data-class-sel="t.sel" data-class-focus="t.hot" data-class-pulse="t.pulse" data-style-left="t.al + 'dp'" data-style-top="t.at + 'dp'" data-style-width="t.aw + 'dp'" data-style-height="t.ah + 'dp'"><div class="tabcap" data-style-top="t.ct + 'dp'" data-style-width="t.bw + 'dp'" data-style-filter="t.a < 1 ? 'opacity(' + t.a + ')' : 'none'"><div class="caption text">{{t.text}}</div></div></div>
+<div class="hit tbhit" data-attr-id="'tb_2_' + t.id" data-style-left="(t.x - t.w * 0.5) + 'dp'" data-style-width="t.w + 'dp'"></div>
+</div>
+</div>
+<div class="gamefont_medium" style="position: absolute; left: 0dp; top: 75.5dp; width: 800dp;">
+<div data-for="row : v.rows" style="position: relative; height: 35dp;">
+<div class="text" style="position: absolute; left: 48dp; top: 0dp; width: 280dp; height: 19dp; text-align: right;">{{row.label}}</div>
+<div class="track" data-class-focus="row.hot" style="left: 348dp; top: 0.5dp; width: 277.2dp;"></div>
+<div class="thumb" data-style-left="(348.5 + row.t * 252) + 'dp'" style="top: 0.5dp; width: 25.2dp;"></div>
+<div class="text" style="position: absolute; left: 659.8dp; top: 0dp; width: 100dp; height: 19dp; text-align: right;">{{row.value}}</div>
+<div class="hit" data-attr-id="'sl_' + row.id" style="position: absolute; left: 348dp; top: 0.5dp; width: 277.2dp; height: 24dp;"></div>
+</div>
+</div>
+<div class="gamefont_medium">
+<div class="text" style="position: absolute; left: 48dp; top: 250.5dp; width: 280dp; height: 19dp; text-align: right;">{{v.lbl_output}}</div>
+<div class="text" style="position: absolute; left: 48dp; top: 285.5dp; width: 280dp; height: 19dp; text-align: right;">{{v.lbl_bass}}</div>
+<div class="text" style="position: absolute; left: 48dp; top: 320.5dp; width: 280dp; height: 19dp; text-align: right;">{{v.lbl_mixer}}</div>
+<div class="text" style="position: absolute; left: 48dp; top: 355.5dp; width: 280dp; height: 19dp; text-align: right;">{{v.lbl_effects}}</div>
+<div data-class-radio-on="v.bass_sel == 1" data-class-radio-off="v.bass_sel != 1" data-class-focus="v.bass_hot == 1" class="radio" style="left: 343dp; top: 285dp;"></div>
+<div data-class-radio-on="v.bass_sel == 2" data-class-radio-off="v.bass_sel != 2" data-class-focus="v.bass_hot == 2" class="radio" style="left: 452dp; top: 285dp;"></div>
+<div class="text" data-style-filter="'opacity(' + v.bass_a1 + ')'" style="position: absolute; left: 362dp; top: 285.5dp; width: 71dp; height: 19dp;">{{v.text_no}}</div>
+<div class="text" data-style-filter="'opacity(' + v.bass_a2 + ')'" style="position: absolute; left: 471dp; top: 285.5dp; width: 71dp; height: 19dp;">{{v.text_yes}}</div>
+<div data-class-radio-on="v.fx_sel == 1" data-class-radio-off="v.fx_sel != 1" data-class-focus="v.fx_hot == 1" class="radio" style="left: 343dp; top: 355dp;"></div>
+<div data-class-radio-on="v.fx_sel == 2" data-class-radio-off="v.fx_sel != 2" data-class-focus="v.fx_hot == 2" class="radio" style="left: 452dp; top: 355dp;"></div>
+<div class="text" data-style-filter="'opacity(' + v.fx_a1 + ')'" style="position: absolute; left: 362dp; top: 355.5dp; width: 71dp; height: 19dp;">{{v.text_no}}</div>
+<div class="text" data-style-filter="'opacity(' + v.fx_a2 + ')'" style="position: absolute; left: 471dp; top: 355.5dp; width: 71dp; height: 19dp;">{{v.text_yes}}</div>
+<div class="hit" id="rb_bassmang_1" style="position: absolute; left: 343dp; top: 285dp; width: 14dp; height: 14dp;"></div>
+<div class="hit" id="rb_bassmang_2" style="position: absolute; left: 452dp; top: 285dp; width: 14dp; height: 14dp;"></div>
+<div class="hit" id="rb_effects_1" style="position: absolute; left: 343dp; top: 355dp; width: 14dp; height: 14dp;"></div>
+<div class="hit" id="rb_effects_2" style="position: absolute; left: 452dp; top: 355dp; width: 14dp; height: 14dp;"></div>
+<div class="dropdown" data-class-focus="v.mode_hot" style="left: 347.6dp; top: 251.9dp; width: 270.3dp; height: 18.3dp; z-index: 2;"><div class="dd-face" style="top: 3.43dp; width: 270.3dp; height: 11.44dp;"><div class="dd-art" style="top: -3.43dp; width: 270.3dp; height: 18.3dp;"></div></div><div class="dd-rim" style="width: 270.3dp; height: 3.43dp;"><div class="dd-art" style="width: 270.3dp; height: 18.3dp;"></div></div><div class="dd-rim dd-low" style="top: 14.87dp; width: 270.3dp; height: 3.43dp;"><div class="dd-art" style="top: -14.87dp; width: 270.3dp; height: 18.3dp;"></div></div><div class="caption text" style="left: 11.4dp; top: -1.4dp; width: 252dp; height: 19dp; text-align: center;">{{v.dd_mode}}</div></div>
+<div class="dropdown" data-if="v.mixer_show" data-class-focus="v.mixer_hot" style="left: 347.6dp; top: 321.9dp; width: 270.3dp; height: 18.3dp; z-index: 2;"><div class="dd-face" style="top: 3.43dp; width: 270.3dp; height: 11.44dp;"><div class="dd-art" style="top: -3.43dp; width: 270.3dp; height: 18.3dp;"></div></div><div class="dd-rim" style="width: 270.3dp; height: 3.43dp;"><div class="dd-art" style="width: 270.3dp; height: 18.3dp;"></div></div><div class="dd-rim dd-low" style="top: 14.87dp; width: 270.3dp; height: 3.43dp;"><div class="dd-art" style="top: -14.87dp; width: 270.3dp; height: 18.3dp;"></div></div><div class="caption text" style="left: 11.4dp; top: -1.4dp; width: 252dp; height: 19dp; text-align: center;">{{v.dd_mixer}}</div></div>
+<div class="hit" id="bt_mode" style="position: absolute; left: 353dp; top: 246dp; width: 252dp; height: 20dp; z-index: 2;"></div>
+<div class="hit" id="bt_mixer" data-if="v.mixer_show" style="position: absolute; left: 353dp; top: 316dp; width: 252dp; height: 20dp; z-index: 2;"></div>
+</div>
+<div class="listbox gamefont_tiny" data-if="v.list_which != 0" style="left: 359dp; width: 252dp; z-index: 3;" data-style-top="(v.list_which == 1 ? 270 : 340) + 'dp'" data-style-height="(v.list_which == 1 ? 130 : 60) + 'dp'">
+<div class="listslot" data-for="item : v.list" data-visible="item.show">
+<div class="listrow hit" data-attr-id="'li_' + item.n" style="left: 6dp; width: 240dp; height: 15dp;" data-style-top="((v.list_which == 1 ? 5.5 : 4.5) + 17 * it_index) + 'dp'">
+<div class="list-cursor" data-if="item.sel" style="top: -1dp; width: 240dp; height: 25dp;"></div>
+<div class="list-hilight" data-if="item.hover" style="top: -1dp; width: 240dp; height: 25dp;"></div>
+<div class="item plain text" style="top: 2dp; width: 220dp; height: 15dp;">{{item.text}}</div>
+</div>
+</div>
+</div>
+<div style="position: absolute; left: 160dp; top: 432dp; width: 212dp; height: 66dp; decorator: image(lvl:eax_logo fill);" data-if="!v.logo_hd" data-style-opacity="v.logo_a * 1"></div>
+<div style="position: absolute; left: 160dp; top: 432dp; width: 212dp; height: 66dp; decorator: image(lvl:eaxhd_logo fill);" data-if="v.logo_hd" data-style-opacity="v.logo_a * 1"></div>
+<div class="gamefont_small" style="position: absolute; left: 400dp; top: 424.5dp; width: 300dp;">
+<div class="text" data-for="info : v.infos" data-visible="info.show" data-style-filter="'opacity(' + info.a + ')'" style="position: relative; height: 30dp; line-height: 17dp;">{{info.text}}</div>
+</div>
+<div class="bottom button back gamefont_medium" data-if="v.cancel_visible" data-class-focus="v.focus_btn == 1"><div class="caption text">{{v.text_cancel}}</div></div>
+<div class="bottom button gamefont_medium" style="left: 276dp; width: 244.8dp;" data-class-focus="v.focus_btn == 2"><div class="caption text" style="width: 225dp;">{{v.text_reset}}</div></div>
+<div class="bottom button gamefont_medium" style="left: 598.5dp; width: 169.4dp;" data-class-focus="v.focus_btn == 3"><div class="caption text" style="width: 150dp;">{{v.text_accept}}</div></div>
+<div class="hit bthit backhit" id="bt_back" data-if="v.cancel_visible"></div>
+<div class="hit bthit" id="bt_reset" style="left: 281.5dp; width: 225dp;"></div>
+<div class="hit bthit" id="bt_ok" style="left: 604dp; width: 150dp;"></div>
+</body>
+</rml>

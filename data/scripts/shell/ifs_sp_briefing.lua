@@ -395,8 +395,114 @@ end
 --------------------------CAMPAIGN LIST-------------------------------------------------
 ----------------------------------------------------------------------------------------
 
+function ifs_sp_campaign_list_fnUiSync(this)
+	if(not this.bUi) then
+		return
+	end
+	local h = this.uiHandle
+	local g = { sw = this.uiSW, sh = this.uiSH, ddx = this.uiDdX, ddy = this.uiDdY, btnw = this.uiBtnW, btnh = this.uiBtnH, lx = this.uiLX, ly = this.uiLY, lw = this.uiLW, lh = this.uiLH }
+	local form = this.mainForm.form
+	local dropdown = form.dropdowns.clist
+	local listbox = dropdown.listbox
+	local layout = listbox.Layout
+	local bx = 400 + (this.mainForm.ScreenRelativeX - 0.5) * g.sw
+	local by = 300 + (this.mainForm.ScreenRelativeY - 0.5) * g.sh
+	local bLists = Form_UiList(this, form, { tag = "clist", index = 0 }, 0)
+	if(not bLists) then
+		gUi_fnRefused(this)
+		return
+	end
+	local fh = ScriptCB_GetFontHeight(layout.font)
+	local xpos = (layout.x or 0)
+	if(layout.slider) then
+		xpos = xpos - gListboxSliderWidth * 0.5
+	end
+	local lx = bx + g.lx
+	local ly = by + g.ly
+	local lbl = lx - g.lw * 0.5
+	local lbt = ly - g.lh * 0.5
+	local rowL = lx + xpos - layout.width * 0.5
+	local rowT = ly + layout.yTop - fh * 0.5 - layout.yHeight * 0.5
+	ScriptCB_UiSet(h, "list_open", dropdown.expanded and true or false)
+	ScriptCB_UiSet(h, "lb_l", lbl)
+	ScriptCB_UiSet(h, "lb_t", lbt)
+	ScriptCB_UiSet(h, "lb_w", g.lw)
+	ScriptCB_UiSet(h, "lb_h", g.lh)
+	ScriptCB_UiSet(h, "li_l", rowL - lbl)
+	ScriptCB_UiSet(h, "li_t", rowT - lbt)
+	ScriptCB_UiSet(h, "li_w", layout.width)
+	ScriptCB_UiSet(h, "li_h", layout.yHeight + layout.ySpacing)
+	ScriptCB_UiSet(h, "li_c", fh * 0.5 + layout.yHeight * 0.5 + 4 + math.floor((layout.yHeight + 10) * -0.5 + 0.5))
+	ScriptCB_UiSet(h, "li_tx", layout.yHeight * 0.5)
+	ScriptCB_UiSet(h, "bar_l", rowL + layout.width - lbl)
+	ScriptCB_UiSet(h, "bar_t", ly + (layout.slider_top or 0) - lbt)
+	ScriptCB_UiSet(h, "bar_h", (layout.slider_bot or 0) - (layout.slider_top or 0))
+	local ddx = bx + g.ddx
+	local ddy = by + g.ddy
+	ScriptCB_UiSet(h, "dd_show", gUi_fnWant(this.mainForm) and true or false)
+	ScriptCB_UiSet(h, "dd_hot", this.CurButton == "button_clist")
+	ScriptCB_UiSet(h, "dd_text", gUi_fnObjText(dropdown.button.label))
+	local dlx = gUi_fnSnapX(gUi_fnSnapX(ddx) - g.btnw * 0.5)
+	local dly = gUi_fnSnapY(gUi_fnSnapY(ddy) - g.btnh * 0.5)
+	local at = dly + math.floor(g.btnh) * 0.5 - fh * 0.5
+	ScriptCB_UiSet(h, "dd_l", dlx - 12)
+	ScriptCB_UiSet(h, "dd_t", at)
+	ScriptCB_UiSet(h, "dd_w", g.btnw + fh)
+	ScriptCB_UiSet(h, "dd_h", fh)
+	ScriptCB_UiSet(h, "dd_tx", 12)
+	ScriptCB_UiSet(h, "dd_ty", gUi_fnTextTop(layout.font, dly, g.btnh, "vcenter") - at)
+	ScriptCB_UiSet(h, "dd_tw", g.btnw - 20)
+	local lbx = dlx - g.btnw * 0.5 + this.uiHsX
+	local lby = dly - g.btnh * 0.5 + this.uiHsY
+	local hl, hw = gUi_fnHitSpan(lbx, lbx + this.uiHsW)
+	local ht, hh = gUi_fnHitSpan(lby, lby + g.btnh)
+	ScriptCB_UiSet(h, "dh_l", hl)
+	ScriptCB_UiSet(h, "dh_t", ht)
+	ScriptCB_UiSet(h, "dh_w", hw)
+	ScriptCB_UiSet(h, "dh_h", hh)
+	ScriptCB_UiSet(h, "title_show", gUi_fnWant(this.title) and true or false)
+	ScriptCB_UiSet(h, "title_text", gUi_fnObjText(this.title))
+	ScriptCB_UiSet(h, "title_y", gUi_fnTextTop("gamefont_large", gUi_fnScreenY(this.title.ScreenRelativeY, this.title.y or 0), 0, "top"))
+	ScriptCB_UiSet(h, "title_profile", this.uiTitleProfile or gUi_fnText(""))
+	ScriptCB_UiSet(h, "title_version", this.uiTitleVersion or gUi_fnText(""))
+	ScriptCB_UiSet(h, "back_show", gUi_fnWant(this.Helptext_Back) and true or false)
+	ScriptCB_UiSet(h, "accept_show", gUi_fnWant(this.Helptext_Accept) and true or false)
+	ScriptCB_UiSet(h, "text_back", gUi_fnObjText(this.Helptext_Back.label))
+	ScriptCB_UiSet(h, "text_accept", gUi_fnObjText(this.Helptext_Accept.label))
+	local focus = 0
+	if(this.CurButton == "_back") then
+		focus = 1
+	elseif(this.CurButton == "_accept") then
+		focus = 2
+	end
+	ScriptCB_UiSet(h, "focus_btn", focus)
+end
+
+function ifs_sp_campaign_list_fnUiMap(this, target)
+	local id = this.uiHover
+	if(not id) then
+		return
+	end
+	local _, _, kind, rest = string.find(id, "^(%a%a)_(.+)$")
+	gUi_fnMapCommon(this, target, kind, rest)
+end
+
 ifs_sp_campaign_list = NewIFShellScreen {
 	bAcceptIsSelect = 1,
+	OnUiEvent = gUi_fnOnEvent,
+
+	uiParts = function(this)
+		return { this.mainForm, this.title, this.Helptext_Accept, this.Helptext_Back }
+	end,
+
+	HandleMouse = function(this, x, y)
+		if(not this.bUi) then
+			gIFShellScreenTemplate_fnHandleMouse(this, x, y)
+			return
+		end
+		gUi_fnMouse(this, x, y, gIFShellScreenTemplate_fnHandleMouse, ifs_sp_campaign_list_fnUiMap, this)
+	end,
+
     nologo = 1,
     bg_texture = "single_player_campaign", --nil, -- "iface_bgmeta_space",
     movieIntro      = nil, -- WAS "ifs_sp_briefing_intro",
@@ -426,6 +532,11 @@ ifs_sp_campaign_list = NewIFShellScreen {
     --},
 
     Enter = function(this, bFwd)
+		if(gUi_fnEnter(this, "sp_campaign_list.rml", "ifs_sp_campaign_list")) then
+			this.uiForms = { this.mainForm.form }
+			this.uiButtons = { back = this.Helptext_Back, accept = this.Helptext_Accept }
+		end
+		gUi_fnViews(this)
 		if(gPlatformStr == "PC") then
 			-- set pc profile & title version text
 			UpdatePCTitleText(this)
@@ -455,18 +566,20 @@ ifs_sp_campaign_list = NewIFShellScreen {
 
 
         gIFShellScreenTemplate_fnEnter(this, bFwd) -- call default enter function
-    
+
         --ifs_sp_briefing_listbox_layout.FirstShownIdx = 1
         --ifs_sp_briefing_listbox_layout.SelectedIdx = 1
         --ifs_sp_briefing_listbox_layout.CursorIdx = 1
         --ListManager_fnFillContents(this.listbox,SPCampaign1,ifs_sp_briefing_listbox_layout)
-        
+
         --if(gPlatformStr == "PC") then
 		--	IFObj_fnSetVis( ifs_sp_briefing.listbox, nil )
 		--end
+		ifs_sp_campaign_list_fnUiSync(this)
     end,
 
     Exit = function(this, bFwd)
+		gUi_fnExit(this)
         -- Clear SP state if we back out of here.
         Form_CloseDropboxes(this.mainForm.form)
         if(not bFwd) then
@@ -546,6 +659,7 @@ ifs_sp_campaign_list = NewIFShellScreen {
     Update = function(this, fDt)
         gIFShellScreenTemplate_fnUpdate(this, fDt)  -- always call base class
 		Form_Update(this.mainForm.form, fDt)
+		ifs_sp_campaign_list_fnUiSync(this)
     end,
 
  
@@ -638,6 +752,21 @@ function ifs_sp_campaign_list_fnBuildScreen( this )
     end
 
 	Form_CreateVertical(this.mainForm, layout)
+
+	local form = this.mainForm.form
+	local dropdown = form.dropdowns.clist
+	this.uiSW, this.uiSH = ScriptCB_GetSafeScreenInfo()
+	this.uiDdX = form.dropdowns.x + dropdown.button.x
+	this.uiDdY = form.dropdowns.y + dropdown.button.y
+	this.uiBtnW = dropdown.button.btnw
+	this.uiBtnH = dropdown.button.btnh
+	this.uiHsX = dropdown.button.hotspot_x
+	this.uiHsY = dropdown.button.hotspot_y
+	this.uiHsW = dropdown.button.hotspot_width
+	this.uiLX = form.dropdowns.x + dropdown.listbox.x
+	this.uiLY = form.dropdowns.y + dropdown.listbox.y
+	this.uiLW = dropdown.listbox.width
+	this.uiLH = dropdown.listbox.height
 end
 
 --------------------

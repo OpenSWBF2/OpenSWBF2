@@ -33,7 +33,7 @@ $ftOptionsOff = @('FT_CONFIG_OPTION_ENVIRONMENT_PROPERTIES', 'FT_CONFIG_OPTION_U
 $ftDefines = @('FT2_BUILD_LIBRARY', 'FT_CONFIG_MODULES_H=<openswbf2/ftmodule.h>', 'FT_CONFIG_OPTIONS_H=<openswbf2/ftoption.h>', 'FT_CONFIG_STANDARD_LIBRARY_H=<openswbf2/ftstdlib.h>', '_CRT_SECURE_NO_WARNINGS')
 $rmlDropped = @('Include/RmlUi/Core/Containers/robin_hood.h', 'Include/RmlUi/Core/Containers/itlib/', 'Include/RmlUi/Core/Containers/LICENSE.txt')
 $notOwned = @{
-    RmlUiFL = @('^RmlUiFL\.vcxproj', '^RENDERER-COPY\.md$')
+    RmlUiFL = @('^RmlUiFL\.vcxproj', '^(RENDERER|BLUR|DATAVIEW)-COPY\.md$')
     FreeTypeFL = @('^FreeTypeFL\.vcxproj')
 }
 $crlf = "`r`n"
@@ -329,6 +329,19 @@ foreach ($e in $thinEdits) {
     $thinText = $thinText.Remove($at, $e[0].Length).Insert($at, $e[1])
 }
 Write-Bytes $thinPath $utf8.GetBytes($thinText)
+$forRel = 'Source\Core\DataViewDefault.cpp'
+$forPath = Join-Path $rmlStage $forRel
+$forText = [IO.File]::ReadAllText($forPath)
+$forEdits = @(
+    @("static constexpr int SortOffset_DataChecked = 110;`n", "static constexpr int SortOffset_DataChecked = 110;`nstatic constexpr int SortOffset_DataFor = -1;`n"),
+    @("DataViewFor::DataViewFor(Element* element) : DataView(element, 0) {}", "DataViewFor::DataViewFor(Element* element) : DataView(element, SortOffset_DataFor) {}")
+)
+foreach ($e in $forEdits) {
+    $at = $forText.IndexOf($e[0], [StringComparison]::Ordinal)
+    if ($at -lt 0 -or $forText.IndexOf($e[0], $at + 1, [StringComparison]::Ordinal) -ge 0) { Fail "$forRel no longer has exactly one '$($e[0].Trim())'" }
+    $forText = $forText.Remove($at, $e[0].Length).Insert($at, $e[1])
+}
+Write-Bytes $forPath $utf8.GetBytes($forText)
 $rmlCpp = @($rmlVendored | Where-Object { $_.StartsWith('Source/Core/') -and $_.EndsWith('.cpp') })
 $rmlHdr = @($rmlVendored | Where-Object { ($_.StartsWith('Include/') -or $_.StartsWith('Source/Core/')) -and ($_.EndsWith('.h') -or $_.EndsWith('.inl') -or $_.EndsWith('.hpp')) })
 $rmlOther = @($rmlVendored | Where-Object { ($_.StartsWith('Include/') -or $_.StartsWith('Source/')) -and $rmlCpp -notcontains $_ -and $rmlHdr -notcontains $_ })
@@ -404,15 +417,16 @@ Write-CrlfText (Join-Path $rmlStage 'UPSTREAM.md') @(
     "- Source SHA-256: $RmlUiSha256",
     "- Tag commit: $RmlUiCommit (refs/tags/$RmlUiVersion, checked with git ls-remote $rmlRepo)",
     '- Licence: MIT, LICENSE.txt; NOTICE.txt is ours',
-    '- Bytes: every vendored file except the one under Changed is copied byte for byte from the archive; line endings are not changed',
+    '- Bytes: every vendored file except the ones under Changed is copied byte for byte from the archive; line endings are not changed',
     "- Changed: $($thinRel -replace '\\', '/') includes FT_OUTLINE_H and, after a successful FT_Load_Glyph of an outline glyph, calls FT_Outline_Embolden with -OPENSWBF2_FONT_THINNING x the em in 26.6 pixels before FT_Render_Glyph. OPENSWBF2_FONT_THINNING is defined in RmlUiFL.vcxproj as a fraction of the em; 0 makes FT_Outline_Embolden return without touching the outline. Reason: Arial Black drawn from its unhinted outlines has heavier stems than the retail gamefont, and thinning by a fraction of the em looks the same at every size. Glyph advances and metrics are not changed, so letter spacing and layout stay the same. FT_Outline_Embolden is in src/base/ftoutln.c, which src/base/ftbase.c already compiles",
+    "- Changed: $($forRel -replace '\\', '/') gives DataViewFor the sort offset SortOffset_DataFor = -1 instead of 0, so a data-for view updates before the views on its iteration elements, which share its depth; see DATAVIEW-COPY.md",
     "- Sources: $($rmlCpp.Count) .cpp files, all of Source/Core/** (Core, Elements, Layout, FontEngineDefault); upstream's CMake build compiles every one of them",
     "- Headers: $($rmlHdr.Count) files from Include/RmlUi/Core.h, Include/RmlUi/Config/** and Include/RmlUi/Core/** and the private headers under Source/Core/**",
     "- Reference only, not compiled: Backends/RmlUi_Renderer_DX11.h and Backends/RmlUi_Renderer_DX11.cpp, kept unchanged so the engine's copy of the renderer can be compared with them",
     "- Dropped: Include/RmlUi/Core/Containers/robin_hood.h, Include/RmlUi/Core/Containers/itlib/** and their licence file Include/RmlUi/Core/Containers/LICENSE.txt (only Config/Config.h includes them, and only without RMLUI_NO_THIRDPARTY_CONTAINERS, which OpenSWBF2.RmlUi.props always defines)",
     "- Dropped: the $cmakeCount CMakeLists.txt files under Source/Core (the build is RmlUiFL.vcxproj)",
     '- Not taken: Include/RmlUi/{Debugger,Lua,Lottie,SVG}, Include/RmlUi/{Debugger,Lua}.h, Source/{Debugger,Lua,Lottie,SVG}, Samples, Tests, Dependencies, Utilities, CMake and the other backends (no Lua plugin: the game keeps Lua 5.0.2; no scripting or plugins in screen files)',
-    '- Ours: RmlUiFL.vcxproj, RmlUiFL.vcxproj.filters, RmlUiFL.files.props (generated list of the sources and headers), NOTICE.txt, UPSTREAM.md, and RENDERER-COPY.md once the engine renderer exists',
+    '- Ours: RmlUiFL.vcxproj, RmlUiFL.vcxproj.filters, RmlUiFL.files.props (generated list of the sources and headers), NOTICE.txt, UPSTREAM.md, RENDERER-COPY.md (engine renderer), BLUR-COPY.md (engine blur font effect) and DATAVIEW-COPY.md (the DataViewDefault.cpp change)',
     "- File list SHA-256: $rmlListHash (the sorted relative paths of the vendored upstream files, one per line, LF)",
     "- $regen",
     '',

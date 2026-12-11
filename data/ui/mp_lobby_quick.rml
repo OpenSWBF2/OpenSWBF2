@@ -1,0 +1,8 @@
+<rml>
+<head>
+<link type="text/rcss" href="shell.rcss"/>
+</head>
+<body data-model="mp_lobby_quick">
+<div class="text gamefont_large" data-if="v.l_show" style="position: absolute; text-align: center;" data-style-left="(v.l_x * 1) + 'dp'" data-style-width="(v.l_w * 1) + 'dp'" data-style-top="(v.l_y - 1.1) + 'dp'">{{v.l_text}}</div>
+</body>
+</rml>

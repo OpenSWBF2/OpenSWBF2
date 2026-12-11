@@ -624,6 +624,119 @@ unsigned int RedTextElement::GetMaxLines(unsigned int uiLineHeight) const
     return 1;
 }
 
+unsigned int RedTextElement::GetWrappedText(unsigned short* pusOut, unsigned int uiOutCount)
+{
+    if (!uiOutCount)
+    {
+        return 0;
+    }
+    pusOut[0] = 0;
+
+    const unsigned short* const pcText = m_text.GetData();
+    if (!m_pFont || !pcText)
+    {
+        return 0;
+    }
+
+    const unsigned int uiTextHeight = GetTextHeight();
+    const unsigned int kMaxLines = 256;
+    if (m_uiHeight && GetMaxLines(uiTextHeight) > kMaxLines)
+    {
+        return 0;
+    }
+
+    unsigned short acBuffer[1024];
+    unsigned short auSourceStart[1024];
+    unsigned short auSourceEnd[1024];
+    const unsigned short* pcWork = pcText;
+
+    if (m_bUnknown0090 && PblUnicode::ustrlen(pcText) < 0x3ff)
+    {
+        const int iLength = FindReplaceMagicStrings_(pcText, acBuffer, sizeof(acBuffer) / sizeof(acBuffer[0]));
+
+        if (sFindReplaceError)
+        {
+            sFindReplaceError = false;
+            return 0;
+        }
+
+        if (iLength > 0)
+        {
+            pcWork = acBuffer;
+            unsigned int uiOut = 0;
+            unsigned int uiGroup = 0;
+            bool bInMagic = false;
+            for (unsigned int i = 0; pcText[i] && uiOut < 1023; ++i)
+            {
+                if (pcText[i] == '{')
+                {
+                    bInMagic = true;
+                    uiGroup = i;
+                }
+                else if (bInMagic)
+                {
+                    if (pcText[i] == '}')
+                    {
+                        bInMagic = false;
+                        auSourceStart[uiOut] = (unsigned short)uiGroup;
+                        auSourceEnd[uiOut++] = (unsigned short)(i + 1);
+                    }
+                }
+                else
+                {
+                    auSourceStart[uiOut] = (unsigned short)i;
+                    auSourceEnd[uiOut++] = (unsigned short)(i + 1);
+                }
+            }
+        }
+    }
+
+    TextLine aLines[kMaxLines];
+    unsigned int uiMaxLines = kMaxLines;
+    unsigned int uiNumLines;
+    const unsigned short* pcEnd;
+    short sCursorX;
+
+    const short sTextExtent = m_iTextExtent;
+    const unsigned short uiMaxLineExtent = m_uiMaxLineExtent;
+    unsigned int uiFirstLine = ClipString(pcWork, aLines, uiMaxLines, uiNumLines, pcEnd, uiTextHeight, sCursorX);
+    m_iTextExtent = sTextExtent;
+    m_uiMaxLineExtent = uiMaxLineExtent;
+
+    const unsigned int uiLines = uiNumLines < uiMaxLines ? uiNumLines : uiMaxLines;
+    uiFirstLine = uiNumLines < uiMaxLines ? 0 : uiFirstLine;
+
+    unsigned int uiOut = 0;
+    for (unsigned int uiLine = 0; uiLine < uiLines; ++uiLine)
+    {
+        const TextLine& rLine = aLines[(uiFirstLine + uiLine) % uiMaxLines];
+        unsigned int uiStart = 0;
+        unsigned int uiEnd = 0;
+        if (rLine.pcStart && rLine.pcEnd > rLine.pcStart)
+        {
+            uiStart = (unsigned int)(rLine.pcStart - pcWork);
+            uiEnd = (unsigned int)(rLine.pcEnd - pcWork);
+        }
+        if (pcWork == acBuffer && uiEnd > uiStart)
+        {
+            uiEnd = auSourceEnd[uiEnd - 1];
+            uiStart = auSourceStart[uiStart];
+        }
+
+        if (uiLine && uiOut + 1 < uiOutCount)
+        {
+            pusOut[uiOut++] = '\n';
+        }
+        for (unsigned int i = uiStart; i < uiEnd && uiOut + 1 < uiOutCount; ++i)
+        {
+            pusOut[uiOut++] = pcText[i];
+        }
+    }
+
+    pusOut[uiOut] = 0;
+    return uiOut;
+}
+
 // FUNCTION: SWBF2 0x006d7e80
 void RedTextElement::GetRect(float& rfLeft, float& rfTop, float& rfRight, float& rfBottom)
 {

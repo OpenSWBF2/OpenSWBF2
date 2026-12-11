@@ -37,7 +37,39 @@ function ifs_mp_lobby_quick_fnCheckDone()
 	return 0
 end
 	
+function ifs_mp_lobby_quick_fnUiEnter(this)
+	gUi_fnEnter(this, "mp_lobby_quick.rml", "ifs_mp_lobby_quick")
+	gUi_fnViews(this)
+end
+
+function ifs_mp_lobby_quick_fnUiTake(this)
+	local text = this.launching
+	if(text.bUiHide and IFObj_fnGetVis(text)) then
+		text.bUiWant = 1
+		ScriptCB_IFObj_SetVis(text.cp, nil)
+	end
+end
+
+function ifs_mp_lobby_quick_fnUiSync(this)
+	if(not this.bUi) then
+		return
+	end
+	ifs_mp_lobby_quick_fnUiTake(this)
+	local h = this.uiHandle
+	local text = this.launching
+	local _, sh = ScriptCB_GetSafeScreenInfo()
+	ScriptCB_UiSet(h, "l_show", gUi_fnWant(text) and true or false)
+	ScriptCB_UiSet(h, "l_text", gUi_fnObjText(text))
+	ScriptCB_UiSet(h, "l_x", 400 - text.uiTextW * 0.5)
+	ScriptCB_UiSet(h, "l_w", text.uiTextW)
+	ScriptCB_UiSet(h, "l_y", 300 + (text.ScreenRelativeY - 0.5) * sh)
+end
+
 ifs_mp_lobby_quick = NewIFShellScreen {
+	OnUiEvent = gUi_fnOnEvent,
+	uiParts = function(this)
+		return { this.launching }
+	end,
 
 -- make it empty screen
 --	title = NewIFText {
@@ -68,6 +100,7 @@ ifs_mp_lobby_quick = NewIFShellScreen {
 	},
 
 	Enter = function(this, bFwd)
+		ifs_mp_lobby_quick_fnUiEnter(this)
 		-- Always call base class
 		gIFShellScreenTemplate_fnEnter(this, bFwd)
 
@@ -103,6 +136,7 @@ ifs_mp_lobby_quick = NewIFShellScreen {
 			-- restore it on re-entry)
 			ScriptCB_UpdateLobby(1)
 		end
+		ifs_mp_lobby_quick_fnUiSync(this)
 	end,
 
 	Exit = function(this, bFwd)
@@ -118,6 +152,7 @@ ifs_mp_lobby_quick = NewIFShellScreen {
 
 			ScriptCB_CancelLobby() -- going back to create opts (host) or sessionlist (client)
 		end
+		gUi_fnExit(this)
 	end,
 	
 	Update = function(this, fDt)
@@ -130,6 +165,7 @@ ifs_mp_lobby_quick = NewIFShellScreen {
 --			print("Autolaunching...")
 			ScriptCB_LaunchLobby()
 		end
+		ifs_mp_lobby_quick_fnUiSync(this)
 	end,
 
 	Input_GeneralLeft = function(this)

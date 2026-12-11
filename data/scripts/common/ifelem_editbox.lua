@@ -96,6 +96,7 @@ function IFEditbox_fnHilight(this, bBright)
 	end
 
 	gButtonWindow_fnSetTexture(this, NewTexture)
+	this.uiHilight = bBright
 	IFObj_fnSetVis(this.cursor,bBright)
 
 	IFEditbox_fnMoveCursor(this) -- just in case
@@ -119,6 +120,22 @@ function IFEditbox_fnBounceCursor(this, fDt)
 	end
 
 	IFObj_fnSetAlpha(this.cursor,gEditbox_CurAlpha)
+end
+
+function IFEditbox_fnUiRecord(box, cy, top)
+	local str = box.CurStr or ""
+	if(box.bPasswordMode) then
+		str = string.rep("*", string.len(str))
+	end
+	local cursor = box.cursor
+	local bCaret = cursor and cursor.cp and IFObj_fnGetVis(cursor) and (ScriptCB_IFObj_GetAlpha(cursor.cp) or 0) > 0
+	local h = box.height
+	return {
+		text = gUi_fnUStr(str),
+		focus = box.uiHilight and true or false,
+		caret = gUi_fnUStr(bCaret and "_" or ""),
+		tt = gUi_fnTextTop(box.font, gUi_fnSnapY(gUi_fnSnapY(cy) - h * 0.5), h, "vcenter") - top,
+	}
 end
 
 -- Creates a new Editbox. This item is centered around the center of

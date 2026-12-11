@@ -112,6 +112,7 @@ function gPopup_Error_fnActivate(this,vis)
 --			gCurHiliteButton = nil
 			IFObj_fnSetVis(this.buttons,nil)
 		end
+		gPopup_fnUiAttach(this)
 	end
 
 	-- Hack workaround for bug 6841 - turn off second "no controllers" message
@@ -158,6 +159,7 @@ Popup_Error = NewPopup {
 	width = 440,
 	ButtonHeightHint = 70,
 	ZPos = 0,
+	bUiOpaque = 1,
 
 	title = NewIFText {
 		font = gPopupTextFont,

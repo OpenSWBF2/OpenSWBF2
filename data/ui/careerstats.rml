@@ -1,0 +1,35 @@
+<rml>
+<head>
+<link type="text/rcss" href="shell.rcss"/>
+</head>
+<body data-model="careerstats">
+<div class="gamefont_medium">
+<div class="tabslot" data-for="t : v.tabs1" data-visible="t.show" data-style-opacity="t.a * 1" data-style-top="t.y + 'dp'">
+<div class="tab" data-class-sel="t.sel" data-class-focus="t.hot" data-class-pulse="t.pulse" data-style-left="t.al + 'dp'" data-style-top="t.at + 'dp'" data-style-width="t.aw + 'dp'" data-style-height="t.ah + 'dp'"><div class="tabcap" data-style-top="t.ct + 'dp'" data-style-width="t.bw + 'dp'" data-style-filter="t.a < 1 ? 'opacity(' + t.a + ')' : 'none'"><div class="caption text">{{t.text}}</div></div></div>
+<div class="hit tbhit" data-attr-id="'tb_1_' + t.id" data-style-left="(t.x - t.w * 0.5) + 'dp'" data-style-width="t.w + 'dp'"></div>
+</div>
+<div class="tabslot" data-for="t : v.tabs2" data-visible="t.show" data-style-opacity="t.a * 1" data-style-top="t.y + 'dp'">
+<div class="tab" data-class-sel="t.sel" data-class-focus="t.hot" data-class-pulse="t.pulse" data-style-left="t.al + 'dp'" data-style-top="t.at + 'dp'" data-style-width="t.aw + 'dp'" data-style-height="t.ah + 'dp'"><div class="tabcap" data-style-top="t.ct + 'dp'" data-style-width="t.bw + 'dp'" data-style-filter="t.a < 1 ? 'opacity(' + t.a + ')' : 'none'"><div class="caption text">{{t.text}}</div></div></div>
+<div class="hit tbhit" data-attr-id="'tb_2_' + t.id" data-style-left="(t.x - t.w * 0.5) + 'dp'" data-style-width="t.w + 'dp'"></div>
+</div>
+</div>
+<div class="window" data-for="w : v.wins" data-style-left="(w.l * 1) + 'dp'" data-style-top="(w.t * 1) + 'dp'" data-style-width="(w.w * 1) + 'dp'" data-style-height="(w.h * 1) + 'dp'"></div>
+<div data-for="m : v.marks" data-visible="m.show" data-class-list-hilight="m.hl" data-class-list-cursor="!m.hl" data-style-left="(m.x - v.rw * 0.5) + 'dp'" data-style-top="(m.y - v.rh * 0.5) + 'dp'" data-style-width="(v.rw * 1) + 'dp'" data-style-height="(v.rh * 1) + 'dp'" style="position: absolute;"></div>
+<div class="gamefont_small">
+<div class="csrow" data-for="s : v.stats" data-visible="s.show" data-style-left="(s.x * 1) + 'dp'" data-style-top="(s.y * 1) + 'dp'">
+<div class="text" data-style-width="(v.rw * 0.7 - 5) + 'dp'" style="left: 5dp;">{{s.label}}</div>
+<div class="text cryellow" data-style-left="(v.rw * 0.65 - 5) + 'dp'" data-style-width="(v.rw * 0.35) + 'dp'" style="text-align: right;">{{s.value}}</div>
+</div>
+<div class="csrow" data-for="m : v.medals" data-visible="m.show" data-style-left="(m.x * 1) + 'dp'" data-style-top="(m.y * 1) + 'dp'">
+<div class="text" data-class-item="!m.sel" data-class-selected="m.sel" data-style-width="(v.rw * 0.55 - 7) + 'dp'" style="left: 7dp; top: 1.5dp;">{{m.label}}</div>
+<div class="text" data-class-cryellow="!m.sel" data-class-selected="m.sel" data-style-left="(v.rw * 0.5) + 'dp'" data-style-width="(v.rw * 0.15) + 'dp'" style="top: 1.5dp; text-align: right;">{{m.v1}}</div>
+<div class="text" data-class-item="!m.sel" data-class-selected="m.sel" data-style-left="(v.rw * 0.6 - 5) + 'dp'" data-style-width="(v.rw * 0.4) + 'dp'" style="top: 1.5dp; text-align: right;">{{m.v2}}</div>
+<div class="hit" data-attr-id="'li_' + m.id" data-style-width="(v.rw * 1) + 'dp'" style="position: absolute; left: 0dp; top: -11.5dp; height: 23dp;"></div>
+</div>
+</div>
+<div class="gamefont_tiny">
+<div class="text cryellow" style="position: absolute;" data-style-left="(v.lab_x * 1) + 'dp'" data-style-top="(v.lab_y * 1) + 'dp'" data-style-width="(v.lab_w * 1) + 'dp'">{{v.text_medals}}</div>
+<div class="text csinfo" data-style-left="(v.info_x * 1) + 'dp'" data-style-top="(v.info_y * 1) + 'dp'" data-style-width="(v.info_w * 1) + 'dp'" data-style-height="(v.info_h * 1) + 'dp'">{{v.text_info}}</div>
+</div>
+</body>
+</rml>

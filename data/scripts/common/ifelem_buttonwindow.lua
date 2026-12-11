@@ -70,7 +70,22 @@ end
 function gButtonWindow_fnSetText(this,NewText)
 	if(this.titleBarElement) then
 		IFText_fnSetString( this.titleBarElement, NewText )
+		this.uiTitle = NewText
 	end
+end
+
+function ButtonWindow_fnUiRecord(win)
+	return {
+		x = win.x or 0,
+		y = win.y or 0,
+		w = win.width,
+		h = win.height,
+		title = gUi_fnText(win.uiTitle or ""),
+		tx = win.uiTitleX or 0,
+		ty = win.uiTitleY or 0,
+		tw = win.uiTitleW or 0,
+		th = win.uiTitleH or 0,
+	}
 end
 
 -- Like NewIFButton, but puts a nice fancy skin on it.
@@ -141,7 +156,12 @@ function NewButtonWindow(Template)
 		}
 
 		temp.titleBarElement.x = temp.titleBarElement.x + 8
-	end	
+		temp.uiTitle = Template.titleText
+		temp.uiTitleX = temp.titleBarElement.x
+		temp.uiTitleY = temp.titleBarElement.y
+		temp.uiTitleW = temp.width
+		temp.uiTitleH = height
+	end
 
 
 	temp.onTexture = temp.onTexture or "btn_on_pieces"

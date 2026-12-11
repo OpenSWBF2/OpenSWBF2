@@ -322,6 +322,73 @@ if( 1 ) then
 	end
 end
 
+function ifs_opt_pccontrols_fnUiSync(this)
+	if(not this.bUi) then
+		return
+	end
+	local h = this.uiHandle
+	local listbox = this.listbox
+	local contents = listbox.Contents or {}
+	local items, top, height = ListManager_fnUiRows(listbox.Layout, table.getn(contents), function(idx, bSel, bHover)
+		local data = contents[idx]
+		if(not data) then
+			return nil
+		end
+		return {
+			n = idx,
+			action = data.actionStr or gUi_fnText(""),
+			key = data.keyStr or gUi_fnText(""),
+			sel = bSel,
+			hover = bHover,
+		}
+	end)
+	local bLists = ScriptCB_UiSetList(h, "rows", (Form_UiRows(this, this.formcontainer.form)))
+	bLists = ScriptCB_UiSetList(h, "list", items) and bLists
+	bLists = ScriptCB_UiSetList(h, "tabs1", ifelem_tabmanager_fnUiTabs(this, gPCMainTabsLayout, nil)) and bLists
+	bLists = ScriptCB_UiSetList(h, "tabs2", ifelem_tabmanager_fnUiTabs(this, gPCOptionsTabsLayout, 1)) and bLists
+	bLists = ScriptCB_UiSetList(h, "tabs3", ifelem_tabmanager_fnUiTabs(this, gPCControlsOptionsTabsLayout, 2)) and bLists
+	if(not bLists) then
+		gUi_fnRefused(this)
+		return
+	end
+	ScriptCB_UiSet(h, "list_tab_y", top)
+	ScriptCB_UiSet(h, "list_tab_h", height)
+	ScriptCB_UiSet(h, "title_bind", gUi_fnObjText(this.bindTitle))
+	ScriptCB_UiSet(h, "title_profile", this.uiTitleProfile or gUi_fnText(""))
+	ScriptCB_UiSet(h, "title_version", this.uiTitleVersion or gUi_fnText(""))
+	ScriptCB_UiSet(h, "text_cancel", gUi_fnText("common.cancel"))
+	ScriptCB_UiSet(h, "text_reset", gUi_fnText("common.reset"))
+	ScriptCB_UiSet(h, "text_accept", gUi_fnText("common.accept"))
+	ScriptCB_UiSet(h, "cancel_visible", gUi_fnWant(this.cancelbutton) and true or false)
+	local focus = 0
+	if(this.CurButton == "cancel") then
+		focus = 1
+	elseif(this.CurButton == "reset") then
+		focus = 2
+	elseif(this.CurButton == "apply") then
+		focus = 3
+	end
+	ScriptCB_UiSet(h, "focus_btn", focus)
+end
+
+function ifs_opt_pccontrols_fnUiMap(this, target)
+	local id = this.uiHover
+	if(not id) then
+		return
+	end
+	local _, _, kind, rest = string.find(id, "^(%a%a)_(.+)$")
+	local listbox = this.listbox
+	if(kind == "li") then
+		gUi_fnListHit(listbox, tonumber(rest))
+	elseif(kind == "ls") then
+		if(rest == "bar" and listbox.sliderbg) then
+			HandleMouse_ListboxSlider_Apply(listbox, this.uiHoverX, this.uiHoverY)
+		end
+	elseif(not gUi_fnMapCommon(this, target, kind, rest)) then
+		ifelem_tabmanager_fnUiMap(this, kind, rest)
+	end
+end
+
 function ifs_opt_pccontrols_fnInvertCB(buttongroup, btnNum)
 	ScriptCB_SetYAxisFlip(btnNum - 1)
 end
@@ -337,6 +404,20 @@ ifs_opt_pccontrols = NewIFShellScreen {
 	bNohelptext_backPC = 1,
 	bg_texture = image_background,
 	bDimBackdrop = dim_backdrop,
+	OnUiEvent = gUi_fnOnEvent,
+
+	uiParts = function(this)
+		return { this.buttonlabels, this.buttons, this.sliders, this.radiobuttons, this.formcontainer, this.bindTitle,
+			this.listbox, this.cancelbutton, this.resetbutton, this.donebutton }
+	end,
+
+	HandleMouse = function(this, x, y)
+		if(not this.bUi) then
+			gIFShellScreenTemplate_fnHandleMouse(this, x, y)
+			return
+		end
+		gUi_fnMouse(this, x, y, gIFShellScreenTemplate_fnHandleMouse, ifs_opt_pccontrols_fnUiMap, ifs_opt_pccontrols)
+	end,
 	  
 --	title = NewIFText {
 --		string = "ifs.GameOpt.pc_optionstitle",
@@ -394,7 +475,11 @@ ifs_opt_pccontrols = NewIFShellScreen {
 				ScriptCB_GetShellActive() and 
 				ScriptCB_GetGameRules() ~= "metagame" and 
 				ScriptCB_GetGameRules() ~= "campaign"
-				
+			if(gUi_fnEnter(this, "opt_pccontrols.rml", "ifs_opt_pccontrols", not this.bShellMode)) then
+				this.uiForms = { this.formcontainer.form }
+				this.uiButtons = { back = this.cancelbutton, reset = this.resetbutton, ok = this.donebutton }
+			end
+
 			if( this.bShellMode ) then
 				-- hide apply and cancel buttons
 				IFObj_fnSetVis(this.donebutton, 1)
@@ -473,9 +558,11 @@ ifs_opt_pccontrols = NewIFShellScreen {
 		ifs_opt_pckeyboard_listbox_layout.CursorIdx = 1
 		ScriptCB_GetKeyBoardCmds()
 		ListManager_fnFillContents(this.listbox,ifs_opt_pckeyboard_listbox_contents,ifs_opt_pckeyboard_listbox_layout)
-		
+		gUi_fnViews(this)
+		ifs_opt_pccontrols_fnUiSync(this)
+
 	end, -- function Enter()
-	
+
 	Exit = function(this)
 		if( this.bResetProfile ) then
 			ScriptCB_ReloadMarkedProfile()
@@ -483,6 +570,7 @@ ifs_opt_pccontrols = NewIFShellScreen {
 		if(gCurHiliteButton) then
 			IFButton_fnSelect(gCurHiliteButton,nil)
 		end
+		gUi_fnExit(this)
 	end,
 	
 	OnRadioChanged = function(buttongroup, btnNum)
@@ -866,6 +954,7 @@ ifs_opt_pccontrols = NewIFShellScreen {
 		end
 		
 		Form_Update(this.formcontainer.form)
+		ifs_opt_pccontrols_fnUiSync(this)
 		--if ( not lastIdx or lastIdx ~= ifs_opt_pckeyboard_listbox_layout.SelectedIdx ) then
 		--	print ( "idx:", ifs_opt_pckeyboard_listbox_layout.SelectedIdx )
 		--	lastIdx = ifs_opt_pckeyboard_listbox_layout.SelectedIdx

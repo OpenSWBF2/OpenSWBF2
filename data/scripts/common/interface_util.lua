@@ -146,6 +146,10 @@ end
 
 function IFObj_fnSetVis(this,v)
 --	this.vis = v
+	if(this.bUiHide) then
+		this.bUiWant = v
+		return
+	end
 	if(this.cp) then
 		ScriptCB_IFObj_SetVis(this.cp,v)
 	else
@@ -174,6 +178,7 @@ end
 
 -- Sets the color, pushes thru to C++ as needed
 function IFObj_fnSetAlpha(this,a)
+	this.uiAlpha = a
 	if(this.cp) then
 		ScriptCB_IFObj_SetAlpha(this.cp,a)
 		this.alpha = nil
@@ -247,6 +252,10 @@ function IFText_fnSetString(this,str,case)
 		return
 	end
 
+	if(gUi_bCapable) then
+		this.uiString = str
+		this.uiUString = nil
+	end
 	if(this.cp) then
 		ScriptCB_IFText_SetString(this.cp,str,case)
 		this.string = nil
@@ -260,6 +269,10 @@ function IFText_fnSetString(this,str,case)
 end
 
 function IFText_fnSetUString(this,str)
+	if(gUi_bCapable) then
+		this.uiString = nil
+		this.uiUString = str
+	end
 	if(this.cp) then
 		ScriptCB_IFText_SetUString(this.cp,str)
 		this.string = nil
@@ -284,6 +297,7 @@ function IFText_fnSetFont(this,fontname)
 end
 
 function IFText_fnSetStyle(this,style)
+	this.uiStyle = style
 	if(this.cp) then
 		ScriptCB_IFText_SetTextStyle(this.cp,style)
 		this.style = nil
@@ -426,6 +440,7 @@ end -- fnSetUVs
 -- want to do both operations]
 function IFImage_fnSetTexture(this, tex, a)
 	this.texture = tex
+	this.uiTexture = tex
 	if(alpha) then
 		this.alpha = a
 	end
@@ -828,6 +843,11 @@ function AddIFText(obj, name)
 	end
 
 
+	if(gUi_bCapable and not obj.uiString and not obj.uiUString) then
+		obj.uiString = obj.string
+		obj.uiUString = obj.ustring
+	end
+
 	-- Must set text last (only position, alpha, color ok to set after this)
 	if(obj.ustring) then
 		ScriptCB_IFText_SetUString(obj.ustring)
@@ -852,6 +872,10 @@ function AddIFText(obj, name)
 		ScriptCB_IFObj_SetColor(255,255,255)
 	end
 
+	if(gUi_bCapable) then
+		obj.uiTextW = obj.textw
+		obj.uiTextH = obj.texth
+	end
 	obj.string = nil
 	obj.ustring = nil
 	obj.font = nil
@@ -898,6 +922,15 @@ function AddIFImage(obj, name)
 	ScriptCB_IFImage_SetRect(obj.localpos_l,obj.localpos_t,obj.localpos_r,obj.localpos_b)
 	ScriptCB_IFImage_SetTexCoords(obj.uvs_l,obj.uvs_t,obj.uvs_r,obj.uvs_b,obj.uvs_diag)
 
+	if(gUi_bCapable) then
+		obj.uiX = obj.x
+		obj.uiY = obj.y
+		obj.uiL = obj.localpos_l
+		obj.uiT = obj.localpos_t
+		obj.uiR = obj.localpos_r
+		obj.uiB = obj.localpos_b
+		obj.uiTexture = obj.uiTexture or obj.texture
+	end
 	obj.uvs_l = nil
 	obj.uvs_t = nil
 	obj.uvs_r = nil
@@ -1198,6 +1231,476 @@ function IFObj_UpdateBlinkyAnim(obj,isOn,minAlpha,maxAlpha,timeUp,timeDn)
 			obj.BlinkyAnimUp = nil
 			IFObj_fnSetAlpha(obj,1)
 		end
+	end
+end
+
+gUi_bCapable = ScriptCB_GetShellActive() and ScriptCB_UiAvailable()
+
+function gUi_fnText(key)
+	gUi_TextCache = gUi_TextCache or {}
+	local text = gUi_TextCache[key]
+	if(not text) then
+		text = ScriptCB_getlocalizestr(key, 1) or ScriptCB_tounicode(key)
+		gUi_TextCache[key] = text
+	end
+	return text
+end
+
+function gUi_fnObjText(text)
+	if(not text) then
+		return gUi_fnText("")
+	end
+	if(text.uiUString or text.ustring) then
+		return text.uiUString or text.ustring
+	end
+	return gUi_fnText(text.uiString or text.string or "")
+end
+
+function gUi_fnWrapText(text, fallback)
+	return (text and text.cp and ScriptCB_UiWrapText(text.cp)) or fallback or gUi_fnObjText(text)
+end
+
+function gUi_fnValueText(value)
+	if(type(value) == "table") then
+		return value.label or gUi_fnText("")
+	end
+	return gUi_fnText(value or "")
+end
+
+function gUi_fnUStr(str)
+	return ScriptCB_tounicode(str)
+end
+
+function gUi_fnHold(obj, bHide)
+	if(type(obj) ~= "table" or not obj.cp) then
+		return
+	end
+	if(bHide) then
+		if(not obj.bUiHide) then
+			obj.bUiWant = IFObj_fnGetVis(obj)
+			obj.bUiHide = 1
+			ScriptCB_IFObj_SetVis(obj.cp, nil)
+		end
+	elseif(obj.bUiHide) then
+		obj.bUiHide = nil
+		IFObj_fnSetVis(obj, obj.bUiWant)
+		obj.bUiWant = nil
+	end
+end
+
+function gUi_fnWant(obj)
+	if(type(obj) ~= "table") then
+		return nil
+	end
+	if(obj.bUiHide) then
+		return obj.bUiWant
+	end
+	return IFObj_fnGetVis(obj)
+end
+
+function gUi_fnEnter(this, rml, name, bOff)
+	this.bUi = nil
+	if(gUi_bCapable and not bOff) then
+		this.uiHandle = this.uiHandle or ScriptCB_UiOpen(rml, name)
+		this.bUi = this.uiHandle and 1
+	end
+	return this.bUi
+end
+
+function gUi_fnViews(this)
+	local bHide = this.bUi and true or nil
+	if(not bHide and not this.bUiHeld) then
+		return
+	end
+	this.bUiHeld = bHide
+	local parts = this.uiParts(this)
+	local i
+	for i = 1, table.getn(parts) do
+		gUi_fnHold(parts[i], bHide)
+	end
+	ifelem_tabmanager_fnUiHide(this, bHide)
+	PCTitle_fnUiHide(this, bHide)
+	if(this.uiHandle) then
+		ScriptCB_UiShow(this.uiHandle, bHide and true or false)
+	end
+end
+
+function gUi_fnRefused(this)
+	this.bUi = nil
+	gUi_fnViews(this)
+	gPopup_fnUiSync()
+end
+
+function gUi_fnExit(this)
+	this.bUi = nil
+	gUi_fnViews(this)
+	if(this.uiHandle) then
+		ScriptCB_UiClose(this.uiHandle)
+		this.uiHandle = nil
+	end
+end
+
+gUi_tFontBaseline = {
+	gamefont_large = 17,
+	gamefont_medium = 15,
+	gamefont_small = 14,
+	gamefont_tiny = 10,
+	gamefont_super_tiny = 10,
+}
+
+gUi_tFontSize = {
+	gamefont_large = 14,
+	gamefont_medium = 12.6,
+	gamefont_small = 11.9,
+	gamefont_tiny = 8.4,
+	gamefont_super_tiny = 8.4,
+}
+
+gUi_fFontAscent = 2254 / 2048
+gUi_fFontDescent = 634 / 2048
+
+function gUi_fnSnapX(x)
+	return math.floor(x + 0.5)
+end
+
+function gUi_fnSnapY(y)
+	return math.ceil(y - 0.5)
+end
+
+gUi_fSafeZone = 0.9
+gUi_fSafeMargin = (1 - gUi_fSafeZone) * 0.5
+
+function gUi_fnScreenX(rx, x)
+	local t = (gUi_fSafeZone * rx + gUi_fSafeMargin - 0.5) * 800
+	return 400 + math.floor(x + t + 0.5)
+end
+
+function gUi_fnScreenY(ry, y)
+	local t = (gUi_fSafeZone * ry + gUi_fSafeMargin - 0.5) * -600
+	return 300 - math.floor(t - y + 0.5)
+end
+
+function gUi_fnTrunc(v)
+	if(v < 0) then
+		return -math.floor(-v)
+	end
+	return math.floor(v)
+end
+
+function gUi_fnHitSpan(a, b)
+	local first = math.ceil(a)
+	return first - 0.5, math.floor(b) - first + 1
+end
+
+function gUi_fnTextLine(font, h, valign, lines)
+	local d = math.floor(h or 0) - (lines or 1) * ScriptCB_GetFontHeight(font)
+	if(valign == "vcenter") then
+		return gUi_fnTrunc(d / 2)
+	elseif(valign == "bottom") then
+		return d
+	end
+	return 0
+end
+
+function gUi_fnTextShift(font)
+	local fh = ScriptCB_GetFontHeight(font)
+	return gUi_tFontBaseline[font] - (fh + (gUi_fFontAscent - gUi_fFontDescent) * gUi_tFontSize[font]) * 0.5
+end
+
+function gUi_fnTextTop(font, y, h, valign, lines)
+	return gUi_fnSnapY(y) + gUi_fnTextLine(font, h, valign, lines) + gUi_fnTextShift(font)
+end
+
+function gUi_fnOrigin(obj, sw, sh)
+	return 400 - 0.5 * sw + (obj.ScreenRelativeX or 0) * sw, 300 - 0.5 * sh + (obj.ScreenRelativeY or 0) * sh
+end
+
+function gUi_fnNet(text)
+	if(text.uiUString) then
+		return text.uiUString
+	end
+	local str = text.uiString
+	if(type(str) ~= "string") then
+		str = str and tostring(str) or ""
+	end
+	return ScriptCB_getlocalizestr(str, 1) or ScriptCB_tounicode(str)
+end
+
+function gUi_fnImg(img)
+	return img.x or img.uiX or 0, img.y or img.uiY or 0, img.localpos_l or img.uiL, img.localpos_t or img.uiT,
+		img.localpos_r or img.uiR, img.localpos_b or img.uiB
+end
+
+function gUi_fnIcon(img)
+	local tex = img.uiTexture or img.texture
+	if(type(tex) ~= "string" or not string.find(tex, "^[%w_]+$")) then
+		return nil
+	end
+	return tex
+end
+
+function gUi_fnWin(win, ox, oy, font)
+	local cx = win.ScreenRelativeX and gUi_fnScreenX(win.ScreenRelativeX, win.x) or gUi_fnSnapX(ox + win.x)
+	local cy = win.ScreenRelativeY and gUi_fnScreenY(win.ScreenRelativeY, win.y) or gUi_fnSnapY(oy + win.y)
+	local rec = ButtonWindow_fnUiRecord(win)
+	font = font or "gamefont_small"
+	local out = {
+		show = gUi_fnWant(win) and true or false,
+		l = cx - win.width * 0.5,
+		t = cy - win.height * 0.5,
+		w = win.width,
+		h = win.height,
+		ttl = win.uiTitle and true or false,
+		title = rec.title,
+		al = 0, at = 0, aw = 0, ah = 0, cl = 0, ct = 0,
+	}
+	if(win.uiTitle) then
+		local bl = gUi_fnSnapX(cx + rec.tx)
+		local bt = gUi_fnSnapY(cy + rec.ty)
+		local fh = ScriptCB_GetFontHeight(font)
+		local bw = math.floor(win.width - 26)
+		out.aw = bw + fh + 6
+		out.al = bl + math.floor(rec.tw) * 0.5 - bw * 0.5 - 12
+		out.at = bt + math.floor(rec.th) * 0.5 - fh * 0.5 - 3
+		out.ah = fh
+		out.cl = bl - out.al
+		out.ct = gUi_fnTextTop(font, bt, rec.th, "vcenter") - out.at
+	end
+	return out
+end
+
+function gUi_fnFrame(win, cx, cy, bHl)
+	local x = win.x or win.x2 or 0
+	local y = win.y or 0
+	return {
+		show = IFObj_fnGetVis(win) and true or false,
+		hl = bHl,
+		l = cx + x - win.width * 0.5,
+		t = cy + y - win.height * 0.5,
+		w = win.width,
+		h = win.height,
+	}
+end
+
+function gUi_fnFrames(lb, cx, cy, bShow, frames)
+	local i
+	local parts = { lb.cursor, lb.hilight }
+	for i = 1, 2 do
+		local f = gUi_fnFrame(parts[i], cx, cy, i == 2)
+		f.show = (bShow and f.show) and true or false
+		table.insert(frames, f)
+	end
+end
+
+function gUi_fnGeo(h, p, lb, layout, text, ox, oy, font)
+	local r1 = lb[1]
+	local cx = ox + lb.x
+	local cy = oy + lb.y
+	ScriptCB_UiSet(h, p .. "_l", cx + r1.x)
+	ScriptCB_UiSet(h, p .. "_t", cy + r1.y - layout.yHeight * 0.5)
+	ScriptCB_UiSet(h, p .. "_tt", gUi_fnTextTop(font, gUi_fnSnapY(gUi_fnSnapY(cy) + r1.y) + text.y, 0, "top"))
+	ScriptCB_UiSet(h, p .. "_step", layout.yHeight + layout.ySpacing)
+	ScriptCB_UiSet(h, p .. "_w", layout.width)
+	ScriptCB_UiSet(h, p .. "_h", layout.yHeight)
+	return cx, cy
+end
+
+function gUi_fnCol(h, key, x0, text)
+	ScriptCB_UiSet(h, key, x0 + text.x)
+	return text.uiTextW
+end
+
+function gUi_fnBar(id, lb, layout, cx, cy, bShow)
+	local sb = lb.sliderbg
+	local sf = lb.sliderfg
+	local count = table.getn(lb.Contents or {})
+	local sbx = gUi_fnImg(sb)
+	local _, _, _, ft, _, fb = gUi_fnImg(sf)
+	local tt = ft - layout.slider_top
+	local th = fb - ft
+	return {
+		id = gUi_fnUStr(id),
+		show = (bShow and IFObj_fnGetVis(sb)) and true or false,
+		hit = (bShow and count > 0) and true or false,
+		l = cx + sbx,
+		t = cy + layout.slider_top,
+		h = layout.slider_bot - layout.slider_top,
+		tab = (IFObj_fnGetVis(sf) and tt == tt and th == th) and true or false,
+		tt = (tt == tt) and tt or 0,
+		th = (th == th) and th or 0,
+	}
+end
+
+function gUi_fnButtonArt(rec, btn, font)
+	local fh = ScriptCB_GetFontHeight(font)
+	local lx = gUi_fnSnapX(gUi_fnSnapX(rec.x) - btn.btnw * 0.5)
+	local ly = gUi_fnSnapY(gUi_fnSnapY(rec.y) - btn.btnh * 0.5)
+	rec.al = lx + (btn.bgoffsetx or 0) - 12
+	rec.at = ly + math.floor(btn.btnh) * 0.5 - fh * 0.5
+	rec.aw = math.floor(btn.btnw) + (btn.bg_tail or 0) + fh
+	rec.ah = fh
+	rec.cl = lx - rec.al
+	rec.ct = gUi_fnTextTop(font, ly, btn.btnh, "vcenter") - rec.at
+	rec.cw = math.floor(btn.btnw)
+	return rec
+end
+
+function gUi_fnButtonRecord(id, btn, ox, oy, bShow, font)
+	return gUi_fnButtonArt({
+		id = gUi_fnUStr(id),
+		show = (bShow and gUi_fnWant(btn)) and true or false,
+		text = gUi_fnObjText(btn.label),
+		hot = (btn.label.uiStyle == "selected"),
+		x = ox + (btn.x or 0),
+		y = oy + (btn.y or 0),
+		w = btn.btnw,
+		h = btn.btnh,
+	}, btn, font or btn.font or "gamefont_medium")
+end
+
+function gUi_fnSmallButtonRecord(id, btn, ox, oy, bShow)
+	return gUi_fnButtonRecord(id, btn, ox, oy, bShow, "gamefont_small")
+end
+
+function gUi_fnLoginAs(this, h, sw, sh)
+	local texts = { this.LoginAsText1, this.LoginAsText2 }
+	local keys = { "la", "lb" }
+	local i
+	for i = 1, 2 do
+		local t = texts[i]
+		local tx, ty = gUi_fnOrigin(t, sw, sh)
+		ScriptCB_UiSet(h, keys[i] .. "_show", gUi_fnWant(t) and true or false)
+		ScriptCB_UiSet(h, keys[i] .. "_text", gUi_fnObjText(t))
+		ScriptCB_UiSet(h, keys[i] .. "_l", tx + t.x)
+		ScriptCB_UiSet(h, keys[i] .. "_t", gUi_fnTextTop("gamefont_tiny", ty + t.y, 0, "top"))
+	end
+end
+
+function gUi_fnDropButton(h, p, sb, sw, sh, font)
+	local sx, sy = gUi_fnOrigin(sb, sw, sh)
+	local fs = ScriptCB_GetFontHeight(font)
+	local tl = sx + sb.x + sb.label.x
+	local ly = gUi_fnSnapY(gUi_fnScreenY(sb.ScreenRelativeY or 0, sb.y) + sb.label.y)
+	local at = ly + math.floor(sb.btnh) * 0.5 - fs * 0.5
+	ScriptCB_UiSet(h, p .. "_show", gUi_fnWant(sb) and true or false)
+	ScriptCB_UiSet(h, p .. "_hot", sb.label.uiStyle == "selected")
+	ScriptCB_UiSet(h, p .. "_text", gUi_fnObjText(sb.label))
+	ScriptCB_UiSet(h, p .. "_l", tl - 12)
+	ScriptCB_UiSet(h, p .. "_t", at)
+	ScriptCB_UiSet(h, p .. "_ct", gUi_fnTextTop(font, ly, sb.btnh, "vcenter") - at)
+	ScriptCB_UiSet(h, p .. "_w", fs + math.floor(sb.btnw))
+	ScriptCB_UiSet(h, p .. "_h", fs)
+	ScriptCB_UiSet(h, p .. "_cw", sb.label.uiTextW)
+	ScriptCB_UiSet(h, p .. "_hl", tl + sb.btnw * -0.5 + sb.hotspot_x)
+	ScriptCB_UiSet(h, p .. "_ht", sy + sb.y + sb.label.y + sb.btnh * -0.5 + sb.hotspot_y)
+	ScriptCB_UiSet(h, p .. "_hw", sb.hotspot_width)
+	ScriptCB_UiSet(h, p .. "_hh", sb.btnh)
+end
+
+function gUi_fnListHit(lb, idx)
+	if(not lb or not lb.Contents or not idx) then
+		return
+	end
+	local layout = lb.Layout
+	local first = layout.FirstShownIdx or 1
+	if(idx >= first and idx < first + layout.showcount and idx <= table.getn(lb.Contents)) then
+		HandleMouse_Listbox_Apply(lb, idx)
+	end
+end
+
+function gUi_fnWrapInput(screen, name, fnSync)
+	local fn = screen[name]
+	screen[name] = function(this, a)
+		local r = fn(this, a)
+		fnSync(this)
+		return r
+	end
+end
+
+function gUi_fnOpenDrop(lists)
+	local i
+	for i = 1, table.getn(lists) do
+		if(gUi_fnWant(lists[i]) and lists[i].Layout) then
+			return lists[i]
+		end
+	end
+	return nil
+end
+
+function gUi_fnDrop(h, lb, n, font, sw, sh, dframes)
+	local rows = {}
+	local i
+	local zero = { "d_il", "d_it", "d_is", "d_l", "d_t", "d_tt", "d_step", "d_w", "d_h", "d_c1", "d_w1",
+		"dl_bl", "dl_bt", "dl_bw", "dl_bh" }
+	local nZero = 0
+	if(not lb) then
+		nZero = 15
+	elseif(not lb[1].icon) then
+		nZero = 3
+	end
+	for i = 1, nZero do
+		ScriptCB_UiSet(h, zero[i], 0)
+	end
+	ScriptCB_UiSet(h, "dl_show", lb and true or false)
+	if(not lb) then
+		for i = 1, n do
+			rows[i] = { n = i, show = false, hit = false, text = gUi_fnText(""), it = gUi_fnText("") }
+		end
+		for i = 1, 2 do
+			table.insert(dframes, { show = false, hl = (i == 2), l = 0, t = 0, w = 0, h = 0 })
+		end
+		return rows
+	end
+	local layout = lb.Layout
+	local ox, oy = gUi_fnOrigin(lb, sw, sh)
+	local r1 = lb[1]
+	local cx, cy = gUi_fnGeo(h, "d", lb, layout, r1.text, ox, oy, font)
+	ScriptCB_UiSet(h, "dl_bl", cx - lb.width * 0.5)
+	ScriptCB_UiSet(h, "dl_bt", cy - lb.height * 0.5)
+	ScriptCB_UiSet(h, "dl_bw", lb.width)
+	ScriptCB_UiSet(h, "dl_bh", lb.height)
+	ScriptCB_UiSet(h, "d_w1", gUi_fnCol(h, "d_c1", cx + r1.x, r1.text))
+	if(r1.icon) then
+		local _, _, l, t, r = gUi_fnImg(r1.icon)
+		ScriptCB_UiSet(h, "d_il", cx + r1.x + l)
+		ScriptCB_UiSet(h, "d_it", cy + r1.y + t)
+		ScriptCB_UiSet(h, "d_is", r - l)
+	end
+	local count = table.getn(lb.Contents or {})
+	local first = layout.FirstShownIdx or 1
+	for i = 1, n do
+		local row = lb[i]
+		if(row and i <= layout.showcount) then
+			local tex = row.icon and IFObj_fnGetVis(row.icon) and gUi_fnIcon(row.icon)
+			rows[i] = {
+				n = first + i - 1,
+				show = IFObj_fnGetVis(row.text) and true or false,
+				hit = (count > 0) and true or false,
+				text = gUi_fnObjText(row.text),
+				it = gUi_fnUStr(tex or ""),
+			}
+		else
+			rows[i] = { n = first + i - 1, show = false, hit = false, text = gUi_fnText(""), it = gUi_fnText("") }
+		end
+	end
+	gUi_fnFrames(lb, cx, cy, true, dframes)
+	return rows
+end
+
+function gUi_fnOnEvent(this, event, id, fx, fy)
+	if(not gUi_bCapable) then
+		return
+	end
+	if(event == "mouseout") then
+		if(this.uiHover == id) then
+			this.uiHover = nil
+		end
+	elseif(id ~= "") then
+		this.uiHover = id
+		this.uiHoverX = fx
+		this.uiHoverY = fy
+	elseif(event == "mousemove") then
+		this.uiHover = nil
 	end
 end
 
