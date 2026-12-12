@@ -419,6 +419,8 @@ ifs_freeform_purchase_unit = NewIFShellScreen {
 	bNohelptext_accept = 1,
 	bNohelptext_back = 1,
 	bNohelptext_backPC = 1,
+	uiParts = ifs_freeform_fnUiParts,
+	OnUiEvent = gUi_fnOnEvent,
 	lighting_save = nil,
 	selected = 1,
 	offset_a = spacing,
@@ -540,9 +542,12 @@ ifs_freeform_purchase_unit = NewIFShellScreen {
 			this.bDoubleClicked = nil
 			this.iMouse_x = nil
 			this.iMouse_y = nil
+
+			ifs_freeform_fnUiEnter(this, "ifs_freeform_purchase_unit")
 		end,
 
 	Exit = function(this, bFwd)
+			gUi_fnExit(this)
 			ScriptCB_SetIFaceLighting(lighting_save)
 			
 			-- skip if no items are available
@@ -567,6 +572,8 @@ ifs_freeform_purchase_unit = NewIFShellScreen {
 					this:UpdateEntity(item, fDt)
 				end
 			end
+
+			ifs_freeform_fnUiSync(this)
 		end,
 
 	Input_KeyDown = function(this, iKey)
@@ -753,7 +760,7 @@ ifs_freeform_purchase_unit = NewIFShellScreen {
 		end,
 
 	HandleMouse = function(this, x, y)
-		gIFShellScreenTemplate_fnHandleMouse(this, x, y)
+		ifs_freeform_fnUiMouse(this, x, y)
 		
 		this.iMouse_x = x
 		this.iMouse_y = y

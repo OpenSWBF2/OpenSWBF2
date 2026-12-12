@@ -9,6 +9,9 @@ ifs_freeform_summary = NewIFShellScreen {
 	bNohelptext_accept = 1,
 	bNohelptext_back = 1,
 	bNohelptext_backPC = 1,
+	uiParts = ifs_freeform_fnUiParts,
+	OnUiEvent = gUi_fnOnEvent,
+	HandleMouse = ifs_freeform_fnUiMouse,
 	
 	Enter = function(this, bFwd)
 		gIFShellScreenTemplate_fnEnter(this, bFwd)
@@ -64,9 +67,12 @@ ifs_freeform_summary = NewIFShellScreen {
 					ScriptCB_tounicode(fleets), ScriptCB_tounicode(4))
 				)
 			)
+
+		ifs_freeform_fnUiEnter(this, "ifs_freeform_summary")
 	end,
 
 	Exit = function(this, bFwd)
+		gUi_fnExit(this)
 	end,
 
 	
@@ -138,7 +144,8 @@ ifs_freeform_summary = NewIFShellScreen {
 
 		-- draw fleet icons
 		ifs_freeform_main:DrawFleetIcons()
-		
+
+		ifs_freeform_fnUiSync(this)
 	end,
 	
 	Input_Accept = function(this, joystick)

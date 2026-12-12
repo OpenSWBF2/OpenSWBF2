@@ -133,6 +133,10 @@ function ifs_freeform_menu_fnEnter(this, bFwd)
 
 	SetCurButton(this.CurButton)
 
+	gUi_fnEnter(this, "freeform_menu.rml", this.uiName)
+	gUi_fnViews(this)
+	gUi_fnMenuSync(this)
+
 	-- Move friends icon if appropriate
 	if(bShowFriends) then
 		local fLeft, fTop, fRight, fBot = IFText_fnGetDisplayRect(this.buttons.friends.label)
@@ -219,6 +223,13 @@ ifs_freeform_menu = NewIFShellScreen {
 	bFriendsIcon = 1,
 	bAcceptIsSelect = 1,
     bNohelptext_backPC = 1,
+	uiParts = function(this)
+		return { this.buttons }
+	end,
+	uiName = "ifs_freeform_menu",
+	uiLayout = ifsfreeformmenu_vbutton_layout,
+	OnUiEvent = gUi_fnOnEvent,
+	HandleMouse = gUi_fnMenuMouse,
 
 	buttons = NewIFContainer {
 		ScreenRelativeX = 0.5, -- center
@@ -228,6 +239,15 @@ ifs_freeform_menu = NewIFShellScreen {
 
 	Enter = function(this, bFwd)
 		ifs_freeform_menu_fnEnter(this,bFwd) -- Call function shared between instances
+	end,
+
+	Exit = function(this, bFwd)
+		gUi_fnExit(this)
+	end,
+
+	Update = function(this, fDt)
+		gIFShellScreenTemplate_fnUpdate(this, fDt)
+		gUi_fnMenuSync(this)
 	end,
 
 	Input_Accept = function(this, joystick)

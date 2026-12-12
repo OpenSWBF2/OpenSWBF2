@@ -33,6 +33,8 @@ Popup_Tutorial = NewPopup {
 	ZPos = 1, -- Error popup (i.e. controller missing) needs to be at ZPos 0; this must be behind it - NM 8/21/05
 	ButtonHeightHint = 50,
 	Texture = "opaque_rect",
+	bUiOpaque = 1,
+	bUiRow = 1,
 
 	title = NewIFText {
 		font = gPopupTextFont,

@@ -607,6 +607,15 @@ static unsigned short FindMagicCharByName_(const char* pcName)
     return FindMagicChar_(PblHash(pcName));
 }
 
+unsigned short RedTextElement::FindMagicChar(const char* pcName)
+{
+    if (!mMagicCharMap_ || !pcName)
+    {
+        return 0;
+    }
+    return FindMagicCharByName_(pcName);
+}
+
 // FUNCTION: SWBF2 0x006d7cb0
 unsigned int FindReplaceMagicStrings_(const unsigned short* const pcSource,
                                       unsigned short* pcDest, unsigned int uiDestCount)

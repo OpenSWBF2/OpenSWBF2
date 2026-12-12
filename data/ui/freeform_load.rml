@@ -1,0 +1,36 @@
+<rml>
+<head>
+<link type="text/rcss" href="shell.rcss"/>
+</head>
+<body data-model="freeform_load">
+<div data-for="w : v.wins" data-visible="w.show">
+<div class="window" data-style-left="(w.l * 1) + 'dp'" data-style-top="(w.t * 1) + 'dp'" data-style-width="(w.w * 1) + 'dp'" data-style-height="(w.h * 1) + 'dp'"></div>
+<div class="wtitle gamefont_large" data-visible="w.ttl" data-style-left="(w.al * 1) + 'dp'" data-style-top="(w.at * 1) + 'dp'" data-style-width="(w.aw * 1) + 'dp'" data-style-height="(w.ah * 1) + 'dp'"><div class="caption text" style="position: absolute;" data-style-left="(w.cl * 1) + 'dp'" data-style-top="(w.ct * 1) + 'dp'" data-style-width="(w.w * 1) + 'dp'">{{w.title}}</div></div>
+</div>
+<div data-for="f : v.frames" data-visible="f.show" data-class-list-hilight="f.hl" data-class-list-cursor="!f.hl" style="position: absolute;" data-style-left="(f.l * 1) + 'dp'" data-style-top="(f.t * 1) + 'dp'" data-style-width="(f.w * 1) + 'dp'" data-style-height="(f.h * 1) + 'dp'"></div>
+<div data-for="r : v.rows" style="position: absolute; left: 0dp; top: 0dp;">
+<div class="gc-icon" data-visible="r.ishow" data-style-decorator="r.ishow ? ('image(lvl:' + r.it + ' fill)') : 'none'" data-style-left="(r.il * 1) + 'dp'" data-style-top="(r.itp * 1) + 'dp'" data-style-width="(r.iw * 1) + 'dp'" data-style-height="(r.ih * 1) + 'dp'"></div>
+<div class="hit" data-if="r.show" data-attr-id="'li_' + r.n" style="position: absolute;" data-style-left="(r.hl * 1) + 'dp'" data-style-top="(r.ht * 1) + 'dp'" data-style-width="(r.hw * 1) + 'dp'" data-style-height="(r.hh * 1) + 'dp'"></div>
+</div>
+<div class="gc-text text item wrapt sl-text" data-for="c : v.cells" data-visible="c.show" data-class-selected="c.sel" data-class-gamefont_small="c.f == 1" data-class-gamefont_tiny="c.f == 2" data-class-gamefont_super_tiny="c.f == 3" data-style-text-align="c.c ? 'center' : 'left'" data-style-transform="c.sx != 1 ? ('scaleX(' + c.sx + ')') : 'none'" data-style-left="(c.l * 1) + 'dp'" data-style-top="(c.t * 1) + 'dp'" data-style-width="(c.w * 1) + 'dp'">{{c.text}}</div>
+<div data-for="b : v.bars">
+<div class="list-bar" data-if="b.show" data-style-left="(b.l * 1) + 'dp'" data-style-top="(b.t * 1) + 'dp'" data-style-height="(b.h * 1) + 'dp'"><div class="list-tab" data-if="b.tab" data-style-top="(b.tt * 1) + 'dp'" data-style-height="(b.th * 1) + 'dp'"></div></div>
+<div class="hit" data-if="b.hit" data-attr-id="'ls_' + b.id" style="position: absolute; width: 16dp;" data-style-left="(b.l * 1) + 'dp'" data-style-top="(b.t * 1) + 'dp'" data-style-height="(b.h * 1) + 'dp'"></div>
+</div>
+<div class="gc-text text gamefont_medium" data-for="q : v.texts" data-visible="q.show" data-style-text-align="q.al" data-style-left="(q.l * 1) + 'dp'" data-style-top="(q.t * 1) + 'dp'" data-style-width="(q.w * 1) + 'dp'">{{q.text}}</div>
+<div class="gamefont_medium" data-for="e : v.ebs" data-visible="e.show">
+<div class="editbox" data-class-focus="e.focus" data-style-left="(e.l * 1) + 'dp'" data-style-top="(e.t * 1) + 'dp'" data-style-width="(e.w * 1) + 'dp'" data-style-height="(e.h * 1) + 'dp'"><div class="eb-text" data-style-top="(e.tt * 1) + 'dp'"><span class="text">{{e.text}}</span><span class="text eb-caret">{{e.caret}}</span></div></div>
+<div class="hit" id="eb_name" style="position: absolute;" data-style-left="(e.l * 1) + 'dp'" data-style-top="(e.t * 1) + 'dp'" data-style-width="(e.w * 1) + 'dp'" data-style-height="(e.h * 1) + 'dp'"></div>
+</div>
+<div class="gamefont_medium">
+<div data-for="b : v.btns" data-visible="b.show" style="position: absolute; left: 0dp; top: 0dp;">
+<div class="button" data-class-focus="b.hot" style="position: absolute;" data-style-left="(b.al * 1) + 'dp'" data-style-top="(b.at * 1) + 'dp'" data-style-width="(b.aw * 1) + 'dp'" data-style-height="(b.ah * 1) + 'dp'"><div class="caption text" style="position: absolute; text-align: center;" data-style-left="(b.cl * 1) + 'dp'" data-style-top="(b.ct * 1) + 'dp'" data-style-width="(b.cw * 1) + 'dp'">{{b.text}}</div></div>
+<div class="hit" data-attr-id="'bt_' + b.id" style="position: absolute;" data-style-left="(b.x - b.w * 0.5 - 6) + 'dp'" data-style-top="(b.y + 6 - b.h) + 'dp'" data-style-width="(b.w * 1) + 'dp'" data-style-height="(b.h * 1) + 'dp'"></div>
+</div>
+<div data-for="k : v.back" data-visible="k.show">
+<div class="bottom button back" data-class-focus="k.focus"><div class="caption text">{{k.text}}</div></div>
+<div class="hit bthit backhit" id="bt_back"></div>
+</div>
+</div>
+</body>
+</rml>

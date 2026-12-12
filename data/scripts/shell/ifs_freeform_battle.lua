@@ -12,6 +12,9 @@ ifs_freeform_battle = NewIFShellScreen {
 	bNohelptext_accept = 1,
 	bNohelptext_back = 1,
 	bNohelptext_backPC = 1,
+	uiParts = ifs_freeform_fnUiParts,
+	OnUiEvent = gUi_fnOnEvent,
+	HandleMouse = ifs_freeform_fnUiMouse,
 
 	Enter = function(this, bFwd)
 		gIFShellScreenTemplate_fnEnter(this, bFwd) -- call default enter function
@@ -86,9 +89,12 @@ ifs_freeform_battle = NewIFShellScreen {
 			-- start a display timer
 			this.displayTimer = 5
 		end
+
+		ifs_freeform_fnUiEnter(this, "ifs_freeform_battle")
 	end,
 
 	Exit = function(this, bFwd)
+		gUi_fnExit(this)
 	end,
 
 	Update = function(this, fDt)
@@ -120,6 +126,8 @@ ifs_freeform_battle = NewIFShellScreen {
 				this:Input_Accept(nil)
 			end
 		end
+
+		ifs_freeform_fnUiSync(this)
 	end,
 
 	Input_KeyDown = function(this, iKey)

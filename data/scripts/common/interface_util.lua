@@ -285,6 +285,9 @@ function IFText_fnSetUString(this,str)
 end
 
 function IFText_fnSetFont(this,fontname)
+	if(gUi_bCapable) then
+		this.uiFont = fontname
+	end
 	if(this.cp) then
 		ScriptCB_IFText_SetFont(this.cp,fontname)
 		this.string = nil
@@ -311,6 +314,9 @@ end
 function IFText_fnSetScale(this,HScale,VScale)
 	HScale = HScale or 1
 	VScale = VScale or 1
+	if(gUi_bCapable) then
+		this.uiHScale = HScale
+	end
 	if(this.cp) then
 		ScriptCB_IFText_SetTextScale(this.cp,HScale, VScale)
 		this.HScale = nil
@@ -381,6 +387,9 @@ end
 function IFFlashyText_fnSetTextColor(this,r,g,b)
 	if(this.cp) then
 		ScriptCB_IFFlashyText_SetTextColor(this.cp, r, g, b)
+		if(gUi_bCapable and this.flashy and this.flashy ~= 0) then
+			this.uiInk = { r, g, b }
+		end
 	end
 end
 
@@ -724,6 +733,10 @@ function AddIFObjectBase(obj)
 
 	ScriptCB_IFObj_SetPos(obj.x or 0.0, obj.y or 0.0, obj.z or 0.0)
 	if(obj.bInertPos) then
+		if(gUi_bCapable) then
+			obj.uiX = obj.x
+			obj.uiY = obj.y
+		end
 		obj.x = nil
 		obj.y = nil
 		obj.bInertPos = nil
@@ -811,6 +824,9 @@ function AddIFText(obj, name)
 		obj.rightjustifybackground = nil
 		if(obj.textcolorr) then
 			ScriptCB_IFFlashyText_SetTextColor(obj.textcolorr,obj.textcolorg,obj.textcolorb)
+			if(gUi_bCapable) then
+				obj.uiInk = { obj.textcolorr or 255, obj.textcolorg or 255, obj.textcolorb or 255 }
+			end
 		end
 		obj.textcolorr = nil
 		obj.textcolorg = nil
@@ -822,6 +838,10 @@ function AddIFText(obj, name)
 	-- Must push font to game before setting the base. Otherwise, hotspots
 	-- are unhappy as font height isn't knowable.
 	ScriptCB_IFText_SetFont(obj.font)
+	if(gUi_bCapable) then
+		obj.uiFont = obj.font
+		obj.uiHScale = obj.HScale
+	end
 	AddIFObjectBase(obj)
 	ScriptCB_IFText_SetJustify(obj.halign,obj.valign)
 	ScriptCB_IFText_SetTextBox(obj.textw,obj.texth)
@@ -1260,6 +1280,99 @@ function gUi_fnWrapText(text, fallback)
 	return (text and text.cp and ScriptCB_UiWrapText(text.cp)) or fallback or gUi_fnObjText(text)
 end
 
+function gUi_fnWideFind(s, pat, i)
+	local p = string.find(s, pat, i, true)
+	while(p and math.mod(p, 2) == 0) do
+		p = string.find(s, pat, p + 1, true)
+	end
+	return p
+end
+
+function gUi_fnMagicName(s)
+	if(string.len(s) > 510) then
+		return nil
+	end
+	local n = ""
+	local i
+	for i = 1, string.len(s) - 1, 2 do
+		local c = string.byte(s, i)
+		if(string.byte(s, i + 1) == 0 and c < 128) then
+			n = n .. string.char(c)
+		end
+	end
+	return n
+end
+
+function gUi_fnRichSeg(x)
+	return { x = x .. "\0\0", ic = false, nm = gUi_fnText(""), il = 0, it = 0, iw = 0, ih = 0, aw = 0 }
+end
+
+function gUi_fnRichCut(run, e)
+	local k
+	for k = e - 1, 1, -2 do
+		local c = string.byte(run, k)
+		if(string.byte(run, k + 1) == 0 and (c == 10 or c == 32)) then
+			return k + 1
+		end
+	end
+	local hi = string.byte(run, e)
+	if(hi >= 216 and hi <= 219) then
+		return e - 2
+	end
+	return e
+end
+
+function gUi_fnRichRun(segs, run)
+	while(string.len(run) > 192) do
+		local e = gUi_fnRichCut(run, 192)
+		table.insert(segs, gUi_fnRichSeg(string.sub(run, 1, e)))
+		run = string.sub(run, e + 1)
+	end
+	table.insert(segs, gUi_fnRichSeg(run))
+end
+
+function gUi_fnRich(text, src)
+	local segs = {}
+	local run = ""
+	local n = string.len(src) - 2
+	local i = 1
+	while(i <= n) do
+		local a = gUi_fnWideFind(src, "{\0", i)
+		if(not a or a > n) then
+			run = run .. string.sub(src, i, n)
+			break
+		end
+		run = run .. string.sub(src, i, a - 1)
+		local b = gUi_fnWideFind(src, "}\0", a + 2)
+		if(not b or b > n) then
+			break
+		end
+		local a2 = gUi_fnWideFind(src, "{\0", a + 2)
+		while(a2 and a2 < b) do
+			a = a2
+			a2 = gUi_fnWideFind(src, "{\0", a + 2)
+		end
+		local name = gUi_fnMagicName(string.sub(src, a + 2, b - 1))
+		local l, t, r, bt, aw, tex
+		if(name and text and text.cp) then
+			l, t, r, bt, aw, tex = ScriptCB_UiMagic(text.cp, name)
+		end
+		if(type(l) == "number") then
+			gUi_fnRichRun(segs, run)
+			run = ""
+			table.insert(segs, { x = gUi_fnText(""), ic = true, nm = gUi_fnUStr(tex), il = l, it = t,
+				iw = r - l, ih = bt - t, aw = aw })
+		elseif(type(l) == "string") then
+			run = run .. string.sub(l, 1, 2)
+		elseif(l == nil) then
+			run = run .. " \0"
+		end
+		i = b + 2
+	end
+	gUi_fnRichRun(segs, run)
+	return segs
+end
+
 function gUi_fnValueText(value)
 	if(type(value) == "table") then
 		return value.label or gUi_fnText("")
@@ -1333,11 +1446,304 @@ end
 
 function gUi_fnExit(this)
 	this.bUi = nil
+	this.uiHover = nil
 	gUi_fnViews(this)
 	if(this.uiHandle) then
 		ScriptCB_UiClose(this.uiHandle)
 		this.uiHandle = nil
 	end
+end
+
+function gUi_fnVButtons(this)
+	local layout = this.uiLayout
+	local list = {}
+	local buttonlist = layout.buttonlist
+	local shown = {}
+	local i
+	for i = 1, table.getn(buttonlist) do
+		local button = this.buttons[buttonlist[i].tag]
+		if(button and not button.hidden) then
+			table.insert(shown, i)
+		end
+	end
+	local n = table.getn(shown)
+	local w = 0
+	local title
+	if(layout.title and this.buttons._titlebar_) then
+		local fLeft, fTop, fRight = IFText_fnGetDisplayRect(this.buttons._titlebar_)
+		w = fRight - fLeft + gButtonWidthPad
+		title = {
+			text = gUi_fnText(layout.title),
+			y = (layout.yTop or ((n + 1) * (layout.yHeight + layout.ySpacing) * -0.5)) - layout.yHeight * 0.5,
+		}
+	end
+	for i = 1, n do
+		local entry = buttonlist[shown[i]]
+		local fLeft, fTop, fRight = IFText_fnGetDisplayRect(this.buttons[entry.tag].label)
+		w = math.max(w, fRight - fLeft + gButtonWidthPad)
+		local art = 2
+		if(n > 1 and i == 1 and not title) then
+			art = 1
+		elseif((n > 1 or title) and i == n) then
+			art = 3
+		end
+		list[i] = {
+			id = gUi_fnUStr(entry.tag),
+			text = gUi_fnText(entry.string),
+			art = art,
+			gap = entry.yAdd or 0,
+			focus = (this.CurButton == entry.tag),
+			dim = this.buttons[entry.tag].bDimmed and true or false,
+		}
+	end
+	if(layout.HardWidthMax) then
+		w = math.min(w, layout.HardWidthMax)
+	end
+	return list, n, w, title
+end
+
+function gUi_fnMenuSync(this)
+	if(not this.bUi) then
+		return
+	end
+	local h = this.uiHandle
+	local layout = this.uiLayout
+	if(layout.LeftJustify or layout.bLeftJustifyButtons or layout.bRightJustifyButton or layout.RightJustify or
+			layout.bAllSquareButtons or layout.flashy == 0) then
+		gUi_fnRefused(this)
+		return
+	end
+	local list, n, w, title = gUi_fnVButtons(this)
+	if(not ScriptCB_UiSetList(h, "vbuttons", list)) then
+		gUi_fnRefused(this)
+		return
+	end
+	local font = layout.font or "gamefont_small"
+	local yH = layout.yHeight
+	local fw = math.floor(w)
+	local bx = gUi_fnScreenX(this.buttons.ScreenRelativeX or 0, layout.width * -0.5)
+	local by = gUi_fnScreenY(this.buttons.ScreenRelativeY or 0, this.buttons.y or 0)
+	local vl = bx + layout.width * 0.5 - fw * 0.5 - 12
+	local yFirst = layout.yTop or (n * (layout.yHeight + layout.ySpacing) * -0.5)
+	local pad = math.floor(gButtonHeightPad * 0.5)
+	ScriptCB_UiSet(h, "vb_show", gUi_fnWant(this.buttons) and true or false)
+	ScriptCB_UiSet(h, "vl", vl)
+	ScriptCB_UiSet(h, "vw", fw + yH)
+	ScriptCB_UiSet(h, "hl", bx - vl)
+	ScriptCB_UiSet(h, "hw", layout.width + 16)
+	local tt = 0
+	if(title) then
+		tt = gUi_fnSnapY(by + title.y)
+		yFirst = title.y + 15 + yH
+	end
+	ScriptCB_UiSet(h, "t_show", title and true or false)
+	ScriptCB_UiSet(h, "t_text", title and title.text or gUi_fnText(""))
+	ScriptCB_UiSet(h, "t_at", tt - pad)
+	ScriptCB_UiSet(h, "t_ah", ScriptCB_GetFontHeight(font))
+	ScriptCB_UiSet(h, "t_cl", bx - vl)
+	ScriptCB_UiSet(h, "t_ct", gUi_fnTextTop(font, tt, yH, "top") - tt + pad)
+	ScriptCB_UiSet(h, "t_cw", layout.width)
+	ScriptCB_UiSet(h, "vtop", gUi_fnSnapY(gUi_fnSnapY(by + yFirst) - yH * 0.5))
+end
+
+function gUi_fnMenuMap(this, target)
+	local id = this.uiHover
+	if(not id) then
+		return
+	end
+	local _, _, kind, rest = string.find(id, "^(%a%a)_(.+)$")
+	if(kind == "vb" and gUi_fnWant(this.buttons)) then
+		gUi_fnButton(this.buttons[rest])
+	end
+end
+
+function gUi_fnMouseWith(this, x, y, fnMap)
+	if(not this.bUi) then
+		gIFShellScreenTemplate_fnHandleMouse(this, x, y)
+		return
+	end
+	gUi_fnMouse(this, x, y, gIFShellScreenTemplate_fnHandleMouse, fnMap, this)
+end
+
+function gUi_fnMenuMouse(this, x, y)
+	gUi_fnMouseWith(this, x, y, gUi_fnMenuMap)
+end
+
+gUi_tSaveListFont = { gamefont_small = 1, gamefont_tiny = 2, gamefont_super_tiny = 3 }
+
+function gUi_fnSaveListParts(this)
+	return { this.listbox, this.nogames, this.nametitle, this.nameedit, this.Helptext_Delete, this.Helptext_Accept,
+		this.Helptext_Back }
+end
+
+function gUi_fnSaveListText(text, bShow, l, t, w, al)
+	return { show = bShow and true or false, text = gUi_fnObjText(text), l = l, t = t, w = w, al = gUi_fnUStr(al) }
+end
+
+function gUi_fnSaveListCell(cells, text, x, y, valign, bShow, bSel, bCentre)
+	local font = text.uiFont or "gamefont_small"
+	local str = gUi_fnWrapText(text)
+	local lines = 1
+	local p = gUi_fnWideFind(str, "\n\0", 1)
+	while(p) do
+		lines = lines + 1
+		p = gUi_fnWideFind(str, "\n\0", p + 2)
+	end
+	table.insert(cells, {
+		text = str,
+		show = (bShow and IFObj_fnGetVis(text)) and true or false,
+		sel = bSel,
+		c = bCentre and true or false,
+		f = gUi_tSaveListFont[font] or 1,
+		sx = text.uiHScale or 1,
+		l = x + text.x,
+		t = gUi_fnTextTop(font, y + text.y, text.uiTextH, valign, lines),
+		w = text.uiTextW,
+	})
+end
+
+function gUi_fnSaveListRows(lb, layout, cx, cy, bShow, cells)
+	local rows = {}
+	local count = table.getn(lb.Contents or {})
+	local first = layout.FirstShownIdx or 1
+	local i
+	for i = 1, layout.showcount do
+		local row = lb[i]
+		local n = first + i - 1
+		local rx = cx + row.x
+		local ry = gUi_fnSnapY(gUi_fnSnapY(cy) + row.y)
+		local bRow = (bShow and IFObj_fnGetVis(row) and n <= count) and true or false
+		local bSel = (n == layout.SelectedIdx)
+		local ic = row.TypeIcon
+		local ix, iy, il, it, ir, ib = gUi_fnImg(ic)
+		local tex = IFObj_fnGetVis(ic) and gUi_fnIcon(ic)
+		gUi_fnSaveListCell(cells, row.NameStr, rx, ry, "vcenter", bRow, bSel)
+		gUi_fnSaveListCell(cells, row.DateStr, rx, ry, "vcenter", bRow, bSel)
+		if(row.CreateAsNewStr) then
+			gUi_fnSaveListCell(cells, row.CreateAsNewStr, rx, ry, "top", bRow, bSel, 1)
+		end
+		rows[i] = {
+			n = n,
+			show = bRow,
+			ishow = (bRow and tex) and true or false,
+			it = gUi_fnUStr(tex or ""),
+			il = rx + ix + il,
+			itp = ry + iy + it,
+			iw = ir - il,
+			ih = ib - it,
+			hl = rx,
+			ht = cy + row.y - layout.yHeight * 0.5,
+			hw = layout.width,
+			hh = layout.yHeight,
+		}
+	end
+	return rows
+end
+
+function gUi_fnSaveListSync(this, layout)
+	if(not this.bUi) then
+		return
+	end
+	local h = this.uiHandle
+	local lb = this.listbox
+	local bShow = gUi_fnWant(lb)
+	local cx = gUi_fnScreenX(lb.ScreenRelativeX or 0, lb.x or 0)
+	local cy = gUi_fnScreenY(lb.ScreenRelativeY or 0, lb.y or 0)
+	local frames = {}
+	gUi_fnFrames(lb, cx, cy, bShow, frames)
+	local bars = {}
+	if(lb.sliderbg) then
+		bars[1] = gUi_fnBar("bar", lb, layout, cx, cy, bShow)
+	end
+	local fm = "gamefont_medium"
+	local texts = {}
+	local ng = this.nogames
+	table.insert(texts, gUi_fnSaveListText(ng, gUi_fnWant(ng), gUi_fnScreenX(ng.ScreenRelativeX or 0, ng.x or 0),
+		gUi_fnTextTop(fm, gUi_fnScreenY(ng.ScreenRelativeY or 0, ng.y or 0), ng.uiTextH, "top"), ng.uiTextW, "center"))
+	local ebs = {}
+	local ne = this.nameedit
+	if(ne) then
+		local nt = this.nametitle
+		table.insert(texts, gUi_fnSaveListText(nt, gUi_fnWant(nt), gUi_fnScreenX(nt.ScreenRelativeX or 0, nt.x or 0),
+			gUi_fnTextTop(fm, gUi_fnScreenY(nt.ScreenRelativeY or 0, nt.y or 0), nt.uiTextH, "top"), nt.uiTextW, "left"))
+		local ecx = gUi_fnScreenX(ne.ScreenRelativeX or 0, ne.x or 0)
+		local ecy = gUi_fnScreenY(ne.ScreenRelativeY or 0, ne.y or 0)
+		local et = ecy - ne.height * 0.5
+		local eb = IFEditbox_fnUiRecord(ne, ecy, et)
+		eb.show = gUi_fnWant(ne) and true or false
+		eb.l = ecx - ne.width * 0.5
+		eb.t = et
+		eb.w = ne.width
+		eb.h = ne.height
+		ebs[1] = eb
+	end
+	local btns = {}
+	local tags = { "delete", "accept" }
+	local objs = { this.Helptext_Delete, this.Helptext_Accept }
+	local i
+	for i = 1, 2 do
+		local b = objs[i]
+		if(b and b.label) then
+			table.insert(btns, gUi_fnButtonRecord(tags[i], b, gUi_fnScreenX(b.ScreenRelativeX or 0, 0),
+				gUi_fnScreenY(b.ScreenRelativeY or 0, 0), true, fm))
+		end
+	end
+	local back = {}
+	local bk = this.Helptext_Back
+	if(bk and bk.label) then
+		back[1] = { show = gUi_fnWant(bk) and true or false, text = gUi_fnObjText(bk.label),
+			focus = (this.CurButton == "_back") }
+	end
+	local cells = {}
+	local rows = gUi_fnSaveListRows(lb, layout, cx, cy, bShow, cells)
+	local bLists = ScriptCB_UiSetList(h, "wins", { gUi_fnWin(lb, cx, cy, gMenuButtonFont) })
+	bLists = ScriptCB_UiSetList(h, "rows", rows) and bLists
+	bLists = ScriptCB_UiSetList(h, "cells", cells) and bLists
+	bLists = ScriptCB_UiSetList(h, "frames", frames) and bLists
+	bLists = ScriptCB_UiSetList(h, "bars", bars) and bLists
+	bLists = ScriptCB_UiSetList(h, "texts", texts) and bLists
+	bLists = ScriptCB_UiSetList(h, "ebs", ebs) and bLists
+	bLists = ScriptCB_UiSetList(h, "btns", btns) and bLists
+	bLists = ScriptCB_UiSetList(h, "back", back) and bLists
+	if(not bLists) then
+		gUi_fnRefused(this)
+	end
+end
+
+function gUi_fnSaveListEnter(this, layout)
+	if(gUi_fnEnter(this, "freeform_load.rml", this.ScreenName)) then
+		this.uiButtons = { back = this.Helptext_Back, delete = this.Helptext_Delete, accept = this.Helptext_Accept }
+	end
+	gUi_fnViews(this)
+	gUi_fnSaveListSync(this, layout)
+end
+
+function gUi_fnSaveListMap(this, target)
+	local id = this.uiHover
+	if(not id) then
+		return
+	end
+	local _, _, kind, rest = string.find(id, "^(%a%a)_(.+)$")
+	local lb = this.listbox
+	if(kind == "eb" and rest == "name") then
+		if(this.nameedit and gUi_fnWant(this.nameedit)) then
+			HandleMouse_Editbox_Apply(this.nameedit)
+		end
+	elseif(kind == "li") then
+		if(gUi_fnWant(lb)) then
+			gUi_fnListHit(lb, tonumber(rest))
+		end
+	elseif(kind == "ls" and rest == "bar") then
+		if(gUi_fnWant(lb) and lb.sliderbg and lb.Contents and table.getn(lb.Contents) > 0) then
+			HandleMouse_ListboxSlider_Apply(lb, this.uiHoverX, this.uiHoverY)
+		end
+	else
+		gUi_fnMapCommon(this, target, kind, rest)
+	end
+end
+
+function gUi_fnSaveListMouse(this, x, y)
+	gUi_fnMouseWith(this, x, y, gUi_fnSaveListMap)
 end
 
 gUi_tFontBaseline = {
@@ -1370,14 +1776,55 @@ end
 gUi_fSafeZone = 0.9
 gUi_fSafeMargin = (1 - gUi_fSafeZone) * 0.5
 
-function gUi_fnScreenX(rx, x)
+function gUi_fnScreenX(rx, x, bFull)
 	local t = (gUi_fSafeZone * rx + gUi_fSafeMargin - 0.5) * 800
+	if(bFull) then
+		t = (rx - 0.5) * 800
+	end
 	return 400 + math.floor(x + t + 0.5)
 end
 
-function gUi_fnScreenY(ry, y)
+function gUi_fnScreenY(ry, y, bFull)
 	local t = (gUi_fSafeZone * ry + gUi_fSafeMargin - 0.5) * -600
+	if(bFull) then
+		t = (ry - 0.5) * -600
+	end
 	return 300 - math.floor(t - y + 0.5)
+end
+
+function gUi_fnByte(v)
+	v = tonumber(v) or 255
+	if(v ~= v) then
+		return 0
+	end
+	return math.max(0, math.min(255, math.floor(v)))
+end
+
+function gUi_fnInk(obj)
+	local r, g, b
+	if(type(obj) == "table" and obj.cp) then
+		r, g, b = ScriptCB_IFObj_GetColor(obj.cp)
+	elseif(type(obj) == "table") then
+		r, g, b = obj.ColorR, obj.ColorG, obj.ColorB
+	end
+	r, g, b = gUi_fnByte(r), gUi_fnByte(g), gUi_fnByte(b)
+	local t = type(obj) == "table" and obj.uiInk
+	if(t) then
+		r = math.floor(gUi_fnByte(t[1]) / 255 * r + 0.5)
+		g = math.floor(gUi_fnByte(t[2]) / 255 * g + 0.5)
+		b = math.floor(gUi_fnByte(t[3]) / 255 * b + 0.5)
+	end
+	return gUi_fnUStr(string.format("#%02X%02X%02X", gUi_fnByte(r), gUi_fnByte(g), gUi_fnByte(b)))
+end
+
+function gUi_fnAlpha(obj)
+	if(type(obj) ~= "table") then
+		return 1
+	end
+	if(obj.cp) then
+		return gUi_fnByte(ScriptCB_IFObj_GetAlpha(obj.cp)) / 255
+	end
+	return obj.uiAlpha or 1
 end
 
 function gUi_fnTrunc(v)
@@ -1440,8 +1887,9 @@ function gUi_fnIcon(img)
 end
 
 function gUi_fnWin(win, ox, oy, font)
-	local cx = win.ScreenRelativeX and gUi_fnScreenX(win.ScreenRelativeX, win.x) or gUi_fnSnapX(ox + win.x)
-	local cy = win.ScreenRelativeY and gUi_fnScreenY(win.ScreenRelativeY, win.y) or gUi_fnSnapY(oy + win.y)
+	local bFull = (win.UseSafezone == 0)
+	local cx = win.ScreenRelativeX and gUi_fnScreenX(win.ScreenRelativeX, win.x or 0, bFull) or gUi_fnSnapX(ox + (win.x or 0))
+	local cy = win.ScreenRelativeY and gUi_fnScreenY(win.ScreenRelativeY, win.y or 0, bFull) or gUi_fnSnapY(oy + (win.y or 0))
 	local rec = ButtonWindow_fnUiRecord(win)
 	font = font or "gamefont_small"
 	local out = {

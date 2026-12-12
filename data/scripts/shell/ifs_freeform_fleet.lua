@@ -19,6 +19,8 @@ ifs_freeform_fleet = NewIFShellScreen {
     bNohelptext_accept = 1,
     bNohelptext_back = 1,
     bNohelptext_backPC = 1,
+    uiParts = ifs_freeform_fnUiParts,
+    OnUiEvent = gUi_fnOnEvent,
 
     GetSuggestedMove = function(this, team, planet)
         -- use the AI to calculate weights
@@ -278,6 +280,7 @@ ifs_freeform_fleet = NewIFShellScreen {
         end
 
         ifs_freeform_SetButtonName(this, "misc", "ifs.freeform.skip")
+        ifs_freeform_fnUiSync(this)
     end,
 
     Enter = function(this, bFwd)
@@ -373,15 +376,18 @@ ifs_freeform_fleet = NewIFShellScreen {
 		ifs_freeform_main:SetZoom(this.zoomLevel)
             
 		-- prompt for save if necessary
-		ifs_freeform_main:PromptSave()
+		local bLeaving = ifs_freeform_main:PromptSave()
         
         -- clear mouse state
 		this.lastDoubleClickTime = nil
 		this.bDoubleClicked = nil
+
+        ifs_freeform_fnUiEnter(this, "ifs_freeform_fleet", bLeaving)
     end,
 
     Exit = function(this, bFwd)
 --      gIFShellScreenTemplate_fnExit(this)
+        gUi_fnExit(this)
     end,
 
 	Input_KeyDown = function(this, iKey)
@@ -650,7 +656,7 @@ ifs_freeform_fleet = NewIFShellScreen {
     end,
 
     HandleMouse = function(this, x, y)
-        gIFShellScreenTemplate_fnHandleMouse(this, x, y)
+        ifs_freeform_fnUiMouse(this, x, y)
         
         if this.displayTimer then
             return
@@ -802,6 +808,8 @@ ifs_freeform_fleet = NewIFShellScreen {
 
         -- draw fleet icons
         ifs_freeform_main:DrawFleetIcons(this.fleetSelected, playerTeam)
+
+        ifs_freeform_fnUiSync(this)
     end
 }
 

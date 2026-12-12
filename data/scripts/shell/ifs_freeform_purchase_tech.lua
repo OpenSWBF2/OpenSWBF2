@@ -241,6 +241,8 @@ ifs_freeform_purchase_tech = NewIFShellScreen {
 	bNohelptext_accept = 1,
 	bNohelptext_back = 1,
 	bNohelptext_backPC = 1,
+	uiParts = ifs_freeform_fnUiParts,
+	OnUiEvent = gUi_fnOnEvent,
 	lighting_save = nil,
 	selected = 1,
 	offset_a = ifs_purchase_tech_spacing,
@@ -326,6 +328,8 @@ ifs_freeform_purchase_tech = NewIFShellScreen {
 			this.bDoubleClicked = nil
 			this.iMouse_x = nil
 			this.iMouse_y = nil
+
+			ifs_freeform_fnUiEnter(this, "ifs_freeform_purchase_tech")
 		end,
 
 	Exit = function(this, bFwd)
@@ -336,6 +340,7 @@ ifs_freeform_purchase_tech = NewIFShellScreen {
 			end
 			
 			ScriptCB_SetIFaceLighting(lighting_save)
+			gUi_fnExit(this)
 		end,
 
 	Update = function(this, fDt)
@@ -352,6 +357,8 @@ ifs_freeform_purchase_tech = NewIFShellScreen {
 			end
 
 			this:UpdateCursor(this.useItems.cursor, fDt)
+
+			ifs_freeform_fnUiSync(this)
 		end,
 
 	UpdateActionCarousel = function(this)
@@ -709,7 +716,7 @@ ifs_freeform_purchase_tech = NewIFShellScreen {
 		end,
 
 	HandleMouse = function(this, x, y)
-			gIFShellScreenTemplate_fnHandleMouse(this, x, y)
+			ifs_freeform_fnUiMouse(this, x, y)
 			
 			this.iMouse_x = x
 			this.iMouse_y = y

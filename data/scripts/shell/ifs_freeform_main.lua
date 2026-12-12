@@ -1696,4 +1696,157 @@ function ifs_freeform_SetButtonName(this, button_name, new_name)
 	end
 end
 
+function ifs_freeform_fnUiParts(this)
+	return { this.title, this.player, this.info, this.action }
+end
+
+function ifs_freeform_fnUiText(obj, bShow, l, t, w, f, al, bWrap)
+	return {
+		show = (bShow and IFObj_fnGetVis(obj)) and true or false,
+		text = bWrap and gUi_fnWrapText(obj) or gUi_fnObjText(obj),
+		l = l,
+		t = t,
+		w = w,
+		f = f,
+		al = gUi_fnUStr(al),
+		wr = bWrap and true or false,
+		ink = gUi_fnInk(obj),
+		a = gUi_fnAlpha(obj),
+	}
+end
+
+function ifs_freeform_fnUiSyncTitle(this, h)
+	local t = this.title
+	local tt = t.text
+	local font = "gamefont_medium"
+	local fh = ScriptCB_GetFontHeight(font)
+	local w = ScriptCB_GetSafeScreenInfo()
+	local bFull = (t.UseSafezone == 0)
+	local tx = gUi_fnScreenX(t.ScreenRelativeX or 0, t.x or 0, bFull)
+	local ty = gUi_fnScreenY(t.ScreenRelativeY or 0, t.y or 0, bFull)
+	local bl = gUi_fnSnapX(tx + (tt.x or tt.uiX or 0))
+	local bt = gUi_fnSnapY(ty + (tt.y or tt.uiY or 0))
+	local bw = math.floor(w * 0.2 * 1.25)
+	local pad = math.floor(gButtonHeightPad * 0.5)
+	local al = bl + math.floor(tt.uiTextW) * 0.5 - bw * 0.5 - 12
+	local at = bt + gUi_fnTextLine(font, tt.uiTextH, "bottom") - pad
+	local a = gUi_fnAlpha(tt)
+	ScriptCB_UiSet(h, "t_show", (gUi_fnWant(t) and IFObj_fnGetVis(tt)) and true or false)
+	ScriptCB_UiSet(h, "t_text", gUi_fnObjText(tt))
+	ScriptCB_UiSet(h, "t_al", al)
+	ScriptCB_UiSet(h, "t_at", at)
+	ScriptCB_UiSet(h, "t_aw", bw + fh + pad * 2)
+	ScriptCB_UiSet(h, "t_ah", fh)
+	ScriptCB_UiSet(h, "t_cl", bl - al)
+	ScriptCB_UiSet(h, "t_ct", gUi_fnTextTop(font, bt, tt.uiTextH, "bottom") - at)
+	ScriptCB_UiSet(h, "t_cw", tt.uiTextW)
+	ScriptCB_UiSet(h, "t_ink", gUi_fnInk(tt))
+	ScriptCB_UiSet(h, "t_a", a)
+end
+
+function ifs_freeform_fnUiTexts(this, h)
+	local p = this.player
+	local bFull = (p.UseSafezone == 0)
+	local px = gUi_fnScreenX(p.ScreenRelativeX or 0, p.x or 0, bFull)
+	local py = gUi_fnScreenY(p.ScreenRelativeY or 0, p.y or 0, bFull)
+	local bPlayer = gUi_fnWant(p)
+	local ic = p.icon
+	local ix, iy, il, it, ir, ib = gUi_fnImg(ic)
+	local tex = gUi_fnIcon(ic)
+	ScriptCB_UiSet(h, "p_ishow", (bPlayer and tex and IFObj_fnGetVis(ic)) and true or false)
+	ScriptCB_UiSet(h, "p_icon", gUi_fnUStr(tex or ""))
+	ScriptCB_UiSet(h, "p_il", px + ix + math.min(il, ir))
+	ScriptCB_UiSet(h, "p_it", py + iy + math.min(it, ib))
+	ScriptCB_UiSet(h, "p_iw", math.abs(ir - il))
+	ScriptCB_UiSet(h, "p_ih", math.abs(ib - it))
+	ScriptCB_UiSet(h, "p_iink", gUi_fnInk(ic))
+	ScriptCB_UiSet(h, "p_ia", gUi_fnAlpha(ic))
+	local fm = "gamefont_medium"
+	local nm = p.name
+	local rs = p.resources
+	local info = this.info
+	local bInfo = gUi_fnWant(info)
+	bFull = (info.UseSafezone == 0)
+	local wx = gUi_fnScreenX(info.ScreenRelativeX or 0, info.x or 0, bFull)
+	local wy = gUi_fnScreenY(info.ScreenRelativeY or 0, info.y or 0, bFull)
+	local fs = "gamefont_small"
+	local cap = info.caption
+	local sub = info.subcaption
+	local txt = info.text
+	return {
+		ifs_freeform_fnUiText(nm, bPlayer, px + nm.x, gUi_fnTextTop(fm, py + nm.y, nm.uiTextH, "vcenter"), nm.uiTextW, 1, "right"),
+		ifs_freeform_fnUiText(rs, bPlayer, px + rs.x, gUi_fnTextTop(fm, py + rs.y, rs.uiTextH, "vcenter"), rs.uiTextW, 1, "left"),
+		ifs_freeform_fnUiText(cap, bInfo, wx + cap.x, gUi_fnTextTop(fs, wy + cap.y, cap.uiTextH, "top"), cap.uiTextW, 2, "left"),
+		ifs_freeform_fnUiText(sub, bInfo, wx + sub.x, gUi_fnTextTop(fs, wy + sub.y, sub.uiTextH, "top"), sub.uiTextW, 2, "right"),
+		ifs_freeform_fnUiText(txt, bInfo, wx + txt.x, gUi_fnTextTop("gamefont_tiny", wy + txt.y, txt.uiTextH, "top"), txt.uiTextW, 3, "left", 1),
+	}
+end
+
+function ifs_freeform_fnUiButtons(this)
+	local act = this.action
+	local bShow = gUi_fnWant(act)
+	local ox = gUi_fnScreenX(act.ScreenRelativeX or 0, act.x or 0, act.UseSafezone == 0)
+	local oy = gUi_fnScreenY(act.ScreenRelativeY or 0, act.y or 0, act.UseSafezone == 0)
+	local tags = { "back", "help", "misc", "accept" }
+	local list = {}
+	local i
+	for i = 1, 4 do
+		local btn = act[tags[i]]
+		list[i] = gUi_fnButtonRecord(tags[i], btn, ox, oy, bShow, "gamefont_medium")
+	end
+	return list
+end
+
+function ifs_freeform_fnUiSync(this)
+	if(not this.bUi) then
+		return
+	end
+	local h = this.uiHandle
+	local texts = ifs_freeform_fnUiTexts(this, h)
+	local wins = {}
+	if(this.fnUiResult) then
+		wins = this.fnUiResult(this, texts)
+	end
+	local bLists = ScriptCB_UiSetList(h, "texts", texts)
+	bLists = ScriptCB_UiSetList(h, "btns", ifs_freeform_fnUiButtons(this)) and bLists
+	bLists = ScriptCB_UiSetList(h, "tabs1", ifelem_tabmanager_fnUiTabs(this, ifs_freeform_tab_layout, nil)) and bLists
+	bLists = ScriptCB_UiSetList(h, "sec_result", wins) and bLists
+	bLists = ScriptCB_UiSetList(h, "sec_end", {}) and bLists
+	bLists = ScriptCB_UiSetList(h, "sec_common", { { show = true } }) and bLists
+	if(not bLists) then
+		gUi_fnRefused(this)
+		return
+	end
+	ifs_freeform_fnUiSyncTitle(this, h)
+	local win = gUi_fnWin(this.info, 0, 0)
+	ScriptCB_UiSet(h, "i_show", win.show)
+	ScriptCB_UiSet(h, "i_l", win.l)
+	ScriptCB_UiSet(h, "i_t", win.t)
+	ScriptCB_UiSet(h, "i_w", win.w)
+	ScriptCB_UiSet(h, "i_h", win.h)
+end
+
+function ifs_freeform_fnUiMap(this, target)
+	local id = this.uiHover
+	if(not id) then
+		return
+	end
+	local _, _, kind, rest = string.find(id, "^(%a%a)_(.+)$")
+	if(not gUi_fnMapCommon(this, target, kind, rest)) then
+		ifelem_tabmanager_fnUiMap(this, kind, rest)
+	end
+end
+
+function ifs_freeform_fnUiMouse(this, x, y)
+	gUi_fnMouseWith(this, x, y, ifs_freeform_fnUiMap)
+end
+
+function ifs_freeform_fnUiEnter(this, name, bOff)
+	if(gUi_fnEnter(this, "freeform.rml", name, bOff)) then
+		this.uiButtons = { misc = this.action.misc, accept = this.action.accept, back = this.action.back, help = this.action.help }
+	end
+	gUi_fnViews(this)
+	ifs_freeform_fnUiSync(this)
+end
+
 AddIFScreen(ifs_freeform_main,"ifs_freeform_main")
