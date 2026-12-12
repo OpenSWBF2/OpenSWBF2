@@ -9,6 +9,9 @@ ifs_campaign_battle = NewIFShellScreen {
 	bNohelptext_accept = 1,
 	bNohelptext_back = 1,
 	bNohelptext_backPC = 1,
+	uiParts = ifs_freeform_fnUiParts,
+	OnUiEvent = gUi_fnOnEvent,
+	HandleMouse = ifs_freeform_fnUiMouse,
 
 	Enter = function(this, bFwd)
 		gIFShellScreenTemplate_fnEnter(this, bFwd) -- call default enter function
@@ -56,10 +59,13 @@ ifs_campaign_battle = NewIFShellScreen {
 		end
 		
 		-- prompt for save if necessary
-		ifs_campaign_main:PromptSave()
+		local bLeaving = ifs_campaign_main:PromptSave()
+
+		ifs_freeform_fnUiEnter(this, "ifs_campaign_battle", bLeaving)
 	end,
 
 	Exit = function(this, bFwd)
+		gUi_fnExit(this)
 	end,
 
 	Update = function(this, fDt)
@@ -67,6 +73,8 @@ ifs_campaign_battle = NewIFShellScreen {
 
 		-- update zoom values
 		ifs_campaign_main:UpdateZoom()
+
+		ifs_freeform_fnUiSync(this)
 	end,
 	
 	Input_KeyDown = function(this, iKey)

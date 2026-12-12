@@ -19,9 +19,12 @@ ifs_freeform_battle_card = NewIFShellScreen {
 	bNohelptext_accept = 1,
 	bNohelptext_back = 1,
 	bNohelptext_backPC = 1,
+	uiParts = ifs_freeform_fnUiParts,
+	OnUiEvent = gUi_fnOnEvent,
 	
 	Enter = function(this, bFwd)
 		gIFShellScreenTemplate_fnEnter(this, bFwd) -- call default enter function
+		local bLeaving
 	
 		this.PrevButton = nil
 		
@@ -110,15 +113,18 @@ ifs_freeform_battle_card = NewIFShellScreen {
 			end
 		else
 			-- auto-skip
-			this:Next()
+			bLeaving = this:Next()
 		end
 		
 		ifs_freeform_main:UpdatePlayerText(this.player)
 		
 		this:UpdateAction()
+
+		ifs_freeform_fnUiEnter(this, "ifs_freeform_battle_card", bLeaving)
 	end,
 
 	Exit = function(this, bFwd)
+		gUi_fnExit(this)
 	end,
 	
 	SetSelected = function(this, s)
@@ -165,6 +171,7 @@ ifs_freeform_battle_card = NewIFShellScreen {
 			
 			-- re-enter as the defender
 			ScriptCB_PushScreen("ifs_freeform_battle_card")
+			return true
 		end
 	end,
 	
@@ -190,7 +197,7 @@ ifs_freeform_battle_card = NewIFShellScreen {
 	end,
 	
 	HandleMouse = function(this, x, y)
-		gIFShellScreenTemplate_fnHandleMouse(this, x, y)
+		ifs_freeform_fnUiMouse(this, x, y)
 		
 		this.rollover = ifs_freeform_battle_card_GetMouseUseItem( this, x, y )
 		if this.rollover and this.useItems[this.rollover].weight <= 0 then
@@ -341,6 +348,8 @@ ifs_freeform_battle_card = NewIFShellScreen {
 				this:Next()
 			end
 		end
+
+		ifs_freeform_fnUiSync(this)
 	end,
 }
 

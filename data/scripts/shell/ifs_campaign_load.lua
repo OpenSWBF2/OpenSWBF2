@@ -623,6 +623,9 @@ ifs_campaign_load = NewIFShellScreen {
 	nologo = 1,
 	movieIntro      = nil,
 	movieBackground = nil,
+	OnUiEvent = gUi_fnOnEvent,
+	HandleMouse = gUi_fnSaveListMouse,
+	uiParts = gUi_fnSaveListParts,
 
 	nogames = NewIFText {
 		string = "ifs.meta.load.nogames",
@@ -707,6 +710,7 @@ ifs_campaign_load = NewIFShellScreen {
 
 			-- if this is the first time entering, prompt for "do you want to load yes/no?"
 			if(not (this.NoPromptSave or this.SkipPromptSave or this.bFromLoadFileList or this.bFromLoadDelete or this.bFromSaveCancel)) then
+				gUi_fnSaveListEnter(this, ifs_campaign_load_listbox_layout)
 				ifs_campaign_load_StartPromptLoad()
 				return
 			end
@@ -728,6 +732,7 @@ ifs_campaign_load = NewIFShellScreen {
 			
 			-- if this is the first time entering, prompt for "do you want to save yes/no?"
 			if(not (this.NoPromptSave or this.SkipPromptSave or this.bFromLoadFileList or this.bFromLoadDelete or this.bFromSaveCancel)) then
+				gUi_fnSaveListEnter(this, ifs_campaign_load_listbox_layout)
 				ifs_campaign_load_StartPromptSave()
 				return
 			end
@@ -756,12 +761,14 @@ ifs_campaign_load = NewIFShellScreen {
 			-- load the list of saved games?
 			if(not this.bFromLoadFileList) then
 				ifs_campaign_load_StartLoadFileList()
+				this.bFromLoadFileList = nil
+				return
 			end
 			this.bFromLoadFileList = nil
 		else
 			ifs_campaign_load_fnGetSavedGameList(ifs_campaign_load)		
 		end
-		
+		gUi_fnSaveListEnter(this, ifs_campaign_load_listbox_layout)
 	end,
 
  	Exit = function(this, bFwd)
@@ -782,6 +789,7 @@ ifs_campaign_load = NewIFShellScreen {
 			-- Fix for 9224 - clear mode - NM 8/9/05
 			this.Mode = "<none>"
 		end
+		gUi_fnExit(this)
 	end,
 
 	Input_GeneralUp = function(this,iJoystick)
@@ -870,6 +878,7 @@ ifs_campaign_load = NewIFShellScreen {
 
 			IFObj_fnSetVis(this.Helptext_Delete,ifs_campaign_load_fnGetShowDelete(this))
 		end
+		gUi_fnSaveListSync(this, ifs_campaign_load_listbox_layout)
 	end,
 
 	Input_Accept = function(this,iJoystick)
@@ -1064,7 +1073,7 @@ ifs_campaign_load = NewIFShellScreen {
 			
 			if((iKey == 10) or (iKey == 13)) then 
 				-- handle Enter different
-				if this.Helptext_Accept and IFObj_fnGetVis(this.Helptext_Accept) then
+				if this.Helptext_Accept and gUi_fnWant(this.Helptext_Accept) then
 					if(gCurEditbox) then
 						gCurEditbox.bKeepsFocus = nil
 					end
@@ -1102,7 +1111,7 @@ ifs_campaign_load = NewIFShellScreen {
 				end
 			elseif iKey == -211 then
 				-- handle Delete
-				if this.Helptext_Delete and IFObj_fnGetVis(this.Helptext_Delete) then
+				if this.Helptext_Delete and gUi_fnWant(this.Helptext_Delete) then
 					this.CurButton = "delete"
 					this:Input_Accept()
 				end

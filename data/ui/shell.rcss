@@ -439,6 +439,19 @@ div
     white-space: pre;
 }
 
+.mg
+{
+    display: inline-block;
+    position: relative;
+    height: 0dp;
+    vertical-align: top;
+}
+
+.mgi
+{
+    position: absolute;
+}
+
 .wrapt
 {
     white-space: pre;
@@ -480,6 +493,31 @@ div
 .pp-col
 {
     white-space: nowrap;
+}
+
+.pp-row
+{
+    position: relative;
+    width: 0dp;
+    height: 0dp;
+}
+
+.pp-row .pbutton
+{
+    position: absolute;
+    margin: 0dp;
+    padding: 0dp;
+}
+
+.pp-row .pbutton .caption
+{
+    position: absolute;
+    padding-top: 0dp;
+}
+
+.pp-row .pbutton.still, .pp-row .pbutton.still .text
+{
+    animation: none;
 }
 
 .pbutton
@@ -758,6 +796,22 @@ div
 .wtitle .caption
 {
     text-align: center;
+}
+
+.gc-icon, .gc-text
+{
+    position: absolute;
+}
+
+.sl-text
+{
+    transform-origin: 0dp 50% 0dp;
+}
+
+.gc-clip
+{
+    position: absolute;
+    clip: always;
 }
 
 .eb-text

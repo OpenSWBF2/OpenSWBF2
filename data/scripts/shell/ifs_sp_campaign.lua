@@ -214,50 +214,12 @@ function ifs_sp_campaign_fnUiParts(this)
 	return { this.buttons }
 end
 
-function ifs_sp_campaign_fnUiButtons(this)
-	local list = {}
-	local buttonlist = this.uiLayout.buttonlist
-	local shown = {}
-	local i
-	for i = 1, table.getn(buttonlist) do
-		local button = this.buttons[buttonlist[i].tag]
-		if(button and not button.hidden) then
-			table.insert(shown, i)
-		end
-	end
-	local n = table.getn(shown)
-	local w = 0
-	for i = 1, n do
-		local entry = buttonlist[shown[i]]
-		local fLeft, fTop, fRight = IFText_fnGetDisplayRect(this.buttons[entry.tag].label)
-		w = math.max(w, fRight - fLeft + gButtonWidthPad)
-		local art = 2
-		if(n > 1 and i == 1) then
-			art = 1
-		elseif(n > 1 and i == n) then
-			art = 3
-		end
-		list[i] = {
-			id = gUi_fnUStr(entry.tag),
-			text = gUi_fnText(entry.string),
-			art = art,
-			gap = entry.yAdd or 0,
-			focus = (this.CurButton == entry.tag),
-			dim = this.buttons[entry.tag].bDimmed and true or false,
-		}
-	end
-	if(this.uiLayout.HardWidthMax) then
-		w = math.min(w, this.uiLayout.HardWidthMax)
-	end
-	return list, n, w
-end
-
 function ifs_sp_campaign_fnUiSync(this)
 	if(not this.bUi) then
 		return
 	end
 	local h = this.uiHandle
-	local list, n, w = ifs_sp_campaign_fnUiButtons(this)
+	local list, n, w = gUi_fnVButtons(this)
 	local bLists = ScriptCB_UiSetList(h, "vbuttons", list)
 	bLists = ScriptCB_UiSetList(h, "tabs1", ifelem_tabmanager_fnUiTabs(this, gPCMainTabsLayout, nil)) and bLists
 	bLists = ScriptCB_UiSetList(h, "tabs2", ifelem_tabmanager_fnUiTabs(this, gPCSinglePlayerTabsLayout, 1)) and bLists

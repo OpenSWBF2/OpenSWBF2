@@ -16,6 +16,39 @@ ifs_freeform_result = NewIFShellScreen {
 	bNohelptext_accept = 1,
 	bNohelptext_back = 1,
 	bNohelptext_backPC = 1,
+	OnUiEvent = gUi_fnOnEvent,
+	HandleMouse = ifs_freeform_fnUiMouse,
+
+	uiParts = function(this)
+		local parts = ifs_freeform_fnUiParts(this)
+		table.insert(parts, this.player_result)
+		table.insert(parts, this.enemy_result)
+		return parts
+	end,
+
+	fnUiResult = function(this, texts)
+		local wins = {}
+		local fm = "gamefont_medium"
+		local fs = "gamefont_small"
+		for _, win in ipairs({ this.player_result, this.enemy_result }) do
+			local rec = gUi_fnWin(win, 0, 0)
+			local cx = rec.l + rec.w * 0.5
+			local cy = rec.t + rec.h * 0.5
+			table.insert(wins, { show = rec.show, l = rec.l, t = rec.t, w = rec.w, h = rec.h })
+			local nm = win.name
+			table.insert(texts, ifs_freeform_fnUiText(nm, rec.show, cx + nm.x, gUi_fnTextTop(fm, cy + nm.y, nm.uiTextH, "top"), nm.uiTextW, 1, "center"))
+			for _, tag in ipairs({ "battle", "planet", "total" }) do
+				local row = win[tag]
+				local bRow = rec.show and gUi_fnWant(row)
+				local ry = gUi_fnSnapY(cy + row.y)
+				local d = row.description
+				local r = row.resources
+				table.insert(texts, ifs_freeform_fnUiText(d, bRow, cx + row.x + d.x, gUi_fnTextTop(fs, ry + (d.y or 0), d.uiTextH, "top"), d.uiTextW, 2, "left"))
+				table.insert(texts, ifs_freeform_fnUiText(r, bRow, cx + row.x + r.x, gUi_fnTextTop(fs, ry + (r.y or 0), r.uiTextH, "top"), r.uiTextW, 2, "right"))
+			end
+		end
+		return wins
+	end,
 
 	Enter = function(this, bFwd)
 		gIFShellScreenTemplate_fnEnter(this, bFwd) -- call default enter function
@@ -98,7 +131,9 @@ ifs_freeform_result = NewIFShellScreen {
 		end
 		
 		-- prompt for save if necessary
-		ifs_freeform_main:PromptSave()
+		local bLeaving = ifs_freeform_main:PromptSave()
+
+		ifs_freeform_fnUiEnter(this, "ifs_freeform_result", bLeaving)
 	end,
 	
 	UpdateResult = function(this, container, team, joystick)
@@ -155,6 +190,7 @@ ifs_freeform_result = NewIFShellScreen {
 	end,
 
 	Exit = function(this, bFwd)
+		gUi_fnExit(this)
 	end,
 
 	Update = function(this, fDt)
@@ -174,6 +210,8 @@ ifs_freeform_result = NewIFShellScreen {
 				this:Input_Accept(nil)
 			end
 		end
+
+		ifs_freeform_fnUiSync(this)
 	end,
 	
 	Input_KeyDown = function(this, iKey)

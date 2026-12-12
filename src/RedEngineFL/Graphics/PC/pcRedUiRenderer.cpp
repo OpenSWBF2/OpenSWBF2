@@ -1305,19 +1305,37 @@ Rml::TextureHandle RedUiRenderer::LoadTexture(Rml::Vector2i& texture_dimensions,
 	const size_t uiScheme = sizeof(kacScheme) - 1;
 	const size_t uiLength = source.size();
 	bool bValid = uiLength > uiScheme && uiLength - uiScheme <= 63 && source.compare(0, uiScheme, kacScheme) == 0;
-	for (size_t i = uiScheme; bValid && i < uiLength; ++i)
+	const bool bHash = bValid && source[uiScheme] == '#';
+	if (bHash)
+	{
+		bValid = uiLength - uiScheme == 9;
+	}
+	unsigned int uiHash = 0;
+	for (size_t i = bHash ? uiScheme + 1 : uiScheme; bValid && i < uiLength; ++i)
 	{
 		const char c = source[i];
-		bValid = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_';
+		if (bHash)
+		{
+			const int iDigit = (c >= '0' && c <= '9') ? c - '0' : (c >= 'a' && c <= 'f') ? c - 'a' + 10 : -1;
+			bValid = iDigit >= 0;
+			uiHash = (uiHash << 4) | (unsigned int)iDigit;
+		}
+		else
+		{
+			bValid = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_';
+		}
 	}
 	if (!bValid)
 	{
-		LOG(LogRender, Warning, "Ui texture source rejected: only lvl:<name> is accepted");
+		LOG(LogRender, Warning, "Ui texture source rejected: only lvl:<name> or lvl:#<8 hex digits> is accepted");
 		return Rml::TextureHandle(0);
 	}
 
 	const char* pcName = source.c_str() + uiScheme;
-	const unsigned int uiHash = PblHash(pcName);
+	if (!bHash)
+	{
+		uiHash = PblHash(pcName);
+	}
 	RedTexture* pTexture = RedTexture::Find(uiHash);
 	if (!pTexture || !RedUiGameTextureSrv(uiHash))
 	{

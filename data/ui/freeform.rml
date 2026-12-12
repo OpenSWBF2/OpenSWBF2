@@ -1,0 +1,30 @@
+<rml>
+<head>
+<link type="text/rcss" href="shell.rcss"/>
+</head>
+<body data-model="freeform">
+<div data-for="s : v.sec_common">
+<div class="gamefont_medium">
+<div class="tabslot" data-for="t : v.tabs1" data-visible="t.show" data-style-opacity="t.a * 1" data-style-top="t.y + 'dp'">
+<div class="tab" data-class-sel="t.sel" data-class-focus="t.hot" data-class-pulse="t.pulse" data-style-left="t.al + 'dp'" data-style-top="t.at + 'dp'" data-style-width="t.aw + 'dp'" data-style-height="t.ah + 'dp'"><div class="tabcap" data-style-top="t.ct + 'dp'" data-style-width="t.bw + 'dp'" data-style-filter="t.a < 1 ? 'opacity(' + t.a + ')' : 'none'"><div class="caption text">{{t.text}}</div></div></div>
+<div class="hit tbhit" data-attr-id="'tb_1_' + t.id" data-style-left="(t.x - t.w * 0.5) + 'dp'" data-style-width="t.w + 'dp'"></div>
+</div>
+</div>
+<div class="wtitle gamefont_medium" data-if="v.t_show" data-style-left="(v.t_al * 1) + 'dp'" data-style-top="(v.t_at * 1) + 'dp'" data-style-width="(v.t_aw * 1) + 'dp'" data-style-height="(v.t_ah * 1) + 'dp'" data-style-filter="v.t_a < 1 ? 'opacity(' + v.t_a + ')' : 'none'"><div class="caption text" style="position: absolute;" data-style-left="(v.t_cl * 1) + 'dp'" data-style-top="(v.t_ct * 1) + 'dp'" data-style-width="(v.t_cw * 1) + 'dp'" data-style---ink="v.t_ink">{{v.t_text}}</div></div>
+<div class="gc-icon" data-if="v.p_ishow" data-style-decorator="v.p_ishow ? ('image(lvl:' + v.p_icon + ' fill)') : 'none'" data-style-image-color="v.p_iink" data-style-filter="v.p_ia < 1 ? 'opacity(' + v.p_ia + ')' : 'none'" data-style-left="(v.p_il * 1) + 'dp'" data-style-top="(v.p_it * 1) + 'dp'" data-style-width="(v.p_iw * 1) + 'dp'" data-style-height="(v.p_ih * 1) + 'dp'"></div>
+<div class="window" data-if="v.i_show" data-style-left="(v.i_l * 1) + 'dp'" data-style-top="(v.i_t * 1) + 'dp'" data-style-width="(v.i_w * 1) + 'dp'" data-style-height="(v.i_h * 1) + 'dp'"></div>
+<div class="window" data-for="w : v.sec_result" data-visible="w.show" data-style-left="(w.l * 1) + 'dp'" data-style-top="(w.t * 1) + 'dp'" data-style-width="(w.w * 1) + 'dp'" data-style-height="(w.h * 1) + 'dp'"></div>
+<div class="gc-text text" data-for="q : v.texts" data-visible="q.show" data-class-gamefont_medium="q.f == 1" data-class-gamefont_small="q.f == 2" data-class-gamefont_tiny="q.f == 3" data-class-wrapt="q.wr" data-style-left="(q.l * 1) + 'dp'" data-style-top="(q.t * 1) + 'dp'" data-style-width="(q.w * 1) + 'dp'" data-style-text-align="q.al" data-style---ink="q.ink" data-style-filter="q.a < 1 ? 'opacity(' + q.a + ')' : 'none'">{{q.text}}</div>
+<div class="gamefont_medium">
+<div data-for="b : v.btns" data-visible="b.show" style="position: absolute; left: 0dp; top: 0dp;">
+<div class="button" data-class-focus="b.hot" style="position: absolute;" data-style-left="(b.al * 1) + 'dp'" data-style-top="(b.at * 1) + 'dp'" data-style-width="(b.aw * 1) + 'dp'" data-style-height="(b.ah * 1) + 'dp'"><div class="caption text" style="position: absolute; text-align: center;" data-style-left="(b.cl * 1) + 'dp'" data-style-top="(b.ct * 1) + 'dp'" data-style-width="(b.cw * 1) + 'dp'">{{b.text}}</div></div>
+<div class="hit" data-attr-id="'bt_' + b.id" style="position: absolute;" data-style-left="(b.x - b.w * 0.5 - 6) + 'dp'" data-style-top="(b.y + 6 - b.h) + 'dp'" data-style-width="(b.w * 1) + 'dp'" data-style-height="(b.h * 1) + 'dp'"></div>
+</div>
+</div>
+</div>
+<div data-for="e : v.sec_end" data-visible="e.show">
+<div class="gc-clip" data-style-left="(v.e_cl * 1) + 'dp'" data-style-top="(v.e_ct * 1) + 'dp'" data-style-width="(v.e_cw * 1) + 'dp'" data-style-height="(v.e_ch * 1) + 'dp'" data-style-opacity="v.e_ia * 1"><div class="gc-icon" data-style-decorator="v.e_dec" data-style-image-color="v.e_ink" data-style-left="(v.e_il * 1) + 'dp'" data-style-top="(v.e_it * 1) + 'dp'" data-style-width="(v.e_iw * 1) + 'dp'" data-style-height="(v.e_ih * 1) + 'dp'"></div></div>
+<div class="wrapc" style="position: absolute;" data-style-left="(v.e_tl * 1) + 'dp'" data-style-top="(v.e_tt * 1) + 'dp'" data-style-width="(v.e_tw * 1) + 'dp'" data-style-opacity="v.e_ta * 1"><div class="text gamefont_large wrapt" data-style---ink="v.e_tink">{{v.e_text}}</div></div>
+</div>
+</body>
+</rml>

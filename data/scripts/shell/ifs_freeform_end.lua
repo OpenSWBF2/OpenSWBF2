@@ -36,6 +36,52 @@ ifs_freeform_end = NewIFShellScreen {
 			inert = 1,
 		},
 	},
+
+	uiParts = function(this)
+		return { this.message }
+	end,
+
+	UiSync = function(this)
+		if(not this.bUi) then
+			return
+		end
+		local h = this.uiHandle
+		local m = this.message
+		local img = m.image
+		local txt = m.text
+		local cx = gUi_fnScreenX(m.ScreenRelativeX, m.x or 0, m.UseSafezone == 0)
+		local cy = gUi_fnScreenY(m.ScreenRelativeY, m.y or 0, m.UseSafezone == 0)
+		local bLists = ScriptCB_UiSetList(h, "sec_common", {})
+		bLists = ScriptCB_UiSetList(h, "sec_end", { { show = gUi_fnWant(m) and true or false } }) and bLists
+		if(not bLists) then
+			gUi_fnRefused(this)
+			return
+		end
+		local ix, iy, il, it, ir, ib = gUi_fnImg(img)
+		local u0, v0 = img.uvs_l or 0, img.uvs_t or 0
+		local cw = ir - il
+		local ch = ib - it
+		local iw = cw / ((img.uvs_r or 1) - u0)
+		local ih = ch / ((img.uvs_b or 1) - v0)
+		ScriptCB_UiSet(h, "e_cl", cx + ix + il)
+		ScriptCB_UiSet(h, "e_ct", cy + iy + it)
+		ScriptCB_UiSet(h, "e_cw", cw)
+		ScriptCB_UiSet(h, "e_ch", ch)
+		ScriptCB_UiSet(h, "e_il", -u0 * iw)
+		ScriptCB_UiSet(h, "e_it", -v0 * ih)
+		ScriptCB_UiSet(h, "e_iw", iw)
+		ScriptCB_UiSet(h, "e_ih", ih)
+		local tex = gUi_fnIcon(img)
+		ScriptCB_UiSet(h, "e_dec", gUi_fnUStr(tex and ("image(lvl:" .. tex .. " fill)") or "none"))
+		ScriptCB_UiSet(h, "e_ink", gUi_fnInk(img))
+		ScriptCB_UiSet(h, "e_ia", IFObj_fnGetVis(img) and gUi_fnAlpha(img) or 0)
+		ScriptCB_UiSet(h, "e_tl", cx + (txt.x or 0))
+		ScriptCB_UiSet(h, "e_tt", gUi_fnTextTop("gamefont_large", cy + (txt.y or 0), txt.uiTextH, "top"))
+		ScriptCB_UiSet(h, "e_tw", txt.uiTextW)
+		ScriptCB_UiSet(h, "e_text", gUi_fnWrapText(txt))
+		ScriptCB_UiSet(h, "e_tink", gUi_fnInk(txt))
+		ScriptCB_UiSet(h, "e_ta", IFObj_fnGetVis(txt) and gUi_fnAlpha(txt) or 0)
+	end,
 			
 	Enter = function(this)
 		gIFShellScreenTemplate_fnEnter(this, bFwd)
@@ -65,6 +111,10 @@ ifs_freeform_end = NewIFShellScreen {
 		IFObj_fnSetVis(this.message, true)
 		IFObj_fnSetAlpha(this.message.image, 0)
 		IFObj_fnSetAlpha(this.message.text, 0)
+
+		gUi_fnEnter(this, "freeform.rml", "ifs_freeform_end")
+		gUi_fnViews(this)
+		this:UiSync()
 		
 		-- play a movie
 		gMovieAlwaysPlay = 1
@@ -89,6 +139,7 @@ ifs_freeform_end = NewIFShellScreen {
 	Exit = function(this)
 --		gIFShellScreenTemplate_fnExit(this)
 		gMovieAlwaysPlay = nil
+		gUi_fnExit(this)
 	end,
 	
 	Update = function(this, fDt)
@@ -116,6 +167,8 @@ ifs_freeform_end = NewIFShellScreen {
 		else
 			IFObj_fnSetVis(this.message, false)
 		end
+
+		this:UiSync()
 	end,
 	
 	Done = function(this)

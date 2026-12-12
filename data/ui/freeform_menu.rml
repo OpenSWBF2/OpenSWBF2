@@ -1,0 +1,13 @@
+<rml>
+<head>
+<link type="text/rcss" href="shell.rcss"/>
+</head>
+<body data-model="freeform_menu">
+<div data-if="v.vb_show">
+<div class="wtitle gamefont_large" data-if="v.t_show" data-style-left="(v.vl * 1) + 'dp'" data-style-top="(v.t_at * 1) + 'dp'" data-style-width="(v.vw * 1) + 'dp'" data-style-height="(v.t_ah * 1) + 'dp'"><div class="caption text" style="position: absolute;" data-style-left="(v.t_cl * 1) + 'dp'" data-style-top="(v.t_ct * 1) + 'dp'" data-style-width="(v.t_cw * 1) + 'dp'">{{v.t_text}}</div></div>
+<div class="vbcol gamefont_large" data-style-left="(v.vl * 1) + 'dp'" data-style-top="(v.vtop * 1) + 'dp'" data-style-width="(v.vw * 1) + 'dp'">
+<div class="vb" data-for="b : v.vbuttons" data-class-pb-top="b.art == 1" data-class-pb-mid="b.art == 2" data-class-pb-bot="b.art == 3" data-class-focus="b.focus" data-class-dim="b.dim" data-style-margin-top="(b.gap * 1) + 'dp'"><div class="caption text">{{b.text}}</div><div class="hit vbhit" style="top: 0dp;" data-style-left="(v.hl * 1) + 'dp'" data-style-width="(v.hw * 1) + 'dp'" data-attr-id="'vb_' + b.id"></div></div>
+</div>
+</div>
+</body>
+</rml>

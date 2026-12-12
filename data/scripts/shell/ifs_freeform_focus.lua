@@ -8,6 +8,9 @@ ifs_freeform_focus = NewIFShellScreen {
 	movieBackground = nil,
 	bNohelptext = 1,
 	bNohelptextPC = 1,
+	uiParts = ifs_freeform_fnUiParts,
+	OnUiEvent = gUi_fnOnEvent,
+	HandleMouse = ifs_freeform_fnUiMouse,
 
 	Enter = function(this, bFwd)
 		gIFShellScreenTemplate_fnEnter(this, bFwd) -- call default enter function
@@ -46,9 +49,12 @@ ifs_freeform_focus = NewIFShellScreen {
 		ifs_freeform_SetButtonVis(this, "back", nil)
 		ifs_freeform_SetButtonVis(this, "misc", nil)
 		ifs_freeform_SetButtonVis(this, "help", nil)
+
+		ifs_freeform_fnUiEnter(this, "ifs_freeform_focus")
 	end,
 
 	Exit = function(this, bFwd)
+		gUi_fnExit(this)
 	end,
 
 	Update = function(this, fDt)
@@ -75,6 +81,8 @@ ifs_freeform_focus = NewIFShellScreen {
 --				ifs_freeform_main:DrawNonIcon(ifs_freeform_main.planetNext, ifs_freeform_main.playerTeam, true)
 			end
 		end
+
+		ifs_freeform_fnUiSync(this)
 	end,
 	
 	Input_Accept = function(this, joystick)

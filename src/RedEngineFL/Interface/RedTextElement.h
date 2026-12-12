@@ -167,6 +167,8 @@ public:
         GetMagicCharMap();
 
     static void ClearMagicCharMap();
+
+    static unsigned short FindMagicChar(const char* pcName);
 };
 
  

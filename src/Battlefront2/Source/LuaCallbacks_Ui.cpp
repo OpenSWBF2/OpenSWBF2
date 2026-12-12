@@ -8,6 +8,8 @@
 #include "UiSystem.h"
 #include "LuaFL/include/lauxlib.h"
 #include "RedEngineFL/Interface/RedInterfaceElement.h"
+#include "RedEngineFL/Graphics/PC/pcRedTexture.h"
+#include "RedEngineFL/Interface/RedFont.h"
 #include "RedEngineFL/Interface/RedTextElement.h"
 #include "RedEngineFL/Util/RedLog.h"
 
@@ -18,6 +20,7 @@ namespace
 {
 
 const size_t kMaxNameBytes = 63;
+const size_t kMaxMagicBytes = 255;
 
 bool Refuse(bool& bLogged, const char* pcFunc, const char* pcWhy)
 {
@@ -140,6 +143,7 @@ bool sbLogSetList = false;
 bool sbLogSetListRecord = false;
 bool sbLogSetListLong = false;
 bool sbLogSetListStore = false;
+bool sbLogMagic = false;
 UiSystem::UiRecord sakRecords[UiSystem::kMaxRecords];
 
 int ScriptCB_UiAvailable(lua_State* L)
@@ -302,6 +306,89 @@ int ScriptCB_UiWrapText(lua_State* L)
     return 1;
 }
 
+bool MagicName(const char* pcName)
+{
+    if (!pcName)
+    {
+        return false;
+    }
+    const size_t uiLength = strlen(pcName);
+    if (uiLength > kMaxMagicBytes)
+    {
+        return false;
+    }
+    for (size_t i = 0; i < uiLength; ++i)
+    {
+        if ((unsigned char)pcName[i] >= 0x80)
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool MagicTexture(const RedTexture* pTexture)
+{
+    const CustomFontData& kData = RedFont::GetMagicCharFontData();
+    for (unsigned int i = 0; kData.textureHashes_ && i < kData.numTextures_; ++i)
+    {
+        if (kData.textureHashes_[i] == pTexture->GetName())
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+int ScriptCB_UiMagic(lua_State* L)
+{
+    RedInterfaceElement* pElement = 0;
+    int iArg = 0;
+    const char* pcName = lua_gettop(L) == 2 ? CheckedString(L, 2) : 0;
+    if (!MagicName(pcName) || lua_type(L, 1) != LUA_TLIGHTUSERDATA ||
+        !Util_GetRedInterfaceElement(1, pElement, iArg, true) ||
+        (!pElement->IsText() && !pElement->IsFlashyText()))
+    {
+        Refuse(sbLogMagic, "ScriptCB_UiMagic", "expected a text element and a magic name of at most 255 ASCII characters");
+        lua_pushnil(L);
+        return 1;
+    }
+    const RedTextElement* pText = (const RedTextElement*)pElement;
+    const RedFont* pFont = pText->GetFont();
+    const unsigned short uChar = RedTextElement::FindMagicChar(pcName);
+    if (!pFont || !uChar)
+    {
+        lua_pushnil(L);
+        return 1;
+    }
+    const RedFont::Glyph* pGlyph = pFont->FindGlyph(uChar);
+    if (!pGlyph)
+    {
+        lua_pushboolean(L, 0);
+        return 1;
+    }
+    const RedTexture* pTexture = pFont->GetTexture(pGlyph->texnum);
+    if (!pTexture || !MagicTexture(pTexture) || pGlyph->bottom <= pGlyph->top)
+    {
+        const unsigned short ausChar[2] = { uChar, 0 };
+        LuaHelper::PushString(ausChar);
+        return 1;
+    }
+    const float fFit = (float)pText->GetTextHeight() / (float)(pGlyph->bottom - pGlyph->top) * 1.2f;
+    const float fScale = fFit < 1.0f ? fFit : 1.0f;
+    const float fScaleX = fScale * pText->m_fScaleX;
+    const float fScaleY = fScale * pText->m_fScaleY;
+    lua_pushnumber(L, pGlyph->left * fScaleX);
+    lua_pushnumber(L, pGlyph->top * fScaleY);
+    lua_pushnumber(L, pGlyph->right * fScaleX);
+    lua_pushnumber(L, pGlyph->bottom * fScaleY);
+    lua_pushnumber(L, (int)(pGlyph->width * fScaleX + 0.5f) + pText->m_iSpacing);
+    char acTexture[16];
+    _snprintf_s(acTexture, sizeof(acTexture), _TRUNCATE, "#%08x", pTexture->GetName());
+    lua_pushstring(L, acTexture);
+    return 6;
+}
+
 const CallbackEntryT sUiCallbacks[] =
 {
     { "ScriptCB_UiAvailable", ScriptCB_UiAvailable },
@@ -311,6 +398,7 @@ const CallbackEntryT sUiCallbacks[] =
     { "ScriptCB_UiSet", ScriptCB_UiSet },
     { "ScriptCB_UiSetList", ScriptCB_UiSetList },
     { "ScriptCB_UiWrapText", ScriptCB_UiWrapText },
+    { "ScriptCB_UiMagic", ScriptCB_UiMagic },
 };
 
 }
