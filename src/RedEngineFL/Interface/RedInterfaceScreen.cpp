@@ -541,8 +541,9 @@ static void ProjectRectPoint(const PblMatrix& mContext, float fLocalX, float fLo
     rfY = (1.0f - fNY) * (float)RedInterfaceScreen::GetScreenHeight() * 0.5f;
 }
 
-static void ProjectRectBox(const PblMatrix& mContext, float fLeft, float fTop, float fRight,
-                           float fBottom, char* pcOut, size_t uiCap)
+void RedInterfaceScreen::ProjectRectBox(const PblMatrix& mContext, float fLeft, float fTop,
+                                        float fRight, float fBottom, float& rfX0, float& rfY0,
+                                        float& rfX1, float& rfY1)
 {
     const float afLocal[4][2] = {
         { fLeft, fTop }, { fRight, fTop }, { fLeft, fBottom }, { fRight, fBottom }
@@ -557,6 +558,17 @@ static void ProjectRectBox(const PblMatrix& mContext, float fLeft, float fTop, f
         fX1 = i && fX1 > fX ? fX1 : fX;
         fY1 = i && fY1 > fY ? fY1 : fY;
     }
+    rfX0 = fX0;
+    rfY0 = fY0;
+    rfX1 = fX1;
+    rfY1 = fY1;
+}
+
+static void ProjectRectBox(const PblMatrix& mContext, float fLeft, float fTop, float fRight,
+                           float fBottom, char* pcOut, size_t uiCap)
+{
+    float fX0, fY0, fX1, fY1;
+    RedInterfaceScreen::ProjectRectBox(mContext, fLeft, fTop, fRight, fBottom, fX0, fY0, fX1, fY1);
     snprintf(pcOut, uiCap, "%.2f %.2f %.2f %.2f", fX0, fY0, fX1, fY1);
 }
 
@@ -614,9 +626,22 @@ static void DumpRectLine(FILE* pDump, RedInterfaceElement* pElement, const PblMa
             (unsigned int)ucAlpha, acRect, fSX, fSY, acText);
 }
 
+struct DumpFileVisitor : RedLayoutVisitor
+{
+    FILE* mFile;
+
+    virtual void Visit(RedInterfaceElement* pElement, const char* pcScreen, unsigned int uiGroup,
+                       const char* pcPath, const PblMatrix& mContext, float fSX, float fSY,
+                       bool, bool bVisible, unsigned char ucAlpha)
+    {
+        DumpRectLine(mFile, pElement, mContext, pcScreen, uiGroup, pcPath, bVisible, ucAlpha, fSX,
+                     fSY);
+    }
+};
+
 static void LogRectTree(RedInterfaceElement* pElement, const PblMatrix& mParent, const char* pcScreen,
                         unsigned int uiGroup, int iPersp, char* pcPath, size_t uiLen, size_t uiCap,
-                        FILE* pDump, bool bVisible, int iParentAlpha)
+                        RedLayoutVisitor* pDump, bool bVisible, int iParentAlpha)
 {
     PblMatrix mContext = pElement->GetMatrix() * mParent;
     SnapToPixels(mContext);
@@ -647,8 +672,8 @@ static void LogRectTree(RedInterfaceElement* pElement, const PblMatrix& mParent,
     char acRect[96] = "-";
     if (pDump)
     {
-        DumpRectLine(pDump, pElement, mContext, pcScreen, uiGroup, uiLen ? pcPath : "root",
-                     bVisible, ucAlpha, fSX, fSY);
+        pDump->Visit(pElement, pcScreen, uiGroup, uiLen ? pcPath : "root", mContext, fSX, fSY,
+                     pElement->IsEnabled(), bVisible, ucAlpha);
     }
     else if (pElement->IsBitmap())
     {
@@ -701,6 +726,13 @@ float RedInterfaceScreen::FrustumHeight() const
 
 void RedInterfaceScreen::DumpLayout(FILE* pFile)
 {
+    DumpFileVisitor kVisitor;
+    kVisitor.mFile = pFile;
+    VisitLayout(kVisitor);
+}
+
+void RedInterfaceScreen::VisitLayout(RedLayoutVisitor& rVisitor)
+{
     const float fCotX = RedHotSpot::s_fCotHalfFOVx;
     const float fCotY = RedHotSpot::s_fCotHalfFOVy;
     const float fScaleX = gRedInterfaceScaleX;
@@ -716,7 +748,7 @@ void RedInterfaceScreen::DumpLayout(FILE* pFile)
         {
             RedHotSpot::s_fCotHalfFOVx = sfNear * 2.0f / sfWidth;
             RedHotSpot::s_fCotHalfFOVy = sfNear * 2.0f / apScreen[i]->FrustumHeight();
-            apScreen[i]->RenderGroups(pFile, i ? "full" : "view0");
+            apScreen[i]->RenderGroups(&rVisitor, i ? "full" : "view0");
         }
     }
     RedHotSpot::s_fCotHalfFOVx = fCotX;
@@ -728,7 +760,7 @@ void RedInterfaceScreen::DumpLayout(FILE* pFile)
     Red3DModelElementLite::SetPerspectiveLayoutScale(fPerspectiveLayoutScale);
 }
 
-void RedInterfaceScreen::RenderGroups(FILE* pDump, const char* pcDumpScreen) const
+void RedInterfaceScreen::RenderGroups(RedLayoutVisitor* pDump, const char* pcDumpScreen) const
 {
     gRedInterfaceScaleX = gRedInterfaceTranslateZ = 640.0f / (float)GetScreenWidth();
     gRedInterfaceScaleY = 480.0f / (float)GetScreenHeight();

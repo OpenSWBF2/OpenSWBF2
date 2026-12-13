@@ -9,6 +9,9 @@
 #include <knownfolders.h>
 #include <shlobj.h>
 
+#include "CommandLine.h"
+#include "NetSetup.h"
+
 namespace UiFiles
 {
 
@@ -790,6 +793,10 @@ SystemInterface::SystemInterface() : miProblems(0)
 
 double SystemInterface::GetElapsedTime()
 {
+    if (gUiDumpDir[0] && g_fFixedRate > 0.0f)
+    {
+        return (double)gUiDumpUpdates / (double)g_fFixedRate;
+    }
     LARGE_INTEGER kNow;
     QueryPerformanceCounter(&kNow);
     return (double)(kNow.QuadPart - mStart) / (double)mFrequency;

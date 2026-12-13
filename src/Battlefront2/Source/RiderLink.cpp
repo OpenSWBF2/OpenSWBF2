@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "RiderLink.h"
+#include "CommandLine.h"
 #include "RiderLinkProtocol.h"
 #include "FLInputManager.h"
 #include "GameLoop.h"
@@ -516,6 +517,11 @@ void Start(bool bNoRender)
 {
     if (sStarted || !ShouldStart(bNoRender, sHandsOff, sSwitch))
     {
+        return;
+    }
+    if (gUiDumpDir[0])
+    {
+        LOG(LogNet, Inform, "UiDump: refused RiderLink listen socket");
         return;
     }
     WSADATA kWsa;

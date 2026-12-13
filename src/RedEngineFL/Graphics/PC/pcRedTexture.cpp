@@ -10,6 +10,8 @@
 #include "RedEngineFL/Util/RedLocalizeDB.h"
 #include "RedEngineFL/Util/RedLog.h"
 
+extern char gUiDumpDir[260];
+
 static_assert(pcRedTextureChunk::FORMAT_UNKNOWN == D3DFMT_UNKNOWN, "format unknown");
 static_assert(pcRedTextureChunk::FORMAT_R8G8B8 == D3DFMT_R8G8B8, "format r8g8b8");
 static_assert(pcRedTextureChunk::FORMAT_A8R8G8B8 == D3DFMT_A8R8G8B8, "format a8r8g8b8");
@@ -225,6 +227,41 @@ bool ReadChunkBytes(void* pUser, unsigned int uiOffset, void* pBuffer, unsigned 
     return true;
 }
 
+const unsigned int kDumpNameSlots = 16384;
+const unsigned int kDumpNameBytes = 0x80000;
+unsigned int sauiDumpHash[kDumpNameSlots];
+unsigned int sauiDumpText[kDumpNameSlots];
+char sacDumpText[kDumpNameBytes];
+unsigned int suDumpText = 1;
+bool sbDumpNamesFull;
+
+void RecordDumpName(unsigned int uiHash, const char* pcName)
+{
+    const unsigned int uiLen = (unsigned int)strlen(pcName) + 1;
+    for (unsigned int i = 0; i < kDumpNameSlots; ++i)
+    {
+        const unsigned int uiSlot = (uiHash + i) & (kDumpNameSlots - 1);
+        if (sauiDumpText[uiSlot])
+        {
+            if (sauiDumpHash[uiSlot] == uiHash)
+            {
+                return;
+            }
+            continue;
+        }
+        if (suDumpText + uiLen > kDumpNameBytes)
+        {
+            break;
+        }
+        sauiDumpHash[uiSlot] = uiHash;
+        sauiDumpText[uiSlot] = suDumpText;
+        memcpy(sacDumpText + suDumpText, pcName, uiLen);
+        suDumpText += uiLen;
+        return;
+    }
+    sbDumpNamesFull = true;
+}
+
 void ReadChunkName(void* pUser, const char* pcName)
 {
     TextureReadT* pRead = (TextureReadT*)pUser;
@@ -236,6 +273,10 @@ void ReadChunkName(void* pUser, const char* pcName)
     }
 
     pRead->pTexture->m_uiNameHash = PblHash(acName);
+    if (gUiDumpDir[0] && pRead->bResult)
+    {
+        RecordDumpName(pRead->pTexture->m_uiNameHash, acName);
+    }
 }
 
 unsigned int ChooseChunkFormat(void*, const unsigned int* auiFormats, int iNumFormats)
@@ -280,6 +321,28 @@ void ReleaseChunkTexture(void* pUser)
     }
 }
 
+}
+
+const char* RedTexture::DumpName(unsigned int uiHash)
+{
+    for (unsigned int i = 0; i < kDumpNameSlots; ++i)
+    {
+        const unsigned int uiSlot = (uiHash + i) & (kDumpNameSlots - 1);
+        if (!sauiDumpText[uiSlot])
+        {
+            return 0;
+        }
+        if (sauiDumpHash[uiSlot] == uiHash)
+        {
+            return sacDumpText + sauiDumpText[uiSlot];
+        }
+    }
+    return 0;
+}
+
+bool RedTexture::DumpNamesFull()
+{
+    return sbDumpNamesFull;
 }
 
 // FUNCTION: SWBF2 0x006ba3b0

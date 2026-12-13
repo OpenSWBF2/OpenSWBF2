@@ -102,10 +102,19 @@ void FlashyTextElement::SetBackground(unsigned int uHashLeft, unsigned int uHash
     }
 }
 
-// FUNCTION: SWBF2 0x00526110
-void FlashyTextElement::RenderUsingContext(const PblMatrix& mContext, const RedColor& color)
+static void SetQuad(FlashyTextElement::BGQuad& rQuad, unsigned int uHash, float fX0, float fY0,
+                    float fX1, float fY1)
 {
-    float fLeft, fTop, fRight, fBottom;
+    rQuad.uHash = uHash;
+    rQuad.fX0 = fX0;
+    rQuad.fY0 = fY0;
+    rQuad.fX1 = fX1;
+    rQuad.fY1 = fY1;
+}
+
+bool FlashyTextElement::GetBGLayout(float& fLeft, float& fTop, float& fRight, float& fBottom,
+                                    BGQuad akQuad[3])
+{
     GetRect(fLeft, fTop, fRight, fBottom);
 
     TextHAlignT eHAlign;
@@ -127,63 +136,80 @@ void FlashyTextElement::RenderUsingContext(const PblMatrix& mContext, const RedC
         fLeft -= fShift;
     }
 
-    if (mDrawBG && mState > FLASHY_STATE_DELAY)
+    if (!mDrawBG || mState <= FLASHY_STATE_DELAY)
     {
-        int iExpandX = mBGExpandX;
-        float fX = (float)mBGOffsetX + fLeft - (float)iExpandX;
-        int iExpandY = mBGExpandY;
-        float fY = (float)mBGOffsetY + fTop - (float)iExpandY;
-        float fWidth = (float)(iExpandX * 2) + (mWidth ? (float)mWidth : fRight - fLeft) + (float)mTail;
-        float fHeight = (float)(iExpandY * 2) + (fBottom - fTop);
-        if (mState == FLASHY_STATE_BG)
-        {
-            fWidth = mTime / cStateTimes[FLASHY_STATE_BG] * fWidth;
-        }
+        return false;
+    }
 
+    int iExpandX = mBGExpandX;
+    float fX = (float)mBGOffsetX + fLeft - (float)iExpandX;
+    int iExpandY = mBGExpandY;
+    float fY = (float)mBGOffsetY + fTop - (float)iExpandY;
+    float fWidth = (float)(iExpandX * 2) + (mWidth ? (float)mWidth : fRight - fLeft) + (float)mTail;
+    float fHeight = (float)(iExpandY * 2) + (fBottom - fTop);
+    if (mState == FLASHY_STATE_BG)
+    {
+        fWidth = mTime / cStateTimes[FLASHY_STATE_BG] * fWidth;
+    }
+
+    if (mXFlipped)
+    {
+        float fY1 = fHeight + fY;
+        float fCapX = fHeight + fX;
+        SetQuad(akQuad[0], mHashLeft, fCapX, fY, fX, fY1);
+        float fMidX = fWidth + fX;
+        SetQuad(akQuad[1], mHashMid, fMidX, fY, fCapX, fY1);
+        if (mFlipped)
+        {
+            SetQuad(akQuad[2], mHashRight, fMidX + fHeight, fY1, fMidX, fY);
+        }
+        else
+        {
+            SetQuad(akQuad[2], mHashRight, fMidX + fHeight, fY, fMidX, fY1);
+        }
+    }
+    else
+    {
+        float fCapX = fHeight + fX;
+        float fY1 = fHeight + fY;
+        if (mFlipped)
+        {
+            SetQuad(akQuad[0], mHashLeft, fX, fY1, fCapX, fY);
+        }
+        else
+        {
+            SetQuad(akQuad[0], mHashLeft, fX, fY, fCapX, fY1);
+        }
+        float fMidX = fWidth + fX;
+        SetQuad(akQuad[1], mHashMid, fCapX, fY, fMidX, fY1);
+        if (mFlipped)
+        {
+            SetQuad(akQuad[2], mHashRight, fMidX, fY1, fMidX + fHeight, fY);
+        }
+        else
+        {
+            SetQuad(akQuad[2], mHashRight, fMidX, fY, fMidX + fHeight, fY1);
+        }
+    }
+    return true;
+}
+
+// FUNCTION: SWBF2 0x00526110
+void FlashyTextElement::RenderUsingContext(const PblMatrix& mContext, const RedColor& color)
+{
+    float fLeft, fTop, fRight, fBottom;
+    BGQuad akQuad[3];
+    if (GetBGLayout(fLeft, fTop, fRight, fBottom, akQuad))
+    {
         RedColor bgColor = color;
         if (mHashMid != 0x83245ab6 /* "headerbuttonmid" */ && m_eStyle != TEXT_STYLE_SELECTED)
         {
             bgColor = RedColor(0x96, 0x96, 0x96, color.a);
         }
-
-        if (mXFlipped)
+        for (unsigned int i = 0; i < 3; ++i)
         {
-            float fY1 = fHeight + fY;
-            float fCapX = fHeight + fX;
-            RenderBitmap(mContext, bgColor, mHashLeft, fCapX, fY, fX, fY1);
-            float fMidX = fWidth + fX;
-            RenderBitmap(mContext, bgColor, mHashMid, fMidX, fY, fCapX, fY1);
-            if (mFlipped)
-            {
-                RenderBitmap(mContext, bgColor, mHashRight, fMidX + fHeight, fY1, fMidX, fY);
-            }
-            else
-            {
-                RenderBitmap(mContext, bgColor, mHashRight, fMidX + fHeight, fY, fMidX, fY1);
-            }
-        }
-        else
-        {
-            float fCapX = fHeight + fX;
-            float fY1 = fHeight + fY;
-            if (mFlipped)
-            {
-                RenderBitmap(mContext, bgColor, mHashLeft, fX, fY1, fCapX, fY);
-            }
-            else
-            {
-                RenderBitmap(mContext, bgColor, mHashLeft, fX, fY, fCapX, fY1);
-            }
-            float fMidX = fWidth + fX;
-            RenderBitmap(mContext, bgColor, mHashMid, fCapX, fY, fMidX, fY1);
-            if (mFlipped)
-            {
-                RenderBitmap(mContext, bgColor, mHashRight, fMidX, fY1, fMidX + fHeight, fY);
-            }
-            else
-            {
-                RenderBitmap(mContext, bgColor, mHashRight, fMidX, fY, fMidX + fHeight, fY1);
-            }
+            RenderBitmap(mContext, bgColor, akQuad[i].uHash, akQuad[i].fX0, akQuad[i].fY0,
+                         akQuad[i].fX1, akQuad[i].fY1);
         }
     }
 

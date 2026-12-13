@@ -25,6 +25,7 @@
 #include "NetSetup.h"
 #include "ShellLoop.h"
 #include "UiSystem.h"
+#include "UiDump.h"
 #include "CollisionBody.h"
 #include "CollisionObject.h"
 #include "GameMemory.h"
@@ -1199,6 +1200,10 @@ void GameState::MissionState::PlayState::Enter()
 // FUNCTION: SWBF2 0x0053bcf0
 void GameState::MissionState::PlayState::Update(float fDeltaTime, float fSystemDeltaTime)
 {
+    if (gUiDumpDir[0])
+    {
+        UiDump::Tick(true);
+    }
     GameLoop::Update(fDeltaTime, fSystemDeltaTime);
 }
 
@@ -1303,6 +1308,10 @@ void GameState::ShellState::Update(float fDeltaTime, float)
         GameState::SetState(0x8FF60339);
     }
 #endif
+    if (gUiDumpDir[0])
+    {
+        UiDump::Tick(false);
+    }
     ShellLoop::Update(fDeltaTime);
     if (gSoakTurns > 0 && !gMissionOnCommandLine && suShellSoakUpdates < (unsigned int)gSoakTurns)
     {

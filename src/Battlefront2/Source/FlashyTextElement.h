@@ -56,6 +56,17 @@ public:
 
     bool UpdateFlashiness(float fDeltaTime);
 
+    struct BGQuad
+    {
+        unsigned int uHash;
+        float fX0;
+        float fY0;
+        float fX1;
+        float fY1;
+    };
+
+    bool GetBGLayout(float& fLeft, float& fTop, float& fRight, float& fBottom, BGQuad akQuad[3]);
+
 protected:
     virtual void RenderUsingContext(const PblMatrix& mContext, const RedColor& color);
 

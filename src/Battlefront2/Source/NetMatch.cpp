@@ -5,6 +5,7 @@
 
 #include "NetMatch.h"
 #include "NetSetup.h"
+#include "CommandLine.h"
 #include "pcNetSocket.h"
 #include "NetComm.h"
 #include "NetGame.h"
@@ -149,6 +150,11 @@ unsigned long GetPrivateIP()
 int GetPrivateInterfaces(unsigned long* pulAddr, unsigned long* pulMask, int iMax)
 {
     int iCount = 0;
+    if (gUiDumpDir[0])
+    {
+        LOG(LogNet, Inform, "UiDump: refused interface list socket");
+        return 0;
+    }
     SOCKET uSocket = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
     if (uSocket == INVALID_SOCKET)
     {
@@ -434,6 +440,12 @@ void NetMatch::EndConnect(NetAddr&, NetKey&, int) {}
 void NetMatch::StartLogin(int iViewport, bool bArg2, char const* pcArg3, char const* pcArg4,
                 char const* pcArg5, bool bArg6)
 {
+    if (gUiDumpDir[0])
+    {
+        netLoginFailureReason = 6;
+        LOG(LogCore, Inform, "UiDump: refused Galaxy sign-in");
+        return;
+    }
     if (!gf::vendor::IsOn(gf::vendor::SERVICE_GALAXY))
     {
         netLoginFailureReason = 6;
