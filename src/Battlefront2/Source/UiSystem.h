@@ -52,7 +52,8 @@ bool SetText(int iHandle, const char* pcKey, const unsigned short* pusText);
 bool SetList(int iHandle, const char* pcKey, const UiRecord* pkRecords, int iRecordCount);
 void BeginFrame();
 void Update(float fDeltaTime);
-void ReleaseShell();
+float FrameScale();
+void ReleaseDocuments();
 void Shutdown();
 
 }

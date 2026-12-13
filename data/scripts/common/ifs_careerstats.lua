@@ -401,12 +401,12 @@ function ifs_careerstats_fnValidateMedalCursorPos(col, pos)
 	return idx
 end
 
-function ifs_careerstats_fnUiCenter(this, box)
-	return 400 + (box.ScreenRelativeX - 0.5) * this.uiSafeW, 300 + (box.ScreenRelativeY - 0.5) * this.uiSafeH
+function ifs_careerstats_fnUiBox(box)
+	return gUi_fnScreenX(box.ScreenRelativeX, 0), gUi_fnScreenY(box.ScreenRelativeY, 0)
 end
 
 function ifs_careerstats_fnUiWindow(this, box)
-	local x, y = ifs_careerstats_fnUiCenter(this, box)
+	local x, y = ifs_careerstats_fnUiBox(box)
 	return {
 		l = x - box.window.width * 0.5,
 		t = y - box.window.height * 0.5,
@@ -416,13 +416,15 @@ function ifs_careerstats_fnUiWindow(this, box)
 end
 
 function ifs_careerstats_fnUiRows(this, box, column, layout, side, list, marks)
-	local bx, by = ifs_careerstats_fnUiCenter(this, box)
+	local bx, by = ifs_careerstats_fnUiBox(box)
 	local x = bx + column.uiX
 	local y = by + column.uiY
 	local step = layout.yHeight + layout.ySpacing
 	local i
 	for i = 1, layout.showcount do
 		local row = column[i]
+		local text = row.labelustr or row.labelstr
+		local _, ty = ScriptCB_IFObj_GetPos(text.cp)
 		local record
 		if(side) then
 			record = {
@@ -441,6 +443,8 @@ function ifs_careerstats_fnUiRows(this, box, column, layout, side, list, marks)
 		record.show = IFObj_fnGetVis(row) and true or false
 		record.x = x + (layout.x or 0) - 0.5 * layout.width
 		record.y = y + layout.yTop + (i - 1) * step - 10
+		record.ct = gUi_fnTextTop(text.uiFont or "gamefont_small", record.y + (ty or 0), text.uiTextH,
+			text.uiVAlign or "top") - record.y
 		list[table.getn(list) + 1] = record
 	end
 	if(marks) then
@@ -478,7 +482,9 @@ function ifs_careerstats_fnUiSync(this)
 	bLists = ScriptCB_UiSetList(h, "medals", medals) and bLists
 	bLists = ScriptCB_UiSetList(h, "marks", marks) and bLists
 	bLists = ScriptCB_UiSetList(h, "tabs1", ifelem_tabmanager_fnUiTabs(this, gPCMainTabsLayout, nil)) and bLists
-	bLists = ScriptCB_UiSetList(h, "tabs2", ifelem_tabmanager_fnUiTabs(this, gPCSinglePlayerTabsLayout, 1)) and bLists
+	bLists = ScriptCB_UiSetList(h, "tabs2", ifelem_tabmanager_fnUiTabs(this, gPCSinglePlayerTabsLayout or {}, 1)) and bLists
+	bLists = ScriptCB_UiSetList(h, "ctitles", ifs_careerstats_fnUiTitles(this)) and bLists
+	bLists = ScriptCB_UiSetList(h, "cbtns", ifs_careerstats_fnUiButtons(this)) and bLists
 	if(not bLists) then
 		gUi_fnRefused(this)
 		return
@@ -486,8 +492,16 @@ function ifs_careerstats_fnUiSync(this)
 	local cursor = this.medalBox.leftColumn.cursor
 	local label = this.medalBox.label
 	local info = this.infoBox.text
-	local mx, my = ifs_careerstats_fnUiCenter(this, this.medalBox)
-	local ix, iy = ifs_careerstats_fnUiCenter(this, this.infoBox)
+	local mx, my = ifs_careerstats_fnUiBox(this.medalBox)
+	local ix, iy = ifs_careerstats_fnUiBox(this.infoBox)
+	local sl = ScriptCB_IFObj_GetPos(this.statBox.leftColumn[1].labelstr.cp)
+	local ml = ScriptCB_IFObj_GetPos(this.medalBox.leftColumn[1].labelustr.cp)
+	ScriptCB_UiSet(h, "fw", gUi_fWu)
+	ScriptCB_UiSet(h, "fh", gUi_fHu)
+	ScriptCB_UiSet(h, "s_lx", sl or 0)
+	ScriptCB_UiSet(h, "m_lx", ml or 0)
+	ScriptCB_UiSet(h, "m_ht", CareerStats_medalbox_leftcolumn_layout.yHeight * -0.5)
+	ScriptCB_UiSet(h, "m_hh", CareerStats_medalbox_leftcolumn_layout.yHeight)
 	ScriptCB_UiSet(h, "rw", cursor.width)
 	ScriptCB_UiSet(h, "rh", cursor.height)
 	ScriptCB_UiSet(h, "lab_x", mx + label.uiX)
@@ -499,6 +513,51 @@ function ifs_careerstats_fnUiSync(this)
 	ScriptCB_UiSet(h, "info_w", info.uiW)
 	ScriptCB_UiSet(h, "info_h", info.uiH)
 	ScriptCB_UiSet(h, "text_info", gUi_fnWrapText(info))
+end
+
+function ifs_careerstats_fnUiGeo(this)
+	this.uiCTitles = {}
+	this.uiCTitle = nil
+	if(this.title) then
+		local x, y = gUi_fnRoot(this.title)
+		this.uiCTitle = gUi_fnTitle({ show = true }, this.title, x, y)
+	end
+	this.uiCBtns = {}
+	this.uiCBtnObjs = {}
+	this.uiCBtnRecs = {}
+	local btns = { this.Helptext_Back, this.quit }
+	local i
+	for i = 1, 2 do
+		local b = btns[i]
+		if(b) then
+			local x, y = gUi_fnRoot(b)
+			table.insert(this.uiCBtnObjs, b)
+			table.insert(this.uiCBtnRecs, gUi_fnButtonRecord(b.tag or "button", b, x, y, true, "gamefont_medium"))
+		end
+	end
+end
+
+function ifs_careerstats_fnUiTitles(this)
+	this.uiCTitles[1] = (this.uiCTitle and IFObj_fnGetVis(this.title)) and this.uiCTitle or nil
+	return this.uiCTitles
+end
+
+function ifs_careerstats_fnUiButtons(this)
+	local n = 0
+	local i
+	for i = 1, table.getn(this.uiCBtnObjs) do
+		local b = this.uiCBtnObjs[i]
+		if(gUi_fnWant(b) and IFObj_fnGetVis(b.label)) then
+			n = n + 1
+			this.uiCBtnRecs[i].show = true
+			gUi_fnHot(this.uiCBtnRecs[i], b)
+			this.uiCBtns[n] = this.uiCBtnRecs[i]
+		end
+	end
+	for i = n + 1, 2 do
+		this.uiCBtns[i] = nil
+	end
+	return this.uiCBtns
 end
 
 function ifs_careerstats_fnUiMap(this, target)
@@ -586,6 +645,20 @@ ifs_careerstats = NewIFShellScreen {
 		return { this.statBox, this.medalBox, this.infoBox }
 	end,
 
+	uiLive = function(this)
+		local live = {}
+		if(this.title) then
+			table.insert(live, this.title)
+		end
+		if(this.quit) then
+			table.insert(live, this.quit)
+		end
+		if(this.Helptext_Back) then
+			table.insert(live, this.Helptext_Back)
+		end
+		return live
+	end,
+
 	HandleMouse = function(this, x, y)
 		if(not this.bUi) then
 			gIFShellScreenTemplate_fnHandleMouse(this, x, y)
@@ -610,7 +683,9 @@ ifs_careerstats = NewIFShellScreen {
 	quit = quitButton,
 
 	Enter = function(this, bFwd)
-		gUi_fnEnter(this, "careerstats.rml", "ifs_careerstats")
+		if(gUi_fnEnter(this, "careerstats.rml", "ifs_careerstats")) then
+			ifs_careerstats_fnUiGeo(this)
+		end
 		gUi_fnViews(this)
 
 		if( ScriptCB_GetShellActive() ) then
@@ -821,7 +896,9 @@ ifs_careerstats = NewIFShellScreen {
  	Update = function(this, fDt)
  		-- Call default base class's update function (make button bounce)
  		gIFShellScreenTemplate_fnUpdate(this,fDt)
-		ifs_careerstats_fnUiSync(this)
+		if(not this.quit) then
+			ifs_careerstats_fnUiSync(this)
+		end
 
 		-- If the host is busy, then wait on this screen
 		if(fDt > 0.5) then
@@ -854,6 +931,7 @@ ifs_careerstats = NewIFShellScreen {
 			ScriptCB_QuitFromStats();
 			ScriptCB_SndPlaySound("shell_menu_enter");
 		end
+		ifs_careerstats_fnUiSync(this)
  	end,
 
 	-- Callback (from C++) to repaint the listbox with the current contents
@@ -890,8 +968,6 @@ function ifs_careerstats_fnBuildScreen(this)
 
 	-- Inset slightly from fulls screen size
 	local w,h = ScriptCB_GetSafeScreenInfo()
-	this.uiSafeW = w
-	this.uiSafeH = h
 --	w = w * 0.95
 	--h = h * 0.82
 

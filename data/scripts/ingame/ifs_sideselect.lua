@@ -46,6 +46,7 @@ function ifs_sideselect_fnBuildScreen(this, mode)
 		ScreenRelativeY = 0.5, -- center
 		y = 30, -- offset slightly down
 		x = -30,
+		bInertPos = 1,
 		--rotY = -30,
 		--rotX = -20,
 		--rotZ = 1,
@@ -136,6 +137,10 @@ function ifs_sideselect_fnEnter(this, bFwd)
 	else
 		SetCurButton(this.CurButton)
 	end
+
+	gUi_fnEnter(this, "freeform_menu.rml", this.uiName, not this.uiName)
+	gUi_fnViews(this)
+	gUi_fnMenuSync(this)
 end
 
 ifs_sideselect1 = NewIFShellScreen {
@@ -144,6 +149,17 @@ ifs_sideselect1 = NewIFShellScreen {
 	bNohelptext_backPC = 1,
 	bAcceptIsSelect = 1,
 	bDimBackdrop = 1,
+	uiParts = function(this)
+		return {}
+	end,
+	uiLive = function(this)
+		return { this.buttons }
+	end,
+	uiName = "ifs_sideselect1",
+	uiLayout = ifs_sideselect_vbutton_layout,
+	uiEngineLabels = 1,
+	OnUiEvent = gUi_fnOnEvent,
+	HandleMouse = gUi_fnMenuMouse,
 
 	-- Actual contents are created in ifs_sideselect_fnBuildScreen
 
@@ -160,7 +176,16 @@ ifs_sideselect1 = NewIFShellScreen {
 
 	Enter = function(this, bFwd)
 		ifs_sideselect_fnEnter(this, bFwd)
-	end
+	end,
+
+	Exit = function(this, bFwd)
+		gUi_fnExit(this)
+	end,
+
+	Update = function(this, fDt)
+		gIFShellScreenTemplate_fnUpdate(this, fDt)
+		gUi_fnMenuSync(this)
+	end,
 }
 
 ifs_sideselect2 = NewIFShellScreen {

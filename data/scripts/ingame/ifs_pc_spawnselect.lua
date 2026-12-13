@@ -72,6 +72,9 @@ function ifs_pc_SpawnSelect_fnBuildScreen(this, mode)
 
 	local textheight = h/numSlots - boxh - buttonlabelheight
 
+	this.uiFont = fontsize
+	this.uiSmallFont = smallfontsize
+
 	local popupWidth  = w * .3
 	local popupHeight = h * .15
 	local leftsideRot = 35
@@ -205,6 +208,175 @@ function ifs_pc_SpawnSelect_fnBuildScreen(this, mode)
 			this.Info[tag].InfoText.HScale = textscale
 			this.Info[tag].InfoText.VScale = textscale
 		--end
+		this.Info[tag].uiScale = textscale
+	end
+end
+
+function ifs_pc_SpawnSelect_fnUiLines(str)
+	local lines = 1
+	local p = gUi_fnWideFind(str, "\n\0", 1)
+	while(p) do
+		lines = lines + 1
+		p = gUi_fnWideFind(str, "\n\0", p + 2)
+	end
+	return lines
+end
+
+function ifs_pc_SpawnSelect_fnUiBar(a)
+	local k = math.floor(a * 255 + 0.5)
+	gUi_tBarInk = gUi_tBarInk or {}
+	local bar = gUi_tBarInk[k]
+	if(not bar) then
+		bar = gUi_fnUStr(string.format("#969696%02X", k))
+		gUi_tBarInk[k] = bar
+	end
+	return bar
+end
+
+function ifs_pc_SpawnSelect_fnUiGeo(this)
+	this.uiFrame = gUi_iFrame
+	local info = this.Info
+	local ox = gUi_fnScreenX(info.ScreenRelativeX or 0, 0)
+	local oy = gUi_fnScreenY(info.ScreenRelativeY or 0, 0)
+	local tf = this.uiFont or "gamefont_large"
+	local sf = this.uiSmallFont or "gamefont_medium"
+	local sh = ScriptCB_GetFontHeight(sf)
+	this.uiWins = this.uiWins or {}
+	this.uiTitles = this.uiTitles or {}
+	this.uiInfos = this.uiInfos or {}
+	local i
+	for i = 0, 10 do
+		local win = info["SlotWindow" .. i]
+		local g = gUi_fnWin(win, ox, oy, tf, 1)
+		local cx = g.l + g.w * 0.5
+		local cy = g.t + g.h * 0.5
+		local w = this.uiWins[i + 1] or {}
+		w.show = false
+		w.l = g.l
+		w.t = g.t
+		w.w = g.w
+		w.h = g.h
+		this.uiWins[i + 1] = w
+		local t = this.uiTitles[i + 1] or {}
+		t.show = false
+		t.f = (gUi_tCellFont[tf] or 3)
+		t.al = g.al
+		t.at = g.at
+		t.aw = g.aw
+		t.ah = g.ah
+		t.ap = 0
+		t.cl = g.cl
+		t.ct = g.ct
+		t.cw = math.floor(win.uiTitleW or win.width)
+		t.text = gUi_fnText("")
+		t.ink = gUi_fnInk(win.titleBarElement)
+		t.a = 1
+		t.bar = ifs_pc_SpawnSelect_fnUiBar(1)
+		this.uiTitles[i + 1] = t
+		local it = win.InfoText
+		local s = win.uiScale or 1
+		local lh = math.floor(sh * s + 0.5)
+		local n = this.uiInfos[i + 1] or {}
+		n.show = false
+		n.f = (gUi_tCellFont[sf] or 3)
+		n.l = gUi_fnSnapX(cx + (it.x or 0))
+		n.bt = gUi_fnSnapY(cy + (it.y or 0))
+		n.bh = math.floor(it.uiTextH or 0)
+		n.t = n.bt
+		n.w = math.floor(it.uiTextW or 0) / s
+		n.s = s
+		n.lh = lh / s
+		n.sh = lh
+		n.dy = (gUi_fnTextShift(sf) + (sh - lh / s) * 0.5) * s
+		n.text = gUi_fnText("")
+		n.ink = gUi_fnInk(it)
+		n.a = 1
+		this.uiInfos[i + 1] = n
+	end
+	local uc = info.UnitCount
+	local u = this.uiCount or {}
+	u.f = (gUi_tCellFont[tf] or 3)
+	u.l = gUi_fnSnapX(ox + (uc.x or 0))
+	u.y = oy + (uc.y or 0)
+	u.bh = math.floor(uc.uiTextH or 0)
+	u.t = u.y
+	u.w = math.floor(uc.uiTextW or 0)
+	u.sx = 2 / math.sqrt(3) / gUi_fScale
+	u.sy = 2 / math.sqrt(3) * gUi_fHu / gUi_fWu / gUi_fScale
+	u.sl = u.l + u.sx
+	u.st = u.t + u.sy
+	u.text = gUi_fnText("")
+	u.ink = gUi_fnInk(uc)
+	u.a = 1
+	this.uiCount = u
+	this.uiCounts = this.uiCounts or {}
+	this.uiOk = gUi_fnButtonRecord("ok", info.Ok, ox, oy, true, "gamefont_large")
+	this.uiOks = this.uiOks or {}
+	local back = this.Helptext_Back
+	this.uiBack = nil
+	if(back) then
+		this.uiBack = gUi_fnButtonRecord(back.tag or "back", back, gUi_fnScreenX(back.ScreenRelativeX or 0, 0),
+			gUi_fnScreenY(back.ScreenRelativeY or 0, 0), true, back.font)
+	end
+	this.uiBtns = this.uiBtns or {}
+end
+
+function ifs_pc_SpawnSelect_fnUiSync(this)
+	if(not this.bUi) then
+		return
+	end
+	if(this.uiFrame ~= gUi_iFrame) then
+		ifs_pc_SpawnSelect_fnUiGeo(this)
+	end
+	local h = this.uiHandle
+	local info = this.Info
+	local i
+	for i = 0, 10 do
+		local win = info["SlotWindow" .. i]
+		local bWin = IFObj_fnGetVis(win) and true or false
+		this.uiWins[i + 1].show = bWin
+		local tb = win.titleBarElement
+		local t = this.uiTitles[i + 1]
+		t.show = (bWin and IFObj_fnGetVis(tb)) and true or false
+		t.text = gUi_fnWrapText(tb, gUi_fnText(""))
+		t.ink = gUi_fnInk(tb)
+		t.a = gUi_fnAlpha(tb)
+		t.bar = ifs_pc_SpawnSelect_fnUiBar(t.a)
+		local it = win.InfoText
+		local n = this.uiInfos[i + 1]
+		local str = gUi_fnWrapText(it, gUi_fnText(""))
+		n.show = (bWin and IFObj_fnGetVis(it)) and true or false
+		n.text = str
+		n.t = n.bt + gUi_fnTrunc((n.bh - ifs_pc_SpawnSelect_fnUiLines(str) * n.sh) / 2) + n.dy
+		n.ink = gUi_fnInk(it)
+		n.a = gUi_fnAlpha(it)
+	end
+	local uc = info.UnitCount
+	local u = this.uiCount
+	local str = gUi_fnWrapText(uc, gUi_fnText(""))
+	u.text = str
+	u.t = gUi_fnTextTop(this.uiFont or "gamefont_large", u.y, u.bh, "bottom", ifs_pc_SpawnSelect_fnUiLines(str))
+	u.st = u.t + u.sy
+	u.ink = gUi_fnInk(uc)
+	u.a = gUi_fnAlpha(uc)
+	this.uiCounts[1] = IFObj_fnGetVis(uc) and u or nil
+	local ok = this.uiOk
+	local okb = info.Ok
+	ok.show = true
+	gUi_fnHot(ok, okb)
+	this.uiOks[1] = (gUi_fnWant(okb) and IFObj_fnGetVis(okb.label)) and ok or nil
+	local back = this.uiBack
+	if(back) then
+		back.show = true
+		gUi_fnHot(back, this.Helptext_Back)
+	end
+	this.uiBtns[1] = (back and IFObj_fnGetVis(this.Helptext_Back.label)) and back or nil
+	ScriptCB_UiSet(h, "fw", gUi_fWu)
+	ScriptCB_UiSet(h, "fh", gUi_fHu)
+	if(not (ScriptCB_UiSetList(h, "wins", this.uiWins) and ScriptCB_UiSetList(h, "titles", this.uiTitles) and
+			ScriptCB_UiSetList(h, "infos", this.uiInfos) and ScriptCB_UiSetList(h, "counts", this.uiCounts) and
+			ScriptCB_UiSetList(h, "oks", this.uiOks) and ScriptCB_UiSetList(h, "btns", this.uiBtns))) then
+		gUi_fnRefused(this)
 	end
 end
 
@@ -252,7 +424,21 @@ ifs_pc_SpawnSelect = NewIFShellScreen
 	bNohelptext_accept = 1, -- we have our own
 	bNohelptext_backPC = nil,
 	bDimBackdrop = nil,
-
+	uiParts = function(this)
+		return {}
+	end,
+	uiLive = function(this)
+		local live = { this.Info.Ok, this.Info.UnitCount }
+		local i
+		for i = 0, 10 do
+			table.insert(live, this.Info["SlotWindow" .. i])
+		end
+		if(this.Helptext_Back) then
+			table.insert(live, this.Helptext_Back)
+		end
+		return live
+	end,
+	OnUiEvent = gUi_fnOnEvent,
 
 
 	-- Actual contents are created in ifs_charselect_fnBuildScreen
@@ -266,7 +452,16 @@ ifs_pc_SpawnSelect = NewIFShellScreen
 		
 		AnimationMgr_ClearAnimations(this.Info.SideModel0)
 		AnimationMgr_ClearAnimations(this.Info.SideModel1)
-		ifs_pc_spawnselect_animateicons(this.activeSide or 0)	
+		ifs_pc_spawnselect_animateicons(this.activeSide or 0)
+		if(gUi_fnEnter(this, "spawnselect.rml", "ifs_pc_SpawnSelect")) then
+			ifs_pc_SpawnSelect_fnUiGeo(this)
+		end
+		gUi_fnViews(this)
+		ifs_pc_SpawnSelect_fnUiSync(this)
+	end,
+
+	Exit = function(this, bFwd)
+		gUi_fnExit(this)
 	end,
 	
 	Input_Back = function(this)
@@ -288,7 +483,8 @@ ifs_pc_SpawnSelect = NewIFShellScreen
 			IFModel_fnSetOmegaY(this.Info.SideModel0,-0.3)
 			IFModel_fnSetOmegaY(this.Info.SideModel1,-0.3)
 			this.IconModelFastMode = nil
-		end		
+		end
+		ifs_pc_SpawnSelect_fnUiSync(this)
 	end,
 	
 }

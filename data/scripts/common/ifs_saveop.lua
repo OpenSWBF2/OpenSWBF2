@@ -881,7 +881,9 @@ ifs_saveop = NewIFShellScreen {
 	bNohelptext = 1,
     exitSound = "",
     bg_texture = image_background,
-	
+	uiParts = function(this) return {} end,
+	OnUiEvent = gUi_fnOnEvent,
+
 	Enter = function(this, bFwd)
 --		print("ifs_saveop.Enter(",bFwd,")")
 		gIFShellScreenTemplate_fnEnter(this, bFwd) -- call default enter function
@@ -924,12 +926,19 @@ ifs_saveop = NewIFShellScreen {
 		this.bDoPreLoadOps = (this.doOp == "LoadFileList") or (this.doOp == "PreNetLoad") or (this.doOp == "LoadProfile") or (this.doOp == "LoadMetagame")
 		this.bDoPreDeleteOps = (this.doOp == "DeleteProfile") or (this.doOp == "DeleteMetagame") 
 		this.bDoPreSaveOps = (this.doOp == "SaveProfile") or (this.doOp == "SaveMetagame") or (this.doOp == "SavePatch") or (this.doOp == "StartGC") or (this.doOp == "SaveCampaign")
-		
+
+		if(gUi_fnEnter(this, "blank.rml", "ifs_saveop")) then
+			ScriptCB_UiSet(this.uiHandle, "fw", gUi_fWu)
+			ScriptCB_UiSet(this.uiHandle, "fh", gUi_fHu)
+		end
+		gUi_fnViews(this)
+
 		-- start the ops
 		ifs_saveop_DoOps()
 	end,
 
 	Exit = function(this, bFwd)
+		gUi_fnExit(this)
         if (gPrevMovie) then
             ifelem_shellscreen_fnStartMovie(gPrevMovie, 1, nil, 1)
             gPrevMovie = nil

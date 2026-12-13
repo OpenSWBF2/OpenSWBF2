@@ -376,7 +376,7 @@ function ifs_mpgs_friends_fnUiEnter(this)
 	gUi_fnEnter(this, "mpgs_friends.rml", "ifs_mpgs_friends")
 	local fb = this.friend_buttons
 	this.uiButtons = { accept = fb.accept_btn, decline = fb.decline_btn, join = fb.join_btn, remove = fb.remove_btn,
-		passok = this.PassBox.passokbutton }
+		passok = this.PassBox.passokbutton, back = this.Helptext_Back }
 	gUi_fnViews(this)
 end
 
@@ -392,25 +392,28 @@ function ifs_mpgs_friends_fnUiList(this, h, sw, sh)
 	local cx, cy = gUi_fnGeo(h, "m", lb, layout, r1.namefield, ox, oy, layout.font)
 	ScriptCB_UiSet(h, "m_w1", gUi_fnCol(h, "m_c1", cx + r1.x, r1.namefield))
 	local bShow = gUi_fnWant(lb)
-	local count = table.getn(lb.Contents or {})
+	local count = lb.Contents and table.getn(lb.Contents) or 0
 	local first = layout.FirstShownIdx or 1
-	local rows = {}
+	this.uiRows = this.uiRows or {}
+	local rows = this.uiRows
 	local i
 	for i = 1, layout.showcount do
 		local row = lb[i]
-		rows[i] = {
-			n = first + i - 1,
-			show = (bShow and IFObj_fnGetVis(row)) and true or false,
-			hit = (bShow and count > 0) and true or false,
-			sel = (first + i - 1 == layout.SelectedIdx),
-			text = gUi_fnNet(row.namefield),
-		}
+		local r = rows[i] or {}
+		r.n = first + i - 1
+		r.show = (bShow and IFObj_fnGetVis(row)) and true or false
+		r.hit = (bShow and count > 0) and true or false
+		r.sel = (first + i - 1 == layout.SelectedIdx)
+		r.text = gUi_fnNet(row.namefield)
+		rows[i] = r
 	end
-	local frames = {}
-	local bars = {}
-	gUi_fnFrames(lb, cx, cy, bShow, frames)
-	table.insert(bars, gUi_fnBar("m", lb, layout, cx, cy, bShow))
-	return rows, frames, bars, gUi_fnWin(lb, ox, oy, "gamefont_super_tiny")
+	this.uiFrames = this.uiFrames or {}
+	this.uiBars = this.uiBars or {}
+	this.uiWinList = this.uiWinList or {}
+	gUi_fnFrames(lb, cx, cy, bShow, this.uiFrames, 0)
+	this.uiBars[1] = gUi_fnBar("m", lb, layout, cx, cy, bShow, this.uiBars[1])
+	this.uiWinList[1] = gUi_fnWin(lb, ox, oy, "gamefont_super_tiny", nil, this.uiWinList[1])
+	return rows, this.uiFrames, this.uiBars, this.uiWinList[1]
 end
 
 function ifs_mpgs_friends_fnUiSync(this)
@@ -422,33 +425,45 @@ function ifs_mpgs_friends_fnUiSync(this)
 	local rows, frames, bars, lwin = ifs_mpgs_friends_fnUiList(this, h, sw, sh)
 	local ib = this.infobox
 	local ix, iy = gUi_fnOrigin(ib, sw, sh)
-	local iwin = gUi_fnWin(ib, ix, iy, "gamefont_super_tiny")
+	this.uiWinList[2] = gUi_fnWin(ib, ix, iy, "gamefont_super_tiny", nil, this.uiWinList[2])
 	local fb = this.friend_buttons
 	local fx, fy = gUi_fnOrigin(fb, sw, sh)
 	fx = fx + (fb.x or 0)
 	fy = fy + (fb.y or 0)
 	local bFb = gUi_fnWant(fb)
-	local btns = {
-		gUi_fnSmallButtonRecord("accept", fb.accept_btn, fx, fy, bFb),
-		gUi_fnSmallButtonRecord("decline", fb.decline_btn, fx, fy, bFb),
-		gUi_fnSmallButtonRecord("join", fb.join_btn, fx, fy, bFb),
-		gUi_fnSmallButtonRecord("remove", fb.remove_btn, fx, fy, bFb),
-	}
+	this.uiFbtns = this.uiFbtns or {}
+	local btns = this.uiFbtns
+	btns[1] = gUi_fnSmallButtonRecord("accept", fb.accept_btn, fx, fy, bFb, btns[1])
+	btns[2] = gUi_fnSmallButtonRecord("decline", fb.decline_btn, fx, fy, bFb, btns[2])
+	btns[3] = gUi_fnSmallButtonRecord("join", fb.join_btn, fx, fy, bFb, btns[3])
+	btns[4] = gUi_fnSmallButtonRecord("remove", fb.remove_btn, fx, fy, bFb, btns[4])
 	local pb = this.PassBox
 	local px, py = gUi_fnOrigin(pb, sw, sh)
 	local bPass = gUi_fnWant(pb)
 	local bLists = ScriptCB_UiSetList(h, "rows", rows)
 	bLists = ScriptCB_UiSetList(h, "frames", frames) and bLists
 	bLists = ScriptCB_UiSetList(h, "bars", bars) and bLists
-	bLists = ScriptCB_UiSetList(h, "wins", { lwin, iwin }) and bLists
+	bLists = ScriptCB_UiSetList(h, "wins", this.uiWinList) and bLists
 	bLists = ScriptCB_UiSetList(h, "btns", btns) and bLists
-	bLists = ScriptCB_UiSetList(h, "pbtns", { gUi_fnButtonRecord("passok", pb.passokbutton, px, py, bPass) }) and bLists
+	this.uiPbtns = this.uiPbtns or {}
+	this.uiPbtns[1] = gUi_fnButtonRecord("passok", pb.passokbutton, px, py, bPass, nil, this.uiPbtns[1])
+	bLists = ScriptCB_UiSetList(h, "pbtns", this.uiPbtns) and bLists
+	this.uiBbtns = this.uiBbtns or {}
+	if(this.Helptext_Back) then
+		this.uiBbtns[1] = gUi_fnEngineButton("back", this.Helptext_Back, true, nil, this.uiBbtns[1])
+	else
+		this.uiBbtns[1] = nil
+	end
+	bLists = ScriptCB_UiSetList(h, "bbtns", this.uiBbtns) and bLists
 	bLists = ScriptCB_UiSetList(h, "tabs1", ifelem_tabmanager_fnUiTabs(this, gPCMainTabsLayout, nil)) and bLists
-	bLists = ScriptCB_UiSetList(h, "tabs2", ifelem_tabmanager_fnUiTabs(this, gPCMultiPlayerTabsLayout, 1)) and bLists
+	bLists = ScriptCB_UiSetList(h, "tabs2", ifelem_tabmanager_fnUiTabs(this, gPCMultiPlayerTabsLayout or {}, 1)) and bLists
 	if(not bLists) then
 		gUi_fnRefused(this)
 		return
 	end
+	ScriptCB_UiSet(h, "fw", gUi_fWu)
+	ScriptCB_UiSet(h, "fh", gUi_fHu)
+	ScriptCB_UiSet(h, "title_show", not this.bPCTitleHidden)
 	ScriptCB_UiSet(h, "title_profile", this.uiTitleProfile or gUi_fnText(""))
 	ScriptCB_UiSet(h, "title_version", this.uiTitleVersion or gUi_fnText(""))
 	ScriptCB_UiSet(h, "fh_med", ScriptCB_GetFontHeight("gamefont_medium"))
@@ -470,7 +485,9 @@ function ifs_mpgs_friends_fnUiSync(this)
 	gUi_fnLoginAs(this, h, sw, sh)
 	local pe = pb.passedit
 	local pt = pb.title
-	local pr = IFEditbox_fnUiRecord(pe, gUi_fnScreenY(pb.ScreenRelativeY, pb.y or 0) + (pe.y or 0), py + (pe.y or 0) - pe.height * 0.5)
+	local pr = IFEditbox_fnUiRecord(pe, gUi_fnScreenY(pb.ScreenRelativeY, pb.y or 0) + (pe.y or 0), py + (pe.y or 0) - pe.height * 0.5,
+		this.uiPassRec)
+	this.uiPassRec = pr
 	ScriptCB_UiSet(h, "pass_show", bPass and true or false)
 	ScriptCB_UiSet(h, "pass_title", gUi_fnObjText(pt))
 	ScriptCB_UiSet(h, "pass_tl", px + pt.x)
@@ -532,8 +549,15 @@ ifs_mpgs_friends = NewIFShellScreen {
 	OnUiEvent = gUi_fnOnEvent,
 	HandleMouse = ifs_mpgs_friends_fnUiMouse,
 	uiParts = function(this)
-		return { this.title, this.listbox, this.infobox, this.friend_buttons, this.PassBox, this.LoginAsText1,
-			this.LoginAsText2 }
+		local parts = { this.title, this.listbox, this.infobox, this.friend_buttons, this.PassBox }
+		local extra = { "LoginAsText1", "LoginAsText2", "Helptext_Back" }
+		local i
+		for i = 1, 3 do
+			if(this[extra[i]]) then
+				table.insert(parts, this[extra[i]])
+			end
+		end
+		return parts
 	end,
 
 	title = NewIFText {

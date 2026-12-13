@@ -23,6 +23,11 @@ public:
         BLEND_ADDITIVE = 1
     };
 
+    enum
+    {
+        FLAG_MIRRORED = 1
+    };
+
     // FUNCTION: SWBF2 0x006bff90
     RedInterfaceElement();
 
@@ -147,6 +152,20 @@ public:
     }
 
     bool IsEnabled() const { return m_bEnabled; }
+
+    bool IsMirrored() const { return (m_uiFlags & FLAG_MIRRORED) != 0; }
+
+    void SetMirrored(bool bMirrored)
+    {
+        if (bMirrored)
+        {
+            m_uiFlags |= FLAG_MIRRORED;
+        }
+        else
+        {
+            m_uiFlags &= ~FLAG_MIRRORED;
+        }
+    }
 
     static RedInterfaceElement* Find(const char* pcName);
 

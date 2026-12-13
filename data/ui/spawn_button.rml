@@ -1,0 +1,10 @@
+<rml>
+<head>
+<link type="text/rcss" href="shell.rcss"/>
+</head>
+<body data-model="spawn_button">
+<div class="frame gamefont_medium" data-style-width="(v.fw * 1) + 'dp'" data-style-height="(v.fh * 1) + 'dp'">
+<div class="button" data-for="b : v.btns" data-class-focus="b.hot" data-class-still="b.still &gt; 0" data-style-filter="b.still &gt; 0 ? 'opacity(' + b.still + ')' : 'none'" style="position: absolute;" data-style-left="(b.al * 1) + 'dp'" data-style-top="(b.at * 1) + 'dp'" data-style-width="(b.aw * 1) + 'dp'" data-style-height="(b.ah * 1) + 'dp'"><div class="caption text" style="position: absolute; text-align: center;" data-style-left="(b.cl * 1) + 'dp'" data-style-top="(b.ct * 1) + 'dp'" data-style-width="(b.cw * 1) + 'dp'">{{b.text}}</div></div>
+</div>
+</body>
+</rml>

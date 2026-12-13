@@ -44,6 +44,7 @@ function gPopup_LoadSave2_fnActivate(this,vis)
 	end
 	-- hide the popup initially
 	IFObj_fnSetVis(this,nil)
+	gPopup_fnUiSync()
 end
 
 function Popup_LoadSave2_ResizeButtons()

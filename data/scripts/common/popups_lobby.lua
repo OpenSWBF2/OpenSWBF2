@@ -589,6 +589,7 @@ Popup_LobbyOpts = NewPopup {
     height = 240,
 	width = 400, -- XLive overrides this in gPopup_LobbyOpts_fnResize()
     ZPos = 50,
+    bUiOpaque = 1,
 
     title = NewIFText {
         string = "ifs.onlinelobby.options",

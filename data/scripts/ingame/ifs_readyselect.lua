@@ -38,6 +38,30 @@ end
 ifs_readyselect1 = NewIFShellScreen {
 	nologo = 1,
 	bNohelptext_accept = 1,
+	uiParts = function(this)
+		return {}
+	end,
+	uiLive = function(this)
+		return { this.Helptext_Back }
+	end,
+	uiName = "ifs_readyselect1",
+	OnUiEvent = gUi_fnOnEvent,
+
+	Enter = function(this, bFwd)
+		gIFShellScreenTemplate_fnEnter(this, bFwd)
+		gUi_fnEnter(this, "spawn_button.rml", this.uiName)
+		gUi_fnViews(this)
+		gUi_fnOneButton(this, this.Helptext_Back)
+	end,
+
+	Exit = function(this, bFwd)
+		gUi_fnExit(this)
+	end,
+
+	Update = function(this, fDt)
+		gIFShellScreenTemplate_fnUpdate(this, fDt)
+		gUi_fnOneButton(this, this.Helptext_Back)
+	end,
 
 	-- Actual contents are created in ifs_readyselect_fnBuildScreen
 

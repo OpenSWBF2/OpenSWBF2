@@ -367,7 +367,6 @@ function ifs_opt_pcvideo_fnConfirmUpdate(this)
 end
 
 function ifs_opt_pcvideo_fnSetCancelVis(this, bVis)
-	this.bCancelVis = bVis
 	IFObj_fnSetVis(this.cancelbutton, bVis)
 end
 
@@ -376,14 +375,21 @@ function ifs_opt_pcvideo_fnUiSync(this)
 		return
 	end
 	local h = this.uiHandle
-	local generalForm = this.formcontainergeneral.form
-	local customForm = this.formcontainercustom.form
-	local generalRows, generalOpen = Form_UiRows(this, generalForm)
-	local customRows, customOpen = Form_UiRows(this, customForm)
+	local gc = this.formcontainergeneral
+	local cc = this.formcontainercustom
+	local generalForm = gc.form
+	local customForm = cc.form
+	local gx = gUi_fnScreenX(gc.ScreenRelativeX or 0, gc.x or 0, gc.UseSafezone == 0)
+	local gy = gUi_fnScreenY(gc.ScreenRelativeY or 0, gc.y or 0, gc.UseSafezone == 0)
+	local cx = gUi_fnScreenX(cc.ScreenRelativeX or 0, cc.x or 0, cc.UseSafezone == 0)
+	local cy = gUi_fnScreenY(cc.ScreenRelativeY or 0, cc.y or 0, cc.UseSafezone == 0)
+	local generalRows, generalOpen = Form_UiRows(this, generalForm, gy)
+	local customRows, customOpen = Form_UiRows(this, customForm, cy)
 	local bLists = ScriptCB_UiSetList(h, "general", generalRows)
 	bLists = ScriptCB_UiSetList(h, "custom", customRows) and bLists
 	bLists = ScriptCB_UiSetList(h, "tabs1", ifelem_tabmanager_fnUiTabs(this, gPCMainTabsLayout, nil)) and bLists
 	bLists = ScriptCB_UiSetList(h, "tabs2", ifelem_tabmanager_fnUiTabs(this, gPCOptionsTabsLayout, 1)) and bLists
+	bLists = ScriptCB_UiSetList(h, "bb", gUi_fnBottomRow(this, gUi_tVideoBottom)) and bLists
 	if(generalOpen) then
 		bLists = Form_UiList(this, generalForm, generalOpen, 0) and bLists
 	elseif(customOpen) then
@@ -395,24 +401,28 @@ function ifs_opt_pcvideo_fnUiSync(this)
 		gUi_fnRefused(this)
 		return
 	end
+	ScriptCB_UiSet(h, "fw", gUi_fWu)
+	ScriptCB_UiSet(h, "fh", gUi_fHu)
+	ScriptCB_UiSet(h, "tab_h", ifelem_tabmanager_fnUiTabH(this, 1))
+	Form_UiGeo(this, generalForm, gx, gy, "f_")
+	Form_UiGeo(this, customForm, cx, cy, "c_")
+	if(customOpen) then
+		Form_UiListGeo(this, customForm, customOpen, cx, cy)
+	else
+		Form_UiListGeo(this, generalForm, generalOpen, gx, gy)
+	end
 	ScriptCB_UiSet(h, "list_open", (generalOpen or customOpen) ~= nil)
+	ScriptCB_UiSet(h, "tg_l", gx - (gc.title.uiTextW or 0) * 0.5)
+	ScriptCB_UiSet(h, "tc_l", cx - (cc.title.uiTextW or 0) * 0.5)
+	ScriptCB_UiSet(h, "tg_w", gc.title.uiTextW or 0)
+	ScriptCB_UiSet(h, "tc_w", cc.title.uiTextW or 0)
+	ScriptCB_UiSet(h, "tg_t", gUi_fnTextTop("gamefont_medium", gy + Form_UiY(gc.title), gc.title.uiTextH, "vcenter"))
+	ScriptCB_UiSet(h, "tc_t", gUi_fnTextTop("gamefont_medium", cy + Form_UiY(cc.title), cc.title.uiTextH, "vcenter"))
 	ScriptCB_UiSet(h, "title_general", gUi_fnText("ifs.videoopt.titlegeneral"))
 	ScriptCB_UiSet(h, "title_custom", gUi_fnText("ifs.videoopt.titlecustom"))
+	ScriptCB_UiSet(h, "title_show", not this.bPCTitleHidden)
 	ScriptCB_UiSet(h, "title_profile", this.uiTitleProfile or gUi_fnText(""))
 	ScriptCB_UiSet(h, "title_version", this.uiTitleVersion or gUi_fnText(""))
-	ScriptCB_UiSet(h, "text_cancel", gUi_fnText("common.cancel"))
-	ScriptCB_UiSet(h, "text_autodetect", gUi_fnText("common.reset"))
-	ScriptCB_UiSet(h, "text_apply", gUi_fnText("common.accept"))
-	ScriptCB_UiSet(h, "cancel_visible", this.bCancelVis and true or false)
-	local focus = 0
-	if(this.CurButton == "cancel") then
-		focus = 1
-	elseif(this.CurButton == "autodetect") then
-		focus = 2
-	elseif(this.CurButton == "apply") then
-		focus = 3
-	end
-	ScriptCB_UiSet(h, "focus_btn", focus)
 end
 
 function ifs_opt_pcvideo_fnUiMap(this, target)
@@ -530,7 +540,7 @@ ifs_opt_pcvideo = NewIFShellScreen {
 				ScriptCB_GetShellActive() and 
 				ScriptCB_GetGameRules() ~= "metagame" and 
 				ScriptCB_GetGameRules() ~= "campaign"
-			if(gUi_fnEnter(this, "video_options.rml", "ifs_opt_pcvideo", not this.bShellMode)) then
+			if(gUi_fnEnter(this, "video_options.rml", "ifs_opt_pcvideo")) then
 				this.uiForms = { this.formcontainergeneral.form, this.formcontainercustom.form }
 				this.uiButtons = { cancel = this.cancelbutton, autodetect = this.autodetectbutton, apply = this.donebutton }
 			end

@@ -30,6 +30,7 @@ function ifelem_tabmanager_DoCreateTabs( aLayout )
 	if(ah ~= 600) then
 		tabheight = tabheight * (ah / 600)
 	end
+	mTabs.uiH = tabheight
 
 	local i
 	local NUM_TABS = table.getn(aLayout)
@@ -191,7 +192,10 @@ function ifelem_tabmanager_fnUiHide(this, bHide)
 end
 
 function ifelem_tabmanager_fnUiTabs(this, aLayout, useTab)
-	local rows = {}
+	this.uiTabRows = this.uiTabRows or {}
+	local slot = (useTab or 0) + 1
+	this.uiTabRows[slot] = this.uiTabRows[slot] or {}
+	local rows = this.uiTabRows[slot]
 	local Tabs = ifelem_tabmanager_fnGroup(this, useTab)
 	local bGroup = Tabs and not Tabs.bUiGroupHidden
 	local font = aLayout.font or "gamefont_medium"
@@ -210,30 +214,48 @@ function ifelem_tabmanager_fnUiTabs(this, aLayout, useTab)
 			local lx = gUi_fnSnapX(gUi_fnSnapX(x) - tab.btnw * 0.5)
 			local ly = gUi_fnSnapY(gUi_fnSnapY(y) - tab.btnh * 0.5)
 			local at = ly + math.floor(tab.btnh) * 0.5 - fh * 0.5
-			rows[i] = {
-				show = true,
-				id = gUi_fnUStr(TagName),
-				text = gUi_fnText(aLayout[i].string),
-				x = x,
-				y = y,
-				w = tab.btnw,
-				bw = bw,
-				al = lx + math.floor(tab.btnw) * 0.5 - bw * 0.5 - 12,
-				at = at - y,
-				aw = bw + fh,
-				ah = fh,
-				ct = gUi_fnTextTop(font, ly, tab.btnh, "vcenter") - at,
-				sel = tab.bSelected and true or false,
-				hot = hot,
-				pulse = pulse and true or false,
-				a = pulse and 1 or (tab.label.uiAlpha or 1),
-			}
+			local r = rows[i] or {}
+			r.show = true
+			r.id = gUi_fnUStr(TagName)
+			r.text = gUi_fnText(aLayout[i].string)
+			r.x = x
+			r.y = y
+			r.w = tab.btnw
+			r.bw = bw
+			r.al = lx + math.floor(tab.btnw) * 0.5 - bw * 0.5 - 12
+			r.at = at - y
+			r.aw = bw + fh
+			r.ah = fh
+			r.ct = gUi_fnTextTop(font, ly, tab.btnh, "vcenter") - at
+			r.sel = tab.bSelected and true or false
+			r.hot = hot
+			r.pulse = pulse and true or false
+			r.a = pulse and 1 or (tab.label.uiAlpha or 1)
+			rows[i] = r
 		else
-			rows[i] = { show = false, id = gUi_fnUStr(TagName), text = gUi_fnText(""), x = 0, y = 0, w = 0, bw = 0,
-				al = 0, at = 0, aw = 0, ah = 0, ct = 0, sel = false, hot = false, pulse = false, a = 1 }
+			local r = rows[i] or {}
+			r.show = false
+			r.id = gUi_fnUStr(TagName)
+			r.text = gUi_fnText("")
+			r.x, r.y, r.w, r.bw, r.al, r.at, r.aw, r.ah, r.ct = 0, 0, 0, 0, 0, 0, 0, 0, 0
+			r.sel = false
+			r.hot = false
+			r.pulse = false
+			r.a = 1
+			rows[i] = r
 		end
 	end
+	i = table.getn(aLayout) + 1
+	while(rows[i]) do
+		rows[i] = nil
+		i = i + 1
+	end
 	return rows
+end
+
+function ifelem_tabmanager_fnUiTabH(this, useTab)
+	local Tabs = ifelem_tabmanager_fnGroup(this, useTab)
+	return Tabs and Tabs.uiH or 0
 end
 
 function ifelem_tabmanager_fnUiMap(screen, kind, rest)

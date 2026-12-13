@@ -190,6 +190,9 @@ gMouseOverImage_Old = nil
 -- Default for update function
 function gIFShellScreenTemplate_fnUpdate(this, fDt)
 	AnimationMgr_Update(fDt) -- always call this.
+	if(gUi_bCapable) then
+		gUi_fnReadFrame()
+	end
 
 	local Button_CurSizeAdd = gButton_CurSizeAdd
 	local Button_CurDir = gButton_CurDir

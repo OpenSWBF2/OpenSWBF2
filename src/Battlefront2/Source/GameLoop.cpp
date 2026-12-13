@@ -35,6 +35,7 @@
 #include "BirdEffect.h"
 #include "FlagItem.h"
 #include "FLGuiManager.h"
+#include "UiSystem.h"
 #include "FLInputManager.h"
 #include "GameMemory.h"
 #include "GameSound.h"
@@ -1734,7 +1735,9 @@ void GameLoop::Update(float fDeltaTime, float fSystemDeltaTime)
 
     SaveGameManager::Update(GameLoop::sDeltaTime);
     NetGame::EnterClient();
+    UiSystem::BeginFrame();
     GuiManager::UpdateAll(fSystemDeltaTime);
+    UiSystem::Update(fSystemDeltaTime);
     NetGame::LeaveClient();
     if (gLayoutDumpTurn)
     {
@@ -2236,7 +2239,9 @@ void GameLoop::UpdateStats(float fDeltaTime, float fSystemDeltaTime)
     PauseMenu::DoUpdate(fSystemDeltaTime);
     ((Thread&)sFlashyTextManagerInstance).Update(fSystemDeltaTime);
     GameSoundEngine::Update(fSystemDeltaTime);
+    UiSystem::BeginFrame();
     GuiManager::UpdateAll(fSystemDeltaTime);
+    UiSystem::Update(fSystemDeltaTime);
     ScreenTransition::sInstance->ScreenTransition::Update(fSystemDeltaTime);
     NetGame::ReceiveClient();
     NetGame::LeaveClient();

@@ -219,6 +219,11 @@ div
     animation: 0.35s linear-in-out infinite alternate accent-pulse;
 }
 
+.button.focus.still, .button.focus.still .text
+{
+    animation: none;
+}
+
 .dropdown
 {
     position: absolute;
@@ -414,6 +419,13 @@ div
 .popup
 {
     decorator: tiled-box(pp-tl, pp-t, pp-tr, pp-l, pp-c, pp-r, pp-bl, pp-b, pp-br);
+}
+
+.frame
+{
+    position: absolute;
+    left: 0dp;
+    top: 0dp;
 }
 
 .pp-anchor
@@ -687,7 +699,7 @@ div
 .tbhit
 {
     position: absolute;
-    top: -12.5dp;
+    top: -12dp;
     height: 18dp;
     margin-left: -4dp;
 }
@@ -901,4 +913,11 @@ div
 .editbox .eb-caret.text
 {
     --ink: var(--text-caret);
+}
+
+.scalet
+{
+    position: absolute;
+    text-align: center;
+    transform-origin: 0dp 0dp 0dp;
 }

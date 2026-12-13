@@ -342,33 +342,51 @@ function ifs_opt_pccontrols_fnUiSync(this)
 			hover = bHover,
 		}
 	end)
-	local bLists = ScriptCB_UiSetList(h, "rows", (Form_UiRows(this, this.formcontainer.form)))
+	local c = this.formcontainer
+	local form = c.form
+	local bFull = (c.UseSafezone == 0)
+	local ox = gUi_fnScreenX(c.ScreenRelativeX or 0, c.x or 0, bFull)
+	local oy = gUi_fnScreenY(c.ScreenRelativeY or 0, c.y or 0, bFull)
+	local bLists = ScriptCB_UiSetList(h, "rows", (Form_UiRows(this, form, oy)))
 	bLists = ScriptCB_UiSetList(h, "list", items) and bLists
 	bLists = ScriptCB_UiSetList(h, "tabs1", ifelem_tabmanager_fnUiTabs(this, gPCMainTabsLayout, nil)) and bLists
 	bLists = ScriptCB_UiSetList(h, "tabs2", ifelem_tabmanager_fnUiTabs(this, gPCOptionsTabsLayout, 1)) and bLists
 	bLists = ScriptCB_UiSetList(h, "tabs3", ifelem_tabmanager_fnUiTabs(this, gPCControlsOptionsTabsLayout, 2)) and bLists
+	bLists = ScriptCB_UiSetList(h, "bb", gUi_fnBottomRow(this, gUi_tOptBottom)) and bLists
 	if(not bLists) then
 		gUi_fnRefused(this)
 		return
 	end
+	ScriptCB_UiSet(h, "fw", gUi_fWu)
+	ScriptCB_UiSet(h, "fh", gUi_fHu)
+	ScriptCB_UiSet(h, "tab_h", ifelem_tabmanager_fnUiTabH(this, 1))
+	Form_UiGeo(this, form, ox, oy)
+	local layout = listbox.Layout
+	local wl = gUi_fnScreenX(listbox.ScreenRelativeX or 0, listbox.x or 0, listbox.UseSafezone == 0)
+	local wt = gUi_fnScreenY(listbox.ScreenRelativeY or 0, 0, listbox.UseSafezone == 0) + listbox.y
+	local pitch = layout.yHeight + layout.ySpacing
+	ScriptCB_UiSet(h, "win_l", wl - listbox.width * 0.5)
+	ScriptCB_UiSet(h, "win_t", wt - listbox.height * 0.5)
+	ScriptCB_UiSet(h, "win_w", listbox.width)
+	ScriptCB_UiSet(h, "win_h", listbox.height)
+	ScriptCB_UiSet(h, "k_t", (listbox.height - layout.showcount * pitch) * 0.5)
+	ScriptCB_UiSet(h, "k_bh", layout.showcount * pitch)
+	ScriptCB_UiSet(h, "k_iw", layout.width)
+	ScriptCB_UiSet(h, "k_ph", pitch)
+	ScriptCB_UiSet(h, "k_ih", layout.yHeight)
+	ScriptCB_UiSet(h, "k_tt", layout.yHeight * 0.5 - 10 + gUi_fnTextLine("gamefont_tiny", layout.yHeight, "vcenter") +
+		gUi_fnTextShift("gamefont_tiny"))
+	local bt = this.bindTitle
+	ScriptCB_UiSet(h, "bt_l", gUi_fnScreenX(bt.ScreenRelativeX or 0, bt.x or 0, bt.UseSafezone == 0))
+	ScriptCB_UiSet(h, "bt_w", bt.uiTextW or 0)
+	ScriptCB_UiSet(h, "bt_t", gUi_fnTextTop("gamefont_large", gUi_fnScreenY(bt.ScreenRelativeY or 0, bt.y or 0,
+		bt.UseSafezone == 0), bt.uiTextH, bt.uiVAlign or "top"))
 	ScriptCB_UiSet(h, "list_tab_y", top)
 	ScriptCB_UiSet(h, "list_tab_h", height)
 	ScriptCB_UiSet(h, "title_bind", gUi_fnObjText(this.bindTitle))
+	ScriptCB_UiSet(h, "title_show", not this.bPCTitleHidden)
 	ScriptCB_UiSet(h, "title_profile", this.uiTitleProfile or gUi_fnText(""))
 	ScriptCB_UiSet(h, "title_version", this.uiTitleVersion or gUi_fnText(""))
-	ScriptCB_UiSet(h, "text_cancel", gUi_fnText("common.cancel"))
-	ScriptCB_UiSet(h, "text_reset", gUi_fnText("common.reset"))
-	ScriptCB_UiSet(h, "text_accept", gUi_fnText("common.accept"))
-	ScriptCB_UiSet(h, "cancel_visible", gUi_fnWant(this.cancelbutton) and true or false)
-	local focus = 0
-	if(this.CurButton == "cancel") then
-		focus = 1
-	elseif(this.CurButton == "reset") then
-		focus = 2
-	elseif(this.CurButton == "apply") then
-		focus = 3
-	end
-	ScriptCB_UiSet(h, "focus_btn", focus)
 end
 
 function ifs_opt_pccontrols_fnUiMap(this, target)
@@ -475,7 +493,7 @@ ifs_opt_pccontrols = NewIFShellScreen {
 				ScriptCB_GetShellActive() and 
 				ScriptCB_GetGameRules() ~= "metagame" and 
 				ScriptCB_GetGameRules() ~= "campaign"
-			if(gUi_fnEnter(this, "opt_pccontrols.rml", "ifs_opt_pccontrols", not this.bShellMode)) then
+			if(gUi_fnEnter(this, "opt_pccontrols.rml", "ifs_opt_pccontrols")) then
 				this.uiForms = { this.formcontainer.form }
 				this.uiButtons = { back = this.cancelbutton, reset = this.resetbutton, ok = this.donebutton }
 			end

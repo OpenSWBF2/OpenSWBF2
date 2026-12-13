@@ -10,6 +10,7 @@
 #include "RedEngineFL/Interface/RedInterfaceElement.h"
 #include "RedEngineFL/Graphics/PC/pcRedTexture.h"
 #include "RedEngineFL/Interface/RedFont.h"
+#include "RedEngineFL/Interface/RedInterfaceScreen.h"
 #include "RedEngineFL/Interface/RedTextElement.h"
 #include "RedEngineFL/Util/RedLog.h"
 
@@ -144,6 +145,8 @@ bool sbLogSetListRecord = false;
 bool sbLogSetListLong = false;
 bool sbLogSetListStore = false;
 bool sbLogMagic = false;
+bool sbLogFrame = false;
+bool sbLogLive = false;
 UiSystem::UiRecord sakRecords[UiSystem::kMaxRecords];
 
 int ScriptCB_UiAvailable(lua_State* L)
@@ -151,6 +154,24 @@ int ScriptCB_UiAvailable(lua_State* L)
     (void)L;
     LuaHelper::PushBool(UiSystem::Available());
     return 1;
+}
+
+int ScriptCB_UiFrame(lua_State* L)
+{
+    if (lua_gettop(L) != 0)
+    {
+        Refuse(sbLogFrame, "ScriptCB_UiFrame", "takes no arguments");
+        lua_pushnil(L);
+        return 1;
+    }
+    const float fWidth = (float)RedInterfaceScreen::GetScreenWidth();
+    const float fHeight = (float)RedInterfaceScreen::GetScreenHeight();
+    LuaHelper::PushFloat(RedInterfaceScreen::ScreenToLayout(fWidth));
+    LuaHelper::PushFloat(RedInterfaceScreen::GetLayoutHeight());
+    LuaHelper::PushFloat(RedInterfaceScreen::ScreenToLayout(fWidth * RedInterfaceScreen::GetScreenSafeAreaWidth()));
+    LuaHelper::PushFloat(RedInterfaceScreen::ScreenToLayout(fHeight * RedInterfaceScreen::GetScreenSafeAreaHeight()));
+    LuaHelper::PushFloat(UiSystem::FrameScale());
+    return 5;
 }
 
 int ScriptCB_UiOpen(lua_State* L)
@@ -389,9 +410,30 @@ int ScriptCB_UiMagic(lua_State* L)
     return 6;
 }
 
+int ScriptCB_UiLive(lua_State* L)
+{
+    RedInterfaceElement* pElement = 0;
+    int iArg = 0;
+    if (lua_gettop(L) != 2 || lua_type(L, 1) != LUA_TLIGHTUSERDATA || lua_type(L, 2) != LUA_TBOOLEAN ||
+        !Util_GetRedInterfaceElement(1, pElement, iArg, true))
+    {
+        LuaHelper::PushBool(Refuse(sbLogLive, "ScriptCB_UiLive", "expected an interface element and a boolean"));
+        return 1;
+    }
+    if (pElement->IsGroup())
+    {
+        LuaHelper::PushBool(false);
+        return 1;
+    }
+    pElement->SetMirrored(lua_toboolean(L, 2) != 0);
+    LuaHelper::PushBool(true);
+    return 1;
+}
+
 const CallbackEntryT sUiCallbacks[] =
 {
     { "ScriptCB_UiAvailable", ScriptCB_UiAvailable },
+    { "ScriptCB_UiFrame", ScriptCB_UiFrame },
     { "ScriptCB_UiOpen", ScriptCB_UiOpen },
     { "ScriptCB_UiClose", ScriptCB_UiClose },
     { "ScriptCB_UiShow", ScriptCB_UiShow },
@@ -399,6 +441,7 @@ const CallbackEntryT sUiCallbacks[] =
     { "ScriptCB_UiSetList", ScriptCB_UiSetList },
     { "ScriptCB_UiWrapText", ScriptCB_UiWrapText },
     { "ScriptCB_UiMagic", ScriptCB_UiMagic },
+    { "ScriptCB_UiLive", ScriptCB_UiLive },
 };
 
 }
