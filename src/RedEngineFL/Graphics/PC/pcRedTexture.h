@@ -34,6 +34,8 @@ public:
     unsigned int GetHeight() const { return m_uiHeight; }
 
     unsigned int GetName() const { return m_uiNameHash; }
+    static const char* DumpName(unsigned int uiHash);
+    static bool DumpNamesFull();
     RedGpuBaseTexture* pcGetD3DTexture() const { return m_pTexture; }
     bool pcHasDeviceTexture() const { return m_pTexture != 0; }
 

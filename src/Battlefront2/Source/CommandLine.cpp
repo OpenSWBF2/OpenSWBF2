@@ -1,5 +1,6 @@
 #include <windows.h>
 #include <errno.h>
+#include <stdarg.h>
 #include <math.h>
 #include <process.h>
 #include <stdio.h>
@@ -67,6 +68,14 @@ int gDigestDetail;
 char gLayoutDumpPath[260];
 char gLayoutDumpScreen[64];
 int gLayoutDumpTurn;
+char gUiDumpDir[260];
+char gUiDumpList[1024];
+char gUiDumpState[260];
+bool gUiDumpShow;
+bool gUiDumpHidden;
+unsigned int gUiDumpUpdates;
+char* gUiDumpStateBuf;
+unsigned int gUiDumpStateSize;
 int gSoakTurns;
 bool gMissionOnCommandLine;
 bool gFactoryLog;
@@ -515,6 +524,355 @@ static bool ParseMovieTestArg(char const* pcValue)
     return true;
 }
 
+static void ExitUiDump(int iCode, const char* pcFmt, ...)
+{
+    char acWhy[512];
+    va_list kArgs;
+    va_start(kArgs, pcFmt);
+    _vsnprintf(acWhy, sizeof(acWhy) - 1, pcFmt, kArgs);
+    va_end(kArgs);
+    acWhy[sizeof(acWhy) - 1] = 0;
+    if (pcEnableLogging)
+    {
+        RedWarning::SetLogFileOverwrite(false);
+        RedWarning::SetSeverityToDestination(RED_LOG_DESTINATION_FILE,
+                                             (RedWarning::RED_ERROR_SEVERITY)RedLog::MinVerbosity());
+    }
+    LOG(LogCore, Error, "%s", acWhy);
+    _exit(iCode);
+}
+
+static void RefuseUiDump(const char* pcWhy)
+{
+    ExitUiDump(2, "%s", pcWhy);
+}
+
+bool UiDumpNameOk(const char* pcName, size_t uLen)
+{
+    if (uLen == 0 || uLen > 63)
+    {
+        return false;
+    }
+    for (size_t u = 0; u < uLen; ++u)
+    {
+        const char c = pcName[u];
+        if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_'))
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool UiDumpItemOk(const char* pcItem, size_t uLen, size_t* puBase, unsigned int* puRepeat)
+{
+    const char* pcStar = (const char*)memchr(pcItem, '*', uLen);
+    const size_t uBase = pcStar ? (size_t)(pcStar - pcItem) : uLen;
+    unsigned int uRepeat = 1;
+    if (pcStar)
+    {
+        const size_t uDigits = uLen - uBase - 1;
+        if (uDigits < 1 || uDigits > 2 || pcStar[1] == '0')
+        {
+            return false;
+        }
+        uRepeat = 0;
+        for (size_t u = 1; u <= uDigits; ++u)
+        {
+            if (pcStar[u] < '0' || pcStar[u] > '9')
+            {
+                return false;
+            }
+            uRepeat = uRepeat * 10 + (unsigned int)(pcStar[u] - '0');
+        }
+    }
+    const char* pcDot = (const char*)memchr(pcItem, '.', uBase);
+    const size_t uScreen = pcDot ? (size_t)(pcDot - pcItem) : uBase;
+    if (!UiDumpNameOk(pcItem, uScreen) || (pcDot && !UiDumpNameOk(pcDot + 1, uBase - uScreen - 1)))
+    {
+        return false;
+    }
+    if (puBase)
+    {
+        *puBase = uBase;
+    }
+    if (puRepeat)
+    {
+        *puRepeat = uRepeat;
+    }
+    return true;
+}
+
+static void CheckUiDumpList(const char* pcList)
+{
+    if (strcmp(pcList, "all-shell") == 0 || strcmp(pcList, "all-mission") == 0)
+    {
+        return;
+    }
+    const char* pcItem = pcList;
+    for (;;)
+    {
+        const char* pcItemEnd = strchr(pcItem, ',');
+        const size_t uLen = pcItemEnd ? (size_t)(pcItemEnd - pcItem) : strlen(pcItem);
+        size_t uBase = 0;
+        if (!UiDumpItemOk(pcItem, uLen, &uBase, 0))
+        {
+            RefuseUiDump("-uidump needs <outdir> <screen[.Popup][*N][,screen...] | all-shell | all-mission>");
+        }
+        for (const char* pcPrev = pcList; pcPrev < pcItem;)
+        {
+            const char* pcPrevEnd = strchr(pcPrev, ',');
+            size_t uPrevBase = 0;
+            UiDumpItemOk(pcPrev, (size_t)(pcPrevEnd - pcPrev), &uPrevBase, 0);
+            if (uPrevBase == uBase && _strnicmp(pcPrev, pcItem, uBase) == 0)
+            {
+                ExitUiDump(2, "-uidump: duplicate screen %.*s, use %.*s*N to repeat it", (int)uBase, pcItem,
+                           (int)uBase, pcItem);
+            }
+            pcPrev = pcPrevEnd + 1;
+        }
+        if (!pcItemEnd)
+        {
+            return;
+        }
+        pcItem = pcItemEnd + 1;
+    }
+}
+
+static bool UiDumpFinalPath(HANDLE hFile, wchar_t* pwcOut, DWORD uCount)
+{
+    const DWORD uLen = GetFinalPathNameByHandleW(hFile, pwcOut, uCount, FILE_NAME_NORMALIZED);
+    return uLen > 0 && uLen < uCount;
+}
+
+static bool UiDumpUnderW(const wchar_t* pwcPath, const wchar_t* pwcDir)
+{
+    const size_t uLen = wcslen(pwcDir);
+    return uLen > 0 && _wcsnicmp(pwcPath, pwcDir, uLen) == 0 && (pwcPath[uLen] == L'\\' || pwcPath[uLen] == L'/');
+}
+
+static bool UiDumpUnderA(const char* pcPath, const char* pcDir)
+{
+    const size_t uLen = strlen(pcDir);
+    return uLen > 0 && _strnicmp(pcPath, pcDir, uLen) == 0 && (pcPath[uLen] == '\\' || pcPath[uLen] == '/');
+}
+
+static void CheckUiDumpState(const char* pcPath)
+{
+    const bool bDrive = ((pcPath[0] >= 'a' && pcPath[0] <= 'z') || (pcPath[0] >= 'A' && pcPath[0] <= 'Z')) &&
+                        pcPath[1] == ':' && (pcPath[2] == '\\' || pcPath[2] == '/');
+    const bool bUnc = (pcPath[0] == '\\' || pcPath[0] == '/') && (pcPath[1] == '\\' || pcPath[1] == '/');
+    if (!bDrive && !bUnc)
+    {
+        RefuseUiDump("-uistate needs an absolute path");
+    }
+    HANDLE hFile = CreateFileA(pcPath, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
+    if (hFile == INVALID_HANDLE_VALUE)
+    {
+        RefuseUiDump("-uistate file cannot be opened");
+    }
+    LARGE_INTEGER kSize;
+    if (!GetFileSizeEx(hFile, &kSize))
+    {
+        RefuseUiDump("-uistate file size cannot be read");
+    }
+    if (kSize.QuadPart > (1 << 20))
+    {
+        RefuseUiDump("-uistate file is larger than 1 MiB");
+    }
+    BY_HANDLE_FILE_INFORMATION kInfo;
+    if (!GetFileInformationByHandle(hFile, &kInfo))
+    {
+        RefuseUiDump("-uistate file information cannot be read");
+    }
+    if (kInfo.nNumberOfLinks != 1)
+    {
+        RefuseUiDump("-uistate file has more than one hard link");
+    }
+    wchar_t awcFinal[1024];
+    if (!UiDumpFinalPath(hFile, awcFinal, 1024))
+    {
+        RefuseUiDump("-uistate path cannot be resolved");
+    }
+    const DWORD uSize = (DWORD)kSize.QuadPart;
+    char* pcBuf = (char*)VirtualAlloc(0, (SIZE_T)uSize + 1, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+    DWORD uRead = 0;
+    if (!pcBuf || (uSize && (!ReadFile(hFile, pcBuf, uSize, &uRead, 0) || uRead != uSize)))
+    {
+        RefuseUiDump("-uistate file cannot be read");
+    }
+    CloseHandle(hFile);
+    gUiDumpStateBuf = pcBuf;
+    gUiDumpStateSize = uSize;
+    char acCwd[MAX_PATH];
+    char acData[MAX_PATH + 8];
+    char acFull[MAX_PATH];
+    const DWORD uCwd = GetCurrentDirectoryA(MAX_PATH, acCwd);
+    const DWORD uFull = GetFullPathNameA(pcPath, MAX_PATH, acFull, 0);
+    if (uCwd == 0 || uCwd >= MAX_PATH || uFull == 0 || uFull >= MAX_PATH)
+    {
+        RefuseUiDump("-uistate path cannot be resolved");
+    }
+    _snprintf(acData, sizeof(acData), "%s\\data", acCwd);
+    acData[sizeof(acData) - 1] = 0;
+    wchar_t awcDataFinal[1024];
+    awcDataFinal[0] = 0;
+    HANDLE hData = CreateFileA(acData, 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, 0, OPEN_EXISTING,
+                               FILE_FLAG_BACKUP_SEMANTICS, 0);
+    if (hData != INVALID_HANDLE_VALUE)
+    {
+        if (!UiDumpFinalPath(hData, awcDataFinal, 1024))
+        {
+            awcDataFinal[0] = 0;
+        }
+        CloseHandle(hData);
+    }
+    if (UiDumpUnderA(acFull, acData) || UiDumpUnderW(awcFinal, awcDataFinal))
+    {
+        RefuseUiDump("-uistate must not be under the data folder");
+    }
+}
+
+static void OpenUiDumpDir(const char* pcDir)
+{
+    if (CreateDirectoryA(pcDir, 0))
+    {
+        return;
+    }
+    const DWORD uErr = GetLastError();
+    const DWORD uAttr = GetFileAttributesA(pcDir);
+    if (uErr != ERROR_ALREADY_EXISTS || uAttr == INVALID_FILE_ATTRIBUTES || !(uAttr & FILE_ATTRIBUTE_DIRECTORY))
+    {
+        ExitUiDump(3, "-uidump cannot create the output directory %s", pcDir);
+    }
+    char acFind[MAX_PATH + 4];
+    _snprintf(acFind, sizeof(acFind), "%s\\*", pcDir);
+    acFind[sizeof(acFind) - 1] = 0;
+    WIN32_FIND_DATAA kFind;
+    HANDLE hFind = FindFirstFileA(acFind, &kFind);
+    if (hFind == INVALID_HANDLE_VALUE)
+    {
+        ExitUiDump(3, "-uidump cannot read the output directory %s", pcDir);
+    }
+    bool bEmpty = true;
+    do
+    {
+        if (strcmp(kFind.cFileName, ".") != 0 && strcmp(kFind.cFileName, "..") != 0)
+        {
+            bEmpty = false;
+        }
+    } while (bEmpty && FindNextFileA(hFind, &kFind));
+    FindClose(hFind);
+    if (!bEmpty)
+    {
+        RefuseUiDump("-uidump output directory is not empty");
+    }
+}
+
+extern unsigned short* SAVE_DIRECTORY;
+
+static void RedirectUiDumpSaves(const char* pcDir)
+{
+    static wchar_t sawcSaves[MAX_PATH];
+    char acSaves[MAX_PATH];
+    _snprintf(acSaves, sizeof(acSaves), "%s\\SaveGames", pcDir);
+    acSaves[sizeof(acSaves) - 1] = 0;
+    if (!CreateDirectoryA(acSaves, 0))
+    {
+        ExitUiDump(3, "-uidump cannot create %s", acSaves);
+    }
+    WIN32_FIND_DATAA kFind;
+    HANDLE hFind = FindFirstFileA("SaveGames\\*", &kFind);
+    if (hFind != INVALID_HANDLE_VALUE)
+    {
+        do
+        {
+            if (kFind.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT))
+            {
+                continue;
+            }
+            char acFrom[MAX_PATH];
+            char acTo[MAX_PATH];
+            _snprintf(acFrom, sizeof(acFrom), "SaveGames\\%s", kFind.cFileName);
+            acFrom[sizeof(acFrom) - 1] = 0;
+            _snprintf(acTo, sizeof(acTo), "%s\\%s", acSaves, kFind.cFileName);
+            acTo[sizeof(acTo) - 1] = 0;
+            if (!CopyFileA(acFrom, acTo, TRUE) ||
+                !SetFileAttributesA(acTo, GetFileAttributesA(acTo) & ~FILE_ATTRIBUTE_READONLY))
+            {
+                ExitUiDump(3, "-uidump cannot copy %s to %s", acFrom, acTo);
+            }
+        } while (FindNextFileA(hFind, &kFind));
+        FindClose(hFind);
+    }
+    if (!MultiByteToWideChar(CP_ACP, 0, acSaves, -1, sawcSaves, MAX_PATH))
+    {
+        ExitUiDump(3, "-uidump cannot use %s", acSaves);
+    }
+    SAVE_DIRECTORY = (unsigned short*)sawcSaves;
+}
+
+static void ApplyUiDump(const char* pcDir, const char* pcList, const char* pcState, bool bShowGiven)
+{
+    if (!pcDir)
+    {
+        if (bShowGiven || pcState)
+        {
+            RefuseUiDump("-uistate and -uidumpshow need -uidump");
+        }
+        return;
+    }
+    if (!pcDir[0] || strlen(pcDir) >= sizeof(gUiDumpDir) || !pcList[0] || strlen(pcList) >= sizeof(gUiDumpList))
+    {
+        RefuseUiDump("-uidump needs <outdir> <screen[.Popup][*N][,screen...] | all-shell | all-mission>");
+    }
+    if (strlen(pcDir) > MAX_PATH - 96)
+    {
+        RefuseUiDump("-uidump output directory path is too long");
+    }
+    CheckUiDumpList(pcList);
+    if (pcWidth <= 0 || pcHeight <= 0)
+    {
+        RefuseUiDump("-uidump needs -resolution W H");
+    }
+    if (pcState && (!pcState[0] || strlen(pcState) >= sizeof(gUiDumpState)))
+    {
+        RefuseUiDump("-uistate needs <absolute path of a .lua file>");
+    }
+    if (!(DisplayCfg::gCliDisplay.uiSet & DisplayCfg::kDisplayIni))
+    {
+        RefuseUiDump("-uidump needs -displayini <run dir file>");
+    }
+    if (g_bNoRender || RenderTier::GetRenderer() != RenderTier::PC_RENDERER_D3D11)
+    {
+        RefuseUiDump("-uidump needs the D3D11 renderer");
+    }
+    if (pcState)
+    {
+        CheckUiDumpState(pcState);
+        strcpy(gUiDumpState, pcState);
+    }
+    OpenUiDumpDir(pcDir);
+    RedirectUiDumpSaves(pcDir);
+    strcpy(gUiDumpDir, pcDir);
+    strcpy(gUiDumpList, pcList);
+    gUiDumpShow = bShowGiven;
+    gUiDumpHidden = !bShowGiven;
+    gUiDumpUpdates = 0;
+    pcWindowed = true;
+    pcCliWindowed = true;
+    gNoFocusPause = true;
+    if (!(g_fFixedRate > 0.0f))
+    {
+        g_fFixedRate = 30.0f;
+    }
+    if (!gSeedSet)
+    {
+        gSeedSet = true;
+        gSeed = 1;
+    }
+}
+
 // FUNCTION: SWBF2 0x00479740
 void ParseCommandLine(int iArgc, char** const apcArgv)
 {
@@ -553,6 +911,15 @@ void ParseCommandLine(int iArgc, char** const apcArgv)
 #ifndef OPENSWBF2_RIDERLINK
     gLinkSwitchIgnored = false;
 #endif
+    gUiDumpDir[0] = 0;
+    gUiDumpList[0] = 0;
+    gUiDumpState[0] = 0;
+    gUiDumpShow = false;
+    gUiDumpHidden = false;
+    const char* pcUiDumpDir = 0;
+    const char* pcUiDumpList = 0;
+    const char* pcUiDumpState = 0;
+    bool bUiDumpShow = false;
     bool bNamed = false;
 
     for (int i = 1; i < iArgc; ++i)
@@ -740,6 +1107,27 @@ void ParseCommandLine(int iArgc, char** const apcArgv)
             gLayoutDumpTurn = (int)ulTurn;
             strcpy(gLayoutDumpScreen, strcmp(pcScreen, "-") == 0 ? "" : pcScreen);
             i += 3;
+            continue;
+        }
+
+        if (_stricmp(apcArgv[i] + 1, "uidump") == 0)
+        {
+            const bool bArgs = i + 2 < iArgc;
+            pcUiDumpDir = bArgs ? apcArgv[i + 1] : "";
+            pcUiDumpList = bArgs ? apcArgv[i + 2] : "";
+            i += bArgs ? 2 : 0;
+            continue;
+        }
+
+        if (_stricmp(apcArgv[i] + 1, "uistate") == 0)
+        {
+            pcUiDumpState = i + 1 < iArgc ? apcArgv[++i] : "";
+            continue;
+        }
+
+        if (_stricmp(apcArgv[i] + 1, "uidumpshow") == 0)
+        {
+            bUiDumpShow = true;
             continue;
         }
 
@@ -1671,6 +2059,7 @@ void ParseCommandLine(int iArgc, char** const apcArgv)
                                         ? ShellLoop::eLEGALSCREENS_SKIP
                                         : ShellLoop::eLEGALSCREENS_SHOWFAST);
     }
+    ApplyUiDump(pcUiDumpDir, pcUiDumpList, pcUiDumpState, bUiDumpShow);
 }
 
 

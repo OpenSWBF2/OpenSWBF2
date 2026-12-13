@@ -52,6 +52,8 @@ void PumpWaitingMessages();
 
 extern bool g_bNoRender;
 extern HWND hGlobalWnd;
+extern bool gUiDumpHidden;
+extern bool gUiDumpShow;
 
 unsigned int gAdapter = 0;
 
@@ -1526,11 +1528,18 @@ void RedRenderer::Init()
     if (!bMinimized && !g_bNoRender)
     {
         ApplyCurrentMode(bMinimized);
+        if (gUiDumpShow)
+        {
+            ShowWindow(hGlobalWnd, SW_SHOWNOACTIVATE);
+        }
+        else if (!gUiDumpHidden)
+        {
 #ifdef OPENSWBF2_TEST
-        ShowWindow(hGlobalWnd, pcCrash::HandsOffRequested() ? SW_SHOWNOACTIVATE : SW_SHOWNORMAL);
+            ShowWindow(hGlobalWnd, pcCrash::HandsOffRequested() ? SW_SHOWNOACTIVATE : SW_SHOWNORMAL);
 #else
-        ShowWindow(hGlobalWnd, SW_SHOWNORMAL);
+            ShowWindow(hGlobalWnd, SW_SHOWNORMAL);
 #endif
+        }
     }
 
     if (!g_bNoRender)

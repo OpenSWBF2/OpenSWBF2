@@ -50,6 +50,7 @@ static int PostLoad();
 static int Cleanup();
 
 static void PostRunComplete();
+static void SetRunExitCode(int iCode);
 static int EndRun();
 static void RefuseLayoutDump(const char* pcWhy);
 

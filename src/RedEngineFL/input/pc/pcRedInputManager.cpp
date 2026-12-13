@@ -11,6 +11,7 @@
 // IID_IDirectInput8A
 
 extern HINSTANCE hGlobalInstance;
+extern char gUiDumpDir[260];
 
 // FUNCTION: SWBF2 0x006dbc00
 ULONG FakeDirectInput::AddRef()
@@ -177,6 +178,10 @@ RedMouse* GetMouse(unsigned char ucPort)
 
 static bool RealInputAllowed()
 {
+    if (gUiDumpDir[0])
+    {
+        return false;
+    }
 #ifdef OPENSWBF2_TEST
     return !pcCrash::HandsOffRequested();
 #else

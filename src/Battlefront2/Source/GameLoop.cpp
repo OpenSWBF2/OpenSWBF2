@@ -877,6 +877,14 @@ int GameLoop::EndRun()
     return siRunExitCode;
 }
 
+void GameLoop::SetRunExitCode(int iCode)
+{
+    if (siRunExitCode == 0)
+    {
+        siRunExitCode = iCode;
+    }
+}
+
 void GameLoop::PostRunComplete()
 {
     sbExitPosted = true;

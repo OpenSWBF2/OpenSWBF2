@@ -21,6 +21,7 @@
 extern HWND hGlobalWnd;
 extern bool gAppActive;
 extern bool g_bNoRender;
+extern char gUiDumpDir[260];
 
 static DWORD sdwCoopFlags = DISCL_EXCLUSIVE | DISCL_FOREGROUND;
 static DisplayLogic::CursorPlan sPlan = {false, true, false, false};
@@ -348,6 +349,11 @@ void RedMouse::Init(unsigned char ucPortNum)
         iCw = rc.right;
         iCh = rc.bottom;
     }
+    if (gUiDumpDir[0])
+    {
+        point.x = iCw / 2;
+        point.y = iCh / 2;
+    }
     const int iSw = (int)RedInterfaceScreen::GetScreenWidth();
     const int iSh = (int)RedInterfaceScreen::GetScreenHeight();
     ClientToBackBuffer(point.x, point.y, (unsigned int)iCw, (unsigned int)iCh, (unsigned int)iSw,
@@ -454,7 +460,7 @@ void RedMouse::SetCursorPos(int iX, int iY)
     }
 #endif
 
-    if (bOwnsCursor)
+    if (bOwnsCursor && !gUiDumpDir[0])
     {
         RECT rc;
         int iCx = 0;
@@ -550,7 +556,7 @@ static void ReconcileCursor(RedMouse& kMouse)
         bClip = false;
     }
 #endif
-    if (bClip)
+    if (bClip && !gUiDumpDir[0])
     {
         RECT kClient;
         GetClientRect(hGlobalWnd, &kClient);
@@ -725,7 +731,7 @@ void RedMouse::Update(float fDeltaTime)
     }
 
     bool bBlockNew = false;
-    if (sPlan.bHcursor && hGlobalWnd)
+    if (sPlan.bHcursor && hGlobalWnd && !gUiDumpDir[0])
     {
         POINT kScreen = { 0, 0 };
         RECT kRc = { 0, 0, 0, 0 };

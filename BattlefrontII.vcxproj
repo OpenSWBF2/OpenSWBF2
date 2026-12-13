@@ -505,6 +505,10 @@
       <AdditionalIncludeDirectories>src;$(OpenSWBF2RmlUiIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>$(OpenSWBF2RmlUiDefines);%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
+    <ClCompile Include="src\Battlefront2\Source\UiDump.cpp">
+      <AdditionalIncludeDirectories>src;$(OpenSWBF2RmlUiIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>$(OpenSWBF2RmlUiDefines);%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
     <ClCompile Include="src\Battlefront2\Source\UiFiles.cpp">
       <AdditionalIncludeDirectories>src;$(OpenSWBF2RmlUiIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>$(OpenSWBF2RmlUiDefines);%(PreprocessorDefinitions)</PreprocessorDefinitions>
@@ -1031,6 +1035,7 @@
     <ClInclude Include="src\Battlefront2\Source\TriggerRegionManager.h" />
     <ClInclude Include="src\Battlefront2\Source\TriggerSoundRegion.h" />
     <ClInclude Include="src\Battlefront2\Source\UiBlurEffect.h" />
+    <ClInclude Include="src\Battlefront2\Source\UiDump.h" />
     <ClInclude Include="src\Battlefront2\Source\UiFiles.h" />
     <ClInclude Include="src\Battlefront2\Source\UiSystem.h" />
     <ClInclude Include="src\Battlefront2\Source\UnitAgent.h" />

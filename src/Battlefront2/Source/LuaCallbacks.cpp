@@ -1606,6 +1606,11 @@ int ScriptCB_QuitToShell(lua_State*)
 // FUNCTION: SWBF2 0x0057f8d0
 int ScriptCB_QuitToWindows(lua_State*)
 {
+    if (gUiDumpDir[0])
+    {
+        LOG(LogCore, Inform, "UiDump: refused ScriptCB_QuitToWindows");
+        return 0;
+    }
     PostMessageA(hGlobalWnd, WM_CLOSE, 0, 0);
     return 0;
 }
@@ -1613,6 +1618,11 @@ int ScriptCB_QuitToWindows(lua_State*)
 // FUNCTION: SWBF2 0x0057f8f0
 int ScriptCB_MinimizeWindow(lua_State*)
 {
+    if (gUiDumpDir[0])
+    {
+        LOG(LogCore, Inform, "UiDump: refused ScriptCB_MinimizeWindow");
+        return 0;
+    }
     ShowWindow(hGlobalWnd, SW_MINIMIZE);
     return 0;
 }

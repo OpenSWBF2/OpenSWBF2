@@ -1,0 +1,3039 @@
+#include <float.h>
+#include <io.h>
+#include <math.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include <RmlUi/Core/ComputedValues.h>
+#include <RmlUi/Core/Element.h>
+#include <RmlUi/Core/ElementDocument.h>
+#include <RmlUi/Core/ElementText.h>
+#include <RmlUi/Core/ElementUtilities.h>
+#include <RmlUi/Core/Spritesheet.h>
+#include <RmlUi/Core/StyleSheet.h>
+#include <RmlUi/Core/StyleSheetTypes.h>
+
+#include "RmlUiFL/Source/Core/TransformState.h"
+
+#include "UiDump.h"
+#include "Character.h"
+#include "CommandLine.h"
+#include "FLGuiManager.h"
+#include "FlashyTextElement.h"
+#include "GameLoop.h"
+#include "GameMemory.h"
+#include "GameState.h"
+#include "HUDElement.h"
+#include "LoadUtil.h"
+#include "LuaHelper.h"
+#include "NetGame.h"
+#include "NetSetup.h"
+#include "PauseMenu.h"
+#include "PlayerProfile.h"
+#include "UiSystem.h"
+#include "Battlefront2/Platform/Pc/pcSpawnDisplay.h"
+#include "PebbleFL/Common/PblHashTable.h"
+#include "RedEngineFL/Graphics/PC/pcDisplayLogic.h"
+#include "RedEngineFL/Graphics/PC/pcDisplaySettings.h"
+#include "RedEngineFL/Graphics/PC/pcRedRenderer.h"
+#include "RedEngineFL/Graphics/PC/pcRedTexture.h"
+#include "RedEngineFL/Graphics/PC/Shaders/pcInterfaceShader.h"
+#include "RedEngineFL/Interface/RedBitmapElement.h"
+#include "RedEngineFL/Interface/RedBorderElement.h"
+#include "RedEngineFL/Interface/RedFont.h"
+#include "RedEngineFL/Interface/RedIFScreen.h"
+#include "RedEngineFL/Interface/RedInterfaceScreen.h"
+#include "RedEngineFL/Interface/RedTextElement.h"
+#include "RedEngineFL/Memory/RedMemory.h"
+#include "RedEngineFL/Util/RedLog.h"
+#include "RedEngineFL/movie/RedMoviePlayerBase.h"
+
+#include <windows.h>
+#include <psapi.h>
+
+extern int pcWidth;
+extern int pcHeight;
+
+#define UIDUMP_STR2(x) #x
+#define UIDUMP_STR(x) UIDUMP_STR2(x)
+
+namespace UiDump
+{
+
+namespace
+{
+
+const unsigned int kShellState = 0x11E1FC01;
+const unsigned int kSettle = 90;
+const unsigned int kBaseStable = 30;
+const unsigned int kPopCap = 300;
+const unsigned int kPlayCap = 1800;
+const unsigned int kMaxItems = 512;
+const unsigned int kMaxHud = 2048;
+const unsigned int kShellW = 800;
+const unsigned int kShellH = 600;
+const unsigned int kReadyCap = 9000;
+const unsigned int kStateCap = 1 << 20;
+const char* const kPauseMenu = "ifs_pausemenu";
+const int kExitFailed = 4;
+
+struct Skip
+{
+    const char* pcName;
+    const char* pcReason;
+};
+
+const Skip kaSkip[] = {
+    { "ifs_attract", "attract flow" },
+    { "ifs_boot", "boot flow" },
+    { "ifs_legal", "boot flow" },
+    { "ifs_movietrans", "movie transition flow" },
+    { "ifs_mp_autonet", "autonet flow" },
+    { "ifs_mp_lobby_quick", "Enter hosts a lobby and Update launches a mission" },
+    { "ifs_mpgs_galaxylogin", "login flow" },
+    { "ifs_mpgs_pclogin", "login flow" },
+};
+
+enum Kind
+{
+    KIND_SHELL,
+    KIND_PAUSE,
+    KIND_OVER_PAUSE,
+    KIND_IN_PLACE,
+    KIND_PLAY
+};
+
+enum Step
+{
+    STEP_START,
+    STEP_WAIT_BASE,
+    STEP_NEXT,
+    STEP_PREP,
+    STEP_SETTLE,
+    STEP_WAIT_POP,
+    STEP_WAIT_PLAYER,
+    STEP_DONE
+};
+
+struct Item
+{
+    char acName[128];
+    char acScreen[128];
+    char acPopup[64];
+    char acStatus[160];
+    const char* pcReason;
+    char acFile[160];
+    int iBaseOk;
+    const char* pcHookError;
+};
+
+struct HudEntry
+{
+    RedInterfaceElement* pElement;
+    char acPath[128];
+};
+
+Item saItems[kMaxItems];
+unsigned int suItems;
+unsigned int suCur;
+Step seStep = STEP_START;
+Kind seKind;
+unsigned int suStartState;
+bool sbMission;
+unsigned int suCount;
+char sacLast[64];
+char sacBase[64];
+char sacPopTo[64];
+bool sbPrepPause;
+bool sbStateRan;
+bool sbReady;
+unsigned int suReadyCount;
+bool sbPopupOpened;
+char sacStateError[256];
+unsigned int suSpawnTurn;
+int siExitCode;
+HudEntry saHud[kMaxHud];
+unsigned int suHud;
+unsigned short sausLines[4096];
+
+struct Json
+{
+    FILE* pFile;
+    int iDepth;
+    bool abFirst[16];
+};
+
+void Begin(Json& j, char c)
+{
+    fputc(c, j.pFile);
+    ++j.iDepth;
+    j.abFirst[j.iDepth] = true;
+}
+
+void End(Json& j, char c)
+{
+    if (j.iDepth <= 2 && !j.abFirst[j.iDepth])
+    {
+        fputc('\n', j.pFile);
+    }
+    fputc(c, j.pFile);
+    --j.iDepth;
+}
+
+void Sep(Json& j)
+{
+    if (!j.abFirst[j.iDepth])
+    {
+        fputc(',', j.pFile);
+    }
+    j.abFirst[j.iDepth] = false;
+    if (j.iDepth <= 2)
+    {
+        fputc('\n', j.pFile);
+    }
+}
+
+void Key(Json& j, const char* pcKey)
+{
+    Sep(j);
+    fprintf(j.pFile, "\"%s\":", pcKey);
+}
+
+void Comma(FILE* pFile, int i)
+{
+    if (i)
+    {
+        fputc(',', pFile);
+    }
+}
+
+void Float(FILE* pFile, float fValue, const char* pcFormat)
+{
+    if (!_finite(fValue))
+    {
+        fputs("null", pFile);
+        return;
+    }
+    char acBuf[64];
+    snprintf(acBuf, sizeof(acBuf), pcFormat, (double)fValue);
+    const char* pc = acBuf;
+    if (pc[0] == '-' && strspn(pc + 1, "0.") == strlen(pc + 1))
+    {
+        ++pc;
+    }
+    fputs(pc, pFile);
+}
+
+void F3(FILE* pFile, float fValue)
+{
+    Float(pFile, fValue, "%.3f");
+}
+
+void F6(FILE* pFile, float fValue)
+{
+    Float(pFile, fValue, "%.6f");
+}
+
+void F3Array(FILE* pFile, const float* pfValues, int iCount)
+{
+    fputc('[', pFile);
+    for (int i = 0; i < iCount; ++i)
+    {
+        Comma(pFile, i);
+        F3(pFile, pfValues[i]);
+    }
+    fputc(']', pFile);
+}
+
+void F6Array(FILE* pFile, const float* pfValues, int iCount)
+{
+    fputc('[', pFile);
+    for (int i = 0; i < iCount; ++i)
+    {
+        Comma(pFile, i);
+        F6(pFile, pfValues[i]);
+    }
+    fputc(']', pFile);
+}
+
+void IntArray(FILE* pFile, const int* piValues, int iCount)
+{
+    fputc('[', pFile);
+    for (int i = 0; i < iCount; ++i)
+    {
+        Comma(pFile, i);
+        fprintf(pFile, "%d", piValues[i]);
+    }
+    fputc(']', pFile);
+}
+
+void Bool(FILE* pFile, bool bValue)
+{
+    fputs(bValue ? "true" : "false", pFile);
+}
+
+void Hash(FILE* pFile, unsigned int uiHash)
+{
+    fprintf(pFile, "\"#%08x\"", uiHash);
+}
+
+void Unit(FILE* pFile, unsigned int uiUnit)
+{
+    if (uiUnit == '"')
+    {
+        fputs("\\\"", pFile);
+    }
+    else if (uiUnit == '\\')
+    {
+        fputs("\\\\", pFile);
+    }
+    else if (uiUnit < 0x20 || uiUnit >= 0x7F)
+    {
+        fprintf(pFile, "\\u%04x", uiUnit);
+    }
+    else
+    {
+        fputc((int)uiUnit, pFile);
+    }
+}
+
+void CodePoint(FILE* pFile, unsigned int uiCode)
+{
+    if (uiCode >= 0x10000)
+    {
+        uiCode -= 0x10000;
+        Unit(pFile, 0xD800 + (uiCode >> 10));
+        Unit(pFile, 0xDC00 + (uiCode & 0x3FF));
+    }
+    else
+    {
+        Unit(pFile, uiCode);
+    }
+}
+
+void Str(FILE* pFile, const char* pcText)
+{
+    if (!pcText)
+    {
+        fputs("null", pFile);
+        return;
+    }
+    fputc('"', pFile);
+    const unsigned char* p = (const unsigned char*)pcText;
+    while (*p)
+    {
+        const unsigned int uiLead = *p++;
+        unsigned int uiCode;
+        unsigned int uiMore;
+        if (uiLead < 0x80)
+        {
+            uiCode = uiLead;
+            uiMore = 0;
+        }
+        else if ((uiLead & 0xE0) == 0xC0)
+        {
+            uiCode = uiLead & 0x1F;
+            uiMore = 1;
+        }
+        else if ((uiLead & 0xF0) == 0xE0)
+        {
+            uiCode = uiLead & 0x0F;
+            uiMore = 2;
+        }
+        else if ((uiLead & 0xF8) == 0xF0)
+        {
+            uiCode = uiLead & 0x07;
+            uiMore = 3;
+        }
+        else
+        {
+            CodePoint(pFile, 0xFFFD);
+            continue;
+        }
+        unsigned int i = 0;
+        for (; i < uiMore && (p[i] & 0xC0) == 0x80; ++i)
+        {
+            uiCode = (uiCode << 6) | (p[i] & 0x3F);
+        }
+        p += i;
+        static const unsigned int kauiMin[4] = { 0, 0x80, 0x800, 0x10000 };
+        const bool bBad = i < uiMore || uiCode > 0x10FFFF || uiCode < kauiMin[uiMore] ||
+                          (uiCode >= 0xD800 && uiCode <= 0xDFFF);
+        CodePoint(pFile, bBad ? 0xFFFD : uiCode);
+    }
+    fputc('"', pFile);
+}
+
+void Str16(FILE* pFile, const unsigned short* pusText)
+{
+    if (!pusText)
+    {
+        fputs("null", pFile);
+        return;
+    }
+    fputc('"', pFile);
+    for (; *pusText; ++pusText)
+    {
+        const unsigned int uiUnit = *pusText;
+        if (uiUnit >= 0xD800 && uiUnit <= 0xDBFF && pusText[1] >= 0xDC00 && pusText[1] <= 0xDFFF)
+        {
+            Unit(pFile, uiUnit);
+            Unit(pFile, *++pusText);
+        }
+        else
+        {
+            Unit(pFile, uiUnit >= 0xD800 && uiUnit <= 0xDFFF ? 0xFFFD : uiUnit);
+        }
+    }
+    fputc('"', pFile);
+}
+
+void D6(FILE* pFile, double dValue)
+{
+    if (!_finite(dValue))
+    {
+        fputs("null", pFile);
+        return;
+    }
+    char acBuf[64];
+    snprintf(acBuf, sizeof(acBuf), "%.6f", dValue);
+    const char* pc = acBuf;
+    if (pc[0] == '-' && strspn(pc + 1, "0.") == strlen(pc + 1))
+    {
+        ++pc;
+    }
+    fputs(pc, pFile);
+}
+
+const int kLuaDepthCap = 12;
+const unsigned int kLuaNodeCap = 20000;
+const unsigned int kSeenSlots = 65536;
+const unsigned int kMaxAlias = 20000;
+const unsigned int kAliasBytes = 0x100000;
+const unsigned int kMaxNames = 65536;
+const unsigned int kNameBytes = 0x100000;
+const size_t kMaxNameLen = 63;
+const unsigned int kMaxEngine = 16384;
+const unsigned int kEngineBytes = 0x100000;
+const unsigned int kMaxRoots = 48;
+const size_t kPathCap = 256;
+const char* const kapcPulse[] = { "gButton_CurSizeAdd", "gButton_CurDir", "gListbox_CurSizeAdd",
+                                  "gListbox_CurDir", "gFlashObj_CurSizeAdd", "gFlashObj_CurDir" };
+
+struct LuaScalar
+{
+    int iType;
+    double dValue;
+};
+
+struct Seen
+{
+    const void* pTable;
+    int iDepth;
+};
+
+struct Alias
+{
+    const void* pElement;
+    unsigned int uiPath;
+    LuaScalar kHide;
+    LuaScalar kWant;
+};
+
+struct TexName
+{
+    unsigned int uiHash;
+    unsigned int uiText;
+};
+
+struct EngineRef
+{
+    const void* pElement;
+    unsigned int uiOrder;
+    unsigned int uiPath;
+};
+
+Seen saSeen[kSeenSlots];
+Alias saAlias[kMaxAlias];
+unsigned int suAlias;
+char sacAliasText[kAliasBytes];
+unsigned int suAliasText;
+TexName saNames[kMaxNames];
+unsigned int suNames;
+char sacNameText[kNameBytes];
+unsigned int suNameText;
+EngineRef saEngine[kMaxEngine];
+unsigned int suEngine;
+char sacEngineText[kEngineBytes];
+unsigned int suEngineText;
+const char* sapcRoots[kMaxRoots];
+unsigned int suRoots;
+const void* sapRootTables[kMaxRoots];
+unsigned int suRootTables;
+unsigned int suLuaNodes;
+unsigned int suLuaPaths;
+bool sbLuaTruncated;
+bool sbTruncated;
+bool sbItemsTruncated;
+LuaScalar sakPulse[sizeof(kapcPulse) / sizeof(kapcPulse[0])];
+const char* sapcHeld[kMaxEngine];
+
+void RawField(lua_State* L, int iTable, const char* pcKey)
+{
+    lua_pushnil(L);
+    while (lua_next(L, iTable))
+    {
+        if (lua_type(L, -2) == LUA_TSTRING && strcmp(lua_tostring(L, -2), pcKey) == 0)
+        {
+            lua_remove(L, -2);
+            return;
+        }
+        lua_pop(L, 1);
+    }
+    lua_pushnil(L);
+}
+
+bool Field(lua_State* L, const char* pcKey)
+{
+    const int iTable = lua_gettop(L);
+    RawField(L, iTable, pcKey);
+    lua_remove(L, iTable);
+    return lua_type(L, -1) == LUA_TTABLE;
+}
+
+bool Index(lua_State* L, int iIndex)
+{
+    const int iTable = lua_gettop(L);
+    lua_rawgeti(L, iTable, iIndex);
+    lua_remove(L, iTable);
+    return lua_type(L, -1) == LUA_TTABLE;
+}
+
+bool Global(lua_State* L, const char* pcName)
+{
+    RawField(L, LUA_GLOBALSINDEX, pcName);
+    return lua_type(L, -1) == LUA_TTABLE;
+}
+
+bool Truthy(lua_State* L, int iTable, const char* pcKey)
+{
+    RawField(L, iTable, pcKey);
+    const bool bTrue = lua_toboolean(L, -1) != 0;
+    lua_pop(L, 1);
+    return bTrue;
+}
+
+LuaScalar ReadScalar(lua_State* L, int iTable, const char* pcKey)
+{
+    RawField(L, iTable, pcKey);
+    LuaScalar k;
+    k.iType = lua_type(L, -1);
+    k.dValue = 0.0;
+    if (k.iType == LUA_TNUMBER)
+    {
+        k.dValue = lua_tonumber(L, -1);
+    }
+    else if (k.iType == LUA_TBOOLEAN)
+    {
+        k.dValue = lua_toboolean(L, -1) ? 1.0 : 0.0;
+    }
+    lua_pop(L, 1);
+    return k;
+}
+
+bool IsInt(double dValue)
+{
+    return fabs(dValue) < 2147483648.0 && dValue == floor(dValue);
+}
+
+void WriteScalar(FILE* pFile, const LuaScalar* pScalar)
+{
+    if (!pScalar || pScalar->iType == LUA_TNIL || pScalar->iType == LUA_TNONE)
+    {
+        fputs("null", pFile);
+    }
+    else if (pScalar->iType == LUA_TBOOLEAN)
+    {
+        Bool(pFile, pScalar->dValue != 0.0);
+    }
+    else if (pScalar->iType == LUA_TNUMBER)
+    {
+        if (IsInt(pScalar->dValue))
+        {
+            fprintf(pFile, "%d", (int)pScalar->dValue);
+        }
+        else
+        {
+            D6(pFile, pScalar->dValue);
+        }
+    }
+    else
+    {
+        Str(pFile, lua_typename(LuaHelper::mState, pScalar->iType));
+    }
+}
+
+const void* ElementOf(lua_State* L, int iTable)
+{
+    RawField(L, iTable, "cp");
+    const void* pElement = lua_type(L, -1) == LUA_TLIGHTUSERDATA ? lua_touserdata(L, -1) : 0;
+    lua_pop(L, 1);
+    return pElement;
+}
+
+Seen* FindSeen(const void* pTable)
+{
+    const unsigned int uiStart = (unsigned int)(((uintptr_t)pTable >> 3) * 2654435761u);
+    for (unsigned int i = 0; i < kSeenSlots; ++i)
+    {
+        Seen& kSeen = saSeen[(uiStart + i) & (kSeenSlots - 1)];
+        if (!kSeen.pTable || kSeen.pTable == pTable)
+        {
+            return &kSeen;
+        }
+    }
+    return 0;
+}
+
+bool KeyOk(lua_State* L)
+{
+    const int iType = lua_type(L, -2);
+    if (iType == LUA_TSTRING)
+    {
+        return lua_tostring(L, -2)[0] != '_';
+    }
+    if (iType == LUA_TNUMBER)
+    {
+        return IsInt(lua_tonumber(L, -2));
+    }
+    return false;
+}
+
+bool Segment(lua_State* L, char* pcPath, size_t uiLen, size_t& ruiOut)
+{
+    if (!KeyOk(L))
+    {
+        return false;
+    }
+    const int iWritten = lua_type(L, -2) == LUA_TSTRING
+                             ? snprintf(pcPath + uiLen, kPathCap - uiLen, ".%s", lua_tostring(L, -2))
+                             : snprintf(pcPath + uiLen, kPathCap - uiLen, "[%d]", (int)lua_tonumber(L, -2));
+    if (iWritten < 0 || uiLen + (size_t)iWritten >= kPathCap)
+    {
+        pcPath[uiLen] = 0;
+        sbLuaTruncated = true;
+        return false;
+    }
+    ruiOut = uiLen + (size_t)iWritten;
+    return true;
+}
+
+void AddName(lua_State* L)
+{
+    const size_t uiLen = lua_strlen(L, -1);
+    const char* pcText = lua_tostring(L, -1);
+    if (!uiLen || uiLen > kMaxNameLen || strlen(pcText) != uiLen)
+    {
+        return;
+    }
+    if (suNames >= kMaxNames || suNameText + uiLen + 1 > kNameBytes)
+    {
+        sbLuaTruncated = true;
+        return;
+    }
+    saNames[suNames].uiHash = PblHash(pcText);
+    saNames[suNames].uiText = suNameText;
+    memcpy(sacNameText + suNameText, pcText, uiLen + 1);
+    suNameText += (unsigned int)uiLen + 1;
+    ++suNames;
+}
+
+void AddAlias(lua_State* L, int iTable, const char* pcPath)
+{
+    const void* pElement = ElementOf(L, iTable);
+    if (!pElement)
+    {
+        return;
+    }
+    const size_t uiLen = strlen(pcPath) + 1;
+    if (suAlias >= kMaxAlias || suAliasText + uiLen > kAliasBytes)
+    {
+        sbLuaTruncated = true;
+        return;
+    }
+    Alias& kAlias = saAlias[suAlias++];
+    kAlias.pElement = pElement;
+    kAlias.uiPath = suAliasText;
+    memcpy(sacAliasText + suAliasText, pcPath, uiLen);
+    suAliasText += (unsigned int)uiLen;
+    kAlias.kHide = ReadScalar(L, iTable, "bUiHide");
+    kAlias.kWant = ReadScalar(L, iTable, "bUiWant");
+}
+
+void LuaDepths(lua_State* L, int iTable, int iDepth)
+{
+    const void* pTable = lua_topointer(L, iTable);
+    Seen* pSeen = FindSeen(pTable);
+    if (!pSeen || (pSeen->pTable && pSeen->iDepth <= iDepth))
+    {
+        return;
+    }
+    if (suLuaNodes >= kLuaNodeCap)
+    {
+        sbLuaTruncated = true;
+        return;
+    }
+    ++suLuaNodes;
+    const bool bNew = !pSeen->pTable;
+    pSeen->pTable = pTable;
+    pSeen->iDepth = iDepth;
+    lua_pushnil(L);
+    while (lua_next(L, iTable))
+    {
+        if (KeyOk(L))
+        {
+            const int iType = lua_type(L, -1);
+            if (iType == LUA_TSTRING && bNew)
+            {
+                AddName(L);
+            }
+            else if (iType == LUA_TTABLE)
+            {
+                if (iDepth < kLuaDepthCap)
+                {
+                    LuaDepths(L, lua_gettop(L), iDepth + 1);
+                }
+                else
+                {
+                    const Seen* pChild = FindSeen(lua_topointer(L, -1));
+                    if (!pChild || !pChild->pTable)
+                    {
+                        sbLuaTruncated = true;
+                    }
+                }
+            }
+        }
+        lua_pop(L, 1);
+    }
+}
+
+void LuaPaths(lua_State* L, int iTable, int iDepth, char* pcPath, size_t uiLen)
+{
+    if (suLuaPaths >= kLuaNodeCap)
+    {
+        sbLuaTruncated = true;
+        return;
+    }
+    ++suLuaPaths;
+    lua_pushnil(L);
+    while (lua_next(L, iTable))
+    {
+        size_t uiChild;
+        if (lua_type(L, -1) == LUA_TTABLE && Segment(L, pcPath, uiLen, uiChild))
+        {
+            const int iValue = lua_gettop(L);
+            AddAlias(L, iValue, pcPath);
+            const Seen* pSeen = FindSeen(lua_topointer(L, iValue));
+            if (pSeen && pSeen->pTable && pSeen->iDepth == iDepth + 1)
+            {
+                LuaPaths(L, iValue, iDepth + 1, pcPath, uiChild);
+            }
+            pcPath[uiLen] = 0;
+        }
+        lua_pop(L, 1);
+    }
+}
+
+void AddRoot(const char* pcName)
+{
+    if (!pcName || !pcName[0] || suRoots >= kMaxRoots)
+    {
+        return;
+    }
+    for (unsigned int i = 0; i < suRoots; ++i)
+    {
+        if (strcmp(sapcRoots[i], pcName) == 0)
+        {
+            return;
+        }
+    }
+    sapcRoots[suRoots++] = pcName;
+}
+
+int CompareAlias(const void* pA, const void* pB)
+{
+    const Alias& kA = *(const Alias*)pA;
+    const Alias& kB = *(const Alias*)pB;
+    if (kA.pElement != kB.pElement)
+    {
+        return (uintptr_t)kA.pElement < (uintptr_t)kB.pElement ? -1 : 1;
+    }
+    return strcmp(sacAliasText + kA.uiPath, sacAliasText + kB.uiPath);
+}
+
+int CompareTexName(const void* pA, const void* pB)
+{
+    const TexName& kA = *(const TexName*)pA;
+    const TexName& kB = *(const TexName*)pB;
+    if (kA.uiHash != kB.uiHash)
+    {
+        return kA.uiHash < kB.uiHash ? -1 : 1;
+    }
+    return strcmp(sacNameText + kA.uiText, sacNameText + kB.uiText);
+}
+
+void WalkLua()
+{
+    suAlias = 0;
+    suAliasText = 0;
+    suNames = 0;
+    suNameText = 0;
+    suRoots = 0;
+    suRootTables = 0;
+    suLuaNodes = 0;
+    suLuaPaths = 0;
+    sbLuaTruncated = false;
+    memset(saSeen, 0, sizeof(saSeen));
+    for (unsigned int i = 0; i < sizeof(kapcPulse) / sizeof(kapcPulse[0]); ++i)
+    {
+        sakPulse[i].iType = LUA_TNIL;
+        sakPulse[i].dValue = 0.0;
+    }
+    lua_State* L = LuaHelper::mState;
+    if (!L)
+    {
+        return;
+    }
+    const GuiManager* pGui = GuiManager::Instance(0);
+    for (int i = 0; i <= pGui->mScreenStackPos && i < 32; ++i)
+    {
+        if (pGui->mScreenStack[i])
+        {
+            AddRoot(pGui->mScreenStack[i]->GetNameStr());
+        }
+    }
+    AddRoot(pGui->mCurrentPopup);
+    const char* apcTables[32];
+    const int iTables = UiSystem::DocumentTables(apcTables, 32);
+    for (int i = 0; i < iTables; ++i)
+    {
+        AddRoot(apcTables[i]);
+    }
+
+    const int iTop = lua_gettop(L);
+    if (!lua_checkstack(L, 96))
+    {
+        sbLuaTruncated = true;
+        return;
+    }
+    for (unsigned int i = 0; i < sizeof(kapcPulse) / sizeof(kapcPulse[0]); ++i)
+    {
+        sakPulse[i] = ReadScalar(L, LUA_GLOBALSINDEX, kapcPulse[i]);
+    }
+    for (unsigned int i = 0; i < suRoots; ++i)
+    {
+        if (Global(L, sapcRoots[i]))
+        {
+            LuaDepths(L, lua_gettop(L), 0);
+        }
+        lua_settop(L, iTop);
+    }
+    char acPath[kPathCap];
+    for (unsigned int i = 0; i < suRoots; ++i)
+    {
+        if (Global(L, sapcRoots[i]))
+        {
+            const void* pTable = lua_topointer(L, -1);
+            bool bDone = false;
+            for (unsigned int j = 0; j < suRootTables; ++j)
+            {
+                bDone = bDone || sapRootTables[j] == pTable;
+            }
+            const size_t uiLen = strlen(sapcRoots[i]);
+            if (!bDone && uiLen < kPathCap)
+            {
+                sapRootTables[suRootTables++] = pTable;
+                memcpy(acPath, sapcRoots[i], uiLen + 1);
+                AddAlias(L, lua_gettop(L), acPath);
+                LuaPaths(L, lua_gettop(L), 0, acPath, uiLen);
+            }
+        }
+        lua_settop(L, iTop);
+    }
+    lua_settop(L, iTop);
+    qsort(saAlias, suAlias, sizeof(saAlias[0]), CompareAlias);
+    qsort(saNames, suNames, sizeof(saNames[0]), CompareTexName);
+}
+
+const char* TextureName(unsigned int uiHash)
+{
+    if (const char* pcName = RedTexture::DumpName(uiHash))
+    {
+        return pcName;
+    }
+    unsigned int uiLow = 0;
+    unsigned int uiHigh = suNames;
+    while (uiLow < uiHigh)
+    {
+        const unsigned int uiMid = (uiLow + uiHigh) / 2;
+        if (saNames[uiMid].uiHash < uiHash)
+        {
+            uiLow = uiMid + 1;
+        }
+        else
+        {
+            uiHigh = uiMid;
+        }
+    }
+    return uiLow < suNames && saNames[uiLow].uiHash == uiHash ? sacNameText + saNames[uiLow].uiText : 0;
+}
+
+void Texture(FILE* pFile, unsigned int uiHash)
+{
+    unsigned int uiPlayer = 0;
+    for (PblList<RedMoviePlayerBase>::Itor it = RedMoviePlayerBase::sMovieList.Begin();
+         uiHash && it != RedMoviePlayerBase::sMovieList.End(); ++it, ++uiPlayer)
+    {
+        for (unsigned int i = 0; i < it->mNumTextures; ++i)
+        {
+            if (it->CreateTextureHash(i) == uiHash)
+            {
+                fprintf(pFile, "\"movie:%u:%u\",\"texture_name\":null", uiPlayer, i);
+                return;
+            }
+        }
+    }
+    Hash(pFile, uiHash);
+    fputs(",\"texture_name\":", pFile);
+    Str(pFile, TextureName(uiHash));
+}
+
+void AliasRange(const void* pElement, unsigned int& ruiFirst, unsigned int& ruiEnd)
+{
+    unsigned int uiLow = 0;
+    unsigned int uiHigh = suAlias;
+    while (uiLow < uiHigh)
+    {
+        const unsigned int uiMid = (uiLow + uiHigh) / 2;
+        if ((uintptr_t)saAlias[uiMid].pElement < (uintptr_t)pElement)
+        {
+            uiLow = uiMid + 1;
+        }
+        else
+        {
+            uiHigh = uiMid;
+        }
+    }
+    ruiFirst = uiLow;
+    while (uiLow < suAlias && saAlias[uiLow].pElement == pElement)
+    {
+        ++uiLow;
+    }
+    ruiEnd = uiLow;
+}
+
+void AddEngine(const void* pElement, const char* pcPath)
+{
+    const size_t uiLen = strlen(pcPath) + 1;
+    if (suEngine >= kMaxEngine || suEngineText + uiLen > kEngineBytes)
+    {
+        sbTruncated = true;
+        return;
+    }
+    EngineRef& kRef = saEngine[suEngine];
+    kRef.pElement = pElement;
+    kRef.uiOrder = suEngine;
+    kRef.uiPath = suEngineText;
+    memcpy(sacEngineText + suEngineText, pcPath, uiLen);
+    suEngineText += (unsigned int)uiLen;
+    ++suEngine;
+}
+
+int CompareEngine(const void* pA, const void* pB)
+{
+    const EngineRef& kA = *(const EngineRef*)pA;
+    const EngineRef& kB = *(const EngineRef*)pB;
+    if (kA.pElement != kB.pElement)
+    {
+        return (uintptr_t)kA.pElement < (uintptr_t)kB.pElement ? -1 : 1;
+    }
+    return kA.uiOrder < kB.uiOrder ? -1 : (kA.uiOrder > kB.uiOrder ? 1 : 0);
+}
+
+const char* EnginePath(const void* pElement)
+{
+    unsigned int uiLow = 0;
+    unsigned int uiHigh = suEngine;
+    while (uiLow < uiHigh)
+    {
+        const unsigned int uiMid = (uiLow + uiHigh) / 2;
+        if ((uintptr_t)saEngine[uiMid].pElement < (uintptr_t)pElement)
+        {
+            uiLow = uiMid + 1;
+        }
+        else
+        {
+            uiHigh = uiMid;
+        }
+    }
+    return uiLow < suEngine && saEngine[uiLow].pElement == pElement
+               ? sacEngineText + saEngine[uiLow].uiPath
+               : 0;
+}
+
+const char* Current()
+{
+    return GuiManager::Instance(0)->GetCurrentScreen();
+}
+
+bool Quiet()
+{
+    return !gLoading && GuiManager::Instance(0)->mEventQueue.GetList().GetCount() == 0;
+}
+
+bool Same(const char* pcA, const char* pcB)
+{
+    return _stricmp(pcA, pcB) == 0;
+}
+
+const char* FileName(const char* pcPath)
+{
+    const char* pcSlash = strrchr(pcPath, '\\');
+    const char* pcFwd = strrchr(pcPath, '/');
+    if (pcFwd > pcSlash)
+    {
+        pcSlash = pcFwd;
+    }
+    return pcSlash ? pcSlash + 1 : pcPath;
+}
+
+const char* Build()
+{
+#ifdef OPENSWBF2_RIDERLINK
+    return UIDUMP_STR(OPENSWBF2_RIDERLINK);
+#else
+    return "Release";
+#endif
+}
+
+const char* Platform()
+{
+#ifdef _WIN64
+    return "Win64";
+#else
+    return "Win32";
+#endif
+}
+
+void RunHeader(Json& j)
+{
+    Key(j, "format");
+    fputs("1", j.pFile);
+    Key(j, "build");
+    Str(j.pFile, Build());
+    Key(j, "platform");
+    Str(j.pFile, Platform());
+    Key(j, "resolution");
+    const int aiRes[2] = { pcWidth, pcHeight };
+    IntArray(j.pFile, aiRes, 2);
+    Key(j, "state");
+    Str(j.pFile, sbMission ? "mission" : "shell");
+    Key(j, "mission");
+    Str(j.pFile, sbMission && GameLoop::mMissionScript[0] ? GameLoop::mMissionScript : 0);
+    Key(j, "uistate");
+    Str(j.pFile, gUiDumpState[0] ? FileName(gUiDumpState) : 0);
+}
+
+struct Frame
+{
+    unsigned int uiBackW;
+    unsigned int uiBackH;
+    unsigned int uiClientW;
+    unsigned int uiClientH;
+    DisplayLogic::PresentRect kPresent;
+    float fDpPerPx;
+};
+
+Frame GetFrame()
+{
+    Frame k;
+    k.uiBackW = RedRenderer::m_d3dpp.BackBufferWidth;
+    k.uiBackH = RedRenderer::m_d3dpp.BackBufferHeight;
+    k.uiClientW = RedRenderer::m_clientW;
+    k.uiClientH = RedRenderer::m_clientH;
+    if (sbMission)
+    {
+        const DisplayLogic::PresentRect kRect = { 0, 0, k.uiClientW, k.uiClientH };
+        k.kPresent = kRect;
+        k.fDpPerPx = 1.0f / UiSystem::FrameScale();
+    }
+    else
+    {
+        k.kPresent = DisplayLogic::ShellPresentRect(kShellW, kShellH, k.uiClientW, k.uiClientH);
+        const float fClientPerBack = (float)k.kPresent.uiHeight / (float)k.uiBackH;
+        const float fClientPerDp = (float)k.kPresent.uiHeight / (float)kShellH;
+        k.fDpPerPx = fClientPerBack / fClientPerDp;
+    }
+    return k;
+}
+
+const char* TypeName(RedInterfaceElement* pElement)
+{
+    if (pElement->IsScreenGroup())
+    {
+        return "screen_group";
+    }
+    if (pElement->IsGroup())
+    {
+        return "group";
+    }
+    if (pElement->IsFlashyText())
+    {
+        return "flashy_text";
+    }
+    if (pElement->IsText())
+    {
+        return "text";
+    }
+    if (pElement->IsMaskedBitmap())
+    {
+        return "masked_bitmap";
+    }
+    if (pElement->IsBitmap())
+    {
+        return "bitmap";
+    }
+    if (pElement->IsBorderElement())
+    {
+        return "border";
+    }
+    if (pElement->IsModel())
+    {
+        return "model";
+    }
+    return "other";
+}
+
+const char* FontName(unsigned int uiHash)
+{
+    if (uiHash == RedFont::GAMEFONT_LARGE)
+    {
+        return "gamefont_large";
+    }
+    if (uiHash == RedFont::GAMEFONT_MEDIUM)
+    {
+        return "gamefont_medium";
+    }
+    if (uiHash == RedFont::GAMEFONT_SMALL)
+    {
+        return "gamefont_small";
+    }
+    if (uiHash == RedFont::GAMEFONT_TINY)
+    {
+        return "gamefont_tiny";
+    }
+    if (uiHash == RedFont::GAMEFONT_SUPER_TINY)
+    {
+        return "gamefont_super_tiny";
+    }
+    return 0;
+}
+
+void MakePath(char* pcOut, size_t uiCap, const char* pcScreen, unsigned int uiGroup, const char* pcPath)
+{
+    const int iWritten = snprintf(pcOut, uiCap, "%s/%u/%s", pcScreen, uiGroup, pcPath);
+    if (iWritten < 0 || (size_t)iWritten >= uiCap)
+    {
+        sbTruncated = true;
+    }
+}
+
+bool WorldBox(const RedHotSpot& kHot, float* pfOut)
+{
+    bool bSet = false;
+    const float afLocal[4][2] = { { kHot.m_fLeft, kHot.m_fTop },
+                                  { kHot.m_fRight, kHot.m_fTop },
+                                  { kHot.m_fLeft, kHot.m_fBottom },
+                                  { kHot.m_fRight, kHot.m_fBottom } };
+    const float fW = (float)RedInterfaceScreen::GetScreenWidth();
+    const float fH = (float)RedInterfaceScreen::GetScreenHeight();
+    for (unsigned int i = 0; i < 4; ++i)
+    {
+        const float fLX = afLocal[i][0];
+        const float fLY = afLocal[i][1];
+        const float fX = fLX * kHot.m_mWorld[0][0] + fLY * kHot.m_mWorld[1][0] + kHot.m_mWorld[2][0];
+        const float fY = fLX * kHot.m_mWorld[0][1] + fLY * kHot.m_mWorld[1][1] + kHot.m_mWorld[2][1];
+        const float fZ = fLX * kHot.m_mWorld[0][2] + fLY * kHot.m_mWorld[1][2] + kHot.m_mWorld[2][2];
+        bSet = bSet || fZ != 0.0f;
+        const float fInvZ = fZ != 0.0f ? -1.0f / fZ : 0.0f;
+        const float fPX = (fX * fInvZ + 1.0f) * fW * 0.5f;
+        const float fPY = (1.0f - fY * fInvZ) * fH * 0.5f;
+        if (!i || fPX < pfOut[0])
+        {
+            pfOut[0] = fPX;
+        }
+        if (!i || fPY < pfOut[1])
+        {
+            pfOut[1] = fPY;
+        }
+        if (!i || fPX > pfOut[2])
+        {
+            pfOut[2] = fPX;
+        }
+        if (!i || fPY > pfOut[3])
+        {
+            pfOut[3] = fPY;
+        }
+    }
+    return bSet;
+}
+
+struct ScanVisitor : RedLayoutVisitor
+{
+    unsigned int uiActiveFlashy;
+
+    virtual void Visit(RedInterfaceElement* pElement, const char* pcScreen, unsigned int uiGroup,
+                       const char* pcPath, const PblMatrix&, float, float, bool, bool, unsigned char)
+    {
+        if (pElement->IsFlashyText() &&
+            FlashyTextManager::IsElementActive(static_cast<FlashyTextElement*>(pElement)))
+        {
+            ++uiActiveFlashy;
+        }
+        char acPath[160];
+        MakePath(acPath, sizeof(acPath), pcScreen, uiGroup, pcPath);
+        AddEngine(pElement, acPath);
+        for (unsigned int i = 0; i < suHud; ++i)
+        {
+            if (saHud[i].pElement == pElement && !saHud[i].acPath[0])
+            {
+                MakePath(saHud[i].acPath, sizeof(saHud[i].acPath), pcScreen, uiGroup, pcPath);
+            }
+        }
+    }
+};
+
+struct ElementVisitor : RedLayoutVisitor
+{
+    Json* pJson;
+    float fDpPerPx;
+
+    void Rects(const PblMatrix& mContext, const float* pfLocal)
+    {
+        FILE* pFile = pJson->pFile;
+        float afPx[4];
+        RedInterfaceScreen::ProjectRectBox(mContext, pfLocal[0], pfLocal[1], pfLocal[2], pfLocal[3],
+                                           afPx[0], afPx[1], afPx[2], afPx[3]);
+        float afDp[4];
+        float afLayout[4];
+        for (unsigned int i = 0; i < 4; ++i)
+        {
+            afDp[i] = afPx[i] * fDpPerPx;
+            afLayout[i] = RedInterfaceScreen::ScreenToLayout(afPx[i]);
+        }
+        fputs(",\"rect_px\":", pFile);
+        F3Array(pFile, afPx, 4);
+        fputs(",\"rect_dp\":", pFile);
+        F3Array(pFile, afDp, 4);
+        fputs(",\"rect_layout\":", pFile);
+        F3Array(pFile, afLayout, 4);
+    }
+
+    void Text(RedTextElement* pText)
+    {
+        FILE* pFile = pJson->pFile;
+        fputs(",\"text\":", pFile);
+        Str16(pFile, pText->m_text.GetData());
+        pText->GetWrappedText(sausLines, sizeof(sausLines) / sizeof(sausLines[0]));
+        fputs(",\"lines\":", pFile);
+        Str16(pFile, sausLines);
+        fprintf(pFile, ",\"num_lines\":%u,\"extent\":%d,\"max_line_extent\":%u",
+                (unsigned int)pText->m_uiNumLines, (int)pText->m_iTextExtent,
+                (unsigned int)pText->m_uiMaxLineExtent);
+        const RedFont* pFont = pText->GetFont();
+        fputs(",\"font\":", pFile);
+        if (!pFont)
+        {
+            fputs("null", pFile);
+        }
+        else if (FontName(pFont->m_crcName))
+        {
+            Str(pFile, FontName(pFont->m_crcName));
+        }
+        else
+        {
+            Hash(pFile, pFont->m_crcName);
+        }
+        fputs(",\"font_h\":", pFile);
+        if (pFont)
+        {
+            fprintf(pFile, "%u", (unsigned int)pFont->GetHeight());
+        }
+        else
+        {
+            fputs("null", pFile);
+        }
+        RedTextElement::TextHAlignT eH;
+        RedTextElement::TextVAlignT eV;
+        pText->GetTextAlign(eH, eV);
+        unsigned int uiBoxW, uiBoxH;
+        pText->GetTextBox(uiBoxW, uiBoxH);
+        fprintf(pFile, ",\"align\":[%d,%d],\"box\":[%u,%u],\"scale\":", (int)eH, (int)eV, uiBoxW,
+                uiBoxH);
+        const float afScale[2] = { pText->m_fScaleX, pText->m_fScaleY };
+        F6Array(pFile, afScale, 2);
+        fprintf(pFile, ",\"leading\":%d,\"spacing\":%d,\"break\":%u,\"clip\":%u",
+                (int)pText->m_leading, (int)pText->m_iSpacing, (unsigned int)pText->m_break,
+                (unsigned int)pText->m_clip);
+    }
+
+    void Flashy(FlashyTextElement* pFlashy, const PblMatrix& mContext)
+    {
+        FILE* pFile = pJson->pFile;
+        fputs(",\"flashy\":{\"left\":", pFile);
+        Hash(pFile, pFlashy->mHashLeft);
+        fputs(",\"mid\":", pFile);
+        Hash(pFile, pFlashy->mHashMid);
+        fputs(",\"right\":", pFile);
+        Hash(pFile, pFlashy->mHashRight);
+        fputs(",\"left_name\":", pFile);
+        Str(pFile, TextureName(pFlashy->mHashLeft));
+        fputs(",\"mid_name\":", pFile);
+        Str(pFile, TextureName(pFlashy->mHashMid));
+        fputs(",\"right_name\":", pFile);
+        Str(pFile, TextureName(pFlashy->mHashRight));
+        fprintf(pFile, ",\"offset\":[%d,%d],\"expand\":[%d,%d],\"width\":%u,\"tail\":%u,\"state\":%u,\"time\":",
+                (int)pFlashy->mBGOffsetX, (int)pFlashy->mBGOffsetY, (int)pFlashy->mBGExpandX,
+                (int)pFlashy->mBGExpandY, (unsigned int)pFlashy->mWidth, (unsigned int)pFlashy->mTail,
+                (unsigned int)pFlashy->mState);
+        F6(pFile, pFlashy->mTime);
+        fputs(",\"flipped\":", pFile);
+        Bool(pFile, pFlashy->mFlipped != 0);
+        fputs(",\"xflipped\":", pFile);
+        Bool(pFile, pFlashy->mXFlipped != 0);
+        fputs(",\"right_justify\":", pFile);
+        Bool(pFile, pFlashy->mRightJustifyBG != 0);
+        fputs(",\"draw_bg\":", pFile);
+        Bool(pFile, pFlashy->mDrawBG != 0);
+        fputs(",\"bg\":", pFile);
+        float fLeft, fTop, fRight, fBottom;
+        FlashyTextElement::BGQuad akQuad[3];
+        if (pFlashy->GetBGLayout(fLeft, fTop, fRight, fBottom, akQuad))
+        {
+            fputc('[', pFile);
+            for (int i = 0; i < 3; ++i)
+            {
+                Comma(pFile, i);
+                float afPx[4];
+                RedInterfaceScreen::ProjectRectBox(mContext, akQuad[i].fX0, akQuad[i].fY0,
+                                                   akQuad[i].fX1, akQuad[i].fY1, afPx[0], afPx[1],
+                                                   afPx[2], afPx[3]);
+                const float afLocal[4] = { akQuad[i].fX0, akQuad[i].fY0, akQuad[i].fX1,
+                                           akQuad[i].fY1 };
+                fputs("{\"texture\":", pFile);
+                Hash(pFile, akQuad[i].uHash);
+                fputs(",\"local\":", pFile);
+                F3Array(pFile, afLocal, 4);
+                fputs(",\"px\":", pFile);
+                F3Array(pFile, afPx, 4);
+                fputc('}', pFile);
+            }
+            fputc(']', pFile);
+        }
+        else
+        {
+            fputs("null", pFile);
+        }
+        fputc('}', pFile);
+    }
+
+    void HotSpot(RedHotSpot* pHot, const PblMatrix& mContext)
+    {
+        FILE* pFile = pJson->pFile;
+        fputs(",\"hotspot\":", pFile);
+        if (!pHot)
+        {
+            fputs("null", pFile);
+            return;
+        }
+        const float afLocal[4] = { pHot->m_fLeft, pHot->m_fTop, pHot->m_fRight, pHot->m_fBottom };
+        float afPx[4];
+        RedInterfaceScreen::ProjectRectBox(mContext, afLocal[0], afLocal[1], afLocal[2], afLocal[3],
+                                           afPx[0], afPx[1], afPx[2], afPx[3]);
+        float afWorld[4];
+        const bool bWorld = WorldBox(*pHot, afWorld);
+        fputs("{\"local\":", pFile);
+        F3Array(pFile, afLocal, 4);
+        fputs(",\"px\":", pFile);
+        F3Array(pFile, afPx, 4);
+        fputs(",\"world_px\":", pFile);
+        if (bWorld)
+        {
+            F3Array(pFile, afWorld, 4);
+        }
+        else
+        {
+            fputs("null", pFile);
+        }
+        fputc('}', pFile);
+    }
+
+    virtual void Visit(RedInterfaceElement* pElement, const char* pcScreen, unsigned int uiGroup,
+                       const char* pcPath, const PblMatrix& mContext, float fSX, float fSY,
+                       bool bEnabled, bool bVisible, unsigned char ucAlpha)
+    {
+        FILE* pFile = pJson->pFile;
+        Sep(*pJson);
+        char acPath[160];
+        MakePath(acPath, sizeof(acPath), pcScreen, uiGroup, pcPath);
+        fputs("{\"path\":", pFile);
+        Str(pFile, acPath);
+        fputs(",\"parent\":", pFile);
+        unsigned int uiIndex = uiGroup;
+        if (strcmp(pcPath, "root") == 0)
+        {
+            fputs("null", pFile);
+        }
+        else
+        {
+            const char* pcDot = strrchr(pcPath, '.');
+            char acParent[160];
+            if (pcDot)
+            {
+                snprintf(acParent, sizeof(acParent), "%s/%u/%.*s", pcScreen, uiGroup,
+                         (int)(pcDot - pcPath), pcPath);
+                uiIndex = (unsigned int)strtoul(pcDot + 1, 0, 10);
+            }
+            else
+            {
+                MakePath(acParent, sizeof(acParent), pcScreen, uiGroup, "root");
+                uiIndex = (unsigned int)strtoul(pcPath, 0, 10);
+            }
+            Str(pFile, acParent);
+        }
+        fprintf(pFile, ",\"index\":%u,\"crc\":", uiIndex);
+        Hash(pFile, pElement->m_crcName);
+        fputs(",\"type\":", pFile);
+        Str(pFile, TypeName(pElement));
+        fputs(",\"on\":", pFile);
+        Bool(pFile, bEnabled);
+        fputs(",\"vis\":", pFile);
+        Bool(pFile, bVisible);
+        fprintf(pFile, ",\"alpha\":%u,\"color\":[%u,%u,%u,%u]", (unsigned int)ucAlpha,
+                (unsigned int)pElement->m_color.r, (unsigned int)pElement->m_color.g,
+                (unsigned int)pElement->m_color.b, (unsigned int)pElement->m_color.a);
+        fputs(",\"mirrored\":", pFile);
+        Bool(pFile, pElement->IsMirrored());
+        unsigned int uiFirst;
+        unsigned int uiEnd;
+        AliasRange(pElement, uiFirst, uiEnd);
+        fputs(",\"lua\":[", pFile);
+        const char* pcPrev = 0;
+        for (unsigned int i = uiFirst; i < uiEnd; ++i)
+        {
+            const char* pcAlias = sacAliasText + saAlias[i].uiPath;
+            if (pcPrev && strcmp(pcPrev, pcAlias) == 0)
+            {
+                continue;
+            }
+            Comma(pFile, pcPrev != 0);
+            Str(pFile, pcAlias);
+            pcPrev = pcAlias;
+        }
+        fputs("],\"ui_hide\":", pFile);
+        WriteScalar(pFile, uiFirst < uiEnd ? &saAlias[uiFirst].kHide : 0);
+        fputs(",\"ui_want\":", pFile);
+        WriteScalar(pFile, uiFirst < uiEnd ? &saAlias[uiFirst].kWant : 0);
+        const float afXform[7] = { mContext.m[0][0], mContext.m[0][1], mContext.m[1][0],
+                                   mContext.m[1][1], mContext.m[3][0], mContext.m[3][1],
+                                   mContext.m[3][2] };
+        fputs(",\"xform\":{\"m\":", pFile);
+        F6Array(pFile, afXform, 7);
+        fputs(",\"sx\":", pFile);
+        F6(pFile, fSX);
+        fputs(",\"sy\":", pFile);
+        F6(pFile, fSY);
+        fputc('}', pFile);
+
+        float afLocal[4];
+        if (pElement->IsBitmap())
+        {
+            RedBitmapElement* pBitmap = static_cast<RedBitmapElement*>(pElement);
+            pBitmap->GetRect(afLocal[0], afLocal[1], afLocal[2], afLocal[3]);
+            Rects(mContext, afLocal);
+            fputs(",\"texture\":", pFile);
+            if (pBitmap->m_pInterfaceBitmapShader)
+            {
+                Texture(pFile, pBitmap->m_pInterfaceBitmapShader->GetTexture());
+            }
+            else
+            {
+                fputs("null,\"texture_name\":null", pFile);
+            }
+            float afUv[4];
+            pBitmap->GetTexCoords(afUv[0], afUv[1], afUv[2], afUv[3]);
+            fputs(",\"uv\":", pFile);
+            F6Array(pFile, afUv, 4);
+        }
+        else if (pElement->IsBorderElement())
+        {
+            RedBorderElement* pBorder = static_cast<RedBorderElement*>(pElement);
+            float afBorder[2];
+            pBorder->GetBorderRect(afLocal[0], afLocal[1], afLocal[2], afLocal[3], afBorder[0],
+                                   afBorder[1]);
+            Rects(mContext, afLocal);
+            float afUv[6];
+            pBorder->GetBorderTexCoords(afUv[0], afUv[1], afUv[2], afUv[3], afUv[4], afUv[5]);
+            const RedTexture* pTexture = pBorder->GetTexture();
+            fputs(",\"border\":{\"local\":", pFile);
+            F3Array(pFile, afLocal, 4);
+            fputs(",\"size\":", pFile);
+            F3Array(pFile, afBorder, 2);
+            fputs(",\"uv\":", pFile);
+            F6Array(pFile, afUv, 4);
+            fputs(",\"border_uv\":", pFile);
+            F6Array(pFile, afUv + 4, 2);
+            fputs(",\"texture\":", pFile);
+            if (pTexture)
+            {
+                Texture(pFile, pTexture->GetName());
+            }
+            else
+            {
+                fputs("null,\"texture_name\":null", pFile);
+            }
+            fputc('}', pFile);
+        }
+        else if (pElement->IsText())
+        {
+            RedTextElement* pText = static_cast<RedTextElement*>(pElement);
+            if (pText->GetFont())
+            {
+                pText->GetRect(afLocal[0], afLocal[1], afLocal[2], afLocal[3]);
+                Rects(mContext, afLocal);
+            }
+            Text(pText);
+            if (pElement->IsFlashyText())
+            {
+                Flashy(static_cast<FlashyTextElement*>(pElement), mContext);
+            }
+        }
+        HotSpot(pElement->m_pHotSpot, mContext);
+        fputc('}', pFile);
+    }
+};
+
+void FillHud()
+{
+    suHud = 0;
+    if (!sbMission)
+    {
+        return;
+    }
+    for (HUD::Element* pElement = HUD::Element::GetFirst(); pElement;
+         pElement = HUD::Element::GetNext(pElement))
+    {
+        if (suHud >= kMaxHud)
+        {
+            sbTruncated = true;
+            break;
+        }
+        saHud[suHud].pElement = &pElement->GetRedInterfaceElement();
+        saHud[suHud].acPath[0] = 0;
+        ++suHud;
+    }
+}
+
+void WriteHud(Json& j)
+{
+    Key(j, "hud");
+    Begin(j, '[');
+    unsigned int i = 0;
+    for (HUD::Element* pElement = HUD::Element::GetFirst(); pElement && i < kMaxHud;
+         pElement = HUD::Element::GetNext(pElement), ++i)
+    {
+        const HUD::Item::Factory* pFactory = pElement->GetFactory();
+        Sep(j);
+        fputs("{\"factory\":", j.pFile);
+        Str(j.pFile, pFactory ? pFactory->GetName() : 0);
+        fputs(",\"name\":", j.pFile);
+        Str(j.pFile, pElement->GetName());
+        fputs(",\"path\":", j.pFile);
+        Str(j.pFile, saHud[i].acPath[0] ? saHud[i].acPath : 0);
+        fputc('}', j.pFile);
+    }
+    End(j, ']');
+}
+
+int CompareNames(const void* pA, const void* pB);
+
+bool Letter(char c)
+{
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+}
+
+bool Digits(const char* pc)
+{
+    return pc[0] && strspn(pc, "0123456789") == strlen(pc);
+}
+
+bool FormItem(lua_State* L, const char* pcTable, const char* pcPart, const char* pcTag, char* pcPath,
+              size_t uiCap)
+{
+    const int iTop = lua_gettop(L);
+    for (int i = 1;; ++i)
+    {
+        lua_settop(L, iTop);
+        if (!Global(L, pcTable) || !Field(L, "uiForms") || !Index(L, i))
+        {
+            lua_settop(L, iTop);
+            return false;
+        }
+        if (Field(L, pcPart) && Field(L, pcTag))
+        {
+            snprintf(pcPath, uiCap, "%s.uiForms[%d].%s.%s", pcTable, i, pcPart, pcTag);
+            return true;
+        }
+    }
+}
+
+bool OpenList(lua_State* L, const char* pcTable, char* pcPath, size_t uiCap)
+{
+    const int iTop = lua_gettop(L);
+    for (int i = 1;; ++i)
+    {
+        lua_settop(L, iTop);
+        if (!Global(L, pcTable) || !Field(L, "uiForms") || !Index(L, i))
+        {
+            lua_settop(L, iTop);
+            return false;
+        }
+        if (!Field(L, "dropdowns"))
+        {
+            continue;
+        }
+        const int iDrops = lua_gettop(L);
+        const char* pcBest = 0;
+        lua_pushnil(L);
+        while (lua_next(L, iDrops))
+        {
+            if (lua_type(L, -2) == LUA_TSTRING && lua_type(L, -1) == LUA_TTABLE &&
+                Truthy(L, lua_gettop(L), "expanded") && Truthy(L, lua_gettop(L), "listbox"))
+            {
+                const char* pcKey = lua_tostring(L, -2);
+                if (!pcBest || strcmp(pcKey, pcBest) < 0)
+                {
+                    pcBest = pcKey;
+                }
+            }
+            lua_pop(L, 1);
+        }
+        if (pcBest && Field(L, pcBest) && Field(L, "listbox"))
+        {
+            snprintf(pcPath, uiCap, "%s.uiForms[%d].dropdowns.%s.listbox", pcTable, i, pcBest);
+            return true;
+        }
+    }
+}
+
+bool Append(char* pcPath, size_t uiCap, const char* pcFormat, const char* pcText, int iValue)
+{
+    const size_t uiLen = strlen(pcPath);
+    const int iWritten = pcText ? snprintf(pcPath + uiLen, uiCap - uiLen, pcFormat, pcText)
+                                : snprintf(pcPath + uiLen, uiCap - uiLen, pcFormat, iValue);
+    return iWritten >= 0 && uiLen + (size_t)iWritten < uiCap;
+}
+
+const void* ResolveMirror(lua_State* L, const char* pcTable, const char* pcId, char* pcPath, size_t uiCap)
+{
+    if (!Letter(pcId[0]) || !Letter(pcId[1]) || pcId[2] != '_' || !pcId[3] || strlen(pcId) >= 64)
+    {
+        return 0;
+    }
+    const char acKind[3] = { pcId[0], pcId[1], 0 };
+    const char* pcRest = pcId + 3;
+    bool bFound = false;
+    if (strcmp(acKind, "vb") == 0 || strcmp(acKind, "bt") == 0)
+    {
+        const char* pcPart = acKind[0] == 'v' ? "buttons" : "uiButtons";
+        bFound = Global(L, pcTable) && Field(L, pcPart) && Field(L, pcRest);
+        snprintf(pcPath, uiCap, "%s.%s.%s", pcTable, pcPart, pcRest);
+    }
+    else if (strcmp(acKind, "dd") == 0)
+    {
+        bFound = FormItem(L, pcTable, "dropdowns", pcRest, pcPath, uiCap) && Field(L, "button") &&
+                 Append(pcPath, uiCap, ".button", 0, 0);
+    }
+    else if (strcmp(acKind, "sl") == 0)
+    {
+        bFound = FormItem(L, pcTable, "sliders", pcRest, pcPath, uiCap);
+    }
+    else if (strcmp(acKind, "rb") == 0)
+    {
+        const char* pcUnder = strrchr(pcRest, '_');
+        if (pcUnder && pcUnder > pcRest && Digits(pcUnder + 1))
+        {
+            char acTag[64];
+            snprintf(acTag, sizeof(acTag), "%.*s", (int)(pcUnder - pcRest), pcRest);
+            const int iItem = atoi(pcUnder + 1);
+            bFound = FormItem(L, pcTable, "radiobuttons", acTag, pcPath, uiCap) && Index(L, iItem) &&
+                     Field(L, "radiobutton") && Append(pcPath, uiCap, "[%d]", 0, iItem) &&
+                     Append(pcPath, uiCap, ".radiobutton", 0, 0);
+        }
+    }
+    else if (strcmp(acKind, "li") == 0 && Digits(pcRest))
+    {
+        if (OpenList(L, pcTable, pcPath, uiCap))
+        {
+            const int iList = lua_gettop(L);
+            int iFirst = 1;
+            lua_pushvalue(L, iList);
+            if (Field(L, "Layout"))
+            {
+                const LuaScalar kFirst = ReadScalar(L, lua_gettop(L), "FirstShownIdx");
+                if (kFirst.iType == LUA_TNUMBER)
+                {
+                    iFirst = (int)kFirst.dValue;
+                }
+            }
+            lua_settop(L, iList);
+            const int iRow = atoi(pcRest) - iFirst + 1;
+            bFound = iRow >= 1 && Index(L, iRow) && Append(pcPath, uiCap, "[%d]", 0, iRow);
+        }
+    }
+    else if (strcmp(acKind, "ls") == 0 && strcmp(pcRest, "bar") == 0)
+    {
+        bFound = OpenList(L, pcTable, pcPath, uiCap) && Field(L, "sliderbg") &&
+                 Append(pcPath, uiCap, ".sliderbg", 0, 0);
+    }
+    return bFound ? ElementOf(L, lua_gettop(L)) : 0;
+}
+
+struct RmlVisitor : UiSystem::UiDocVisitor
+{
+    Json* pJson;
+    bool bOpen;
+    float fLeft;
+    float fTop;
+    float fDpRatio;
+    unsigned int uiIndex;
+
+    virtual void Frame(bool bHaveRect, int iLeft, int iTop, int iWidth, int iHeight, float fRatio)
+    {
+        FILE* pFile = pJson->pFile;
+        Key(*pJson, "rml_frame");
+        fputs("{\"available\":true,\"rect\":", pFile);
+        if (bHaveRect)
+        {
+            fprintf(pFile, "[%d,%d,%d,%d],\"dp_ratio\":", iLeft, iTop, iWidth, iHeight);
+            F6(pFile, fRatio);
+        }
+        else
+        {
+            fputs("null,\"dp_ratio\":null", pFile);
+        }
+        fputc('}', pFile);
+        fLeft = (float)iLeft;
+        fTop = (float)iTop;
+        fDpRatio = bHaveRect ? fRatio : 0.0f;
+        Key(*pJson, "rml");
+        Begin(*pJson, '[');
+        bOpen = true;
+    }
+
+    void Value(const UiSystem::UiDumpValue& kValue)
+    {
+        FILE* pFile = pJson->pFile;
+        if (kValue.iKind == UiSystem::UI_NUMBER)
+        {
+            D6(pFile, kValue.dNumber);
+        }
+        else if (kValue.iKind == UiSystem::UI_BOOL)
+        {
+            Bool(pFile, kValue.bValue);
+        }
+        else
+        {
+            Str(pFile, kValue.pcText);
+        }
+    }
+
+    void Values(const UiSystem::UiDocInfo& kInfo)
+    {
+        FILE* pFile = pJson->pFile;
+        fputs(",\"values\":{", pFile);
+        int i = 0;
+        int iCount = 0;
+        while (i < kInfo.iValueCount)
+        {
+            const UiSystem::UiDumpValue& kValue = kInfo.pkValues[i++];
+            Comma(pFile, iCount++);
+            Str(pFile, kValue.pcKey);
+            fputc(':', pFile);
+            if (kValue.iKind != UiSystem::UI_LIST)
+            {
+                Value(kValue);
+                continue;
+            }
+            const int iRecords = (int)kValue.dNumber;
+            fputc('[', pFile);
+            for (int iRecord = 0; iRecord < iRecords; ++iRecord)
+            {
+                Comma(pFile, iRecord);
+                fputc('{', pFile);
+                int iField = 0;
+                while (i < kInfo.iValueCount && kInfo.pkValues[i].iRecord == iRecord)
+                {
+                    const UiSystem::UiDumpValue& kField = kInfo.pkValues[i++];
+                    Comma(pFile, iField++);
+                    Str(pFile, kField.pcKey);
+                    fputc(':', pFile);
+                    Value(kField);
+                }
+                fputc('}', pFile);
+            }
+            fputc(']', pFile);
+        }
+        fputc('}', pFile);
+    }
+
+    void Held(const char* pcTable)
+    {
+        FILE* pFile = pJson->pFile;
+        const size_t uiLen = strlen(pcTable);
+        unsigned int uiCount = 0;
+        for (unsigned int i = 0; i < suAlias; ++i)
+        {
+            const char* pcAlias = sacAliasText + saAlias[i].uiPath;
+            const LuaScalar& kHide = saAlias[i].kHide;
+            const bool bHeld = kHide.iType != LUA_TNIL && kHide.iType != LUA_TNONE &&
+                               !(kHide.iType == LUA_TBOOLEAN && kHide.dValue == 0.0);
+            if (!bHeld || strncmp(pcAlias, pcTable, uiLen) != 0 ||
+                (pcAlias[uiLen] != '.' && pcAlias[uiLen] != '[' && pcAlias[uiLen] != 0))
+            {
+                continue;
+            }
+            const char* pcEngine = EnginePath(saAlias[i].pElement);
+            if (pcEngine && uiCount >= kMaxEngine)
+            {
+                sbTruncated = true;
+                break;
+            }
+            if (pcEngine)
+            {
+                sapcHeld[uiCount++] = pcEngine;
+            }
+        }
+        qsort(sapcHeld, uiCount, sizeof(sapcHeld[0]), CompareNames);
+        fputs(",\"held\":[", pFile);
+        const char* pcPrev = 0;
+        for (unsigned int i = 0; i < uiCount; ++i)
+        {
+            if (pcPrev && strcmp(pcPrev, sapcHeld[i]) == 0)
+            {
+                continue;
+            }
+            Comma(pFile, pcPrev != 0);
+            Str(pFile, sapcHeld[i]);
+            pcPrev = sapcHeld[i];
+        }
+        fputc(']', pFile);
+    }
+
+    void Source(const char* pcToken, const char* pcSource, const Rml::Rectanglef* pRect)
+    {
+        FILE* pFile = pJson->pFile;
+        const char* pcLvl = pcSource && strncmp(pcSource, "lvl:", 4) == 0 ? pcSource + 4 : 0;
+        fputs("{\"token\":", pFile);
+        Str(pFile, pcToken);
+        fputs(",\"lvl\":", pFile);
+        Str(pFile, pcLvl);
+        fputs(",\"hash\":", pFile);
+        if (pcLvl)
+        {
+            Hash(pFile, pcLvl[0] == '#' ? (unsigned int)strtoul(pcLvl + 1, 0, 16)
+                                        : (unsigned int)PblHash(pcLvl));
+        }
+        else
+        {
+            fputs("null", pFile);
+        }
+        fputs(",\"uv\":", pFile);
+        if (pRect)
+        {
+            const float afUv[4] = { pRect->Left(), pRect->Top(), pRect->Width(), pRect->Height() };
+            F3Array(pFile, afUv, 4);
+        }
+        else
+        {
+            fputs("null", pFile);
+        }
+        fputc('}', pFile);
+    }
+
+    void Image(Rml::Element* pElement)
+    {
+        FILE* pFile = pJson->pFile;
+        const Rml::Property* pProperty = pElement->GetProperty(Rml::PropertyId::Decorator);
+        if (!pProperty || pProperty->value.GetType() != Rml::Variant::DECORATORSPTR ||
+            !pProperty->value.GetReference<Rml::DecoratorsPtr>())
+        {
+            return;
+        }
+        const Rml::String& kValue = pProperty->value.GetReference<Rml::DecoratorsPtr>()->value;
+        fputs(",\"image\":{\"decorator\":", pFile);
+        Str(pFile, kValue.c_str());
+        fputs(",\"sources\":[", pFile);
+        const Rml::StyleSheet* pSheet = pElement->GetStyleSheet();
+        int iCount = 0;
+        size_t i = 0;
+        while (i < kValue.size())
+        {
+            const size_t uiEnd = kValue.find_first_of("(), \t", i);
+            const size_t uiStop = uiEnd == Rml::String::npos ? kValue.size() : uiEnd;
+            if (uiStop > i)
+            {
+                const Rml::String kToken = kValue.substr(i, uiStop - i);
+                if (kToken.compare(0, 4, "lvl:") == 0)
+                {
+                    Comma(pFile, iCount++);
+                    Source(kToken.c_str(), kToken.c_str(), 0);
+                }
+                else if (const Rml::Sprite* pSprite = pSheet ? pSheet->GetSprite(kToken) : 0)
+                {
+                    Comma(pFile, iCount++);
+                    Source(kToken.c_str(),
+                           pSprite->sprite_sheet ? pSprite->sprite_sheet->texture_source.GetSource().c_str() : 0,
+                           &pSprite->rectangle);
+                }
+            }
+            i = uiStop + 1;
+        }
+        fputs("]}", pFile);
+    }
+
+    void Mirror(const char* pcTable, const Rml::String& kId)
+    {
+        lua_State* L = LuaHelper::mState;
+        if (!L || kId.empty())
+        {
+            return;
+        }
+        const int iTop = lua_gettop(L);
+        char acLua[kPathCap];
+        acLua[0] = 0;
+        const void* pElement = ResolveMirror(L, pcTable, kId.c_str(), acLua, sizeof(acLua));
+        lua_settop(L, iTop);
+        const char* pcEngine = pElement ? EnginePath(pElement) : 0;
+        if (!pcEngine)
+        {
+            return;
+        }
+        FILE* pFile = pJson->pFile;
+        fputs(",\"mirror\":{\"via\":\"id\",\"engine\":", pFile);
+        Str(pFile, pcEngine);
+        fputs(",\"lua\":", pFile);
+        Str(pFile, acLua);
+        fputc('}', pFile);
+    }
+
+    void Transformed(Rml::Element* pElement)
+    {
+        const Rml::TransformState* pState = pElement->GetTransformState();
+        const Rml::Matrix4f* pMatrix = pState ? pState->GetTransform() : 0;
+        if (!pMatrix)
+        {
+            return;
+        }
+        FILE* pFile = pJson->pFile;
+        Rml::Rectanglef kBox;
+        if (Rml::ElementUtilities::GetBoundingBox(kBox, pElement, Rml::BoxArea::Border))
+        {
+            const float afPx[4] = { kBox.Left() + fLeft, kBox.Top() + fTop, kBox.Right() + fLeft,
+                                    kBox.Bottom() + fTop };
+            fputs(",\"rect_px_xf\":", pFile);
+            F3Array(pFile, afPx, 4);
+            fputs(",\"rect_dp_xf\":", pFile);
+            if (fDpRatio > 0.0f)
+            {
+                const float afDp[4] = { kBox.Left() / fDpRatio, kBox.Top() / fDpRatio, kBox.Right() / fDpRatio,
+                                        kBox.Bottom() / fDpRatio };
+                F3Array(pFile, afDp, 4);
+            }
+            else
+            {
+                fputs("null", pFile);
+            }
+        }
+        else
+        {
+            fputs(",\"rect_px_xf\":null,\"rect_dp_xf\":null", pFile);
+        }
+        float afMatrix[16];
+        for (int iRow = 0; iRow < 4; ++iRow)
+        {
+            for (int iCol = 0; iCol < 4; ++iCol)
+            {
+                afMatrix[iRow * 4 + iCol] = pMatrix->GetRow(iRow)[iCol];
+            }
+        }
+        fputs(",\"transform\":", pFile);
+        F6Array(pFile, afMatrix, 16);
+    }
+
+    void Walk(Rml::Element* pElement, int iParent, const char* pcTable, bool bDocVisible)
+    {
+        FILE* pFile = pJson->pFile;
+        const unsigned int uiSelf = uiIndex++;
+        fprintf(pFile, "%s\n{\"index\":%u,\"parent\":", uiSelf ? "," : "", uiSelf);
+        if (iParent < 0)
+        {
+            fputs("null", pFile);
+        }
+        else
+        {
+            fprintf(pFile, "%d", iParent);
+        }
+        fputs(",\"tag\":", pFile);
+        Str(pFile, pElement->GetTagName().c_str());
+        const Rml::String& kId = pElement->GetId();
+        fputs(",\"id\":", pFile);
+        Str(pFile, kId.empty() ? 0 : kId.c_str());
+        fputs(",\"class\":[", pFile);
+        const Rml::String kClasses = pElement->GetClassNames();
+        const char* apcClass[64];
+        char acClasses[1024];
+        unsigned int uiClasses = 0;
+        strlcpy(acClasses, kClasses.c_str(), sizeof(acClasses));
+        for (char* pc = strtok(acClasses, " "); pc && uiClasses < 64; pc = strtok(0, " "))
+        {
+            apcClass[uiClasses++] = pc;
+        }
+        qsort(apcClass, uiClasses, sizeof(apcClass[0]), CompareNames);
+        for (unsigned int i = 0; i < uiClasses; ++i)
+        {
+            Comma(pFile, i);
+            Str(pFile, apcClass[i]);
+        }
+        fputc(']', pFile);
+        const Rml::Vector2f kOffset = pElement->GetAbsoluteOffset(Rml::BoxArea::Border);
+        const Rml::Vector2f kSize = pElement->GetBox().GetSize(Rml::BoxArea::Border);
+        const float afPx[4] = { kOffset.x + fLeft, kOffset.y + fTop, kOffset.x + fLeft + kSize.x,
+                                kOffset.y + fTop + kSize.y };
+        fputs(",\"rect_px\":", pFile);
+        F3Array(pFile, afPx, 4);
+        fputs(",\"rect_dp\":", pFile);
+        if (fDpRatio > 0.0f)
+        {
+            const float afDp[4] = { (afPx[0] - fLeft) / fDpRatio, (afPx[1] - fTop) / fDpRatio,
+                                    (afPx[2] - fLeft) / fDpRatio, (afPx[3] - fTop) / fDpRatio };
+            F3Array(pFile, afDp, 4);
+        }
+        else
+        {
+            fputs("null", pFile);
+        }
+        Transformed(pElement);
+        fputs(",\"visible\":", pFile);
+        Bool(pFile, bDocVisible && pElement->IsVisible(true));
+        fputs(",\"opacity\":", pFile);
+        F6(pFile, pElement->GetComputedValues().opacity());
+        if (Rml::ElementText* pText = dynamic_cast<Rml::ElementText*>(pElement))
+        {
+            fputs(",\"text\":", pFile);
+            Str(pFile, pText->GetText().c_str());
+            fputs(",\"lines\":[", pFile);
+            const Rml::ElementText::LineList& kLines = pText->GetLines();
+            for (size_t i = 0; i < kLines.size(); ++i)
+            {
+                Comma(pFile, (int)i);
+                fputs("{\"text\":", pFile);
+                Str(pFile, kLines[i].text.c_str());
+                const float afPos[2] = { kLines[i].position.x, kLines[i].position.y };
+                fputs(",\"pos\":", pFile);
+                F3Array(pFile, afPos, 2);
+                fprintf(pFile, ",\"width\":%d}", kLines[i].width);
+            }
+            fputc(']', pFile);
+        }
+        Image(pElement);
+        Mirror(pcTable, kId);
+        fputc('}', pFile);
+        for (int i = 0; i < pElement->GetNumChildren(); ++i)
+        {
+            Walk(pElement->GetChild(i), (int)uiSelf, pcTable, bDocVisible);
+        }
+    }
+
+    virtual void Document(const UiSystem::UiDocInfo& kInfo)
+    {
+        FILE* pFile = pJson->pFile;
+        Sep(*pJson);
+        fputs("{\"model\":", pFile);
+        Str(pFile, kInfo.pcModel);
+        fputs(",\"table\":", pFile);
+        Str(pFile, kInfo.pcTable);
+        fputs(",\"popup\":", pFile);
+        Bool(pFile, kInfo.bPopup);
+        fputs(",\"visible\":", pFile);
+        Bool(pFile, kInfo.bVisible);
+        Values(kInfo);
+        Held(kInfo.pcTable);
+        fputs(",\"elements\":[", pFile);
+        uiIndex = 0;
+        Walk(kInfo.pDocument, -1, kInfo.pcTable, kInfo.bVisible);
+        fputs("\n]}", pFile);
+    }
+};
+
+bool WriteRml(Json& j)
+{
+    fflush(j.pFile);
+    const long lStart = ftell(j.pFile);
+    const Json kStart = j;
+    RmlVisitor kVisitor;
+    kVisitor.pJson = &j;
+    kVisitor.bOpen = false;
+    kVisitor.uiIndex = 0;
+    const UiSystem::VisitResult eResult = UiSystem::VisitDocuments(kVisitor);
+    const char* pcError = 0;
+    if (eResult == UiSystem::VISIT_HEAP_FULL)
+    {
+        pcError = "heap";
+        fflush(j.pFile);
+        if (lStart < 0 || _chsize(_fileno(j.pFile), lStart) != 0 || fseek(j.pFile, lStart, SEEK_SET) != 0)
+        {
+            pcError = "heap_truncate_failed";
+        }
+        j = kStart;
+        kVisitor.bOpen = false;
+    }
+    if (kVisitor.bOpen)
+    {
+        End(j, ']');
+    }
+    else
+    {
+        Key(j, "rml_frame");
+        fputs("{\"available\":false,\"rect\":null,\"dp_ratio\":null}", j.pFile);
+        Key(j, "rml");
+        fputs("[]", j.pFile);
+    }
+    if (pcError)
+    {
+        Key(j, "rml_error");
+        Str(j.pFile, pcError);
+        LOG(LogCore, Error, "UiDump RmlUi walk failed: %s", pcError);
+    }
+    return !pcError || strcmp(pcError, "heap") == 0;
+}
+
+void OutPath(char* pcOut, size_t uiCap, const char* pcFile)
+{
+    const size_t uiLen = strlen(gUiDumpDir);
+    const bool bSlash = uiLen && (gUiDumpDir[uiLen - 1] == '\\' || gUiDumpDir[uiLen - 1] == '/');
+    snprintf(pcOut, uiCap, "%s%s%s", gUiDumpDir, bSlash ? "" : "\\", pcFile);
+}
+
+void SetStatus(Item& kItem, const char* pcStatus, const char* pcDetail)
+{
+    if (pcDetail)
+    {
+        snprintf(kItem.acStatus, sizeof(kItem.acStatus), "%s:%s", pcStatus, pcDetail);
+    }
+    else
+    {
+        snprintf(kItem.acStatus, sizeof(kItem.acStatus), "%s", pcStatus);
+    }
+}
+
+void Dump(Item& kItem)
+{
+    const char* pcCur = Current();
+    const char* pcPopup = GuiManager::Instance(0)->mCurrentPopup;
+    if (kItem.pcHookError)
+    {
+        SetStatus(kItem, "hook_error", kItem.pcHookError);
+    }
+    else if (kItem.acPopup[0] && !Same(pcPopup, kItem.acPopup))
+    {
+        SetStatus(kItem, "popup_not_open", pcPopup);
+    }
+    else if (seKind == KIND_PLAY || Same(pcCur, kItem.acScreen))
+    {
+        SetStatus(kItem, "ok", 0);
+    }
+    else
+    {
+        SetStatus(kItem, "not_current", pcCur);
+    }
+
+    const Frame kFrame = GetFrame();
+    char acError[160] = "";
+    const unsigned int uiW = sbMission ? kFrame.uiBackW : kFrame.uiClientW;
+    const unsigned int uiH = sbMission ? kFrame.uiBackH : kFrame.uiClientH;
+    if (uiW != (unsigned int)pcWidth || uiH != (unsigned int)pcHeight)
+    {
+        snprintf(acError, sizeof(acError), "%s is %ux%u, -resolution asked for %dx%d",
+                 sbMission ? "back buffer" : "client", uiW, uiH, pcWidth, pcHeight);
+        if (strcmp(kItem.acStatus, "ok") == 0)
+        {
+            SetStatus(kItem, "size_mismatch", 0);
+        }
+        else
+        {
+            const size_t uiLen = strlen(kItem.acStatus);
+            snprintf(kItem.acStatus + uiLen, sizeof(kItem.acStatus) - uiLen, ";size_mismatch");
+        }
+    }
+
+    snprintf(kItem.acFile, sizeof(kItem.acFile), "%s.json", kItem.acName);
+    char acPath[512];
+    OutPath(acPath, sizeof(acPath), kItem.acFile);
+    FILE* pFile = fopen(acPath, "wb");
+    if (!pFile)
+    {
+        SetStatus(kItem, "write_failed", 0);
+        kItem.acFile[0] = 0;
+        return;
+    }
+
+    sbTruncated = false;
+    WalkLua();
+    FillHud();
+    suEngine = 0;
+    suEngineText = 0;
+    ScanVisitor kScan;
+    kScan.uiActiveFlashy = 0;
+    RedInterfaceScreen::VisitLayout(kScan);
+    qsort(saEngine, suEngine, sizeof(saEngine[0]), CompareEngine);
+
+    Json j;
+    j.pFile = pFile;
+    j.iDepth = 0;
+    Begin(j, '{');
+    RunHeader(j);
+    Key(j, "screen");
+    Str(pFile, kItem.acName);
+    Key(j, "status");
+    Str(pFile, kItem.acStatus);
+    Key(j, "current");
+    Str(pFile, pcCur);
+    const GuiManager* pGui = GuiManager::Instance(0);
+    Key(j, "popup");
+    Str(pFile, pGui->mCurrentPopup[0] ? pGui->mCurrentPopup : 0);
+    Key(j, "settle");
+    fprintf(pFile, "%u", kSettle);
+    Key(j, "turn");
+    if (sbMission)
+    {
+        fprintf(pFile, "%u", NetGame::GetTurnNumber());
+    }
+    else
+    {
+        fputs("null", pFile);
+    }
+    if (seKind == KIND_PLAY)
+    {
+        Key(j, "spawn_turn");
+        fprintf(pFile, "%u", suSpawnTurn);
+    }
+    if (acError[0])
+    {
+        Key(j, "error");
+        Str(pFile, acError);
+    }
+
+    Key(j, "engine_frame");
+    Begin(j, '{');
+    Key(j, "backbuffer");
+    fprintf(pFile, "[%u,%u]", kFrame.uiBackW, kFrame.uiBackH);
+    Key(j, "client");
+    fprintf(pFile, "[%u,%u]", kFrame.uiClientW, kFrame.uiClientH);
+    Key(j, "present_rect");
+    fprintf(pFile, "[%u,%u,%u,%u]", kFrame.kPresent.uiLeft, kFrame.kPresent.uiTop,
+            kFrame.kPresent.uiWidth, kFrame.kPresent.uiHeight);
+    Key(j, "px_unit");
+    Str(pFile, sbMission ? "client" : "backbuffer");
+    Key(j, "dp_per_px");
+    F6(pFile, kFrame.fDpPerPx);
+    Key(j, "layout");
+    const float afSize[2] = { RedInterfaceScreen::GetLayoutWidth(),
+                              RedInterfaceScreen::GetLayoutHeight() };
+    const float afSafe[2] = {
+        RedInterfaceScreen::ScreenToLayout((float)RedInterfaceScreen::GetScreenWidth() *
+                                           RedInterfaceScreen::GetScreenSafeAreaWidth()),
+        RedInterfaceScreen::ScreenToLayout((float)RedInterfaceScreen::GetScreenHeight() *
+                                           RedInterfaceScreen::GetScreenSafeAreaHeight())
+    };
+    fputs("{\"size\":", pFile);
+    F3Array(pFile, afSize, 2);
+    fputs(",\"safe\":", pFile);
+    F3Array(pFile, afSafe, 2);
+    fputs(",\"scale\":", pFile);
+    F6(pFile, RedInterfaceScreen::GetLayoutScale());
+    fputc('}', pFile);
+    Key(j, "interface");
+    fprintf(pFile, "[%u,%u]", RedInterfaceScreen::GetScreenWidth(),
+            RedInterfaceScreen::GetScreenHeight());
+    End(j, '}');
+
+    Key(j, "screen_info");
+    const float afInfo[5] = { RedInterfaceScreen::GetLayoutWidth(),
+                              RedInterfaceScreen::GetLayoutHeight(),
+                              RedInterfaceScreen::GetScreenBottomV(),
+                              RedInterfaceScreen::GetLayoutAspectCorrection(),
+                              RedInterfaceScreen::ScreenToLayout(
+                                  (float)RedInterfaceScreen::GetScreenWidth()) };
+    F6Array(pFile, afInfo, 5);
+    Key(j, "hudscale");
+    fprintf(pFile, "%u", (unsigned int)DisplayCfg::gDisplay.uiHudScale);
+    Key(j, "hudwidth");
+    fprintf(pFile, "%u", RedInterfaceScreen::GetHudWidthPercent());
+    Key(j, "anim");
+    fputs("{\"rml_time\":", pFile);
+    F6(pFile, (float)((double)gUiDumpUpdates / (double)g_fFixedRate));
+    fprintf(pFile, ",\"updates\":%u,\"active_flashy\":%u", gUiDumpUpdates, kScan.uiActiveFlashy);
+    for (unsigned int i = 0; i < sizeof(kapcPulse) / sizeof(kapcPulse[0]); ++i)
+    {
+        fprintf(pFile, ",\"%s\":", kapcPulse[i]);
+        if (sakPulse[i].iType == LUA_TNUMBER)
+        {
+            D6(pFile, sakPulse[i].dValue);
+        }
+        else
+        {
+            fputs("null", pFile);
+        }
+    }
+    fputc('}', pFile);
+    Key(j, "lua_walk_truncated");
+    Bool(pFile, sbLuaTruncated);
+
+    Key(j, "engine");
+    Begin(j, '[');
+    ElementVisitor kVisitor;
+    kVisitor.pJson = &j;
+    kVisitor.fDpPerPx = kFrame.fDpPerPx;
+    RedInterfaceScreen::VisitLayout(kVisitor);
+    End(j, ']');
+    if (sbMission)
+    {
+        WriteHud(j);
+    }
+    const bool bRmlOk = WriteRml(j);
+    Key(j, "truncated");
+    Bool(pFile, sbTruncated || RedTexture::DumpNamesFull());
+    End(j, '}');
+    fputc('\n', pFile);
+    if (fclose(pFile) != 0 || !bRmlOk)
+    {
+        SetStatus(kItem, "write_failed", 0);
+    }
+}
+
+void WriteIndex()
+{
+    char acPath[512];
+    OutPath(acPath, sizeof(acPath), "index.json");
+    FILE* pFile = fopen(acPath, "wb");
+    if (!pFile)
+    {
+        LOG(LogCore, Error, "UiDump cannot write %s", acPath);
+        return;
+    }
+    Json j;
+    j.pFile = pFile;
+    j.iDepth = 0;
+    Begin(j, '{');
+    RunHeader(j);
+    Key(j, "window");
+    Str(pFile, gUiDumpHidden ? "hidden" : "shown");
+    Key(j, "base");
+    Str(pFile, sacBase);
+    Key(j, "settle");
+    fprintf(pFile, "%u", kSettle);
+    Key(j, "uistate_error");
+    Str(pFile, sacStateError[0] ? sacStateError : 0);
+    Key(j, "truncated");
+    Bool(pFile, sbItemsTruncated);
+    Key(j, "screens");
+    Begin(j, '[');
+    for (unsigned int i = 0; i < suItems; ++i)
+    {
+        const Item& kItem = saItems[i];
+        Sep(j);
+        fprintf(pFile, "{\"order\":%u,\"screen\":", i);
+        Str(pFile, kItem.acName);
+        fputs(",\"file\":", pFile);
+        Str(pFile, kItem.acFile[0] ? kItem.acFile : 0);
+        fputs(",\"status\":", pFile);
+        Str(pFile, kItem.acStatus);
+        fputs(",\"reason\":", pFile);
+        Str(pFile, kItem.pcReason);
+        fputs(",\"base_ok\":", pFile);
+        if (kItem.iBaseOk < 0)
+        {
+            fputs("null", pFile);
+        }
+        else
+        {
+            Bool(pFile, kItem.iBaseOk != 0);
+        }
+        fputc('}', pFile);
+    }
+    End(j, ']');
+    End(j, '}');
+    fputc('\n', pFile);
+    fclose(pFile);
+}
+
+const char* SkipReason(const char* pcName)
+{
+    for (unsigned int i = 0; i < sizeof(kaSkip) / sizeof(kaSkip[0]); ++i)
+    {
+        if (Same(kaSkip[i].pcName, pcName))
+        {
+            return kaSkip[i].pcReason;
+        }
+    }
+    return 0;
+}
+
+Item* AddItem(const char* pcName, size_t uiLen, unsigned int uiVisit)
+{
+    if (suItems >= kMaxItems)
+    {
+        sbItemsTruncated = true;
+        return 0;
+    }
+    Item& kItem = saItems[suItems++];
+    memset(&kItem, 0, sizeof(kItem));
+    if (uiLen >= sizeof(kItem.acScreen))
+    {
+        uiLen = sizeof(kItem.acScreen) - 1;
+    }
+    memcpy(kItem.acScreen, pcName, uiLen);
+    if (uiVisit > 1)
+    {
+        snprintf(kItem.acName, sizeof(kItem.acName), "%s@%u", kItem.acScreen, uiVisit);
+    }
+    else
+    {
+        strlcpy(kItem.acName, kItem.acScreen, sizeof(kItem.acName));
+    }
+    char* pcDot = strchr(kItem.acScreen, '.');
+    if (pcDot)
+    {
+        *pcDot = 0;
+        strlcpy(kItem.acPopup, pcDot + 1, sizeof(kItem.acPopup));
+    }
+    kItem.iBaseOk = -1;
+    return &kItem;
+}
+
+int CompareNames(const void* pA, const void* pB)
+{
+    return strcmp(*(const char* const*)pA, *(const char* const*)pB);
+}
+
+void ExpandAll()
+{
+    static const char* apcNames[kMaxItems];
+    unsigned int uiCount = 0;
+    for (PblList<IFScreen>::Itor it = IFScreen::sAllScreensList.Begin(); it != IFScreen::sAllScreensList.End(); ++it)
+    {
+        if (uiCount >= kMaxItems)
+        {
+            sbItemsTruncated = true;
+            break;
+        }
+        apcNames[uiCount++] = it->GetNameStr();
+    }
+    qsort(apcNames, uiCount, sizeof(apcNames[0]), CompareNames);
+    for (unsigned int i = 0; i < uiCount; ++i)
+    {
+        const char* pcName = apcNames[i];
+        const size_t uiLen = strlen(pcName);
+        Item* pItem = AddItem(pcName, uiLen, 1);
+        if (!pItem)
+        {
+            continue;
+        }
+        bool bDuplicate = false;
+        for (unsigned int j = 0; j < i && !bDuplicate; ++j)
+        {
+            bDuplicate = _stricmp(apcNames[j], pcName) == 0;
+        }
+        if (!UiDumpNameOk(pcName, uiLen))
+        {
+            SetStatus(*pItem, "skipped", 0);
+            pItem->pcReason = "bad name";
+        }
+        else if (bDuplicate)
+        {
+            SetStatus(*pItem, "skipped", 0);
+            pItem->pcReason = "duplicate name";
+        }
+        else if (SkipReason(pItem->acName))
+        {
+            SetStatus(*pItem, "skipped", 0);
+            pItem->pcReason = SkipReason(pItem->acName);
+        }
+    }
+}
+
+void ParseList()
+{
+    suItems = 0;
+    const char* pc = gUiDumpList;
+    while (*pc)
+    {
+        const char* pcEnd = strchr(pc, ',');
+        const size_t uiLen = pcEnd ? (size_t)(pcEnd - pc) : strlen(pc);
+        if (uiLen == 9 && _strnicmp(pc, "all-shell", 9) == 0 && !sbMission)
+        {
+            ExpandAll();
+        }
+        else if (uiLen == 11 && _strnicmp(pc, "all-mission", 11) == 0 && sbMission)
+        {
+            ExpandAll();
+        }
+        else if (uiLen)
+        {
+            size_t uiBase = uiLen;
+            unsigned int uiRepeat = 1;
+            UiDumpItemOk(pc, uiLen, &uiBase, &uiRepeat);
+            for (unsigned int uiVisit = 1; uiVisit <= uiRepeat; ++uiVisit)
+            {
+                Item* pItem = AddItem(pc, uiBase, uiVisit);
+                if (pItem && (Same(pItem->acName, "all-shell") || Same(pItem->acName, "all-mission")))
+                {
+                    SetStatus(*pItem, "not_in_state", 0);
+                }
+            }
+        }
+        pc += uiLen;
+        if (*pc == ',')
+        {
+            ++pc;
+        }
+    }
+}
+
+bool PlayerSpawned()
+{
+    Character* pCharacter = Character::FindPlayer(
+        NetGame::IsEnabled() ? NetGame::GetLocalIndex(0) : PlayerPrefs::FindByViewport(0));
+    return pCharacter && pCharacter->GetUnit();
+}
+
+bool HookDefined(const char* pcName)
+{
+    lua_State* L = LuaHelper::mState;
+    if (!L)
+    {
+        return false;
+    }
+    lua_pushstring(L, pcName);
+    lua_rawget(L, LUA_GLOBALSINDEX);
+    const bool bFunction = lua_isfunction(L, -1) != 0;
+    lua_pop(L, 1);
+    return bFunction;
+}
+
+int CallHook(const char* pcName, const char* pcScreen, const char* pcPopup, bool* pbResult)
+{
+    lua_State* L = LuaHelper::mState;
+    if (!L)
+    {
+        return -1;
+    }
+    const int iTop = lua_gettop(L);
+    lua_pushstring(L, pcName);
+    lua_rawget(L, LUA_GLOBALSINDEX);
+    if (!lua_isfunction(L, -1))
+    {
+        lua_settop(L, iTop);
+        return -1;
+    }
+    int iArgs = 0;
+    if (pcScreen)
+    {
+        lua_pushstring(L, pcScreen);
+        ++iArgs;
+    }
+    if (pcPopup)
+    {
+        lua_pushstring(L, pcPopup);
+        ++iArgs;
+    }
+    if (lua_pcall(L, iArgs, 1, 0) != 0)
+    {
+        const char* pcMessage = lua_tostring(L, -1);
+        LOG(LogCore, Error, "UiDump hook %s failed: %.240s", pcName,
+            pcMessage ? pcMessage : "error object is not a string");
+        lua_settop(L, iTop);
+        return 0;
+    }
+    if (pbResult)
+    {
+        *pbResult = lua_toboolean(L, -1) != 0;
+    }
+    lua_settop(L, iTop);
+    return 1;
+}
+
+void RunState()
+{
+    sbStateRan = true;
+    if (!gUiDumpState[0])
+    {
+        return;
+    }
+    lua_State* L = LuaHelper::mState;
+    const char* pcError = 0;
+    char* pcBuf = gUiDumpStateBuf;
+    const unsigned int uRead = gUiDumpStateSize;
+    gUiDumpStateBuf = 0;
+    gUiDumpStateSize = 0;
+    if (!L)
+    {
+        pcError = "no Lua state";
+    }
+    else if (!pcBuf || uRead > kStateCap)
+    {
+        pcError = "file was not read";
+    }
+    else if (uRead && pcBuf[0] == '\033')
+    {
+        pcError = "binary chunk";
+    }
+    if (pcError)
+    {
+        snprintf(sacStateError, sizeof(sacStateError), "%s", pcError);
+    }
+    else
+    {
+        const int iTop = lua_gettop(L);
+        int iResult = luaL_loadbuffer(L, pcBuf, uRead, "=uistate");
+        if (iResult == 0)
+        {
+            iResult = lua_pcall(L, 0, 0, 0);
+        }
+        if (iResult != 0)
+        {
+            const char* pcMessage = lua_tostring(L, -1);
+            snprintf(sacStateError, sizeof(sacStateError), "%.240s",
+                     pcMessage ? pcMessage : "error object is not a string");
+        }
+        lua_settop(L, iTop);
+    }
+    if (pcBuf)
+    {
+        VirtualFree(pcBuf, 0, MEM_RELEASE);
+    }
+    if (sacStateError[0])
+    {
+        LOG(LogCore, Error, "UiDump state script failed: %s", sacStateError);
+    }
+    else
+    {
+        LOG(LogCore, Inform, "UiDump state script ran: %s", FileName(gUiDumpState));
+    }
+}
+
+bool Ready()
+{
+    if (sbReady)
+    {
+        return true;
+    }
+    bool bReady = true;
+    if (CallHook("gUiDump_fnReady", 0, 0, &bReady) == 0)
+    {
+        if (!sacStateError[0])
+        {
+            snprintf(sacStateError, sizeof(sacStateError), "hook_error:gUiDump_fnReady");
+        }
+        bReady = true;
+    }
+    if (!bReady && ++suReadyCount < kReadyCap)
+    {
+        return false;
+    }
+    if (!bReady)
+    {
+        if (!sacStateError[0])
+        {
+            snprintf(sacStateError, sizeof(sacStateError), "gUiDump_fnReady not true after %u updates",
+                     kReadyCap);
+        }
+        LOG(LogCore, Error, "UiDump gUiDump_fnReady not true after %u updates", kReadyCap);
+    }
+    sbReady = true;
+    return true;
+}
+
+void EndItem()
+{
+    Item& kItem = saItems[suCur];
+    if (CallHook("gUiDump_fnAfter", kItem.acScreen, kItem.acPopup[0] ? kItem.acPopup : 0, 0) == 0)
+    {
+        SetStatus(kItem, "hook_error", "gUiDump_fnAfter");
+        LOG(LogCore, Inform, "UiDump %s %s", kItem.acName, kItem.acStatus);
+    }
+    PROCESS_MEMORY_COUNTERS_EX kMem = {};
+    if (K32GetProcessMemoryInfo(GetCurrentProcess(), (PROCESS_MEMORY_COUNTERS*)&kMem, sizeof(kMem)))
+    {
+        LOG(LogCore, Inform, "UiDump mem %s ws=%llu private=%llu runtime_free=%u lua_free=%u ui_free=%u", kItem.acName,
+            (unsigned long long)kMem.WorkingSetSize, (unsigned long long)kMem.PrivateUsage,
+            RedGetHeapFree(GameMemory::RunTimeHeap), RedGetHeapFree(GameMemory::LuaHeap),
+            UiSystem::Heap() >= 0 ? RedGetHeapFree(UiSystem::Heap()) : 0u);
+    }
+    ++suCur;
+    seStep = STEP_NEXT;
+}
+
+void Finish()
+{
+    if (sbMission && PauseMenu::GetPaused(0))
+    {
+        PauseMenu::SetPaused(0, false);
+    }
+    if (sacStateError[0])
+    {
+        siExitCode = kExitFailed;
+    }
+    WriteIndex();
+    LOG(LogCore, Inform, "UiDump run complete screens=%u exit=%d", suItems, siExitCode);
+    seStep = STEP_DONE;
+    GameLoop::SetRunExitCode(siExitCode);
+    GameLoop::PostRunComplete();
+}
+
+void StartMain()
+{
+    Item& kItem = saItems[suCur];
+    suCount = 0;
+    sbPopupOpened = false;
+    if (seKind == KIND_SHELL || seKind == KIND_OVER_PAUSE)
+    {
+        const char* pcBase = seKind == KIND_SHELL ? sacBase : kPauseMenu;
+        strcpy(sacPopTo, pcBase);
+        GuiManager::Instance(0)->PushScreen(kItem.acScreen, -1, 0);
+        seStep = STEP_SETTLE;
+        return;
+    }
+    if (seKind == KIND_PLAY)
+    {
+        seStep = STEP_WAIT_PLAYER;
+        return;
+    }
+    if (seKind == KIND_IN_PLACE && Same(kItem.acScreen, "ifs_pc_SpawnSelect") &&
+        !Same(Current(), kItem.acScreen))
+    {
+        SpawnDisplay* pDisplay = SpawnDisplay::Instance(0);
+        if (pDisplay && pDisplay->IsSelectingTeam())
+        {
+            pDisplay->AcceptSide(1);
+            pDisplay->mMode = SpawnDisplay::eSPAWNDISPLAY;
+        }
+    }
+    if (seKind == KIND_IN_PLACE && Same(kItem.acScreen, "ifs_pc_Spectator") &&
+        !Same(Current(), kItem.acScreen))
+    {
+        SpawnDisplay* pDisplay = SpawnDisplay::Instance(0);
+        if (pDisplay && pDisplay->IsSelectingTeam())
+        {
+            pDisplay->AcceptSide(4);
+        }
+    }
+    seStep = STEP_SETTLE;
+}
+
+void StartItem()
+{
+    Item& kItem = saItems[suCur];
+    if (kItem.acStatus[0])
+    {
+        ++suCur;
+        return;
+    }
+    if (kItem.acPopup[0] && !HookDefined("gUiDump_fnOpenPopup"))
+    {
+        SetStatus(kItem, "no_popup_recipe", 0);
+        ++suCur;
+        return;
+    }
+    if (SkipReason(kItem.acScreen))
+    {
+        SetStatus(kItem, "skipped", 0);
+        kItem.pcReason = SkipReason(kItem.acScreen);
+        ++suCur;
+        return;
+    }
+    if (Same(kItem.acScreen, "play"))
+    {
+        if (!sbMission)
+        {
+            SetStatus(kItem, "not_in_state", 0);
+            ++suCur;
+            return;
+        }
+        seKind = KIND_PLAY;
+    }
+    else if (!IFScreen::Find(kItem.acScreen))
+    {
+        SetStatus(kItem, "not_in_state", 0);
+        ++suCur;
+        return;
+    }
+    else if (!sbMission && Same(kItem.acScreen, sacBase))
+    {
+        seKind = KIND_IN_PLACE;
+    }
+    else if (!sbMission)
+    {
+        seKind = KIND_SHELL;
+    }
+    else if (Same(kItem.acScreen, kPauseMenu))
+    {
+        seKind = KIND_PAUSE;
+    }
+    else if (Same(kItem.acScreen, "ifs_sideselect1") || Same(kItem.acScreen, "ifs_pc_SpawnSelect") ||
+             Same(kItem.acScreen, "ifs_pc_Spectator"))
+    {
+        seKind = KIND_IN_PLACE;
+    }
+    else
+    {
+        seKind = KIND_OVER_PAUSE;
+    }
+
+    kItem.pcHookError = 0;
+    if (CallHook("gUiDump_fnBefore", kItem.acScreen, kItem.acPopup[0] ? kItem.acPopup : 0, 0) == 0)
+    {
+        kItem.pcHookError = "gUiDump_fnBefore";
+    }
+    suCount = 0;
+    if (seKind == KIND_PAUSE || seKind == KIND_OVER_PAUSE)
+    {
+        if (!PauseMenu::GetPaused(0))
+        {
+            PauseMenu::SetPaused(0, true);
+            sbPrepPause = true;
+            seStep = STEP_PREP;
+            return;
+        }
+    }
+    else if (seKind == KIND_IN_PLACE || seKind == KIND_PLAY)
+    {
+        if (PauseMenu::GetPaused(0))
+        {
+            PauseMenu::SetPaused(0, false);
+            sbPrepPause = false;
+            seStep = STEP_PREP;
+            return;
+        }
+    }
+    StartMain();
+}
+
+void AfterDump()
+{
+    Item& kItem = saItems[suCur];
+    LOG(LogCore, Inform, "UiDump %s %s", kItem.acName, kItem.acStatus);
+    GuiManager* pGui = GuiManager::Instance(0);
+    if (kItem.acPopup[0] && pGui->IsPopupOpen())
+    {
+        pGui->ClosePopup(false);
+    }
+    if (seKind == KIND_SHELL || seKind == KIND_OVER_PAUSE)
+    {
+        pGui->PopScreen(sacPopTo);
+        suCount = 0;
+        seStep = STEP_WAIT_POP;
+        return;
+    }
+    EndItem();
+}
+
+void StateChanged(unsigned int uiState)
+{
+    char acState[16];
+    snprintf(acState, sizeof(acState), "%08x", uiState);
+    for (unsigned int i = suCur; i < suItems; ++i)
+    {
+        if (i == suCur && seStep != STEP_NEXT && seStep != STEP_WAIT_BASE)
+        {
+            SetStatus(saItems[i], "state_changed", acState);
+        }
+        else if (!saItems[i].acStatus[0])
+        {
+            SetStatus(saItems[i], "skipped", "state_changed");
+        }
+    }
+    LOG(LogCore, Error, "UiDump game state changed to %s", acState);
+    WriteIndex();
+    seStep = STEP_DONE;
+    GameLoop::SetRunExitCode(kExitFailed);
+    GameLoop::PostRunComplete();
+}
+
+}
+
+void Tick(bool bMission)
+{
+    if (seStep == STEP_DONE)
+    {
+        return;
+    }
+    if (seStep == STEP_START)
+    {
+        suStartState = GameState::GetState();
+        sbMission = bMission;
+        ParseList();
+        sacLast[0] = 0;
+        suCount = 0;
+        seStep = STEP_WAIT_BASE;
+        LOG(LogCore, Inform, "UiDump start state=%s items=%u", bMission ? "mission" : "shell",
+            suItems);
+        return;
+    }
+    if (GameState::GetState() != suStartState || bMission != sbMission)
+    {
+        StateChanged(GameState::GetState());
+        return;
+    }
+
+    const char* pcCur = Current();
+    switch (seStep)
+    {
+    case STEP_WAIT_BASE:
+        if (!Quiet() || strcmp(pcCur, sacLast) != 0)
+        {
+            strlcpy(sacLast, pcCur, sizeof(sacLast));
+            suCount = 0;
+            return;
+        }
+        if (sbStateRan && !Ready())
+        {
+            suCount = 0;
+            return;
+        }
+        if (++suCount >= kBaseStable)
+        {
+            if (!sbStateRan)
+            {
+                RunState();
+                if (gUiDumpState[0])
+                {
+                    sacLast[0] = 0;
+                    suCount = 0;
+                    return;
+                }
+            }
+            strlcpy(sacBase, pcCur, sizeof(sacBase));
+            LOG(LogCore, Inform, "UiDump base %s", sacBase[0] ? sacBase : "-");
+            suCur = 0;
+            seStep = STEP_NEXT;
+        }
+        return;
+    case STEP_NEXT:
+        while (seStep == STEP_NEXT && suCur < suItems)
+        {
+            const unsigned int uiBefore = suCur;
+            StartItem();
+            if (suCur != uiBefore)
+            {
+                LOG(LogCore, Inform, "UiDump %s %s", saItems[uiBefore].acName,
+                    saItems[uiBefore].acStatus);
+            }
+        }
+        if (seStep == STEP_NEXT && suCur >= suItems)
+        {
+            Finish();
+        }
+        return;
+    case STEP_PREP:
+    {
+        const bool bOnPause = Same(pcCur, kPauseMenu);
+        if (Quiet() && bOnPause == sbPrepPause)
+        {
+            StartMain();
+            return;
+        }
+        if (++suCount >= kPopCap)
+        {
+            SetStatus(saItems[suCur], sbPrepPause ? "pause_failed" : "unpause_failed", pcCur);
+            LOG(LogCore, Inform, "UiDump %s %s", saItems[suCur].acName, saItems[suCur].acStatus);
+            EndItem();
+        }
+        return;
+    }
+    case STEP_WAIT_PLAYER:
+        if (PlayerSpawned())
+        {
+            suSpawnTurn = NetGame::GetTurnNumber();
+            suCount = 0;
+            seStep = STEP_SETTLE;
+            return;
+        }
+        if (++suCount >= kPlayCap)
+        {
+            SetStatus(saItems[suCur], "no_player", 0);
+            LOG(LogCore, Inform, "UiDump %s %s", saItems[suCur].acName, saItems[suCur].acStatus);
+            EndItem();
+        }
+        return;
+    case STEP_SETTLE:
+        if (++suCount >= kSettle)
+        {
+            Item& kItem = saItems[suCur];
+            if (kItem.acPopup[0] && !sbPopupOpened)
+            {
+                sbPopupOpened = true;
+                if (CallHook("gUiDump_fnOpenPopup", kItem.acScreen, kItem.acPopup, 0) == 0 &&
+                    !kItem.pcHookError)
+                {
+                    kItem.pcHookError = "gUiDump_fnOpenPopup";
+                }
+                suCount = 0;
+                return;
+            }
+            Dump(kItem);
+            AfterDump();
+        }
+        return;
+    case STEP_WAIT_POP:
+        if (Quiet() && Same(pcCur, sacPopTo))
+        {
+            saItems[suCur].iBaseOk = 1;
+            EndItem();
+            return;
+        }
+        if (++suCount >= kPopCap)
+        {
+            SetStatus(saItems[suCur], "pop_failed", pcCur);
+            saItems[suCur].iBaseOk = 0;
+            LOG(LogCore, Error, "UiDump %s %s", saItems[suCur].acName, saItems[suCur].acStatus);
+            for (unsigned int i = suCur + 1; i < suItems; ++i)
+            {
+                if (!saItems[i].acStatus[0])
+                {
+                    SetStatus(saItems[i], "skipped", "base_lost");
+                }
+            }
+            siExitCode = kExitFailed;
+            EndItem();
+        }
+        return;
+    default:
+        return;
+    }
+}
+
+}

@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include <algorithm>
 #include <new>
 #include <utility>
 
@@ -20,6 +21,7 @@
 #include "UiSystem.h"
 #include "UiBlurEffect.h"
 #include "UiFiles.h"
+#include "CommandLine.h"
 #include "FLGuiManager.h"
 #include "GameState.h"
 #include "LuaHelper.h"
@@ -984,7 +986,7 @@ bool MakeList(const UiRecord* pkRecords, int iRecordCount, UiListData& kList)
 
 void FeedMouse()
 {
-    if (!sbReady || !AnyVisible() || !hGlobalWnd)
+    if (!sbReady || !AnyVisible() || !hGlobalWnd || gUiDumpDir[0])
     {
         return;
     }
@@ -1243,6 +1245,96 @@ bool Available()
     return UiFiles::ResolveRoot() && EnsureInitialised();
 }
 
+int DocumentTables(const char** apcTables, int iMax)
+{
+    int iCount = 0;
+    for (int i = 0; i < kMaxDocuments && iCount < iMax; ++i)
+    {
+        if (saDocuments[i].pDocument)
+        {
+            apcTables[iCount++] = saDocuments[i].acTable;
+        }
+    }
+    return iCount;
+}
+
+static bool DumpValueLess(const UiDumpValue& kA, const UiDumpValue& kB)
+{
+    return strcmp(kA.pcKey, kB.pcKey) < 0;
+}
+
+static void DumpScalar(const char* pcKey, const UiValue& kValue, int iRecord, Rml::Vector<UiDumpValue>& kOut)
+{
+    UiDumpValue kEntry = { pcKey, kValue.iKind, iRecord, kValue.dNumber, kValue.bValue,
+                           kValue.iKind == UI_TEXT ? kValue.kText.c_str() : 0 };
+    kOut.push_back(kEntry);
+}
+
+static void DumpValues(const DocData& kData, Rml::Vector<UiDumpValue>& kOut)
+{
+    Rml::Vector<UiDumpValue> kKeys;
+    for (Rml::UnorderedMap<Rml::String, UiValue>::const_iterator it = kData.kValues.begin(); it != kData.kValues.end(); ++it)
+    {
+        DumpScalar(it->first.c_str(), it->second, -1, kKeys);
+    }
+    for (Rml::UnorderedMap<Rml::String, UiListData>::const_iterator it = kData.kLists.begin(); it != kData.kLists.end(); ++it)
+    {
+        UiDumpValue kEntry = { it->first.c_str(), UI_LIST, -1, (double)it->second.size(), false, 0 };
+        kKeys.push_back(kEntry);
+    }
+    std::sort(kKeys.begin(), kKeys.end(), DumpValueLess);
+    for (size_t i = 0; i < kKeys.size(); ++i)
+    {
+        kOut.push_back(kKeys[i]);
+        if (kKeys[i].iKind != UI_LIST)
+        {
+            continue;
+        }
+        const UiListData& kList = kData.kLists.find(Rml::String(kKeys[i].pcKey))->second;
+        for (size_t r = 0; r < kList.size(); ++r)
+        {
+            const size_t uiFirst = kOut.size();
+            for (size_t f = 0; f < kList[r].size(); ++f)
+            {
+                DumpScalar(kList[r][f].first.c_str(), kList[r][f].second, (int)r, kOut);
+            }
+            std::sort(kOut.begin() + uiFirst, kOut.end(), DumpValueLess);
+        }
+    }
+}
+
+VisitResult VisitDocuments(UiDocVisitor& kVisitor)
+{
+    if (!sbReady)
+    {
+        return VISIT_UNAVAILABLE;
+    }
+    try
+    {
+        HeapScope kScope;
+        kVisitor.Frame(sbHaveRect, (int)skRect.uiLeft, (int)skRect.uiTop, (int)skRect.uiWidth, (int)skRect.uiHeight,
+                       sfDpRatio);
+        for (int i = 0; i < kMaxDocuments; ++i)
+        {
+            const Document& kDoc = saDocuments[i];
+            if (!kDoc.pDocument)
+            {
+                continue;
+            }
+            Rml::Vector<UiDumpValue> kValues;
+            DumpValues(*kDoc.pData, kValues);
+            UiDocInfo kInfo = { kDoc.pData->kModel.c_str(), kDoc.acTable, kDoc.bPopup, kDoc.bVisible,
+                                kValues.empty() ? 0 : &kValues[0], (int)kValues.size(), kDoc.pDocument };
+            kVisitor.Document(kInfo);
+        }
+    }
+    catch (const std::bad_alloc&)
+    {
+        return VISIT_HEAP_FULL;
+    }
+    return VISIT_OK;
+}
+
 int Heap()
 {
     return siHeap;
@@ -1434,6 +1526,10 @@ void BeginFrame()
 void Update(float fDeltaTime)
 {
     (void)fDeltaTime;
+    if (gUiDumpDir[0])
+    {
+        ++gUiDumpUpdates;
+    }
     if (!sbReady)
     {
         return;

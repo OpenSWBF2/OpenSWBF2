@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "CommandLine.h"
 #include "FLInputManager.h"
 #include "FLJoystick.h"
 #include "GameLoop.h"
@@ -14,6 +15,7 @@
 #include "RedEngineFL/Interface/RedIFScreen.h"
 #include "RedEngineFL/Interface/RedInterfaceScreen.h"
 #include "RedEngineFL/Memory/RedMemory.h"
+#include "RedEngineFL/Util/RedLog.h"
 
 namespace FLRenderer
 {
@@ -285,7 +287,10 @@ void GuiManager::_EnterScreen(const char* pScreenName, bool bArg)
     if (pScreen)
     {
         strlcpy(mCurrentScope, pScreen->GetNameStr(), sizeof(mCurrentScope));
-        mScreenStack[mScreenStackPos] = pScreen;
+        if (mScreenStackPos >= 0)
+        {
+            mScreenStack[mScreenStackPos] = pScreen;
+        }
         if (bArg)
         {
             CallLuaFunctionOfScope(EventToLuaFunction[eEventType_LifeCycle_Enter].luaCallbackFunction, 1.0f, false);
@@ -343,7 +348,7 @@ void GuiManager::PushScreen(const char* pScreen, int iJoystick, int)
     {
         mJoystickIndex = iJoystick;
     }
-    if (mScreenStackPos < 32)
+    if (mScreenStackPos < 31)
     {
         if (mCurrentPopup[0])
         {
@@ -351,9 +356,15 @@ void GuiManager::PushScreen(const char* pScreen, int iJoystick, int)
         }
         ++mScreenStackPos;
         IFScreen* pIFScreen = IFScreen::Find(pScreen);
-        if (pIFScreen)
+        mScreenStack[mScreenStackPos] = pIFScreen;
+        if (!pIFScreen)
         {
-            mScreenStack[mScreenStackPos] = pIFScreen;
+            static char sacUnknown[64];
+            if (strncmp(sacUnknown, pScreen ? pScreen : "", sizeof(sacUnknown) - 1))
+            {
+                strlcpy(sacUnknown, pScreen ? pScreen : "", sizeof(sacUnknown));
+                LOG(LogCore, Warning, "PushScreen: no screen named %.63s", sacUnknown);
+            }
         }
         SetCurrentScreen(pScreen, true, true);
     }
@@ -387,7 +398,7 @@ void GuiManager::PopScreen(const char* pScreen)
     {
         for (int i = mScreenStackPos; i >= 0; --i)
         {
-            if (!_stricmp(mScreenStack[i]->GetNameStr(), pScreen))
+            if (mScreenStack[i] && !_stricmp(mScreenStack[i]->GetNameStr(), pScreen))
             {
                 mScreenStackPos = i;
                 SetCurrentScreen(mScreenStack[i]->GetNameStr(), false, false);
@@ -409,7 +420,7 @@ bool GuiManager::IsScreenInStack(const char* pScreen)
 {
     for (int i = mScreenStackPos; i >= 0; --i)
     {
-        if (!_stricmp(mScreenStack[i]->GetNameStr(), pScreen))
+        if (mScreenStack[i] && !_stricmp(mScreenStack[i]->GetNameStr(), pScreen))
         {
             return true;
         }
@@ -842,7 +853,7 @@ void GuiManager::CollectInputs(int iJoystick, GUIInputs* pInputs, int iControlle
         }
     }
 
-    if (mInstances->mJoystickIndex == iController &&
+    if (mInstances->mJoystickIndex == iController && !gUiDumpDir[0] &&
         (mMouseX != pInputs->mMouseCoords.mPosX || mMouseY != pInputs->mMouseCoords.mPosY))
     {
         mMouseX = pInputs->mMouseCoords.mPosX;

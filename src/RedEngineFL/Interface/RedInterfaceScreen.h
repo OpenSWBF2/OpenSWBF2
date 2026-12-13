@@ -59,6 +59,13 @@ public:
 class RedDirectionalLight;
 struct RedLightingState;
 
+struct RedLayoutVisitor
+{
+    virtual void Visit(RedInterfaceElement* pElement, const char* pcScreen, unsigned int uiGroup,
+                       const char* pcPath, const PblMatrix& mContext, float fSX, float fSY,
+                       bool bEnabled, bool bVisible, unsigned char ucAlpha) = 0;
+};
+
 class RedInterfaceScreen
 {
 public:
@@ -81,7 +88,10 @@ public:
     void Render() const;
 
     static void DumpLayout(FILE* pFile);
-    void RenderGroups(FILE* pDump, const char* pcDumpScreen) const;
+    static void VisitLayout(RedLayoutVisitor& rVisitor);
+    void RenderGroups(RedLayoutVisitor* pDump, const char* pcDumpScreen) const;
+    static void ProjectRectBox(const PblMatrix& mContext, float fLeft, float fTop, float fRight,
+                               float fBottom, float& rfX0, float& rfY0, float& rfX1, float& rfY1);
     float FrustumHeight() const;
 
     // FUNCTION: SWBF2 0x006c14c0

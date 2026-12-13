@@ -2,6 +2,7 @@
 
 #include "pcNetSocket.h"
 #include <string.h>
+#include "CommandLine.h"
 #include "NetPacket.h"
 #include "NetComm.h"
 #include "NetMatch.h"
@@ -114,6 +115,11 @@ void NetSocket::OpenBroadcastSockets()
 {
     sockaddr_in addr;
     CloseBroadcastSockets();
+    if (gUiDumpDir[0])
+    {
+        LOG(LogNet, Inform, "UiDump: refused LAN broadcast sockets");
+        return;
+    }
     unsigned long aulAddr[sBroadcastInterfaceMax];
     unsigned long aulMask[sBroadcastInterfaceMax];
     int iFound = GetPrivateInterfaces(aulAddr, aulMask, sBroadcastInterfaceMax);
@@ -218,6 +224,12 @@ static int FindBroadcastReplyInterface()
 // FUNCTION: SWBF2 0x00617d40
 int NetSocket::OpenDirectSocket(bool bHost)
 {
+    if (gUiDumpDir[0])
+    {
+        LOG(LogNet, Inform, "UiDump: refused direct socket");
+        netDirectSocket = INVALID_SOCKET;
+        return 0;
+    }
     netDirectSocket = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
     if (netDirectSocket == INVALID_SOCKET)
     {

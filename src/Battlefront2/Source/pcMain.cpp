@@ -52,6 +52,7 @@ LRESULT CALLBACK LowLevelKeyboardProc(int nCode, WPARAM wParam, LPARAM lParam);
 void CloseJournal();
 
 extern bool sPauseMenuSoundEnabled;
+extern unsigned short* SAVE_DIRECTORY;
 
 // GLOBAL: SWBF2 0x007e8ef8
 char appName[260] = "Star Wars Battlefront II";
@@ -479,6 +480,10 @@ int __stdcall GameWinMain(HINSTANCE hInstance, HINSTANCE, char* lpCmdLine, int)
     ParseCommandLine(0, lpCmdLine);
     pcProgress::NoVictory(gNoVictory);
     DisplayCfg::Init();
+    if (gUiDumpDir[0])
+    {
+        DisplayCfg::gDisplay.bBorderless = false;
+    }
     PcWindow::InitDpi(DisplayCfg::gDisplay.bNoDpi);
 
     if (g_bNoRender || bDedicated)
@@ -553,6 +558,13 @@ int __stdcall GameWinMain(HINSTANCE hInstance, HINSTANCE, char* lpCmdLine, int)
 #endif
     }
 
+    if (gUiDumpDir[0])
+    {
+        LOG(LogCore, Inform, "UiDump mode dir=%s list=%s window=%s fixedrate=%g seed=%u displayini=%s saves=%ls",
+            gUiDumpDir, gUiDumpList, gUiDumpHidden ? "hidden" : "shown", g_fFixedRate, gSeed,
+            DisplayCfg::gCliDisplay.acDisplayIni, (const wchar_t*)SAVE_DIRECTORY);
+    }
+
     if (FixedFunctionArgIgnored())
     {
         LOG(LogCore, Warning, "-fixedfunction was removed, using the programmable pipeline");
@@ -620,6 +632,10 @@ int __stdcall GameWinMain(HINSTANCE hInstance, HINSTANCE, char* lpCmdLine, int)
     {
         ws.style &= ~WS_VISIBLE;
         ws.exStyle = 0;
+    }
+    if (gUiDumpHidden)
+    {
+        ws.style &= ~WS_VISIBLE;
     }
 
     const bool bRememberedSize =
