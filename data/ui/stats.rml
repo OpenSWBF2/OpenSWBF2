@@ -1,0 +1,28 @@
+<rml>
+<head>
+<link type="text/rcss" href="shell.rcss"/>
+</head>
+<body data-model="stats">
+<div class="frame" data-style-width="(v.fw * 1) + 'dp'" data-style-height="(v.fh * 1) + 'dp'">
+<div class="window" data-for="w : v.wins" data-visible="w.show" data-style-left="(w.l * 1) + 'dp'" data-style-top="(w.t * 1) + 'dp'" data-style-width="(w.w * 1) + 'dp'" data-style-height="(w.h * 1) + 'dp'"></div>
+<div data-for="m : v.marks" data-visible="m.show" data-class-list-hilight="m.hl" data-class-list-cursor="!m.hl" style="position: absolute;" data-style-left="(m.l * 1) + 'dp'" data-style-top="(m.t * 1) + 'dp'" data-style-width="(m.w * 1) + 'dp'" data-style-height="(m.h * 1) + 'dp'"></div>
+<div class="wtitle" data-for="t : v.titles" data-visible="t.show" data-class-gamefont_large="t.f == 1" data-class-gamefont_medium="t.f == 2" data-class-gamefont_small="t.f == 3" data-class-gamefont_tiny="t.f == 4" data-style-left="(t.al * 1) + 'dp'" data-style-top="(t.at * 1) + 'dp'" data-style-width="(t.aw * 1) + 'dp'" data-style-height="(t.ah * 1) + 'dp'" data-style-padding-top="(t.ap * 1) + 'dp'" data-style-padding-bottom="(t.ap * 1) + 'dp'"><div class="caption text" style="position: absolute;" data-style-left="(t.cl * 1) + 'dp'" data-style-top="(t.ct * 1) + 'dp'" data-style-width="(t.cw * 1) + 'dp'">{{t.text}}</div></div>
+<div class="gamefont_medium" data-for="r : v.rows" data-visible="r.show" style="position: absolute; left: 0dp; top: 0dp;">
+<div class="scalet text" style="text-align: left; overflow: hidden;" data-style-left="(r.nl * 1) + 'dp'" data-style-top="(r.t * 1) + 'dp'" data-style-width="(v.nw * 1) + 'dp'" data-style-transform="'scale(' + v.rsx + ', 1)'" data-style---ink="r.ni">{{r.n}}</div>
+<div class="scalet text" data-style-left="(r.x1 * 1) + 'dp'" data-style-top="(r.t * 1) + 'dp'" data-style-width="(v.vw * 1) + 'dp'" data-style-transform="'scale(' + v.rsx + ', 1)'" data-style---ink="r.vi">{{r.v1}}</div>
+<div class="scalet text" data-style-left="(r.x2 * 1) + 'dp'" data-style-top="(r.t * 1) + 'dp'" data-style-width="(v.vw * 1) + 'dp'" data-style-transform="'scale(' + v.rsx + ', 1)'" data-style---ink="r.vi">{{r.v2}}</div>
+<div class="scalet text" data-style-left="(r.x3 * 1) + 'dp'" data-style-top="(r.t * 1) + 'dp'" data-style-width="(v.vw * 1) + 'dp'" data-style-transform="'scale(' + v.rsx + ', 1)'" data-style---ink="r.vi">{{r.v3}}</div>
+<div class="scalet text" data-style-left="(r.x4 * 1) + 'dp'" data-style-top="(r.t * 1) + 'dp'" data-style-width="(v.vw * 1) + 'dp'" data-style-transform="'scale(' + v.rsx + ', 1)'" data-style---ink="r.vi">{{r.v4}}</div>
+</div>
+<div data-for="p : v.prs" data-visible="p.show" data-class-gamefont_small="p.f == 3" data-class-gamefont_tiny="p.f == 4" style="position: absolute; left: 0dp; top: 0dp;">
+<div class="scalet text" style="text-align: left;" data-style-left="(p.ll * 1) + 'dp'" data-style-top="(p.t * 1) + 'dp'" data-style-width="(p.lw * 1) + 'dp'" data-style-transform="'scale(' + p.lsx + ', 1)'" data-style---ink="p.li">{{p.lab}}</div>
+<div class="scalet text" style="text-align: right;" data-style-left="(p.cl * 1) + 'dp'" data-style-top="(p.t * 1) + 'dp'" data-style-width="(p.cw * 1) + 'dp'" data-style-transform="'scale(' + p.csx + ', 1)'" data-style---ink="p.ci">{{p.con}}</div>
+</div>
+<div class="scalet text wrapt" data-for="c : v.texts" data-visible="c.show" data-class-gamefont_large="c.f == 1" data-class-gamefont_medium="c.f == 2" data-class-gamefont_small="c.f == 3" data-class-gamefont_tiny="c.f == 4" data-style-text-align="c.al == 0 ? 'left' : (c.al == 1 ? 'center' : 'right')" data-style-left="(c.l * 1) + 'dp'" data-style-top="(c.t * 1) + 'dp'" data-style-width="(c.w * 1) + 'dp'" data-style-transform="'scale(' + c.sx + ', 1)'" data-style---ink="c.ink">{{c.text}}</div>
+<div data-for="i : v.icons" data-visible="i.show" style="position: absolute;" data-style-decorator="'image(lvl:' + i.tex + (i.fx ? ' flip-horizontal' : '') + ' fill)'" data-style-transform="'rotate(' + i.rot + 'deg)'" data-style-filter="i.a < 1 ? 'opacity(' + i.a + ')' : 'none'" data-style-left="(i.l * 1) + 'dp'" data-style-top="(i.t * 1) + 'dp'" data-style-width="(i.w * 1) + 'dp'" data-style-height="(i.h * 1) + 'dp'"></div>
+<div data-for="b : v.btns" data-visible="b.show" data-class-gamefont_medium="b.f == 2" data-class-gamefont_small="b.f == 3" style="position: absolute; left: 0dp; top: 0dp;">
+<div class="button" data-class-focus="b.hot" data-class-still="b.still &gt; 0" data-style-filter="b.still &gt; 0 ? 'opacity(' + b.still + ')' : 'none'" style="position: absolute;" data-style-left="(b.al * 1) + 'dp'" data-style-top="(b.at * 1) + 'dp'" data-style-width="(b.aw * 1) + 'dp'" data-style-height="(b.ah * 1) + 'dp'"><div class="caption text" style="position: absolute; text-align: center;" data-style-left="(b.cl * 1) + 'dp'" data-style-top="(b.ct * 1) + 'dp'" data-style-width="(b.cw * 1) + 'dp'">{{b.text}}</div></div>
+</div>
+</div>
+</body>
+</rml>

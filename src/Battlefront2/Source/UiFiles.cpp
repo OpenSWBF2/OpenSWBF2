@@ -597,6 +597,22 @@ bool ResolveRoot()
     return siRootState > 0;
 }
 
+bool RootPath(const char* pcName, wchar_t* pcOut, size_t uiChars)
+{
+    const size_t uiName = strlen(pcName);
+    if (!ResolveRoot() || suRootLength + uiName >= uiChars)
+    {
+        return false;
+    }
+    wmemcpy(pcOut, sacRoot, suRootLength);
+    for (size_t i = 0; i < uiName; ++i)
+    {
+        pcOut[suRootLength + i] = pcName[i] == '/' ? L'\\' : (wchar_t)(unsigned char)pcName[i];
+    }
+    pcOut[suRootLength + uiName] = 0;
+    return true;
+}
+
 const char* ReadSystemFont(Rml::Vector<Rml::byte>& kOut)
 {
     kOut.clear();
@@ -665,17 +681,11 @@ Rml::FileHandle FileInterface::Open(const Rml::String& kPath)
     {
         return Reject(kPath, "no ui folder");
     }
-    if (suRootLength + kPath.size() >= kPathChars)
+    wchar_t acPath[kPathChars];
+    if (!RootPath(kPath.c_str(), acPath, kPathChars))
     {
         return Reject(kPath, "name too long");
     }
-    wchar_t acPath[kPathChars];
-    wmemcpy(acPath, sacRoot, suRootLength);
-    for (size_t i = 0; i < kPath.size(); ++i)
-    {
-        acPath[suRootLength + i] = kPath[i] == '/' ? L'\\' : (wchar_t)kPath[i];
-    }
-    acPath[suRootLength + kPath.size()] = 0;
 
     HANDLE hFile = CreateFileW(acPath, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
     if (hFile == INVALID_HANDLE_VALUE)
@@ -769,7 +779,7 @@ size_t FileInterface::Length(Rml::FileHandle hFile)
     return pFile ? pFile->kData.size() : 0;
 }
 
-SystemInterface::SystemInterface()
+SystemInterface::SystemInterface() : miProblems(0)
 {
     LARGE_INTEGER kValue;
     QueryPerformanceFrequency(&kValue);
@@ -789,10 +799,12 @@ bool SystemInterface::LogMessage(Rml::Log::Type eType, const Rml::String& kMessa
 {
     if (eType == Rml::Log::LT_ASSERT || eType == Rml::Log::LT_ERROR)
     {
+        ++miProblems;
         LOG(LogCore, Error, "RmlUi %s", kMessage.c_str());
     }
     else if (eType == Rml::Log::LT_WARNING)
     {
+        ++miProblems;
         LOG(LogCore, Warning, "RmlUi %s", kMessage.c_str());
     }
     else
@@ -800,6 +812,11 @@ bool SystemInterface::LogMessage(Rml::Log::Type eType, const Rml::String& kMessa
         LOG(LogCore, Verbose, "RmlUi %s", kMessage.c_str());
     }
     return true;
+}
+
+int SystemInterface::Problems() const
+{
+    return miProblems;
 }
 
 void SystemInterface::JoinPath(Rml::String& kTranslated, const Rml::String& kDocumentPath, const Rml::String& kPath)

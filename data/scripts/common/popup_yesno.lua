@@ -14,7 +14,7 @@ function gPopup_YesNo_fnActivate(this,vis)
 		-- 8/11/05
 		if(gCurScreenTable and gCurScreenTable.Helptext_Back) then
 			this.EntryScreenTable = gCurScreenTable
-			this.bBackVis = IFObj_fnGetVis(gCurScreenTable.Helptext_Back)
+			this.bBackVis = gUi_fnWant(gCurScreenTable.Helptext_Back)
 			IFObj_fnSetVis(gCurScreenTable.Helptext_Back, nil)
 		else
 			this.EntryScreenTable = nil

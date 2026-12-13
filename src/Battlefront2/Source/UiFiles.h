@@ -9,6 +9,7 @@ namespace UiFiles
 extern const wchar_t kSystemFontName[];
 
 bool ResolveRoot();
+bool RootPath(const char* pcName, wchar_t* pcOut, size_t uiChars);
 const char* ReadSystemFont(Rml::Vector<Rml::byte>& kOut);
 
 class FileInterface : public Rml::FileInterface
@@ -37,10 +38,12 @@ public:
     void SetMouseCursor(const Rml::String& kCursor) override;
     void SetClipboardText(const Rml::String& kText) override;
     void GetClipboardText(Rml::String& kText) override;
+    int Problems() const;
 
 private:
     long long mStart;
     long long mFrequency;
+    int miProblems;
 };
 
 }

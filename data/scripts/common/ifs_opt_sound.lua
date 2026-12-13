@@ -669,6 +669,59 @@ function ifs_opt_sound_fnUiAlpha(obj)
 	return obj.uiAlpha or 1
 end
 
+function ifs_opt_sound_fnUiLabel(this, tag)
+	local text = this.buttonlabels[tag]
+	local ly = gUi_fnScreenY(this.buttonlabels.ScreenRelativeY or 0, text.uiY or 0)
+	return gUi_fnTextTop(text.uiFont or "gamefont_medium", ly, text.uiTextH, "vcenter"), IFObj_fnGetVis(text) and true or false
+end
+
+function ifs_opt_sound_fnUiGroup(this, group)
+	local c = this.radiobuttons
+	local rx = c.ScreenRelativeX or 0
+	local y = (c.uiY or 0) + (group.uiY or 0)
+	local x = (c.uiX or 0) + (group.uiX or 0)
+	local l = gUi_fnScreenX(rx, x + (gUi_fnImg(group[1].radiobutton)))
+	return l, gUi_fnScreenX(rx, x + (gUi_fnImg(group[2].radiobutton))) - l, gUi_fnScreenY(c.ScreenRelativeY or 0, y) - 7
+end
+
+ifs_opt_sound_tUiInfo = { "envmorphing", "occulsion", "reverb", "envpanning" }
+ifs_opt_sound_tUiDrop = { { "mo", "res_dropdown_btn" }, { "mx", "mixer_dropdown_btn" } }
+ifs_opt_sound_tUiDropKeys = { "_l", "_t", "_w", "_h", "_cl", "_ct", "_cw", "_hl", "_ht", "_hw", "_hh" }
+
+function ifs_opt_sound_fnUiDrops(this, h)
+	local i, k
+	for i = 1, 2 do
+		local p = ifs_opt_sound_tUiDrop[i][1]
+		local btn = this[ifs_opt_sound_tUiDrop[i][2]]
+		if(btn and btn.cp) then
+			local cx, cy = gUi_fnRoot(btn)
+			local l, t, w, fh, lx, ly = gUi_fnDropArt(btn, cx, cy, "gamefont_medium", true)
+			ScriptCB_UiSet(h, p .. "_l", l)
+			ScriptCB_UiSet(h, p .. "_t", t)
+			ScriptCB_UiSet(h, p .. "_w", w)
+			ScriptCB_UiSet(h, p .. "_h", fh)
+			ScriptCB_UiSet(h, p .. "_cl", lx - l)
+			ScriptCB_UiSet(h, p .. "_ct", gUi_fnTextShift("gamefont_medium"))
+			ScriptCB_UiSet(h, p .. "_cw", btn.btnw)
+			ScriptCB_UiSet(h, p .. "_hl", lx + btn.btnw * -0.5 + (btn.hotspot_x or btn.btnw * 0.5 - 6))
+			ScriptCB_UiSet(h, p .. "_ht", ly + btn.btnh * -0.5 + (btn.hotspot_y or 6))
+			ScriptCB_UiSet(h, p .. "_hw", btn.hotspot_width or btn.btnw)
+			ScriptCB_UiSet(h, p .. "_hh", btn.btnh)
+		else
+			for k = 1, table.getn(ifs_opt_sound_tUiDropKeys) do
+				ScriptCB_UiSet(h, p .. ifs_opt_sound_tUiDropKeys[k], 0)
+			end
+		end
+	end
+end
+
+function ifs_opt_sound_fnUiRadioText(this, group)
+	local c = this.radiobuttons
+	local text = group[1].radiotext
+	local ty = gUi_fnScreenY(c.ScreenRelativeY or 0, (c.uiY or 0) + (group.uiY or 0)) + Form_UiY(text)
+	return gUi_fnTextTop(text.uiFont or "gamefont_medium", ty, text.uiTextH, text.uiVAlign or "vcenter")
+end
+
 function ifs_opt_sound_fnUiSync(this)
 	if(not this.bUi) then
 		return
@@ -686,17 +739,30 @@ function ifs_opt_sound_fnUiSync(this)
 			t = slider.thumbposn or 0,
 			value = gUi_fnObjText(this.buttons[tag].label),
 			hot = (gMouseOverHorz == slider),
+			lt = (ifs_opt_sound_fnUiLabel(this, tag)),
+			y = gUi_fnScreenY(this.sliders.ScreenRelativeY or 0, (this.sliders.uiY or 0) + (slider.uiY or 0)),
 		}
 	end
-	local infos = {}
-	local infoTags = { "envmorphing", "occulsion", "reverb", "envpanning" }
+	this.uiInfos = this.uiInfos or {}
+	local infos = this.uiInfos
+	local irx, iry = gUi_fnRoot(this.logoInfos)
 	for i = 1, 4 do
-		local info = this.logoInfos[infoTags[i]]
-		if(info and IFObj_fnGetVis(info)) then
-			infos[i] = { show = true, text = gUi_fnObjText(info), a = ifs_opt_sound_fnUiAlpha(info) }
-		else
-			infos[i] = { show = false, text = gUi_fnText(""), a = 1 }
+		local info = this.logoInfos[ifs_opt_sound_tUiInfo[i]]
+		local rec = infos[i] or {}
+		rec.show = false
+		rec.text = gUi_fnText("")
+		rec.a = 1
+		rec.l, rec.t, rec.w = 0, 0, 0
+		if(info and info.cp and IFObj_fnGetVis(info)) then
+			local ix, iy = gUi_fnPos(info, irx, iry)
+			rec.show = true
+			rec.text = gUi_fnObjText(info)
+			rec.a = ifs_opt_sound_fnUiAlpha(info)
+			rec.l = ix
+			rec.t = gUi_fnTextTop(info.uiFont or "gamefont_small", iy, info.uiTextH, info.uiVAlign or "vcenter")
+			rec.w = math.floor(info.uiTextW or 0)
 		end
+		infos[i] = rec
 	end
 	local which = 0
 	local listbox = nil
@@ -723,19 +789,66 @@ function ifs_opt_sound_fnUiSync(this)
 	bLists = ScriptCB_UiSetList(h, "list", items) and bLists
 	bLists = ScriptCB_UiSetList(h, "tabs1", ifelem_tabmanager_fnUiTabs(this, gPCMainTabsLayout, nil)) and bLists
 	bLists = ScriptCB_UiSetList(h, "tabs2", ifelem_tabmanager_fnUiTabs(this, gPCOptionsTabsLayout, 1)) and bLists
+	bLists = ScriptCB_UiSetList(h, "bb", gUi_fnBottomRow(this, gUi_tOptBottom)) and bLists
 	if(not bLists) then
 		gUi_fnRefused(this)
 		return
 	end
 	local bassSel, bassHot = ifs_opt_sound_fnUiRadio(this.radiobuttons.bassmang)
 	local fxSel, fxHot = ifs_opt_sound_fnUiRadio(this.radiobuttons.effects)
+	local s = this.sliders.master
+	local sx = gUi_fnScreenX(this.sliders.ScreenRelativeX or 0, this.sliders.uiX or 0) - s.width * 0.5
+	local text = this.buttonlabels.master
+	local rl, rs, bt = ifs_opt_sound_fnUiGroup(this, this.radiobuttons.bassmang)
+	local _, _, et = ifs_opt_sound_fnUiGroup(this, this.radiobuttons.effects)
+	ScriptCB_UiSet(h, "fw", gUi_fWu)
+	ScriptCB_UiSet(h, "fh", gUi_fHu)
+	ScriptCB_UiSet(h, "tab_h", ifelem_tabmanager_fnUiTabH(this, 1))
+	ScriptCB_UiSet(h, "l_l", gUi_fnScreenX(this.buttonlabels.ScreenRelativeX or 0, text.uiX or 0))
+	ScriptCB_UiSet(h, "l_w", text.uiTextW)
+	ScriptCB_UiSet(h, "s_l", sx)
+	ScriptCB_UiSet(h, "s_w", s.width)
+	ScriptCB_UiSet(h, "s_tw", s.width * (1 + s.thumbwidth))
+	ScriptCB_UiSet(h, "s_kw", s.width * s.thumbwidth)
+	local vb = this.buttons.master
+	local vrx, vry = gUi_fnRoot(this.buttons)
+	local vbx, vby = gUi_fnPos(vb, vrx, vry)
+	ScriptCB_UiSet(h, "v_l", (gUi_fnPos(vb.label, vbx, vby)))
+	ScriptCB_UiSet(h, "v_w", math.floor(vb.label.uiTextW or 0))
+	ifs_opt_sound_fnUiDrops(this, h)
+	if(listbox) then
+		local lcx, lcy = gUi_fnRoot(listbox)
+		gUi_fnListRule(h, listbox, lcx, lcy, 3 + gUi_fnTextShift("gamefont_tiny"))
+	else
+		gUi_fnNoListRule(h)
+	end
+	local lgx, lgy = gUi_fnRoot(this.soundlogo)
+	local _, _, ll, lt, lr, lb = gUi_fnImg(this.soundlogo)
+	ScriptCB_UiSet(h, "logo_l", lgx + (ll or 0))
+	ScriptCB_UiSet(h, "logo_t", lgy + (lt or 0))
+	ScriptCB_UiSet(h, "logo_w", (lr or 0) - (ll or 0))
+	ScriptCB_UiSet(h, "logo_h", (lb or 0) - (lt or 0))
+	ScriptCB_UiSet(h, "r_l", rl)
+	ScriptCB_UiSet(h, "r_s", rs)
+	ScriptCB_UiSet(h, "r_w", this.radiobuttons.bassmang[1].radiotext.uiTextW)
+	ScriptCB_UiSet(h, "r_bt", bt)
+	ScriptCB_UiSet(h, "r_btt", ifs_opt_sound_fnUiRadioText(this, this.radiobuttons.bassmang))
+	ScriptCB_UiSet(h, "r_ett", ifs_opt_sound_fnUiRadioText(this, this.radiobuttons.effects))
+	ScriptCB_UiSet(h, "r_et", et)
+	local tags2 = { "output", "bassmang", "mixconfig", "effects" }
+	local keys = { "output", "bass", "mixer", "effects" }
+	for i = 1, 4 do
+		local top, bShow = ifs_opt_sound_fnUiLabel(this, tags2[i])
+		ScriptCB_UiSet(h, "lbl_" .. keys[i], gUi_fnObjText(this.buttonlabels[tags2[i]]))
+		ScriptCB_UiSet(h, "lt_" .. keys[i], top)
+		ScriptCB_UiSet(h, "ls_" .. keys[i], bShow)
+	end
+	ScriptCB_UiSet(h, "bass_show", IFObj_fnGetVis(this.radiobuttons.bassmang) and true or false)
+	ScriptCB_UiSet(h, "fx_show", IFObj_fnGetVis(this.radiobuttons.effects) and true or false)
 	ScriptCB_UiSet(h, "list_which", which)
+	ScriptCB_UiSet(h, "title_show", not this.bPCTitleHidden)
 	ScriptCB_UiSet(h, "title_profile", this.uiTitleProfile or gUi_fnText(""))
 	ScriptCB_UiSet(h, "title_version", this.uiTitleVersion or gUi_fnText(""))
-	ScriptCB_UiSet(h, "lbl_output", gUi_fnObjText(this.buttonlabels.output))
-	ScriptCB_UiSet(h, "lbl_bass", gUi_fnObjText(this.buttonlabels.bassmang))
-	ScriptCB_UiSet(h, "lbl_mixer", gUi_fnObjText(this.buttonlabels.mixconfig))
-	ScriptCB_UiSet(h, "lbl_effects", gUi_fnObjText(this.buttonlabels.effects))
 	ScriptCB_UiSet(h, "bass_a1", ifs_opt_sound_fnUiAlpha(this.radiobuttons.bassmang[1].radiotext))
 	ScriptCB_UiSet(h, "bass_a2", ifs_opt_sound_fnUiAlpha(this.radiobuttons.bassmang[2].radiotext))
 	ScriptCB_UiSet(h, "fx_a1", ifs_opt_sound_fnUiAlpha(this.radiobuttons.effects[1].radiotext))
@@ -746,26 +859,17 @@ function ifs_opt_sound_fnUiSync(this)
 	ScriptCB_UiSet(h, "fx_hot", fxHot)
 	ScriptCB_UiSet(h, "text_no", gUi_fnObjText(this.radiobuttons.bassmang[1].radiotext))
 	ScriptCB_UiSet(h, "text_yes", gUi_fnObjText(this.radiobuttons.bassmang[2].radiotext))
-	ScriptCB_UiSet(h, "dd_mode", gUi_fnObjText(this.res_dropdown_btn.label))
-	ScriptCB_UiSet(h, "dd_mixer", gUi_fnObjText(this.mixer_dropdown_btn.label))
+	local mode = this.res_dropdown_btn
+	local mixer = this.mixer_dropdown_btn
+	ScriptCB_UiSet(h, "dd_mode", gUi_fnObjText(mode and mode.label))
+	ScriptCB_UiSet(h, "dd_mixer", gUi_fnObjText(mixer and mixer.label))
 	ScriptCB_UiSet(h, "mode_hot", this.CurButton == "_mode_btn")
 	ScriptCB_UiSet(h, "mixer_hot", this.CurButton == "_mixer_btn")
-	ScriptCB_UiSet(h, "mixer_show", gUi_fnWant(this.mixer_dropdown_btn) and true or false)
+	ScriptCB_UiSet(h, "mode_show", gUi_fnWant(mode) and true or false)
+	ScriptCB_UiSet(h, "mixer_show", gUi_fnWant(mixer) and true or false)
+	ScriptCB_UiSet(h, "logo_show", gUi_fnWant(this.soundlogo) and true or false)
 	ScriptCB_UiSet(h, "logo_hd", this.soundlogo.uiTexture == "eaxhd_logo")
 	ScriptCB_UiSet(h, "logo_a", this.soundlogo.uiAlpha or 1)
-	ScriptCB_UiSet(h, "text_cancel", gUi_fnText("common.cancel"))
-	ScriptCB_UiSet(h, "text_reset", gUi_fnText("common.reset"))
-	ScriptCB_UiSet(h, "text_accept", gUi_fnText("common.accept"))
-	ScriptCB_UiSet(h, "cancel_visible", gUi_fnWant(this.cancelbutton) and true or false)
-	local focus = 0
-	if(this.CurButton == "_back") then
-		focus = 1
-	elseif(this.CurButton == "reset") then
-		focus = 2
-	elseif(this.CurButton == "_ok") then
-		focus = 3
-	end
-	ScriptCB_UiSet(h, "focus_btn", focus)
 end
 
 function ifs_opt_sound_fnUiMap(this, target)
@@ -808,9 +912,15 @@ ifs_opt_sound = NewIFShellScreen {
 	OnUiEvent = gUi_fnOnEvent,
 
 	uiParts = function(this)
-		return { this.buttonlabels, this.buttons, this.radiobuttons, this.sliders, this.soundlogo, this.logoInfos,
-			this.res_dropdown_btn, this.mixer_dropdown_btn, this.modelist_listbox, this.mixerlist_listbox,
+		local parts = { this.buttonlabels, this.buttons, this.radiobuttons, this.sliders, this.soundlogo, this.logoInfos,
 			this.cancelbutton, this.resetbutton, this.donebutton }
+		if(this.res_dropdown_btn) then
+			table.insert(parts, this.res_dropdown_btn)
+			table.insert(parts, this.mixer_dropdown_btn)
+			table.insert(parts, this.modelist_listbox)
+			table.insert(parts, this.mixerlist_listbox)
+		end
+		return parts
 	end,
 
 	HandleMouse = function(this, x, y)
@@ -837,11 +947,13 @@ ifs_opt_sound = NewIFShellScreen {
 		ScreenRelativeX = 0.4,
 		ScreenRelativeY = 0,
 		y = -3,
+		bInertPos = 1,
     },
 
     sliders = NewIFContainer {
         --      ScreenRelativeX = 0.4, -- auto-copied from buttonlabels
         ScreenRelativeY = 0,
+        bInertPos = 1,
     },
     
     soundlogo = NewIFImage {
@@ -877,7 +989,7 @@ ifs_opt_sound = NewIFShellScreen {
 				ScriptCB_GetShellActive() and 
 				ScriptCB_GetGameRules() ~= "metagame" and 
 				ScriptCB_GetGameRules() ~= "campaign"
-			if(gUi_fnEnter(this, "opt_sound.rml", "ifs_opt_sound", not this.bShellMode)) then
+			if(gUi_fnEnter(this, "opt_sound.rml", "ifs_opt_sound")) then
 				this.uiForms = { { sliders = this.sliders, radiobuttons = this.radiobuttons, dropdowns = {} } }
 				this.uiButtons = { back = this.cancelbutton, reset = this.resetbutton, ok = this.donebutton,
 					mode = this.res_dropdown_btn, mixer = this.mixer_dropdown_btn }
@@ -1360,6 +1472,7 @@ function ifs_opt_sound_fnBuildSliders(this,layout,w,h)
             this.sliders[label] = NewHSlider { y = yTop, width = w, height = layout.sliderheight, thumbwidth = 10, 
                                                texturebg = "slider_sound", texturefg = "slider_fg" }
             this.sliders[label].tag = label
+            this.sliders[label].bInertPos = 1
             HSlider_fnSetAlpha(this.sliders[label],0.4) -- dim unselected one
             yTop = yTop + yHeight + ySpacing
         else
@@ -1473,6 +1586,8 @@ function ifs_opt_sound_fnBuildScreen(this)
 	ifelem_AddRadioButtonGroup(this, radio_layout.x, this.buttons.bassmang.y, radio_layout, "bassmang")
 	radio_layout.callback = ifs_opt_sound_fnEffectsChangedCB
 	ifelem_AddRadioButtonGroup(this, radio_layout.x, this.buttons.effects.y, radio_layout, "effects")
+	this.radiobuttons.bassmang.bInertPos = 1
+	this.radiobuttons.effects.bInertPos = 1
 	
 
 
@@ -1521,6 +1636,7 @@ function ifs_opt_sound_fnBuildScreen(this)
             bg_width = BackButtonW, 
 			noTransitionFlash = 1,
             tag = "_back",
+            bInertPos = 1,
 			string = "common.cancel",
         }
         
@@ -1534,6 +1650,7 @@ function ifs_opt_sound_fnBuildScreen(this)
 			font = "gamefont_medium",
 			noTransitionFlash = 1,
 			tag = "reset",
+			bInertPos = 1,
 			string = "common.reset",
 		}
 		
@@ -1549,6 +1666,7 @@ function ifs_opt_sound_fnBuildScreen(this)
             bg_width = BackButtonW, 
 			noTransitionFlash = 1,
             tag = "_ok",
+            bInertPos = 1,
 			string = "common.accept",
         }
         

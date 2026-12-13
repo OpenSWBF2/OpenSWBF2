@@ -132,7 +132,7 @@ struct HeapMargin
 
 static const HeapMargin skHeapMargins[] = {
     {"Runtime", 20}, {"Lua", 42},     {"Application", 49}, {"Debug", 33},
-    {"Artist", 50},  {"Gamespy", 50}, {"HUDEditHeap", 50},
+    {"Artist", 50},  {"Gamespy", 50}, {"HUDEditHeap", 50}, {"Ui", 33},
 };
 
 static bool ParseLogNumber(const std::string& sDigits, unsigned long long& ullOut)

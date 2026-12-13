@@ -566,7 +566,11 @@ function ifs_login_fnUiSync(this)
 	local tabH = 0
 	if(listbox) then
 		local contents = listbox.Contents or {}
-		items, tabTop, tabH = ListManager_fnUiRows(listbox.Layout, table.getn(contents), function(idx, bSel, bHover)
+		local layout = ifs_login_diff_listbox_layout
+		if(which == 1) then
+			layout = ifs_login_listbox_layout
+		end
+		items, tabTop, tabH = ListManager_fnUiRows(layout, table.getn(contents), function(idx, bSel, bHover)
 			local data = contents[idx]
 			if(not data) then
 				return nil

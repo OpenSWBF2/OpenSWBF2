@@ -1,0 +1,37 @@
+<rml>
+<head>
+<link type="text/rcss" href="shell.rcss"/>
+</head>
+<body data-model="mp_lobby">
+<div class="frame" data-style-width="(v.fw * 1) + 'dp'" data-style-height="(v.fh * 1) + 'dp'">
+<div class="window" data-for="w : v.wins" data-visible="w.show" data-style-left="(w.l * 1) + 'dp'" data-style-top="(w.t * 1) + 'dp'" data-style-width="(w.w * 1) + 'dp'" data-style-height="(w.h * 1) + 'dp'"></div>
+<div class="gamefont_tiny">
+<div class="text" data-for="d : v.heads" data-visible="d.show" style="position: absolute; overflow: hidden; text-align: left;" data-style---ink="d.ink" data-style-filter="d.a < 1 ? 'opacity(' + d.a + ')' : 'none'" data-style-left="(d.l * 1) + 'dp'" data-style-top="(d.t * 1) + 'dp'" data-style-width="(d.w * 1) + 'dp'">{{d.text}}</div>
+<div data-for="r : v.rows" style="position: absolute; left: 0dp; top: 0dp;">
+<div data-visible="r.show" style="position: absolute; left: 0dp; top: 0dp;" data-style-filter="r.a < 1 ? 'opacity(' + r.a + ')' : 'none'">
+<div class="text" style="position: absolute; overflow: hidden;" data-style---ink="r.i1" data-style-left="(v.m_c1 * 1) + 'dp'" data-style-top="(v.m_tt + v.m_step * it_index) + 'dp'" data-style-width="(v.m_w1 * 1) + 'dp'">{{r.t1}}</div>
+<div class="text" style="position: absolute; overflow: hidden;" data-style---ink="r.i2" data-style-left="(v.m_c2 * 1) + 'dp'" data-style-top="(v.m_tt + v.m_step * it_index) + 'dp'" data-style-width="(v.m_w2 * 1) + 'dp'">{{r.t2}}</div>
+<div class="text" style="position: absolute; overflow: hidden;" data-style---ink="r.i3" data-style-left="(v.m_c3 * 1) + 'dp'" data-style-top="(v.m_tt + v.m_step * it_index) + 'dp'" data-style-width="(v.m_w3 * 1) + 'dp'">{{r.t3}}</div>
+<div class="text" style="position: absolute; overflow: hidden;" data-style---ink="r.i4" data-style-left="(v.m_c4 * 1) + 'dp'" data-style-top="(v.m_tt + v.m_step * it_index) + 'dp'" data-style-width="(v.m_w4 * 1) + 'dp'">{{r.t4}}</div>
+</div>
+<div class="hit" data-visible="r.hit" data-attr-id="'li_m_' + r.n" style="position: absolute;" data-style-left="(v.m_l * 1) + 'dp'" data-style-top="(v.m_t + v.m_step * it_index) + 'dp'" data-style-width="(v.m_w * 1) + 'dp'" data-style-height="(v.m_h * 1) + 'dp'"></div>
+</div>
+</div>
+<div class="gc-clip" data-for="c : v.icons" data-visible="c.show" data-style-filter="c.a < 1 ? 'opacity(' + c.a + ')' : 'none'" data-style-left="(c.l * 1) + 'dp'" data-style-top="(c.t * 1) + 'dp'" data-style-width="(c.w * 1) + 'dp'" data-style-height="(c.h * 1) + 'dp'"><div class="gc-icon" data-style-decorator="'image(lvl:' + c.tex + ' fill)'" data-style-left="(c.il * 1) + 'dp'" data-style-top="(c.it * 1) + 'dp'" data-style-width="(c.iw * 1) + 'dp'" data-style-height="(c.ih * 1) + 'dp'"></div></div>
+<div data-for="b : v.bars">
+<div class="list-bar" data-visible="b.show" data-style-left="(b.l * 1) + 'dp'" data-style-top="(b.t * 1) + 'dp'" data-style-height="(b.h * 1) + 'dp'"><div class="list-tab" data-visible="b.tab" data-style-top="(b.tt * 1) + 'dp'" data-style-height="(b.th * 1) + 'dp'"></div></div>
+<div class="hit" data-visible="b.hit" data-attr-id="'ls_' + b.id" style="position: absolute; width: 16dp;" data-style-left="(b.l * 1) + 'dp'" data-style-top="(b.t * 1) + 'dp'" data-style-height="(b.h * 1) + 'dp'"></div>
+</div>
+<div data-for="f : v.frames" data-visible="f.show" data-class-list-hilight="f.hl" data-class-list-cursor="!f.hl" style="position: absolute;" data-style-left="(f.l * 1) + 'dp'" data-style-top="(f.t * 1) + 'dp'" data-style-width="(f.w * 1) + 'dp'" data-style-height="(f.h * 1) + 'dp'"></div>
+<div class="text" data-for="c : v.texts" data-visible="c.show" data-class-gamefont_large="c.f == 1" data-class-gamefont_medium="c.f == 2" data-class-gamefont_small="c.f == 3" data-class-gamefont_tiny="c.f == 4" style="position: absolute; overflow: hidden;" data-style-text-align="c.al == 0 ? 'left' : (c.al == 1 ? 'center' : 'right')" data-style---ink="c.ink" data-style-filter="c.a < 1 ? 'opacity(' + c.a + ')' : 'none'" data-style-left="(c.l * 1) + 'dp'" data-style-top="(c.t * 1) + 'dp'" data-style-width="(c.w * 1) + 'dp'">{{c.text}}</div>
+<div class="gamefont_small" data-for="b : v.btns" data-visible="b.show" style="position: absolute; left: 0dp; top: 0dp;">
+<div class="button" data-class-focus="b.hot" data-class-still="b.still &gt; 0" data-style-filter="b.still &gt; 0 ? 'opacity(' + b.still + ')' : 'none'" style="position: absolute;" data-style-left="(b.al * 1) + 'dp'" data-style-top="(b.at * 1) + 'dp'" data-style-width="(b.aw * 1) + 'dp'" data-style-height="(b.ah * 1) + 'dp'"><div class="caption text" style="position: absolute; text-align: center;" data-style-left="(b.cl * 1) + 'dp'" data-style-top="(b.ct * 1) + 'dp'" data-style-width="(b.cw * 1) + 'dp'">{{b.text}}</div></div>
+<div class="hit" data-attr-id="'bt_' + b.id" style="position: absolute;" data-style-left="(b.x - b.w * 0.5 - 6) + 'dp'" data-style-top="(b.y + 6 - b.h) + 'dp'" data-style-width="(b.w * 1) + 'dp'" data-style-height="(b.h * 1) + 'dp'"></div>
+</div>
+<div class="gamefont_medium" data-for="b : v.bbtns" data-visible="b.show" style="position: absolute; left: 0dp; top: 0dp;">
+<div class="button" data-class-focus="b.hot" data-class-still="b.still &gt; 0" data-style-filter="b.still &gt; 0 ? 'opacity(' + b.still + ')' : 'none'" style="position: absolute;" data-style-left="(b.al * 1) + 'dp'" data-style-top="(b.at * 1) + 'dp'" data-style-width="(b.aw * 1) + 'dp'" data-style-height="(b.ah * 1) + 'dp'"><div class="caption text" style="position: absolute; text-align: center;" data-style-left="(b.cl * 1) + 'dp'" data-style-top="(b.ct * 1) + 'dp'" data-style-width="(b.cw * 1) + 'dp'">{{b.text}}</div></div>
+<div class="hit" data-attr-id="'bt_' + b.id" style="position: absolute;" data-style-left="(b.x - b.w * 0.5 - 6) + 'dp'" data-style-top="(b.y + 6 - b.h) + 'dp'" data-style-width="(b.w * 1) + 'dp'" data-style-height="(b.h * 1) + 'dp'"></div>
+</div>
+</div>
+</body>
+</rml>

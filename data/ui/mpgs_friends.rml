@@ -3,8 +3,9 @@
 <link type="text/rcss" href="shell.rcss"/>
 </head>
 <body data-model="mpgs_friends">
-<div class="pctitle-left text gamefont_tiny">{{v.title_profile}}</div>
-<div class="pctitle-right text gamefont_tiny">{{v.title_version}}</div>
+<div class="frame" data-style-width="(v.fw * 1) + 'dp'" data-style-height="(v.fh * 1) + 'dp'">
+<div class="pctitle-left text gamefont_tiny" data-visible="v.title_show">{{v.title_profile}}</div>
+<div class="pctitle-right text gamefont_tiny" data-visible="v.title_show">{{v.title_version}}</div>
 <div class="gamefont_medium">
 <div class="tabslot" data-for="t : v.tabs1" data-visible="t.show" data-style-opacity="t.a * 1" data-style-top="t.y + 'dp'">
 <div class="tab" data-class-sel="t.sel" data-class-focus="t.hot" data-class-pulse="t.pulse" data-style-left="t.al + 'dp'" data-style-top="t.at + 'dp'" data-style-width="t.aw + 'dp'" data-style-height="t.ah + 'dp'"><div class="tabcap" data-style-top="t.ct + 'dp'" data-style-width="t.bw + 'dp'" data-style-filter="t.a < 1 ? 'opacity(' + t.a + ')' : 'none'"><div class="caption text">{{t.text}}</div></div></div>
@@ -16,7 +17,7 @@
 </div>
 </div>
 <div class="text gamefont_large" data-if="v.tt_show" style="position: absolute; text-align: center;" data-style-left="(v.tt_l * 1) + 'dp'" data-style-top="(v.tt_t * 1) + 'dp'" data-style-width="(v.tt_w * 1) + 'dp'">{{v.tt_text}}</div>
-<div style="position: absolute; left: 0dp; top: 0dp; width: 800dp; height: 600dp;" data-style-filter="v.la_fade < 1 ? 'opacity(' + v.la_fade + ')' : 'none'">
+<div style="position: absolute; left: 0dp; top: 0dp;" data-style-width="(v.fw * 1) + 'dp'" data-style-height="(v.fh * 1) + 'dp'" data-style-filter="v.la_fade < 1 ? 'opacity(' + v.la_fade + ')' : 'none'">
 <div class="window" data-if="v.wins[0].show" data-style-left="(v.wins[0].l * 1) + 'dp'" data-style-top="(v.wins[0].t * 1) + 'dp'" data-style-width="(v.wins[0].w * 1) + 'dp'" data-style-height="(v.wins[0].h * 1) + 'dp'"></div>
 <div class="gamefont_large">
 <div data-for="r : v.rows" style="position: absolute; left: 0dp; top: 0dp;">
@@ -30,13 +31,13 @@
 </div>
 <div data-for="f : v.frames" data-visible="f.show" data-class-list-hilight="f.hl" data-class-list-cursor="!f.hl" style="position: absolute;" data-style-left="(f.l * 1) + 'dp'" data-style-top="(f.t * 1) + 'dp'" data-style-width="(f.w * 1) + 'dp'" data-style-height="(f.h * 1) + 'dp'"></div>
 </div>
-<div style="position: absolute; left: 0dp; top: 0dp; width: 800dp; height: 600dp;" data-style-filter="v.ib_fade < 1 ? 'opacity(' + v.ib_fade + ')' : 'none'">
+<div style="position: absolute; left: 0dp; top: 0dp;" data-style-width="(v.fw * 1) + 'dp'" data-style-height="(v.fh * 1) + 'dp'" data-style-filter="v.ib_fade < 1 ? 'opacity(' + v.ib_fade + ')' : 'none'">
 <div class="window" data-if="v.wins[1].show" data-style-left="(v.wins[1].l * 1) + 'dp'" data-style-top="(v.wins[1].t * 1) + 'dp'" data-style-width="(v.wins[1].w * 1) + 'dp'" data-style-height="(v.wins[1].h * 1) + 'dp'"></div>
 <div class="gamefont_small wrapc" data-if="v.wins[1].show" style="position: absolute; align-items: center;" data-style-left="(v.it_l * 1) + 'dp'" data-style-top="(v.it_t * 1) + 'dp'" data-style-width="(v.it_w * 1) + 'dp'" data-style-height="(v.it_h * 1) + 'dp'"><div class="text wrapt">{{v.it_text}}</div></div>
 </div>
 <div class="gamefont_small">
 <div data-for="b : v.btns" data-visible="b.show" style="position: absolute; left: 0dp; top: 0dp;">
-<div class="button" data-class-focus="b.hot" style="position: absolute;" data-style-left="(b.al * 1) + 'dp'" data-style-top="(b.at * 1) + 'dp'" data-style-width="(b.aw * 1) + 'dp'" data-style-height="(b.ah * 1) + 'dp'"><div class="caption text" style="position: absolute; text-align: center;" data-style-left="(b.cl * 1) + 'dp'" data-style-top="(b.ct * 1) + 'dp'" data-style-width="(b.cw * 1) + 'dp'">{{b.text}}</div></div>
+<div class="button" data-class-focus="b.hot" data-class-still="b.still &gt; 0" data-style-filter="b.still &gt; 0 ? 'opacity(' + b.still + ')' : 'none'" style="position: absolute;" data-style-left="(b.al * 1) + 'dp'" data-style-top="(b.at * 1) + 'dp'" data-style-width="(b.aw * 1) + 'dp'" data-style-height="(b.ah * 1) + 'dp'"><div class="caption text" style="position: absolute; text-align: center;" data-style-left="(b.cl * 1) + 'dp'" data-style-top="(b.ct * 1) + 'dp'" data-style-width="(b.cw * 1) + 'dp'">{{b.text}}</div></div>
 <div class="hit" data-attr-id="'bt_' + b.id" style="position: absolute;" data-style-left="(b.x - b.w * 0.5 - 6) + 'dp'" data-style-top="(b.y + 6 - b.h) + 'dp'" data-style-width="(b.w * 1) + 'dp'" data-style-height="(b.h * 1) + 'dp'"></div>
 </div>
 </div>
@@ -51,8 +52,13 @@
 </div>
 <div class="gamefont_medium">
 <div data-for="b : v.pbtns" data-visible="b.show" style="position: absolute; left: 0dp; top: 0dp;">
-<div class="button" data-class-focus="b.hot" style="position: absolute;" data-style-left="(b.al * 1) + 'dp'" data-style-top="(b.at * 1) + 'dp'" data-style-width="(b.aw * 1) + 'dp'" data-style-height="(b.ah * 1) + 'dp'"><div class="caption text" style="position: absolute; text-align: center;" data-style-left="(b.cl * 1) + 'dp'" data-style-top="(b.ct * 1) + 'dp'" data-style-width="(b.cw * 1) + 'dp'">{{b.text}}</div></div>
+<div class="button" data-class-focus="b.hot" data-class-still="b.still &gt; 0" data-style-filter="b.still &gt; 0 ? 'opacity(' + b.still + ')' : 'none'" style="position: absolute;" data-style-left="(b.al * 1) + 'dp'" data-style-top="(b.at * 1) + 'dp'" data-style-width="(b.aw * 1) + 'dp'" data-style-height="(b.ah * 1) + 'dp'"><div class="caption text" style="position: absolute; text-align: center;" data-style-left="(b.cl * 1) + 'dp'" data-style-top="(b.ct * 1) + 'dp'" data-style-width="(b.cw * 1) + 'dp'">{{b.text}}</div></div>
 <div class="hit" data-attr-id="'bt_' + b.id" style="position: absolute;" data-style-left="(b.x - b.w * 0.5 - 6) + 'dp'" data-style-top="(b.y + 6 - b.h) + 'dp'" data-style-width="(b.w * 1) + 'dp'" data-style-height="(b.h * 1) + 'dp'"></div>
+</div>
+<div data-for="b : v.bbtns" data-visible="b.show" style="position: absolute; left: 0dp; top: 0dp;">
+<div class="button" data-class-focus="b.hot" data-class-still="b.still &gt; 0" data-style-filter="b.still &gt; 0 ? 'opacity(' + b.still + ')' : 'none'" style="position: absolute;" data-style-left="(b.al * 1) + 'dp'" data-style-top="(b.at * 1) + 'dp'" data-style-width="(b.aw * 1) + 'dp'" data-style-height="(b.ah * 1) + 'dp'"><div class="caption text" style="position: absolute; text-align: center;" data-style-left="(b.cl * 1) + 'dp'" data-style-top="(b.ct * 1) + 'dp'" data-style-width="(b.cw * 1) + 'dp'">{{b.text}}</div></div>
+<div class="hit" data-attr-id="'bt_' + b.id" style="position: absolute;" data-style-left="(b.x - b.w * 0.5 - 6) + 'dp'" data-style-top="(b.y + 6 - b.h) + 'dp'" data-style-width="(b.w * 1) + 'dp'" data-style-height="(b.h * 1) + 'dp'"></div>
+</div>
 </div>
 </div>
 </body>

@@ -851,7 +851,10 @@ void RedInterfaceElement::Render(const PblMatrix& mParent, const RedColor& color
 
     mContext.m[3][3] = 1.0f;
 
-    RenderUsingContext(mContext, m_color * color);
+    if (!IsMirrored())
+    {
+        RenderUsingContext(mContext, m_color * color);
+    }
 
     if (m_pHotSpot)
     {

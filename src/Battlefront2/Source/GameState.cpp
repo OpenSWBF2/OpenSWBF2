@@ -1319,7 +1319,7 @@ void GameState::ShellState::Exit()
 {
     RedProfile::DisplayCountersByGroup();
     ShellLoop::Cleanup();
-    UiSystem::ReleaseShell();
+    UiSystem::ReleaseDocuments();
     PostStateCleanup(false);
 }
 
@@ -1457,6 +1457,7 @@ void GameState::MissionState::Exit()
     CameraManager::sInstance->EnableScene(false);
     RedProfile::DisplayCountersByGroup();
     GameLoop::Cleanup();
+    UiSystem::ReleaseDocuments();
     PostStateCleanup(true);
 
     if (gDisableNetworkOnCleanup)

@@ -170,30 +170,146 @@ function Form_SetValues(form)
 	end
 end
 
-function Form_UiRows(this, form)
-	local rows = {}
+function Form_UiPin(form)
+	form.text.bInertPos = 1
+	form.buttons.bInertPos = 1
+	form.radiobuttons.bInertPos = 1
+	form.sliders.bInertPos = 1
+	form.dropdowns.bInertPos = 1
+end
+
+function Form_UiPos(c)
+	return c.x or c.uiX or 0, c.y or c.uiY or 0
+end
+
+function Form_UiY(obj)
+	local y = obj.y or obj.uiY
+	if(not y and obj.cp) then
+		local _
+		_, y = ScriptCB_IFObj_GetPos(obj.cp)
+	end
+	return y or 0
+end
+
+function Form_UiFirst(form, control)
+	local i
+	for i = 1, table.getn(form.layout.elements) do
+		local tag = form.layout.elements[i].tag
+		local element = form.elements[tag]
+		if(not element.hidden and (not control or element.control == control)) then
+			return tag
+		end
+	end
+	return nil
+end
+
+function Form_UiGeo(this, form, ox, oy, pre)
+	local h = this.uiHandle
+	pre = pre or "f_"
+	local tx = Form_UiPos(form.text)
+	local bx = Form_UiPos(form.buttons)
+	local rx = Form_UiPos(form.radiobuttons)
+	local sx = Form_UiPos(form.sliders)
+	local dx = Form_UiPos(form.dropdowns)
+	local tag = Form_UiFirst(form)
+	local ll, lw = 0, 0
+	if(tag) then
+		ll = gUi_fnSnapX(gUi_fnSnapX(ox + tx) + (form.text[tag].x or 0)) - ox
+		lw = math.floor(form.text[tag].uiTextW or 0)
+	end
+	local tl, tw, kw, sw, vl = 0, 0, 0, 0, 0
+	tag = Form_UiFirst(form, "slider")
+	if(tag) then
+		local s = form.sliders[tag]
+		tl = gUi_fnSnapX(gUi_fnSnapX(ox + sx) + (s.x or 0)) - ox - s.width * 0.5
+		tw = s.width * (1 + s.thumbwidth)
+		kw = s.width * s.thumbwidth
+		sw = s.width
+		vl = bx + (form.buttons[tag].x or 0)
+	end
+	local dl, dw, dt, al, aw, ah, cs = 0, 0, 0, 0, 0, 0, 0
+	tag = Form_UiFirst(form, "dropdown")
+	if(tag) then
+		local b = form.dropdowns[tag].button
+		local font = form.layout.font or "gamefont_small"
+		local l, _, w, fh, lx = gUi_fnDropArt(b, gUi_fnSnapX(gUi_fnSnapX(ox + dx) + (b.x or 0)), 0, font)
+		dl = lx - ox
+		dw = b.btnw
+		dt = b.label.uiTextW or dw
+		al = l - ox
+		aw = w
+		ah = fh
+		cs = gUi_fnTextShift(font)
+	end
+	local rl = 0
+	tag = Form_UiFirst(form, "radio")
+	if(tag and form.radiobuttons[tag]) then
+		rl = gUi_fnSnapX(gUi_fnSnapX(ox + rx) + Form_UiPos(form.radiobuttons[tag])) - ox
+	end
+	ScriptCB_UiSet(h, pre .. "l", ox)
+	ScriptCB_UiSet(h, pre .. "ll", ll)
+	ScriptCB_UiSet(h, pre .. "lw", lw)
+	ScriptCB_UiSet(h, pre .. "rl", rl)
+	ScriptCB_UiSet(h, pre .. "tl", tl)
+	ScriptCB_UiSet(h, pre .. "tw", tw)
+	ScriptCB_UiSet(h, pre .. "kw", kw)
+	ScriptCB_UiSet(h, pre .. "sw", sw)
+	ScriptCB_UiSet(h, pre .. "vl", vl)
+	ScriptCB_UiSet(h, pre .. "dl", dl)
+	ScriptCB_UiSet(h, pre .. "dw", dw)
+	ScriptCB_UiSet(h, pre .. "dt", dt)
+	ScriptCB_UiSet(h, pre .. "al", al)
+	ScriptCB_UiSet(h, pre .. "aw", aw)
+	ScriptCB_UiSet(h, pre .. "ah", ah)
+	ScriptCB_UiSet(h, pre .. "cs", cs)
+end
+
+function Form_UiRows(this, form, oy)
+	form.uiRowList = form.uiRowList or {}
+	form.uiRowRec = form.uiRowRec or {}
+	local rows = form.uiRowList
 	local open = nil
+	local n = 0
 	if(not gUi_bCapable) then
 		return rows, open
 	end
+	local font = form.layout.font or "gamefont_small"
+	local _, ty = Form_UiPos(form.text)
+	local _, by = Form_UiPos(form.buttons)
+	local _, ry = Form_UiPos(form.radiobuttons)
+	local _, sy = Form_UiPos(form.sliders)
+	local _, dy = Form_UiPos(form.dropdowns)
 	local i
 	for i = 1, table.getn(form.layout.elements) do
 		local tag = form.layout.elements[i].tag
 		local element = form.elements[tag]
 		if(not element.hidden) then
-			local row = {
-				id = ScriptCB_tounicode(tag),
-				kind = 0,
-				label = gUi_fnText(element.title),
-				lock = element.locked and true or false,
-				hot = 0,
-			}
+			local row = form.uiRowRec[tag] or {}
+			form.uiRowRec[tag] = row
+			row.id = ScriptCB_tounicode(tag)
+			row.kind = 0
+			row.label = gUi_fnText(element.title)
+			row.lock = element.locked and true or false
+			row.hot = 0
+			local cy = 0
+			if(oy) then
+				local text = form.text[tag]
+				cy = gUi_fnSnapY(gUi_fnSnapY(oy + by) + (form.buttons[tag].y or 0))
+				row.cy = cy
+				row.ct = gUi_fnTextTop(font, oy + ty + (text.y or 0), text.uiTextH, "vcenter") - cy
+			end
 			if(element.control == "slider") then
 				row.kind = 1
 				row.t = form.sliders[tag].thumbposn or 0
 				row.value = gUi_fnObjText(form.buttons[tag].label)
 				if(gMouseOverHorz and gMouseOverHorz == form.sliders[tag]) then
 					row.hot = 1
+				end
+				if(oy) then
+					local b = form.buttons[tag]
+					local s = form.sliders[tag]
+					row.vt = gUi_fnTextTop(font, oy + by + (b.y or 0) - b.btnh * 0.5, b.btnh, "vcenter") - cy
+					row.kt = gUi_fnSnapY(gUi_fnSnapY(oy + sy) + (s.y or 0)) - s.height * 0.5 - cy
 				end
 			elseif(element.control == "dropdown") then
 				row.kind = 2
@@ -202,7 +318,17 @@ function Form_UiRows(this, form)
 					row.hot = 1
 				end
 				if(form.dropdowns[tag].expanded) then
-					open = { tag = tag, index = table.getn(rows) }
+					form.uiOpen = form.uiOpen or {}
+					open = form.uiOpen
+					open.tag = tag
+					open.index = n
+				end
+				if(oy) then
+					local b = form.dropdowns[tag].button
+					local dcy = gUi_fnSnapY(gUi_fnSnapY(oy + dy) + (b.y or 0))
+					local _, at = gUi_fnDropArt(b, 0, dcy, font)
+					row.dd = dcy - cy
+					row.da = at - cy
 				end
 			elseif(element.control == "radio") then
 				local group = form.radiobuttons[tag]
@@ -211,6 +337,15 @@ function Form_UiRows(this, form)
 				row.value = gUi_fnValueText(element.values[1])
 				row.r2 = gUi_fnValueText(element.values[2])
 				row.r3 = gUi_fnValueText(element.values[3])
+				if(oy and group) then
+					local text = group[1].radiotext
+					local _, gy = Form_UiPos(group)
+					local _, _, _, it = gUi_fnImg(group[1].radiobutton)
+					row.rs = group[2] and (gUi_fnImg(group[2].radiobutton)) or 0
+					row.rw = text.uiTextW or 0
+					row.rt = gUi_fnTextTop(font, oy + ry + gy + Form_UiY(text), text.uiTextH, "vcenter") - cy
+					row.rr = gUi_fnSnapY(gUi_fnSnapY(oy + ry) + gy) + (it or 0) - cy
+				end
 				if(gMouseOverImage and group) then
 					local n
 					for n = 1, 3 do
@@ -221,8 +356,12 @@ function Form_UiRows(this, form)
 					end
 				end
 			end
-			rows[table.getn(rows) + 1] = row
+			n = n + 1
+			rows[n] = row
 		end
+	end
+	for i = table.getn(rows), n + 1, -1 do
+		rows[i] = nil
 	end
 	return rows, open
 end
@@ -257,6 +396,21 @@ function Form_UiList(this, form, open, column)
 	ScriptCB_UiSet(h, "list_tab_y", top)
 	ScriptCB_UiSet(h, "list_tab_h", height)
 	return bList
+end
+
+function Form_UiListGeo(this, form, open, ox, oy)
+	local h = this.uiHandle
+	if(not open) then
+		gUi_fnNoListRule(h)
+		return
+	end
+	local lb = form.dropdowns[open.tag].listbox
+	local dx, dy = Form_UiPos(form.dropdowns)
+	local cx = gUi_fnSnapX(gUi_fnSnapX(ox + dx) + (lb.x or 0))
+	local cy = gUi_fnSnapY(gUi_fnSnapY(oy + dy) + (lb.y or 0))
+	local layout = lb.Layout or {}
+	local font = layout.font or "gamefont_small"
+	gUi_fnListRule(h, lb, cx, cy, gUi_fnTextLine(font, layout.yHeight, "vcenter") + gUi_fnTextShift(font))
 end
 
 function Form_UiNoList(this)

@@ -247,12 +247,84 @@ function ifs_personalstats_fnBlankContents(this)
 	ListManager_fnFillContents(this.listboxGameStats, stats_listbox_contents, PersonalStats_listboxGameStats_layout)
 end
 
+function ifs_personalstats_fnUiGeo(this)
+	this.uiWinObjs = { this.listboxMedals }
+	this.uiTitleObjs = { this.titlePersonalStats, this.titleMedals }
+	this.uiWins = { gUi_fnWin(this.listboxMedals, 0, 0) }
+	this.uiTitles = {}
+	local i
+	for i = 1, 2 do
+		local x, y = gUi_fnRoot(this.uiTitleObjs[i])
+		this.uiTitles[i] = gUi_fnTitle({ show = false }, this.uiTitleObjs[i], x, y)
+	end
+	local blank = gUi_fnText("")
+	this.uiTextObjs = { this.title2 }
+	local x, y = gUi_fnRoot(this.title2)
+	this.uiTexts = { gUi_fnCell({ show = false, text = blank, ink = gUi_fnInk(this.title2) }, this.title2, x, y) }
+	local mx, my = gUi_fnRoot(this.listboxMedals)
+	for i = 1, 10 do
+		local text = this.listboxMedals[i]
+		local tx, ty = gUi_fnPos(text, mx, my)
+		table.insert(this.uiTextObjs, text)
+		table.insert(this.uiTexts, gUi_fnCell({ show = false, text = blank, ink = gUi_fnInk(text) }, text, tx, ty))
+	end
+	this.uiPairs = {}
+	this.uiPairObjs = {}
+	local lb = this.listboxGameStats
+	local lx, ly = gUi_fnRoot(lb)
+	for i = 1, PersonalStats_listboxGameStats_layout.showcount do
+		gUi_fnStatPair(this, lb[i], lx, ly)
+	end
+	this.uiMarks = {}
+	this.uiMarkLists = { this.listboxGameStats }
+	this.uiRows = {}
+	this.uiIcons = {}
+	this.uiIconObjs = {}
+	this.uiNW = 0
+	this.uiVW = 0
+	this.uiRSX = 1
+	this.uiBtnObjs = {}
+	this.uiBtns = {}
+	if(this.Helptext_Back) then
+		table.insert(this.uiBtnObjs, this.Helptext_Back)
+		table.insert(this.uiBtns, gUi_fnStatButton(this.Helptext_Back, "_back", "gamefont_medium"))
+	end
+	table.insert(this.uiBtnObjs, this.buttonsNextPage)
+	table.insert(this.uiBtns, gUi_fnStatButton(this.buttonsNextPage, "nextPage", "gamefont_small"))
+end
+
+function ifs_personalstats_fnUiSync(this)
+	if(not this.bUi) then
+		return
+	end
+	gUi_fnStatSync(this)
+end
+
 ifs_personalstats = NewIFShellScreen {
 	nologo = 1,
 	fMAX_IDLE_TIME = 30.0,
 	fCurIdleTime = 0,
 	movieIntro      = nil, -- played before the screen is displayed
 	movieBackground = nil, -- played while the screen is displayed
+	OnUiEvent = gUi_fnOnEvent,
+
+	uiParts = function(this)
+		return {}
+	end,
+
+	uiLive = function(this)
+		local lb = this.listboxGameStats
+		local live = { this.titlePersonalStats, this.title2, this.titleMedals, lb.cursor, lb.hilight,
+			this.listboxMedals, this.buttonsNextPage }
+		local i
+		for i = 1, PersonalStats_listboxGameStats_layout.showcount do
+			table.insert(live, lb[i])
+		end
+		if(this.Helptext_Back) then
+			table.insert(live, this.Helptext_Back)
+		end
+		return live
+	end,
 
 	titlePersonalStats = NewIFText {
 		string = "ifs.stats.personalstatstitle",
@@ -359,9 +431,15 @@ ifs_personalstats = NewIFShellScreen {
 			IFObj_fnSetVis(this.buttonsNextPage, nil)
 			this.bCanShowDone = 1 -- Update() also modifies Helptext_Done.
 		end
+		if(gUi_fnEnter(this, "stats.rml", "ifs_personalstats")) then
+			ifs_personalstats_fnUiGeo(this)
+		end
+		gUi_fnViews(this)
+		ifs_personalstats_fnUiSync(this)
 	end,
 
 	Exit = function(this, bFwd)
+		gUi_fnExit(this)
 		-- Reduce lua memory, glyphcache usage
 		ifs_personalstats_fnBlankContents(this)
 		teamstats_listbox_contents = nil
@@ -457,7 +535,7 @@ ifs_personalstats = NewIFShellScreen {
 			ScriptCB_QuitFromStats()
 			ScriptCB_SndPlaySound("shell_menu_exit");
 		end
-
+		ifs_personalstats_fnUiSync(this)
  	end,
 
 	-- Callback (from C++) to repaint the listbox with the current contents

@@ -45,11 +45,30 @@ ifs_pc_Spectator = NewIFShellScreen
 	nologo = 1,
 	bNohelptext_accept = 1, -- we have our own
 	bNohelptext_backPC = 1,
+	uiParts = function(this)
+		return {}
+	end,
+	uiLive = function(this)
+		return { this.join_game }
+	end,
+	OnUiEvent = gUi_fnOnEvent,
 	
 	Enter = function(this)
 		if(this.join_game) then
 			IFButton_fnSelect(this.join_game,false, false) -- Deactivate button
 		end
+		gUi_fnEnter(this, "spawn_button.rml", "ifs_pc_Spectator")
+		gUi_fnViews(this)
+		gUi_fnOneButton(this, this.join_game)
+	end,
+
+	Exit = function(this, bFwd)
+		gUi_fnExit(this)
+	end,
+
+	Update = function(this, fDt)
+		gIFShellScreenTemplate_fnUpdate(this, fDt)
+		gUi_fnOneButton(this, this.join_game)
 	end,
 
 	Input_Back = function(this)

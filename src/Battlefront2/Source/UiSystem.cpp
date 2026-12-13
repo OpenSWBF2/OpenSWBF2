@@ -26,6 +26,7 @@
 #include "RedEngineFL/Graphics/PC/pcDisplayLogic.h"
 #include "RedEngineFL/Graphics/PC/pcRedBackendD3D11.h"
 #include "RedEngineFL/Graphics/PC/pcRedUiRenderer.h"
+#include "RedEngineFL/Interface/RedInterfaceScreen.h"
 #include "RedEngineFL/Memory/RedMemory.h"
 #include "RedEngineFL/Util/RedLog.h"
 
@@ -40,6 +41,7 @@ namespace
 {
 
 const unsigned int kShellState = 0x11E1FC01;
+const unsigned int kMissionState = 0x8FF60339;
 const unsigned int kShellWidth = 800;
 const unsigned int kShellHeight = 600;
 const int kMaxDocuments = 32;
@@ -393,6 +395,26 @@ DisplayLogic::PresentRect skRect;
 unsigned int suiTargetW = 0;
 unsigned int suiTargetH = 0;
 bool sbHaveRect = false;
+float sfDpRatio = 0.0f;
+
+bool UiState()
+{
+    const unsigned int uiState = GameState::GetState();
+    return uiState == kShellState || uiState == kMissionState;
+}
+
+DisplayLogic::PresentRect FrameRect(unsigned int uiWidth, unsigned int uiHeight, float& fDpRatio)
+{
+    if (GameState::GetState() == kShellState)
+    {
+        const DisplayLogic::PresentRect kRect = DisplayLogic::ShellPresentRect(kShellWidth, kShellHeight, uiWidth, uiHeight);
+        fDpRatio = (float)kRect.uiHeight / (float)kShellHeight;
+        return kRect;
+    }
+    const DisplayLogic::PresentRect kRect = { 0, 0, uiWidth, uiHeight };
+    fDpRatio = FrameScale();
+    return kRect;
+}
 
 bool Visible(const Document& kDoc, bool bScreenVisible)
 {
@@ -423,6 +445,47 @@ bool AnyVisible()
         }
     }
     return false;
+}
+
+bool ApplyVisibility()
+{
+    bool bChanged = false;
+    bool bScreenVisible = false;
+    for (int iPass = 0; iPass < 2; ++iPass)
+    {
+        const bool bPopupPass = iPass == 1;
+        for (int i = 0; i < kMaxDocuments; ++i)
+        {
+            Document& kDoc = saDocuments[i];
+            if (!kDoc.pDocument || kDoc.bPopup != bPopupPass)
+            {
+                continue;
+            }
+            const bool bVisible = Visible(kDoc, bScreenVisible);
+            if (bVisible && !bPopupPass)
+            {
+                bScreenVisible = true;
+            }
+            if (bVisible != kDoc.bVisible)
+            {
+                if (bVisible)
+                {
+                    kDoc.pDocument->Show(Rml::ModalFlag::None, Rml::FocusFlag::None);
+                }
+                else
+                {
+                    kDoc.pDocument->Hide();
+                }
+                kDoc.bVisible = bVisible;
+                bChanged = true;
+            }
+            if (bVisible && bPopupPass)
+            {
+                kDoc.pDocument->PullToFront();
+            }
+        }
+    }
+    return bChanged;
 }
 
 bool SameRect(const DisplayLogic::PresentRect& kA, const DisplayLogic::PresentRect& kB)
@@ -484,22 +547,23 @@ void OverlayCallback(void* pUser, ID3D11Device1* pDevice, ID3D11DeviceContext1* 
     (void)pUser;
     (void)pDevice;
     (void)pContext;
-    if (!sbReady || !pTarget || GameState::GetState() != kShellState || !AnyVisible())
+    if (!sbReady || !pTarget || !UiState() || !AnyVisible())
     {
         return;
     }
-    const DisplayLogic::PresentRect kRect = DisplayLogic::ShellPresentRect(kShellWidth, kShellHeight, uiWidth, uiHeight);
+    float fDpRatio = 0.0f;
+    const DisplayLogic::PresentRect kRect = FrameRect(uiWidth, uiHeight, fDpRatio);
     try
     {
         HeapScope kScope;
         suiTargetW = uiWidth;
         suiTargetH = uiHeight;
-        if (!sbHaveRect || !SameRect(kRect, skRect))
+        if (!sbHaveRect || !SameRect(kRect, skRect) || fDpRatio != sfDpRatio)
         {
             skRect = kRect;
+            sfDpRatio = fDpRatio;
             sbHaveRect = true;
             spContext->SetDimensions(Rml::Vector2i((int)kRect.uiWidth, (int)kRect.uiHeight));
-            const float fDpRatio = (float)kRect.uiHeight / (float)kShellHeight;
             spContext->SetDensityIndependentPixelRatio(fDpRatio);
             UiBlurEffect::SetDpRatio(fDpRatio);
             Rml::ReleaseFontResources();
@@ -522,7 +586,24 @@ void OverlayCallback(void* pUser, ID3D11Device1* pDevice, ID3D11DeviceContext1* 
 bool OverlayActive(void* pUser)
 {
     (void)pUser;
-    return sbReady && GameState::GetState() == kShellState && AnyVisible();
+    if (!sbReady || !UiState())
+    {
+        return false;
+    }
+    try
+    {
+        HeapScope kScope;
+        if (ApplyVisibility())
+        {
+            spContext->Update();
+        }
+    }
+    catch (const std::bad_alloc&)
+    {
+        Abandon(kHeapFull);
+        return false;
+    }
+    return AnyVisible();
 }
 
 void TearDown()
@@ -928,8 +1009,8 @@ void FeedMouse()
     }
     else
     {
-        kRect = DisplayLogic::ShellPresentRect(kShellWidth, kShellHeight, (unsigned int)kRc.right,
-                                               (unsigned int)kRc.bottom);
+        float fDpRatio = 0.0f;
+        kRect = FrameRect((unsigned int)kRc.right, (unsigned int)kRc.bottom, fDpRatio);
     }
     const int iLocalX = iX - (int)kRect.uiLeft;
     const int iLocalY = iY - (int)kRect.uiTop;
@@ -978,6 +1059,169 @@ void DispatchEvents()
     }
 }
 
+#ifndef NDEBUG
+const DWORD kReloadPollMs = 250;
+
+struct Watch
+{
+    int iHandle;
+    unsigned long long ullTime;
+};
+
+Watch sakWatch[kMaxDocuments];
+unsigned long long sullStyleTime = 0;
+DWORD suLastPoll = 0;
+
+unsigned long long WriteTime(const FILETIME& kTime)
+{
+    return ((unsigned long long)kTime.dwHighDateTime << 32) | kTime.dwLowDateTime;
+}
+
+const size_t kWatchPathChars = 1024;
+
+unsigned long long DocTime(const Rml::String& kModel)
+{
+    const Rml::String kName = kModel + ".rml";
+    wchar_t acPath[kWatchPathChars];
+    WIN32_FILE_ATTRIBUTE_DATA kData;
+    return UiFiles::RootPath(kName.c_str(), acPath, kWatchPathChars) &&
+                   GetFileAttributesExW(acPath, GetFileExInfoStandard, &kData)
+               ? WriteTime(kData.ftLastWriteTime)
+               : 0;
+}
+
+unsigned long long StyleTime(Rml::Vector<Rml::String>& kNames)
+{
+    kNames.clear();
+    wchar_t acPattern[kWatchPathChars];
+    if (!UiFiles::RootPath("*.rcss", acPattern, kWatchPathChars))
+    {
+        return 0;
+    }
+    WIN32_FIND_DATAW kFind;
+    HANDLE hFind = FindFirstFileW(acPattern, &kFind);
+    if (hFind == INVALID_HANDLE_VALUE)
+    {
+        return 0;
+    }
+    unsigned long long ullNewest = 0;
+    do
+    {
+        Rml::String kName;
+        for (const wchar_t* pc = kFind.cFileName; *pc && *pc < 0x80; ++pc)
+        {
+            kName += (char)*pc;
+        }
+        if ((kFind.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0 && kName.size() == wcslen(kFind.cFileName))
+        {
+            const unsigned long long ullTime = WriteTime(kFind.ftLastWriteTime);
+            ullNewest = ullTime > ullNewest ? ullTime : ullNewest;
+            kNames.push_back(kName);
+        }
+    } while (FindNextFileW(hFind, &kFind));
+    FindClose(hFind);
+    return ullNewest;
+}
+
+void Reopen(Document& kDoc)
+{
+    const Rml::String kPath = kDoc.pData->kModel + ".rml";
+    Rml::Factory::ClearStyleSheetCache();
+    Rml::Factory::ClearTemplateCache();
+    const int iProblems = spSystem->Problems();
+    spFiles->ExpectDocument(true);
+    Rml::ElementDocument* pNew = spContext->LoadDocument(kPath);
+    spFiles->ExpectDocument(false);
+    if (!pNew || spSystem->Problems() != iProblems)
+    {
+        if (pNew)
+        {
+            pNew->Close();
+        }
+        LOG(LogRender, Warning, "Ui reload of %s failed, keeping the old document", kPath.c_str());
+        return;
+    }
+    for (size_t i = 0; i < sizeof(kapcEventTypes) / sizeof(kapcEventTypes[0]); ++i)
+    {
+        kDoc.pDocument->RemoveEventListener(kapcEventTypes[i], &kDoc.pData->kListener);
+        pNew->AddEventListener(kapcEventTypes[i], &kDoc.pData->kListener);
+    }
+    kDoc.pDocument->Close();
+    kDoc.pDocument = pNew;
+    kDoc.bVisible = false;
+    LOG(LogRender, Inform, "Ui reloaded %s", kPath.c_str());
+}
+
+void ReloadStyles(const Rml::Vector<Rml::String>& kNames)
+{
+    Rml::Factory::ClearStyleSheetCache();
+    const int iProblems = spSystem->Problems();
+    bool bLoaded = true;
+    for (size_t i = 0; i < kNames.size(); ++i)
+    {
+        bLoaded = Rml::Factory::InstanceStyleSheetFile(kNames[i]) && bLoaded;
+    }
+    if (!bLoaded || spSystem->Problems() != iProblems)
+    {
+        LOG(LogRender, Warning, "Ui style sheet reload failed, keeping the old styles");
+        return;
+    }
+    int iCount = 0;
+    for (int i = 0; i < kMaxDocuments; ++i)
+    {
+        if (saDocuments[i].pDocument)
+        {
+            spFiles->ExpectDocument(true);
+            saDocuments[i].pDocument->ReloadStyleSheet();
+            spFiles->ExpectDocument(false);
+            ++iCount;
+        }
+    }
+    LOG(LogRender, Inform, "Ui reloaded style sheets of %d documents", iCount);
+}
+
+void PollReload()
+{
+    const DWORD uNow = GetTickCount();
+    if (uNow - suLastPoll < kReloadPollMs)
+    {
+        return;
+    }
+    suLastPoll = uNow;
+    for (int i = 0; i < kMaxDocuments; ++i)
+    {
+        Document& kDoc = saDocuments[i];
+        const unsigned long long ullTime = kDoc.pDocument ? DocTime(kDoc.pData->kModel) : 0;
+        if (ullTime == 0)
+        {
+            continue;
+        }
+        Watch& kWatch = sakWatch[i];
+        if (kWatch.iHandle != kDoc.iHandle)
+        {
+            kWatch.iHandle = kDoc.iHandle;
+            kWatch.ullTime = ullTime;
+        }
+        else if (kWatch.ullTime != ullTime)
+        {
+            kWatch.ullTime = ullTime;
+            Reopen(kDoc);
+        }
+    }
+    Rml::Vector<Rml::String> kNames;
+    const unsigned long long ullStyle = StyleTime(kNames);
+    if (ullStyle != 0 && ullStyle != sullStyleTime)
+    {
+        const bool bFirst = sullStyleTime == 0;
+        sullStyleTime = ullStyle;
+        if (!bFirst)
+        {
+            ReloadStyles(kNames);
+        }
+    }
+}
+#endif
+
 }
 
 HeapScope::HeapScope()
@@ -992,7 +1236,7 @@ HeapScope::~HeapScope()
 
 bool Available()
 {
-    if (sbFailed || &RedGetBackend() != &RedGetBackendD3D11() || GameState::GetState() != kShellState)
+    if (sbFailed || &RedGetBackend() != &RedGetBackendD3D11() || !UiState())
     {
         return false;
     }
@@ -1197,40 +1441,10 @@ void Update(float fDeltaTime)
     try
     {
         HeapScope kScope;
-        bool bScreenVisible = false;
-        for (int iPass = 0; iPass < 2; ++iPass)
-        {
-            const bool bPopupPass = iPass == 1;
-            for (int i = 0; i < kMaxDocuments; ++i)
-            {
-                Document& kDoc = saDocuments[i];
-                if (!kDoc.pDocument || kDoc.bPopup != bPopupPass)
-                {
-                    continue;
-                }
-                const bool bVisible = Visible(kDoc, bScreenVisible);
-                if (bVisible && !bPopupPass)
-                {
-                    bScreenVisible = true;
-                }
-                if (bVisible != kDoc.bVisible)
-                {
-                    if (bVisible)
-                    {
-                        kDoc.pDocument->Show(Rml::ModalFlag::None, Rml::FocusFlag::None);
-                    }
-                    else
-                    {
-                        kDoc.pDocument->Hide();
-                    }
-                    kDoc.bVisible = bVisible;
-                }
-                if (bVisible && bPopupPass)
-                {
-                    kDoc.pDocument->PullToFront();
-                }
-            }
-        }
+#ifndef NDEBUG
+        PollReload();
+#endif
+        ApplyVisibility();
         spContext->Update();
     }
     catch (const std::bad_alloc&)
@@ -1241,7 +1455,12 @@ void Update(float fDeltaTime)
     CheckRenderer();
 }
 
-void ReleaseShell()
+float FrameScale()
+{
+    return GameState::GetState() == kShellState ? 1.0f : RedInterfaceScreen::GetLayoutScale();
+}
+
+void ReleaseDocuments()
 {
     if (!sbReady)
     {

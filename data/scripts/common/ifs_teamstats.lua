@@ -512,10 +512,116 @@ function ifs_teamstats_fnNav(fn)
 	this.fCurIdleTime = this.fMAX_IDLE_TIME 
 end
 
+function ifs_teamstats_fnUiGeo(this)
+	local font = "gamefont_medium"
+	this.uiWinObjs = { this.awardsListbox }
+	this.uiTitleObjs = { this.titleTeamStats, this.titleAwards }
+	this.uiWins = { gUi_fnWin(this.awardsListbox, 0, 0) }
+	this.uiTitles = {}
+	local i, k
+	for i = 1, 2 do
+		local x, y = gUi_fnRoot(this.uiTitleObjs[i])
+		this.uiTitles[i] = gUi_fnTitle({ show = false }, this.uiTitleObjs[i], x, y)
+	end
+	this.uiRows = {}
+	this.uiRowObjs = {}
+	this.uiTexts = {}
+	this.uiTextObjs = {}
+	this.uiMarks = {}
+	this.uiMarkLists = { this.LeftList, this.RightList }
+	local lists = { this.LeftList, this.RightList }
+	local blank = gUi_fnText("")
+	for k = 1, 2 do
+		local lb = lists[k]
+		local lx, ly = gUi_fnRoot(lb)
+		for i = 1, teamstats_listbox_layoutL.showcount do
+			local row = lb[i]
+			local rx, ry = gUi_fnPos(row, lx, ly)
+			local nx, ny = gUi_fnPos(row.labelstr, rx, ry)
+			table.insert(this.uiRowObjs, row)
+			table.insert(this.uiRows, {
+				show = false,
+				t = gUi_fnTextTop(font, ny, row.labelstr.uiTextH, "top"),
+				nl = nx,
+				x1 = gUi_fnPos(row.val1str, rx, ry),
+				x2 = gUi_fnPos(row.val2str, rx, ry),
+				x3 = gUi_fnPos(row.val3str, rx, ry),
+				x4 = gUi_fnPos(row.val4str, rx, ry),
+				n = blank, v1 = blank, v2 = blank, v3 = blank, v4 = blank,
+				ni = gUi_fnInk(row.labelstr),
+				vi = gUi_fnInk(row.val1str),
+			})
+		end
+		local tx, ty = gUi_fnPos(lb.Title, lx, ly)
+		table.insert(this.uiTextObjs, lb.Title)
+		table.insert(this.uiTexts, gUi_fnCell({ show = false, text = blank, ink = gUi_fnInk(lb.Title) }, lb.Title, tx, ty))
+	end
+	local r1 = this.LeftList[1]
+	this.uiRSX = r1.labelstr.uiHScale or 1
+	this.uiNW = math.floor(r1.labelstr.uiTextW or 0) / this.uiRSX
+	this.uiVW = math.floor(r1.val1str.uiTextW or 0) / this.uiRSX
+	this.uiPairs = {}
+	this.uiPairObjs = {}
+	local awards = { this.awardsLeftList, this.awardsRightList }
+	for k = 1, 2 do
+		local lx, ly = gUi_fnRoot(awards[k])
+		for i = 1, teamstats_awardsListbox_layoutL.showcount do
+			gUi_fnStatPair(this, awards[k][i], lx, ly)
+		end
+	end
+	this.uiIcons = {}
+	this.uiIconObjs = {}
+	local bt = this.buttons
+	local bx, by = gUi_fnRoot(bt)
+	local sides = { "Left", "Right" }
+	for k = 1, 2 do
+		for i = 1, 4 do
+			gUi_fnStatIcon(this, bt[sides[k] .. "ColumnHeader" .. i], bx, by, 0, false)
+		end
+		gUi_fnStatIcon(this, bt[sides[k] .. "UpArrow"], bx, by, 90, true)
+		gUi_fnStatIcon(this, bt[sides[k] .. "DownArrow"], bx, by, 90, false)
+	end
+	this.uiBtnObjs = { this.quit, this.buttonNextPage }
+	this.uiBtns = {
+		gUi_fnStatButton(this.quit, "quit", "gamefont_medium"),
+		gUi_fnStatButton(this.buttonNextPage, "details", "gamefont_small"),
+	}
+end
+
+function ifs_teamstats_fnUiSync(this)
+	if(not this.bUi) then
+		return
+	end
+	local i
+	for i = 1, table.getn(this.uiRows) do
+		local row = this.uiRowObjs[i]
+		local r = this.uiRows[i]
+		r.show = IFObj_fnGetVis(row) and true or false
+		r.n = gUi_fnObjText(row.labelstr)
+		r.v1 = gUi_fnObjText(row.val1str)
+		r.v2 = gUi_fnObjText(row.val2str)
+		r.v3 = gUi_fnObjText(row.val3str)
+		r.v4 = gUi_fnObjText(row.val4str)
+		r.ni = gUi_fnInk(row.labelstr)
+		r.vi = gUi_fnInk(row.val1str)
+	end
+	gUi_fnStatSync(this)
+end
+
 ifs_teamstats = NewIFShellScreen {
 	nologo = 1,
 	fMAX_IDLE_TIME = 30.0,
 	fCurIdleTime = 0,
+	OnUiEvent = gUi_fnOnEvent,
+
+	uiParts = function(this)
+		return {}
+	end,
+
+	uiLive = function(this)
+		return { this.awardsListbox, this.titleTeamStats, this.titleAwards, this.LeftList,
+			this.RightList, this.awardsLeftList, this.awardsRightList, this.buttons, this.quit, this.buttonNextPage }
+	end,
 	movieIntro      = nil, -- played before the screen is displayed
 	movieBackground = nil, -- played while the screen is displayed
 	bNohelptext_backPC = 1,
@@ -693,9 +799,15 @@ ifs_teamstats = NewIFShellScreen {
 			this.fCurIdleTime = 0
 			gE3StatsTimeout = 0
 		end
+		if(gUi_fnEnter(this, "stats.rml", "ifs_teamstats")) then
+			ifs_teamstats_fnUiGeo(this)
+		end
+		gUi_fnViews(this)
+		ifs_teamstats_fnUiSync(this)
 	end,
 
 	Exit = function(this, bFwd)
+		gUi_fnExit(this)
 		-- Reduce lua memory, glyphcache usage
 		ifs_teamstats_fnBlankContents(this)
 		teamstats_listbox_contents = nil
@@ -943,7 +1055,8 @@ ifs_teamstats = NewIFShellScreen {
 		IFObj_UpdateBlinkyAnim(this.buttons.RightColumnHeader3,
 													 IFObj_fnTestHotSpot(this.buttons.RightColumnHeader3),0.4,1,0.4,0.2)		
 		IFObj_UpdateBlinkyAnim(this.buttons.RightColumnHeader4,
-													 IFObj_fnTestHotSpot(this.buttons.RightColumnHeader4),0.4,1,0.4,0.2)		
+													 IFObj_fnTestHotSpot(this.buttons.RightColumnHeader4),0.4,1,0.4,0.2)
+		ifs_teamstats_fnUiSync(this)
  	end,
 
 

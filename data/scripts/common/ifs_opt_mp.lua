@@ -132,8 +132,7 @@ function ifs_opt_mp_fnUpdateForm( form )
 	Form_SetValues(form)
 
 	if (gPlatformStr == "PC") and this.bShellMode then
-		this.bCancelVis = ScriptCB_HasProfileChanged()
-		IFObj_fnSetVis(this.cancelbutton, this.bCancelVis)
+		IFObj_fnSetVis(this.cancelbutton, ScriptCB_HasProfileChanged())
 	end
 end
 
@@ -142,12 +141,17 @@ function ifs_opt_mp_fnUiSync(this)
 		return
 	end
 	local h = this.uiHandle
-	local form = this.formcontainer.form
-	local rows, open = Form_UiRows(this, form)
+	local c = this.formcontainer
+	local form = c.form
+	local bFull = (c.UseSafezone == 0)
+	local ox = gUi_fnScreenX(c.ScreenRelativeX or 0, 0, bFull)
+	local oy = gUi_fnScreenY(c.ScreenRelativeY or 0, 0, bFull)
+	local rows, open = Form_UiRows(this, form, oy)
 	local bLists = ScriptCB_UiSetList(h, "rows", rows)
 	bLists = ScriptCB_UiSetList(h, "tabs1", ifelem_tabmanager_fnUiTabs(this, gPCMainTabsLayout, nil)) and bLists
 	bLists = ScriptCB_UiSetList(h, "tabs2", ifelem_tabmanager_fnUiTabs(this, gPCOptionsTabsLayout, 1)) and bLists
-	bLists = ScriptCB_UiSetList(h, "tabs3", ifelem_tabmanager_fnUiTabs(this, gPCMultiPlayerTabsLayout, 2)) and bLists
+	bLists = ScriptCB_UiSetList(h, "tabs3", ifelem_tabmanager_fnUiTabs(this, gPCMultiPlayerTabsLayout or {}, 2)) and bLists
+	bLists = ScriptCB_UiSetList(h, "bb", gUi_fnBottomRow(this, gUi_tOptBottom)) and bLists
 	if(open) then
 		bLists = Form_UiList(this, form, open, 0) and bLists
 	else
@@ -157,22 +161,15 @@ function ifs_opt_mp_fnUiSync(this)
 		gUi_fnRefused(this)
 		return
 	end
+	ScriptCB_UiSet(h, "fw", gUi_fWu)
+	ScriptCB_UiSet(h, "fh", gUi_fHu)
+	ScriptCB_UiSet(h, "tab_h", ifelem_tabmanager_fnUiTabH(this, 1))
+	Form_UiGeo(this, form, ox, oy)
+	Form_UiListGeo(this, form, open, ox, oy)
 	ScriptCB_UiSet(h, "list_open", open ~= nil)
+	ScriptCB_UiSet(h, "title_show", not this.bPCTitleHidden)
 	ScriptCB_UiSet(h, "title_profile", this.uiTitleProfile or gUi_fnText(""))
 	ScriptCB_UiSet(h, "title_version", this.uiTitleVersion or gUi_fnText(""))
-	ScriptCB_UiSet(h, "text_cancel", gUi_fnText("common.cancel"))
-	ScriptCB_UiSet(h, "text_reset", gUi_fnText("common.reset"))
-	ScriptCB_UiSet(h, "text_accept", gUi_fnText("common.accept"))
-	ScriptCB_UiSet(h, "cancel_visible", this.bCancelVis and true or false)
-	local focus = 0
-	if(this.CurButton == "_cancel") then
-		focus = 1
-	elseif(this.CurButton == "_reset") then
-		focus = 2
-	elseif(this.CurButton == "_ok") then
-		focus = 3
-	end
-	ScriptCB_UiSet(h, "focus_btn", focus)
 end
 
 function ifs_opt_mp_fnUiMap(this, target)
@@ -234,7 +231,7 @@ ifs_opt_mp = NewIFShellScreen {
 			ScriptCB_GetShellActive() and 
 			ScriptCB_GetGameRules() ~= "metagame" and 
 			ScriptCB_GetGameRules() ~= "campaign"
-		if(gUi_fnEnter(this, "opt_mp.rml", "ifs_opt_mp", not this.bShellMode)) then
+		if(gUi_fnEnter(this, "opt_mp.rml", "ifs_opt_mp")) then
 			this.uiForms = { this.formcontainer.form }
 			this.uiButtons = { back = this.cancelbutton, reset = this.resetbutton, ok = this.donebutton }
 		end
@@ -653,6 +650,7 @@ function ifs_opt_mp_fnBuildScreen(this)
 	this.formcontainer.form.text.y = -9
 	this.formcontainer.form.radiobuttons.x = ifs_opt_mp_form_layout.xSpacing
 	this.formcontainer.form.dropdowns.x = w * 0.1 + ifs_opt_mp_form_layout.xSpacing
+	Form_UiPin(this.formcontainer.form)
 
 	local aw, ah, av, awide, sw = ScriptCB_GetScreenInfo()
 	this.Background = NewIFImage
@@ -688,6 +686,7 @@ function ifs_opt_mp_fnBuildScreen(this)
 			bg_width = BackButtonW, 
 			noTransitionFlash = 1,
 			tag = "_cancel",
+			bInertPos = 1,
 			string = "common.cancel",
 		}
 		
@@ -702,6 +701,7 @@ function ifs_opt_mp_fnBuildScreen(this)
 			bg_width = BackButtonW,
 			noTransitionFlash = 1,
 			tag = "_reset",
+			bInertPos = 1,
 			string = "common.reset",
 		}
 
@@ -717,6 +717,7 @@ function ifs_opt_mp_fnBuildScreen(this)
 			bg_width = BackButtonW, 
 			noTransitionFlash = 1,
 			tag = "_ok",
+			bInertPos = 1,
 			string = "common.accept",
 		}
 		

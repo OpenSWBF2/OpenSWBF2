@@ -9,6 +9,7 @@
 #include "LuaEvent.h"
 #include "LuaMemory.h"
 #include "pcCrash.h"
+#include "RedEngineFL/Util/RedLog.h"
 
 namespace LuaHelper
 {
@@ -58,6 +59,43 @@ void Register(char const* pcName, lua_CFunction pfnCallback, int iNumUpvalues)
 // GLOBAL: SWBF2 0x01e5799c
 static int mStackPos;
 
+namespace
+{
+
+const int kCallErrorKeys = 32;
+
+char sPendingSite[64];
+unsigned int sCallErrorKeys[kCallErrorKeys];
+int sCallErrorCount;
+int sCallErrorsDropped;
+char sFirstDroppedSite[64];
+
+void LogCallError(const char* pcSite, const char* pcMessage)
+{
+    const unsigned int uiKey = PblHash(PblHash(pcSite), pcMessage);
+    for (int i = 0; i < sCallErrorCount; ++i)
+    {
+        if (sCallErrorKeys[i] == uiKey)
+        {
+            return;
+        }
+    }
+    if (sCallErrorCount < kCallErrorKeys)
+    {
+        sCallErrorKeys[sCallErrorCount++] = uiKey;
+        LOG(LogLua, Error, "Lua callback error in %s: %.240s", pcSite, pcMessage);
+        return;
+    }
+    if (!sCallErrorsDropped)
+    {
+        strlcpy(sFirstDroppedSite, pcSite, sizeof(sFirstDroppedSite));
+        LOG(LogLua, Error, "Lua callback errors: further distinct errors are counted, not logged");
+    }
+    ++sCallErrorsDropped;
+}
+
+}
+
 namespace LuaHelper
 {
 
@@ -72,6 +110,14 @@ void CleanupState()
         mbInitialized = false;
         mState = 0;
     }
+    if (sCallErrorsDropped)
+    {
+        LOG(LogLua, Error, "Lua callback errors not logged: %d, the first in %s", sCallErrorsDropped,
+            sFirstDroppedSite);
+    }
+    sCallErrorCount = 0;
+    sCallErrorsDropped = 0;
+    sFirstDroppedSite[0] = '\0';
 }
 
 // FUNCTION: SWBF2 0x005a0d60
@@ -136,6 +182,7 @@ bool PushRefProc(int iRef)
         lua_pop(mState, 1);
         return false;
     }
+    snprintf(sPendingSite, sizeof(sPendingSite), "ref:%d", iRef);
     mStackPos = lua_gettop(mState);
     return true;
 }
@@ -150,6 +197,7 @@ bool PushGlobalProc(char const* pcFunc)
         lua_pop(mState, 1);
         return false;
     }
+    strlcpy(sPendingSite, pcFunc, sizeof(sPendingSite));
     mStackPos = lua_gettop(mState);
     return true;
 }
@@ -174,6 +222,9 @@ bool PushTableProc(char const* pcTable, char const* pcFunc)
     }
 
     lua_remove(mState, -2);
+    strlcpy(sPendingSite, pcTable, sizeof(sPendingSite));
+    strlcat(sPendingSite, ".", sizeof(sPendingSite));
+    strlcat(sPendingSite, pcFunc, sizeof(sPendingSite));
     mStackPos = lua_gettop(mState);
     return true;
 }
@@ -194,9 +245,13 @@ bool PushTableProcWThis(char const* pcTable, char const* pcFunc)
 int CallProc(int aReturns)
 {
     int aNumArgs = GetTop() - mStackPos;
+    char acSite[64];
+    strlcpy(acSite, sPendingSite, sizeof(acSite));
     int iResult = lua_pcall(mState, aNumArgs, aReturns, 0);
     if (iResult)
     {
+        const char* pcMessage = lua_tostring(mState, -1);
+        LogCallError(acSite, pcMessage ? pcMessage : "(non-string error)");
         lua_pop(mState, 1);
     }
     mStackPos = 0;
