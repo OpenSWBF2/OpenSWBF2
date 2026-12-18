@@ -55,6 +55,7 @@ void ItemTimerDisplay::Init()
             sDisplayThread[i]->mItemText[j].SetTextAlign(RedTextElement::TEXT_HALIGN_CENTER,
                                                          RedTextElement::TEXT_VALIGN_BOTTOM);
 
+            sDisplayThread[i]->mItemGroup[j].m_bCppHud = true;
             FLRenderer::AddInterfaceElement(hView, &sDisplayThread[i]->mItemGroup[j], RedInterfaceScreen::CENTER,
                                             RedInterfaceScreen::CENTER, false);
         }

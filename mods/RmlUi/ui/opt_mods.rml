@@ -1,0 +1,68 @@
+<rml>
+<head>
+<link type="text/rcss" href="shell.rcss"/>
+</head>
+<body data-model="opt_mods">
+<div class="frame" data-style-width="(v.fw * 1) + 'dp'" data-style-height="(v.fh * 1) + 'dp'">
+<div class="pctitle-left text gamefont_tiny" data-visible="v.title_show">{{v.title_profile}}</div>
+<div class="pctitle-right text gamefont_tiny" data-visible="v.title_show">{{v.title_version}}</div>
+<div class="gamefont_medium">
+<div class="tabslot" data-for="t : v.tabs1" data-visible="t.show" data-style-opacity="t.a * 1" data-style-top="t.y + 'dp'">
+<div class="tab" data-class-sel="t.sel" data-class-focus="t.hot" data-class-pulse="t.pulse" data-style-left="t.al + 'dp'" data-style-top="t.at + 'dp'" data-style-width="t.aw + 'dp'" data-style-height="t.ah + 'dp'"><div class="tabcap" data-style-top="t.ct + 'dp'" data-style-width="t.bw + 'dp'" data-style-filter="t.a < 1 ? 'opacity(' + t.a + ')' : 'none'"><div class="caption text">{{t.text}}</div></div></div>
+<div class="hit tbhit" data-attr-id="'tb_1_' + t.id" data-style-left="(t.x - t.w * 0.5) + 'dp'" data-style-width="t.w + 'dp'" data-style-top="(6 - v.tab_h) + 'dp'" data-style-height="(v.tab_h * 1) + 'dp'"></div>
+</div>
+<div class="tabslot" data-for="t : v.tabs2" data-visible="t.show" data-style-opacity="t.a * 1" data-style-top="t.y + 'dp'">
+<div class="tab" data-class-sel="t.sel" data-class-focus="t.hot" data-class-pulse="t.pulse" data-style-left="t.al + 'dp'" data-style-top="t.at + 'dp'" data-style-width="t.aw + 'dp'" data-style-height="t.ah + 'dp'"><div class="tabcap" data-style-top="t.ct + 'dp'" data-style-width="t.bw + 'dp'" data-style-filter="t.a < 1 ? 'opacity(' + t.a + ')' : 'none'"><div class="caption text">{{t.text}}</div></div></div>
+<div class="hit tbhit" data-attr-id="'tb_2_' + t.id" data-style-left="(t.x - t.w * 0.5) + 'dp'" data-style-width="t.w + 'dp'" data-style-top="(6 - v.tab_h) + 'dp'" data-style-height="(v.tab_h * 1) + 'dp'"></div>
+</div>
+</div>
+<div class="window" data-style-left="(v.w_l * 1) + 'dp'" data-style-top="(v.w_t * 1) + 'dp'" data-style-width="(v.w_w * 1) + 'dp'" data-style-height="(v.w_h * 1) + 'dp'">
+<div class="scrolllist gamefont_small" id="ms_list">
+<div data-for="row : v.rows" data-attr-id="'row_' + row.n" data-class-focus="row.foc" style="position: relative; width: 100%;" data-style-height="(row.h * 1) + 'dp'">
+<div class="text gamefont_medium" data-if="row.kind == 0 &amp;&amp; !row.sub" style="position: absolute; left: 17dp; height: 19dp; white-space: nowrap;" data-style-top="(row.g + v.half + v.hmid) + 'dp'">{{row.label}}</div>
+<div class="text" data-if="row.kind == 0 &amp;&amp; row.sub" style="position: absolute; left: 41dp; height: 17dp; white-space: nowrap;" data-style-top="(row.g + v.half + v.mid) + 'dp'">{{row.label}}</div>
+<div class="hit" data-if="row.kind != 0" data-attr-id="'mrw_' + row.n" style="position: absolute; left: 0dp; top: 0dp; width: 100%; height: 100%;"></div>
+<div class="text" data-if="row.kind != 0" data-class-locked="row.lock" style="position: absolute; width: 400dp; height: 17dp; text-align: right; overflow: hidden; white-space: nowrap;" data-style-left="(v.dx + v.f_ll + v.f_lw - 400) + 'dp'" data-style-top="(v.half + v.mid) + 'dp'">{{row.label}}</div>
+<div data-if="row.kind == 1" style="position: absolute; left: 0dp; top: 0dp;">
+<div class="track" data-class-focus="row.foc" data-style-top="(v.half + v.kt) + 'dp'" data-style-left="(v.dx + v.f_tl) + 'dp'" data-style-width="(v.f_tw * 1) + 'dp'"></div>
+<div class="track-fill" data-style-top="(v.half + v.kt) + 'dp'" data-style-left="(v.dx + v.f_tl) + 'dp'" data-style-width="(row.t * v.f_sw + v.f_kw * 0.5) + 'dp'"><div class="track-art" data-style-width="(v.f_tw * 1) + 'dp'"></div></div>
+<div class="thumb" data-style-top="(v.half + v.kt) + 'dp'" data-style-left="(v.dx + v.f_tl + row.t * v.f_sw) + 'dp'" data-style-width="(v.f_kw * 1) + 'dp'"></div>
+<div class="text" data-class-locked="row.lock" style="position: absolute; height: 17dp; white-space: nowrap;" data-style-left="(v.dx + v.f_vl) + 'dp'" data-style-top="(v.half + v.mid) + 'dp'">{{row.value}}</div>
+<div class="hit" data-attr-id="'msl_' + row.n" style="position: absolute; height: 24dp;" data-style-top="(v.half + v.kt) + 'dp'" data-style-left="(v.dx + v.f_tl) + 'dp'" data-style-width="(v.f_tw * 1) + 'dp'"></div>
+</div>
+<div data-if="row.kind == 2" style="position: absolute; left: 0dp; top: 0dp;">
+<div class="dropdown" data-class-focus="row.foc" data-style-left="(v.dx + v.md_l) + 'dp'" data-style-top="(v.half - v.md_h * 0.5) + 'dp'" data-style-width="(v.md_w * 1) + 'dp'" data-style-height="(v.md_h * 1) + 'dp'"><div class="dd-art" data-style-width="(v.md_w * 1) + 'dp'" data-style-height="(v.md_h * 1) + 'dp'"></div><div class="caption text" data-class-locked="row.lock" style="text-align: center; white-space: nowrap;" data-style-left="(v.md_cl * 1) + 'dp'" data-style-top="(v.md_ct * 1) + 'dp'" data-style-width="(v.md_cw * 1) + 'dp'" data-style-height="(v.md_h * 1) + 'dp'">{{row.value}}</div></div>
+<div class="hit" data-attr-id="'mdd_' + row.n" style="position: absolute;" data-style-left="(v.dx + v.md_l) + 'dp'" data-style-top="(v.half - v.md_h * 0.5) + 'dp'" data-style-width="(v.md_w * 1) + 'dp'" data-style-height="(v.md_h * 1) + 'dp'"></div>
+</div>
+<div data-if="row.kind == 3" style="position: absolute; left: 0dp; top: 0dp;">
+<div data-class-radio-on="row.sel == 1" data-class-radio-off="row.sel != 1" data-class-focus="row.rf == 1" class="radio" data-style-top="(v.half - 7) + 'dp'" data-style-left="(v.dx + v.f_rl) + 'dp'"></div>
+<div data-class-radio-on="row.sel == 2" data-class-radio-off="row.sel != 2" data-class-focus="row.rf == 2" class="radio" data-style-top="(v.half - 7) + 'dp'" data-style-left="(v.dx + v.f_rl + v.rs) + 'dp'"></div>
+<div class="text" data-class-locked="row.lock" style="position: absolute; height: 17dp; white-space: nowrap;" data-style-left="(v.dx + v.f_rl + 19) + 'dp'" data-style-top="(v.half + v.mid) + 'dp'" data-style-width="(v.rw * 1) + 'dp'">{{v.t_off}}</div>
+<div class="text" data-class-locked="row.lock" style="position: absolute; height: 17dp; white-space: nowrap;" data-style-left="(v.dx + v.f_rl + v.rs + 19) + 'dp'" data-style-top="(v.half + v.mid) + 'dp'" data-style-width="(v.rw * 1) + 'dp'">{{v.t_on}}</div>
+<div class="hit" data-attr-id="'mrb_' + row.n + '_1'" style="position: absolute; width: 14dp; height: 14dp;" data-style-top="(v.half - 7) + 'dp'" data-style-left="(v.dx + v.f_rl) + 'dp'"></div>
+<div class="hit" data-attr-id="'mrb_' + row.n + '_2'" style="position: absolute; width: 14dp; height: 14dp;" data-style-top="(v.half - 7) + 'dp'" data-style-left="(v.dx + v.f_rl + v.rs) + 'dp'"></div>
+</div>
+</div>
+</div>
+<div class="text" data-if="v.empty" style="position: absolute; left: 0dp; height: 17dp; text-align: center;" data-style-top="(v.w_h * 0.5 - 19) + 'dp'" data-style-width="(v.w_w * 1) + 'dp'">{{v.e1}}</div>
+<div class="text" data-if="v.empty" style="position: absolute; left: 0dp; height: 17dp; text-align: center;" data-style-top="(v.w_h * 0.5 + 2) + 'dp'" data-style-width="(v.w_w * 1) + 'dp'">{{v.e2}}</div>
+</div>
+<div class="text gamefont_small" style="position: absolute; left: 0dp; height: 17dp; text-align: center;" data-style-top="(v.info_t * 1) + 'dp'" data-style-width="(v.fw * 1) + 'dp'">{{v.info}}</div>
+<div class="listbox gamefont_tiny" data-if="v.list_open" style="z-index: 3;" data-style-left="(v.list_l * 1) + 'dp'" data-style-top="(v.list_t * 1) + 'dp'" data-style-width="(v.list_w * 1) + 'dp'" data-style-height="(v.list_h * 1) + 'dp'">
+<div class="listslot" data-for="item : v.list" data-visible="item.show">
+<div class="listrow hit" data-attr-id="'li_' + item.n" data-style-left="(v.list_w * 0.5 + v.list_rx - v.list_iw * 0.5) + 'dp'" data-style-top="(v.list_r0 + v.list_ph * it_index) + 'dp'" data-style-width="(v.list_iw * 1) + 'dp'" data-style-height="(v.list_ih * 1) + 'dp'">
+<div class="list-cursor" data-if="item.sel" style="top: -1dp;" data-style-width="(v.list_iw * 1) + 'dp'" data-style-height="(v.list_ih + 10) + 'dp'"></div>
+<div class="list-hilight" data-if="item.hover" style="top: -1dp;" data-style-width="(v.list_iw * 1) + 'dp'" data-style-height="(v.list_ih + 10) + 'dp'"></div>
+<div class="item plain text" data-style-top="(v.list_tt * 1) + 'dp'" data-style-width="(v.list_iw - 20) + 'dp'" data-style-height="(v.list_ih * 1) + 'dp'">{{item.text}}</div>
+</div>
+</div>
+</div>
+<div class="button gamefont_medium" data-if="v.bb[0].show" data-class-focus="v.bb[0].hot" data-class-still="v.bb[0].still &gt; 0" data-style-filter="v.bb[0].still &gt; 0 ? 'opacity(' + v.bb[0].still + ')' : 'none'" style="position: absolute;" data-style-left="(v.bb[0].al * 1) + 'dp'" data-style-top="(v.bb[0].at * 1) + 'dp'" data-style-width="(v.bb[0].aw * 1) + 'dp'" data-style-height="(v.bb[0].ah * 1) + 'dp'"><div class="caption text" style="position: absolute; text-align: center;" data-style-left="(v.bb[0].cl * 1) + 'dp'" data-style-top="(v.bb[0].ct * 1) + 'dp'" data-style-width="(v.bb[0].cw * 1) + 'dp'">{{v.bb[0].text}}</div></div>
+<div class="button gamefont_medium" data-class-focus="v.bb[1].hot" data-class-still="v.bb[1].still &gt; 0" data-style-filter="v.bb[1].still &gt; 0 ? 'opacity(' + v.bb[1].still + ')' : 'none'" style="position: absolute;" data-style-left="(v.bb[1].al * 1) + 'dp'" data-style-top="(v.bb[1].at * 1) + 'dp'" data-style-width="(v.bb[1].aw * 1) + 'dp'" data-style-height="(v.bb[1].ah * 1) + 'dp'"><div class="caption text" style="position: absolute; text-align: center;" data-style-left="(v.bb[1].cl * 1) + 'dp'" data-style-top="(v.bb[1].ct * 1) + 'dp'" data-style-width="(v.bb[1].cw * 1) + 'dp'">{{v.bb[1].text}}</div></div>
+<div class="button gamefont_medium" data-class-focus="v.bb[2].hot" data-class-still="v.bb[2].still &gt; 0" data-style-filter="v.bb[2].still &gt; 0 ? 'opacity(' + v.bb[2].still + ')' : 'none'" style="position: absolute;" data-style-left="(v.bb[2].al * 1) + 'dp'" data-style-top="(v.bb[2].at * 1) + 'dp'" data-style-width="(v.bb[2].aw * 1) + 'dp'" data-style-height="(v.bb[2].ah * 1) + 'dp'"><div class="caption text" style="position: absolute; text-align: center;" data-style-left="(v.bb[2].cl * 1) + 'dp'" data-style-top="(v.bb[2].ct * 1) + 'dp'" data-style-width="(v.bb[2].cw * 1) + 'dp'">{{v.bb[2].text}}</div></div>
+<div class="hit" id="bt_back" data-if="v.bb[0].show" style="position: absolute;" data-style-left="(v.bb[0].x - v.bb[0].w * 0.5 - 6) + 'dp'" data-style-top="(v.bb[0].y + 6 - v.bb[0].h) + 'dp'" data-style-width="(v.bb[0].w * 1) + 'dp'" data-style-height="(v.bb[0].h * 1) + 'dp'"></div>
+<div class="hit" id="bt_reset" style="position: absolute;" data-style-left="(v.bb[1].x - v.bb[1].w * 0.5 - 6) + 'dp'" data-style-top="(v.bb[1].y + 6 - v.bb[1].h) + 'dp'" data-style-width="(v.bb[1].w * 1) + 'dp'" data-style-height="(v.bb[1].h * 1) + 'dp'"></div>
+<div class="hit" id="bt_ok" style="position: absolute;" data-style-left="(v.bb[2].x - v.bb[2].w * 0.5 - 6) + 'dp'" data-style-top="(v.bb[2].y + 6 - v.bb[2].h) + 'dp'" data-style-width="(v.bb[2].w * 1) + 'dp'" data-style-height="(v.bb[2].h * 1) + 'dp'"></div>
+</div>
+</body>
+</rml>

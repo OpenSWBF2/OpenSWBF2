@@ -230,14 +230,20 @@ function ListManager_fnScrollbarClick(this)
 	-- If we click outside of the slider, then just do a pageup/down
 	-- Otherwise, we need to drag it. this.fHitY is a % into the slider,
 	-- not a pixel position.
-	if(this.fSliderYBot < this.fHitY) then
-		ListManager_fnPageDown(this,this.Contents,this.Layout)
-		return
-	end
+	if(gMouseListBoxSliderHeld ~= "tab") then
+		gMouseListBoxSliderHeld = "page"
+		if(this.fSliderYBot < this.fHitY) then
+			ListManager_fnPageDown(this,this.Contents,this.Layout)
+			return
+		end
 
-	if(this.fSliderYTop > this.fHitY) then
-		ListManager_fnPageUp(this,this.Contents,this.Layout)
-		return
+		if(this.fSliderYTop > this.fHitY) then
+			ListManager_fnPageUp(this,this.Contents,this.Layout)
+			return
+		end
+
+		gMouseListBoxSliderHeld = "tab"
+		this.fGrabY = this.fHitY - (this.fSliderYTop + this.fSliderYBot) * 0.5
 	end
 
 	-- Must be on the slider to get here. Check to see if these are still valid
@@ -246,7 +252,7 @@ function ListManager_fnScrollbarClick(this)
 -- 	end
 
 	-- Now, try and center the listbox around the click position
-	ClickPos = math.floor(this.fHitY * n + 1) - math.floor(this.Layout.showcount * 0.5)
+	ClickPos = math.floor((this.fHitY - this.fGrabY) * n - this.Layout.showcount * 0.5 + 1.5)
 	ClickPos = math.min(n, ClickPos)
 	ClickPos = math.max(1, ClickPos)
 	this.Layout.FirstShownIdx = ClickPos

@@ -1528,6 +1528,7 @@ end
 function ifs_instant_options_fnUiGeometry(this, h, form, fx, fy, rows)
 	local layout = form.layout
 	local font = layout.font
+	local mid = gUi_fnTextOffset(font, 0, "vcenter")
 	local n = 0
 	local bLabel
 	local i
@@ -1539,21 +1540,16 @@ function ifs_instant_options_fnUiGeometry(this, h, form, fx, fy, rows)
 			local row = rows[n]
 			local text = form.text[tag]
 			local button = form.buttons[tag]
-			local y = fy + form.buttons.y + button.y
+			local y = gUi_fnSnapY(fy + form.buttons.y + button.y)
 			row.y = y
-			row.lt = gUi_fnTextTop(font, fy + form.text.y + text.y, text.uiTextH, "vcenter")
-			row.vt = gUi_fnTextTop(font, y + button.label.y, button.label.uiTextH, "vcenter")
-			row.rt = 0
+			row.lt = y + mid
+			row.vt = y + mid
+			row.rt = y + mid
 			if(not bLabel) then
 				bLabel = 1
 				ScriptCB_UiSet(h, "lab_l", fx + form.text.x + text.x)
 				ScriptCB_UiSet(h, "lab_w", text.uiTextW)
 				ScriptCB_UiSet(h, "val_l", fx + form.buttons.x + button.x + button.label.x)
-			end
-			if(element.control == "radio") then
-				local g = form.radiobuttons[tag]
-				local t1 = g[1].radiotext
-				row.rt = gUi_fnTextTop(font, fy + form.radiobuttons.y + g.y + t1.y, t1.uiTextH, "vcenter")
 			end
 		end
 	end
@@ -1573,7 +1569,7 @@ function ifs_instant_options_fnUiScalars(this, h, fx, fy)
 				bSlider = 1
 				local s = form.sliders[tag]
 				ScriptCB_UiSet(h, "sl_l", fx + form.sliders.x + s.x - s.width * 0.5)
-				ScriptCB_UiSet(h, "sl_t", form.sliders.y - form.buttons.y - s.HalfHeight)
+				ScriptCB_UiSet(h, "sl_t", -s.HalfHeight)
 				ScriptCB_UiSet(h, "sl_h", s.HalfHeight * 2)
 				ScriptCB_UiSet(h, "sl_w", s.width + s.width * s.thumbwidth)
 				ScriptCB_UiSet(h, "sl_span", s.width)
@@ -1584,12 +1580,12 @@ function ifs_instant_options_fnUiScalars(this, h, fx, fy)
 				local label = b.label
 				local tl = fx + form.dropdowns.x + b.x + label.x
 				ScriptCB_UiSet(h, "dd_l", tl - 12)
-				ScriptCB_UiSet(h, "dd_t", form.dropdowns.y - form.buttons.y + label.y + (label.uiTextH - fh) * 0.5)
+				ScriptCB_UiSet(h, "dd_t", fh * -0.5)
 				ScriptCB_UiSet(h, "dd_w", fh + math.floor(b.btnw))
 				ScriptCB_UiSet(h, "dd_cl", 12)
 				ScriptCB_UiSet(h, "dd_cw", label.uiTextW)
 				ScriptCB_UiSet(h, "dd_hl", tl + b.btnw * -0.5 + b.hotspot_x)
-				ScriptCB_UiSet(h, "dd_ht", form.dropdowns.y - form.buttons.y + label.y + b.btnh * -0.5 + b.hotspot_y)
+				ScriptCB_UiSet(h, "dd_ht", label.uiTextH * -0.5 + b.btnh * -0.5 + b.hotspot_y)
 				ScriptCB_UiSet(h, "dd_hw", b.hotspot_width)
 				ScriptCB_UiSet(h, "dd_hh", b.btnh)
 			elseif(element.control == "radio" and not bRadio) then
@@ -1597,11 +1593,11 @@ function ifs_instant_options_fnUiScalars(this, h, fx, fy)
 				local g = form.radiobuttons[tag]
 				local t1 = g[1].radiotext
 				local gx = fx + form.radiobuttons.x + g.x
-				local x1, _, l1, t, r1 = gUi_fnImg(g[1].radiobutton)
+				local x1, _, l1, _, r1 = gUi_fnImg(g[1].radiobutton)
 				local x2, _, l2 = gUi_fnImg(g[2].radiobutton)
 				ScriptCB_UiSet(h, "rd_l1", gx + x1 + l1)
 				ScriptCB_UiSet(h, "rd_l2", gx + x2 + l2)
-				ScriptCB_UiSet(h, "rd_t", form.radiobuttons.y - form.buttons.y + t)
+				ScriptCB_UiSet(h, "rd_t", (r1 - l1) * -0.5)
 				ScriptCB_UiSet(h, "rd_s", r1 - l1)
 				ScriptCB_UiSet(h, "rdt_l1", gx + t1.x)
 				ScriptCB_UiSet(h, "rdt_l2", gx + g[2].radiotext.x)

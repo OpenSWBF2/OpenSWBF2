@@ -13,6 +13,7 @@
 namespace Rml {
 
 static FontProvider* g_font_provider = nullptr;
+float (*font_thinning)(const String& family) = nullptr;
 
 FontProvider::FontProvider()
 {
@@ -183,7 +184,7 @@ bool FontProvider::LoadFontFace(Span<const byte> data, int face_index, bool fall
 
 	for (const FaceVariation& variation : load_variations)
 	{
-		FontFaceHandleFreetype ft_face = FreeType::LoadFace(data, source, face_index, variation.named_instance_index);
+		FontFaceHandleFreetype ft_face = FreeType::LoadFace(data, source, face_index, variation.named_instance_index, font_thinning ? font_thinning(font_family) : 0.f);
 		if (!ft_face)
 			return false;
 

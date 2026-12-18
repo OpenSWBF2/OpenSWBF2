@@ -10,6 +10,7 @@
 #include "RedEngineFL/Util/RedLog.h"
 #include "pcCrash.h"
 #include "LuaFL/include/lua.h"
+#include "LuaHelper.h"
 
 // GLOBAL: SWBF2 0x007e85d0
 MemPoolInfo gGamePoolInfo[48] = {
@@ -223,6 +224,15 @@ void* Lua_Red_realloc(void* pBlock, unsigned int uiOldSize, unsigned int uiNewSi
         return 0;
     }
     LuaMemory::NoteHistAlloc(uiNewSize, bHeapToHeap, uiOldSize);
+    if (!pPool && LuaHelper::mState && RedGetHeapFree(GameMemory::LuaHeap) < GameMemory::kLuaGcReserve)
+    {
+        const int iThreshold = lua_getgcthreshold(LuaHelper::mState);
+        const int iGarbageKb = lua_getgccount(LuaHelper::mState) - iThreshold / 2;
+        if (iThreshold != 0 && iGarbageKb >= (int)(GameMemory::kLuaGcReserve >> 10))
+        {
+            lua_gcsoon(LuaHelper::mState);
+        }
+    }
     if (pBlock)
     {
         if (bHeapToHeap)

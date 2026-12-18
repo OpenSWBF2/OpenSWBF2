@@ -7,6 +7,7 @@
 #include "FLGuiManager.h"
 #include "FLInputManager.h"
 #include "PlayerProfile.h"
+#include "SettingsStore.h"
 #include "ColorControl.h"
 #include "CommandLine.h"
 #include "LuaFL/include/lauxlib.h"
@@ -81,16 +82,7 @@ int ScriptCB_CheckMouseMark(lua_State*)
 int ScriptCB_SetMouseSensitivity(lua_State*)
 {
     lua_gettop(LuaHelper::mState);
-    RawControllerInputs* pJoystick = FLInputManager::s_instance.GetPlayerJoystick(
-        GuiManager::GetJoystickFromViewport(GuiManager::mCurViewport));
-    float fSensitivity = luaL_checknumber(LuaHelper::mState, 1);
-    PlayerProfile::tProfile* pProfile = PlayerProfile::GetCurProfile();
-    if (pProfile && pProfile->mGameOptions.mMouseSensitivity[pJoystick->GetInputMode()] != fSensitivity)
-    {
-        pProfile->mGameOptions.mMouseSensitivity[pJoystick->GetInputMode()] = fSensitivity;
-        pProfile->UpdateProfCRC();
-        pProfile->ApplySettings();
-    }
+    SettingsStore::CommitMouseSensitivity(luaL_checknumber(LuaHelper::mState, 1));
     return 0;
 }
 
@@ -100,36 +92,7 @@ int ScriptCB_SetJoySensitivity(lua_State*)
     lua_gettop(LuaHelper::mState);
     int iSensitivity = (int)luaL_checknumber(LuaHelper::mState, 1);
     int iAxis = (int)luaL_checknumber(LuaHelper::mState, 2);
-    PlayerProfile::tProfile* pProfile = PlayerProfile::GetCurProfile();
-    if (pProfile)
-    {
-        RawControllerInputs* pJoystick = FLInputManager::s_instance.GetPlayerJoystick(
-            GuiManager::GetJoystickFromViewport(GuiManager::mCurViewport));
-        bool bChanged = false;
-        if (iAxis == 0)
-        {
-            unsigned char& rValue = pProfile->mGameOptions.mJoystickSensitivityX[pJoystick->GetInputMode()];
-            if (rValue != (unsigned char)iSensitivity)
-            {
-                rValue = (unsigned char)iSensitivity;
-                bChanged = true;
-            }
-        }
-        else if (iAxis == 1)
-        {
-            unsigned char& rValue = pProfile->mGameOptions.mJoystickSensitivityY[pJoystick->GetInputMode()];
-            if (rValue != iSensitivity)
-            {
-                rValue = (unsigned char)iSensitivity;
-                bChanged = true;
-            }
-        }
-        if (bChanged)
-        {
-            pProfile->UpdateProfCRC();
-            pProfile->ApplySettings();
-        }
-    }
+    SettingsStore::CommitJoySensitivity(iSensitivity, iAxis);
     return 0;
 }
 
@@ -137,14 +100,7 @@ int ScriptCB_SetJoySensitivity(lua_State*)
 int ScriptCB_SetDeadZone(lua_State*)
 {
     lua_gettop(LuaHelper::mState);
-    unsigned char iDeadZone = (unsigned char)(int)luaL_checknumber(LuaHelper::mState, 1);
-    PlayerProfile::tProfile* pProfile = PlayerProfile::GetCurProfile();
-    if (pProfile && pProfile->mGameOptions.mDeadZone != iDeadZone)
-    {
-        pProfile->mGameOptions.mDeadZone = iDeadZone;
-        pProfile->UpdateProfCRC();
-        pProfile->ApplySettings();
-    }
+    SettingsStore::CommitDeadZone((unsigned char)(int)luaL_checknumber(LuaHelper::mState, 1));
     return 0;
 }
 
@@ -524,14 +480,7 @@ static const CallbackEntryT sPCCallbacks[44] =
 int ScriptCB_GetMouseSensitivity(lua_State* L)
 {
     lua_gettop(LuaHelper::mState);
-    float fSensitivity = 0.0f;
-    PlayerProfile::tProfile* pProfile = PlayerProfile::GetCurProfile();
-    if (pProfile)
-    {
-        int iMode = FLInputManager::s_instance.GetPlayerJoystick(
-            GuiManager::GetJoystickFromViewport(GuiManager::mCurViewport))->GetInputMode();
-        fSensitivity = pProfile->mGameOptions.mMouseSensitivity[iMode];
-    }
+    float fSensitivity = SettingsStore::MouseSensitivity();
     lua_pushnumber(LuaHelper::mState, fSensitivity);
     lua_pushnumber(LuaHelper::mState, 1.0f);
     lua_pushnumber(LuaHelper::mState, 100.0f);
@@ -543,21 +492,7 @@ int ScriptCB_GetJoySensitivity(lua_State* L)
 {
     lua_gettop(LuaHelper::mState);
     int iAxis = (int)luaL_checknumber(LuaHelper::mState, 1);
-    int iSensitivity = 0;
-    PlayerProfile::tProfile* pProfile = PlayerProfile::GetCurProfile();
-    if (pProfile)
-    {
-        int iMode = FLInputManager::s_instance.GetPlayerJoystick(
-            GuiManager::GetJoystickFromViewport(GuiManager::mCurViewport))->GetInputMode();
-        if (iAxis == 0)
-        {
-            iSensitivity = pProfile->mGameOptions.mJoystickSensitivityX[iMode];
-        }
-        else
-        {
-            iSensitivity = pProfile->mGameOptions.mJoystickSensitivityY[iMode];
-        }
-    }
+    int iSensitivity = SettingsStore::JoySensitivity(iAxis);
     lua_pushnumber(LuaHelper::mState, (float)iSensitivity);
     lua_pushnumber(LuaHelper::mState, 1.0f);
     lua_pushnumber(LuaHelper::mState, 10.0f);
@@ -753,120 +688,15 @@ int ScriptCB_SetResolution(lua_State* L)
     lua_gettop(LuaHelper::mState);
     int iResX = (int)luaL_checknumber(LuaHelper::mState, 1);
     int iResY = (int)luaL_checknumber(LuaHelper::mState, 2);
-    PlayerProfile::tProfile* pProfile = PlayerProfile::GetCurProfile();
-    if (pProfile
-        && (pProfile->mPCOptions.mResolutionX != iResX
-            || pProfile->mPCOptions.mResolutionY != iResY))
-    {
-        pProfile->mPCOptions.mResolutionX = (unsigned short)iResX;
-        pProfile->mPCOptions.mResolutionY = (unsigned short)iResY;
-        pProfile->UpdateProfCRC();
-    }
+    SettingsStore::CommitResolution(iResX, iResY);
     return 0;
 }
 
 // FUNCTION: SWBF2 0x00599cc0
 int ScriptCB_GetPCVideoOptions(lua_State* L)
 {
-    int iMasterQuality = 0;
-    int iUnknown0038 = 0;
-    int iTextureDetail = 0;
-    int iTextureQuality = 0;
-    float fUnknown0018 = 0.5f;
-    float fUnknown001C = 0.5f;
-    float fUnknown0024 = 0.5f;
-    float fUnknown0020 = 0.5f;
-    int iWaterQuality = 0;
-    int iTerrainQuality = 0;
-    int iParticleQuality = 0;
-    int iShadowQuality = 0;
-    int iSpecularQuality = 0;
-    int iMotionBlur = 0;
-    int iDistortion = 0;
-    int iWindowed = 0;
-    int iBumpMapping = 0;
-    int iVSync = 0;
-    int iUnknown0028 = 0;
-
-    PlayerProfile::tProfile* pProfile = PlayerProfile::GetCurProfile();
-    if (pProfile)
-    {
-        const PlayerProfile::tPCOpt& rPC = pProfile->mPCOptions;
-        const RenderOptionsT& rOpts = rPC.renderOptions;
-        iMasterQuality = rOpts.masterQuality;
-        iUnknown0038 = rOpts.mGraphicsTier;
-        iTextureDetail = rOpts.textureDetail;
-        iTextureQuality = rOpts.textureQuality;
-        fUnknown0018 = rOpts.mGammaBrightness;
-        fUnknown001C = rOpts.mGammaContrast;
-        fUnknown0024 = rOpts.mFarSceneRangeFactor;
-        fUnknown0020 = rOpts.mNearSceneFadeFactor;
-        iWaterQuality = rOpts.waterQuality;
-        iTerrainQuality = rOpts.terrainQuality;
-        iParticleQuality = rOpts.particleQuality;
-        iShadowQuality = rOpts.shadowQuality;
-        iSpecularQuality = rOpts.specularQuality;
-        iBumpMapping = rOpts.bumpMapping;
-        iMotionBlur = rOpts.motionBlur;
-        iDistortion = rOpts.distortion;
-        iWindowed = rPC.mWindowed;
-        iVSync = rPC.mVSync;
-        iUnknown0028 = rOpts.mEnableHDR;
-
-        if (fUnknown0018 < 0.2f)
-        {
-            fUnknown0018 = 0.2f;
-        }
-        else if (fUnknown0018 > 0.8f)
-        {
-            fUnknown0018 = 0.8f;
-        }
-        if (fUnknown001C < 0.2f)
-        {
-            fUnknown001C = 0.2f;
-        }
-        else if (fUnknown001C > 0.8f)
-        {
-            fUnknown001C = 0.8f;
-        }
-        if (fUnknown0024 < 0.0f)
-        {
-            fUnknown0024 = 0.0f;
-        }
-        else if (fUnknown0024 > 1.0f)
-        {
-            fUnknown0024 = 1.0f;
-        }
-        if (fUnknown0020 < 0.0f)
-        {
-            fUnknown0020 = 0.0f;
-        }
-        else if (fUnknown0020 > 1.0f)
-        {
-            fUnknown0020 = 1.0f;
-        }
-    }
-
     float afVal[LuaVideoArgs::kLegacyVideoGetValues];
-    afVal[0] = (float)(iMasterQuality + 1);
-    afVal[1] = (float)(iUnknown0038 + 1);
-    afVal[2] = (float)(iTextureDetail + 1);
-    afVal[3] = (float)(iTextureQuality + 1);
-    afVal[4] = fUnknown0018;
-    afVal[5] = fUnknown001C;
-    afVal[6] = fUnknown0024;
-    afVal[7] = fUnknown0020;
-    afVal[8] = (float)(iWaterQuality + 1);
-    afVal[9] = (float)(iTerrainQuality + 1);
-    afVal[10] = (float)(iParticleQuality + 1);
-    afVal[11] = (float)(iShadowQuality + 1);
-    afVal[12] = (float)(iSpecularQuality + 1);
-    afVal[13] = (float)(iUnknown0028 + 1);
-    afVal[14] = (float)(iBumpMapping + 1);
-    afVal[15] = (float)(iMotionBlur + 1);
-    afVal[16] = (float)(iDistortion + 1);
-    afVal[17] = (float)(iWindowed + 1);
-    afVal[18] = (float)(iVSync + 1);
+    SettingsStore::ReadVideo(afVal);
     return LuaVideoArgs::PushLegacyVideoGet(LuaHelper::mState, afVal);
 }
 
@@ -878,111 +708,7 @@ int ScriptCB_SetPCVideoOptions(lua_State* L)
     {
         return 0;
     }
-
-    RenderOptionsT opts;
-    opts.masterQuality = (int)afArg[0] - 1;
-    opts.mGraphicsTier = (int)afArg[1] - 1;
-    opts.textureDetail = (QualityT)((int)afArg[2] - 1);
-    opts.textureQuality = (TextureQualityT)((int)afArg[3] - 1);
-    RedMultiSampleType eMultiSample = (RedMultiSampleType)(int)afArg[4];
-    unsigned long ulMultiSampleQuality = (int)afArg[5];
-    opts.waterQuality = (QualityT)((int)afArg[6] - 1);
-    opts.terrainQuality = (QualityT)((int)afArg[7] - 1);
-    opts.particleQuality = (QualityT)((int)afArg[8] - 1);
-    opts.shadowQuality = (Quality2T)((int)afArg[9] - 1);
-    opts.specularQuality = (Quality2T)((int)afArg[10] - 1);
-    opts.mEnableHDR = (int)afArg[11] - 1 != 0;
-    opts.bumpMapping = (int)afArg[12] - 1 != 0;
-    opts.motionBlur = (int)afArg[13] - 1 != 0;
-    opts.distortion = (int)afArg[14] - 1 != 0;
-    bool bWindowed = (int)afArg[15] - 1 != 0;
-    opts.mGammaBrightness = afArg[16];
-    opts.mGammaContrast = afArg[17];
-    opts.mFarSceneRangeFactor = afArg[18];
-    opts.mNearSceneFadeFactor = afArg[19];
-    bool bVSync = (int)afArg[20] - 1 != 0;
-
-    if (opts.mGammaBrightness < 0.2f)
-    {
-        opts.mGammaBrightness = 0.2f;
-    }
-    else if (opts.mGammaBrightness > 0.8f)
-    {
-        opts.mGammaBrightness = 0.8f;
-    }
-    if (opts.mGammaContrast < 0.2f)
-    {
-        opts.mGammaContrast = 0.2f;
-    }
-    else if (opts.mGammaContrast > 0.8f)
-    {
-        opts.mGammaContrast = 0.8f;
-    }
-    if (opts.mFarSceneRangeFactor < 0.0f)
-    {
-        opts.mFarSceneRangeFactor = 0.0f;
-    }
-    else if (opts.mFarSceneRangeFactor > 1.0f)
-    {
-        opts.mFarSceneRangeFactor = 1.0f;
-    }
-    if (opts.mNearSceneFadeFactor < 0.0f)
-    {
-        opts.mNearSceneFadeFactor = 0.0f;
-    }
-    else if (opts.mNearSceneFadeFactor > 1.0f)
-    {
-        opts.mNearSceneFadeFactor = 1.0f;
-    }
-
-    RedAutoSettings::_SetGeneration(&opts);
-
-    PlayerProfile::tProfile* pProfile = PlayerProfile::GetCurProfile();
-    if (!pProfile)
-    {
-        return 0;
-    }
-
-    if (!RedVideoConfig::VidMode_Usable(pProfile->mPCOptions.mResolutionX, pProfile->mPCOptions.mResolutionY,
-                                        eMultiSample, ulMultiSampleQuality))
-    {
-        eMultiSample = RED_MULTISAMPLE_NONE;
-        ulMultiSampleQuality = 0;
-    }
-
-    bool bChanged = false;
-    if (opts.masterQuality != pProfile->mPCOptions.renderOptions.masterQuality) { pProfile->mPCOptions.renderOptions.masterQuality = opts.masterQuality; bChanged = true; }
-    if (opts.mGraphicsTier != pProfile->mPCOptions.renderOptions.mGraphicsTier) { pProfile->mPCOptions.renderOptions.mGraphicsTier = opts.mGraphicsTier; bChanged = true; }
-    if (opts.textureDetail != pProfile->mPCOptions.renderOptions.textureDetail) { pProfile->mPCOptions.renderOptions.textureDetail = opts.textureDetail; bChanged = true; }
-    if (opts.textureQuality != pProfile->mPCOptions.renderOptions.textureQuality) { pProfile->mPCOptions.renderOptions.textureQuality = opts.textureQuality; bChanged = true; }
-    if (eMultiSample != pProfile->mPCOptions.mMultiSample) { pProfile->mPCOptions.mMultiSample = eMultiSample; bChanged = true; }
-    if (ulMultiSampleQuality != pProfile->mPCOptions.mMultiSampleQuality) { pProfile->mPCOptions.mMultiSampleQuality = ulMultiSampleQuality; bChanged = true; }
-    if (opts.waterQuality != pProfile->mPCOptions.renderOptions.waterQuality) { pProfile->mPCOptions.renderOptions.waterQuality = opts.waterQuality; bChanged = true; }
-    if (opts.terrainQuality != pProfile->mPCOptions.renderOptions.terrainQuality) { pProfile->mPCOptions.renderOptions.terrainQuality = opts.terrainQuality; bChanged = true; }
-    if (opts.particleQuality != pProfile->mPCOptions.renderOptions.particleQuality) { pProfile->mPCOptions.renderOptions.particleQuality = opts.particleQuality; bChanged = true; }
-    if (opts.shadowQuality != pProfile->mPCOptions.renderOptions.shadowQuality) { pProfile->mPCOptions.renderOptions.shadowQuality = opts.shadowQuality; bChanged = true; }
-    if (opts.specularQuality != pProfile->mPCOptions.renderOptions.specularQuality) { pProfile->mPCOptions.renderOptions.specularQuality = opts.specularQuality; bChanged = true; }
-    if (opts.mEnableHDR != pProfile->mPCOptions.renderOptions.mEnableHDR) { pProfile->mPCOptions.renderOptions.mEnableHDR = opts.mEnableHDR; bChanged = true; }
-    if (opts.bumpMapping != pProfile->mPCOptions.renderOptions.bumpMapping) { pProfile->mPCOptions.renderOptions.bumpMapping = opts.bumpMapping; bChanged = true; }
-    if (opts.motionBlur != pProfile->mPCOptions.renderOptions.motionBlur) { pProfile->mPCOptions.renderOptions.motionBlur = opts.motionBlur; bChanged = true; }
-    if (opts.distortion != pProfile->mPCOptions.renderOptions.distortion) { pProfile->mPCOptions.renderOptions.distortion = opts.distortion; bChanged = true; }
-    if (bWindowed != pProfile->mPCOptions.mWindowed && bWindowed != PlayerProfile::SessionWindowed(pProfile->mPCOptions))
-    {
-        pProfile->mPCOptions.mWindowed = bWindowed;
-        bChanged = true;
-    }
-    if (bVSync != pProfile->mPCOptions.mVSync) { pProfile->mPCOptions.mVSync = bVSync; bChanged = true; }
-    if (opts.mGammaBrightness != pProfile->mPCOptions.renderOptions.mGammaBrightness) { pProfile->mPCOptions.renderOptions.mGammaBrightness = opts.mGammaBrightness; bChanged = true; }
-    if (opts.mGammaContrast != pProfile->mPCOptions.renderOptions.mGammaContrast) { pProfile->mPCOptions.renderOptions.mGammaContrast = opts.mGammaContrast; bChanged = true; }
-    if (opts.mFarSceneRangeFactor != pProfile->mPCOptions.renderOptions.mFarSceneRangeFactor) { pProfile->mPCOptions.renderOptions.mFarSceneRangeFactor = opts.mFarSceneRangeFactor; bChanged = true; }
-    if (opts.mNearSceneFadeFactor != pProfile->mPCOptions.renderOptions.mNearSceneFadeFactor) { pProfile->mPCOptions.renderOptions.mNearSceneFadeFactor = opts.mNearSceneFadeFactor; bChanged = true; }
-
-    if (bChanged)
-    {
-        pProfile->UpdateProfCRC();
-        pProfile->mPCOptions.ApplyPostLoadSettings();
-    }
-    PlayerProfile::ApplyLiveDisplay();
+    SettingsStore::CommitPcVideo(afArg);
     return 0;
 }
 
@@ -993,12 +719,7 @@ int ScriptCB_SetPCBrightnessContrast(lua_State* L)
     {
         float fBrightness = luaL_checknumber(LuaHelper::mState, 1);
         float fContrast = luaL_checknumber(LuaHelper::mState, 2);
-        if (ColorControl::s_pInstance)
-        {
-            ColorControl::s_pInstance->SetLevel(COLORCONTROL_GAMMA_CONTRAST, fContrast);
-            ColorControl::s_pInstance->SetLevel(COLORCONTROL_GAMMA_BRIGHTNESS, fBrightness);
-            ColorControl::s_pInstance->Update(0.0f);
-        }
+        SettingsStore::CommitGamma(fBrightness, fContrast);
     }
     return 0;
 }
@@ -1025,12 +746,7 @@ void InitPC()
 int Lua_Callbacks::ScriptCB_GetDeadZone(lua_State* L)
 {
     lua_gettop(LuaHelper::mState);
-    int iDeadZone = 5;
-    PlayerProfile::tProfile* pProfile = PlayerProfile::GetCurProfile();
-    if (pProfile)
-    {
-        iDeadZone = pProfile->mGameOptions.mDeadZone;
-    }
+    int iDeadZone = SettingsStore::DeadZone();
     lua_pushnumber(LuaHelper::mState, (float)iDeadZone);
     lua_pushnumber(LuaHelper::mState, 1.0f);
     lua_pushnumber(LuaHelper::mState, 10.0f);
@@ -1073,13 +789,7 @@ int Lua_Callbacks::ScriptCB_SetPCDisplayAdapter(lua_State* L)
         lua_pushboolean(LuaHelper::mState, false);
         return 1;
     }
-    double dIndex = (double)lua_tonumber(LuaHelper::mState, 1);
-    unsigned int uiIndex = 0xFFFFFFFFu;
-    if (dIndex >= 0.0 && dIndex < 4096.0 && dIndex == (double)(unsigned int)dIndex)
-    {
-        uiIndex = (unsigned int)dIndex;
-    }
-    lua_pushboolean(LuaHelper::mState, RedRenderer::pcRequestAdapter(uiIndex));
+    lua_pushboolean(LuaHelper::mState, SettingsStore::CommitAdapter((double)lua_tonumber(LuaHelper::mState, 1)));
     return 1;
 }
 
@@ -1087,63 +797,7 @@ extern bool pcWindowed;
 extern int pcWidth;
 extern int pcHeight;
 
-static bool ReadMenuUInt(int iTable, const char* pcKey, unsigned int uiMax, unsigned int& uiOut)
-{
-    lua_pushstring(LuaHelper::mState, pcKey);
-    lua_gettable(LuaHelper::mState, iTable);
-    bool bOk = false;
-    unsigned int uiValue = 0;
-    if (lua_isnumber(LuaHelper::mState, -1))
-    {
-        double dValue = (double)lua_tonumber(LuaHelper::mState, -1);
-        if (dValue == dValue && dValue >= 0.0 && dValue <= (double)uiMax
-            && dValue == (double)(unsigned int)dValue)
-        {
-            uiValue = (unsigned int)dValue;
-            bOk = true;
-        }
-    }
-    lua_pop(LuaHelper::mState, 1);
-    if (bOk)
-    {
-        uiOut = uiValue;
-    }
-    return bOk;
-}
-
-static const int kMenuFpsAuto = -1;
-
-static bool ReadMenuFps(int iTable, bool& bAuto, unsigned int& uiOut)
-{
-    lua_pushstring(LuaHelper::mState, "fps");
-    lua_gettable(LuaHelper::mState, iTable);
-    const bool bIsAuto = lua_isnumber(LuaHelper::mState, -1)
-        && (double)lua_tonumber(LuaHelper::mState, -1) == (double)kMenuFpsAuto;
-    lua_pop(LuaHelper::mState, 1);
-    if (bIsAuto)
-    {
-        bAuto = true;
-        uiOut = 0;
-        return true;
-    }
-    bAuto = false;
-    return ReadMenuUInt(iTable, "fps", DisplayCfg::kFpsMax, uiOut);
-}
-
-static bool ReadMenuKeep(int iTable, const char* pcKey, unsigned int uiMax, unsigned int uiCurrent,
-                         unsigned int& uiOut)
-{
-    lua_pushstring(LuaHelper::mState, pcKey);
-    lua_gettable(LuaHelper::mState, iTable);
-    const bool bNil = lua_isnil(LuaHelper::mState, -1);
-    lua_pop(LuaHelper::mState, 1);
-    if (bNil)
-    {
-        uiOut = uiCurrent;
-        return true;
-    }
-    return ReadMenuUInt(iTable, pcKey, uiMax, uiOut);
-}
+static const int kMenuFpsAuto = SettingsStore::kFpsAuto;
 
 static bool ReadMenuSize(int iIndex, unsigned int& uiOut)
 {
@@ -1164,22 +818,24 @@ static void AddDisplayEntry(int iIndex, const unsigned short* pusLabel, int iDat
     lua_rawseti(LuaHelper::mState, -2, iIndex);
 }
 
+static void AddDisplaySink(void*, int iIndex, const unsigned short* pusLabel, int iData)
+{
+    AddDisplayEntry(iIndex, pusLabel, iData);
+}
+
 static void WriteDisplayValues(const DisplayCfg::DisplaySettings& rDisplay, const PlayerProfile::tPCOpt& rPC,
                                bool bCliWindowed)
 {
-    const DisplayLogic::DisplayMode eMode =
-        DisplayLogic::ResolveMode(rDisplay.bBorderless, bCliWindowed, rPC.mWindowed != 0);
-    const unsigned int uiVsync = DisplayLogic::EffectiveVsync(
-        (rDisplay.uiSet & DisplayCfg::kVsync) != 0, rDisplay.uiVsync, rPC.mVSync != 0);
-    const bool bAuto = (rDisplay.uiSet & DisplayCfg::kFps) == 0;
-    LuaHelper::TableWriteVal("mode", (int)eMode + 1);
-    LuaHelper::TableWriteVal("vsync", (int)uiVsync + 1);
-    LuaHelper::TableWriteVal("fps", bAuto ? kMenuFpsAuto : (int)rDisplay.uiFps);
-    LuaHelper::TableWriteVal("fov", (int)rDisplay.uiFov);
-    LuaHelper::TableWriteVal("hudscale", (int)rDisplay.uiHudScale);
-    LuaHelper::TableWriteVal("hudwidth", (int)rDisplay.uiHudWidth);
-    LuaHelper::TableWriteVal("anisotropy", (int)rDisplay.uiAnisotropy);
-    LuaHelper::TableWriteVal("futureframes", rDisplay.bNoWaitQuery ? 2 : 1);
+    SettingsStore::DisplayState kState;
+    SettingsStore::ReadDisplay(rDisplay, rPC, bCliWindowed, kState);
+    LuaHelper::TableWriteVal("mode", kState.iMode);
+    LuaHelper::TableWriteVal("vsync", kState.iVsync);
+    LuaHelper::TableWriteVal("fps", kState.iFps);
+    LuaHelper::TableWriteVal("fov", kState.iFov);
+    LuaHelper::TableWriteVal("hudscale", kState.iHudScale);
+    LuaHelper::TableWriteVal("hudwidth", kState.iHudWidth);
+    LuaHelper::TableWriteVal("anisotropy", kState.iAnisotropy);
+    LuaHelper::TableWriteVal("futureframes", kState.iFutureFrames);
 }
 
 int Lua_Callbacks::ScriptCB_GetDisplayOptions(lua_State* L)
@@ -1216,19 +872,7 @@ int Lua_Callbacks::ScriptCB_GetDisplayOptions(lua_State* L)
     }
 
     const unsigned int uiRunning = RedRenderer::pcGetRunningAdapter();
-    unsigned int uiNextAdapter = uiRunning;
-    if (DisplayCfg::gCliDisplay.uiSet & DisplayCfg::kAdapter)
-    {
-        uiNextAdapter = DisplayCfg::gCliDisplay.uiAdapter;
-    }
-    else if (DisplayCfg::GetPendingAdapter().bSet)
-    {
-        uiNextAdapter = DisplayCfg::GetPendingAdapter().uiIndex;
-    }
-    else if (DisplayCfg::gIniDisplay.uiSet & DisplayCfg::kAdapter)
-    {
-        uiNextAdapter = DisplayCfg::gIniDisplay.uiAdapter;
-    }
+    const unsigned int uiNextAdapter = SettingsStore::NextAdapter();
 
     const DisplayLogic::DisplayMode eMode =
         DisplayLogic::ResolveMode(rDisplay.bBorderless, pcWindowed, rPC.mWindowed != 0);
@@ -1250,7 +894,7 @@ int Lua_Callbacks::ScriptCB_GetDisplayOptions(lua_State* L)
     WriteDisplayValues(rDisplay, rPC, pcWindowed);
     LuaHelper::TableWriteVal("adapter", (int)uiNextAdapter + 1);
     LuaHelper::TableWriteVal("running", (int)uiRunning + 1);
-    LuaHelper::TableWriteVal("clirefresh", (rDisplay.uiCliMask & DisplayCfg::kRefresh) ? (int)rDisplay.uiRefresh : 0);
+    LuaHelper::TableWriteVal("clirefresh", (int)SettingsStore::CliRefresh());
     const bool bAuto = (rDisplay.uiSet & DisplayCfg::kFps) == 0;
     LuaHelper::TableWriteVal("cliMask", (int)rDisplay.uiCliMask);
     LuaHelper::TableWriteVal("ultrawide", bUltrawide);
@@ -1269,30 +913,7 @@ int Lua_Callbacks::ScriptCB_GetDisplayOptions(lua_State* L)
 
     lua_pushstring(LuaHelper::mState, "adapters");
     lua_newtable(LuaHelper::mState);
-    const unsigned int uiAdapters = RedRenderer::pcGetAdapterCount();
-    if (uiAdapters == 0)
-    {
-        PblUnicode::usnprintf(usLabel, 255, "Monitor 1");
-        usLabel[255] = 0;
-        AddDisplayEntry(1, usLabel, 0);
-    }
-    for (unsigned int i = 0; i < uiAdapters; ++i)
-    {
-        char acName[128];
-        if (!RedRenderer::pcGetAdapterLabel(i, acName, sizeof(acName)))
-        {
-            _snprintf(acName, sizeof(acName), "Monitor %d", (int)i + 1);
-        }
-        acName[sizeof(acName) - 1] = '\0';
-        unsigned int uiLen = 0;
-        while (uiLen < 255 && acName[uiLen] != '\0')
-        {
-            usLabel[uiLen] = (unsigned char)acName[uiLen];
-            ++uiLen;
-        }
-        usLabel[uiLen] = 0;
-        AddDisplayEntry((int)i + 1, usLabel, (int)i);
-    }
+    SettingsStore::ProviderOptions("display.adapters", AddDisplaySink, 0);
     lua_rawset(LuaHelper::mState, -3);
 
     unsigned int auiRates[64];
@@ -1327,58 +948,22 @@ int Lua_Callbacks::ScriptCB_GetDisplayOptions(lua_State* L)
     }
     lua_rawset(LuaHelper::mState, -3);
 
-    unsigned int auiCaps[16];
-    unsigned int uiCaps = DisplayLogic::FrameCapList(bAuto ? 0 : rDisplay.uiFps, auiCaps, 16);
-    if (uiCaps > 16)
-    {
-        uiCaps = 16;
-    }
-
-    const DisplayLogic::FpsCap kAuto =
-        DisplayLogic::ResolveFpsCap(false, 0, RedRenderer::pcGetRefreshRead());
-    const bool bAutoRate = kAuto.eSource == DisplayLogic::kCapAuto;
-    const char* pcAutoFormat = bAutoRate ? "Auto (%d Hz)" : "Auto (%d)";
-    const int iAutoFps = (int)(bAutoRate ? kAuto.uiFps : DisplayLogic::kFallbackFps);
+    int iAutoFps = 0;
+    const char* pcAutoFormat = SettingsStore::FpsAutoFormat(iAutoFps);
     char acAuto[32];
     _snprintf(acAuto, sizeof(acAuto), pcAutoFormat, iAutoFps);
     acAuto[sizeof(acAuto) - 1] = '\0';
 
     lua_pushstring(LuaHelper::mState, "fpscaps");
     lua_newtable(LuaHelper::mState);
-    PblUnicode::usnprintf(usLabel, 255, pcAutoFormat, iAutoFps);
-    usLabel[255] = 0;
-    AddDisplayEntry(1, usLabel, kMenuFpsAuto);
-    for (unsigned int i = 0; i < uiCaps; ++i)
-    {
-        if (auiCaps[i] == 0)
-        {
-            PblUnicode::usnprintf(usLabel, 255, "Off");
-        }
-        else
-        {
-            PblUnicode::usnprintf(usLabel, 255, "%d", (int)auiCaps[i]);
-        }
-        usLabel[255] = 0;
-        AddDisplayEntry((int)i + 2, usLabel, (int)auiCaps[i]);
-    }
+    const int iFpsCaps = SettingsStore::ProviderOptions("display.fpscaps", AddDisplaySink, 0);
     lua_rawset(LuaHelper::mState, -3);
 
-    unsigned int uiAnisotropyMax = 0;
-    const unsigned int uiAnisotropyLevel = RedRenderer::pcAnisotropyLevel(rDisplay.uiAnisotropy, uiAnisotropyMax);
     lua_pushstring(LuaHelper::mState, "anisotropies");
     lua_newtable(LuaHelper::mState);
-    PblUnicode::usnprintf(usLabel, 255, "Off");
-    usLabel[255] = 0;
-    AddDisplayEntry(1, usLabel, 0);
-    int iAnisotropyRow = 2;
-    for (unsigned int uiLevel = 2; uiLevel <= DisplayCfg::kAnisotropyMax && uiLevel <= uiAnisotropyMax; uiLevel *= 2)
-    {
-        PblUnicode::usnprintf(usLabel, 255, "%dx", (int)uiLevel);
-        usLabel[255] = 0;
-        AddDisplayEntry(iAnisotropyRow++, usLabel, (int)uiLevel);
-    }
+    SettingsStore::ProviderOptions("display.anisotropies", AddDisplaySink, 0);
     lua_rawset(LuaHelper::mState, -3);
-    LuaHelper::TableWriteVal("anisotropyshown", (int)uiAnisotropyLevel);
+    LuaHelper::TableWriteVal("anisotropyshown", (int)SettingsStore::AnisotropyShown());
 
     static char sacCapsLogged[32] = "";
     static int siCapsSel = -2;
@@ -1391,7 +976,7 @@ int Lua_Callbacks::ScriptCB_GetDisplayOptions(lua_State* L)
         _snprintf(acSel, sizeof(acSel), "%u", rDisplay.uiFps);
         acSel[sizeof(acSel) - 1] = '\0';
         LOG(LogRender, Inform, "Display menu frame caps first='%s' selected=%s count=%u", acAuto,
-            bAuto ? "auto" : acSel, uiCaps + 1);
+            bAuto ? "auto" : acSel, (unsigned int)iFpsCaps);
     }
 
     return 1;
@@ -1399,71 +984,26 @@ int Lua_Callbacks::ScriptCB_GetDisplayOptions(lua_State* L)
 
 int Lua_Callbacks::ScriptCB_SetDisplayOptions(lua_State* L)
 {
-    bool bOk = lua_gettop(LuaHelper::mState) == 1 && lua_istable(LuaHelper::mState, 1);
-    unsigned int uiMode = 0;
-    unsigned int uiRefresh = 0;
-    unsigned int uiVsync = 0;
-    unsigned int uiFps = 0;
-    unsigned int uiFutureFrames = 0;
-    bool bLiveOnly = false;
-    if (bOk)
-    {
-        lua_pushstring(LuaHelper::mState, "mode");
-        lua_gettable(LuaHelper::mState, 1);
-        bLiveOnly = lua_isnil(LuaHelper::mState, -1);
-        lua_pop(LuaHelper::mState, 1);
-    }
+    SettingsStore::MenuArg akArgs[SettingsStore::kMenuKeyCount];
+    memset(akArgs, 0, sizeof(akArgs));
     bool bDefaults = false;
-    if (bOk)
+    if (lua_gettop(LuaHelper::mState) == 1 && lua_istable(LuaHelper::mState, 1))
     {
+        for (int i = 0; i < SettingsStore::kMenuKeyCount; ++i)
+        {
+            lua_pushstring(LuaHelper::mState, SettingsStore::MenuKeyName(i));
+            lua_gettable(LuaHelper::mState, 1);
+            akArgs[i].bPresent = !lua_isnil(LuaHelper::mState, -1);
+            akArgs[i].bNumber = lua_isnumber(LuaHelper::mState, -1) != 0;
+            akArgs[i].dValue = akArgs[i].bNumber ? (double)lua_tonumber(LuaHelper::mState, -1) : 0.0;
+            lua_pop(LuaHelper::mState, 1);
+        }
         lua_pushstring(LuaHelper::mState, "defaults");
         lua_gettable(LuaHelper::mState, 1);
         bDefaults = lua_toboolean(LuaHelper::mState, -1) != 0;
         lua_pop(LuaHelper::mState, 1);
     }
-    bOk = bOk && (bLiveOnly
-                  || (ReadMenuUInt(1, "mode", DisplayCfg::kModeMax + 1, uiMode) && uiMode >= 1));
-    bOk = bOk && (bLiveOnly || ReadMenuUInt(1, "refresh", DisplayCfg::kRefreshMax, uiRefresh));
-    bOk = bOk && (bLiveOnly
-                  || (ReadMenuUInt(1, "vsync", DisplayCfg::kVsyncMax + 1, uiVsync) && uiVsync >= 1));
-    bool bFpsAuto = false;
-    bOk = bOk && ReadMenuFps(1, bFpsAuto, uiFps);
-    bOk = bOk && (bLiveOnly
-                  || (ReadMenuUInt(1, "futureframes", 2, uiFutureFrames) && uiFutureFrames >= 1));
-    const DisplayCfg::DisplaySettings& rDisplay = DisplayCfg::gDisplay;
-    unsigned int uiFov = rDisplay.uiFov;
-    unsigned int uiHudScale = rDisplay.uiHudScale;
-    unsigned int uiHudWidth = rDisplay.uiHudWidth;
-    unsigned int uiAnisotropy = rDisplay.uiAnisotropy;
-    bOk = bOk && ReadMenuKeep(1, "fov", DisplayCfg::kFovMax, rDisplay.uiFov, uiFov);
-    bOk = bOk && ReadMenuKeep(1, "hudscale", DisplayCfg::kHudScaleMax, rDisplay.uiHudScale, uiHudScale);
-    bOk = bOk && ReadMenuKeep(1, "hudwidth", DisplayCfg::kHudWidthMax, rDisplay.uiHudWidth, uiHudWidth);
-    bOk = bOk
-        && ReadMenuKeep(1, "anisotropy", DisplayCfg::kAnisotropyMax, rDisplay.uiAnisotropy, uiAnisotropy);
-
-    DisplayCfg::MenuFields kFields;
-    DisplayCfg::MenuFieldsFrom(rDisplay, kFields);
-    kFields.bLiveOnly = bLiveOnly;
-    kFields.bDefaults = bDefaults;
-    kFields.uiMode = bOk && !bLiveOnly ? uiMode - 1 : 0;
-    kFields.uiRefresh = bLiveOnly ? kFields.uiRefresh : uiRefresh;
-    kFields.uiVsync = bOk && !bLiveOnly ? uiVsync - 1 : 0;
-    kFields.bFpsAuto = bFpsAuto;
-    kFields.uiFps = uiFps;
-    kFields.bWaitQuery = bLiveOnly ? kFields.bWaitQuery : uiFutureFrames == 1;
-    kFields.uiFov = uiFov;
-    kFields.uiHudScale = uiHudScale;
-    kFields.uiHudWidth = uiHudWidth;
-    kFields.uiAnisotropy = uiAnisotropy;
-    bOk = bOk && DisplayCfg::ValidateMenu(kFields);
-
-    if (!bOk)
-    {
-        LOG(LogRender, Warning, "Display menu options rejected");
-        lua_pushboolean(LuaHelper::mState, false);
-        return 1;
-    }
-    lua_pushboolean(LuaHelper::mState, PlayerProfile::ApplyMenuDisplay(kFields));
+    lua_pushboolean(LuaHelper::mState, SettingsStore::CommitDisplayMenu(akArgs, bDefaults));
     return 1;
 }
 

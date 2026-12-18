@@ -57,6 +57,7 @@ EndDisplay::EndDisplay()
     sCanRender = true;
     for (unsigned int i = 0; i < CameraManager::sInstance->m_iNumCam; ++i)
     {
+        mEndGroup[i].m_bCppHud = true;
         FLRenderer::AddInterfaceElement(CameraManager::sInstance->m_hView[i], &mEndGroup[i],
                                         RedInterfaceScreen::CENTER, RedInterfaceScreen::CENTER, true);
         mEndText[i].Enable(false);

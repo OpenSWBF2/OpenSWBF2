@@ -54,8 +54,6 @@ public:
     void SetBorderTexCoords(float fLeft, float fTop, float fRight, float fBottom,
                          float fBorderX, float fBorderY, int iUnused);
 
-private:
-
     struct Vertex
     {
         float x;
@@ -67,6 +65,27 @@ private:
 
         unsigned char mOtherTextureAttributes[0x1c - 0x14];
     };
+
+    enum
+    {
+        kNumVertices = 16
+    };
+
+    const Vertex* GetDrawnVertices() const { return m_vertices; }
+    unsigned int GetTextureHash() const;
+    void DrawUsingContext(const PblMatrix& mContext, const RedColor& color);
+    bool IsShadowed() const { return mShadowMode == 1; }
+    bool CanRender() const { return m_pInterfaceShader != 0; }
+
+    void RunRenderHook()
+    {
+        if (m_pInterfaceShader)
+        {
+            BeforeRender();
+        }
+    }
+
+private:
 
     unsigned int mShadowMode;
     BlendModeT m_eBlendMode;

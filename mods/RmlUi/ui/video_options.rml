@@ -23,6 +23,7 @@
 <div class="row" data-for="row : v.general" data-style-top="(row.cy * 1) + 'dp'">
 <div class="label text" data-class-locked="row.lock" data-style-left="(v.f_ll * 1) + 'dp'" data-style-top="(row.ct * 1) + 'dp'" data-style-width="(v.f_lw * 1) + 'dp'">{{row.label}}</div>
 <div class="track" data-if="row.kind == 1" data-class-focus="row.hot == 1" data-style-top="(row.kt * 1) + 'dp'" data-style-left="(v.f_tl * 1) + 'dp'" data-style-width="(v.f_tw * 1) + 'dp'"></div>
+<div class="track-fill" data-if="row.kind == 1" data-style-top="(row.kt * 1) + 'dp'" data-style-left="(v.f_tl * 1) + 'dp'" data-style-width="(row.t * v.f_sw + v.f_kw * 0.5) + 'dp'"><div class="track-art" data-style-width="(v.f_tw * 1) + 'dp'"></div></div>
 <div class="thumb" data-if="row.kind == 1" data-style-top="(row.kt * 1) + 'dp'" data-style-left="(v.f_tl + row.t * v.f_sw) + 'dp'" data-style-width="(v.f_kw * 1) + 'dp'"></div>
 <div class="readout text" data-if="row.kind == 1" data-style-left="(v.f_vl * 1) + 'dp'" data-style-top="(row.vt * 1) + 'dp'">{{row.value}}</div>
 <div class="dropdown" data-if="row.kind == 2" data-class-focus="row.hot == 1" data-style-top="(row.da * 1) + 'dp'" data-style-left="(v.f_al * 1) + 'dp'" data-style-width="(v.f_aw * 1) + 'dp'" data-style-height="(v.f_ah * 1) + 'dp'"><div class="dd-art" data-style-width="(v.f_aw * 1) + 'dp'" data-style-height="(v.f_ah * 1) + 'dp'"></div><div class="caption text" style="left: 12dp;" data-style-top="(v.f_cs * 1) + 'dp'" data-style-width="(v.f_dt * 1) + 'dp'" data-style-height="(v.f_ah * 1) + 'dp'">{{row.value}}</div></div>
@@ -40,6 +41,7 @@
 <div class="row" data-for="row : v.custom" data-style-top="(row.cy * 1) + 'dp'">
 <div class="label text" data-class-locked="row.lock" data-style-left="(v.c_ll * 1) + 'dp'" data-style-top="(row.ct * 1) + 'dp'" data-style-width="(v.c_lw * 1) + 'dp'">{{row.label}}</div>
 <div class="track" data-if="row.kind == 1" data-class-focus="row.hot == 1" data-style-top="(row.kt * 1) + 'dp'" data-style-left="(v.c_tl * 1) + 'dp'" data-style-width="(v.c_tw * 1) + 'dp'"></div>
+<div class="track-fill" data-if="row.kind == 1" data-style-top="(row.kt * 1) + 'dp'" data-style-left="(v.c_tl * 1) + 'dp'" data-style-width="(row.t * v.c_sw + v.c_kw * 0.5) + 'dp'"><div class="track-art" data-style-width="(v.c_tw * 1) + 'dp'"></div></div>
 <div class="thumb" data-if="row.kind == 1" data-style-top="(row.kt * 1) + 'dp'" data-style-left="(v.c_tl + row.t * v.c_sw) + 'dp'" data-style-width="(v.c_kw * 1) + 'dp'"></div>
 <div class="readout text" data-if="row.kind == 1" data-style-left="(v.c_vl * 1) + 'dp'" data-style-top="(row.vt * 1) + 'dp'">{{row.value}}</div>
 <div class="dropdown" data-if="row.kind == 2" data-class-focus="row.hot == 1" data-style-top="(row.da * 1) + 'dp'" data-style-left="(v.c_al * 1) + 'dp'" data-style-width="(v.c_aw * 1) + 'dp'" data-style-height="(v.c_ah * 1) + 'dp'"><div class="dd-art" data-style-width="(v.c_aw * 1) + 'dp'" data-style-height="(v.c_ah * 1) + 'dp'"></div><div class="caption text" style="left: 12dp;" data-style-top="(v.c_cs * 1) + 'dp'" data-style-width="(v.c_dt * 1) + 'dp'" data-style-height="(v.c_ah * 1) + 'dp'">{{row.value}}</div></div>

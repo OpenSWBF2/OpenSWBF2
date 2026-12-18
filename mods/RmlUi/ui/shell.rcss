@@ -15,6 +15,7 @@ body
     --text-title: #000000;
     --text-caret: #FFFF00;
     white-space: nowrap;
+    font-kerning: none;
     position: absolute;
     left: 0dp;
     top: 0dp;
@@ -41,16 +42,16 @@ div
 .text
 {
     --ink: var(--text-label);
-    font-family: Arial Black;
+    font-family: Arial Black Shell;
     color: var(--ink);
     font-effect: blur(1dp var(--ink));
 }
 
 .gamefont_large
 {
-    font-size: 14dp;
+    font-size: 15.37dp;
     line-height: 22dp;
-    letter-spacing: 2dp;
+    letter-spacing: 1dp;
 }
 
 .gamefont_medium
@@ -62,21 +63,21 @@ div
 
 .gamefont_small
 {
-    font-size: 11.9dp;
+    font-size: 11.1dp;
     line-height: 17dp;
-    letter-spacing: 2dp;
+    letter-spacing: 1.75dp;
 }
 
 .gamefont_tiny
 {
-    font-size: 8.4dp;
+    font-size: 8.7dp;
     line-height: 13dp;
     letter-spacing: 1.5dp;
 }
 
 .gamefont_super_tiny
 {
-    font-size: 8.4dp;
+    font-size: 8.7dp;
     line-height: 13dp;
     letter-spacing: 1.5dp;
 }
@@ -307,6 +308,23 @@ div
     opacity: 1;
 }
 
+.track-fill
+{
+    position: absolute;
+    height: 24dp;
+    overflow: hidden;
+    filter: brightness(1.6);
+}
+
+.track-art
+{
+    position: absolute;
+    left: 0dp;
+    top: 0dp;
+    height: 100%;
+    decorator: image(lvl:slider_sound fill);
+}
+
 .thumb
 {
     position: absolute;
@@ -524,7 +542,6 @@ div
 .pp-row .pbutton .caption
 {
     position: absolute;
-    padding-top: 0dp;
 }
 
 .pp-row .pbutton.still, .pp-row .pbutton.still .text
@@ -538,11 +555,6 @@ div
     margin: 0dp -1dp 4dp -2dp;
     padding: 0dp 61.5dp;
     image-color: var(--piece-rest);
-}
-
-.pbutton .caption
-{
-    padding-top: 3.79dp;
 }
 
 .pb-top
@@ -585,7 +597,6 @@ div
 
 .vb .caption
 {
-    padding-top: 3.46dp;
     padding-right: 4dp;
 }
 
@@ -707,7 +718,7 @@ div
 .pctitle-left, .pctitle-right
 {
     position: absolute;
-    top: -2dp;
+    top: -1.71dp;
     width: 600dp;
     height: 13dp;
 }
@@ -784,12 +795,183 @@ div
 .window, .editbox
 {
     position: absolute;
-    decorator: tiled-box(b3-tl, b3-t, b3-tr, b3-l, b3-c, b3-r, b3-bl, b3-b, b3-br);
+    decorator: tiled-box(b3-tl, b3-t, b3-tr, b3-l, b3-c, b3-r, b3-bl, b3-b, b3-br) border-box;
+}
+
+.window
+{
+    box-sizing: border-box;
+    border-width: 2dp;
+    border-color: #0a1018;
+}
+
+.checklist
+{
+    position: absolute;
+    left: 8dp;
+    top: 4dp;
+    right: 8dp;
+}
+
+.checkrow
+{
+    position: relative;
+    display: flex;
+    align-items: center;
+    height: 25dp;
+}
+
+.checkbox
+{
+    flex: 0 0 13dp;
+    height: 13dp;
+}
+
+.checkrow .text
+{
+    flex: 1 1 0dp;
+    margin-left: 5dp;
+    overflow: hidden;
+}
+
+.checkrow .hit
+{
+    position: absolute;
+    left: 0dp;
+    top: 0dp;
+    right: 0dp;
+    bottom: 0dp;
+}
+
+.scrolllist
+{
+    position: absolute;
+    left: 5dp;
+    top: 9dp;
+    right: 6dp;
+    bottom: 9dp;
+    overflow-y: auto;
+}
+
+.scrolllist scrollbarvertical
+{
+    width: 16dp;
+    margin-left: 4dp;
+    pointer-events: auto;
+    decorator: image(lvl:bf2_buttons_scroll_box fill);
+}
+
+.scrolllist scrollbarvertical slidertrack
+{
+    pointer-events: auto;
+}
+
+.scrolllist scrollbarvertical sliderbar
+{
+    min-height: 6dp;
+    pointer-events: auto;
+    decorator: image(lvl:bf2_buttons_scroll_tab fill);
+}
+
+.scrolllist scrollbarvertical sliderarrowdec, .scrolllist scrollbarvertical sliderarrowinc
+{
+    width: 0dp;
+    height: 0dp;
+}
+
+.listitem
+{
+    position: relative;
+    display: flex;
+    align-items: center;
+    height: 15dp;
+    padding: 0dp 2dp 0dp 3dp;
+}
+
+.listitem .text
+{
+    flex: 1 1 0dp;
+    overflow: hidden;
+}
+
+.listicon
+{
+    flex: 0 0 13dp;
+    height: 13dp;
+    margin-left: 5dp;
+}
+
+.checkrow:hover .checkbox, .checkrow:hover .listicon, .listitem:hover .listicon
+{
+    animation: 0.35s linear-in-out infinite alternate accent-pulse;
+}
+
+.listitem:hover .text
+{
+    animation: 0.35s linear-in-out infinite alternate text-pulse;
+}
+
+.checkrow.dim .checkbox, .checkrow.dim .text, .checkrow.dim .listicon
+{
+    opacity: 0.45;
+}
+
+.checkrow.dim .checkbox
+{
+    filter: grayscale(1) brightness(2.5);
+}
+
+@keyframes ghost-pulse
+{
+    from { opacity: 0.15; }
+    to { opacity: 0.5; }
+}
+
+.listitem.ghost
+{
+    opacity: 0.35;
+    pointer-events: none;
+    animation: 0.35s linear-in-out infinite alternate ghost-pulse;
+}
+
+.checkrow.dim .text
+{
+    --ink: var(--text-locked);
+}
+
+.checkrow.dim:hover .checkbox, .checkrow.dim:hover .listicon,
+.dragactive .checkrow:hover .checkbox, .dragactive .checkrow:hover .listicon, .dragactive .listitem:hover .listicon, .dragactive .listitem:hover .text
+{
+    animation: none;
+}
+
+.dragrow
+{
+    drag: clone;
+}
+
+.dragrow:drag
+{
+    opacity: 0.8;
+}
+
+.dragrow:dragging
+{
+    opacity: 0.35;
+}
+
+.listitem .hit
+{
+    position: absolute;
+    left: 0dp;
+    top: 0dp;
+    right: 0dp;
+    bottom: 0dp;
 }
 
 .window.hot, .editbox.focus
 {
-    decorator: tiled-box(b3a-tl, b3a-t, b3a-tr, b3a-l, b3a-c, b3a-r, b3a-bl, b3a-b, b3a-br);
+    decorator: tiled-box(b3a-tl, b3a-t, b3a-tr, b3a-l, b3a-c, b3a-r, b3a-bl, b3a-b, b3a-br) border-box;
 }
 
 .popup-error
@@ -807,6 +989,9 @@ div
 
 .wtitle .caption
 {
+    position: absolute;
+    left: 0dp;
+    right: 0dp;
     text-align: center;
 }
 
@@ -903,6 +1088,19 @@ div
 .vb.dim .text
 {
     --ink: var(--text-locked);
+}
+
+.button.dim
+{
+    image-color: var(--piece-rest);
+    opacity: 0.45;
+    animation: none;
+}
+
+.button.dim .text
+{
+    --ink: var(--text-locked);
+    animation: none;
 }
 
 .editbox.focus .text

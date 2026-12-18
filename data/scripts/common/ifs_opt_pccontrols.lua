@@ -231,22 +231,37 @@ function ifs_opt_pccontrols_SaveProfileCancel()
 end
 
 
+function ifs_opt_pccontrols_fnSlider(id)
+	for _, row in ipairs(Settings.List("Controls")) do
+		if (row.id == id) then
+			return Settings.Get(id), row.step, row.max
+		end
+	end
+end
+
+function ifs_opt_pccontrols_fnFlag(id)
+	if (Settings.Get(id)) then
+		return 1
+	end
+	return 0
+end
+
 function ifs_opt_pccontrols_fnUpdateStrings(this)
 	--update slider position
-	local mouseSens, mouseSensStep, mouseSensMax = ScriptCB_GetMouseSensitivity()
+	local mouseSens, mouseSensStep, mouseSensMax = ifs_opt_pccontrols_fnSlider("Core.MouseSensitivity")
 	this.sliders.mousesens.thumbposn = (mouseSens / mouseSensMax)
 	HSlider_MoveThumb(this.sliders.mousesens)
 	RoundIFButtonLabel_fnSetUString(this.buttons.mousesens,ScriptCB_tounicode(string.format("%d",mouseSens)))
 
 	-- link joy sensitivity so x and y are always the same.
-	local joysense, joysenseStep, joysenseMax = ScriptCB_GetJoySensitivity(0)
+	local joysense, joysenseStep, joysenseMax = ifs_opt_pccontrols_fnSlider("Core.JoySensitivityX")
 --	print("joysense, joysenseStep, joysenseMax ",joysense,joysenseStep,joysenseMax)
 	
 	this.sliders.joysens.thumbposn = (joysense / joysenseMax)
 	HSlider_MoveThumb(this.sliders.joysens)
 	RoundIFButtonLabel_fnSetUString(this.buttons.joysens,ScriptCB_tounicode(string.format("%d",joysense)))
 	
-	local deadsetting, deadStep, deadMax = ScriptCB_GetDeadZone()
+	local deadsetting, deadStep, deadMax = ifs_opt_pccontrols_fnSlider("Core.DeadZone")
 	this.sliders.deadzone.thumbposn = (deadsetting / deadMax)
 	HSlider_MoveThumb(this.sliders.deadzone)
 	RoundIFButtonLabel_fnSetUString(this.buttons.deadzone, ScriptCB_tounicode(string.format("%d",deadsetting)))
@@ -259,7 +274,7 @@ function ifs_opt_pccontrols_fnUpdateStrings(this)
 		IFText_fnSetString(this.buttonlabels["invert"], "ifs.GameOpt.pc_invert")
 	end
 	
-	local flip = ScriptCB_GetYAxisFlip()
+	local flip = ifs_opt_pccontrols_fnFlag("Core.InvertY")
 	
 	if ( flip == 1 ) then      
 		RoundIFButtonLabel_fnSetString(this.buttons.invert, "common.yes" )
@@ -269,7 +284,7 @@ function ifs_opt_pccontrols_fnUpdateStrings(this)
 		RoundIFButtonLabel_fnSetString(this.buttons.invert, "common.no" )
 	end
 	
-	local turnassist = ScriptCB_GetMouseTurnAssist()
+	local turnassist = ifs_opt_pccontrols_fnFlag("Core.MouseTurnAssist")
 	if ( turnassist == 1 ) then
 		ifelem_SelectRadioButton(this.radiobuttons["turnassist"], 2, true)
 		RoundIFButtonLabel_fnSetString(this.buttons.turnassist, "common.yes")
@@ -285,30 +300,29 @@ function ifs_opt_pccontrols_fnUpdateStrings(this)
 end
 
 function ifs_opt_pccontrols_fnChangeMouseSensitivity(this,delta)
-	local mouseSens, mouseSensStep, mouseSensMax = ScriptCB_GetMouseSensitivity()
+	local mouseSens, mouseSensStep, mouseSensMax = ifs_opt_pccontrols_fnSlider("Core.MouseSensitivity")
 	mouseSens = mouseSens + mouseSensStep * delta
 	
 	mouseSens = math.max(mouseSens,0)
 	mouseSens = math.min(mouseSens,mouseSensMax)
-	ScriptCB_SetMouseSensitivity(mouseSens)
+	Settings.Set("Core.MouseSensitivity", mouseSens)
 end
 
 function ifs_opt_pccontrols_fnChangeJoySensitivity(this,delta)
-	local joySens, joySensStep, joySensMax = ScriptCB_GetJoySensitivity(0)
+	local joySens, joySensStep, joySensMax = ifs_opt_pccontrols_fnSlider("Core.JoySensitivityX")
 	joySens = joySens + joySensStep * delta
 	joySens = math.max(joySens,0)
 	joySens = math.min(joySens,joySensMax)
 --	print( "New Sensitivity=", joySens )
-	ScriptCB_SetJoySensitivity(joySens, 0)
-	ScriptCB_SetJoySensitivity(joySens, 1)
+	Settings.Set({ ["Core.JoySensitivityX"] = joySens, ["Core.JoySensitivityY"] = joySens })
 end
 
 function ifs_opt_pccontrols_fnChangeDeadZone(this, delta)
-	local deadSetting, deadStep, deadMax = ScriptCB_GetDeadZone(0)
+	local deadSetting, deadStep, deadMax = ifs_opt_pccontrols_fnSlider("Core.DeadZone")
 	deadSetting = deadSetting + deadStep * delta
 	deadSetting = math.max(deadSetting, 0)
 	deadSetting = man.min(deadSetting, deadMax)
-	ScriptCB_SetDeadZone(deadSetting)
+	Settings.Set("Core.DeadZone", deadSetting)
 end
 
 local dim_backdrop = 1
@@ -363,26 +377,33 @@ function ifs_opt_pccontrols_fnUiSync(this)
 	Form_UiGeo(this, form, ox, oy)
 	local layout = listbox.Layout
 	local wl = gUi_fnScreenX(listbox.ScreenRelativeX or 0, listbox.x or 0, listbox.UseSafezone == 0)
-	local wt = gUi_fnScreenY(listbox.ScreenRelativeY or 0, 0, listbox.UseSafezone == 0) + listbox.y
+	local wt = gUi_fnScreenY(listbox.ScreenRelativeY or 0, listbox.y or 0, listbox.UseSafezone == 0)
 	local pitch = layout.yHeight + layout.ySpacing
-	ScriptCB_UiSet(h, "win_l", wl - listbox.width * 0.5)
-	ScriptCB_UiSet(h, "win_t", wt - listbox.height * 0.5)
-	ScriptCB_UiSet(h, "win_w", listbox.width)
-	ScriptCB_UiSet(h, "win_h", listbox.height)
-	ScriptCB_UiSet(h, "k_t", (listbox.height - layout.showcount * pitch) * 0.5)
-	ScriptCB_UiSet(h, "k_bh", layout.showcount * pitch)
+	local wl0 = wl + gUi_fnDrawnEdge(listbox.width * -0.5)
+	local wt0 = wt + gUi_fnDrawnEdge(listbox.height * -0.5)
+	local st = layout.yTop - layout.yHeight * 0.5
+	local ch = (layout.yHeight + 10) * 0.5
+	ScriptCB_UiSet(h, "win_l", wl0)
+	ScriptCB_UiSet(h, "win_t", wt0)
+	ScriptCB_UiSet(h, "win_w", wl + gUi_fnDrawnEdge(listbox.width * 0.5) - wl0)
+	ScriptCB_UiSet(h, "win_h", wt + gUi_fnDrawnEdge(listbox.height * 0.5) - wt0)
+	ScriptCB_UiSet(h, "win_cx", wl - wl0)
+	ScriptCB_UiSet(h, "k_t", wt + st - wt0)
+	ScriptCB_UiSet(h, "k_bt", wt + gUi_fnDrawnEdge(st) - wt0)
+	ScriptCB_UiSet(h, "k_bh", gUi_fnDrawnEdge(st + layout.showcount * pitch) - gUi_fnDrawnEdge(st))
+	ScriptCB_UiSet(h, "k_ct", 4 + layout.yHeight * 0.5 + gUi_fnDrawnEdge(-ch))
+	ScriptCB_UiSet(h, "k_ch", gUi_fnDrawnEdge(ch) - gUi_fnDrawnEdge(-ch))
 	ScriptCB_UiSet(h, "k_iw", layout.width)
 	ScriptCB_UiSet(h, "k_ph", pitch)
 	ScriptCB_UiSet(h, "k_ih", layout.yHeight)
-	ScriptCB_UiSet(h, "k_tt", layout.yHeight * 0.5 - 10 + gUi_fnTextLine("gamefont_tiny", layout.yHeight, "vcenter") +
-		gUi_fnTextShift("gamefont_tiny"))
+	ScriptCB_UiSet(h, "k_tt", layout.yHeight * 0.5 - 10 + gUi_fnTextOffset("gamefont_tiny", layout.yHeight, "vcenter"))
 	local bt = this.bindTitle
 	ScriptCB_UiSet(h, "bt_l", gUi_fnScreenX(bt.ScreenRelativeX or 0, bt.x or 0, bt.UseSafezone == 0))
 	ScriptCB_UiSet(h, "bt_w", bt.uiTextW or 0)
 	ScriptCB_UiSet(h, "bt_t", gUi_fnTextTop("gamefont_large", gUi_fnScreenY(bt.ScreenRelativeY or 0, bt.y or 0,
 		bt.UseSafezone == 0), bt.uiTextH, bt.uiVAlign or "top"))
-	ScriptCB_UiSet(h, "list_tab_y", top)
-	ScriptCB_UiSet(h, "list_tab_h", height)
+	ScriptCB_UiSet(h, "list_tab_y", gUi_fnDrawnEdge(st + top) - gUi_fnDrawnEdge(st))
+	ScriptCB_UiSet(h, "list_tab_h", gUi_fnDrawnEdge(st + top + height) - gUi_fnDrawnEdge(st + top))
 	ScriptCB_UiSet(h, "title_bind", gUi_fnObjText(this.bindTitle))
 	ScriptCB_UiSet(h, "title_show", not this.bPCTitleHidden)
 	ScriptCB_UiSet(h, "title_profile", this.uiTitleProfile or gUi_fnText(""))
@@ -408,11 +429,11 @@ function ifs_opt_pccontrols_fnUiMap(this, target)
 end
 
 function ifs_opt_pccontrols_fnInvertCB(buttongroup, btnNum)
-	ScriptCB_SetYAxisFlip(btnNum - 1)
+	Settings.Set("Core.InvertY", btnNum == 2)
 end
 
 function ifs_opt_pccontrols_fnTurnAssistCB(buttongroup, btnNum)
-	ScriptCB_SetMouseTurnAssist(btnNum - 1)
+	Settings.Set("Core.MouseTurnAssist", btnNum == 2)
 end
 
 ifs_opt_pccontrols = NewIFShellScreen {
@@ -479,7 +500,7 @@ ifs_opt_pccontrols = NewIFShellScreen {
 	},
 
 	Enter = function(this, bFwd)
-		ScriptCB_MarkCurrentProfile()
+		Settings.Begin("Controls")
 		this.bResetProfile = nil
 	
 		gIFShellScreenTemplate_fnEnter(this, bFwd) -- call default enter function
@@ -577,13 +598,16 @@ ifs_opt_pccontrols = NewIFShellScreen {
 		ScriptCB_GetKeyBoardCmds()
 		ListManager_fnFillContents(this.listbox,ifs_opt_pckeyboard_listbox_contents,ifs_opt_pckeyboard_listbox_layout)
 		gUi_fnViews(this)
+		Form_SyncSettingsBlock(this.formcontainer.form)
 		ifs_opt_pccontrols_fnUiSync(this)
 
 	end, -- function Enter()
 
 	Exit = function(this)
 		if( this.bResetProfile ) then
-			ScriptCB_ReloadMarkedProfile()
+			Settings.Cancel("Controls")
+		else
+			Settings.Apply("Controls", true)
 		end
 		if(gCurHiliteButton) then
 			IFButton_fnSelect(gCurHiliteButton,nil)
@@ -594,18 +618,18 @@ ifs_opt_pccontrols = NewIFShellScreen {
 	OnRadioChanged = function(buttongroup, btnNum)
 		local this = ifs_opt_pccontrols
 		if (buttongroup.tag == "invert") then
-			ScriptCB_SetYAxisFlip(btnNum - 1)
+			Settings.Set("Core.InvertY", btnNum == 2)
 		elseif (buttongroup.tag == "turnassist") then
-			ScriptCB_SetMouseTurnAssist(btnNum - 1)
+			Settings.Set("Core.MouseTurnAssist", btnNum == 2)
 		elseif (buttongroup.tag == "persp") then
-			this.GeneralOptions = ScriptCB_GetGeneralOptions()
+			this.GeneralOptions = ifs_opt_general_fnGetOpts()
 			local mode = ScriptCB_GetControlMode()
 			if ( mode == 0 ) then
 				this.GeneralOptions.bFirstPerson = ( btnNum == 1 )
 			elseif ( mode == 2 ) then
 				this.GeneralOptions.bFirstPersonFlyer = ( btnNum == 1 )
 			end
-			ScriptCB_SetGeneralOptions(this.GeneralOptions)
+			ifs_opt_general_fnSetOpts(this.GeneralOptions)
 		end
 		
 		this:ApplySettingsToForm()
@@ -616,18 +640,17 @@ ifs_opt_pccontrols = NewIFShellScreen {
 		local setting, step, max
 		local newSetting
 		if (element.tag == "mousesens") then
-			setting, step, max = ScriptCB_GetMouseSensitivity()
+			setting, step, max = ifs_opt_pccontrols_fnSlider("Core.MouseSensitivity")
 			newSetting = math.floor(element.selValue * max + 0.5)
-			ScriptCB_SetMouseSensitivity( newSetting )
+			Settings.Set("Core.MouseSensitivity", newSetting)
 		elseif (element.tag == "joysens") then
-			setting, step, max = ScriptCB_GetJoySensitivity(0)
+			setting, step, max = ifs_opt_pccontrols_fnSlider("Core.JoySensitivityX")
 			newSetting = math.floor(element.selValue * max + 0.5)
-			ScriptCB_SetJoySensitivity( newSetting, 0 )
-			ScriptCB_SetJoySensitivity( newSetting, 1 )
+			Settings.Set({ ["Core.JoySensitivityX"] = newSetting, ["Core.JoySensitivityY"] = newSetting })
 		elseif (element.tag == "deadzone") then
-			setting, step, max = ScriptCB_GetDeadZone()
+			setting, step, max = ifs_opt_pccontrols_fnSlider("Core.DeadZone")
 			newSetting = math.floor(element.selValue * max + 0.5)
-			ScriptCB_SetDeadZone( newSetting )
+			Settings.Set("Core.DeadZone", newSetting)
 		end
 		
 		this:ApplySettingsToForm()
@@ -639,10 +662,10 @@ ifs_opt_pccontrols = NewIFShellScreen {
 	
 	ApplySettingsToForm = function(this)
 		local form = this.formcontainer.form
-		local mouseSens, mouseSensStep, mouseSensMax = ScriptCB_GetMouseSensitivity()
-		local joySens, joySensStep, joySensMax = ScriptCB_GetJoySensitivity(0)
-		local deadSetting, deadStep, deadMax = ScriptCB_GetDeadZone()
-		this.GeneralOptions = ScriptCB_GetGeneralOptions()
+		local mouseSens, mouseSensStep, mouseSensMax = ifs_opt_pccontrols_fnSlider("Core.MouseSensitivity")
+		local joySens, joySensStep, joySensMax = ifs_opt_pccontrols_fnSlider("Core.JoySensitivityX")
+		local deadSetting, deadStep, deadMax = ifs_opt_pccontrols_fnSlider("Core.DeadZone")
+		this.GeneralOptions = ifs_opt_general_fnGetOpts()
 
 		local bPersp = 2
 		if ( ScriptCB_GetControlMode() == 0 and this.GeneralOptions.bFirstPerson == true ) then
@@ -653,9 +676,9 @@ ifs_opt_pccontrols = NewIFShellScreen {
 		
 		form.elements["mousesens"].selValue = mouseSens / mouseSensMax
 		form.elements["joysens"].selValue = joySens / joySensMax
-		form.elements["invert"].selValue = ScriptCB_GetYAxisFlip() + 1
+		form.elements["invert"].selValue = ifs_opt_pccontrols_fnFlag("Core.InvertY") + 1
 		form.elements["deadzone"].selValue = deadSetting / deadMax
-		form.elements["turnassist"].selValue = ScriptCB_GetMouseTurnAssist() + 1 -- must add one, yo
+		form.elements["turnassist"].selValue = ifs_opt_pccontrols_fnFlag("Core.MouseTurnAssist") + 1 -- must add one, yo
 		form.elements["persp"].selValue = bPersp
 		
 		Form_SetValues(form)
@@ -739,22 +762,21 @@ ifs_opt_pccontrols = NewIFShellScreen {
 			-- Convert mouse percentage into 0..10 scale used on this screen
 
 			if(gMouseOverHorz.tag == "mousesens") then
-				local mouseSens, mouseSensStep, mouseSensMax = ScriptCB_GetMouseSensitivity()
+				local mouseSens, mouseSensStep, mouseSensMax = ifs_opt_pccontrols_fnSlider("Core.MouseSensitivity")
 				--print ( "mouseSensMax, gMouseOverHorz.fHitX:", mouseSensMax, gMouseOverHorz.fHitX)
 				mouseSens = math.min(mouseSensMax, math.max(1, math.floor(mouseSensMax * gMouseOverHorz.fHitX + 0.5)))
 				--print ( "mouseSensMax*gMouseOverHorz.fHitX + 0.5:", mouseSensMax * gMouseOverHorz.fHitX + 0.5)
 				--print ( "math.floor() =:", math.floor(mouseSensMax * gMouseOverHorz.fHitX + 0.5) )
-				ScriptCB_SetMouseSensitivity(mouseSens)
+				Settings.Set("Core.MouseSensitivity", mouseSens)
 
 			elseif (gMouseOverHorz.tag == "joysens") then
-				local joysense, joysenseStep, joysenseMax = ScriptCB_GetJoySensitivity(0)
+				local joysense, joysenseStep, joysenseMax = ifs_opt_pccontrols_fnSlider("Core.JoySensitivityX")
 				joysense = math.min(joysenseMax, math.max(1, math.floor(joysenseMax * gMouseOverHorz.fHitX + 0.5)))
-				ScriptCB_SetJoySensitivity(joysense, 0)
-				ScriptCB_SetJoySensitivity(joysense, 1)
+				Settings.Set({ ["Core.JoySensitivityX"] = joysense, ["Core.JoySensitivityY"] = joysense })
 			elseif (gMouseOverHorz.tag == "deadzone") then
-				local deadSetting, deadStep, deadMax = ScriptCB_GetDeadZone()
+				local deadSetting, deadStep, deadMax = ifs_opt_pccontrols_fnSlider("Core.DeadZone")
 				deadSetting = math.min(deadMax, math.max(1, math.floor(deadMax * gMouseOverHorz.fHitX + 0.5)))
-				ScriptCB_SetDeadZone(deadSetting)
+				Settings.Set("Core.DeadZone", deadSetting)
 			end
 
 			ifs_opt_pccontrols_fnUpdateStrings(this)
@@ -778,15 +800,16 @@ ifs_opt_pccontrols = NewIFShellScreen {
 			ScriptCB_ResetControl()
 			ifs_opt_pccontrols_fnUpdateStrings(this)
 			this.RepaintListbox(this)
+			Form_ResetSettingsBlock(this.formcontainer.form)
 		elseif (this.CurButton == "invert") then
-			local flip = ScriptCB_GetYAxisFlip()
+			local flip = ifs_opt_pccontrols_fnFlag("Core.InvertY")
 			
 			if ( flip == 1 ) then
 				--was flipped, unflip
-				ScriptCB_SetYAxisFlip( 0 )
+				Settings.Set("Core.InvertY", false)
 				--RoundIFButtonLabel_fnSetString(this.buttons.invert, "common.no" )
 			else
-				ScriptCB_SetYAxisFlip( 1 )
+				Settings.Set("Core.InvertY", true)
 				--RoundIFButtonLabel_fnSetString(this.buttons.invert, "common.yes" )
 			end
 		--elseif (this.CurButton == "turnassist") then
@@ -803,6 +826,7 @@ ifs_opt_pccontrols = NewIFShellScreen {
 			ScriptCB_PushScreen("ifs_opt_pckeyboard") --("ifs_opt_pckeyboard")
 		elseif (this.CurButton == "apply") then
 			ifelm_shellscreen_fnPlaySound(this.acceptSound)
+			Settings.Apply("Controls")
 			this.bResetProfile = nil
 			if(ScriptCB_IsCurProfileDirty()) then
 				this.NextScreen = -1 -- flag special behavior
@@ -1134,6 +1158,7 @@ function ifs_opt_pccontrols_fnBuildScreen(this)
 		x = 0,
 		y = gControlsOptionsTabsYPos - opt_tab_height,
 	}
+	Form_AppendSettingsBlock(this.formcontainer, ifs_opt_pccontrols_form_layout, "Controls", 270)
 	Form_CreateVertical(this.formcontainer, ifs_opt_pccontrols_form_layout)
 	this.formcontainer.form.radiobuttons.x = 0 -- -10
 	this.formcontainer.form.radiobuttons.y = this.formcontainer.form.radiobuttons.y - 3

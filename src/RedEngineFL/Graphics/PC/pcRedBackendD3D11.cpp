@@ -3617,6 +3617,44 @@ long RedBackendD3D11::Unlock(RedGpuVertexBuffer* pBuffer)
     return UnlockBuffer(Buf(pBuffer));
 }
 
+long RedBackendD3D11::ReadBuffer(RedGpuVertexBuffer* pGpu, unsigned int uiOffset, unsigned int uiSize, void* pOut)
+{
+    RedD3D11Buffer* pBuffer = Buf(pGpu);
+    if (!pBuffer || !pBuffer->pBuffer || pBuffer->bDynamic || pBuffer->iLocks || !m_pDevice || !m_pContext ||
+        !pOut || uiSize == 0 || uiOffset > pBuffer->uiLength || uiSize > pBuffer->uiLength - uiOffset)
+    {
+        return RED_ERR_INVALIDCALL;
+    }
+    D3D11_BUFFER_DESC kDesc;
+    memset(&kDesc, 0, sizeof(kDesc));
+    kDesc.ByteWidth = uiSize;
+    kDesc.Usage = D3D11_USAGE_STAGING;
+    kDesc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+    ID3D11Buffer* pCopy = 0;
+    HRESULT hr = m_pDevice->CreateBuffer(&kDesc, 0, &pCopy);
+    if (FAILED(hr))
+    {
+        return CheckRemoved(hr);
+    }
+    D3D11_BOX kBox;
+    kBox.left = uiOffset;
+    kBox.right = uiOffset + uiSize;
+    kBox.top = 0;
+    kBox.bottom = 1;
+    kBox.front = 0;
+    kBox.back = 1;
+    m_pContext->CopySubresourceRegion(pCopy, 0, 0, 0, 0, pBuffer->pBuffer, 0, &kBox);
+    D3D11_MAPPED_SUBRESOURCE kMapped;
+    hr = m_pContext->Map(pCopy, 0, D3D11_MAP_READ, 0, &kMapped);
+    if (SUCCEEDED(hr))
+    {
+        memcpy(pOut, kMapped.pData, uiSize);
+        m_pContext->Unmap(pCopy, 0);
+    }
+    pCopy->Release();
+    return SUCCEEDED(hr) ? RED_OK : CheckRemoved(hr);
+}
+
 long RedBackendD3D11::Lock(RedGpuIndexBuffer* pBuffer, unsigned int uiOffset, unsigned int uiSize, void** ppData,
                            unsigned long ulFlags)
 {
@@ -4074,6 +4112,9 @@ void RedBackendD3D11::ReleaseTargets()
     m_pChainBuffer = 0;
     ReleaseCom(m_pScreenRead);
     m_pScreenRead = 0;
+    ReleaseCom(m_pChainRead);
+    m_pChainRead = 0;
+    m_bChainReady = false;
     m_kChain.uiWidth = 0;
     m_kChain.uiHeight = 0;
 }
@@ -4965,8 +5006,44 @@ void RedBackendD3D11::SetOverlay(RedOverlayFn pfnOverlay, RedOverlayActiveFn pfn
     m_pOverlayUser = pUser;
 }
 
+void RedBackendD3D11::SetHudPass(RedHudPassFn pfnPass, RedHudFallbackFn pfnFallback, void* pUser)
+{
+    m_pfnHudPass = pfnPass;
+    m_pfnHudFallback = pfnFallback;
+    m_pHudPassUser = pUser;
+}
+
+long RedBackendD3D11::RunHudPass()
+{
+    const RedHudPassFn pfnPass = m_pfnHudPass;
+    const RedHudFallbackFn pfnFallback = m_pfnHudFallback;
+    void* const pUser = m_pHudPassUser;
+    if (!pfnPass)
+    {
+        return RED_OK;
+    }
+    const RedD3D11Surface* pTarget = Surf(m_pRenderTarget);
+    bool bDrawn = false;
+    if (m_pDevice1 && m_pContext1 && pTarget && pTarget->pRtv)
+    {
+        bDrawn = pfnPass(pUser, m_pDevice1, m_pContext1, pTarget->pRtv, pTarget->kDesc.Width,
+                         pTarget->kDesc.Height);
+        MarkAllDirty();
+    }
+    if (!bDrawn && pfnFallback)
+    {
+        pfnFallback(pUser);
+    }
+    return RED_OK;
+}
+
 long RedBackendD3D11::PresentChain()
 {
+    if (m_bChainRequest && m_pChainBuffer)
+    {
+        m_bChainRequest = false;
+        m_bChainReady = CopyToStaging(m_pChainBuffer, m_pChainRead);
+    }
     const UINT uiPresent = m_uiSyncInterval == 0 && m_bTearing && !m_bExclusive ? DXGI_PRESENT_ALLOW_TEARING : 0;
     const HRESULT hr = m_pSwapChain->Present(m_uiSyncInterval, uiPresent);
     DrainInfoQueue();
@@ -5105,19 +5182,42 @@ void RedBackendD3D11::LockScreenImage(RedLockedImage& rImage)
     {
         return;
     }
+    if (CopyToStaging(pSource->pTexture, m_pScreenRead))
+    {
+        MapStaging(m_pScreenRead, rImage);
+    }
+}
+
+void RedBackendD3D11::RequestChainImage()
+{
+    m_bChainRequest = true;
+    m_bChainReady = false;
+}
+
+void RedBackendD3D11::LockChainImage(RedLockedImage& rImage)
+{
+    memset(&rImage, 0, sizeof(rImage));
+    if (m_bChainReady && m_pContext && m_pChainRead)
+    {
+        MapStaging(m_pChainRead, rImage);
+    }
+}
+
+bool RedBackendD3D11::CopyToStaging(ID3D11Texture2D* pSource, ID3D11Texture2D*& rpRead)
+{
     D3D11_TEXTURE2D_DESC kSource;
-    pSource->pTexture->GetDesc(&kSource);
-    if (m_pScreenRead)
+    pSource->GetDesc(&kSource);
+    if (rpRead)
     {
         D3D11_TEXTURE2D_DESC kRead;
-        m_pScreenRead->GetDesc(&kRead);
+        rpRead->GetDesc(&kRead);
         if (kRead.Width != kSource.Width || kRead.Height != kSource.Height)
         {
-            ReleaseCom(m_pScreenRead);
-            m_pScreenRead = 0;
+            ReleaseCom(rpRead);
+            rpRead = 0;
         }
     }
-    if (!m_pScreenRead)
+    if (!rpRead)
     {
         D3D11_TEXTURE2D_DESC kDesc;
         memset(&kDesc, 0, sizeof(kDesc));
@@ -5129,17 +5229,24 @@ void RedBackendD3D11::LockScreenImage(RedLockedImage& rImage)
         kDesc.SampleDesc.Count = 1;
         kDesc.Usage = D3D11_USAGE_STAGING;
         kDesc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
-        const HRESULT hrCreate = m_pDevice->CreateTexture2D(&kDesc, 0, &m_pScreenRead);
+        const HRESULT hrCreate = m_pDevice->CreateTexture2D(&kDesc, 0, &rpRead);
         if (FAILED(hrCreate))
         {
-            m_pScreenRead = 0;
+            rpRead = 0;
             CheckRemoved(hrCreate);
-            return;
+            return false;
         }
     }
-    m_pContext->CopyResource(m_pScreenRead, pSource->pTexture);
+    m_pContext->CopyResource(rpRead, pSource);
+    return true;
+}
+
+void RedBackendD3D11::MapStaging(ID3D11Texture2D* pRead, RedLockedImage& rImage)
+{
+    D3D11_TEXTURE2D_DESC kRead;
+    pRead->GetDesc(&kRead);
     D3D11_MAPPED_SUBRESOURCE kMapped;
-    const HRESULT hrMap = m_pContext->Map(m_pScreenRead, 0, D3D11_MAP_READ, 0, &kMapped);
+    const HRESULT hrMap = m_pContext->Map(pRead, 0, D3D11_MAP_READ, 0, &kMapped);
     if (FAILED(hrMap))
     {
         CheckRemoved(hrMap);
@@ -5147,9 +5254,9 @@ void RedBackendD3D11::LockScreenImage(RedLockedImage& rImage)
     }
     rImage.pBits = kMapped.pData;
     rImage.iPitch = (int)kMapped.RowPitch;
-    rImage.uiWidth = kSource.Width;
-    rImage.uiHeight = kSource.Height;
-    rImage.pSurface = reinterpret_cast<RedLockedSurface*>(m_pScreenRead);
+    rImage.uiWidth = kRead.Width;
+    rImage.uiHeight = kRead.Height;
+    rImage.pSurface = reinterpret_cast<RedLockedSurface*>(pRead);
 }
 
 void RedBackendD3D11::GetScreenImageSize(unsigned int& ruiWidth, unsigned int& ruiHeight)
@@ -5160,9 +5267,9 @@ void RedBackendD3D11::GetScreenImageSize(unsigned int& ruiWidth, unsigned int& r
 
 void RedBackendD3D11::UnlockScreenImage(RedLockedImage& rImage)
 {
-    if (rImage.pSurface && m_pContext && m_pScreenRead)
+    if (rImage.pSurface && m_pContext)
     {
-        m_pContext->Unmap(m_pScreenRead, 0);
+        m_pContext->Unmap(reinterpret_cast<ID3D11Texture2D*>(rImage.pSurface), 0);
     }
     memset(&rImage, 0, sizeof(rImage));
 }

@@ -117,6 +117,7 @@ void CaptureDisplay::Bind(unsigned int uiViewport)
         mFlagGroup.Scale(0.75f);
     }
     mJoystickIndex = uiViewport;
+    mFlagGroup.m_bCppHud = true;
     FLRenderer::AddInterfaceElement(CameraManager::sInstance->m_hView[uiViewport], &mFlagGroup,
                                     RedInterfaceScreen::RIGHT, RedInterfaceScreen::CENTER, true);
     ActivateThread(-1, PER_LOCAL_TURN);

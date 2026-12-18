@@ -20,8 +20,8 @@
 </div>
 <div class="list-bar hit" id="ls_bar" data-if="v.list_bar" data-style-left="(v.bar_l * 1) + 'dp'" data-style-top="(v.bar_t * 1) + 'dp'" data-style-height="(v.bar_h * 1) + 'dp'"><div class="list-tab" data-style-top="(v.list_tab_y * 1) + 'dp'" data-style-height="(v.list_tab_h * 1) + 'dp'"></div></div>
 </div>
-<div class="bottom button gamefont_small" data-if="v.back_show" data-class-focus="v.focus_btn == 1" style="left: 28dp; top: 561dp; width: 167dp; height: 17dp;"><div class="caption text" style="left: 12dp; top: 0.79dp; width: 150dp; height: 17dp;">{{v.text_back}}</div></div>
-<div class="bottom button gamefont_small" data-if="v.accept_show" data-class-focus="v.focus_btn == 2" style="left: 598dp; top: 561dp; width: 167dp; height: 17dp;"><div class="caption text" style="left: 12dp; top: 0.79dp; width: 150dp; height: 17dp;">{{v.text_accept}}</div></div>
+<div class="bottom button gamefont_small" data-if="v.back_show" data-class-focus="v.focus_btn == 1" style="left: 28dp; top: 561dp; width: 167dp; height: 17dp;"><div class="caption text" style="left: 12dp; top: 0.32dp; width: 150dp; height: 17dp;">{{v.text_back}}</div></div>
+<div class="bottom button gamefont_small" data-if="v.accept_show" data-class-focus="v.focus_btn == 2" style="left: 598dp; top: 561dp; width: 167dp; height: 17dp;"><div class="caption text" style="left: 12dp; top: 0.32dp; width: 150dp; height: 17dp;">{{v.text_accept}}</div></div>
 <div class="hit bthit" id="bt_back" data-if="v.back_show" style="left: 34dp; top: 550dp; width: 150dp;"></div>
 <div class="hit bthit" id="bt_accept" data-if="v.accept_show" style="left: 604dp; top: 550dp; width: 150dp;"></div>
 </body>

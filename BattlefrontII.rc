@@ -1,1 +1,6 @@
 101 ICON "BattlefrontII.ico"
+CORE_GENERAL RCDATA "mods\\Core\\settings\\general.lua"
+CORE_VIDEO RCDATA "mods\\Core\\settings\\video.lua"
+CORE_SOUND RCDATA "mods\\Core\\settings\\sound.lua"
+CORE_CONTROLS RCDATA "mods\\Core\\settings\\controls.lua"
+CORE_MULTIPLAYER RCDATA "mods\\Core\\settings\\multiplayer.lua"

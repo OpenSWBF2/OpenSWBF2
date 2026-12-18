@@ -137,6 +137,10 @@ private:
     void SetLoadState();
     void Render();
     void RenderScreen() const;
+    void OpenUi(bool bMissionLayout);
+    void PushUiTips();
+    void PushUiLeds();
+    void PushUiLoadingColor(const RedColor& color);
     void DeleteData();
     void LoadData();
 
@@ -205,6 +209,8 @@ public:
     RedTextElement m_textBuildNameNumber;
     RedTextElement m_textBuildTime;
     unsigned int m_backDropHash;
+    int m_uiHandle;
+    const unsigned short* m_pusTip;
     bool m_randomBackDrop;
     float m_timePerTip;
     float m_tipTimer;

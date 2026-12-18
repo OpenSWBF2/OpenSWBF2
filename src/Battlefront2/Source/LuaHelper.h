@@ -1,5 +1,7 @@
 #pragma once
 
+#include <string.h>
+
 #include "LuaFL/include/lua.h"
 #include "LuaFL/include/lauxlib.h"
 
@@ -38,6 +40,16 @@ inline bool IsTable(int iIndex) { return lua_type(mState, iIndex) == LUA_TTABLE;
 inline bool IsBool(int iIndex) { return lua_type(mState, iIndex) == LUA_TBOOLEAN; }
 
 inline bool Equal(int iIndex1, int iIndex2) { return lua_equal(mState, iIndex1, iIndex2) != 0; }
+
+inline const char* CheckedString(lua_State* L, int iIndex)
+{
+    if (lua_type(L, iIndex) != LUA_TSTRING)
+    {
+        return 0;
+    }
+    const char* pcValue = lua_tostring(L, iIndex);
+    return pcValue && strlen(pcValue) == lua_strlen(L, iIndex) ? pcValue : 0;
+}
 
 extern unsigned int m_uiOpenScriptNameHash;
 

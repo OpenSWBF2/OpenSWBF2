@@ -8,7 +8,6 @@
 #include "UiSystem.h"
 #include "LuaFL/include/lauxlib.h"
 #include "RedEngineFL/Interface/RedInterfaceElement.h"
-#include "RedEngineFL/Graphics/PC/pcRedTexture.h"
 #include "RedEngineFL/Interface/RedFont.h"
 #include "RedEngineFL/Interface/RedInterfaceScreen.h"
 #include "RedEngineFL/Interface/RedTextElement.h"
@@ -31,20 +30,6 @@ bool Refuse(bool& bLogged, const char* pcFunc, const char* pcWhy)
         LOG(LogLua, Warning, "%s refused: %s", pcFunc, pcWhy);
     }
     return false;
-}
-
-const char* CheckedString(lua_State* L, int iIndex)
-{
-    if (lua_type(L, iIndex) != LUA_TSTRING)
-    {
-        return 0;
-    }
-    const char* pcValue = lua_tostring(L, iIndex);
-    if (!pcValue || strlen(pcValue) != lua_strlen(L, iIndex))
-    {
-        return 0;
-    }
-    return pcValue;
 }
 
 bool TableName(const char* pcName)
@@ -123,7 +108,7 @@ bool ReadRecord(lua_State* L, int iTable, UiSystem::UiRecord& kRecord)
     lua_pushnil(L);
     while (lua_next(L, iTable) != 0)
     {
-        const char* pcKey = CheckedString(L, -2);
+        const char* pcKey = LuaHelper::CheckedString(L, -2);
         if (!pcKey || !UiSystem::ValidKey(pcKey) || kRecord.iFieldCount == UiSystem::kMaxRecordFields ||
             !ReadField(L, lua_gettop(L), pcKey, kRecord.akFields[kRecord.iFieldCount]))
         {
@@ -139,6 +124,7 @@ bool ReadRecord(lua_State* L, int iTable, UiSystem::UiRecord& kRecord)
 bool sbLogOpen = false;
 bool sbLogClose = false;
 bool sbLogShow = false;
+bool sbLogScroll = false;
 bool sbLogSet = false;
 bool sbLogSetList = false;
 bool sbLogSetListRecord = false;
@@ -147,6 +133,9 @@ bool sbLogSetListStore = false;
 bool sbLogMagic = false;
 bool sbLogFrame = false;
 bool sbLogLive = false;
+bool sbLogBaseline = false;
+bool sbLogSpan = false;
+bool sbLogFaceInk = false;
 UiSystem::UiRecord sakRecords[UiSystem::kMaxRecords];
 
 int ScriptCB_UiAvailable(lua_State* L)
@@ -174,12 +163,65 @@ int ScriptCB_UiFrame(lua_State* L)
     return 5;
 }
 
+int ScriptCB_UiFontBaseline(lua_State* L)
+{
+    const char* pcFont = lua_gettop(L) == 1 ? LuaHelper::CheckedString(L, 1) : 0;
+    if (!pcFont)
+    {
+        Refuse(sbLogBaseline, "ScriptCB_UiFontBaseline", "expected a font name");
+        lua_pushnil(L);
+        return 1;
+    }
+    lua_pushnumber(L, (lua_Number)UiSystem::FontBaseline(RedFont::Find(pcFont)));
+    return 1;
+}
+
+int ScriptCB_UiFontSpan(lua_State* L)
+{
+    if (lua_gettop(L) != 1 || lua_type(L, 1) != LUA_TNUMBER)
+    {
+        Refuse(sbLogSpan, "ScriptCB_UiFontSpan", "expected a font size");
+        lua_pushnil(L);
+        return 1;
+    }
+    float fSpan = 0.0f;
+    if (UiSystem::FaceSpan((float)lua_tonumber(L, 1), fSpan))
+    {
+        lua_pushnumber(L, (lua_Number)fSpan);
+    }
+    else
+    {
+        lua_pushnil(L);
+    }
+    return 1;
+}
+
+int ScriptCB_UiFaceInk(lua_State* L)
+{
+    if (lua_gettop(L) != 1 || lua_type(L, 1) != LUA_TNUMBER)
+    {
+        Refuse(sbLogFaceInk, "ScriptCB_UiFaceInk", "expected a font size");
+        lua_pushnil(L);
+        return 1;
+    }
+    float fInk = 0.0f;
+    if (UiSystem::FaceInk((float)lua_tonumber(L, 1), fInk))
+    {
+        lua_pushnumber(L, (lua_Number)fInk);
+    }
+    else
+    {
+        lua_pushnil(L);
+    }
+    return 1;
+}
+
 int ScriptCB_UiOpen(lua_State* L)
 {
     const char* const pcFunc = "ScriptCB_UiOpen";
     const int iTop = lua_gettop(L);
-    const char* pcDoc = iTop >= 2 ? CheckedString(L, 1) : 0;
-    const char* pcTable = iTop >= 2 ? CheckedString(L, 2) : 0;
+    const char* pcDoc = iTop >= 2 ? LuaHelper::CheckedString(L, 1) : 0;
+    const char* pcTable = iTop >= 2 ? LuaHelper::CheckedString(L, 2) : 0;
     if (!pcDoc || !TableName(pcTable))
     {
         Refuse(sbLogOpen, pcFunc, "expected a document name and a table name");
@@ -226,11 +268,36 @@ int ScriptCB_UiShow(lua_State* L)
     return 0;
 }
 
+int ScriptCB_UiScroll(lua_State* L)
+{
+    int iHandle = 0;
+    const char* pcList = lua_gettop(L) >= 2 ? LuaHelper::CheckedString(L, 2) : 0;
+    const char* pcRow = lua_gettop(L) >= 3 ? LuaHelper::CheckedString(L, 3) : 0;
+    float fTop = 0.0f;
+    float fLeft = 0.0f;
+    float fOriginY = 0.0f;
+    if (!CheckedHandle(L, 1, iHandle) || !pcList || (lua_gettop(L) >= 3 && !lua_isnil(L, 3) && !pcRow))
+    {
+        Refuse(sbLogScroll, "ScriptCB_UiScroll", "expected a document handle, a list id and an optional row id");
+        lua_pushnil(L);
+        return 1;
+    }
+    if (!UiSystem::Scroll(iHandle, pcList, pcRow, fTop, fLeft, fOriginY))
+    {
+        lua_pushnil(L);
+        return 1;
+    }
+    lua_pushnumber(L, fTop);
+    lua_pushnumber(L, fLeft);
+    lua_pushnumber(L, fOriginY);
+    return 3;
+}
+
 int ScriptCB_UiSet(lua_State* L)
 {
     const char* const pcFunc = "ScriptCB_UiSet";
     int iHandle = 0;
-    const char* pcKey = lua_gettop(L) >= 2 ? CheckedString(L, 2) : 0;
+    const char* pcKey = lua_gettop(L) >= 2 ? LuaHelper::CheckedString(L, 2) : 0;
     if (!CheckedHandle(L, 1, iHandle) || !UiSystem::ValidKey(pcKey))
     {
         LuaHelper::PushBool(Refuse(sbLogSet, pcFunc, "expected a document handle and a key of [a-z0-9_]"));
@@ -262,7 +329,7 @@ int ScriptCB_UiSetList(lua_State* L)
 {
     const char* const pcFunc = "ScriptCB_UiSetList";
     int iHandle = 0;
-    const char* pcKey = lua_gettop(L) >= 3 ? CheckedString(L, 2) : 0;
+    const char* pcKey = lua_gettop(L) >= 3 ? LuaHelper::CheckedString(L, 2) : 0;
     if (!CheckedHandle(L, 1, iHandle) || !UiSystem::ValidKey(pcKey) || !lua_istable(L, 3))
     {
         LuaHelper::PushBool(Refuse(sbLogSetList, pcFunc, "expected a document handle, a key and a list"));
@@ -298,7 +365,7 @@ int ScriptCB_UiSetList(lua_State* L)
     if (bOverLimit)
     {
         UiSystem::SetList(iHandle, pcKey, akRecords, 0);
-        LuaHelper::PushBool(Refuse(sbLogSetListLong, pcFunc, "a list may hold at most 64 records"));
+        LuaHelper::PushBool(Refuse(sbLogSetListLong, pcFunc, "a list may hold at most 256 records"));
         return 1;
     }
     const bool bStored = UiSystem::SetList(iHandle, pcKey, akRecords, iCount);
@@ -348,24 +415,11 @@ bool MagicName(const char* pcName)
     return true;
 }
 
-bool MagicTexture(const RedTexture* pTexture)
-{
-    const CustomFontData& kData = RedFont::GetMagicCharFontData();
-    for (unsigned int i = 0; kData.textureHashes_ && i < kData.numTextures_; ++i)
-    {
-        if (kData.textureHashes_[i] == pTexture->GetName())
-        {
-            return true;
-        }
-    }
-    return false;
-}
-
 int ScriptCB_UiMagic(lua_State* L)
 {
     RedInterfaceElement* pElement = 0;
     int iArg = 0;
-    const char* pcName = lua_gettop(L) == 2 ? CheckedString(L, 2) : 0;
+    const char* pcName = lua_gettop(L) == 2 ? LuaHelper::CheckedString(L, 2) : 0;
     if (!MagicName(pcName) || lua_type(L, 1) != LUA_TLIGHTUSERDATA ||
         !Util_GetRedInterfaceElement(1, pElement, iArg, true) ||
         (!pElement->IsText() && !pElement->IsFlashyText()))
@@ -375,37 +429,34 @@ int ScriptCB_UiMagic(lua_State* L)
         return 1;
     }
     const RedTextElement* pText = (const RedTextElement*)pElement;
-    const RedFont* pFont = pText->GetFont();
-    const unsigned short uChar = RedTextElement::FindMagicChar(pcName);
-    if (!pFont || !uChar)
+    UiSystem::UiMagicGlyph kGlyph;
+    if (!UiSystem::MagicGlyph(pText->GetFont(), pcName, kGlyph))
     {
         lua_pushnil(L);
         return 1;
     }
-    const RedFont::Glyph* pGlyph = pFont->FindGlyph(uChar);
-    if (!pGlyph)
+    if (!kGlyph.bGlyph)
     {
         lua_pushboolean(L, 0);
         return 1;
     }
-    const RedTexture* pTexture = pFont->GetTexture(pGlyph->texnum);
-    if (!pTexture || !MagicTexture(pTexture) || pGlyph->bottom <= pGlyph->top)
+    if (!kGlyph.uiTexture)
     {
-        const unsigned short ausChar[2] = { uChar, 0 };
+        const unsigned short ausChar[2] = { kGlyph.uChar, 0 };
         LuaHelper::PushString(ausChar);
         return 1;
     }
-    const float fFit = (float)pText->GetTextHeight() / (float)(pGlyph->bottom - pGlyph->top) * 1.2f;
+    const float fFit = (float)pText->GetTextHeight() / (float)(kGlyph.iBottom - kGlyph.iTop) * 1.2f;
     const float fScale = fFit < 1.0f ? fFit : 1.0f;
     const float fScaleX = fScale * pText->m_fScaleX;
     const float fScaleY = fScale * pText->m_fScaleY;
-    lua_pushnumber(L, pGlyph->left * fScaleX);
-    lua_pushnumber(L, pGlyph->top * fScaleY);
-    lua_pushnumber(L, pGlyph->right * fScaleX);
-    lua_pushnumber(L, pGlyph->bottom * fScaleY);
-    lua_pushnumber(L, (int)(pGlyph->width * fScaleX + 0.5f) + pText->m_iSpacing);
+    lua_pushnumber(L, kGlyph.iLeft * fScaleX);
+    lua_pushnumber(L, kGlyph.iTop * fScaleY);
+    lua_pushnumber(L, kGlyph.iRight * fScaleX);
+    lua_pushnumber(L, kGlyph.iBottom * fScaleY);
+    lua_pushnumber(L, (int)(kGlyph.iWidth * fScaleX + 0.5f) + pText->m_iSpacing);
     char acTexture[16];
-    _snprintf_s(acTexture, sizeof(acTexture), _TRUNCATE, "#%08x", pTexture->GetName());
+    _snprintf_s(acTexture, sizeof(acTexture), _TRUNCATE, "#%08x", kGlyph.uiTexture);
     lua_pushstring(L, acTexture);
     return 6;
 }
@@ -430,18 +481,38 @@ int ScriptCB_UiLive(lua_State* L)
     return 1;
 }
 
+int ScriptCB_UiHold(lua_State* L)
+{
+    RedInterfaceElement* pElement = 0;
+    int iArg = 0;
+    if (lua_gettop(L) != 2 || lua_type(L, 1) != LUA_TLIGHTUSERDATA || lua_type(L, 2) != LUA_TBOOLEAN ||
+        !Util_GetRedInterfaceElement(1, pElement, iArg, true))
+    {
+        LuaHelper::PushBool(Refuse(sbLogLive, "ScriptCB_UiHold", "expected an interface element and a boolean"));
+        return 1;
+    }
+    pElement->SetHeld(lua_toboolean(L, 2) != 0);
+    LuaHelper::PushBool(true);
+    return 1;
+}
+
 const CallbackEntryT sUiCallbacks[] =
 {
     { "ScriptCB_UiAvailable", ScriptCB_UiAvailable },
     { "ScriptCB_UiFrame", ScriptCB_UiFrame },
+    { "ScriptCB_UiFontBaseline", ScriptCB_UiFontBaseline },
+    { "ScriptCB_UiFontSpan", ScriptCB_UiFontSpan },
+    { "ScriptCB_UiFaceInk", ScriptCB_UiFaceInk },
     { "ScriptCB_UiOpen", ScriptCB_UiOpen },
     { "ScriptCB_UiClose", ScriptCB_UiClose },
     { "ScriptCB_UiShow", ScriptCB_UiShow },
+    { "ScriptCB_UiScroll", ScriptCB_UiScroll },
     { "ScriptCB_UiSet", ScriptCB_UiSet },
     { "ScriptCB_UiSetList", ScriptCB_UiSetList },
     { "ScriptCB_UiWrapText", ScriptCB_UiWrapText },
     { "ScriptCB_UiMagic", ScriptCB_UiMagic },
     { "ScriptCB_UiLive", ScriptCB_UiLive },
+    { "ScriptCB_UiHold", ScriptCB_UiHold },
 };
 
 }

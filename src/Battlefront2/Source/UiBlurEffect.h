@@ -14,6 +14,7 @@ public:
 	virtual ~UiBlurEffect();
 
 	bool Initialise(float width_dp);
+	bool InitialisePx(float width_px);
 
 	static void SetDpRatio(float ratio);
 
@@ -45,7 +46,8 @@ public:
 
 private:
 	struct Instance {
-		float width_dp;
+		float width;
+		Rml::Unit unit;
 		Rml::Colourb color;
 		Rml::SharedPtr<Rml::FontEffect> font_effect;
 	};

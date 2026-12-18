@@ -19,6 +19,11 @@ cbuffer SharedConstantBuffer : register(b0)
     float2 m_translate;
 };
 
+cbuffer TintConstantBuffer : register(b1)
+{
+    float4 m_tint;
+};
+
 PS_INPUT rmlui_vert_main(const VS_Input IN)
 {
     PS_INPUT result = (PS_INPUT)0;
@@ -27,7 +32,7 @@ PS_INPUT rmlui_vert_main(const VS_Input IN)
     float4 resPos = mul(m_transform, float4(translatedPos.x, translatedPos.y, 0.0, 1.0));
 
     result.position = resPos;
-    result.color = IN.color;
+    result.color = IN.color * m_tint;
     result.uv = IN.uv;
 
     return result;
@@ -246,6 +251,72 @@ SamplerState g_SamplerLinear : register(s0);
 float4 rmlui_frag_passthrough(const PS_Input IN) : SV_TARGET
 {
     return g_InputTexture.Sample(g_SamplerLinear, IN.uv);
+}
+#endif
+
+#if defined(RMLUI_FRAG_PREMULTIPLY)
+struct PS_Input
+{
+    float4 position : SV_Position;
+    float4 color : COLOR;
+    float2 uv : TEXCOORD;
+};
+
+Texture2D g_InputTexture : register(t0);
+SamplerState g_SamplerLinear : register(s0);
+
+float4 rmlui_frag_premultiply(const PS_Input IN) : SV_TARGET
+{
+    float4 vTex = g_InputTexture.Sample(g_SamplerLinear, IN.uv);
+    vTex.rgb *= vTex.a;
+    return vTex;
+}
+#endif
+
+#if defined(RMLUI_FRAG_PREMULTIPLY_CUBIC)
+struct PS_Input
+{
+    float4 position : SV_Position;
+    float4 color : COLOR;
+    float2 uv : TEXCOORD;
+};
+
+Texture2D g_InputTexture : register(t0);
+
+float4 CubicTexel(int2 p, int2 size)
+{
+    float4 vTex = g_InputTexture.Load(int3(clamp(p, int2(0, 0), size - 1), 0));
+    vTex.rgb *= vTex.a;
+    return vTex;
+}
+
+float4 CubicWeights(float f)
+{
+    float f2 = f * f;
+    float f3 = f2 * f;
+    float g = 1.0 - f;
+    return float4(g * g * g, 4.0 - 6.0 * f2 + 3.0 * f3, 1.0 + 3.0 * f + 3.0 * f2 - 3.0 * f3, f3) / 6.0;
+}
+
+float4 rmlui_frag_premultiply_cubic(const PS_Input IN) : SV_TARGET
+{
+    uint uiW, uiH;
+    g_InputTexture.GetDimensions(uiW, uiH);
+    int2 size = int2(uiW, uiH);
+    float2 coord = IN.uv * float2(size) - 0.5;
+    float2 base = floor(coord);
+    float2 f = coord - base;
+    float4 wx = CubicWeights(f.x);
+    float4 wy = CubicWeights(f.y);
+    float4 acc = float4(0.0, 0.0, 0.0, 0.0);
+    [unroll] for (int j = 0; j < 4; ++j)
+    {
+        [unroll] for (int i = 0; i < 4; ++i)
+        {
+            acc += CubicTexel(int2(base) + int2(i - 1, j - 1), size) * (wx[i] * wy[j]);
+        }
+    }
+    return acc;
 }
 #endif
 

@@ -276,6 +276,7 @@ const tPCOpt* LoadRemembered(bool bShellStart);
 void InstallRemembered();
 void LoginRemembered();
 void ApplyLiveDisplay();
+bool CanDragResize();
 void PollApplyNotice();
 bool ApplyMenuDisplay(const DisplayCfg::MenuFields& kFields);
 bool SessionWindowed(const tPCOpt& rPC);

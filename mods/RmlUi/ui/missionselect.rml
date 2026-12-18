@@ -1,0 +1,42 @@
+<rml>
+<head>
+<link type="text/rcss" href="shell.rcss"/>
+</head>
+<body data-model="missionselect">
+<div class="pctitle-left text gamefont_tiny">{{v.title_profile}}</div>
+<div class="pctitle-right text gamefont_tiny">{{v.title_version}}</div>
+<div class="gamefont_medium">
+<div class="tabslot" data-for="t : v.tabs1" data-visible="t.show" data-style-opacity="t.a * 1" data-style-top="t.y + 'dp'">
+<div class="tab" data-class-sel="t.sel" data-class-focus="t.hot" data-class-pulse="t.pulse" data-style-left="t.al + 'dp'" data-style-top="t.at + 'dp'" data-style-width="t.aw + 'dp'" data-style-height="t.ah + 'dp'"><div class="tabcap" data-style-top="t.ct + 'dp'" data-style-width="t.bw + 'dp'" data-style-filter="t.a < 1 ? 'opacity(' + t.a + ')' : 'none'"><div class="caption text">{{t.text}}</div></div></div>
+<div class="hit tbhit" data-attr-id="'tb_1_' + t.id" data-style-left="(t.x - t.w * 0.5) + 'dp'" data-style-width="t.w + 'dp'"></div>
+</div>
+<div class="tabslot" data-for="t : v.tabs2" data-visible="t.show" data-style-opacity="t.a * 1" data-style-top="t.y + 'dp'">
+<div class="tab" data-class-sel="t.sel" data-class-focus="t.hot" data-class-pulse="t.pulse" data-style-left="t.al + 'dp'" data-style-top="t.at + 'dp'" data-style-width="t.aw + 'dp'" data-style-height="t.ah + 'dp'"><div class="tabcap" data-style-top="t.ct + 'dp'" data-style-width="t.bw + 'dp'" data-style-filter="t.a < 1 ? 'opacity(' + t.a + ')' : 'none'"><div class="caption text">{{t.text}}</div></div></div>
+<div class="hit tbhit" data-attr-id="'tb_2_' + t.id" data-style-left="(t.x - t.w * 0.5) + 'dp'" data-style-width="t.w + 'dp'"></div>
+</div>
+</div>
+<div class="gamefont_small">
+<div class="tabslot" data-for="t : v.tabs3" data-visible="t.show" data-style-opacity="t.a * 1" data-style-top="t.y + 'dp'">
+<div class="tab" data-class-sel="t.sel" data-class-focus="t.hot" data-class-pulse="t.pulse" data-style-left="t.al + 'dp'" data-style-top="t.at + 'dp'" data-style-width="t.aw + 'dp'" data-style-height="t.ah + 'dp'"><div class="tabcap" data-style-top="t.ct + 'dp'" data-style-width="t.bw + 'dp'" data-style-filter="t.a < 1 ? 'opacity(' + t.a + ')' : 'none'"><div class="caption text">{{t.text}}</div></div></div>
+<div class="hit tbhit" data-attr-id="'tb_3_' + t.id" data-style-left="(t.x - t.w * 0.5) + 'dp'" data-style-width="t.w + 'dp'"></div>
+</div>
+</div>
+<div class="text gamefont_tiny" data-if="v.set_show" style="position: absolute;" data-style-left="(v.set_l * 1) + 'dp'" data-style-top="(v.set_t * 1) + 'dp'">{{v.set_text}}</div>
+<div data-for="w : v.wins">
+<div class="window" data-if="w.show" data-style-left="(w.l * 1) + 'dp'" data-style-top="(w.t * 1) + 'dp'" data-style-width="(w.w * 1) + 'dp'" data-style-height="(w.h * 1) + 'dp'"><div class="checklist gamefont_tiny" data-if="w.k == 2"><div data-for="c : v.modes"><div class="checkrow" data-if="c.show" data-class-dim="c.dim" data-attr-data-fx-new="c.fx"><div class="checkbox" data-style-decorator="'image(lvl:' + (c.on ? 'check_yes' : 'check_no') + ' fill)'"></div><div class="text">{{c.text}}</div><div class="listicon" data-style-decorator="'image(icon:' + c.icon + ' contain)'"></div><div class="hit" data-attr-id="'ck_' + c.id"></div></div></div></div><div class="checklist gamefont_tiny" data-if="w.k == 3"><div data-for="c : v.eras"><div class="checkrow" data-if="c.show" data-class-dim="c.dim" data-attr-data-fx-new="c.fx"><div class="checkbox" data-style-decorator="'image(lvl:' + (c.on ? 'check_yes' : 'check_no') + ' fill)'"></div><div class="text">{{c.text}}</div><div class="listicon" data-style-decorator="'image(icon:' + c.icon + ' contain)'"></div><div class="hit" data-attr-id="'ck_' + c.id"></div></div></div></div><div class="scrolllist gamefont_tiny" data-if="w.k == 1"><div class="listitem" data-for="r : v.maps"><div class="text" data-class-cred="r.red" data-class-cmod="r.mod">{{r.text}}</div><div class="hit" data-attr-id="'li_m_' + r.n"></div></div></div><div class="scrolllist gamefont_tiny" data-if="w.k == 4"><div class="listitem dragrow gamefont_tiny" data-for="r : v.plays" data-attr-data-fx-new="r.fx"><div class="text" data-class-cred="r.red" data-class-cmod="r.mod">{{r.text}}</div><div class="listicon" data-if="r.t2 != ''" data-style-decorator="'image(icon:' + r.t2 + ' contain)'"></div><div class="listicon" data-if="r.t1 != ''" data-style-decorator="'image(icon:' + r.t1 + ' contain)'"></div><div class="hit" data-attr-id="'li_p_' + r.n"></div></div><div class="listitem ghost gamefont_tiny" data-for="r : v.ghosts"><div class="text">{{r.text}}</div><div class="listicon" data-if="r.t2 != ''" data-style-decorator="'image(icon:' + r.t2 + ' contain)'"></div><div class="listicon" data-if="r.t1 != ''" data-style-decorator="'image(icon:' + r.t1 + ' contain)'"></div></div></div></div>
+<div class="wtitle gamefont_small" data-if="w.show && w.ttl" data-style-left="(w.l * 1) + 'dp'" data-style-top="(w.at * 1) + 'dp'" data-style-width="(w.w * 1) + 'dp'" data-style-height="(w.ah * 1) + 'dp'"><div class="caption text" data-style-top="(w.ct * 1) + 'dp'">{{w.title}}</div></div>
+</div>
+<div data-for="a : v.arrows" data-visible="a.show" data-class-flash="a.flash" style="position: absolute; width: 20dp; height: 20dp;" data-style-decorator="'image(lvl:window_arrow_solo' + (a.flip ? ' flip-vertical' : '') + ' fill)'" data-style-left="(a.l * 1) + 'dp'" data-style-top="(a.t * 1) + 'dp'"></div>
+<div data-for="a : v.arrows" data-if="a.show" class="hit" data-attr-id="'ar_' + a.id" style="position: absolute; width: 20dp; height: 20dp;" data-style-left="(a.l * 1) + 'dp'" data-style-top="(a.t * 1) + 'dp'"></div>
+<div class="gamefont_small">
+<div data-for="b : v.btns" data-visible="b.show" style="position: absolute; left: 0dp; top: 0dp;">
+<div class="button" data-class-focus="b.hot" data-class-dim="b.still &lt; 0" data-class-still="b.still &gt; 0" data-style-filter="b.still &gt; 0 ? 'opacity(' + b.still + ')' : 'none'" style="position: absolute;" data-style-left="(b.al * 1) + 'dp'" data-style-top="(b.at * 1) + 'dp'" data-style-width="(b.aw * 1) + 'dp'" data-style-height="(b.ah * 1) + 'dp'"><div class="caption text" style="position: absolute; text-align: center;" data-style-left="(b.cl * 1) + 'dp'" data-style-top="(b.ct * 1) + 'dp'" data-style-width="(b.cw * 1) + 'dp'">{{b.text}}</div></div>
+<div class="hit" data-attr-id="'bt_' + b.id" style="position: absolute;" data-style-left="(b.x - b.w * 0.5 - 6) + 'dp'" data-style-top="(b.y + 6 - b.h) + 'dp'" data-style-width="(b.w * 1) + 'dp'" data-style-height="(b.h * 1) + 'dp'"></div>
+</div>
+</div>
+<div class="gamefont_tiny">
+<div data-if="v.info_show" style="position: absolute; white-space: pre-wrap;" data-style-left="(v.info_l * 1) + 'dp'" data-style-top="(v.info_t * 1) + 'dp'" data-style-width="(v.info_w * 1) + 'dp'"><div class="text">{{v.info1}}</div><div class="text">{{v.info2}}</div><div class="text">{{v.info3}}</div></div>
+<div class="text" data-if="v.cheat_show" style="position: absolute; white-space: pre;" data-style-left="(v.cheat_l * 1) + 'dp'" data-style-top="(v.cheat_t * 1) + 'dp'" data-style-width="(v.cheat_w * 1) + 'dp'">{{v.cheat_text}}</div>
+</div>
+</body>
+</rml>

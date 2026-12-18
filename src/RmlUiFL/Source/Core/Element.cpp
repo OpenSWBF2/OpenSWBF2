@@ -146,7 +146,10 @@ void Element::Update(float dp_ratio, Vector2f vp_dimensions)
 	meta->effects.InstanceEffects();
 
 	for (size_t i = 0; i < children.size(); i++)
-		children[i]->Update(dp_ratio, vp_dimensions);
+	{
+		if (children[i]->GetOwnerDocument() != children[i].get() || !children[i]->HasAttribute("suspended"))
+			children[i]->Update(dp_ratio, vp_dimensions);
+	}
 
 	if (!animations.empty() && IsVisible(true))
 	{

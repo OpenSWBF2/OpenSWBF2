@@ -50,6 +50,7 @@ enum RedUiTextureKind
 
 static const size_t kRedUiBudgetBytes = 128u * 1024u * 1024u;
 static const int kRedUiMaxLayers = 4;
+static const UINT kRedUiSmoothMax = 256u;
 
 struct RedUiTracked
 {
@@ -93,7 +94,9 @@ struct RedUiTexture : RedUiTracked
 {
 	int iKind = 0;
 	ID3D11ShaderResourceView* pSrv = nullptr;
+	ID3D11ShaderResourceView* pSource = nullptr;
 	unsigned int uiHash = 0;
+	bool bSmooth = false;
 	void ReleaseObjects() override;
 };
 
@@ -107,16 +110,26 @@ struct DX11_GeometryData : RedUiTracked
 
 void RedUiTexture::ReleaseObjects()
 {
-	if (iKind == kRedUiTextureOwned)
-	{
-		Dx11CleanupResourceIfCreated(pSrv);
-	}
+	Dx11CleanupResourceIfCreated(pSrv);
+	pSource = nullptr;
 }
 
 void DX11_GeometryData::ReleaseObjects()
 {
 	Dx11CleanupResourceIfCreated(vertex_buffer);
 	Dx11CleanupResourceIfCreated(index_buffer);
+}
+
+static void RedUiResolve(ID3D11DeviceContext* pContext, ID3D11Texture2D* pDest, ID3D11Texture2D* pSource)
+{
+	if (NUM_MSAA_SAMPLES > 1)
+	{
+		pContext->ResolveSubresource(pDest, 0, pSource, 0, DXGI_FORMAT_R8G8B8A8_UNORM);
+	}
+	else
+	{
+		pContext->CopyResource(pDest, pSource);
+	}
 }
 
 static ID3D11ShaderResourceView* RedUiGameTextureSrv(unsigned int uiHash)
@@ -149,6 +162,8 @@ enum class ProgramId {
 	Creation,
 	Passthrough,
 	PassthroughGamma,
+	Premultiply,
+	PremultiplyCubic,
 	ColorMatrix,
 	BlendMask,
 	Blur,
@@ -169,6 +184,8 @@ enum class FragShaderId {
 	Creation,
 	Passthrough,
 	PassthroughGamma,
+	Premultiply,
+	PremultiplyCubic,
 	ColorMatrix,
 	BlendMask,
 	Blur,
@@ -213,6 +230,8 @@ static const FragShaderDefinition frag_shader_definitions[] = {
     {FragShaderId::Creation,    "creation",     "rmlui_frag_creation"},
     {FragShaderId::Passthrough, "passthrough",  "rmlui_frag_passthrough"},
     {FragShaderId::PassthroughGamma, "passthrough_gamma", "rmlui_frag_passthrough_gamma"},
+    {FragShaderId::Premultiply, "premultiply",  "rmlui_frag_premultiply"},
+    {FragShaderId::PremultiplyCubic, "premultiply_cubic", "rmlui_frag_premultiply_cubic"},
     {FragShaderId::ColorMatrix, "color_matrix", "rmlui_frag_color_matrix"},
     {FragShaderId::BlendMask,   "blend_mask",   "rmlui_frag_blend_mask"},
     {FragShaderId::Blur,        "blur",         "rmlui_frag_blur"},
@@ -226,6 +245,8 @@ static const ProgramDefinition program_definitions[] = {
     {ProgramId::Creation,    "creation",     VertShaderId::Main,        FragShaderId::Creation},
     {ProgramId::Passthrough, "passthrough",  VertShaderId::Passthrough, FragShaderId::Passthrough},
     {ProgramId::PassthroughGamma, "passthrough_gamma", VertShaderId::Passthrough, FragShaderId::PassthroughGamma},
+    {ProgramId::Premultiply, "premultiply",  VertShaderId::Passthrough, FragShaderId::Premultiply},
+    {ProgramId::PremultiplyCubic, "premultiply_cubic", VertShaderId::Passthrough, FragShaderId::PremultiplyCubic},
     {ProgramId::ColorMatrix, "color_matrix", VertShaderId::Passthrough, FragShaderId::ColorMatrix},
     {ProgramId::BlendMask,   "blend_mask",   VertShaderId::Passthrough, FragShaderId::BlendMask},
     {ProgramId::Blur,        "blur",         VertShaderId::Blur,        FragShaderId::Blur},
@@ -714,6 +735,14 @@ RedUiRenderer::RedUiRenderer(ID3D11Device* p_d3d_device)
 		{
 			return;
 		}
+
+		cbufferDesc.ByteWidth = sizeof(Rml::Vector4f);
+		result = m_d3d_device->CreateBuffer(&cbufferDesc, nullptr, &m_pTintCbuffer);
+		RMLUI_DX_ASSERTMSG(result, "failed to CreateBuffer");
+		if (FAILED(result))
+		{
+			return;
+		}
 	}
 
 	// Create sampler state for textures
@@ -866,6 +895,7 @@ RedUiRenderer::~RedUiRenderer()
 	Dx11CleanupResourceIfCreated(m_color_matrix_cbuffer);
 	Dx11CleanupResourceIfCreated(m_blur_cbuffer);
 	Dx11CleanupResourceIfCreated(m_drop_shadow_cbuffer);
+	Dx11CleanupResourceIfCreated(m_pTintCbuffer);
 	Dx11CleanupResourceIfCreated(m_vertex_layout);
 	ReleaseTracked();
 	Dx11CleanupResourceIfCreated(m_d3d_context);
@@ -935,6 +965,7 @@ bool RedUiRenderer::BeginFrame()
 		m_d3d_context->VSGetShader(&m_previous_d3d_state.vertex_shader, m_previous_d3d_state.vertex_shader_instances,
 			&m_previous_d3d_state.vertex_shader_instances_count);
 		m_d3d_context->VSGetConstantBuffers(0, 1, &m_previous_d3d_state.vertex_shader_constant_buffer);
+		m_d3d_context->VSGetConstantBuffers(1, 1, &m_previous_d3d_state.pVertexTintBuffer);
 		m_d3d_context->GSGetShader(&m_previous_d3d_state.geometry_shader, m_previous_d3d_state.geometry_shader_instances,
 			&m_previous_d3d_state.geometry_shader_instances_count);
 
@@ -962,6 +993,9 @@ bool RedUiRenderer::BeginFrame()
 	m_d3d_context->OMSetDepthStencilState(m_depth_stencil_state_disable, 0);
 
 	SetTransform(nullptr);
+	m_kTint = Rml::ColourbPremultiplied(0, 0, 0, 0);
+	SetTint(Rml::ColourbPremultiplied(255, 255, 255, 255));
+	m_d3d_context->VSSetConstantBuffers(1, 1, &m_pTintCbuffer);
 
 	if (m_bFailed || !m_render_layers.BeginFrame(m_viewport_width, m_viewport_height))
 	{
@@ -979,7 +1013,7 @@ bool RedUiRenderer::BeginFrame()
 	return true;
 }
 
-void RedUiRenderer::EndFrame(ID3D11RenderTargetView* p_render_target_view, int iLeft, int iTop)
+void RedUiRenderer::EndFrame(ID3D11RenderTargetView* p_render_target_view, int iLeft, int iTop, bool bGamma)
 {
 	RMLUI_ASSERTMSG(p_render_target_view, "p_render_target_view cannot be nullptr!");
 
@@ -998,7 +1032,7 @@ void RedUiRenderer::EndFrame(ID3D11RenderTargetView* p_render_target_view, int i
 	const Gfx::RenderTargetData& rt_active = m_render_layers.GetTopLayer();
 
 	// Resolve MSAA to the post-process framebuffer.
-	m_d3d_context->ResolveSubresource(rt_postprocess.render_target_texture, 0, rt_active.render_target_texture, 0, DXGI_FORMAT_R8G8B8A8_UNORM);
+	RedUiResolve(m_d3d_context, rt_postprocess.render_target_texture, rt_active.render_target_texture);
 
 	// Draw to bound_render_target (usually the swapchain RTV)
 	m_d3d_context->OMSetRenderTargets(1, &p_render_target_view, nullptr);
@@ -1017,7 +1051,7 @@ void RedUiRenderer::EndFrame(ID3D11RenderTargetView* p_render_target_view, int i
 	// Instead, if we had a transparent destination that didn't use premultiplied alpha, we would need to perform a manual un-premultiplication step.
 	Gfx::BindTexture(m_d3d_context, rt_postprocess);
 
-	RedGpuTexture* pLut = GammaPass::GetCompositeLut();
+	RedGpuTexture* pLut = bGamma ? GammaPass::GetCompositeLut() : nullptr;
 	ID3D11ShaderResourceView* pLutSrv = pLut ? reinterpret_cast<RedD3D11Texture*>(pLut)->pSrv : nullptr;
 	if (pLutSrv)
 	{
@@ -1106,6 +1140,11 @@ void RedUiRenderer::RestorePreviousState()
 		if (m_previous_d3d_state.vertex_shader_constant_buffer)
 		{
 			m_previous_d3d_state.vertex_shader_constant_buffer->Release();
+		}
+		m_d3d_context->VSSetConstantBuffers(1, 1, &m_previous_d3d_state.pVertexTintBuffer);
+		if (m_previous_d3d_state.pVertexTintBuffer)
+		{
+			m_previous_d3d_state.pVertexTintBuffer->Release();
 		}
 		m_d3d_context->GSSetShader(m_previous_d3d_state.geometry_shader, m_previous_d3d_state.geometry_shader_instances,
 			m_previous_d3d_state.geometry_shader_instances_count);
@@ -1235,6 +1274,26 @@ void RedUiRenderer::RenderGeometry(Rml::CompiledGeometryHandle handle, Rml::Vect
 		return;
 	}
 
+	ID3D11ShaderResourceView* pGameView = nullptr;
+	ID3D11ShaderResourceView* pGameMips = nullptr;
+	if (texture && texture != TexturePostprocess && texture != TexturePostprocessNoBinding && texture != TextureEnableWithoutBinding &&
+		reinterpret_cast<const RedUiTexture*>(texture)->iKind == kRedUiTextureGame)
+	{
+		RedUiTexture* pGame = reinterpret_cast<RedUiTexture*>(texture);
+		pGameView = RedUiGameTextureSrv(pGame->uiHash);
+		if (!pGameView)
+		{
+			return;
+		}
+		pGameMips = GameMips(pGame, pGameView);
+	}
+
+	if (texture && texture != TexturePostprocess && texture != TexturePostprocessNoBinding && texture != TextureEnableWithoutBinding &&
+		reinterpret_cast<const RedUiTexture*>(texture)->iKind == kRedUiTextureGame)
+	{
+		translation += Rml::Vector2f(m_fGameTexelOffset, m_fGameTexelOffset);
+	}
+
 	if (m_translation != translation)
 	{
 		m_translation = translation;
@@ -1253,12 +1312,12 @@ void RedUiRenderer::RenderGeometry(Rml::CompiledGeometryHandle handle, Rml::Vect
 		{
 			const RedUiTexture* pTexture = reinterpret_cast<const RedUiTexture*>(texture);
 			const bool bGame = pTexture->iKind == kRedUiTextureGame;
-			ID3D11ShaderResourceView* texture_view = bGame ? RedUiGameTextureSrv(pTexture->uiHash) : pTexture->pSrv;
+			ID3D11ShaderResourceView* texture_view = bGame ? (pGameMips ? pGameMips : pGameView) : pTexture->pSrv;
 			if (!texture_view)
 			{
 				return;
 			}
-			UseProgram(bGame ? ProgramId::TextureStraight : ProgramId::Texture);
+			UseProgram(bGame && !pGameMips ? ProgramId::TextureStraight : ProgramId::Texture);
 			m_d3d_context->PSSetShaderResources(0, 1, &texture_view);
 			if (bGame)
 			{
@@ -1302,9 +1361,11 @@ void RedUiRenderer::RenderGeometry(Rml::CompiledGeometryHandle handle, Rml::Vect
 Rml::TextureHandle RedUiRenderer::LoadTexture(Rml::Vector2i& texture_dimensions, const Rml::String& source)
 {
 	static const char kacScheme[] = "lvl:";
-	const size_t uiScheme = sizeof(kacScheme) - 1;
+	static const char kacSmooth[] = "icon:";
+	const bool bSmooth = source.compare(0, sizeof(kacSmooth) - 1, kacSmooth) == 0;
+	const size_t uiScheme = bSmooth ? sizeof(kacSmooth) - 1 : sizeof(kacScheme) - 1;
 	const size_t uiLength = source.size();
-	bool bValid = uiLength > uiScheme && uiLength - uiScheme <= 63 && source.compare(0, uiScheme, kacScheme) == 0;
+	bool bValid = uiLength > uiScheme && uiLength - uiScheme <= 63 && (bSmooth || source.compare(0, uiScheme, kacScheme) == 0);
 	const bool bHash = bValid && source[uiScheme] == '#';
 	if (bHash)
 	{
@@ -1327,7 +1388,7 @@ Rml::TextureHandle RedUiRenderer::LoadTexture(Rml::Vector2i& texture_dimensions,
 	}
 	if (!bValid)
 	{
-		LOG(LogRender, Warning, "Ui texture source rejected: only lvl:<name> or lvl:#<8 hex digits> is accepted");
+		LOG(LogRender, Warning, "Ui texture source rejected: only lvl: or icon: with <name> or #<8 hex digits> is accepted");
 		return Rml::TextureHandle(0);
 	}
 
@@ -1351,8 +1412,124 @@ Rml::TextureHandle RedUiRenderer::LoadTexture(Rml::Vector2i& texture_dimensions,
 	pRecord->iKind = kRedUiTextureGame;
 	pRecord->pSrv = nullptr;
 	pRecord->uiHash = uiHash;
+	pRecord->bSmooth = bSmooth;
 	RedUiLink(m_pTracked, pRecord);
 	return Rml::TextureHandle(pRecord);
+}
+
+ID3D11ShaderResourceView* RedUiRenderer::GameMips(RedUiTexture* pTexture, ID3D11ShaderResourceView* pSource)
+{
+	if (pTexture->pSource == pSource)
+	{
+		return pTexture->pSrv;
+	}
+	Dx11CleanupResourceIfCreated(pTexture->pSrv);
+	m_uiBudgetUsed -= pTexture->uiBytes;
+	pTexture->uiBytes = 0;
+	pTexture->pSource = pSource;
+
+	ID3D11Resource* pResource = nullptr;
+	pSource->GetResource(&pResource);
+	ID3D11Texture2D* pSourceTexture = nullptr;
+	const HRESULT hrQuery = pResource ? pResource->QueryInterface(__uuidof(ID3D11Texture2D), (void**)&pSourceTexture) : E_FAIL;
+	Dx11CleanupResourceIfCreated(pResource);
+	if (FAILED(hrQuery) || !pSourceTexture)
+	{
+		return nullptr;
+	}
+	D3D11_TEXTURE2D_DESC kSourceDesc{};
+	pSourceTexture->GetDesc(&kSourceDesc);
+	Dx11CleanupResourceIfCreated(pSourceTexture);
+	if (kSourceDesc.MipLevels != 1 || kSourceDesc.ArraySize != 1 || kSourceDesc.SampleDesc.Count != 1 ||
+		(kSourceDesc.BindFlags & D3D11_BIND_RENDER_TARGET) || (kSourceDesc.Width < 2 && kSourceDesc.Height < 2))
+	{
+		return nullptr;
+	}
+
+	const UINT uiScale = pTexture->bSmooth && kSourceDesc.Width <= kRedUiSmoothMax && kSourceDesc.Height <= kRedUiSmoothMax ? 2u : 1u;
+	const size_t uiBytes = (size_t)kSourceDesc.Width * (size_t)kSourceDesc.Height * uiScale * uiScale * 16u / 3u;
+	if (m_bFailed || uiBytes > kRedUiBudgetBytes - m_uiBudgetUsed)
+	{
+		return nullptr;
+	}
+	m_uiBudgetUsed += uiBytes;
+	D3D11_TEXTURE2D_DESC kDesc{};
+	kDesc.Width = kSourceDesc.Width * uiScale;
+	kDesc.Height = kSourceDesc.Height * uiScale;
+	kDesc.MipLevels = 0;
+	kDesc.ArraySize = 1;
+	kDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+	kDesc.SampleDesc.Count = 1;
+	kDesc.Usage = D3D11_USAGE_DEFAULT;
+	kDesc.BindFlags = D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_RENDER_TARGET;
+	kDesc.MiscFlags = D3D11_RESOURCE_MISC_GENERATE_MIPS;
+	ID3D11Texture2D* pMipTexture = nullptr;
+	ID3D11RenderTargetView* pTarget = nullptr;
+	ID3D11ShaderResourceView* pView = nullptr;
+	HRESULT hr = m_d3d_device->CreateTexture2D(&kDesc, nullptr, &pMipTexture);
+	if (SUCCEEDED(hr))
+	{
+		D3D11_RENDER_TARGET_VIEW_DESC kTargetDesc{};
+		kTargetDesc.Format = kDesc.Format;
+		kTargetDesc.ViewDimension = D3D11_RTV_DIMENSION_TEXTURE2D;
+		kTargetDesc.Texture2D.MipSlice = 0;
+		hr = m_d3d_device->CreateRenderTargetView(pMipTexture, &kTargetDesc, &pTarget);
+	}
+	if (SUCCEEDED(hr))
+	{
+		hr = m_d3d_device->CreateShaderResourceView(pMipTexture, nullptr, &pView);
+	}
+	Dx11CleanupResourceIfCreated(pMipTexture);
+	if (FAILED(hr))
+	{
+		Dx11CleanupResourceIfCreated(pTarget);
+		Dx11CleanupResourceIfCreated(pView);
+		m_uiBudgetUsed -= uiBytes;
+		LOG(LogRender, Warning, "Ui texture %08x drawn without mipmaps hr=0x%08X", pTexture->uiHash, (unsigned int)hr);
+		return nullptr;
+	}
+
+	ID3D11RenderTargetView* pOldTarget = nullptr;
+	ID3D11DepthStencilView* pOldDepth = nullptr;
+	m_d3d_context->OMGetRenderTargets(1, &pOldTarget, &pOldDepth);
+	ID3D11ShaderResourceView* const pNoView = nullptr;
+	m_d3d_context->PSSetShaderResources(0, 1, &pNoView);
+	m_d3d_context->OMSetRenderTargets(1, &pTarget, nullptr);
+	const float afClear[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+	m_d3d_context->ClearRenderTargetView(pTarget, afClear);
+	D3D11_VIEWPORT kViewport{};
+	kViewport.Width = (float)kDesc.Width;
+	kViewport.Height = (float)kDesc.Height;
+	kViewport.MaxDepth = 1.0f;
+	m_d3d_context->RSSetViewports(1, &kViewport);
+	if (m_scissor_enabled)
+	{
+		m_d3d_context->RSSetState(m_rasterizer_state_scissor_disabled);
+	}
+	DisableBlend();
+	m_d3d_context->PSSetShaderResources(0, 1, &pSource);
+	m_d3d_context->PSSetSamplers(0, 1, &m_pGameSampler);
+	UseProgram(uiScale > 1u ? ProgramId::PremultiplyCubic : ProgramId::Premultiply);
+	DrawFullscreenQuad();
+
+	m_d3d_context->PSSetShaderResources(0, 1, &pNoView);
+	m_d3d_context->OMSetRenderTargets(1, &pOldTarget, pOldDepth);
+	Dx11CleanupResourceIfCreated(pOldTarget);
+	Dx11CleanupResourceIfCreated(pOldDepth);
+	kViewport.Width = (float)m_viewport_width;
+	kViewport.Height = (float)m_viewport_height;
+	m_d3d_context->RSSetViewports(1, &kViewport);
+	if (m_scissor_enabled)
+	{
+		m_d3d_context->RSSetState(m_rasterizer_state_scissor_enabled);
+	}
+	SetBlendState(m_current_blend_state);
+	Dx11CleanupResourceIfCreated(pTarget);
+	m_d3d_context->GenerateMips(pView);
+
+	pTexture->pSrv = pView;
+	pTexture->uiBytes = uiBytes;
+	return pView;
 }
 
 Rml::TextureHandle RedUiRenderer::GenerateTexture(Rml::Span<const Rml::byte> source, Rml::Vector2i source_dimensions)
@@ -1627,7 +1804,7 @@ void RedUiRenderer::BlitRenderTarget(const Gfx::RenderTargetData& source, const 
 		// Resolve from source to the temporary first
 		if (temporary_rt.render_target_texture && source.render_target_texture)
 		{
-			m_d3d_context->ResolveSubresource(temporary_rt.render_target_texture, 0, source.render_target_texture, 0, DXGI_FORMAT_R8G8B8A8_UNORM);
+			RedUiResolve(m_d3d_context, temporary_rt.render_target_texture, source.render_target_texture);
 		}
 
 		// Bind destination as our final render texture
@@ -1718,7 +1895,7 @@ void RedUiRenderer::BlitRenderTarget(const Gfx::RenderTargetData& source, const 
 		// Resolve and move on
 		if (dest.render_target_texture && source.render_target_texture)
 		{
-			m_d3d_context->ResolveSubresource(dest.render_target_texture, 0, source.render_target_texture, 0, DXGI_FORMAT_R8G8B8A8_UNORM);
+			RedUiResolve(m_d3d_context, dest.render_target_texture, source.render_target_texture);
 		}
 	}
 }
@@ -2637,6 +2814,22 @@ void RedUiRenderer::RenderFilters(Rml::Span<const Rml::CompiledFilterHandle> fil
 		ID3D11ShaderResourceView* const nullSRV = nullptr;
 		m_d3d_context->PSSetShaderResources(0, 1, &nullSRV);
 	}
+}
+
+void RedUiRenderer::SetTint(Rml::ColourbPremultiplied kTint)
+{
+	if (!m_bInFrame || !m_pTintCbuffer || kTint == m_kTint)
+	{
+		return;
+	}
+	D3D11_MAPPED_SUBRESOURCE mappedResource{};
+	if (FAILED(m_d3d_context->Map(m_pTintCbuffer, 0, D3D11_MAP_WRITE_DISCARD, 0, &mappedResource)))
+	{
+		return;
+	}
+	m_kTint = kTint;
+	*(Rml::Vector4f*)mappedResource.pData = Rml::Vector4f(kTint.red / 255.f, kTint.green / 255.f, kTint.blue / 255.f, kTint.alpha / 255.f);
+	m_d3d_context->Unmap(m_pTintCbuffer, 0);
 }
 
 void RedUiRenderer::UpdateConstantBuffer()

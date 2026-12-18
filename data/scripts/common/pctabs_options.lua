@@ -22,6 +22,29 @@ gPCOptionsTabsLayout = {
 	{ tag = "_tab_mp", string = "ifs.options.tabs.online", screen = "ifs_opt_mp", yPos = opt_tab_ypos, width = opt_tab_width},
 }
 
+function gPCOptionsTabs_fnHasMods()
+	local regs = Settings.Registries()
+	local i, j
+	for i = 1, table.getn(regs) do
+		local list = Settings.List(regs[i].name) or {}
+		for j = 1, table.getn(list) do
+			if(list[j].owner ~= "Core" and list[j].visible) then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+if(ScriptCB_UiAvailable() and gPCOptionsTabs_fnHasMods()) then
+	table.insert(gPCOptionsTabsLayout, { tag = "_tab_mods", string = "MODS", screen = "ifs_opt_mods", yPos = opt_tab_ypos })
+	local i
+	for i = 1, table.getn(gPCOptionsTabsLayout) do
+		gPCOptionsTabsLayout[i].xPos = nil
+		gPCOptionsTabsLayout[i].width = nil
+	end
+end
+
 function fnPCMainTabs_Single( this )
 	gPickedMapList = {}				-- clear map lists	
 	ScriptCB_SetIFScreen("ifs_sp_campaign")

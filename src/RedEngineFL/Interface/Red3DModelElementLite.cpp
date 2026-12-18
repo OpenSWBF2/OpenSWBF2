@@ -88,14 +88,8 @@ void Red3DModelElementLite::RenderUsingContext(const PblMatrix& mContext,
     pose.Clear();
     pose.BindToSkeleton(0);
 
-    PblMatrix mWorld = mContext;
-    PblMatrix mBone;
-    if (m_boneHash && m_Model->GetBoneMatrix(m_boneHash, mBone))
-    {
-        mWorld *= mBone;
-    }
-
-    LocalToWorld(mWorld);
+    PblMatrix mWorld;
+    GetDrawMatrix(mContext, mWorld);
     m_Model->SetupPose(pose);
     RedRenderer::SetClipShiftX(m_fScreenShiftX);
     m_Model->Render(&mWorld, &pose, color, uiFlags, 0);
@@ -149,6 +143,22 @@ unsigned int Red3DModelElementLite::GetRenderFlags() const
         uFlags = 0x4000290;
     }
     return uFlags;
+}
+
+void Red3DModelElementLite::GetDrawMatrix(const PblMatrix& mContext, PblMatrix& rWorld) const
+{
+    rWorld = mContext;
+    PblMatrix mBone;
+    if (m_boneHash && m_Model->GetBoneMatrix(m_boneHash, mBone))
+    {
+        rWorld *= mBone;
+    }
+    LocalToWorld(rWorld);
+}
+
+const PblBox* Red3DModelElementLite::GetLocalBounds()
+{
+    return FindModel() ? &m_Model->_BoundingBox : 0;
 }
 
 float Red3DModelElementLite::GetContextShiftX() const

@@ -211,6 +211,8 @@ function gPopup_fnUiButtons(popup)
 			rec.cl = lx - rec.l
 			rec.ct = gUi_fnTextTop("gamefont_small", 0, bh, "vcenter") - rec.t
 			rec.cw = bw
+		else
+			rec.ct = gUi_fnTextTop("gamefont_small", 0, fh + gButtonHeightPad, "vcenter")
 		end
 		list[i] = rec
 	end
@@ -320,6 +322,7 @@ function gPopup_fnUiSync()
 			ScriptCB_UiSet(h, "ftop", gUi_fnSnapY(by - (first and first.btnh or 0) * 0.5) - cy + hh)
 			ScriptCB_UiSet(h, "bgap", 0)
 		end
+		ScriptCB_UiSet(h, "tt", gUi_fnTextShift(popup.uiFont or "gamefont_small"))
 		ScriptCB_UiSet(h, "fixed", not popup.uiWrapW)
 		ScriptCB_UiSet(h, "row", popup.bUiRow and true or false)
 		ScriptCB_UiSet(h, "error", popup.bUiOpaque and true or false)

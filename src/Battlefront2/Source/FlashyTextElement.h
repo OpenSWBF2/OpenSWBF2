@@ -56,6 +56,9 @@ public:
 
     bool UpdateFlashiness(float fDeltaTime);
 
+    float GetStateTime() const;
+    static float GetStateTime(unsigned int uiState, float fDelay);
+
     struct BGQuad
     {
         unsigned int uHash;

@@ -1409,10 +1409,12 @@ function gUi_fnHold(obj, bHide)
 		if(not obj.bUiHide) then
 			obj.bUiWant = IFObj_fnGetVis(obj)
 			obj.bUiHide = 1
+			ScriptCB_UiHold(obj.cp, true)
 			ScriptCB_IFObj_SetVis(obj.cp, nil)
 		end
 	elseif(obj.bUiHide) then
 		obj.bUiHide = nil
+		ScriptCB_UiHold(obj.cp, false)
 		IFObj_fnSetVis(obj, obj.bUiWant)
 		obj.bUiWant = nil
 	end
@@ -1519,6 +1521,8 @@ function gUi_fnVButtons(this)
 			shown[n] = i
 		end
 	end
+	local font = layout.font or "gamefont_small"
+	local ct = gUi_fnTextOffset(font, layout.yHeight, "vcenter")
 	local w = 0
 	local title
 	if(layout.title and this.buttons._titlebar_) then
@@ -1546,6 +1550,7 @@ function gUi_fnVButtons(this)
 		rec.gap = entry.yAdd or 0
 		rec.focus = (this.CurButton == entry.tag)
 		rec.dim = this.buttons[entry.tag].bDimmed and true or false
+		rec.ct = ct
 		list[i] = rec
 	end
 	i = n + 1
@@ -1829,24 +1834,17 @@ function gUi_fnSaveListMouse(this, x, y)
 	gUi_fnMouseWith(this, x, y, gUi_fnSaveListMap)
 end
 
-gUi_tFontBaseline = {
-	gamefont_large = 17,
-	gamefont_medium = 15,
-	gamefont_small = 14,
-	gamefont_tiny = 10,
-	gamefont_super_tiny = 10,
-}
-
 gUi_tFontSize = {
-	gamefont_large = 14,
+	gamefont_large = 15.37,
 	gamefont_medium = 12.6,
-	gamefont_small = 11.9,
-	gamefont_tiny = 8.4,
-	gamefont_super_tiny = 8.4,
+	gamefont_small = 11.1,
+	gamefont_tiny = 8.7,
+	gamefont_super_tiny = 8.7,
 }
 
 gUi_fFontAscent = 2254 / 2048
 gUi_fFontDescent = 634 / 2048
+gUi_fCapDrop = 0.86
 
 function gUi_fnSnapX(x)
 	local s = gUi_fScale
@@ -1954,11 +1952,24 @@ end
 
 function gUi_fnTextShift(font)
 	local fh = ScriptCB_GetFontHeight(font)
-	return gUi_tFontBaseline[font] - (fh + (gUi_fFontAscent - gUi_fFontDescent) * gUi_tFontSize[font]) * 0.5
+	local size = gUi_tFontSize[font]
+	local span = ScriptCB_UiFontSpan(size) or (gUi_fFontAscent - gUi_fFontDescent) * size
+	local ink = ScriptCB_UiFaceInk(size)
+	if(not ink) then
+		return ScriptCB_UiFontBaseline(font) - (fh + span) * 0.5
+	end
+	return gUi_fCapDrop + ink - span * 0.5
+end
+
+function gUi_fnTextOffset(font, h, valign, lines)
+	if(valign == "vcenter") then
+		return ((h or 0) - (lines or 1) * ScriptCB_GetFontHeight(font)) * 0.5 + gUi_fnTextShift(font)
+	end
+	return gUi_fnTextLine(font, h, valign, lines) + gUi_fnTextShift(font)
 end
 
 function gUi_fnTextTop(font, y, h, valign, lines)
-	return gUi_fnSnapY(y) + gUi_fnTextLine(font, h, valign, lines) + gUi_fnTextShift(font)
+	return gUi_fnSnapY(y) + gUi_fnTextOffset(font, h, valign, lines)
 end
 
 gUi_tAlign = { left = 0, hcenter = 1, right = 2 }
@@ -2022,7 +2033,6 @@ end
 function gUi_fnStatIcon(this, img, bx, by, rot, fx)
 	local x, y = gUi_fnPos(img, bx, by)
 	local _, _, l, t, r, b = gUi_fnImg(img)
-	l, t, r, b = math.floor(l + 0.5), math.floor(t + 0.5), math.floor(r + 0.5), math.floor(b + 0.5)
 	local tex = gUi_fnIcon(img)
 	table.insert(this.uiIconObjs, tex and img or false)
 	table.insert(this.uiIcons, {
@@ -2171,9 +2181,17 @@ function gUi_fnNet(text)
 	return ScriptCB_getlocalizestr(str, 1) or ScriptCB_tounicode(str)
 end
 
+function gUi_fnDrawnEdge(v)
+	if(type(v) == "number") then
+		return math.floor(v + 0.5)
+	end
+	return v
+end
+
 function gUi_fnImg(img)
-	return img.x or img.uiX or 0, img.y or img.uiY or 0, img.localpos_l or img.uiL, img.localpos_t or img.uiT,
-		img.localpos_r or img.uiR, img.localpos_b or img.uiB
+	return img.x or img.uiX or 0, img.y or img.uiY or 0, gUi_fnDrawnEdge(img.localpos_l or img.uiL),
+		gUi_fnDrawnEdge(img.localpos_t or img.uiT), gUi_fnDrawnEdge(img.localpos_r or img.uiR),
+		gUi_fnDrawnEdge(img.localpos_b or img.uiB)
 end
 
 function gUi_fnIcon(img)
@@ -2306,7 +2324,12 @@ function gUi_fnButtonRecord(id, btn, ox, oy, bShow, font, rec)
 	rec.y = oy + (btn.y or 0)
 	rec.w = btn.btnw
 	rec.h = btn.btnh
-	return gUi_fnButtonArt(gUi_fnHot(rec, btn), btn, font or btn.font or "gamefont_medium")
+	gUi_fnHot(rec, btn)
+	if(btn.bDimmed) then
+		rec.hot = false
+		rec.still = -1
+	end
+	return gUi_fnButtonArt(rec, btn, font or btn.font or "gamefont_medium")
 end
 
 function gUi_fnEngineButton(id, btn, bShow, font, rec)
@@ -2454,10 +2477,16 @@ function gUi_fnListHit(lb, idx)
 		return
 	end
 	local layout = lb.Layout
-	local first = layout.FirstShownIdx or 1
-	if(idx >= first and idx < first + layout.showcount and idx <= table.getn(lb.Contents)) then
-		HandleMouse_Listbox_Apply(lb, idx)
+	if(idx < 1 or idx > table.getn(lb.Contents)) then
+		return
 	end
+	local first = layout.FirstShownIdx or 1
+	if(idx < first) then
+		layout.FirstShownIdx = idx
+	elseif(idx >= first + layout.showcount) then
+		layout.FirstShownIdx = idx - layout.showcount + 1
+	end
+	HandleMouse_Listbox_Apply(lb, idx)
 end
 
 function gUi_fnWrapInput(screen, name, fnSync)
@@ -2547,6 +2576,8 @@ function gUi_fnOnEvent(this, event, id, fx, fy)
 		if(this.uiHover == id) then
 			this.uiHover = nil
 		end
+	elseif(event ~= "mouseover" and event ~= "mousemove") then
+		return
 	elseif(id ~= "") then
 		this.uiHover = id
 		this.uiHoverX = fx

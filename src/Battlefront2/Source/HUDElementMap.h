@@ -212,6 +212,7 @@ public:
     Dim mDim[3];
     Mode mMode;
     PblMatrix mGroupMatrix;
+    float mGroupMatrixScale;
     Character* mPlayerCharacter;
     PblVector3 mPlayerPosition;
     PblVector3 mPlayerDirection;

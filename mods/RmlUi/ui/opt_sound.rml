@@ -20,6 +20,7 @@
 <div data-for="row : v.rows" style="position: absolute; left: 0dp; top: 0dp;">
 <div class="text" style="position: absolute; height: 19dp; text-align: right;" data-style-left="(v.l_l * 1) + 'dp'" data-style-top="(row.lt * 1) + 'dp'" data-style-width="(v.l_w * 1) + 'dp'">{{row.label}}</div>
 <div class="track" data-class-focus="row.hot" data-style-left="(v.s_l * 1) + 'dp'" data-style-top="(row.y - 12) + 'dp'" data-style-width="(v.s_tw * 1) + 'dp'"></div>
+<div class="track-fill" data-style-top="(row.y - 12) + 'dp'" data-style-left="(v.s_l * 1) + 'dp'" data-style-width="(row.t * v.s_w + v.s_kw * 0.5) + 'dp'"><div class="track-art" data-style-width="(v.s_tw * 1) + 'dp'"></div></div>
 <div class="thumb" data-style-left="(v.s_l + row.t * v.s_w) + 'dp'" data-style-top="(row.y - 12) + 'dp'" data-style-width="(v.s_kw * 1) + 'dp'"></div>
 <div class="text" style="position: absolute; height: 19dp; text-align: right;" data-style-left="(v.v_l * 1) + 'dp'" data-style-top="(row.lt * 1) + 'dp'" data-style-width="(v.v_w * 1) + 'dp'">{{row.value}}</div>
 <div class="hit" data-attr-id="'sl_' + row.id" style="position: absolute; height: 24dp;" data-style-left="(v.s_l * 1) + 'dp'" data-style-top="(row.y - 12) + 'dp'" data-style-width="(v.s_tw * 1) + 'dp'"></div>

@@ -35,6 +35,7 @@
 #include "BirdEffect.h"
 #include "FlagItem.h"
 #include "FLGuiManager.h"
+#include "UiHud.h"
 #include "UiSystem.h"
 #include "FLInputManager.h"
 #include "GameMemory.h"
@@ -1412,6 +1413,7 @@ void GameLoop::Update(float fDeltaTime, float fSystemDeltaTime)
             StopInGameMoviePlay();
         }
         FLInputManager::Instance()->Update(fSystemDeltaTime);
+        UiHud::Frame();
         FLRenderer::Render();
         return;
     }
@@ -1526,6 +1528,7 @@ void GameLoop::Update(float fDeltaTime, float fSystemDeltaTime)
             HUD::Manager::Update(fSystemDeltaTime);
             NetGame::EnterTurn();
         }
+        UiHud::Frame();
         FLRenderer::Render();
         PauseMenu::DoUpdate(fSystemDeltaTime);
         ((Thread&)sFlashyTextManagerInstance).Update(fSystemDeltaTime);
@@ -1711,6 +1714,7 @@ void GameLoop::Update(float fDeltaTime, float fSystemDeltaTime)
                 {
                     HUD::GameEvents::Update(fDeltaTime);
                 }
+                UiHud::Frame();
                 FLRenderer::Render();
                 NetGame::EnterTurn();
             }
@@ -1729,6 +1733,7 @@ void GameLoop::Update(float fDeltaTime, float fSystemDeltaTime)
             }
             const unsigned int hView = CameraManager::Instance()->m_hView[0];
             FLRenderer::SetSceneEnable(hView, false);
+            UiHud::Frame();
             FLRenderer::Render();
             FLRenderer::SetSceneEnable(hView, true);
             NetGame::EnterTurn();
@@ -2243,6 +2248,7 @@ void GameLoop::UpdateStats(float fDeltaTime, float fSystemDeltaTime)
     NetGame::EnterClient();
     CameraManager::Instance()->Update(GameLoop::sDeltaTime);
     FLRenderer::SetSceneEnable(0, false);
+    UiHud::Frame();
     FLRenderer::Render();
     PauseMenu::DoUpdate(fSystemDeltaTime);
     ((Thread&)sFlashyTextManagerInstance).Update(fSystemDeltaTime);

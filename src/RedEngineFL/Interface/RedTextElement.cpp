@@ -835,8 +835,13 @@ void RedTextElement::RenderUsingContext(const PblMatrix& mContext, const RedColo
         {
             WriteCache(m_text.GetData());
         }
-        RedGlyphCacheElement::RenderUsingContext(mContext, color);
+        DrawUsingContext(mContext, color);
     }
+}
+
+void RedTextElement::DrawUsingContext(const PblMatrix& mContext, const RedColor& color)
+{
+    RedGlyphCacheElement::RenderUsingContext(mContext, color);
 }
 
 // TEMPLATE: SWBF2 0x006d8280

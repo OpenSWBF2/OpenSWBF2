@@ -214,7 +214,83 @@ function ifs_missionselect_pcMulti_fnShowHostOptionButton( this, bHideButton )
 	end
 end
 
+function ifs_missionselect_pcMulti_fnMapHas( MapSelection, ModeKey, EraKey )
+	if( not MapSelection[EraKey] ) then
+		return nil
+	end
+	local subst = ifs_missionselect_pcMulti_fnGetEraSubst( EraKey )
+	return MapSelection[ModeKey .. "_" .. subst] or ( ModeKey == "mode_assault" and MapSelection["mode_eli_" .. subst] )
+end
+
+function ifs_missionselect_pcMulti_fnUpdateAvail( this )
+	local mc = this.mode_checkbox
+	local eras = { { key = "era_c", box = this.Era_C_box, on = this.bEra_CloneWar },
+		{ key = "era_g", box = this.Era_G_box, on = this.bEra_Galactic } }
+	local i, e, m
+	for e = 1, 2 do
+		eras[e].bUse = eras[e].on and IFObj_fnGetVis( eras[e].box )
+	end
+	for m = 1, table.getn( mc ) do
+		mc[m].bUse = mc[m].bChecked and IFObj_fnGetVis( mc[m] )
+	end
+	local bChanged = 1
+	while( bChanged ) do
+		local bAnyEra = nil
+		local bAnyMode = nil
+		for e = 1, 2 do
+			bAnyEra = bAnyEra or eras[e].bUse
+			eras[e].box.bOff = 1
+		end
+		for m = 1, table.getn( mc ) do
+			bAnyMode = bAnyMode or mc[m].bUse
+			mc[m].bOff = 1
+		end
+		for i = 1, table.getn( missionselect_listbox_contents ) do
+			local MapSelection = missionselect_listbox_contents[i]
+			if( MapSelection.bSelected and not MapSelection.bIsWildcard ) then
+				for m = 1, table.getn( mc ) do
+					for e = 1, 2 do
+						if( ifs_missionselect_pcMulti_fnMapHas( MapSelection, mc[m].key, eras[e].key ) ) then
+							if( eras[e].bUse or not bAnyEra ) then
+								mc[m].bOff = nil
+							end
+							if( mc[m].bUse or not bAnyMode ) then
+								eras[e].box.bOff = nil
+							end
+						end
+					end
+				end
+			end
+		end
+		bChanged = nil
+		for e = 1, 2 do
+			if( eras[e].bUse and eras[e].box.bOff ) then
+				eras[e].bUse = nil
+				bChanged = 1
+			end
+		end
+		for m = 1, table.getn( mc ) do
+			if( not bChanged and mc[m].bUse and mc[m].bOff ) then
+				mc[m].bUse = nil
+				bChanged = 1
+			end
+		end
+	end
+end
+
 function ifs_missionselect_pcMulti_fnClickCheckButtons( this )
+	local box = nil
+	if( this.CurButton == "check_era1" ) then
+		box = this.Era_C_box
+	elseif( this.CurButton == "check_era2" ) then
+		box = this.Era_G_box
+	else
+		local _, _, n = string.find( this.CurButton or "", "^check_mode(%d+)$" )
+		box = this.mode_checkbox[tonumber( n ) or 0]
+	end
+	if( box and box.bOff ) then
+		return
+	end
 	-- update era checkbox
 	if(this.CurButton == "check_era1") then
 		--print("check era1 clicked")
@@ -248,7 +324,7 @@ function ifs_missionselect_pcMulti_fnClickCheckButtons( this )
 			end
 		end
 	end
-	
+	ifs_missionselect_pcMulti_fnUpdateMapButtons( this )
 end
 
 function ifs_missionselect_pcMulti_fnSetMapListColor(Dest, Data, bSelected)
@@ -266,11 +342,37 @@ function ifs_missionselect_pcMulti_fnSetMapListColor(Dest, Data, bSelected)
 	end
 end
 
+function ifs_missionselect_pcMulti_fnListToggle( this, listbox, listbox_contents, layout, index, bShift, bCtrl, anchor )
+	if( not listbox_contents[index] ) then
+		return
+	end
+	if( bShift and anchor ) then
+		local index_1 = math.min( anchor, index )
+		local index_2 = math.max( anchor, index )
+		local i
+		for i = index_1, math.min( index_2, table.getn( listbox_contents ) ) do
+			listbox_contents[i].bSelected = 1
+		end
+	else
+		local bWas = listbox_contents[index].bSelected
+		if( not bCtrl ) then
+			ifs_missionselect_pcMulti_fnMapListSelect( this, listbox, listbox_contents, layout, 1, nil )
+		end
+		if( bWas ) then
+			listbox_contents[index].bSelected = nil
+		else
+			listbox_contents[index].bSelected = 1
+		end
+	end
+	layout.SelectedIdx = index
+	ListManager_fnFillContents( listbox, listbox_contents, layout )
+	ifs_missionselect_pcMulti_fnAfterListClick( this, listbox )
+end
+
 function ifs_missionselect_pcMulti_fnClickMapList( this )
 	if( gMouseListBox ) then
-	
 		local listbox = nil
-		local listbox_contents = nil		
+		local listbox_contents = nil
 		if( gMouseListBox == this.MapListbox ) then
 			listbox = this.MapListbox
 			listbox_contents = missionselect_listbox_contents
@@ -278,46 +380,204 @@ function ifs_missionselect_pcMulti_fnClickMapList( this )
 			listbox = this.PlayListbox
 			listbox_contents = gPickedMapList
 		end
-		
-		if( listbox and listbox_contents ) then
-			--print( "gMouseListBox.Layout.CursorIdx = ", gMouseListBox.Layout.CursorIdx )
-			--print( "gMouseListBox.Layout.SelectedIdx = ", gMouseListBox.Layout.SelectedIdx )
-			if( this.bShift ) then
-				local index_1 = gMouseListBox.Layout.SelectedIdx
-				local index_2 = gMouseListBox.Layout.CursorIdx
-				if( gMouseListBox.Layout.CursorIdx < gMouseListBox.Layout.SelectedIdx ) then
-					index_1 = gMouseListBox.Layout.CursorIdx
-					index_2 = gMouseListBox.Layout.SelectedIdx				
-				end
-				-- index_1 <= index_2
-				local i
-				for i = index_1, index_2 do
-					listbox_contents[i].bSelected = 1
-					local show_index = i + 1 - ( gMouseListBox.Layout.FirstShownIdx or 0 )
-					ifs_missionselect_pcMulti_fnSetMapListColor( listbox[show_index], listbox_contents[i], nil )
-				end
+		local layout = gMouseListBox.Layout
+		local index = layout.CursorIdx
+		if( listbox and index and listbox_contents[index] ) then
+			if( listbox == this.PlayListbox and this.bUi ) then
+				this.uiPlayPress = { idx = index, shift = this.bShift, ctrl = this.bCtrl, anchor = layout.SelectedIdx }
 				return
-			elseif( not this.bCtrl ) then
-				-- clear all selected
-				ifs_missionselect_pcMulti_fnMapListSelect( this, listbox, listbox_contents, gMouseListBox.Layout, 1, nil )
 			end
-			
-			local index = gMouseListBox.Layout.CursorIdx
-			local show_index = index + 1 - ( gMouseListBox.Layout.FirstShownIdx or 0 )
-			if( listbox_contents[index].bSelected ) then
-				listbox_contents[index].bSelected = nil
-			else
-				listbox_contents[index].bSelected = 1
+			ifs_missionselect_pcMulti_fnListToggle( this, listbox, listbox_contents, layout, index, this.bShift, this.bCtrl, layout.SelectedIdx )
+		end
+	end
+end
+
+function ifs_missionselect_pcMulti_fnPlayRemove( this, idx )
+	local lb = this.PlayListbox
+	if( not gPickedMapList[idx] ) then
+		return
+	end
+	local n = table.getn( gPickedMapList ) - 1
+	local NewList = {}
+	local i
+	for i = 1, n do
+		NewList[i] = gPickedMapList[i < idx and i or i + 1]
+	end
+	gPickedMapList = NewList
+	if( n == 0 ) then
+		lb.Layout.CursorIdx = nil
+		lb.Layout.SelectedIdx = nil
+	else
+		lb.Layout.CursorIdx = math.min( idx, n )
+		lb.Layout.SelectedIdx = math.min( lb.Layout.SelectedIdx or idx, n )
+	end
+	ListManager_fnFillContents( lb, gPickedMapList, lb.Layout )
+	ifs_missionselect_pcMulti_fnAfterListClick( this, lb )
+end
+
+function ifs_missionselect_pcMulti_fnPlayMove( this, from, to )
+	local lb = this.PlayListbox
+	local n = table.getn( gPickedMapList )
+	if( to == from or from > n or to > n ) then
+		return
+	end
+	local NewList = {}
+	local i
+	local j = 1
+	for i = 1, n do
+		if( i ~= from ) then
+			if( j == to ) then
+				j = j + 1
 			end
-			ifs_missionselect_pcMulti_fnSetMapListColor( listbox[show_index], listbox_contents[index], nil )
-			
-			if(listbox == this.MapListbox) then
-				-- update mode&era list
-				ifs_missionselect_pcMulti_fnShowHideGameModes( this )
-				ifs_missionselect_pcMulti_fnShowHideEra( this )				
+			NewList[j] = gPickedMapList[i]
+			j = j + 1
+		end
+	end
+	NewList[to] = gPickedMapList[from]
+	gPickedMapList = NewList
+	local s = lb.Layout.SelectedIdx
+	if( s == from ) then
+		lb.Layout.SelectedIdx = to
+	elseif( s and from < s and s <= to ) then
+		lb.Layout.SelectedIdx = s - 1
+	elseif( s and to <= s and s < from ) then
+		lb.Layout.SelectedIdx = s + 1
+	end
+	ListManager_fnFillContents( lb, gPickedMapList, lb.Layout )
+	ifs_missionselect_pcMulti_fnAfterListClick( this, lb )
+end
+
+function ifs_missionselect_pcMulti_fnOnUiEvent( this, event, id, fx, fy )
+	if( event == "mouseover" and id == "bt_add" ) then
+		this.bGhost = 1
+	end
+	if( event == "click" ) then
+		local p = this.uiPlayPress
+		this.uiPlayPress = nil
+		local _, _, n = string.find( id or "", "^li_p_(%d+)$" )
+		if( p and tonumber( n ) == p.idx ) then
+			ifs_missionselect_pcMulti_fnListToggle( this, this.PlayListbox, gPickedMapList, this.PlayListbox.Layout, p.idx, p.shift, p.ctrl, p.anchor )
+		end
+		return
+	end
+	if( event == "dragstart" or event == "dragdrop" or event == "dragend" or event == "dblclick" ) then
+		local _, _, n = string.find( id or "", "^li_p_(%d+)$" )
+		n = tonumber( n )
+		if( event == "dragstart" ) then
+			this.uiDragFrom = n
+		elseif( event == "dragdrop" ) then
+			this.uiPlayPress = nil
+			if( n and this.uiDragFrom ) then
+				ifs_missionselect_pcMulti_fnPlayMove( this, this.uiDragFrom, n )
+			end
+			this.uiDragFrom = nil
+		elseif( event == "dragend" ) then
+			this.uiDragFrom = nil
+		elseif( n ) then
+			ifs_missionselect_pcMulti_fnPlayRemove( this, n )
+		end
+		return
+	end
+	gUi_fnOnEvent( this, event, id, fx, fy )
+end
+
+function ifs_missionselect_pcMulti_fnAfterListClick( this, listbox )
+	this.uiInfoList = listbox
+	if(listbox == this.MapListbox) then
+		ifs_missionselect_pcMulti_fnShowHideGameModes( this )
+		ifs_missionselect_pcMulti_fnShowHideEra( this )
+	end
+	ifs_missionselect_pcMulti_fnUpdateMapButtons( this )
+end
+
+function ifs_missionselect_pcMulti_fnSoftIdx( layout, contents )
+	local n = table.getn(contents)
+	if(layout.CursorIdx and layout.CursorIdx <= n) then
+		return layout.CursorIdx
+	end
+	local s = layout.SelectedIdx
+	if(s and s <= n and contents[s].bSelected) then
+		return s
+	end
+	return nil
+end
+
+function ifs_missionselect_pcMulti_fnCountAdds( this )
+	local before = table.getn(gPickedMapList)
+	local saved = gPickedMapList
+	local savedIdx = ifs_mspc_PlayList_layout.SelectedIdx
+	local savedMax = this.iMaxMissions
+	gPickedMapList = {}
+	this.iMaxMissions = 1000000
+	local i
+	for i = 1, table.getn(missionselect_listbox_contents) do
+		local MapSelection = missionselect_listbox_contents[i]
+		if( MapSelection.bSelected and not MapSelection.bIsWildcard ) then
+			if( this.bEra_CloneWar and IFObj_fnGetVis( this.Era_C_box ) ) then
+				ifs_missionselect_pcMulti_fnAddMap2(this, MapSelection, nil, "era_c")
+			end
+			if( this.bEra_Galactic and IFObj_fnGetVis( this.Era_G_box ) ) then
+				ifs_missionselect_pcMulti_fnAddMap2(this, MapSelection, nil, "era_g")
 			end
 		end
 	end
+	local adds = gPickedMapList
+	gPickedMapList = saved
+	ifs_mspc_PlayList_layout.SelectedIdx = savedIdx
+	this.iMaxMissions = savedMax
+	return table.getn(adds), before, adds
+end
+
+function ifs_missionselect_pcMulti_fnUpdateMapButtons( this )
+	ifs_missionselect_pcMulti_fnUpdateAvail( this )
+	local mb = this.map_buttons
+	local nAdd, nHave, adds = ifs_missionselect_pcMulti_fnCountAdds( this )
+	local ghosts = {}
+	local i
+	for i = 1, math.min( nAdd, this.iMaxMissions - nHave ) do
+		ghosts[i] = adds[i]
+	end
+	this.uiGhosts = ghosts
+	local nMaps = table.getn(missionselect_listbox_contents)
+	local nSel = ifs_missionselect_pcMulti_fnGetNumSelectedMaps( this )
+	local bAnyPicked = nil
+	local i
+	for i = 1, nHave do
+		if( gPickedMapList[i].bSelected ) then
+			bAnyPicked = 1
+		end
+	end
+	mb.add_btn.bDimmed = (nAdd == 0 or nHave >= this.iMaxMissions) or nil
+	mb.select_btn.bDimmed = (nMaps == 0) or nil
+	mb.remove_btn.bDimmed = (not bAnyPicked) or nil
+	mb.remove_all_btn.bDimmed = (nHave == 0) or nil
+	mb.launch_btn.bDimmed = (nHave == 0) or nil
+	local bAll = (nMaps > 0 and nSel == nMaps)
+	if(bAll ~= this.bAllMapsSelected) then
+		this.bAllMapsSelected = bAll
+		if(bAll) then
+			RoundIFButtonLabel_fnSetUString( mb.select_btn, ScriptCB_tounicode("Deselect All") )
+		else
+			RoundIFButtonLabel_fnSetString( mb.select_btn, "ifs.mp.create.selectall" )
+		end
+	end
+end
+
+function ifs_missionselect_pcMulti_fnInitSelection( this )
+	this.bGhost = nil
+	if( ( ifs_mspc_MapList_layout.SelectedIdx or 0 ) > table.getn(missionselect_listbox_contents) ) then
+		ifs_mspc_MapList_layout.SelectedIdx = nil
+		ifs_mspc_MapList_layout.CursorIdx = nil
+	end
+	if( ( ifs_mspc_PlayList_layout.SelectedIdx or 0 ) > table.getn(gPickedMapList) ) then
+		ifs_mspc_PlayList_layout.SelectedIdx = nil
+		ifs_mspc_PlayList_layout.CursorIdx = nil
+	end
+	this.uiInfoKey = nil
+	this.bAllMapsSelected = nil
+	ifs_missionselect_pcMulti_fnShowHideGameModes( this )
+	ifs_missionselect_pcMulti_fnShowHideEra( this )
+	ifs_missionselect_pcMulti_fnUpdateMapButtons( this )
 end
 
 function ifs_missionselect_pcMulti_fnMapListSelect( this, listbox, listbox_contents, layout, bIsAll, bSelected )
@@ -357,6 +617,12 @@ function ifs_missionselect_pcMulti_fnDeleteAllPopupDone(bResult)
 end
 
 function ifs_missionselect_pcMulti_fnClickMapButtons( this )
+	local mb = this.map_buttons
+	local dimmed = { _map_add = mb.add_btn, _map_remove = mb.remove_btn, _map_remove_all = mb.remove_all_btn,
+		_select_all = mb.select_btn }
+	if(dimmed[this.CurButton] and dimmed[this.CurButton].bDimmed) then
+		return
+	end
 	-- map buttons
 	if(this.CurButton == "_map_add") then
 		ifs_missionselect_pcMulti_fnAddMapNew( this )
@@ -377,10 +643,15 @@ function ifs_missionselect_pcMulti_fnClickMapButtons( this )
 	elseif(this.CurButton == "_down_btn") then
 		ifs_missionselect_pcMulti_fnPlayListChangeOrder( this, nil )
 	elseif(this.CurButton == "_select_all") then
-		ifs_missionselect_pcMulti_fnMapListSelect( this, this.MapListbox, missionselect_listbox_contents, ifs_mspc_MapList_layout, 1, 1 )
-		ifs_missionselect_pcMulti_fnShowHideGameModes( this )
-		ifs_missionselect_pcMulti_fnShowHideEra( this )
+		local bSelect = (not this.bAllMapsSelected) and 1 or nil
+		ifs_missionselect_pcMulti_fnMapListSelect( this, this.MapListbox, missionselect_listbox_contents, ifs_mspc_MapList_layout, 1, bSelect )
+		if( not bSelect ) then
+			ifs_mspc_MapList_layout.SelectedIdx = nil
+		end
+		ifs_missionselect_pcMulti_fnAfterListClick( this, this.MapListbox )
+		return
 	end
+	ifs_missionselect_pcMulti_fnUpdateMapButtons( this )
 end
 
 function ifs_missionselect_pcMulti_fnClickOptionButtons( this )
@@ -1075,26 +1346,14 @@ function ifs_missionselect_pcMulti_fnShowHideGameModesMulti( this )
 end
 
 function ifs_missionselect_pcMulti_fnShowHideGameModes( this )
-	local i, j
-	local number = ifs_missionselect_pcMulti_fnGetNumSelectedMaps( this )
-	if( number > 1 ) then
-		ifs_missionselect_pcMulti_fnShowHideGameModesMulti( this )
-	else
-		for i = 1, table.getn(this.mode_checkbox) do
-			IFObj_fnSetVis(this.mode_checkbox[i], nil)
-			for j = 1, table.getn(gMissionselectModes) do
-				if( ( this.mode_checkbox[i].key == gMissionselectModes[j].key ) or 
-					( (this.mode_checkbox[i].key == "mode_assault") and (gMissionselectModes[j].key == "mode_eli") ) )then
-					-- make "mode_eli" equal to "mode_assault" for mos eisley
-					--print(" missionselect_listbox_contents[ifs_mspc_MapList_layout.SelectedIdx].mapluafile = ", missionlist_GetLocalizedMapName( missionselect_listbox_contents[ifs_mspc_MapList_layout.SelectedIdx].mapluafile ) )
-					IFObj_fnSetVis(this.mode_checkbox[i], 1)
-				end
-			end
-		end
+	local i
+	for i = 1, table.getn(this.mode_checkbox) do
+		IFObj_fnSetVis(this.mode_checkbox[i], nil)
 	end
-	
+	ifs_missionselect_pcMulti_fnShowHideGameModesMulti( this )
+
 	-- reset position
-	number = 0
+	local number = 0
 	for i = 1, table.getn(this.mode_checkbox) do
 		if( IFObj_fnGetVis(this.mode_checkbox[i] ) ) then
 			-- reset position
@@ -1105,33 +1364,30 @@ function ifs_missionselect_pcMulti_fnShowHideGameModes( this )
 end
 
 function ifs_missionselect_pcMulti_fnShowHideEra( this )
-	if( ifs_missionselect_pcMulti_fnGetNumSelectedMaps( this ) > 1 ) then
-		IFObj_fnSetVis(this.Era_C_box,1)
-		IFObj_fnSetVis(this.Era_G_box,1)
-	else
-		IFObj_fnSetVis(this.Era_C_box,nil)
-		IFObj_fnSetVis(this.Era_G_box,nil)
-		for i = 1,table.getn(gMissionselectEras) do
-			local EraSelection = gMissionselectEras[i]
-			if(not EraSelection.bIsWildcard) then
-				local DisplayUStr = ScriptCB_getlocalizestr(EraSelection.showstr)
-				print( "EraSelection.subst = ", EraSelection.subst, EraSelection.key )
-				--if( ( EraSelection.subst == "c" ) or ( EraSelection.subst == "C" ) ) then
-				if( ( EraSelection.key == "era_c" ) ) then
-					--print( "it's true! EraSelection.key = ", EraSelection.key )
-					IFObj_fnSetVis(this.Era_C_box,1)
-				else
-					IFObj_fnSetVis(this.Era_G_box,1)
+	IFObj_fnSetVis(this.Era_C_box,nil)
+	IFObj_fnSetVis(this.Era_G_box,nil)
+	local m, i
+	for m = 1, table.getn(missionselect_listbox_contents) do
+		local MapSelection = missionselect_listbox_contents[m]
+		if( MapSelection.bSelected ) then
+			local Eras = missionlist_ExpandEralist(MapSelection.mapluafile)
+			for i = 1, table.getn(Eras) do
+				if(not Eras[i].bIsWildcard) then
+					if( Eras[i].key == "era_c" ) then
+						IFObj_fnSetVis(this.Era_C_box,1)
+					else
+						IFObj_fnSetVis(this.Era_G_box,1)
+					end
 				end
 			end
-		end	
+		end
 	end
 	
 	-- reset position
 	if( IFObj_fnGetVis(this.Era_C_box) ) then
-		IFObj_fnSetPos(this.Era_G_box, this.Era_G_box.x, this.Era_C_box.y + 15)
+		IFObj_fnSetPos(this.Era_G_box, this.Era_G_box.x, this.Era_C_box.y + 25)
 	else
-		IFObj_fnSetPos(this.Era_G_box, this.Era_G_box.x, this.Era_C_box.y - 22)
+		IFObj_fnSetPos(this.Era_G_box, this.Era_G_box.x, this.Era_C_box.y)
 	end
 end
 
@@ -1157,28 +1413,6 @@ function ifs_missionselect_pcMulti_fnInitModeEra( this )
 end
 
 function ifs_missionselect_pcMulti_fnUpdateLists( this )
-
-	-- get modelist 
-	if( not( this.iMap == ifs_mspc_MapList_layout.SelectedIdx ) ) then
-		this.iMap = ifs_mspc_MapList_layout.SelectedIdx
-		
-		print( "+++mission modes changed! ifs_mspc_MapList_layout.SelectedIdx =", ifs_mspc_MapList_layout.SelectedIdx )
-		local MapSelection = missionselect_listbox_contents[ifs_mspc_MapList_layout.SelectedIdx]
-		gMissionselectModes = missionlist_ExpandModelist(MapSelection.mapluafile)
-		local NumModes = table.getn(gMissionselectModes)
-		if( ifs_mspc_ModeList_layout.SelectedIdx and ( ifs_mspc_ModeList_layout.SelectedIdx > NumModes ) ) then
-			ifs_mspc_ModeList_layout.SelectedIdx = 1 -- back to top of list
-		end
-		-- mode listbox
-		ifs_mspc_ModeList_layout.SelectedIdx = 1
-		ifs_mspc_ModeList_layout.CursorIdx = nil
---		ListManager_fnFillContents(this.ModeListbox, gMissionselectModes, ifs_mspc_ModeList_layout)
-		ifs_missionselect_pcMulti_fnShowHideGameModes( this )
-		-- era
-		gMissionselectEras = missionlist_ExpandEralist(MapSelection.mapluafile)
-		local NumEras = table.getn(gMissionselectEras)
-		ifs_missionselect_pcMulti_fnShowHideEra( this )
-	end
 
 	-- add new map if double click on modelist
 	if( this.bDoubleClicked ) then
@@ -1254,67 +1488,62 @@ function ifs_missionselect_pcMulti_fnUpdateLists( this )
 		this.playlist_count = playlist_num
 	end
 	
-	-- update infobox bottom
-	if(gMouseListBox) then
-		if( gMouseListBox == this.MapListbox ) then
-			local DisplayUStr = ""
-			local iSource = 0
-			local MapSelection = nil
-			if( ifs_mspc_MapList_layout.CursorIdx ) then
-				MapSelection = missionselect_listbox_contents[ifs_mspc_MapList_layout.CursorIdx]
-				DisplayUStr,iSource = missionlist_GetLocalizedMapDescr(MapSelection.mapluafile)
-			end			
-			IFText_fnSetUString(this.InfoboxBot.Text1, DisplayUStr)
-			IFText_fnSetString(this.InfoboxBot.Text2, "")
-			IFText_fnSetString(this.InfoboxBot.Text3, "")			
-		elseif( gMouseListBox == this.ModeListbox ) then
-			local DisplayUStr = ""
-			if( ifs_mspc_ModeList_layout.CursorIdx ) then
-				local ModeSelection = gMissionselectModes[ifs_mspc_ModeList_layout.CursorIdx]
-				DisplayUStr = ModeSelection.descstr
-			end
-			IFText_fnSetString(this.InfoboxBot.Text1, DisplayUStr)
-			IFText_fnSetString(this.InfoboxBot.Text2, "")
-			IFText_fnSetString(this.InfoboxBot.Text3, "")
-		elseif( gMouseListBox == this.PlayListbox ) then
-			if( ifs_mspc_PlayList_layout.CursorIdx ) then
-				local MapSelection = gPickedMapList[ifs_mspc_PlayList_layout.CursorIdx]
-				local DisplayUStr,iSource = missionlist_GetLocalizedMapName(MapSelection.Map)
-				IFText_fnSetUString(this.InfoboxBot.Text1, DisplayUStr)
-				local MapMode = missionlist_GetMapMode(MapSelection.Map)
-				if( MapMode ) then
-					IFText_fnSetUString(this.InfoboxBot.Text2, ScriptCB_getlocalizestr(MapMode.showstr))
-				end
-				local EraSelection = missionlist_GetMapEra(MapSelection.Map)
-				if( EraSelection ) then
-					IFText_fnSetString(this.InfoboxBot.Text3, EraSelection.showstr)
-				end				
-			else
-				IFText_fnSetString(this.InfoboxBot.Text1, "")
-				IFText_fnSetString(this.InfoboxBot.Text2, "")
-				IFText_fnSetString(this.InfoboxBot.Text3, "")
-			end
---		elseif( ( gMouseListBox == this.OptionListbox ) or ( gMouseListBox == this.HostOptionListbox ) ) then
---			if( gMouseListBox.Layout.CursorIdx ) then
---				IFText_fnSetString(this.InfoboxBot.Text1, gMouseListBox.Contents[gMouseListBox.Layout.CursorIdx].desc)
---				IFText_fnSetString(this.InfoboxBot.Text2, "")
---				IFText_fnSetString(this.InfoboxBot.Text3, "")			
---			else
---				IFText_fnSetString(this.InfoboxBot.Text1, "")
---				IFText_fnSetString(this.InfoboxBot.Text2, "")
---				IFText_fnSetString(this.InfoboxBot.Text3, "")
---			end
+	ifs_missionselect_pcMulti_fnUpdateInfo( this )
+end
+
+function ifs_missionselect_pcMulti_fnUpdateInfo( this )
+	local kind = nil
+	local item = nil
+	local idx = nil
+	local mapIdx = ifs_missionselect_pcMulti_fnSoftIdx( ifs_mspc_MapList_layout, missionselect_listbox_contents )
+	local playIdx = ifs_missionselect_pcMulti_fnSoftIdx( ifs_mspc_PlayList_layout, gPickedMapList )
+	if( ifs_mspc_MapList_layout.CursorIdx and mapIdx ) then
+		kind = "m"
+	elseif( ifs_mspc_PlayList_layout.CursorIdx and playIdx ) then
+		kind = "p"
+	elseif( gMouseOverImage and gMouseOverImage.tag ) then
+		local _, _, n = string.find( gMouseOverImage.tag, "^check_mode(%d+)$" )
+		if( n and mode_list[tonumber(n)] ) then
+			kind = "c"
+			item = mode_list[tonumber(n)]
 		end
-	end	
-	
-	-- update checkbox
-	if( gMouseOverImage ) then
-		for i = 1, table.getn( this.mode_checkbox ) do
-			if( gMouseOverImage.tag == "check_mode"..i ) then
-				IFText_fnSetString(this.InfoboxBot.Text1, mode_list[i].descstr)
-				IFText_fnSetString(this.InfoboxBot.Text2, "")
-				IFText_fnSetString(this.InfoboxBot.Text3, "")			
-			end
+	end
+	if( not kind ) then
+		if( this.uiInfoList == this.PlayListbox and playIdx ) then
+			kind = "p"
+		elseif( mapIdx ) then
+			kind = "m"
+		elseif( playIdx ) then
+			kind = "p"
+		end
+	end
+	if( kind == "m" ) then
+		item = missionselect_listbox_contents[mapIdx]
+	elseif( kind == "p" ) then
+		item = gPickedMapList[playIdx]
+	end
+	this.bInfoShow = item and true or false
+	if( item == this.uiInfoItem ) then
+		return
+	end
+	this.uiInfoItem = item
+	local ib = this.InfoboxBot
+	IFText_fnSetString(ib.Text1, "")
+	IFText_fnSetString(ib.Text2, "")
+	IFText_fnSetString(ib.Text3, "")
+	if( kind == "m" ) then
+		IFText_fnSetUString(ib.Text1, missionlist_GetLocalizedMapDescr(item.mapluafile))
+	elseif( kind == "c" ) then
+		IFText_fnSetString(ib.Text1, item.descstr)
+	elseif( kind == "p" ) then
+		IFText_fnSetUString(ib.Text1, missionlist_GetLocalizedMapName(item.Map))
+		local MapMode = missionlist_GetMapMode(item.Map)
+		if( MapMode ) then
+			IFText_fnSetUString(ib.Text2, ScriptCB_getlocalizestr(MapMode.showstr))
+		end
+		local EraSelection = missionlist_GetMapEra(item.Map)
+		if( EraSelection ) then
+			IFText_fnSetString(ib.Text3, EraSelection.showstr)
 		end
 	end
 end
@@ -1496,11 +1725,12 @@ function ifs_missionselect_pcMulti_fnAddMap1(this, MapSelection, ModeSelection, 
 end
 
 function ifs_missionselect_pcMulti_fnAddMapNew(this)
+	this.bGhost = nil
 	local i
 	for i = 1, table.getn(missionselect_listbox_contents) do
 		if( missionselect_listbox_contents[i].bSelected ) then
 			local MapSelection = missionselect_listbox_contents[i]
-			local ModeSelection = gMissionselectModes[ifs_mspc_ModeList_layout.SelectedIdx]
+			local ModeSelection = nil
 
 			-- Call helper functions to expand things as necessary
 			print( "bEra_CloneWar = ", this.bEra_CloneWar, " bEra_Galactic = ", this.bEra_Galactic )
@@ -1522,6 +1752,7 @@ function ifs_missionselect_pcMulti_fnAddMapNew(this)
 	end
 	
 	ListManager_fnFillContents(this.PlayListbox,gPickedMapList,ifs_mspc_PlayList_layout)
+	ifs_missionselect_pcMulti_fnUpdateMapButtons( this )
 end
 
 function ifs_missionselect_pcMulti_fnDeleteMapNew( this, delete_all )
@@ -1554,6 +1785,7 @@ function ifs_missionselect_pcMulti_fnDeleteMapNew( this, delete_all )
 
 	--refresh maplist
 	ListManager_fnFillContents(this.PlayListbox,gPickedMapList,ifs_mspc_PlayList_layout)
+	ifs_missionselect_pcMulti_fnUpdateMapButtons( this )
 end
 
 function ifs_missionselect_pcMulti_fnPlayListChangeOrder( this, move_up )
@@ -1914,7 +2146,9 @@ end
 
 ifs_missionselect_pcMulti = NewIFShellScreen {
 	nologo = 1,
-	OnUiEvent = gUi_fnOnEvent,
+	OnUiEvent = function(this, event, id, fx, fy)
+		ifs_missionselect_pcMulti_fnOnUiEvent(this, event, id, fx, fy)
+	end,
 	uiMap = ifs_missionselect_pcMulti_fnUiMap,
 	uiParts = function(this)
 		return { this.MapListbox, this.ModeListbox, this.EraListbox, this.PlayListbox, this.InfoboxBot,
@@ -2111,7 +2345,7 @@ ifs_missionselect_pcMulti = NewIFShellScreen {
 			this.iMaxMissions = ScriptCB_GetMaxMissionQueue()
 
 			-- map listbox
-			ifs_mspc_MapList_layout.CursorIdx = ifs_mspc_MapList_layout.SelectedIdx
+			ifs_missionselect_pcMulti_fnInitSelection( this )
 			ListManager_fnFillContents(this.MapListbox,missionselect_listbox_contents,ifs_mspc_MapList_layout)
 			ListManager_fnSetFocus(this.MapListbox)
 			ifs_missionselect_pcMulti_fnUpdateLists( this )
@@ -2160,6 +2394,8 @@ ifs_missionselect_pcMulti = NewIFShellScreen {
 		-- init Mode and Era checkbox
 		-- ifs_missionselect_pcMulti_fnInitModeEra( this )
 
+		this.uiSeen = nil
+		this.uiFx = nil
 		if(gUi_fnEnter(this, "mp_create.rml", "ifs_missionselect_pcMulti")) then
 			local mb = this.map_buttons
 			this.uiButtons = { selectall = mb.select_btn, add = mb.add_btn, launch = mb.launch_btn,
@@ -3333,127 +3569,56 @@ function ifs_missionselect_pcMulti_fnAddEraBoxes(this)
 	local infobox_offset_x = -38
 
 	local new_shell_offset_x = 240
-	
-	local	icon_x = 9
-	local	icon_y = 18
-	local	icon_height = 18
-	local	icon_era_offset_y = 45	
-
-	local era_text_offset_x = 50
-	local era_text_offset_y = 15
-
+	local icon_x = 27
+	local icon_y = 18
+	local icon_height = 18
+	local era_text_offset_x = 32 + icon_height
+	local era_text_offset_y = 12
 	local era_check_offset_x = 10
-	local era_check_offset_y = 22
-	local era_zpos = 180
-	
-	local era_hotspot_width = 150
-	
-	-- era: clone war
-	this.Era_C_box = NewIFContainer { 		
-		ScreenRelativeX = 0, -- left side of screen
-		ScreenRelativeY = 0, -- top
-		x = ColumnWidthL + infobox_offset_x + new_shell_offset_x - 50,
-		y = infobox_offset_y + ListHeightC + TopBoxHeight + icon_era_offset_y, -- top-justify against left box
-		ZPos = era_zpos, 
-		
-		Check_Era = NewIFImage {
---			ZPos = 0, 
-			x = era_check_offset_x, y = era_check_offset_y - 2,
-			texture = "check_yes",
-			localpos_l = 1, localpos_t = 1,
-			localpos_r = 14, localpos_b = 14,
-			AutoHotspot = 1, tag = "check_era1",
-			bIsFlashObj = 1, flash_alpha = 1.0,
-			hotspot_width = era_hotspot_width,
-		},
+	local era_check_offset_y = 19
+	local era_x = ColumnWidthL + infobox_offset_x + new_shell_offset_x - 50
+	local era_y = 165 + 182 + 37 - (ListHeightC - 16) * 0.5 - 10
 
-		Text_Era = NewIFText { 
-			x = era_text_offset_x,
-			y = era_text_offset_y,
-			halign = "left", valign = "vcenter",
-			font = "gamefont_super_tiny", 
-			textw = ColumnWidthR - 80, texth = TopBoxHeight,
-			startdelay=math.random()*0.5, nocreatebackground=1, 
-			string = "common.era.cw",
-		},
-		
---		Icon1_Era = NewIFImage {
---			ZPos = 240, 
---			localpos_l = icon_x,
---			localpos_r = icon_x + icon_height,
---			localpos_t = icon_y,
---			localpos_b = icon_y + icon_height,
---			ColorR = 240,
---			ColorG = 32,
---			ColorB = 32,
---			texture = "cis_icon", 
---		},
-		
-		Icon2_Era = NewIFImage {
---			ZPos = 240, 
-			localpos_l = icon_x + icon_height,
-			localpos_r = icon_x + 2 * icon_height,
-			localpos_t = icon_y,
-			localpos_b = icon_y + icon_height,
---			ColorR = 32,
---			ColorG = 240,
---			ColorB = 32,
-			texture = "rep_icon", 
+	local function fnEraRow(y, tag, str, icon)
+		return NewIFContainer {
+			ScreenRelativeX = 0,
+			ScreenRelativeY = 0,
+			x = era_x,
+			y = y,
+			ZPos = 180,
+
+			Check_Era = NewIFImage {
+				x = era_check_offset_x, y = era_check_offset_y,
+				texture = "check_yes",
+				localpos_l = 1, localpos_t = 1,
+				localpos_r = 14, localpos_b = 14,
+				AutoHotspot = 1, tag = tag,
+				bIsFlashObj = 1, flash_alpha = 1.0,
+				hotspot_width = 100,
+			},
+
+			Text_Era = NewIFText {
+				x = era_text_offset_x,
+				y = era_text_offset_y,
+				halign = "left", valign = "vcenter",
+				font = "gamefont_super_tiny",
+				textw = ColumnWidthR - 80, texth = TopBoxHeight,
+				startdelay=math.random()*0.5, nocreatebackground=1,
+				string = str,
+			},
+
+			Icon2_Era = NewIFImage {
+				localpos_l = icon_x,
+				localpos_r = icon_x + icon_height,
+				localpos_t = icon_y,
+				localpos_b = icon_y + icon_height,
+				texture = icon,
+			},
 		}
-	}
+	end
 
-	this.Era_G_box = NewIFContainer { 
-		ScreenRelativeX = 0, -- left side of screen
-		ScreenRelativeY = 0, -- top
-		x = ColumnWidthL + infobox_offset_x + new_shell_offset_x - 50,
-		y = infobox_offset_y + ListHeightC + TopBoxHeight + 13 + icon_era_offset_y, -- top-justify against left box
-		ZPos = era_zpos, 
-		
-		Check_Era = NewIFImage {
---			ZPos = 0, 
-			x = era_check_offset_x, y = era_check_offset_y + 20,
-			texture = "check_yes",
-			localpos_l = 1, localpos_t = 1,
-			localpos_r = 14, localpos_b = 14,
-			AutoHotspot = 1, tag = "check_era2",
-			bIsFlashObj = 1, flash_alpha = 1.0,
-			hotspot_width = era_hotspot_width,
-		},
-
-		Text_Era = NewIFText { 
-			x = era_text_offset_x,
-			y = era_text_offset_y + 20,
-			halign = "left", valign = "vcenter",
-			font = "gamefont_super_tiny", 
-			textw = ColumnWidthR - 80, texth = TopBoxHeight,
-			startdelay=math.random()*0.5, nocreatebackground=1, 
-			string = "common.era.gcw",
-		},
-
---		Icon1_Era = NewIFImage {
---			ZPos = 240, 
---			localpos_l = icon_x,
---			localpos_r = icon_x + icon_height,
---			localpos_t = icon_y + icon_height + 5,
---			localpos_b = icon_y + 2 * icon_height + 5,
---			ColorR = 240,
---			ColorG = 32,
---			ColorB = 32,
---			texture = "imp_icon", 
---		},
-		
-		Icon2_Era = NewIFImage {
---			ZPos = 240, 
-			localpos_l = icon_x + icon_height,
-			localpos_r = icon_x + 2 * icon_height,
-			localpos_t = icon_y + icon_height + 5,
-			localpos_b = icon_y + 2 * icon_height + 5,
---			ColorR = 32,
---			ColorG = 240,
---			ColorB = 32,
-			texture = "all_icon", 
-		}		
-	}
+	this.Era_C_box = fnEraRow(era_y, "check_era1", "common.era.cw", "rep_icon")
+	this.Era_G_box = fnEraRow(era_y + 25, "check_era2", "common.era.gcw", "all_icon")
 end
 
 mode_list = {

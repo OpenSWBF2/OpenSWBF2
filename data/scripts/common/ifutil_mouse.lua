@@ -359,6 +359,14 @@ function HandleMouseRecurse(this,MouseX,MouseY)
 end
 
 function gHandleMouse(this, MouseX,MouseY)
+	if(gMouseListBoxSliderHeld and gMouseListBoxSlider and gMouseListBoxSlider.sliderbg) then
+		local _,fHitX,fHitY = IFObj_fnIsMouseOver(gMouseListBoxSlider.sliderbg, MouseX, MouseY)
+		if(fHitX and fHitY and math.abs(fHitX) < 1e6 and math.abs(fHitY) < 1e6) then
+			HandleMouse_ListboxSlider_Apply(gMouseListBoxSlider, fHitX, fHitY)
+			return
+		end
+	end
+
 	local EntryOverSlider = gMouseOverSlider
 	local EntryOverHorz = gMouseOverHorz
 	local EntryButton = this.CurButton

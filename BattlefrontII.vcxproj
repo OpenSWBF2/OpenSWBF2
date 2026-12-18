@@ -362,6 +362,12 @@
     <ClCompile Include="src\Battlefront2\Source\MissionLog.cpp" />
     <ClCompile Include="src\Battlefront2\Source\MissionPlayList.cpp" />
     <ClCompile Include="src\Battlefront2\Source\MissionTimer.cpp" />
+    <ClCompile Include="src\Battlefront2\Source\Mods.cpp" />
+    <ClCompile Include="src\Battlefront2\Source\Settings.cpp" />
+    <ClCompile Include="src\Battlefront2\Source\SettingsStore.cpp" />
+    <ClCompile Include="src\Battlefront2\Source\SettingsVm.cpp">
+      <AdditionalIncludeDirectories>src;src\LuaFL\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
     <ClCompile Include="src\Battlefront2\Source\MotionBlurEffect.cpp" />
     <ClCompile Include="src\Battlefront2\Source\MountedTurret.cpp" />
     <ClCompile Include="src\Battlefront2\Source\Music.cpp" />
@@ -510,6 +516,14 @@
       <PreprocessorDefinitions>$(OpenSWBF2RmlUiDefines);%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="src\Battlefront2\Source\UiFiles.cpp">
+      <AdditionalIncludeDirectories>src;$(OpenSWBF2RmlUiIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>$(OpenSWBF2RmlUiDefines);%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="src\Battlefront2\Source\UiFlashy.cpp">
+      <AdditionalIncludeDirectories>src;$(OpenSWBF2RmlUiIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>$(OpenSWBF2RmlUiDefines);%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="src\Battlefront2\Source\UiHud.cpp">
       <AdditionalIncludeDirectories>src;$(OpenSWBF2RmlUiIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>$(OpenSWBF2RmlUiDefines);%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
@@ -1036,7 +1050,13 @@
     <ClInclude Include="src\Battlefront2\Source\TriggerSoundRegion.h" />
     <ClInclude Include="src\Battlefront2\Source\UiBlurEffect.h" />
     <ClInclude Include="src\Battlefront2\Source\UiDump.h" />
+    <ClInclude Include="src\Battlefront2\Source\Mods.h" />
+    <ClInclude Include="src\Battlefront2\Source\Settings.h" />
+    <ClInclude Include="src\Battlefront2\Source\SettingsStore.h" />
+    <ClInclude Include="src\Battlefront2\Source\SettingsVm.h" />
     <ClInclude Include="src\Battlefront2\Source\UiFiles.h" />
+    <ClInclude Include="src\Battlefront2\Source\UiFlashy.h" />
+    <ClInclude Include="src\Battlefront2\Source\UiHud.h" />
     <ClInclude Include="src\Battlefront2\Source\UiSystem.h" />
     <ClInclude Include="src\Battlefront2\Source\UnitAgent.h" />
     <ClInclude Include="src\Battlefront2\Source\UnitAttackPatterns.h" />
@@ -1362,11 +1382,11 @@
     <WriteLinesToFile File="$(OutDir)steam_appid.txt" Lines="6060" Overwrite="true" />
     <MakeDir Directories="$(OutDir)SaveGames" />
   </Target>
-  <Target Name="StageUi" AfterTargets="Build" DependsOnTargets="StageGameData" Condition="'$(SWBF2_GAMEDATA)' != '' and '$(SWBF2_NOSTAGE)' != 'true'">
+  <Target Name="StageMods" AfterTargets="Build" DependsOnTargets="StageGameData" Condition="'$(SWBF2_GAMEDATA)' != '' and '$(SWBF2_NOSTAGE)' != 'true'">
     <ItemGroup>
-      <UiFile Include="data\ui\**\*" />
+      <ModFile Include="mods\**\*" Exclude="mods\Core\**" />
     </ItemGroup>
-    <Copy SourceFiles="@(UiFile)" DestinationFiles="@(UiFile->'$(OutDir)data\ui\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(ModFile)" DestinationFiles="@(ModFile->'$(OutDir)mods\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
   </Target>
   <Target Name="DeleteStaleDlls" AfterTargets="Build">
     <Delete Files="$(OutDir)unicows.dll" />

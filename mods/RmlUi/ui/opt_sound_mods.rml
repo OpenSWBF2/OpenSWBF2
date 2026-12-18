@@ -1,0 +1,95 @@
+<rml>
+<head>
+<link type="text/rcss" href="shell.rcss"/>
+</head>
+<body data-model="opt_sound_mods">
+<div class="frame" data-style-width="(v.fw * 1) + 'dp'" data-style-height="(v.fh * 1) + 'dp'">
+<div class="pctitle-left text gamefont_tiny" data-visible="v.title_show">{{v.title_profile}}</div>
+<div class="pctitle-right text gamefont_tiny" data-visible="v.title_show">{{v.title_version}}</div>
+<div class="gamefont_medium">
+<div class="tabslot" data-for="t : v.tabs1" data-visible="t.show" data-style-opacity="t.a * 1" data-style-top="t.y + 'dp'">
+<div class="tab" data-class-sel="t.sel" data-class-focus="t.hot" data-class-pulse="t.pulse" data-style-left="t.al + 'dp'" data-style-top="t.at + 'dp'" data-style-width="t.aw + 'dp'" data-style-height="t.ah + 'dp'"><div class="tabcap" data-style-top="t.ct + 'dp'" data-style-width="t.bw + 'dp'" data-style-filter="t.a < 1 ? 'opacity(' + t.a + ')' : 'none'"><div class="caption text">{{t.text}}</div></div></div>
+<div class="hit tbhit" data-attr-id="'tb_1_' + t.id" data-style-left="(t.x - t.w * 0.5) + 'dp'" data-style-width="t.w + 'dp'" data-style-top="(6 - v.tab_h) + 'dp'" data-style-height="(v.tab_h * 1) + 'dp'"></div>
+</div>
+<div class="tabslot" data-for="t : v.tabs2" data-visible="t.show" data-style-opacity="t.a * 1" data-style-top="t.y + 'dp'">
+<div class="tab" data-class-sel="t.sel" data-class-focus="t.hot" data-class-pulse="t.pulse" data-style-left="t.al + 'dp'" data-style-top="t.at + 'dp'" data-style-width="t.aw + 'dp'" data-style-height="t.ah + 'dp'"><div class="tabcap" data-style-top="t.ct + 'dp'" data-style-width="t.bw + 'dp'" data-style-filter="t.a < 1 ? 'opacity(' + t.a + ')' : 'none'"><div class="caption text">{{t.text}}</div></div></div>
+<div class="hit tbhit" data-attr-id="'tb_2_' + t.id" data-style-left="(t.x - t.w * 0.5) + 'dp'" data-style-width="t.w + 'dp'" data-style-top="(6 - v.tab_h) + 'dp'" data-style-height="(v.tab_h * 1) + 'dp'"></div>
+</div>
+</div>
+<div class="gamefont_medium" style="position: absolute; left: 0dp; top: 0dp;">
+<div data-for="row : v.rows" style="position: absolute; left: 0dp; top: 0dp;">
+<div class="text" style="position: absolute; height: 19dp; text-align: right;" data-style-left="(v.l_l * 1) + 'dp'" data-style-top="(row.lt * 1) + 'dp'" data-style-width="(v.l_w * 1) + 'dp'">{{row.label}}</div>
+<div class="track" data-class-focus="row.hot" data-style-left="(v.s_l * 1) + 'dp'" data-style-top="(row.y - 12) + 'dp'" data-style-width="(v.s_tw * 1) + 'dp'"></div>
+<div class="track-fill" data-style-top="(row.y - 12) + 'dp'" data-style-left="(v.s_l * 1) + 'dp'" data-style-width="(row.t * v.s_w + v.s_kw * 0.5) + 'dp'"><div class="track-art" data-style-width="(v.s_tw * 1) + 'dp'"></div></div>
+<div class="thumb" data-style-left="(v.s_l + row.t * v.s_w) + 'dp'" data-style-top="(row.y - 12) + 'dp'" data-style-width="(v.s_kw * 1) + 'dp'"></div>
+<div class="text" style="position: absolute; height: 19dp; text-align: right;" data-style-left="(v.v_l * 1) + 'dp'" data-style-top="(row.lt * 1) + 'dp'" data-style-width="(v.v_w * 1) + 'dp'">{{row.value}}</div>
+<div class="hit" data-attr-id="'sl_' + row.id" style="position: absolute; height: 24dp;" data-style-left="(v.s_l * 1) + 'dp'" data-style-top="(row.y - 12) + 'dp'" data-style-width="(v.s_tw * 1) + 'dp'"></div>
+</div>
+<div data-for="row : v.mrows" style="position: absolute; left: 0dp; top: 0dp;">
+<div class="text" data-class-locked="row.lock" style="position: absolute; height: 19dp; text-align: right;" data-style-left="(v.l_l * 1) + 'dp'" data-style-top="(row.lt * 1) + 'dp'" data-style-width="(v.l_w * 1) + 'dp'">{{row.label}}</div>
+<div data-if="row.kind == 1" style="position: absolute; left: 0dp; top: 0dp;">
+<div class="track" data-class-focus="row.hot == 1" data-style-left="(v.s_l * 1) + 'dp'" data-style-top="(row.y - 12) + 'dp'" data-style-width="(v.s_tw * 1) + 'dp'"></div>
+<div class="track-fill" data-style-top="(row.y - 12) + 'dp'" data-style-left="(v.s_l * 1) + 'dp'" data-style-width="(row.t * v.s_w + v.s_kw * 0.5) + 'dp'"><div class="track-art" data-style-width="(v.s_tw * 1) + 'dp'"></div></div>
+<div class="thumb" data-style-left="(v.s_l + row.t * v.s_w) + 'dp'" data-style-top="(row.y - 12) + 'dp'" data-style-width="(v.s_kw * 1) + 'dp'"></div>
+<div class="text" data-class-locked="row.lock" style="position: absolute; height: 19dp; text-align: right;" data-style-left="(v.v_l * 1) + 'dp'" data-style-top="(row.lt * 1) + 'dp'" data-style-width="(v.v_w * 1) + 'dp'">{{row.value}}</div>
+<div class="hit" data-attr-id="'msl_' + row.n" style="position: absolute; height: 24dp;" data-style-left="(v.s_l * 1) + 'dp'" data-style-top="(row.y - 12) + 'dp'" data-style-width="(v.s_tw * 1) + 'dp'"></div>
+</div>
+<div data-if="row.kind == 2" style="position: absolute; left: 0dp; top: 0dp;">
+<div class="dropdown" data-class-focus="row.hot == 1" style="z-index: 2;" data-style-left="(v.md_l * 1) + 'dp'" data-style-top="(row.y - v.md_h * 0.5) + 'dp'" data-style-width="(v.md_w * 1) + 'dp'" data-style-height="(v.md_h * 1) + 'dp'"><div class="dd-art" data-style-width="(v.md_w * 1) + 'dp'" data-style-height="(v.md_h * 1) + 'dp'"></div><div class="caption text" data-class-locked="row.lock" style="text-align: center;" data-style-left="(v.md_cl * 1) + 'dp'" data-style-top="(v.md_ct * 1) + 'dp'" data-style-width="(v.md_cw * 1) + 'dp'" data-style-height="(v.md_h * 1) + 'dp'">{{row.value}}</div></div>
+<div class="hit" data-attr-id="'mdd_' + row.n" style="position: absolute; z-index: 2;" data-style-left="(v.md_l * 1) + 'dp'" data-style-top="(row.y - v.md_h * 0.5) + 'dp'" data-style-width="(v.md_w * 1) + 'dp'" data-style-height="(v.md_h * 1) + 'dp'"></div>
+</div>
+<div data-if="row.kind == 3" style="position: absolute; left: 0dp; top: 0dp;">
+<div data-class-radio-on="row.sel == 1" data-class-radio-off="row.sel != 1" data-class-focus="row.hot == 1" class="radio" data-style-left="(v.r_l * 1) + 'dp'" data-style-top="(row.y - 7) + 'dp'"></div>
+<div data-class-radio-on="row.sel == 2" data-class-radio-off="row.sel != 2" data-class-focus="row.hot == 2" class="radio" data-style-left="(v.r_l + v.r_s * 1) + 'dp'" data-style-top="(row.y - 7) + 'dp'"></div>
+<div class="text" data-class-locked="row.lock" style="position: absolute; height: 19dp;" data-style-left="(v.r_l + 19) + 'dp'" data-style-top="(row.lt * 1) + 'dp'" data-style-width="(v.r_w * 1) + 'dp'">{{row.r1}}</div>
+<div class="text" data-class-locked="row.lock" style="position: absolute; height: 19dp;" data-style-left="(v.r_l + v.r_s + 19) + 'dp'" data-style-top="(row.lt * 1) + 'dp'" data-style-width="(v.r_w * 1) + 'dp'">{{row.r2}}</div>
+<div class="hit" data-attr-id="'mrb_' + row.n + '_1'" style="position: absolute; width: 14dp; height: 14dp;" data-style-left="(v.r_l * 1) + 'dp'" data-style-top="(row.y - 7) + 'dp'"></div>
+<div class="hit" data-attr-id="'mrb_' + row.n + '_2'" style="position: absolute; width: 14dp; height: 14dp;" data-style-left="(v.r_l + v.r_s * 1) + 'dp'" data-style-top="(row.y - 7) + 'dp'"></div>
+</div>
+</div>
+</div>
+<div class="gamefont_medium">
+<div class="text" data-visible="v.ls_output" style="position: absolute; height: 19dp; text-align: right;" data-style-left="(v.l_l * 1) + 'dp'" data-style-top="(v.lt_output * 1) + 'dp'" data-style-width="(v.l_w * 1) + 'dp'">{{v.lbl_output}}</div>
+<div class="text" data-visible="v.ls_bass" style="position: absolute; height: 19dp; text-align: right;" data-style-left="(v.l_l * 1) + 'dp'" data-style-top="(v.lt_bass * 1) + 'dp'" data-style-width="(v.l_w * 1) + 'dp'">{{v.lbl_bass}}</div>
+<div class="text" data-visible="v.ls_mixer" style="position: absolute; height: 19dp; text-align: right;" data-style-left="(v.l_l * 1) + 'dp'" data-style-top="(v.lt_mixer * 1) + 'dp'" data-style-width="(v.l_w * 1) + 'dp'">{{v.lbl_mixer}}</div>
+<div class="text" data-visible="v.ls_effects" style="position: absolute; height: 19dp; text-align: right;" data-style-left="(v.l_l * 1) + 'dp'" data-style-top="(v.lt_effects * 1) + 'dp'" data-style-width="(v.l_w * 1) + 'dp'">{{v.lbl_effects}}</div>
+<div data-visible="v.bass_show" data-class-radio-on="v.bass_sel == 1" data-class-radio-off="v.bass_sel != 1" data-class-focus="v.bass_hot == 1" class="radio" data-style-left="(v.r_l * 1) + 'dp'" data-style-top="(v.r_bt * 1) + 'dp'"></div>
+<div data-visible="v.bass_show" data-class-radio-on="v.bass_sel == 2" data-class-radio-off="v.bass_sel != 2" data-class-focus="v.bass_hot == 2" class="radio" data-style-left="(v.r_l + v.r_s * 1) + 'dp'" data-style-top="(v.r_bt * 1) + 'dp'"></div>
+<div class="text" data-visible="v.bass_show" data-style-filter="'opacity(' + v.bass_a1 + ')'" style="position: absolute; height: 19dp;" data-style-left="(v.r_l + 19) + 'dp'" data-style-top="(v.r_btt * 1) + 'dp'" data-style-width="(v.r_w * 1) + 'dp'">{{v.text_no}}</div>
+<div class="text" data-visible="v.bass_show" data-style-filter="'opacity(' + v.bass_a2 + ')'" style="position: absolute; height: 19dp;" data-style-left="(v.r_l + v.r_s + 19) + 'dp'" data-style-top="(v.r_btt * 1) + 'dp'" data-style-width="(v.r_w * 1) + 'dp'">{{v.text_yes}}</div>
+<div data-visible="v.fx_show" data-class-radio-on="v.fx_sel == 1" data-class-radio-off="v.fx_sel != 1" data-class-focus="v.fx_hot == 1" class="radio" data-style-left="(v.r_l * 1) + 'dp'" data-style-top="(v.r_et * 1) + 'dp'"></div>
+<div data-visible="v.fx_show" data-class-radio-on="v.fx_sel == 2" data-class-radio-off="v.fx_sel != 2" data-class-focus="v.fx_hot == 2" class="radio" data-style-left="(v.r_l + v.r_s * 1) + 'dp'" data-style-top="(v.r_et * 1) + 'dp'"></div>
+<div class="text" data-visible="v.fx_show" data-style-filter="'opacity(' + v.fx_a1 + ')'" style="position: absolute; height: 19dp;" data-style-left="(v.r_l + 19) + 'dp'" data-style-top="(v.r_ett * 1) + 'dp'" data-style-width="(v.r_w * 1) + 'dp'">{{v.text_no}}</div>
+<div class="text" data-visible="v.fx_show" data-style-filter="'opacity(' + v.fx_a2 + ')'" style="position: absolute; height: 19dp;" data-style-left="(v.r_l + v.r_s + 19) + 'dp'" data-style-top="(v.r_ett * 1) + 'dp'" data-style-width="(v.r_w * 1) + 'dp'">{{v.text_yes}}</div>
+<div class="hit" id="rb_bassmang_1" data-visible="v.bass_show" style="position: absolute; width: 14dp; height: 14dp;" data-style-left="(v.r_l * 1) + 'dp'" data-style-top="(v.r_bt * 1) + 'dp'"></div>
+<div class="hit" id="rb_bassmang_2" data-visible="v.bass_show" style="position: absolute; width: 14dp; height: 14dp;" data-style-left="(v.r_l + v.r_s * 1) + 'dp'" data-style-top="(v.r_bt * 1) + 'dp'"></div>
+<div class="hit" id="rb_effects_1" data-visible="v.fx_show" style="position: absolute; width: 14dp; height: 14dp;" data-style-left="(v.r_l * 1) + 'dp'" data-style-top="(v.r_et * 1) + 'dp'"></div>
+<div class="hit" id="rb_effects_2" data-visible="v.fx_show" style="position: absolute; width: 14dp; height: 14dp;" data-style-left="(v.r_l + v.r_s * 1) + 'dp'" data-style-top="(v.r_et * 1) + 'dp'"></div>
+<div class="dropdown" data-if="v.mode_show" data-class-focus="v.mode_hot" style="z-index: 2;" data-style-left="(v.mo_l * 1) + 'dp'" data-style-top="(v.mo_t * 1) + 'dp'" data-style-width="(v.mo_w * 1) + 'dp'" data-style-height="(v.mo_h * 1) + 'dp'"><div class="dd-art" data-style-width="(v.mo_w * 1) + 'dp'" data-style-height="(v.mo_h * 1) + 'dp'"></div><div class="caption text" style="text-align: center;" data-style-left="(v.mo_cl * 1) + 'dp'" data-style-top="(v.mo_ct * 1) + 'dp'" data-style-width="(v.mo_cw * 1) + 'dp'" data-style-height="(v.mo_h * 1) + 'dp'">{{v.dd_mode}}</div></div>
+<div class="dropdown" data-if="v.mixer_show" data-class-focus="v.mixer_hot" style="z-index: 2;" data-style-left="(v.mx_l * 1) + 'dp'" data-style-top="(v.mx_t * 1) + 'dp'" data-style-width="(v.mx_w * 1) + 'dp'" data-style-height="(v.mx_h * 1) + 'dp'"><div class="dd-art" data-style-width="(v.mx_w * 1) + 'dp'" data-style-height="(v.mx_h * 1) + 'dp'"></div><div class="caption text" style="text-align: center;" data-style-left="(v.mx_cl * 1) + 'dp'" data-style-top="(v.mx_ct * 1) + 'dp'" data-style-width="(v.mx_cw * 1) + 'dp'" data-style-height="(v.mx_h * 1) + 'dp'">{{v.dd_mixer}}</div></div>
+<div class="hit" id="bt_mode" data-if="v.mode_show" style="position: absolute; z-index: 2;" data-style-left="(v.mo_hl * 1) + 'dp'" data-style-top="(v.mo_ht * 1) + 'dp'" data-style-width="(v.mo_hw * 1) + 'dp'" data-style-height="(v.mo_hh * 1) + 'dp'"></div>
+<div class="hit" id="bt_mixer" data-if="v.mixer_show" style="position: absolute; z-index: 2;" data-style-left="(v.mx_hl * 1) + 'dp'" data-style-top="(v.mx_ht * 1) + 'dp'" data-style-width="(v.mx_hw * 1) + 'dp'" data-style-height="(v.mx_hh * 1) + 'dp'"></div>
+</div>
+<div class="listbox gamefont_tiny" data-if="v.list_which != 0" style="z-index: 3;" data-style-left="(v.list_l * 1) + 'dp'" data-style-top="(v.list_t * 1) + 'dp'" data-style-width="(v.list_w * 1) + 'dp'" data-style-height="(v.list_h * 1) + 'dp'">
+<div class="listslot" data-for="item : v.list" data-visible="item.show">
+<div class="listrow hit" data-attr-id="'li_' + item.n" data-style-left="(v.list_w * 0.5 + v.list_rx - v.list_iw * 0.5) + 'dp'" data-style-top="(v.list_r0 + v.list_ph * it_index) + 'dp'" data-style-width="(v.list_iw * 1) + 'dp'" data-style-height="(v.list_ih * 1) + 'dp'">
+<div class="list-cursor" data-if="item.sel" style="top: -1dp;" data-style-width="(v.list_iw * 1) + 'dp'" data-style-height="(v.list_ih + 10) + 'dp'"></div>
+<div class="list-hilight" data-if="item.hover" style="top: -1dp;" data-style-width="(v.list_iw * 1) + 'dp'" data-style-height="(v.list_ih + 10) + 'dp'"></div>
+<div class="item plain text" data-style-top="(v.list_tt * 1) + 'dp'" data-style-width="(v.list_iw - 20) + 'dp'" data-style-height="(v.list_ih * 1) + 'dp'">{{item.text}}</div>
+</div>
+</div>
+</div>
+<div style="position: absolute; decorator: image(lvl:eax_logo fill);" data-if="v.logo_show &amp;&amp; !v.logo_hd" data-style-opacity="v.logo_a * 1" data-style-left="(v.logo_l * 1) + 'dp'" data-style-top="(v.logo_t * 1) + 'dp'" data-style-width="(v.logo_w * 1) + 'dp'" data-style-height="(v.logo_h * 1) + 'dp'"></div>
+<div style="position: absolute; decorator: image(lvl:eaxhd_logo fill);" data-if="v.logo_show &amp;&amp; v.logo_hd" data-style-opacity="v.logo_a * 1" data-style-left="(v.logo_l * 1) + 'dp'" data-style-top="(v.logo_t * 1) + 'dp'" data-style-width="(v.logo_w * 1) + 'dp'" data-style-height="(v.logo_h * 1) + 'dp'"></div>
+<div class="gamefont_small" style="position: absolute; left: 0dp; top: 0dp;">
+<div class="text" data-for="info : v.infos" data-visible="info.show" data-style-filter="'opacity(' + info.a + ')'" style="position: absolute; height: 17dp;" data-style-left="(info.l * 1) + 'dp'" data-style-top="(info.t * 1) + 'dp'" data-style-width="(info.w * 1) + 'dp'">{{info.text}}</div>
+</div>
+<div class="button gamefont_medium" data-if="v.bb[0].show" data-class-focus="v.bb[0].hot" data-class-still="v.bb[0].still &gt; 0" data-style-filter="v.bb[0].still &gt; 0 ? 'opacity(' + v.bb[0].still + ')' : 'none'" style="position: absolute;" data-style-left="(v.bb[0].al * 1) + 'dp'" data-style-top="(v.bb[0].at * 1) + 'dp'" data-style-width="(v.bb[0].aw * 1) + 'dp'" data-style-height="(v.bb[0].ah * 1) + 'dp'"><div class="caption text" style="position: absolute; text-align: center;" data-style-left="(v.bb[0].cl * 1) + 'dp'" data-style-top="(v.bb[0].ct * 1) + 'dp'" data-style-width="(v.bb[0].cw * 1) + 'dp'">{{v.bb[0].text}}</div></div>
+<div class="button gamefont_medium" data-class-focus="v.bb[1].hot" data-class-still="v.bb[1].still &gt; 0" data-style-filter="v.bb[1].still &gt; 0 ? 'opacity(' + v.bb[1].still + ')' : 'none'" style="position: absolute;" data-style-left="(v.bb[1].al * 1) + 'dp'" data-style-top="(v.bb[1].at * 1) + 'dp'" data-style-width="(v.bb[1].aw * 1) + 'dp'" data-style-height="(v.bb[1].ah * 1) + 'dp'"><div class="caption text" style="position: absolute; text-align: center;" data-style-left="(v.bb[1].cl * 1) + 'dp'" data-style-top="(v.bb[1].ct * 1) + 'dp'" data-style-width="(v.bb[1].cw * 1) + 'dp'">{{v.bb[1].text}}</div></div>
+<div class="button gamefont_medium" data-class-focus="v.bb[2].hot" data-class-still="v.bb[2].still &gt; 0" data-style-filter="v.bb[2].still &gt; 0 ? 'opacity(' + v.bb[2].still + ')' : 'none'" style="position: absolute;" data-style-left="(v.bb[2].al * 1) + 'dp'" data-style-top="(v.bb[2].at * 1) + 'dp'" data-style-width="(v.bb[2].aw * 1) + 'dp'" data-style-height="(v.bb[2].ah * 1) + 'dp'"><div class="caption text" style="position: absolute; text-align: center;" data-style-left="(v.bb[2].cl * 1) + 'dp'" data-style-top="(v.bb[2].ct * 1) + 'dp'" data-style-width="(v.bb[2].cw * 1) + 'dp'">{{v.bb[2].text}}</div></div>
+<div class="hit" id="bt_back" data-if="v.bb[0].show" style="position: absolute;" data-style-left="(v.bb[0].x - v.bb[0].w * 0.5 - 6) + 'dp'" data-style-top="(v.bb[0].y + 6 - v.bb[0].h) + 'dp'" data-style-width="(v.bb[0].w * 1) + 'dp'" data-style-height="(v.bb[0].h * 1) + 'dp'"></div>
+<div class="hit" id="bt_reset" style="position: absolute;" data-style-left="(v.bb[1].x - v.bb[1].w * 0.5 - 6) + 'dp'" data-style-top="(v.bb[1].y + 6 - v.bb[1].h) + 'dp'" data-style-width="(v.bb[1].w * 1) + 'dp'" data-style-height="(v.bb[1].h * 1) + 'dp'"></div>
+<div class="hit" id="bt_ok" style="position: absolute;" data-style-left="(v.bb[2].x - v.bb[2].w * 0.5 - 6) + 'dp'" data-style-top="(v.bb[2].y + 6 - v.bb[2].h) + 'dp'" data-style-width="(v.bb[2].w * 1) + 'dp'" data-style-height="(v.bb[2].h * 1) + 'dp'"></div>
+</div>
+</body>
+</rml>

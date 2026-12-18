@@ -819,6 +819,11 @@ void GuiManager::CollectInputs(int iJoystick, GUIInputs* pInputs, int iControlle
             CreateInputEvent(eInputCode_Start, iController);
         }
     }
+    if (pInputs->mProcessedGUIInputs[eGUIINPUT_Accept] < 0.125f)
+    {
+        lua_pushnil(LuaHelper::mState);
+        lua_setglobal(LuaHelper::mState, "gMouseListBoxSliderHeld");
+    }
     if (!bEventCreated && pInputs->mProcessedGUIInputs[eGUIINPUT_Accept] >= 0.125f)
     {
         bTriggered[eGUIINPUT_Accept] = true;

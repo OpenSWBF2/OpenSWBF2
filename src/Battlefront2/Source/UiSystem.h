@@ -1,5 +1,9 @@
 #pragma once
 
+#include <string>
+
+class RedFont;
+
 namespace Rml
 {
 class ElementDocument;
@@ -26,7 +30,7 @@ enum UiKind
     UI_LIST
 };
 
-const int kMaxRecords = 64;
+const int kMaxRecords = 256;
 const int kMaxRecordFields = 16;
 const int kMaxTextUnits = 512;
 const int kMaxHandle = 0x3FFFFF;
@@ -75,6 +79,10 @@ public:
 };
 
 bool Available();
+bool DumpPointAt(const char* pcId, int& riX, int& riY);
+void DumpPointer(int iX, int iY, bool bDown);
+void DumpWheel(float fNotches);
+bool ReadyForWindowResize();
 int DocumentTables(const char** apcTables, int iMax);
 enum VisitResult
 {
@@ -89,13 +97,43 @@ bool ValidKey(const char* pcKey);
 int Open(const char* pcDoc, const char* pcTable);
 void Close(int iHandle);
 void Show(int iHandle, bool bShow);
+bool Scroll(int iHandle, const char* pcList, const char* pcRow, float& rfTop, float& rfLeft, float& rfOriginY);
 bool SetNumber(int iHandle, const char* pcKey, double dValue);
 bool SetBool(int iHandle, const char* pcKey, bool bValue);
 bool SetText(int iHandle, const char* pcKey, const unsigned short* pusText);
 bool SetList(int iHandle, const char* pcKey, const UiRecord* pkRecords, int iRecordCount);
 void BeginFrame();
 void Update(float fDeltaTime);
+struct UiMagicGlyph
+{
+    unsigned short uChar;
+    bool bGlyph;
+    unsigned int uiTexture;
+    float fU0;
+    float fV0;
+    float fU1;
+    float fV1;
+    int iLeft;
+    int iTop;
+    int iRight;
+    int iBottom;
+    int iWidth;
+};
+
 float FrameScale();
+int FontBaseline(const RedFont* pFont);
+bool MagicGlyph(const RedFont* pFont, const char* pcName, UiMagicGlyph& kOut);
+void TextToUtf8(const unsigned short* pusText, int iMaxUnits, std::string& kOut);
+bool FaceMetrics(int iSize, float& rfAscent, float& rfDescent);
+bool FaceSpan(float fSizeDp, float& rfSpanDp);
+bool FaceInk(float fSizeDp, float& rfInkDp);
+bool HudOpen();
+Rml::ElementDocument* HudDocument(unsigned int uiPass);
+void HudPass(unsigned int uiPass);
+void HudRelease();
+void HudTint(const unsigned char* pucTint);
+int OpenLoadScreen();
+void CloseLoadScreen(int iHandle);
 void ReleaseDocuments();
 void Shutdown();
 

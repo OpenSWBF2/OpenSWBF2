@@ -28,6 +28,7 @@ public:
     void SetMaskTexture(unsigned int uHash);
     void SetMaskTexture(const char* texName) { SetMaskTexture((unsigned int)PblHash(texName)); }
     const RedTexture* GetMaskTexture() const;
+    bool UsesBitmapPath() const;
 
     void GetMaskTexCoords(float& rf0, float& rf1, float& rf2, float& rf3) const;
     void SetMaskTexCoords(float fU0, float fU1, float fV0, float fV1);

@@ -109,6 +109,17 @@ public:
     void SetTexture(const RedTexture* const pTexture);
     void SetTexture(const char* texName) { SetTexture((unsigned int)PblHash(texName)); }
 
+    const BitmapVertexT* GetDrawnVertices() const { return m_vertices; }
+    unsigned int GetTextureHash() const;
+    void DrawUsingContext(const PblMatrix& mContext, const RedColor& color);
+    void RunRenderHook()
+    {
+        if (m_pInterfaceBitmapShader)
+        {
+            OnRender();
+        }
+    }
+
     BitmapStyleT GetStyle() const { return m_eStyle; }
     void SetStyle(BitmapStyleT eStyle) { m_eStyle = eStyle; }
 

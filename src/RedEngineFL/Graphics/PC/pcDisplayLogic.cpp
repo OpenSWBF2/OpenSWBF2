@@ -333,7 +333,7 @@ WinStyle WindowStyleFor(DisplayMode m, bool bVisible)
     WinStyle ws;
     if (m == kModeWindowed)
     {
-        ws.style = WS_CAPTION | WS_THICKFRAME | WS_SYSMENU | WS_MINIMIZEBOX |
+        ws.style = WS_CAPTION | WS_THICKFRAME | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX |
                    (bVisible ? WS_VISIBLE : 0);
         ws.exStyle = 0;
         return ws;

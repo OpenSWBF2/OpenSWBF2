@@ -263,6 +263,29 @@ static bool LastProfilePath(wchar_t* path, const wchar_t* ext = L"txt")
     return _wfullpath(path, search, _MAX_PATH) != 0;
 }
 
+bool SaveDevice::ModSettingsPath(const unsigned short* pName, wchar_t* path, const wchar_t* ext)
+{
+    wchar_t name[17];
+    unsigned int i = 0;
+    for (; pName && i < 16 && pName[i]; ++i)
+    {
+        const wchar_t c = (wchar_t)pName[i];
+        if (c < 32 || wcschr(L"\\/:*?\"<>|", c))
+        {
+            return false;
+        }
+        name[i] = c;
+    }
+    name[i] = 0;
+    if (i == 0 || name[0] == L'.' || (i == 16 && pName[16]))
+    {
+        return false;
+    }
+    wchar_t search[_MAX_PATH];
+    _wmakepath(search, 0, (const wchar_t*)SAVE_DIRECTORY, name, ext);
+    return _wfullpath(path, search, _MAX_PATH) != 0;
+}
+
 bool SaveDevice::ClaimLastProfile()
 {
     static HANDLE shClaim;
@@ -403,6 +426,10 @@ int SaveDevice::StartRefreshFileList()
             if (wcscmp(L".", findData.name) != 0 && wcscmp(L"..", findData.name) != 0)
             {
                 _wsplitpath(findData.name, 0, 0, name, ext);
+                if (_wcsicmp(ext, L".modsettings") == 0 || _wcsicmp(ext, L".modsettingstmp") == 0)
+                {
+                    continue;
+                }
 
                 int iType = 0;
                 if (ext[0])

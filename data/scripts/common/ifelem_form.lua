@@ -82,6 +82,17 @@ function Form_UpdateAllElements(form)
 end
 
 function Form_ShowHideElements(form)
+	local block = form.layout.settingsBlock
+	if(block) then
+		Form_SettingsShown(form, block)
+	end
+	Form_ShowHideLayout(form)
+	if(block and Form_SettingsOverflow(form, block)) then
+		Form_ShowHideLayout(form)
+	end
+end
+
+function Form_ShowHideLayout(form)
 	local key, value
 	for key,value in pairs(form.elements) do
 		if(type(value) ~= "table") then
@@ -145,7 +156,7 @@ function Form_SetValues(form)
 			if(form.elements[key].sliderString) then
 				RoundIFButtonLabel_fnSetUString(form.buttons[key], string.format(form.elements[key].sliderString, form.elements[key].selValue * mult))
 			else
-				RoundIFButtonLabel_fnSetUString(form.buttons[key], ScriptCB_tounicode(string.format("%d", form.elements[key].selValue * mult)))
+				RoundIFButtonLabel_fnSetUString(form.buttons[key], ScriptCB_tounicode(string.format(form.elements[key].sliderFormat or "%d", form.elements[key].selValue * mult)))
 			end
 		elseif( form.elements[key].control == "dropdown" ) then
 			form.elements[key].selValue = Form_ClampValue(form.elements[key].selValue, 1, table.getn(form.elements[key].values)	)
@@ -274,11 +285,8 @@ function Form_UiRows(this, form, oy)
 		return rows, open
 	end
 	local font = form.layout.font or "gamefont_small"
-	local _, ty = Form_UiPos(form.text)
+	local mid = gUi_fnTextOffset(font, 0, "vcenter")
 	local _, by = Form_UiPos(form.buttons)
-	local _, ry = Form_UiPos(form.radiobuttons)
-	local _, sy = Form_UiPos(form.sliders)
-	local _, dy = Form_UiPos(form.dropdowns)
 	local i
 	for i = 1, table.getn(form.layout.elements) do
 		local tag = form.layout.elements[i].tag
@@ -293,10 +301,9 @@ function Form_UiRows(this, form, oy)
 			row.hot = 0
 			local cy = 0
 			if(oy) then
-				local text = form.text[tag]
 				cy = gUi_fnSnapY(gUi_fnSnapY(oy + by) + (form.buttons[tag].y or 0))
 				row.cy = cy
-				row.ct = gUi_fnTextTop(font, oy + ty + (text.y or 0), text.uiTextH, "vcenter") - cy
+				row.ct = mid
 			end
 			if(element.control == "slider") then
 				row.kind = 1
@@ -306,10 +313,8 @@ function Form_UiRows(this, form, oy)
 					row.hot = 1
 				end
 				if(oy) then
-					local b = form.buttons[tag]
-					local s = form.sliders[tag]
-					row.vt = gUi_fnTextTop(font, oy + by + (b.y or 0) - b.btnh * 0.5, b.btnh, "vcenter") - cy
-					row.kt = gUi_fnSnapY(gUi_fnSnapY(oy + sy) + (s.y or 0)) - s.height * 0.5 - cy
+					row.vt = mid
+					row.kt = form.sliders[tag].height * -0.5
 				end
 			elseif(element.control == "dropdown") then
 				row.kind = 2
@@ -324,11 +329,8 @@ function Form_UiRows(this, form, oy)
 					open.index = n
 				end
 				if(oy) then
-					local b = form.dropdowns[tag].button
-					local dcy = gUi_fnSnapY(gUi_fnSnapY(oy + dy) + (b.y or 0))
-					local _, at = gUi_fnDropArt(b, 0, dcy, font)
-					row.dd = dcy - cy
-					row.da = at - cy
+					row.dd = 0
+					row.da = ScriptCB_GetFontHeight(font) * -0.5
 				end
 			elseif(element.control == "radio") then
 				local group = form.radiobuttons[tag]
@@ -338,13 +340,10 @@ function Form_UiRows(this, form, oy)
 				row.r2 = gUi_fnValueText(element.values[2])
 				row.r3 = gUi_fnValueText(element.values[3])
 				if(oy and group) then
-					local text = group[1].radiotext
-					local _, gy = Form_UiPos(group)
-					local _, _, _, it = gUi_fnImg(group[1].radiobutton)
 					row.rs = group[2] and (gUi_fnImg(group[2].radiobutton)) or 0
-					row.rw = text.uiTextW or 0
-					row.rt = gUi_fnTextTop(font, oy + ry + gy + Form_UiY(text), text.uiTextH, "vcenter") - cy
-					row.rr = gUi_fnSnapY(gUi_fnSnapY(oy + ry) + gy) + (it or 0) - cy
+					row.rw = group[1].radiotext.uiTextW or 0
+					row.rt = mid
+					row.rr = -7
 				end
 				if(gMouseOverImage and group) then
 					local n
@@ -410,7 +409,7 @@ function Form_UiListGeo(this, form, open, ox, oy)
 	local cy = gUi_fnSnapY(gUi_fnSnapY(oy + dy) + (lb.y or 0))
 	local layout = lb.Layout or {}
 	local font = layout.font or "gamefont_small"
-	gUi_fnListRule(h, lb, cx, cy, gUi_fnTextLine(font, layout.yHeight, "vcenter") + gUi_fnTextShift(font))
+	gUi_fnListRule(h, lb, cx, cy, gUi_fnTextOffset(font, layout.yHeight, "vcenter"))
 end
 
 function Form_UiNoList(this)
@@ -710,6 +709,253 @@ function Form_GetMouseOverTag(this)
 end
 -- end mouseover bit
 
+function Form_SettingsEntries(registryName)
+	local out = {}
+	local regs = Settings.Registries()
+	local depth = nil
+	local i, j
+	for i = 1, table.getn(regs) do
+		local reg = regs[i]
+		if(depth and reg.depth <= depth) then
+			break
+		end
+		if(depth or reg.name == registryName) then
+			depth = depth or reg.depth
+			local list = Settings.List(reg.name) or {}
+			for j = 1, table.getn(list) do
+				if(list[j].owner ~= "Core") then
+					table.insert(out, list[j])
+				end
+			end
+		end
+	end
+	return out
+end
+
+function Form_SettingsOptions(e)
+	return e.options or e.poptions or {}
+end
+
+function Form_SettingsOptionText(o)
+	if(not o) then
+		return gUi_fnText("")
+	end
+	return o.ulabel or gUi_fnText(o.label or "")
+end
+
+function Form_SettingsSel(s, value)
+	if(s.switch) then
+		return value and 2 or 1
+	elseif(s.options or s.poptions) then
+		local opts = Form_SettingsOptions(s)
+		local k
+		for k = 1, table.getn(opts) do
+			if(opts[k].value == value) then
+				return k
+			end
+		end
+		return 1
+	end
+	return value or s.min
+end
+
+function Form_SettingsStep(e)
+	local step = e.step or 0
+	if(step <= 0) then
+		step = (e.max - e.min) / 100
+	end
+	if(step <= 0) then
+		step = 1
+	end
+	return step
+end
+
+function Form_SettingsSnap(s, v)
+	local step = Form_SettingsStep(s)
+	v = s.min + math.floor((v - s.min) / step + 0.5) * step
+	return math.min(s.max, math.max(s.min, v))
+end
+
+function Form_AppendSettingsBlock(container, layout, registryName, fBottom)
+	local _, h = ScriptCB_GetSafeScreenInfo()
+	local font = layout.font or "gamefont_small"
+	local rowH = ScriptCB_GetFontHeight(font) + gButtonHeightPad
+	local pitch = rowH + gButtonGutter
+	if(layout.bNoDefaultSizing) then
+		rowH = layout.yHeight or ScriptCB_GetFontHeight(font)
+		pitch = rowH + ((layout.UseYSpacing and layout.ySpacing) or 0)
+	end
+	local block = {
+		name = registryName,
+		tags = {},
+		count = 0,
+		half = math.max(rowH, 24) * 0.5,
+		bottom = (fBottom or (h - 15 - 25 * 0.5)) - (container.ScreenRelativeY or 0) * h - (container.y or 0) - 8,
+	}
+	local top = layout.yTop or 0
+	local n = table.getn(layout.elements)
+	local width = nil
+	if(n > 0) then
+		width = layout.elements[n].width
+	end
+	local entries = Form_SettingsEntries(registryName)
+	local i, k
+	for i = 1, table.getn(entries) do
+		if(top + block.count * pitch + block.half > block.bottom) then
+			break
+		end
+		local e = entries[i]
+		local tag = "set_" .. (block.count + 1)
+		local s = { id = e.id, min = e.min, max = e.max, step = Form_SettingsStep(e), default = e.default, shown = e.visible }
+		local el = { tag = tag, title = e.label, width = width, fnChanged = Form_SettingsChanged }
+		if(e.type == "slider") then
+			el.control = "slider"
+			el.minValue = e.min
+			el.maxValue = e.max
+			el.sliderMultiplier = 1
+			el.sliderFormat = "%g" .. (string.gsub(e.suffix or "", "%%", "%%%%"))
+		elseif(e.type == "switch") then
+			s.switch = 1
+			el.control = "radio"
+			el.values = { "common.off", "common.on" }
+			el.fnChanged = Form_SettingsRadio
+		elseif(table.getn(Form_SettingsOptions(e)) > 0) then
+			s.options = Form_SettingsOptions(e)
+			el.control = "dropdown"
+			el.values = {}
+			for k = 1, table.getn(s.options) do
+				el.values[k] = s.options[k].ulabel and { label = s.options[k].ulabel } or s.options[k].label
+			end
+		else
+			el = nil
+		end
+		if(el) then
+			el.selValue = Form_SettingsSel(s, e.value)
+			block.count = block.count + 1
+			block.tags[tag] = s
+			table.insert(layout.elements, el)
+		end
+	end
+	if(block.count > 0) then
+		layout.settingsBlock = block
+	end
+end
+
+function Form_SettingsShown(form, block)
+	local i
+	for i = 1, block.count do
+		local tag = "set_" .. i
+		form.elements[tag].hidden = (not block.tags[tag].shown) and 1 or nil
+		Form_UpdateElement(form, tag)
+	end
+end
+
+function Form_SettingsOverflow(form, block)
+	local _, by = Form_UiPos(form.buttons)
+	local over = nil
+	local i
+	for i = 1, block.count do
+		local tag = "set_" .. i
+		local element = form.elements[tag]
+		if(not element.hidden and (over or by + (form.buttons[tag].y or 0) + block.half > block.bottom)) then
+			over = 1
+			element.hidden = 1
+			Form_UpdateElement(form, tag)
+		end
+	end
+	return over
+end
+
+function Form_SyncSettingsBlock(form)
+	local block = form.layout.settingsBlock
+	if(not block) then
+		return
+	end
+	local state = {}
+	local entries = Form_SettingsEntries(block.name)
+	local i
+	for i = 1, table.getn(entries) do
+		state[entries[i].id] = entries[i]
+	end
+	for i = 1, block.count do
+		local tag = "set_" .. i
+		local s = block.tags[tag]
+		local e = state[s.id]
+		local element = form.elements[tag]
+		s.shown = e and e.visible
+		element.locked = (e and not e.enabled) and 1 or nil
+		if(e) then
+			element.selValue = Form_SettingsSel(s, e.value)
+		end
+	end
+	Form_ShowHideElements(form)
+	Form_SetValues(form)
+end
+
+function Form_ResetSettingsBlock(form)
+	local block = form.layout.settingsBlock
+	if(not block) then
+		return
+	end
+	local state = {}
+	local entries = Form_SettingsEntries(block.name)
+	local i
+	for i = 1, table.getn(entries) do
+		state[entries[i].id] = entries[i]
+	end
+	for i = 1, block.count do
+		local e = state[block.tags["set_" .. i].id]
+		if(e and e.visible and e.enabled and e.value ~= e.default) then
+			Settings.Set(e.id, e.default)
+		end
+	end
+	Form_SyncSettingsBlock(form)
+end
+
+function Form_SettingsChanged(form, element)
+	local s = form.layout.settingsBlock.tags[element.tag]
+	if(not element.locked) then
+		local v
+		if(s.options) then
+			v = s.options[element.selValue] and s.options[element.selValue].value
+		else
+			v = Form_SettingsSnap(s, element.selValue)
+		end
+		if(v) then
+			Settings.Set(s.id, v)
+		end
+	end
+	Form_SyncSettingsBlock(form)
+end
+
+function Form_SettingsGroupForm(group)
+	local screen = gCurScreenTable
+	if(type(screen) ~= "table") then
+		return nil
+	end
+	local key, value
+	for key, value in pairs(screen) do
+		if(type(value) == "table" and type(value.form) == "table" and type(value.form.radiobuttons) == "table" and value.form.radiobuttons[group.tag] == group) then
+			return value.form
+		end
+	end
+	return nil
+end
+
+function Form_SettingsRadio(group, btn)
+	local form = Form_SettingsGroupForm(group)
+	if(not form or not form.layout.settingsBlock) then
+		return nil
+	end
+	local element = form.elements[group.tag]
+	if(element.locked) then
+		return element.selValue
+	end
+	element.selValue = btn
+	Settings.Set(form.layout.settingsBlock.tags[group.tag].id, btn == 2)
+	Form_SyncSettingsBlock(form)
+end
+
 function Form_CreateVertical(container, layout)
 	layout.buttonlist = {}
 	layout.width = layout.width / 2
@@ -773,6 +1019,7 @@ function Form_CreateVertical(container, layout)
 		form.elements[tag].fnChanged = layout.elements[i].fnChanged
 		form.elements[tag].sliderMultiplier = layout.elements[i].sliderMultiplier -- for sliders
 		form.elements[tag].sliderString = layout.elements[i].sliderString -- for sliders
+		form.elements[tag].sliderFormat = layout.elements[i].sliderFormat
 		
 		if(layout.elements[i].values) then
 			-- copy all values

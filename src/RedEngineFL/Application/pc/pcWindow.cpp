@@ -320,6 +320,11 @@ void ApplyWindowMode(DisplayLogic::DisplayMode mode, unsigned int uiClientW, uns
         pMouse->Remove();
     }
 
+    if (IsZoomed(hGlobalWnd) && (mode != DisplayLogic::kModeWindowed || !AcceptClientSize(uiClientW, uiClientH)))
+    {
+        ShowWindow(hGlobalWnd, SW_RESTORE);
+    }
+
     const DWORD kStateBits = WS_VISIBLE | WS_MINIMIZE | WS_MAXIMIZE;
     DisplayLogic::WinStyle ws = DisplayLogic::WindowStyleFor(mode, true);
     ws.style = (ws.style & ~kStateBits) | ((DWORD)GetWindowLongA(hGlobalWnd, GWL_STYLE) & kStateBits);
@@ -351,6 +356,18 @@ void ApplyWindowMode(DisplayLogic::DisplayMode mode, unsigned int uiClientW, uns
         pMouse->Insert();
     }
     sApplying = false;
+}
+
+bool AcceptClientSize(unsigned int uiW, unsigned int uiH)
+{
+    RECT client;
+    if (!GetClientRect(hGlobalWnd, &client) || client.right != (LONG)uiW || client.bottom != (LONG)uiH)
+    {
+        return false;
+    }
+    sClientW = uiW;
+    sClientH = uiH;
+    return true;
 }
 
 void ApplyPending()

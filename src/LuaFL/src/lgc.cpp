@@ -397,6 +397,15 @@ static void checkSizes (lua_State *L, size_t deadmem) {
     luaZ_resizebuffer(L, &G(L)->buff, newsize);
   }
   G(L)->GCthreshold = 2*G(L)->nblocks - deadmem;
+  if (G(L)->GClimit > G(L)->nblocks) {
+    lu_mem halfway = G(L)->nblocks + (G(L)->GClimit - G(L)->nblocks)/2;
+    if (G(L)->GCthreshold > halfway)
+      G(L)->GCthreshold = halfway;
+  }
+}
+
+LUA_API void lua_gcsoon (lua_State *L) {
+  G(L)->GCthreshold = 0;
 }
 
 // LIBRARY: SWBF2 0x006a3c80

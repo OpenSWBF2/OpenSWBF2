@@ -116,6 +116,8 @@
     <ShaderNamed Include="rmlui_frag_gradient" Kind="ps" Source="rmlui.hlsl" Entry="rmlui_frag_gradient" Profile5Only="true" Defines="RMLUI_FRAG_GRADIENT=1;MAX_NUM_STOPS=16;MAX_NUM_STOPS_PACKED=(uint)4" />
     <ShaderNamed Include="rmlui_frag_creation" Kind="ps" Source="rmlui.hlsl" Entry="rmlui_frag_creation" Profile5Only="true" Defines="RMLUI_FRAG_CREATION=1" />
     <ShaderNamed Include="rmlui_frag_passthrough" Kind="ps" Source="rmlui.hlsl" Entry="rmlui_frag_passthrough" Profile5Only="true" Defines="RMLUI_FRAG_PASSTHROUGH=1" />
+    <ShaderNamed Include="rmlui_frag_premultiply" Kind="ps" Source="rmlui.hlsl" Entry="rmlui_frag_premultiply" Profile5Only="true" Defines="RMLUI_FRAG_PREMULTIPLY=1" />
+    <ShaderNamed Include="rmlui_frag_premultiply_cubic" Kind="ps" Source="rmlui.hlsl" Entry="rmlui_frag_premultiply_cubic" Profile5Only="true" Defines="RMLUI_FRAG_PREMULTIPLY_CUBIC=1" />
     <ShaderNamed Include="rmlui_frag_passthrough_gamma" Kind="ps" Source="rmlui.hlsl" Entry="rmlui_frag_passthrough_gamma" Profile5Only="true" Defines="RMLUI_FRAG_PASSTHROUGH_GAMMA=1" />
     <ShaderNamed Include="rmlui_frag_color_matrix" Kind="ps" Source="rmlui.hlsl" Entry="rmlui_frag_color_matrix" Profile5Only="true" Defines="RMLUI_FRAG_COLOR_MATRIX=1" />
     <ShaderNamed Include="rmlui_frag_blend_mask" Kind="ps" Source="rmlui.hlsl" Entry="rmlui_frag_blend_mask" Profile5Only="true" Defines="RMLUI_FRAG_BLEND_MASK=1" />

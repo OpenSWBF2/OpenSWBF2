@@ -24,7 +24,7 @@ void RedUiCheckHr(HRESULT hr, const char* pcMessage);
 
 // Allow the user to override the number of MSAA samples
 #ifndef NUM_MSAA_SAMPLES
-	#define NUM_MSAA_SAMPLES 2
+	#define NUM_MSAA_SAMPLES 1
 #endif
 
 enum class ProgramId;
@@ -45,12 +45,14 @@ public:
 	// Set up DirectX 11 state for taking rendering commands from RmlUi.
 	bool BeginFrame();
 	// Render the finished result to the render target view and restore DirectX state.
-	void EndFrame(ID3D11RenderTargetView* p_render_target_view, int iLeft, int iTop);
+	void EndFrame(ID3D11RenderTargetView* p_render_target_view, int iLeft, int iTop, bool bGamma);
 	// Optionally clear the render target view before rendering.
 	void Clear(ID3D11RenderTargetView* p_render_target_view);
 
 	void SetViewport(int width, int height);
 	void RestorePartialRenderState();
+	void SetTint(Rml::ColourbPremultiplied kTint);
+	void SetGameTexelOffset(float fPixels) { m_fGameTexelOffset = fPixels; }
 
 	// -- Inherited from Rml::RenderInterface --
 
@@ -115,6 +117,7 @@ private:
 
 	void RenderBlur(float sigma, const Gfx::RenderTargetData& source_destination, const Gfx::RenderTargetData& temp, Rml::Rectanglei window_flipped);
 
+	ID3D11ShaderResourceView* GameMips(struct RedUiTexture* pTexture, ID3D11ShaderResourceView* pSource);
 	bool TakeBudget(size_t uiBytes);
 	void FailOnce(const char* pcWhat);
 	void RestorePreviousState();
@@ -122,6 +125,7 @@ private:
 
 	bool m_bFailed = false;
 	bool m_bInFrame = false;
+	float m_fGameTexelOffset = 0.5f;
 	int m_iRefusedLayers = 0;
 	size_t m_uiBudgetUsed = 0;
 	struct RedUiTracked* m_pTracked = nullptr;
@@ -147,6 +151,8 @@ private:
 	ID3D11Buffer* m_color_matrix_cbuffer = nullptr;
 	ID3D11Buffer* m_blur_cbuffer = nullptr;
 	ID3D11Buffer* m_drop_shadow_cbuffer = nullptr;
+	ID3D11Buffer* m_pTintCbuffer = nullptr;
+	Rml::ColourbPremultiplied m_kTint;
 	bool m_cbuffer_dirty = true;
 	ID3D11SamplerState* m_sampler_state = nullptr;
 	ID3D11SamplerState* m_pLutSampler = nullptr;
@@ -195,7 +201,7 @@ private:
 		// 256 is max according to PSSetShader documentation
 		ID3D11ClassInstance *pixel_shader_instances[256], *vertex_shader_instances[256], *geometry_shader_instances[256];
 		D3D11_PRIMITIVE_TOPOLOGY primitive_topology;
-		ID3D11Buffer *index_buffer, *vertex_buffer, *vertex_shader_constant_buffer;
+		ID3D11Buffer *index_buffer, *vertex_buffer, *vertex_shader_constant_buffer, *pVertexTintBuffer;
 		UINT index_buffer_offset, vertex_buffer_stride, vertex_buffer_offset;
 		DXGI_FORMAT index_buffer_format;
 		ID3D11InputLayout* input_layout;
