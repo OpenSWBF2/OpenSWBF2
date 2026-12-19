@@ -1,0 +1,71 @@
+<rml>
+<head>
+<link type="text/rcss" href="shell.rcss"/>
+<style>
+.lbwin { left: 40dp; top: 96dp; width: 720dp; height: 368dp; }
+.lbhd { position: absolute; left: 55dp; top: 64.35dp; width: 670dp; height: 13dp; }
+.scrolllist.lbl { left: 57dp; top: 111dp; right: auto; bottom: auto; width: 686dp; height: 338dp; overflow-y: scroll; }
+.scrolllist.lbl scrollbarvertical { margin-left: 0dp; }
+.listrow.lbr { position: relative; width: auto; height: 26dp; }
+.listrow.lbr .lbcur { position: absolute; left: 0dp; right: 0dp; top: -1dp; width: auto; height: 36dp; }
+.listrow.lbr .list-hilight { display: none; }
+.listrow.lbr:hover .list-hilight { display: block; }
+.lbr .text { top: 7.35dp; }
+.lbc { position: absolute; top: 0dp; overflow: hidden; text-align: left; }
+.lbc1 { left: 10dp; right: 46%; margin-right: 10dp; }
+.lbc2 { left: 54%; margin-left: -10dp; width: 20%; }
+.lbc3 { left: 74%; margin-left: -10dp; width: 10%; }
+.lbc4 { left: 84%; margin-left: -10dp; width: 11%; }
+.lbtt { position: absolute; left: 170dp; top: 30.165dp; width: 460dp; text-align: center; overflow: hidden; }
+.lbsn, .lbip { position: absolute; top: 480.28dp; width: 460dp; overflow: hidden; }
+.lbsn { left: 65dp; text-align: left; }
+.lbip { left: 300dp; text-align: right; }
+.lbbtn { position: absolute; width: 217dp; height: 17dp; }
+.lbbtn .caption { position: absolute; left: 12dp; top: 0.28dp; width: 200dp; height: 17dp; text-align: center; }
+#bt_voteboot { left: 288dp; top: 546dp; }
+#bt_forceboot { left: 548dp; top: 546dp; }
+.lbback { position: absolute; left: 28dp; top: 545dp; width: 169dp; height: 19dp; }
+.lbback .caption { position: absolute; left: 12dp; top: 0.31dp; width: 150dp; height: 19dp; text-align: center; }
+.mission .lbwin { left: 5vw; right: 5vw; top: 115dp; width: auto; height: 810dp; }
+.mission .lbhd { left: 5vw; right: 5vw; top: 87.5dp; width: auto; margin-left: 15dp; margin-right: 35dp; }
+.mission .scrolllist.lbl { left: 5vw; right: 5vw; top: 130dp; width: auto; height: 780dp; margin-left: 17dp; margin-right: 17dp; }
+.mission .lbr .text { top: 7.5dp; }
+.mission .lbtt { left: 50vw; top: 54.1dp; margin-left: -230dp; }
+.mission .lbsn, .mission .lbip { top: 936.2dp; }
+.mission .lbsn { left: 5vw; margin-left: 25dp; }
+.mission .lbip { left: 95vw; margin-left: -460dp; }
+.mission #bt_voteboot { left: 50vw; top: 1002dp; margin-left: -112dp; }
+.mission #bt_forceboot { left: 95vw; top: 1002dp; margin-left: -212dp; }
+.mission .lbback { left: 5vw; top: 1001dp; margin-left: -12dp; }
+</style>
+</head>
+<body data-model="mp_lobby">
+<div class="frame sframe" data-class-mission="v.mission">
+<div class="window lbwin" data-visible="v.m_show"></div>
+<div class="lbhd gamefont_tiny" data-visible="v.h_show">
+<div class="text lbc lbc1">{{v.hd_name}}</div>
+<div class="text lbc lbc2">{{v.hd_team}}</div>
+<div class="text lbc lbc3">{{v.hd_kills}}</div>
+<div class="text lbc lbc4">{{v.hd_ping}}</div>
+</div>
+<div class="scrolllist lbl gamefont_tiny" id="ls_m" data-visible="v.m_show">
+<div class="listrow lbr" data-for="r : v.rows" data-attr-id="'li_m_' + r.n" data-event-click="call('row')">
+<div class="list-cursor lbcur" data-if="r.sel"></div>
+<div class="list-hilight lbcur"></div>
+<div class="text lbc lbc1" data-style---ink="r.ink">{{r.name}}</div>
+<div class="text lbc lbc2" data-style---ink="r.tink">{{r.team}}</div>
+<div class="text lbc lbc3" data-style---ink="r.ink">{{r.kills}}</div>
+<div class="text lbc lbc4" data-style---ink="r.ink">{{r.ping}}</div>
+</div>
+</div>
+<div class="text lbtt gamefont_large" data-visible="v.t_show">{{v.t_text}}</div>
+<div class="text lbsn gamefont_small" data-visible="v.sn_show">{{v.sn_text}}</div>
+<div class="text lbip gamefont_small" data-visible="v.ip_show">{{v.ip_text}}</div>
+<div class="gamefont_small">
+<div class="button lbbtn" id="bt_voteboot" data-visible="v.vote_show" data-class-focus="v.hot == 'bt_voteboot'" data-event-click="call('press')"><div class="caption text">{{v.vote_text}}</div></div>
+<div class="button lbbtn" id="bt_forceboot" data-visible="v.force_show" data-class-focus="v.hot == 'bt_forceboot'" data-event-click="call('press')"><div class="caption text">{{v.force_text}}</div></div>
+</div>
+<div class="button lbback gamefont_medium" id="bt_back" data-visible="v.back_show" data-class-focus="v.hot == 'bt_back'" data-event-click="call('press')"><div class="caption text">{{v.back_text}}</div></div>
+</div>
+</body>
+</rml>

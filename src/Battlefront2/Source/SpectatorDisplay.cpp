@@ -128,6 +128,7 @@ SpectatorDisplay::SpectatorDisplay()
     mPregamePrompt1.SetPosition(-0.45f, 152.0f);
     mPregameGroup.AddElement(&mPregamePrompt1);
 
+    mPregameGroup.m_bCppHud = true;
     FLRenderer::AddInterfaceElement(&mPregameGroup, RedInterfaceScreen::LEFT,
                                     RedInterfaceScreen::TOP, true);
 }
@@ -401,6 +402,7 @@ void SpectatorDisplay::SetPosition()
     mTxtChangeView.SetPosition(20.0f, fButtonY);
     mBitmapJoinGame.SetPosition(fJoinX, fButtonY);
     mTxtJoinGame.SetPosition(fJoinX + 20.0f, fButtonY);
+    mMessageGroup.m_bCppHud = true;
     FLRenderer::AddInterfaceElement(mViewport, &mMessageGroup, RedInterfaceScreen::LEFT,
                                     RedInterfaceScreen::TOP, true);
 }

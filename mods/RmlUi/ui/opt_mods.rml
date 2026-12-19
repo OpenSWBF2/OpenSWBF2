@@ -1,0 +1,90 @@
+<rml>
+<head>
+<link type="text/rcss" href="shell.rcss"/>
+<style>
+.mwin { left: 48dp; top: 120dp; width: 704dp; height: 392dp; }
+.mrow { position: relative; width: 100%; height: 27dp; }
+.mrow.mgap { height: 35dp; }
+.mhead { position: absolute; left: 17dp; top: 4.3137dp; height: 19dp; }
+.mhead.msub { left: 41dp; top: 5.281dp; height: 17dp; }
+.mgap .mhead { top: 12.3137dp; }
+.mgap .mhead.msub { top: 13.281dp; }
+.mabs { position: absolute; left: -55.2222dp; top: 0dp; width: 0dp; height: 27dp; }
+.mlbl { position: absolute; left: -64dp; top: 5.281dp; width: 400dp; height: 17dp; text-align: right; overflow: hidden; }
+.mval { position: absolute; left: 615dp; top: 5.281dp; height: 17dp; }
+input.range.mrange { position: absolute; left: 400dp; top: 1.5dp; width: 198dp; }
+input.range.mrange slidertrack { width: 198dp; }
+input.range.mrange sliderbar { width: 18dp; }
+.mr1, .mr2 { top: 6.5dp; }
+.mr1 { left: 400dp; }
+.mr2 { left: 509dp; }
+.mrt1, .mrt2 { position: absolute; top: 5.281dp; width: 71dp; height: 17dp; }
+.mrt1 { left: 419dp; }
+.mrt2 { left: 528dp; }
+select.msel { position: absolute; left: 388dp; top: 5dp; width: 197dp; height: 17dp; }
+select.msel selectarrow { width: 197dp; height: 17dp; }
+select.msel selectvalue { position: relative; left: 12dp; top: 0.281dp; width: 180dp; height: 17dp; }
+select.msel selectbox { margin-left: 12dp; width: 173dp; }
+.mempty { position: absolute; left: 0dp; width: 100%; height: 17dp; text-align: center; }
+.me1 { top: 177dp; }
+.me2 { top: 198dp; }
+.minfo { position: absolute; left: 0dp; top: 520dp; width: 100%; height: 17dp; text-align: center; }
+.mission .mwin { left: 50vw; margin-left: -480dp; width: 960dp; height: 848dp; }
+.mission .mabs { left: -50vw; margin-left: 472.7778dp; }
+.mission .mlbl { left: 42.7083vw; margin-left: -400dp; }
+.mission .mval { left: 74.3229vw; }
+.mission input.range.mrange { left: 50vw; width: 24.75vw; }
+.mission input.range.mrange slidertrack { width: 24.75vw; }
+.mission input.range.mrange sliderbar { width: 2.25vw; }
+.mission .mr1 { left: 50vw; }
+.mission .mr2 { left: 62.2396vw; }
+.mission .mrt1, .mission .mrt2 { width: 10.2604vw; }
+.mission .mrt1 { left: 50.9896vw; }
+.mission .mrt2 { left: 63.2292vw; }
+.mission select.msel { left: 50vw; margin-left: -12dp; width: 23.3854vw; }
+.mission select.msel selectarrow { width: 23.3854vw; }
+.mission select.msel selectvalue { width: 22.5vw; }
+.mission .me1 { top: 405dp; }
+.mission .me2 { top: 426dp; }
+.mission .minfo { top: 976dp; }
+</style>
+</head>
+<body data-model="opt_mods">
+<div class="frame sframe" data-class-mission="v.mission">
+<div class="pctitle-left text gamefont_tiny" data-visible="v.title_show">{{v.title_profile}}</div>
+<div class="pctitle-right text gamefont_tiny" data-visible="v.title_show">{{v.title_version}}</div>
+<div class="gamefont_medium">
+<div class="trow" style="top: 13.5dp;">
+<div class="tab" data-for="t : v.tabs1" data-attr-id="'tb_1_' + t.id" data-visible="t.show" data-class-sel="t.sel" data-class-tsmall="t.id == '_tab_mini' || t.id == '_tab_quit'" data-class-tgap="t.id == '_tab_mini'" data-style-opacity="t.a" data-event-click="call('tab')"><div class="tabcap"><div class="caption text">{{t.text}}</div></div></div>
+</div>
+<div class="trow trow2" style="top: 35.5dp;" data-class-t6="v.tabs2_n == 6">
+<div class="tab" data-for="t : v.tabs2" data-attr-id="'tb_2_' + t.id" data-visible="t.show" data-class-sel="t.sel" data-style-opacity="t.a" data-event-click="call('tab')"><div class="tabcap"><div class="caption text">{{t.text}}</div></div></div>
+</div>
+</div>
+<div class="window mwin">
+<div class="scrolllist gamefont_small" id="ms_list">
+<div class="mrow" data-for="row : v.rows" data-attr-id="'row_' + row.n" data-class-mgap="row.gap">
+<div class="text gamefont_medium mhead" data-if="row.kind == 0 &amp;&amp; !row.sub">{{row.label}}</div>
+<div class="text mhead msub" data-if="row.kind == 0 &amp;&amp; row.sub">{{row.label}}</div>
+<div class="mabs" data-if="row.kind != 0">
+<div class="text mlbl" data-class-locked="row.lock">{{row.label}}</div>
+<input type="range" class="range mrange" data-if="row.kind == 1" data-attr-id="'msl_' + row.n" min="0" max="1000" step="1" data-value="row.sv"/>
+<div class="text mval" data-if="row.kind == 1" data-class-locked="row.lock">{{row.value}}</div>
+<select class="msel" data-if="row.kind == 2" data-attr-id="'mdd_' + row.n" data-value="row.dv"><option data-for="o : v.opts" data-style-display="o.r == row.n ? 'block' : 'none'" data-attr-value="o.k">{{o.text}}</option></select>
+<input type="radio" class="radio mr1" data-if="row.kind == 3" data-attr-id="'mrb_' + row.n + '_1'" data-attr-name="'m' + row.n" value="1" data-checked="row.rv"/>
+<input type="radio" class="radio mr2" data-if="row.kind == 3" data-attr-id="'mrb_' + row.n + '_2'" data-attr-name="'m' + row.n" value="2" data-checked="row.rv"/>
+<div class="text mrt1" data-if="row.kind == 3" data-class-locked="row.lock">{{v.t_off}}</div>
+<div class="text mrt2" data-if="row.kind == 3" data-class-locked="row.lock">{{v.t_on}}</div>
+</div>
+</div>
+</div>
+<div class="text mempty me1" data-if="v.empty">{{v.e1}}</div>
+<div class="text mempty me2" data-if="v.empty">{{v.e2}}</div>
+</div>
+<div class="text gamefont_small minfo">{{v.info}}</div>
+<div class="button gamefont_medium sbtn sb0" id="bt_back" data-visible="v.bb[0].show" data-class-still="v.bb[0].still &gt; 0" data-style-filter="v.bb[0].still &gt; 0 ? 'opacity(' + v.bb[0].still + ')' : 'none'" data-event-click="call('back')"><div class="caption text" style="width: 150dp;">{{v.bb[0].text}}</div></div>
+<div class="button gamefont_medium sbtn sb1" id="bt_reset" data-visible="v.bb[1].show" data-class-still="v.bb[1].still &gt; 0" data-style-filter="v.bb[1].still &gt; 0 ? 'opacity(' + v.bb[1].still + ')' : 'none'" data-event-click="call('reset')"><div class="caption text" style="width: 225dp;">{{v.bb[1].text}}</div></div>
+<div class="button gamefont_medium sbtn sb2" id="bt_ok" data-visible="v.bb[2].show" data-class-still="v.bb[2].still &gt; 0" data-style-filter="v.bb[2].still &gt; 0 ? 'opacity(' + v.bb[2].still + ')' : 'none'" data-event-click="call('accept')"><div class="caption text" style="width: 150dp;">{{v.bb[2].text}}</div></div>
+</div>
+</body>
+</rml>

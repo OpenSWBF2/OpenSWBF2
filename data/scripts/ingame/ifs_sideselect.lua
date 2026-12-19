@@ -140,7 +140,7 @@ function ifs_sideselect_fnEnter(this, bFwd)
 
 	gUi_fnEnter(this, "freeform_menu.rml", this.uiName, not this.uiName)
 	gUi_fnViews(this)
-	gUi_fnMenuSync(this)
+	gUi_fnMenuData(this)
 end
 
 ifs_sideselect1 = NewIFShellScreen {
@@ -160,6 +160,9 @@ ifs_sideselect1 = NewIFShellScreen {
 	uiEngineLabels = 1,
 	OnUiEvent = gUi_fnOnEvent,
 	HandleMouse = gUi_fnMenuMouse,
+	uiOwnsInput = 1,
+	uiCalls = { vb = function(this, id, tag) if(gUi_fnMenuPick(this, tag)) then ScriptCB_UiAcceptSide() end end },
+	uiFocusIds = {},
 
 	-- Actual contents are created in ifs_sideselect_fnBuildScreen
 
@@ -184,7 +187,7 @@ ifs_sideselect1 = NewIFShellScreen {
 
 	Update = function(this, fDt)
 		gIFShellScreenTemplate_fnUpdate(this, fDt)
-		gUi_fnMenuSync(this)
+		gUi_fnMenuData(this)
 	end,
 }
 

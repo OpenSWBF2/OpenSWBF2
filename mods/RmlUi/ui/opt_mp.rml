@@ -1,0 +1,67 @@
+<rml>
+<head>
+<link type="text/rcss" href="shell.rcss"/>
+<style>
+.prows { position: absolute; left: 0dp; top: 236.5dp; width: 100%; }
+.prow { position: relative; height: 27dp; }
+.plbl { position: absolute; left: 4dp; top: 5.281dp; width: 540dp; height: 17dp; text-align: right; }
+.pr1, .pr2, .pr3 { top: 6.5dp; }
+.pr1 { left: 564dp; }
+.pr2 { left: 637dp; }
+.pr3 { left: 710dp; }
+.prt1, .prt2, .prt3 { position: absolute; top: 5.281dp; width: 35dp; height: 17dp; }
+.prt1 { left: 583dp; }
+.prt2 { left: 656dp; }
+.prt3 { left: 729dp; }
+select.psel { position: absolute; left: 567dp; top: 5dp; width: 130dp; height: 17dp; }
+select.psel selectarrow { width: 130dp; height: 17dp; }
+select.psel selectvalue { position: relative; left: 12dp; top: 0.281dp; width: 93.4dp; height: 17dp; text-align: left; }
+select.psel selectbox { margin-left: 12dp; width: 106dp; }
+.mission .prows { top: 476.5dp; }
+.mission .plbl { left: 0.5078vw; width: 67.5vw; }
+.mission .pr1 { left: 69.0495vw; }
+.mission .pr2 { left: 76.7891vw; }
+.mission .pr3 { left: 84.5287vw; }
+.mission .prt1, .mission .prt2, .mission .prt3 { width: 5.7604vw; }
+.mission .prt1 { left: 70.0391vw; }
+.mission .prt2 { left: 77.7786vw; }
+.mission .prt3 { left: 85.5182vw; }
+.mission select.psel { left: 70.3516vw; width: 15.0521vw; }
+.mission select.psel selectarrow { width: 15.0521vw; }
+.mission select.psel selectvalue { width: 13.1333vw; }
+.mission select.psel selectbox { width: 13.8021vw; }
+</style>
+</head>
+<body data-model="opt_mp">
+<div class="frame sframe" data-class-mission="v.mission">
+<div class="pctitle-left text gamefont_tiny" data-visible="v.title_show">{{v.title_profile}}</div>
+<div class="pctitle-right text gamefont_tiny" data-visible="v.title_show">{{v.title_version}}</div>
+<div class="gamefont_medium">
+<div class="trow" style="top: 13.5dp;">
+<div class="tab" data-for="t : v.tabs1" data-attr-id="'tb_1_' + t.id" data-visible="t.show" data-class-sel="t.sel" data-class-tsmall="t.id == '_tab_mini' || t.id == '_tab_quit'" data-class-tgap="t.id == '_tab_mini'" data-style-opacity="t.a" data-event-click="call('tab')"><div class="tabcap"><div class="caption text">{{t.text}}</div></div></div>
+</div>
+<div class="trow trow2" style="top: 35.5dp;" data-class-t6="v.tabs2_n == 6">
+<div class="tab" data-for="t : v.tabs2" data-attr-id="'tb_2_' + t.id" data-visible="t.show" data-class-sel="t.sel" data-style-opacity="t.a" data-event-click="call('tab')"><div class="tabcap"><div class="caption text">{{t.text}}</div></div></div>
+</div>
+<div class="trow trow2" style="top: 35.5dp;" data-class-t6="v.tabs3_n == 6">
+<div class="tab" data-for="t : v.tabs3" data-attr-id="'tb_3_' + t.id" data-visible="t.show" data-class-sel="t.sel" data-style-opacity="t.a" data-event-click="call('tab')"><div class="tabcap"><div class="caption text">{{t.text}}</div></div></div>
+</div>
+</div>
+<div class="prows gamefont_small">
+<div class="prow" data-for="row : v.rows">
+<div class="text plbl" data-class-locked="row.lock">{{row.label}}</div>
+<select class="psel" data-if="row.kind == 2" data-attr-id="'dd_' + row.id" data-value="row.dv"><option data-for="o : v.opts" data-style-display="o.r == row.n ? 'block' : 'none'" data-attr-value="o.k">{{o.text}}</option></select>
+<input type="radio" class="radio pr1" data-if="row.kind == 3" data-attr-id="'rb_' + row.id + '_1'" data-attr-name="'r_' + row.id" value="1" data-checked="row.rv"/>
+<input type="radio" class="radio pr2" data-if="row.kind == 3" data-attr-id="'rb_' + row.id + '_2'" data-attr-name="'r_' + row.id" value="2" data-checked="row.rv"/>
+<input type="radio" class="radio pr3" data-if="row.kind == 3 &amp;&amp; row.three" data-attr-id="'rb_' + row.id + '_3'" data-attr-name="'r_' + row.id" value="3" data-checked="row.rv"/>
+<div class="text prt1" data-if="row.kind == 3">{{row.r1}}</div>
+<div class="text prt2" data-if="row.kind == 3">{{row.r2}}</div>
+<div class="text prt3" data-if="row.kind == 3 &amp;&amp; row.three">{{row.r3}}</div>
+</div>
+</div>
+<div class="button gamefont_medium sbtn sb0" id="bt_back" data-visible="v.bb[0].show" data-class-still="v.bb[0].still &gt; 0" data-style-filter="v.bb[0].still &gt; 0 ? 'opacity(' + v.bb[0].still + ')' : 'none'" data-event-click="call('back')"><div class="caption text" style="width: 150dp;">{{v.bb[0].text}}</div></div>
+<div class="button gamefont_medium sbtn sb1" id="bt_reset" data-visible="v.bb[1].show" data-class-still="v.bb[1].still &gt; 0" data-style-filter="v.bb[1].still &gt; 0 ? 'opacity(' + v.bb[1].still + ')' : 'none'" data-event-click="call('reset')"><div class="caption text" style="width: 225dp;">{{v.bb[1].text}}</div></div>
+<div class="button gamefont_medium sbtn sb2" id="bt_ok" data-visible="v.bb[2].show" data-class-still="v.bb[2].still &gt; 0" data-style-filter="v.bb[2].still &gt; 0 ? 'opacity(' + v.bb[2].still + ')' : 'none'" data-event-click="call('accept')"><div class="caption text" style="width: 150dp;">{{v.bb[2].text}}</div></div>
+</div>
+</body>
+</rml>

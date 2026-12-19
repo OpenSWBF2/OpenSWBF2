@@ -1,0 +1,62 @@
+<rml>
+<head>
+<link type="text/rcss" href="shell.rcss"/>
+<style>
+.mslab { position: absolute; left: 154dp; width: 338.4dp; height: 17dp; text-align: right; }
+input.text.mseb { position: absolute; left: 500.8dp; width: 288.4dp; height: 19dp; padding-top: 0.5dp; }
+.msdd { left: 13dp; top: 61.5dp; width: 207dp; height: 17dp; }
+.msdd .dd-face { top: 3.19dp; width: 207dp; height: 10.62dp; }
+.msdd .dd-face .dd-art { top: -3.19dp; }
+.msdd .dd-rim { width: 207dp; height: 3.19dp; }
+.msdd .dd-rim.dd-low { top: 13.81dp; }
+.msdd .dd-low .dd-art { top: -13.81dp; }
+.msdd .dd-art { width: 207dp; height: 17dp; }
+select.mssrc { position: absolute; left: 13dp; top: 61.5dp; width: 207dp; height: 17dp; z-index: 2; }
+select.mssrc selectarrow { width: 207dp; height: 17dp; decorator: none; }
+select.mssrc selectvalue { left: 12dp; top: 0.28dp; width: 190dp; height: 17dp; text-align: center; }
+select.mssrc selectbox { margin-left: 2dp; margin-top: 1.5dp; width: 170dp; height: 50dp; padding-top: 8dp; }
+select.mssrc option { width: 170dp; height: 15dp; padding-left: 10dp; padding-top: 2.35dp; }
+select.mssrc:focus + .msdd { animation: 0.35s linear-in-out infinite alternate accent-pulse; }
+select.mssrc:focus + .msdd .dd-art { image-color: #FFFFFF; }
+</style>
+</head>
+<body data-model="mp_create">
+<div class="pctitle-left text gamefont_tiny">{{v.title_profile}}</div>
+<div class="pctitle-right text gamefont_tiny">{{v.title_version}}</div>
+<div class="gamefont_medium">
+<div class="trow" style="top: 13.5dp;">
+<div class="tab" data-for="t : v.tabs1" data-attr-id="'tb_1_' + t.id" data-visible="t.show" data-class-sel="t.sel" data-class-tsmall="t.id == '_tab_mini' || t.id == '_tab_quit'" data-class-tgap="t.id == '_tab_mini'" data-style-opacity="t.a" data-event-click="call('tab')"><div class="tabcap"><div class="caption text">{{t.text}}</div></div></div>
+</div>
+<div class="trow trow2" style="top: 35.5dp;">
+<div class="tab" data-for="t : v.tabs2" data-attr-id="'tb_2_' + t.id" data-visible="t.show" data-class-sel="t.sel" data-style-opacity="t.a" data-event-click="call('tab')"><div class="tabcap"><div class="caption text">{{t.text}}</div></div></div>
+</div>
+</div>
+<div class="tcol gamefont_small">
+<div class="tab" data-for="t : v.tabs3" data-attr-id="'tb_3_' + t.id" data-class-gone="!t.show" data-class-sel="t.sel" data-class-tfirst="it_index == 0" data-style-opacity="t.a" data-event-click="call('tab')"><div class="tabcap"><div class="caption text">{{t.text}}</div></div></div>
+<div class="window" data-visible="v.info_show"><div class="msinfo gamefont_tiny"><div class="text">{{v.info1}}</div><div class="text">{{v.info2}}</div><div class="text">{{v.info3}}</div></div></div>
+</div>
+<div class="text gamefont_tiny msset" data-if="v.set_show">{{v.set_text}}</div>
+<div data-for="w : v.wins">
+<div class="window mswin" data-if="w.show" data-class-k1="w.k == 1" data-class-k2="w.k == 2" data-class-k3="w.k == 3" data-class-k4="w.k == 4"><div class="checklist gamefont_tiny" data-if="w.k == 2"><div class="checkrow" data-for="c : v.modes" data-class-gone="!c.show" data-attr-id="'ck_' + c.id" data-class-dim="c.dim" data-attr-data-fx-new="c.fx" data-event-click="call('press')"><div class="checkbox" data-style-decorator="'image(lvl:' + (c.on ? 'check_yes' : 'check_no') + ' fill)'"></div><div class="text">{{c.text}}</div><div class="listicon" data-style-decorator="'image(icon:' + c.icon + ' contain)'"></div></div></div><div class="checklist gamefont_tiny" data-if="w.k == 3"><div class="checkrow" data-for="c : v.eras" data-class-gone="!c.show" data-attr-id="'ck_' + c.id" data-class-dim="c.dim" data-attr-data-fx-new="c.fx" data-event-click="call('press')"><div class="checkbox" data-style-decorator="'image(lvl:' + (c.on ? 'check_yes' : 'check_no') + ' fill)'"></div><div class="text">{{c.text}}</div><div class="listicon" data-style-decorator="'image(icon:' + c.icon + ' contain)'"></div></div></div><div class="scrolllist gamefont_tiny" data-if="w.k == 1"><div class="listitem" data-for="r : v.maps" data-attr-id="'li_m_' + r.n" data-event-click="call('press')"><div class="text" data-class-cred="r.red" data-class-cmod="r.mod">{{r.text}}</div></div></div><div class="scrolllist gamefont_tiny" data-if="w.k == 4"><div class="listitem dragrow gamefont_tiny" data-for="r : v.plays" data-attr-id="'li_p_' + r.n" data-attr-data-fx-new="r.fx" data-event-click="call('play')"><div class="text" data-class-cred="r.red" data-class-cmod="r.mod">{{r.text}}</div><div class="listicon" data-if="r.t2 != ''" data-style-decorator="'image(icon:' + r.t2 + ' contain)'"></div><div class="listicon" data-if="r.t1 != ''" data-style-decorator="'image(icon:' + r.t1 + ' contain)'"></div></div><div class="listitem ghost gamefont_tiny" data-for="r : v.ghosts"><div class="text">{{r.text}}</div><div class="listicon" data-if="r.t2 != ''" data-style-decorator="'image(icon:' + r.t2 + ' contain)'"></div><div class="listicon" data-if="r.t1 != ''" data-style-decorator="'image(icon:' + r.t1 + ' contain)'"></div></div></div></div>
+<div class="wtitle mswt gamefont_small" data-if="w.show &amp;&amp; w.ttl" data-class-k1="w.k == 1" data-class-k2="w.k == 2" data-class-k3="w.k == 3" data-class-k4="w.k == 4"><div class="caption text">{{w.title}}</div></div>
+</div>
+<div class="msarrow" data-for="a : v.arrows" data-attr-id="'ar_' + a.id" data-visible="a.show" data-class-flash="a.flash" data-event-click="call('press')"></div>
+<div class="gamefont_small">
+<div class="button msbtn" data-for="b : v.btns" data-attr-id="'bt_' + b.id" data-visible="b.show" data-class-dim="b.still &lt; 0" data-class-still="b.still &gt; 0" data-style-filter="b.still &gt; 0 ? 'opacity(' + b.still + ')' : 'none'" data-event-click="call('press')"><div class="caption text">{{b.text}}</div></div>
+</div>
+<div class="gamefont_small">
+<div class="text mslab" data-visible="v.name_show" style="top: 60.28dp;">{{v.name_label}}</div>
+<input type="text" class="text mseb" id="eb_name" maxlength="20" style="top: 61.5dp;" data-visible="v.name_show" data-value="v.name" data-event-focus="call('ebfocus')" data-event-blur="call('ebblur')"/>
+<div class="text mslab" data-visible="v.pass_show" style="top: 81.28dp;">{{v.pass_label}}</div>
+<input type="password" class="text mseb" id="eb_pass" maxlength="10" style="top: 82.5dp;" data-visible="v.pass_show" data-value="v.pass" data-event-focus="call('ebfocus')" data-event-blur="call('ebblur')"/>
+</div>
+<div class="gamefont_tiny">
+<div class="text" data-if="v.la_show" style="position: absolute; left: 5dp; top: 540.35dp;">{{v.la_text}}</div>
+<div class="text" data-if="v.lb_show" style="position: absolute; left: 5dp; top: 552.35dp;">{{v.lb_text}}</div>
+</div>
+<div class="gamefont_small">
+<select class="mssrc" id="bt_source" data-visible="v.src_show" data-value="v.src" data-event-focus="call('sfocus')" data-event-blur="call('sblur')"><option class="gamefont_super_tiny" data-for="o : v.srcs" data-attr-value="o.n">{{o.text}}</option></select>
+<div class="dropdown msdd" data-visible="v.src_show"><div class="dd-face"><div class="dd-art"></div></div><div class="dd-rim"><div class="dd-art"></div></div><div class="dd-rim dd-low"><div class="dd-art"></div></div></div>
+</div>
+</body>
+</rml>

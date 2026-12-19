@@ -230,6 +230,7 @@ public:
                                 bool bPopupOnly);
     static void UpdateCursor();
     void CreateKeyInputEvent(int iController, int iKey);
+    void CreateInputEvent(int iCode, int iController);
     static void DebounceJoystick(int iJoystick);
     static int GetJoystickFromViewport(unsigned int uViewport);
     static void SetInputRepeat(bool bRepeat);
@@ -239,7 +240,6 @@ private:
     void _EnterScreen(const char* pScreen, bool bArg);
     void SetCurrentScreen(const char* pScreen, bool bExitArg, bool bEnterArg);
     void HandleEvents();
-    void CreateInputEvent(int iCode, int iController);
     void CollectInputs(int iJoystick, GUIInputs* pInputs, int iController,
                        float fElapsed);
     static void DebounceOneJoystick(int iJoystick);

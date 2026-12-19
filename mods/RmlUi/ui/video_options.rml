@@ -1,0 +1,49 @@
+<rml>
+<head>
+<link type="text/rcss" href="shell.rcss"/>
+<link type="text/rcss" href="video_options.rcss"/>
+</head>
+<body data-model="video_options">
+<div class="frame sframe" data-class-mission="v.mission">
+<div class="pctitle-left text gamefont_tiny" data-visible="v.title_show">{{v.title_profile}}</div>
+<div class="pctitle-right text gamefont_tiny" data-visible="v.title_show">{{v.title_version}}</div>
+<div class="gamefont_medium">
+<div class="trow" style="top: 13.5dp;">
+<div class="tab" data-for="t : v.tabs1" data-attr-id="'tb_1_' + t.id" data-visible="t.show" data-class-sel="t.sel" data-class-tsmall="t.id == '_tab_mini' || t.id == '_tab_quit'" data-class-tgap="t.id == '_tab_mini'" data-style-opacity="t.a" data-event-click="call('tab')"><div class="tabcap"><div class="caption text">{{t.text}}</div></div></div>
+</div>
+<div class="trow trow2" style="top: 35.5dp;" data-class-t6="v.tabs2_n == 6">
+<div class="tab" data-for="t : v.tabs2" data-attr-id="'tb_2_' + t.id" data-visible="t.show" data-class-sel="t.sel" data-style-opacity="t.a" data-event-click="call('tab')"><div class="tabcap"><div class="caption text">{{t.text}}</div></div></div>
+</div>
+</div>
+<div class="title tg text gamefont_medium">{{v.title_general}}</div>
+<div class="title tc text gamefont_medium">{{v.title_custom}}</div>
+<div class="vcol gamefont_tiny">
+<div class="vrow" data-for="row : v.rows">
+<div class="text vlbl" data-class-locked="row.lock">{{row.label}}</div>
+<input type="range" class="range vrange" data-if="row.kind == 1" data-attr-id="'sl_' + row.id" min="0" max="1000" step="1" data-value="row.sv"/>
+<div class="text vval" data-if="row.kind == 1">{{row.value}}</div>
+<select class="vsel" data-if="row.kind == 2" data-attr-id="'dd_' + row.id" data-value="row.dv"><option data-for="o : v.opts" data-style-display="o.r == row.n ? 'block' : 'none'" data-attr-value="o.k">{{o.text}}</option></select>
+<input type="radio" class="radio vr1" data-if="row.kind == 3" data-attr-id="'rb_' + row.id + '_1'" data-attr-name="'r_' + row.id" value="1" data-checked="row.rv"/>
+<input type="radio" class="radio vr2" data-if="row.kind == 3" data-attr-id="'rb_' + row.id + '_2'" data-attr-name="'r_' + row.id" value="2" data-checked="row.rv"/>
+<div class="text vrt1" data-if="row.kind == 3">{{row.r1}}</div>
+<div class="text vrt2" data-if="row.kind == 3">{{row.r2}}</div>
+</div>
+</div>
+<div class="vcol vc gamefont_tiny">
+<div class="vrow" data-for="row : v.crows">
+<div class="text vlbl" data-class-locked="row.lock">{{row.label}}</div>
+<input type="range" class="range vrange" data-if="row.kind == 1" data-attr-id="'sl_' + row.id" min="0" max="1000" step="1" data-value="row.sv"/>
+<div class="text vval" data-if="row.kind == 1">{{row.value}}</div>
+<select class="vsel" data-if="row.kind == 2" data-attr-id="'dd_' + row.id" data-value="row.dv"><option data-for="o : v.copts" data-style-display="o.r == row.n ? 'block' : 'none'" data-attr-value="o.k">{{o.text}}</option></select>
+<input type="radio" class="radio vr1" data-if="row.kind == 3" data-attr-id="'rb_' + row.id + '_1'" data-attr-name="'r_' + row.id" value="1" data-checked="row.rv"/>
+<input type="radio" class="radio vr2" data-if="row.kind == 3" data-attr-id="'rb_' + row.id + '_2'" data-attr-name="'r_' + row.id" value="2" data-checked="row.rv"/>
+<div class="text vrt1" data-if="row.kind == 3">{{row.r1}}</div>
+<div class="text vrt2" data-if="row.kind == 3">{{row.r2}}</div>
+</div>
+</div>
+<div class="button gamefont_medium sbtn sb0" id="bt_cancel" data-visible="v.bb[0].show" data-class-still="v.bb[0].still &gt; 0" data-style-filter="v.bb[0].still &gt; 0 ? 'opacity(' + v.bb[0].still + ')' : 'none'" data-event-click="call('cancel')"><div class="caption text" style="width: 150dp;">{{v.bb[0].text}}</div></div>
+<div class="button gamefont_medium sbtn sb1" id="bt_autodetect" data-visible="v.bb[1].show" data-class-still="v.bb[1].still &gt; 0" data-style-filter="v.bb[1].still &gt; 0 ? 'opacity(' + v.bb[1].still + ')' : 'none'" data-event-click="call('autodetect')"><div class="caption text" style="width: 225dp;">{{v.bb[1].text}}</div></div>
+<div class="button gamefont_medium sbtn sb2" id="bt_apply" data-visible="v.bb[2].show" data-class-still="v.bb[2].still &gt; 0" data-style-filter="v.bb[2].still &gt; 0 ? 'opacity(' + v.bb[2].still + ')' : 'none'" data-event-click="call('apply')"><div class="caption text" style="width: 150dp;">{{v.bb[2].text}}</div></div>
+</div>
+</body>
+</rml>

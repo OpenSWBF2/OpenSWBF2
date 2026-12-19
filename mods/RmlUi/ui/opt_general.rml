@@ -1,0 +1,71 @@
+<rml>
+<head>
+<link type="text/rcss" href="shell.rcss"/>
+<style>
+.frows { position: absolute; left: 0dp; top: 192.5dp; width: 100%; }
+.frow { position: relative; height: 27dp; }
+.flbl { position: absolute; left: 156dp; top: 5.281dp; width: 180dp; height: 17dp; text-align: right; }
+.fval { position: absolute; left: 615dp; top: 5.281dp; height: 17dp; }
+input.range.frange { position: absolute; left: 400dp; top: 1.5dp; width: 198dp; }
+input.range.frange slidertrack { width: 198dp; }
+input.range.frange sliderbar { width: 18dp; }
+.fr1, .fr2, .fr3 { top: 6.5dp; }
+.fr1 { left: 400dp; }
+.fr2 { left: 509dp; }
+.fr3 { left: 618dp; }
+.frt1, .frt2, .frt3 { position: absolute; top: 5.281dp; width: 71dp; height: 17dp; }
+.frt1 { left: 419dp; }
+.frt2 { left: 528dp; }
+.frt3 { left: 637dp; }
+select.fsel { position: absolute; left: 388dp; top: 5dp; width: 197dp; height: 17dp; }
+select.fsel selectarrow { width: 197dp; height: 17dp; }
+select.fsel selectvalue { position: relative; left: 12dp; top: 0.281dp; width: 180dp; height: 17dp; }
+select.fsel selectbox { margin-left: 12dp; width: 173dp; }
+.mission .frows { top: 337.5dp; }
+.mission .flbl { left: 20.2214vw; width: 22.5vw; }
+.mission .fval { left: 74.3229vw; }
+.mission input.range.frange { left: 50vw; width: 24.75vw; }
+.mission input.range.frange slidertrack { width: 24.75vw; }
+.mission input.range.frange sliderbar { width: 2.25vw; }
+.mission .fr1 { left: 50vw; }
+.mission .fr2 { left: 62.2396vw; }
+.mission .fr3 { left: 74.4792vw; }
+.mission .frt1, .mission .frt2, .mission .frt3 { width: 10.2604vw; }
+.mission .frt1 { left: 50.9896vw; }
+.mission .frt2 { left: 63.2292vw; }
+.mission .frt3 { left: 75.4688vw; }
+.mission select.fsel { left: 49.375vw; }
+</style>
+</head>
+<body data-model="opt_general">
+<div class="frame sframe" data-class-mission="v.mission">
+<div class="pctitle-left text gamefont_tiny" data-visible="v.title_show">{{v.title_profile}}</div>
+<div class="pctitle-right text gamefont_tiny" data-visible="v.title_show">{{v.title_version}}</div>
+<div class="gamefont_medium">
+<div class="trow" style="top: 13.5dp;">
+<div class="tab" data-for="t : v.tabs1" data-attr-id="'tb_1_' + t.id" data-visible="t.show" data-class-sel="t.sel" data-class-tsmall="t.id == '_tab_mini' || t.id == '_tab_quit'" data-class-tgap="t.id == '_tab_mini'" data-style-opacity="t.a" data-event-click="call('tab')"><div class="tabcap"><div class="caption text">{{t.text}}</div></div></div>
+</div>
+<div class="trow trow2" style="top: 35.5dp;" data-class-t6="v.tabs2_n == 6">
+<div class="tab" data-for="t : v.tabs2" data-attr-id="'tb_2_' + t.id" data-visible="t.show" data-class-sel="t.sel" data-style-opacity="t.a" data-event-click="call('tab')"><div class="tabcap"><div class="caption text">{{t.text}}</div></div></div>
+</div>
+</div>
+<div class="frows gamefont_small">
+<div class="frow" data-for="row : v.rows">
+<div class="text flbl" data-class-locked="row.lock">{{row.label}}</div>
+<input type="range" class="range frange" data-if="row.kind == 1" data-attr-id="'sl_' + row.id" min="0" max="1000" step="1" data-value="row.sv"/>
+<div class="text fval" data-if="row.kind == 1">{{row.value}}</div>
+<select class="fsel" data-if="row.kind == 2" data-attr-id="'dd_' + row.id" data-value="row.dv"><option data-for="o : v.opts" data-style-display="o.r == row.n ? 'block' : 'none'" data-attr-value="o.k">{{o.text}}</option></select>
+<input type="radio" class="radio fr1" data-if="row.kind == 3" data-attr-id="'rb_' + row.id + '_1'" data-attr-name="'r_' + row.id" value="1" data-checked="row.rv"/>
+<input type="radio" class="radio fr2" data-if="row.kind == 3" data-attr-id="'rb_' + row.id + '_2'" data-attr-name="'r_' + row.id" value="2" data-checked="row.rv"/>
+<input type="radio" class="radio fr3" data-if="row.kind == 3 &amp;&amp; row.three" data-attr-id="'rb_' + row.id + '_3'" data-attr-name="'r_' + row.id" value="3" data-checked="row.rv"/>
+<div class="text frt1" data-if="row.kind == 3">{{row.r1}}</div>
+<div class="text frt2" data-if="row.kind == 3">{{row.r2}}</div>
+<div class="text frt3" data-if="row.kind == 3 &amp;&amp; row.three">{{row.r3}}</div>
+</div>
+</div>
+<div class="button gamefont_medium sbtn sb0" id="bt_back" data-visible="v.bb[0].show" data-class-still="v.bb[0].still &gt; 0" data-style-filter="v.bb[0].still &gt; 0 ? 'opacity(' + v.bb[0].still + ')' : 'none'" data-event-click="call('back')"><div class="caption text" style="width: 150dp;">{{v.bb[0].text}}</div></div>
+<div class="button gamefont_medium sbtn sb1" id="bt_reset" data-visible="v.bb[1].show" data-class-still="v.bb[1].still &gt; 0" data-style-filter="v.bb[1].still &gt; 0 ? 'opacity(' + v.bb[1].still + ')' : 'none'" data-event-click="call('reset')"><div class="caption text" style="width: 225dp;">{{v.bb[1].text}}</div></div>
+<div class="button gamefont_medium sbtn sb2" id="bt_ok" data-visible="v.bb[2].show" data-class-still="v.bb[2].still &gt; 0" data-style-filter="v.bb[2].still &gt; 0 ? 'opacity(' + v.bb[2].still + ')' : 'none'" data-event-click="call('accept')"><div class="caption text" style="width: 150dp;">{{v.bb[2].text}}</div></div>
+</div>
+</body>
+</rml>

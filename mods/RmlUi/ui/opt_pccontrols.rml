@@ -1,0 +1,94 @@
+<rml>
+<head>
+<link type="text/rcss" href="shell.rcss"/>
+<style>
+.trow.tcol { display: block; left: 44dp; width: 157dp; }
+.tcol .tab { margin-right: 0dp; margin-bottom: 11dp; }
+.crows { position: absolute; left: 0dp; top: 89dp; width: 100%; }
+.crow { position: relative; height: 23dp; }
+.clbl { position: absolute; left: 219dp; top: 5.8655dp; width: 237dp; height: 13dp; text-align: right; }
+.cval { position: absolute; left: 709.6dp; top: 5.8655dp; height: 13dp; }
+input.range.crange { position: absolute; left: 487dp; top: 0dp; width: 198dp; }
+input.range.crange slidertrack { width: 198dp; }
+input.range.crange sliderbar { width: 18dp; }
+.cr1, .cr2 { top: 5dp; }
+.cr1 { left: 490dp; }
+.cr2 { left: 599dp; }
+.crt1, .crt2 { position: absolute; top: 5.8655dp; width: 71dp; height: 13dp; }
+.crt1 { left: 509dp; }
+.crt2 { left: 618dp; }
+.ktitle { position: absolute; left: 170dp; top: 245.186dp; width: 460dp; height: 22dp; text-align: center; }
+.kwin { left: 40dp; top: 275dp; width: 720dp; height: 243dp; }
+.klist { left: 17dp; top: 17.5dp; right: auto; bottom: auto; width: 686dp; height: 207dp; }
+.klist scrollbarvertical { margin-left: 0dp; margin-top: 0.5dp; }
+.krow { position: relative; width: 670dp; height: 23dp; }
+.listrow.krow .kcur { position: absolute; left: 0dp; top: -0.5dp; width: 670dp; height: 33dp; }
+.listrow.krow .kact, .listrow.krow .kkey { position: absolute; top: 6.8655dp; height: 13dp; overflow: hidden; }
+.listrow.krow .kact { left: 10dp; width: 268dp; }
+.listrow.krow .kkey { left: 268dp; width: 402dp; }
+.mission .trow2.tcol { left: 5.625vw; width: 19.7396vw; }
+.mission .tcol .tab { margin-right: 0dp; }
+.mission .crows { top: 113dp; }
+.mission .clbl { left: 28.5417vw; top: 6.036dp; width: 29.6875vw; }
+.mission .cval { left: 88.7104vw; top: 6.036dp; }
+.mission input.range.crange { left: 59.7917vw; width: 24.75vw; }
+.mission input.range.crange slidertrack { width: 24.75vw; }
+.mission input.range.crange sliderbar { width: 2.25vw; }
+.mission .cr1 { left: 61.25vw; }
+.mission .cr2 { left: 73.4896vw; }
+.mission .crt1, .mission .crt2 { top: 6.036dp; width: 10.2604vw; }
+.mission .crt1 { left: 62.2396vw; }
+.mission .crt2 { left: 74.4792vw; }
+.mission .ktitle { left: 38.0208vw; top: 269.05dp; }
+.mission .kwin { left: 5vw; top: 298.75dp; width: 90vw; height: 654dp; }
+.mission .klist { top: 16.5dp; width: 88.2292vw; height: 621dp; }
+.mission .krow { width: 87.3958vw; }
+.mission .listrow.krow .kcur { width: 87.3958vw; }
+.mission .listrow.krow .kact, .mission .listrow.krow .kkey { top: 7.036dp; }
+.mission .listrow.krow .kact { width: 34.9583vw; }
+.mission .listrow.krow .kkey { left: 34.9583vw; width: 52.4375vw; }
+</style>
+</head>
+<body data-model="opt_pccontrols">
+<div class="frame sframe" data-class-mission="v.mission">
+<div class="pctitle-left text gamefont_tiny" data-visible="v.title_show">{{v.title_profile}}</div>
+<div class="pctitle-right text gamefont_tiny" data-visible="v.title_show">{{v.title_version}}</div>
+<div class="gamefont_medium">
+<div class="trow" style="top: 13.5dp;">
+<div class="tab" data-for="t : v.tabs1" data-attr-id="'tb_1_' + t.id" data-visible="t.show" data-class-sel="t.sel" data-class-tsmall="t.id == '_tab_mini' || t.id == '_tab_quit'" data-class-tgap="t.id == '_tab_mini'" data-style-opacity="t.a" data-event-click="call('tab')"><div class="tabcap"><div class="caption text">{{t.text}}</div></div></div>
+</div>
+<div class="trow trow2" style="top: 35.5dp;" data-class-t6="v.tabs2_n == 6">
+<div class="tab" data-for="t : v.tabs2" data-attr-id="'tb_2_' + t.id" data-visible="t.show" data-class-sel="t.sel" data-style-opacity="t.a" data-event-click="call('tab')"><div class="tabcap"><div class="caption text">{{t.text}}</div></div></div>
+</div>
+<div class="trow trow2 tcol" style="top: 91.5dp;">
+<div class="tab" data-for="t : v.tabs3" data-attr-id="'tb_3_' + t.id" data-visible="t.show" data-class-sel="t.sel" data-style-opacity="t.a" data-event-click="call('tab')"><div class="tabcap"><div class="caption text">{{t.text}}</div></div></div>
+</div>
+</div>
+<div class="crows gamefont_tiny">
+<div class="crow" data-for="row : v.rows">
+<div class="text clbl" data-class-locked="row.lock">{{row.label}}</div>
+<input type="range" class="range crange" data-if="row.kind == 1" data-attr-id="'sl_' + row.id" min="0" max="1000" step="1" data-value="row.sv"/>
+<div class="text cval" data-if="row.kind == 1">{{row.value}}</div>
+<input type="radio" class="radio cr1" data-if="row.kind == 3" data-attr-id="'rb_' + row.id + '_1'" data-attr-name="'r_' + row.id" value="1" data-checked="row.rv"/>
+<input type="radio" class="radio cr2" data-if="row.kind == 3" data-attr-id="'rb_' + row.id + '_2'" data-attr-name="'r_' + row.id" value="2" data-checked="row.rv"/>
+<div class="text crt1" data-if="row.kind == 3">{{row.r1}}</div>
+<div class="text crt2" data-if="row.kind == 3">{{row.r2}}</div>
+</div>
+</div>
+<div class="text gamefont_large ktitle">{{v.title_bind}}</div>
+<div class="window gamefont_tiny kwin">
+<div class="scrolllist klist" id="k_list">
+<div class="listrow krow" data-for="item : v.keys" data-attr-id="'li_' + item.n" data-event-click="call('bind')">
+<div class="list-cursor kcur" data-if="item.sel"></div>
+<div class="list-hilight kcur" data-if="item.hover"></div>
+<div class="item text kact" data-class-selected="item.sel">{{item.action}}</div>
+<div class="item text kkey" data-class-selected="item.sel">{{item.key}}</div>
+</div>
+</div>
+</div>
+<div class="button gamefont_medium sbtn sb0" id="bt_back" data-visible="v.bb[0].show" data-class-still="v.bb[0].still &gt; 0" data-style-filter="v.bb[0].still &gt; 0 ? 'opacity(' + v.bb[0].still + ')' : 'none'" data-event-click="call('back')"><div class="caption text" style="width: 150dp;">{{v.bb[0].text}}</div></div>
+<div class="button gamefont_medium sbtn sb1" id="bt_reset" data-visible="v.bb[1].show" data-class-still="v.bb[1].still &gt; 0" data-style-filter="v.bb[1].still &gt; 0 ? 'opacity(' + v.bb[1].still + ')' : 'none'" data-event-click="call('reset')"><div class="caption text" style="width: 225dp;">{{v.bb[1].text}}</div></div>
+<div class="button gamefont_medium sbtn sb2" id="bt_ok" data-visible="v.bb[2].show" data-class-still="v.bb[2].still &gt; 0" data-style-filter="v.bb[2].still &gt; 0 ? 'opacity(' + v.bb[2].still + ')' : 'none'" data-event-click="call('accept')"><div class="caption text" style="width: 150dp;">{{v.bb[2].text}}</div></div>
+</div>
+</body>
+</rml>

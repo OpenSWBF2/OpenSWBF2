@@ -198,8 +198,6 @@ function ifelem_tabmanager_fnUiTabs(this, aLayout, useTab)
 	local rows = this.uiTabRows[slot]
 	local Tabs = ifelem_tabmanager_fnGroup(this, useTab)
 	local bGroup = Tabs and not Tabs.bUiGroupHidden
-	local font = aLayout.font or "gamefont_medium"
-	local fh = ScriptCB_GetFontHeight(font)
 	local i
 	for i = 1, table.getn(aLayout) do
 		local TagName = aLayout[i].tag
@@ -208,25 +206,10 @@ function ifelem_tabmanager_fnUiTabs(this, aLayout, useTab)
 			local hot = (tab.label.uiStyle == "selected")
 			local pulse = hot and (tab == gCurHiliteButton or tab == gCurHiliteButton2 or
 				tab == gCurHiliteButton3 or tab == gCurHiliteButton4)
-			local x = tab.x or tab.uiX
-			local y = tab.y or tab.uiY
-			local bw = math.floor(tab.btnw - 20)
-			local lx = gUi_fnSnapX(gUi_fnSnapX(x) - tab.btnw * 0.5)
-			local ly = gUi_fnSnapY(gUi_fnSnapY(y) - tab.btnh * 0.5)
-			local at = ly + math.floor(tab.btnh) * 0.5 - fh * 0.5
 			local r = rows[i] or {}
 			r.show = true
 			r.id = gUi_fnUStr(TagName)
 			r.text = gUi_fnText(aLayout[i].string)
-			r.x = x
-			r.y = y
-			r.w = tab.btnw
-			r.bw = bw
-			r.al = lx + math.floor(tab.btnw) * 0.5 - bw * 0.5 - 12
-			r.at = at - y
-			r.aw = bw + fh
-			r.ah = fh
-			r.ct = gUi_fnTextTop(font, ly, tab.btnh, "vcenter") - at
 			r.sel = tab.bSelected and true or false
 			r.hot = hot
 			r.pulse = pulse and true or false
@@ -237,7 +220,6 @@ function ifelem_tabmanager_fnUiTabs(this, aLayout, useTab)
 			r.show = false
 			r.id = gUi_fnUStr(TagName)
 			r.text = gUi_fnText("")
-			r.x, r.y, r.w, r.bw, r.al, r.at, r.aw, r.ah, r.ct = 0, 0, 0, 0, 0, 0, 0, 0, 0
 			r.sel = false
 			r.hot = false
 			r.pulse = false
@@ -251,11 +233,6 @@ function ifelem_tabmanager_fnUiTabs(this, aLayout, useTab)
 		i = i + 1
 	end
 	return rows
-end
-
-function ifelem_tabmanager_fnUiTabH(this, useTab)
-	local Tabs = ifelem_tabmanager_fnGroup(this, useTab)
-	return Tabs and Tabs.uiH or 0
 end
 
 function ifelem_tabmanager_fnUiMap(screen, kind, rest)

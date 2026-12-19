@@ -1,0 +1,173 @@
+@spritesheet tips-box
+{
+    src: lvl:loadtipsbox_pieces;
+    resolution: 1x;
+    tb-tl: 0px 0px 12px 12px;
+    tb-t: 12px 0px 104px 12px;
+    tb-tr: 116px 0px 12px 12px;
+    tb-l: 0px 12px 12px 104px;
+    tb-c: 12px 12px 104px 104px;
+    tb-r: 116px 12px 12px 104px;
+    tb-bl: 0px 116px 12px 12px;
+    tb-b: 12px 116px 104px 12px;
+    tb-br: 116px 116px 12px 12px;
+}
+
+body
+{
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    background-color: #000000;
+    white-space: nowrap;
+    font-kerning: none;
+    pointer-events: none;
+}
+
+div
+{
+    display: block;
+}
+
+.text
+{
+    --ink: #C8C8C8;
+    font-family: Arial Black Shell;
+    color: var(--ink);
+    font-effect: blur(1dp var(--ink));
+    font-size: 11.1dp;
+    line-height: 17dp;
+    letter-spacing: 1dp;
+}
+
+.square
+{
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+}
+
+.pic
+{
+    position: absolute;
+    left: 0;
+    top: 50%;
+    width: 100%;
+    transform: translateY(-50%) scaleY(0.75);
+}
+
+.pic img
+{
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+.pic.camp
+{
+    left: 50%;
+    top: 0;
+    width: 133.333vh;
+    height: 100%;
+    margin-left: -66.667vh;
+    transform: none;
+}
+
+.pic.camp img
+{
+    height: 100%;
+}
+
+.ctitle
+{
+    position: absolute;
+    left: 43.7%;
+    top: 16%;
+    width: 40%;
+    text-align: center;
+    transform: translateY(-50%);
+}
+
+.cbrief
+{
+    position: absolute;
+    left: 41%;
+    top: 28.67%;
+    width: 51.5%;
+    white-space: normal;
+    letter-spacing: 2dp;
+}
+
+.tips
+{
+    position: absolute;
+    left: 50%;
+    top: 96dp;
+    margin-left: -132dp;
+    max-width: 420dp;
+    padding: 12dp;
+    decorator: tiled-box(tb-tl, tb-t, tb-tr, tb-l, tb-c, tb-r, tb-bl, tb-b, tb-br);
+}
+
+.tips .text
+{
+    --ink: rgba(155, 171, 207, 210);
+    white-space: normal;
+    letter-spacing: 1.75dp;
+}
+
+.bar
+{
+    position: absolute;
+    left: 0;
+    width: 100%;
+    height: 34dp;
+    background-color: #000000;
+}
+
+.bar.top
+{
+    top: 0;
+}
+
+.bar.bottom
+{
+    bottom: 0;
+}
+
+.col
+{
+    position: absolute;
+    left: 50%;
+    top: 0;
+    width: 720dp;
+    height: 100%;
+    margin-left: -360dp;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.bar.top .text
+{
+    text-transform: uppercase;
+}
+
+.bar.bottom .col
+{
+    justify-content: flex-start;
+}
+
+.loading
+{
+    margin-right: 10dp;
+}
+
+.led
+{
+    flex: none;
+}

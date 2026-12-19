@@ -1,0 +1,85 @@
+<rml>
+<head>
+<link type="text/rcss" href="shell.rcss"/>
+<style>
+.cswin { position: absolute; left: 40dp; width: 720dp; }
+.csw1 { top: 67.5dp; height: 135dp; }
+.csw2 { top: 200.32dp; height: 207.36dp; }
+.csw3 { top: 405dp; height: 108dp; }
+.cscol { position: absolute; width: 352.8dp; }
+.cscl { left: 43.6dp; }
+.cscr { left: 403.6dp; }
+.csst { top: 85dp; }
+.csmd { top: 247dp; }
+.csr { position: relative; width: auto; height: 26dp; }
+.csr .text { position: absolute; height: 17dp; overflow: hidden; }
+.csst .csl { left: 5dp; right: 105.84dp; top: 3.78dp; }
+.csst .csv { right: 5dp; top: 3.78dp; width: 123.48dp; text-align: right; }
+.listrow.csm { position: relative; width: auto; height: 26dp; }
+.listrow.csm .cscur { position: absolute; left: 0dp; right: 0dp; top: 9dp; width: auto; height: 33dp; }
+.listrow.csm .list-hilight { display: none; }
+.listrow.csm:hover .list-hilight { display: block; }
+.listrow.csm .text { position: absolute; left: auto; right: auto; top: 12.78dp; width: auto; height: 17dp; overflow: hidden; }
+.listrow.csm .csl { left: 7dp; right: 158.76dp; }
+.listrow.csm .csv1 { left: 176.4dp; width: 52.92dp; text-align: right; }
+.listrow.csm .csv2 { right: 5dp; width: 141.12dp; text-align: right; }
+.cslab { position: absolute; left: 50dp; top: 220.32dp; width: 710dp; }
+.csinfo.csit { left: 50dp; top: 415dp; width: 684dp; height: 86.4dp; }
+.wtitle.cswt { left: 5.4167vw; right: 6.1979vw; top: 67dp; height: 27dp; padding: 0dp; }
+.cstt { position: absolute; left: 50vw; top: 71.05dp; width: 460dp; margin-left: -230dp; text-align: center; }
+.csbtn { position: absolute; top: 1001dp; height: 19dp; }
+.csbtn .caption { position: absolute; left: 12dp; top: 0.39dp; height: 19dp; text-align: center; }
+#bt_back { left: 5vw; width: 169dp; margin-left: -12dp; }
+#bt_back .caption { width: 150dp; }
+#bt_quit { left: 95vw; width: 199dp; margin-left: -192dp; }
+#bt_quit .caption { width: 180dp; }
+.mission .cswin { left: 5vw; width: 90vw; }
+.mission .csw1 { top: 122.04dp; height: 243dp; }
+.mission .csw2 { top: 360.67dp; height: 373.25dp; }
+.mission .csw3 { top: 729.54dp; height: 194.4dp; }
+.mission .cscol { width: 44.1vw; }
+.mission .cscl { left: 5.45vw; }
+.mission .cscr { left: 50.45vw; }
+.mission .csst { top: 193.54dp; }
+.mission .csmd { top: 490.29dp; }
+.mission .csst .csv { width: 15.435vw; }
+.mission .csst .csl { right: 13.23vw; }
+.mission .listrow.csm .csl { right: 19.845vw; }
+.mission .listrow.csm .csv1 { left: 22.05vw; width: 6.615vw; }
+.mission .listrow.csm .csv2 { width: 17.64vw; }
+.mission .cslab { left: 5vw; right: 5vw; top: 380.67dp; width: auto; margin-left: 10dp; }
+.mission .csinfo.csit { left: 5vw; top: 739.54dp; width: 85.5vw; height: 155.52dp; margin-left: 10dp; }
+</style>
+</head>
+<body data-model="careerstats">
+<div class="frame sframe" data-class-mission="v.mission">
+<div class="gamefont_medium">
+<div class="trow" style="top: 13.5dp;">
+<div class="tab" data-for="t : v.tabs1" data-attr-id="'tb_1_' + t.id" data-visible="t.show" data-class-sel="t.sel" data-class-tsmall="t.id == '_tab_mini' || t.id == '_tab_quit'" data-class-tgap="t.id == '_tab_mini'" data-style-opacity="t.a" data-event-click="call('tab')"><div class="tabcap"><div class="caption text">{{t.text}}</div></div></div>
+</div>
+<div class="trow" style="top: 35.5dp;">
+<div class="tab" data-for="t : v.tabs2" data-attr-id="'tb_2_' + t.id" data-visible="t.show" data-class-sel="t.sel" data-style-opacity="t.a" data-event-click="call('tab')"><div class="tabcap"><div class="caption text">{{t.text}}</div></div></div>
+</div>
+</div>
+<div class="window cswin csw1"></div>
+<div class="window cswin csw2"></div>
+<div class="window cswin csw3"></div>
+<div class="gamefont_small">
+<div class="cscol cscl csst"><div class="csr" data-for="s : v.sl" data-visible="s.show"><div class="text csl">{{s.label}}</div><div class="text cryellow csv">{{s.value}}</div></div></div>
+<div class="cscol cscr csst"><div class="csr" data-for="s : v.sr" data-visible="s.show"><div class="text csl">{{s.label}}</div><div class="text cryellow csv">{{s.value}}</div></div></div>
+<div class="cscol cscl csmd"><div class="listrow csm" data-for="m : v.ml" data-attr-id="'li_l_' + m.n" data-visible="m.show" data-event-click="call('row')"><div class="list-cursor cscur" data-if="m.sel"></div><div class="list-hilight cscur"></div><div class="text csl" data-class-item="!m.sel" data-class-selected="m.sel">{{m.label}}</div><div class="text csv1" data-class-cryellow="!m.sel" data-class-selected="m.sel">{{m.v1}}</div><div class="text csv2" data-class-item="!m.sel" data-class-selected="m.sel">{{m.v2}}</div></div></div>
+<div class="cscol cscr csmd"><div class="listrow csm" data-for="m : v.mr" data-attr-id="'li_r_' + m.n" data-visible="m.show" data-event-click="call('row')"><div class="list-cursor cscur" data-if="m.sel"></div><div class="list-hilight cscur"></div><div class="text csl" data-class-item="!m.sel" data-class-selected="m.sel">{{m.label}}</div><div class="text csv1" data-class-cryellow="!m.sel" data-class-selected="m.sel">{{m.v1}}</div><div class="text csv2" data-class-item="!m.sel" data-class-selected="m.sel">{{m.v2}}</div></div></div>
+</div>
+<div class="gamefont_tiny">
+<div class="text cryellow cslab">{{v.text_medals}}</div>
+<div class="text csinfo csit">{{v.text_info}}</div>
+</div>
+<div class="wtitle cswt gamefont_medium" data-visible="v.tt_show"></div>
+<div class="text gamefont_medium cstt" data-visible="v.tt_show">{{v.tt_text}}</div>
+<div class="gamefont_medium">
+<div class="button csbtn" id="bt_back" data-visible="v.back_show" data-class-focus="v.hot == 'bt_back'" data-event-click="call('press')"><div class="caption text">{{v.back_text}}</div></div>
+<div class="button csbtn" id="bt_quit" data-visible="v.quit_show" data-class-focus="v.hot == 'bt_quit'" data-event-click="call('press')"><div class="caption text">{{v.quit_text}}</div></div>
+</div>
+</div>
+</body>
+</rml>

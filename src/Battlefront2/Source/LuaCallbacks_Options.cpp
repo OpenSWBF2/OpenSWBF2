@@ -15,6 +15,7 @@
 #include "VoiceChatTransport.h"
 #include "PauseMenu.h"
 #include "PlayerProfile.h"
+#include "SettingsStore.h"
 #include "ToolTips.h"
 #include "PebbleFL/Common/PblHashTable.h"
 #include "PebbleFL/Common/PblIndex.h"
@@ -441,7 +442,7 @@ int ScriptCB_SetGameRules(lua_State* L)
 // FUNCTION: SWBF2 0x00597860
 int ScriptCB_GetYAxisFlip(lua_State* L)
 {
-    lua_pushnumber(LuaHelper::mState, (float)GameLoop::GetJoystickYFlip());
+    lua_pushnumber(LuaHelper::mState, (float)SettingsStore::YAxisFlip());
     return 1;
 }
 
@@ -451,14 +452,7 @@ int ScriptCB_SetYAxisFlip(lua_State* L)
     int NumArgs = LuaHelper::GetTop();
     if (NumArgs == 1 && LuaHelper::IsNumber(1))
     {
-        int state = LuaHelper::GetInt(1);
-        GameLoop::SetJoystickYFlip(state);
-        PlayerProfile::tProfile* pProfile = PlayerProfile::GetProfile(PauseMenu::GetPausingJoystick());
-        if (pProfile)
-        {
-            pProfile->NoteBindingChange();
-            pProfile->UpdateProfCRC();
-        }
+        SettingsStore::CommitYAxisFlip(LuaHelper::GetInt(1));
     }
     return 0;
 }
@@ -466,8 +460,7 @@ int ScriptCB_SetYAxisFlip(lua_State* L)
 // FUNCTION: SWBF2 0x00597910
 int ScriptCB_GetMouseTurnAssist(lua_State* L)
 {
-    RawControllerInputs* pJoystick = FLInputManager::s_instance.GetPlayerJoystick(PauseMenu::GetPausingViewport());
-    LuaHelper::PushInt(pJoystick->GetMouseAssist());
+    LuaHelper::PushInt(SettingsStore::MouseTurnAssist());
     return 1;
 }
 
@@ -479,14 +472,7 @@ int ScriptCB_SetControlScale(lua_State* L)
     {
         int iAxis = (int)luaL_checknumber(LuaHelper::mState, 1);
         int iScale = (int)luaL_checknumber(LuaHelper::mState, 2);
-        PlayerProfile::tProfile* pProfile = PlayerProfile::GetProfile(PauseMenu::GetPausingJoystick());
-        if (pProfile && PblInBounds(pProfile->mGameOptions.mControllerScale, iAxis))
-        {
-            int iMode = FLInputManager::s_instance.GetPlayerJoystick(PauseMenu::GetPausingViewport())->GetInputMode();
-            pProfile->mGameOptions.mControllerScale[iAxis][iMode] = (unsigned char)iScale;
-            pProfile->ApplySettings();
-            pProfile->UpdateProfCRC();
-        }
+        SettingsStore::CommitControlScale(iAxis, iScale);
     }
     return 0;
 }
@@ -552,27 +538,25 @@ int ScriptCB_GetGeneralOptions(lua_State* L)
 {
     int iNumArgs = lua_gettop(LuaHelper::mState);
     lua_newtable(LuaHelper::mState);
-    PlayerProfile::tProfile* pProfile = PlayerProfile::GetProfile(PauseMenu::GetPausingJoystick());
-    if (iNumArgs == 0 && pProfile)
+    SettingsStore::GeneralState kState;
+    if (iNumArgs == 0 && SettingsStore::ReadGeneral(kState))
     {
-        PlayerProfile::tGameOpt& rGame = pProfile->mGameOptions;
-        PlayerProfile::tToolTipOpt& rTips = pProfile->mToolTipOptions;
-        LuaHelper::TableWriteVal("bFirstPerson", rGame.mCockpitCam);
-        LuaHelper::TableWriteVal("bFirstPersonFlyer", rGame.mCockpitCamFlyer);
-        LuaHelper::TableWriteVal("bRumble", rGame.mbRumble);
-        LuaHelper::TableWriteVal("bAutoAim", rGame.mbTargetAutoTracking);
-        LuaHelper::TableWriteVal("iFriendlyFire", (int)rGame.mFriendlyFire);
-        LuaHelper::TableWriteVal("bHeroes", rGame.mbHerosEnabled);
-        LuaHelper::TableWriteVal("iDifficulty", (int)rGame.mCurDiffLevel);
-        LuaHelper::TableWriteVal("bToolTips", rTips.mOn);
-        LuaHelper::TableWriteVal("bToolTipAuto", !rTips.mOn && !rTips.mOff);
-        LuaHelper::TableWriteVal("bAimAssist", rGame.mbAimAssist);
-        LuaHelper::TableWriteVal("bStickyReticule", rGame.mbStickyReticule);
-        LuaHelper::TableWriteVal("bFlyerRolling", rGame.mbFlyerRolling);
-        LuaHelper::TableWriteVal("bObjectiveDetails", rGame.mbObjectiveDetails);
-        LuaHelper::TableWriteVal("bMovieSubtitles", rGame.mu8MovieSubtitles != 0);
-        LuaHelper::TableWriteVal("bSoldierHints", rGame.mbSoldierHints);
-        LuaHelper::TableWriteVal("iReticuleAlpha", rGame.mReticuleAlpha);
+        LuaHelper::TableWriteVal("bFirstPerson", kState.bFirstPerson);
+        LuaHelper::TableWriteVal("bFirstPersonFlyer", kState.bFirstPersonFlyer);
+        LuaHelper::TableWriteVal("bRumble", kState.bRumble);
+        LuaHelper::TableWriteVal("bAutoAim", kState.bAutoAim);
+        LuaHelper::TableWriteVal("iFriendlyFire", kState.iFriendlyFire);
+        LuaHelper::TableWriteVal("bHeroes", kState.bHeroes);
+        LuaHelper::TableWriteVal("iDifficulty", kState.iDifficulty);
+        LuaHelper::TableWriteVal("bToolTips", kState.bToolTips);
+        LuaHelper::TableWriteVal("bToolTipAuto", kState.bToolTipAuto);
+        LuaHelper::TableWriteVal("bAimAssist", kState.bAimAssist);
+        LuaHelper::TableWriteVal("bStickyReticule", kState.bStickyReticule);
+        LuaHelper::TableWriteVal("bFlyerRolling", kState.bFlyerRolling);
+        LuaHelper::TableWriteVal("bObjectiveDetails", kState.bObjectiveDetails);
+        LuaHelper::TableWriteVal("bMovieSubtitles", kState.bMovieSubtitles);
+        LuaHelper::TableWriteVal("bSoldierHints", kState.bSoldierHints);
+        LuaHelper::TableWriteVal("iReticuleAlpha", kState.fReticuleAlpha);
     }
     return 1;
 }
@@ -585,70 +569,43 @@ int ScriptCB_SetGeneralOptions(lua_State* L)
         return 0;
     }
 
-    PlayerProfile::tProfile* pProfile = PlayerProfile::GetProfile(PauseMenu::GetPausingJoystick());
-    if (!pProfile)
+    if (!PlayerProfile::GetProfile(PauseMenu::GetPausingJoystick()))
     {
         return 0;
     }
 
-    PlayerProfile::tGameOpt& rGame = pProfile->mGameOptions;
+    SettingsStore::GeneralArgs kArgs;
     bool bVal;
     LuaHelper::TableReadVal("bFirstPerson", bVal);
-    rGame.mCockpitCam = bVal;
+    kArgs.bFirstPerson = bVal;
     LuaHelper::TableReadVal("bFirstPersonFlyer", bVal);
-    rGame.mCockpitCamFlyer = bVal;
+    kArgs.bFirstPersonFlyer = bVal;
     LuaHelper::TableReadVal("bRumble", bVal);
-    rGame.mbRumble = bVal;
+    kArgs.bRumble = bVal;
     LuaHelper::TableReadVal("bAutoAim", bVal);
-    rGame.mbTargetAutoTracking = bVal;
-
-    {
-        int iFriendlyFire = 100;
-        LuaHelper::TableReadVal("iFriendlyFire", iFriendlyFire, false);
-        if (iFriendlyFire != 0 && iFriendlyFire != 100)
-        {
-            iFriendlyFire = 0;
-        }
-        rGame.mFriendlyFire = (unsigned char)iFriendlyFire;
-    }
-
+    kArgs.bAutoAim = bVal;
+    kArgs.iFriendlyFire = 100;
+    LuaHelper::TableReadVal("iFriendlyFire", kArgs.iFriendlyFire, false);
     LuaHelper::TableReadVal("bHeroes", bVal);
-    rGame.mbHerosEnabled = bVal;
+    kArgs.bHeroes = bVal;
     LuaHelper::TableReadVal("bAimAssist", bVal);
-    rGame.mbAimAssist = bVal;
+    kArgs.bAimAssist = bVal;
     LuaHelper::TableReadVal("bStickyReticule", bVal);
-    rGame.mbStickyReticule = bVal;
+    kArgs.bStickyReticule = bVal;
     LuaHelper::TableReadVal("bFlyerRolling", bVal);
-    rGame.mbFlyerRolling = bVal;
+    kArgs.bFlyerRolling = bVal;
     LuaHelper::TableReadVal("bObjectiveDetails", bVal);
-    rGame.mbObjectiveDetails = bVal;
+    kArgs.bObjectiveDetails = bVal;
     LuaHelper::TableReadVal("bMovieSubtitles", bVal);
-    rGame.mu8MovieSubtitles = bVal != 0;
+    kArgs.bMovieSubtitles = bVal;
     LuaHelper::TableReadVal("bSoldierHints", bVal);
-    rGame.mbSoldierHints = bVal != 0;
+    kArgs.bSoldierHints = bVal;
+    kArgs.fReticuleAlpha = 1.0f;
+    LuaHelper::TableReadVal("iReticuleAlpha", kArgs.fReticuleAlpha, false);
+    kArgs.iDifficulty = eDIFFICULTY_MEDIUM;
+    LuaHelper::TableReadVal("iDifficulty", kArgs.iDifficulty, false);
 
-    {
-        float fReticuleAlpha = 1.0f;
-        LuaHelper::TableReadVal("iReticuleAlpha", fReticuleAlpha, false);
-        rGame.mReticuleAlpha = fReticuleAlpha;
-    }
-
-    {
-        int iDifficulty = eDIFFICULTY_MEDIUM;
-        LuaHelper::TableReadVal("iDifficulty", iDifficulty, false);
-        if (iDifficulty < eDIFFICULTY_EASY || iDifficulty >= eDIFFICULTY_LAST)
-        {
-            iDifficulty = eDIFFICULTY_MEDIUM;
-        }
-        if (rGame.mCurDiffLevel != iDifficulty || PlayerPrefs::mAllUserPrefs[0].mDifficulty != iDifficulty)
-        {
-            PlayerPrefs::mAllUserPrefs[0].mDifficulty = (eGAME_DIFFICULTY)iDifficulty;
-            rGame.mCurDiffLevel = (eGAME_DIFFICULTY)iDifficulty;
-        }
-    }
-
-    pProfile->ApplySettings();
-    pProfile->UpdateProfCRC();
+    SettingsStore::CommitGeneral(kArgs);
     return 0;
 }
 
@@ -691,36 +648,8 @@ int ScriptCB_NextToolTipState(lua_State* L)
         PlayerProfile::tProfile* pProfile = PlayerProfile::GetProfile(PauseMenu::GetPausingJoystick());
         if (pProfile)
         {
-            PlayerProfile::tToolTipOpt& rTips = pProfile->mToolTipOptions;
-            if (rTips.mOn)
-            {
-                rTips.mOn = false;
-                rTips.mOff = false;
-                if (ToolTipsDisplay::sInstance)
-                {
-                    ToolTipsDisplay::sInstance->SetAuto();
-                }
-            }
-            else if (rTips.mOff)
-            {
-                rTips.mOn = true;
-                rTips.mOff = false;
-                if (ToolTipsDisplay::sInstance)
-                {
-                    ToolTipsDisplay::sInstance->SetAlwaysOn();
-                }
-            }
-            else
-            {
-                ToolTipsDisplay* pDisplay = ToolTipsDisplay::sInstance;
-                rTips.mOn = false;
-                rTips.mOff = true;
-                if (pDisplay)
-                {
-                    pDisplay->SetAlwaysOff();
-                }
-            }
-            pProfile->UpdateProfCRC();
+            const PlayerProfile::tToolTipOpt& rTips = pProfile->mToolTipOptions;
+            SettingsStore::CommitToolTips(rTips.mOn ? 2 : (rTips.mOff ? 3 : 1));
         }
     }
     return 1;
@@ -734,36 +663,8 @@ int ScriptCB_PrevToolTipState(lua_State* L)
         PlayerProfile::tProfile* pProfile = PlayerProfile::GetProfile(PauseMenu::GetPausingJoystick());
         if (pProfile)
         {
-            PlayerProfile::tToolTipOpt& rTips = pProfile->mToolTipOptions;
-            if (rTips.mOn)
-            {
-                ToolTipsDisplay* pDisplay = ToolTipsDisplay::sInstance;
-                rTips.mOn = false;
-                rTips.mOff = true;
-                if (pDisplay)
-                {
-                    pDisplay->SetAlwaysOff();
-                }
-            }
-            else if (rTips.mOff)
-            {
-                rTips.mOn = false;
-                rTips.mOff = false;
-                if (ToolTipsDisplay::sInstance)
-                {
-                    ToolTipsDisplay::sInstance->SetAuto();
-                }
-            }
-            else
-            {
-                rTips.mOn = true;
-                rTips.mOff = false;
-                if (ToolTipsDisplay::sInstance)
-                {
-                    ToolTipsDisplay::sInstance->SetAlwaysOn();
-                }
-            }
-            pProfile->UpdateProfCRC();
+            const PlayerProfile::tToolTipOpt& rTips = pProfile->mToolTipOptions;
+            SettingsStore::CommitToolTips(rTips.mOn ? 1 : (rTips.mOff ? 2 : 3));
         }
     }
     return 1;
@@ -772,48 +673,10 @@ int ScriptCB_PrevToolTipState(lua_State* L)
 // FUNCTION: SWBF2 0x005981b0
 int ScriptCB_SetToolTipState(lua_State* L)
 {
-    PlayerProfile::tProfile* pProfile = 0;
-    if (lua_gettop(LuaHelper::mState) == 1)
-    {
-        pProfile = PlayerProfile::GetProfile(PauseMenu::GetPausingJoystick());
-    }
-
     int iState = 0;
-    if (pProfile)
+    if (lua_gettop(LuaHelper::mState) == 1 && PlayerProfile::GetProfile(PauseMenu::GetPausingJoystick()))
     {
-        PlayerProfile::tToolTipOpt& rTips = pProfile->mToolTipOptions;
-        int iRequested = (int)luaL_checknumber(LuaHelper::mState, 1);
-        if (iRequested == 1)
-        {
-            rTips.mOn = false;
-            rTips.mOff = true;
-            if (ToolTipsDisplay::sInstance)
-            {
-                ToolTipsDisplay::sInstance->SetAlwaysOff();
-            }
-            iState = 1;
-        }
-        else if (iRequested == 2)
-        {
-            rTips.mOn = false;
-            rTips.mOff = false;
-            if (ToolTipsDisplay::sInstance)
-            {
-                ToolTipsDisplay::sInstance->SetAuto();
-            }
-            iState = 2;
-        }
-        else
-        {
-            rTips.mOn = true;
-            rTips.mOff = false;
-            if (ToolTipsDisplay::sInstance)
-            {
-                ToolTipsDisplay::sInstance->SetAlwaysOn();
-            }
-            iState = 3;
-        }
-        pProfile->UpdateProfCRC();
+        iState = SettingsStore::CommitToolTips((int)luaL_checknumber(LuaHelper::mState, 1));
     }
     lua_pushnumber(LuaHelper::mState, (float)iState);
     return 1;
@@ -886,90 +749,45 @@ int ScriptCB_SetOnlineOpts(lua_State* L)
         return 0;
     }
 
-    bool bAppearOffline = false;
-    bool bVoiceMask = false;
-    int iTVVoiceVol = 10;
-    int iVoiceRecordVol = 10;
-    int iVoicePlayVol = 10;
-    int iPlayersSupported = 3;
-    int iTurnsPerSecond = 20;
-    int iOnlineIcon = 0;
-    bool bAllRegions = false;
-    LuaHelper::TableReadVal("bAppearOffline", bAppearOffline);
-    LuaHelper::TableReadVal("bVoiceMask", bVoiceMask);
-    LuaHelper::TableReadVal("iTVVoiceVol", iTVVoiceVol, false);
-    LuaHelper::TableReadVal("iVoiceRecordVol", iVoiceRecordVol, false);
-    LuaHelper::TableReadVal("iVoicePlayVol", iVoicePlayVol, false);
-    LuaHelper::TableReadVal("iPlayersSupported", iPlayersSupported, false);
-    LuaHelper::TableReadVal("iTurnsPerSecond", iTurnsPerSecond, false);
-    LuaHelper::TableReadVal("iOnlineIcon", iOnlineIcon, false);
-    LuaHelper::TableReadVal("bAllRegions", bAllRegions);
-
-    PlayerProfile::tProfile* pProfile = PlayerProfile::GetCurProfile();
-    if (pProfile)
-    {
-        PlayerProfile::tOnlineOpt& rOnline = pProfile->mOnlineOptions;
-        rOnline.mu8AppearOffline = bAppearOffline;
-        rOnline.mu8VoiceMask = bVoiceMask;
-        rOnline.mu8VoiceToTVVol = (unsigned char)iTVVoiceVol;
-        rOnline.mu8VoiceRecordVol = (unsigned char)iVoiceRecordVol;
-        rOnline.mu8VoicePlayVol = (unsigned char)iVoicePlayVol;
-        rOnline.mu8PlayersSupported = (unsigned char)iPlayersSupported;
-        rOnline.mu8TurnsPerSecond = (unsigned char)iTurnsPerSecond;
-        rOnline.mOnlineIcon = (unsigned char)iOnlineIcon;
-        rOnline.mShowAllRegions = bAllRegions;
-        pProfile->ApplySettings();
-        pProfile->UpdateProfCRC();
-    }
+    SettingsStore::OnlineState kState;
+    kState.bAppearOffline = false;
+    kState.bVoiceMask = false;
+    kState.iTVVoiceVol = 10;
+    kState.iVoiceRecordVol = 10;
+    kState.iVoicePlayVol = 10;
+    kState.iPlayersSupported = 3;
+    kState.iTurnsPerSecond = 20;
+    kState.iOnlineIcon = 0;
+    kState.bAllRegions = false;
+    LuaHelper::TableReadVal("bAppearOffline", kState.bAppearOffline);
+    LuaHelper::TableReadVal("bVoiceMask", kState.bVoiceMask);
+    LuaHelper::TableReadVal("iTVVoiceVol", kState.iTVVoiceVol, false);
+    LuaHelper::TableReadVal("iVoiceRecordVol", kState.iVoiceRecordVol, false);
+    LuaHelper::TableReadVal("iVoicePlayVol", kState.iVoicePlayVol, false);
+    LuaHelper::TableReadVal("iPlayersSupported", kState.iPlayersSupported, false);
+    LuaHelper::TableReadVal("iTurnsPerSecond", kState.iTurnsPerSecond, false);
+    LuaHelper::TableReadVal("iOnlineIcon", kState.iOnlineIcon, false);
+    LuaHelper::TableReadVal("bAllRegions", kState.bAllRegions);
+    SettingsStore::CommitOnline(kState);
     return 0;
 }
 
 // FUNCTION: SWBF2 0x005985c0
 int ScriptCB_GetOnlineOpts(lua_State* L)
 {
-    bool bAppearOffline = false;
-    bool bVoiceMask = false;
-    int iTVVoiceVol = 10;
-    int iVoiceRecordVol = 10;
-    int iVoicePlayVol = 10;
-    int iPlayersSupported = 0;
-    int iTurnsPerSecond = 0;
-    int iOnlineIcon = 0;
-    bool bAllRegions = false;
-
-    PlayerProfile::tProfile* pProfile = PlayerProfile::GetCurProfile();
-    if (pProfile)
-    {
-        PlayerProfile::tOnlineOpt& rOnline = pProfile->mOnlineOptions;
-        bAppearOffline = rOnline.mu8AppearOffline != 0;
-        bVoiceMask = rOnline.mu8VoiceMask != 0;
-        iTVVoiceVol = rOnline.mu8VoiceToTVVol;
-        iVoiceRecordVol = rOnline.mu8VoiceRecordVol;
-        iVoicePlayVol = rOnline.mu8VoicePlayVol;
-        iPlayersSupported = rOnline.mu8PlayersSupported;
-        iTurnsPerSecond = rOnline.mu8TurnsPerSecond;
-        iOnlineIcon = rOnline.mOnlineIcon;
-        bAllRegions = rOnline.mShowAllRegions != 0;
-        if (iPlayersSupported >= 9)
-        {
-            iPlayersSupported = 8;
-        }
-    }
-    if (iTurnsPerSecond == 0)
-    {
-        iTurnsPerSecond = 20;
-    }
+    SettingsStore::OnlineState kState;
+    SettingsStore::ReadOnline(kState);
 
     lua_newtable(LuaHelper::mState);
-    LuaHelper::TableWriteVal("bAppearOffline", bAppearOffline);
-    LuaHelper::TableWriteVal("bVoiceMask", bVoiceMask);
-    LuaHelper::TableWriteVal("iTVVoiceVol", iTVVoiceVol);
-    LuaHelper::TableWriteVal("iVoiceRecordVol", iVoiceRecordVol);
-    LuaHelper::TableWriteVal("iVoicePlayVol", iVoicePlayVol);
-    LuaHelper::TableWriteVal("iPlayersSupported", iPlayersSupported);
-    LuaHelper::TableWriteVal("iTurnsPerSecond", iTurnsPerSecond);
-    LuaHelper::TableWriteVal("iOnlineIcon", iOnlineIcon);
-    LuaHelper::TableWriteVal("bAllRegions", bAllRegions);
+    LuaHelper::TableWriteVal("bAppearOffline", kState.bAppearOffline);
+    LuaHelper::TableWriteVal("bVoiceMask", kState.bVoiceMask);
+    LuaHelper::TableWriteVal("iTVVoiceVol", kState.iTVVoiceVol);
+    LuaHelper::TableWriteVal("iVoiceRecordVol", kState.iVoiceRecordVol);
+    LuaHelper::TableWriteVal("iVoicePlayVol", kState.iVoicePlayVol);
+    LuaHelper::TableWriteVal("iPlayersSupported", kState.iPlayersSupported);
+    LuaHelper::TableWriteVal("iTurnsPerSecond", kState.iTurnsPerSecond);
+    LuaHelper::TableWriteVal("iOnlineIcon", kState.iOnlineIcon);
+    LuaHelper::TableWriteVal("bAllRegions", kState.bAllRegions);
     return 1;
 }
 
@@ -1453,15 +1271,7 @@ int ScriptCB_SetMouseTurnAssist(lua_State*)
 {
     if (LuaHelper::GetTop() == 1 && LuaHelper::IsNumber(1))
     {
-        int bAssist = LuaHelper::GetInt(1);
-        RawControllerInputs* pJoystick = FLInputManager::s_instance.GetPlayerJoystick(PauseMenu::GetPausingViewport());
-        pJoystick->SetMouseAssist(bAssist == 1, pJoystick->GetInputMode());
-        PlayerProfile::tProfile* pProfile = PlayerProfile::GetProfile(PauseMenu::GetPausingJoystick());
-        if (pProfile)
-        {
-            pProfile->NoteBindingChange();
-            pProfile->UpdateProfCRC();
-        }
+        SettingsStore::CommitMouseTurnAssist(LuaHelper::GetInt(1));
     }
     return 0;
 }
@@ -1475,11 +1285,7 @@ int ScriptCB_GetControlScale(lua_State*)
     if (pProfile)
     {
         int iAxis = (int)luaL_checknumber(LuaHelper::mState, 1);
-        RawControllerInputs* pJoystick = FLInputManager::s_instance.GetPlayerJoystick(PauseMenu::GetPausingViewport());
-        if (PblInBounds(pProfile->mGameOptions.mControllerScale, iAxis))
-        {
-            iScale = pProfile->mGameOptions.mControllerScale[iAxis][pJoystick->GetInputMode()];
-        }
+        iScale = SettingsStore::ControlScale(pProfile, iAxis);
     }
     lua_pushnumber(LuaHelper::mState, (float)iScale);
     return 1;

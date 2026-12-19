@@ -997,7 +997,7 @@ PropertyIdSet ElementStyle::ComputeValues(Style::ComputedValues& values, const S
 	{
 		RMLUI_ZoneScopedN("FontFaceHandle");
 		values.font_face_handle(
-			GetFontEngineInterface()->GetFontFaceHandle(values.font_family(), values.font_style(), values.font_weight(), (int)values.font_size()));
+			GetFontEngineInterface()->GetFontFaceHandle(values.font_family(), values.font_style(), values.font_weight(), (int)(values.font_size() + 0.5f)));
 	}
 
 	// Next, pass inheritable dirty properties onto our children

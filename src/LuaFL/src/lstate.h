@@ -73,6 +73,7 @@ typedef struct global_State {
   Mbuffer buff;
   lu_mem GCthreshold;
   lu_mem nblocks;
+  lu_mem GClimit;
   lua_CFunction panic;
   TObject _registry;
   TObject _defaultmeta;

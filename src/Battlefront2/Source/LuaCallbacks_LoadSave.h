@@ -72,6 +72,9 @@ int ScriptCB_IsMissionSetupSaved(lua_State* L);
 
 int ScriptCB_HasProfileChanged(lua_State* L);
 
+void MarkProfileForCancel();
+void ReloadProfileForCancel();
+
 void InitLoadSave();
 
 void LoadMetagameDoneCallback();

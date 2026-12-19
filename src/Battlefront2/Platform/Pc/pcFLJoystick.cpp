@@ -9,6 +9,7 @@
 #include "Battlefront2/Source/NetGame.h"
 #include "Battlefront2/Source/PauseMenu.h"
 #include "Battlefront2/Source/PlayerProfile.h"
+#include "Battlefront2/Source/UiSystem.h"
 #include "RedEngineFL/input/RedJoystick.h"
 #include "RedEngineFL/input/RedKeyboard.h"
 #include "RedEngineFL/input/RedMouse.h"
@@ -885,8 +886,13 @@ void RawControllerInputs::ReadLatest(float fDeltaTime)
         }
     }
 
+    const bool bUiMouse = UiSystem::OwnsMouse();
     for (int i = 64; i < 76; i++)
     {
+        if (bUiMouse && (i == 66 || i == 74 || i == 75))
+        {
+            continue;
+        }
         m_pGuiInputs->Set(s_defUIBindings[i].mKeyA, mRawInputFloat[0][i]);
         m_pGuiInputs->Set(s_defUIBindings[i].mKeyB, mRawInputFloat[0][i]);
     }
@@ -926,9 +932,18 @@ void RawControllerInputs::StandardInputProcess()
 
     bool bLocked = false;
 
+    const bool bUiKeys = UiSystem::WantsKeys();
+    const bool bEscSwallowed = UiSystem::IsEscSwallowed();
+    const bool bAcceptSwallowed = UiSystem::IsAcceptSwallowed();
     for (unsigned char i = 0; i < 144; i++)
     {
-        if (_redKeyboard->IsKeyDown((unsigned char)RedKeyTo_BindID[i]))
+        const unsigned char ucKey = (unsigned char)RedKeyTo_BindID[i];
+        const bool bAccept = ucKey == DIK_RETURN || ucKey == DIK_NUMPADENTER;
+        if (ucKey == DIK_ESCAPE ? bEscSwallowed : bAccept ? bAcceptSwallowed : bUiKeys)
+        {
+            continue;
+        }
+        if (_redKeyboard->IsKeyDown(ucKey))
         {
             m_pGuiInputs->Set(sKeyboardGuiBindings[i].mKeyA, 1.0f);
             m_pGuiInputs->Set(sKeyboardGuiBindings[i].mKeyB, 1.0f);

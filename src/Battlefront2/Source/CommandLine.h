@@ -46,6 +46,7 @@ extern char gUiDumpDir[260];
 extern char gUiDumpList[1024];
 extern char gUiDumpState[260];
 extern bool gUiDumpShow;
+extern bool gUiDumpFrame;
 extern bool gUiDumpHidden;
 extern unsigned int gUiDumpUpdates;
 extern char* gUiDumpStateBuf;

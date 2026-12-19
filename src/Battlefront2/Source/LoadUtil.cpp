@@ -58,7 +58,9 @@
 #include "RedEngineFL/Application/RedTerrain.h"
 
 #include "PortalReader.h"
+#include "pcCrash.h"
 #include "Battlefront2/Platform/Pc/pcProgress.h"
+#include "RedEngineFL/Util/RedLog.h"
 
 void PumpWaitingMessages();
 extern HWND hGlobalWnd;
@@ -637,6 +639,31 @@ bool LoadUtil::ReadDataFile(char const* pName, unsigned int const* puiIds, unsig
                             unsigned int uiCount, char const** ppNames)
 {
     return ReadDataFileOnHeap(pName, __RedTempHeap, puiIds, uiIdCount, puiHashes, uiCount, ppNames);
+}
+
+void LoadUtil::ReadRequiredDataFile(char const* pName)
+{
+    if (ReadDataFile(pName, 0, 0, 0, 0, 0))
+    {
+        return;
+    }
+    char acPath[0x100];
+    MakeDataFilePath(pName, DownloadableContent::GetContentDirectory(), acPath);
+    char acFull[MAX_PATH];
+    char* pcFile = 0;
+    const DWORD dwLength = GetFullPathNameA(acPath, sizeof(acFull), acFull, &pcFile);
+    if (dwLength == 0 || dwLength >= sizeof(acFull) || !pcFile)
+    {
+        strlcpy(acFull, acPath, sizeof(acFull));
+        pcFile = acFull;
+    }
+    char acFolder[MAX_PATH];
+    strlcpy(acFolder, acFull, (size_t)(pcFile - acFull) + 1);
+    char acReason[0x200];
+    _snprintf(acReason, sizeof(acReason) - 1, "Missing game data: %s was not found in %s", pcFile, acFolder);
+    acReason[sizeof(acReason) - 1] = '\0';
+    LOG(LogLoad, Fatal, "%s", acReason);
+    pcCrash::FatalMessageExit(acReason);
 }
 
 // FUNCTION: SWBF2 0x0057aa60

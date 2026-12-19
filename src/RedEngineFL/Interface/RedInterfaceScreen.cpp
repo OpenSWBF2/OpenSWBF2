@@ -7,6 +7,7 @@
 #include "RedInterfaceScreen.h"
 #include "RedBitmapElement.h"
 #include "RedBorderElement.h"
+#include "RedMaskedBitmapElement.h"
 #include "RedTextElement.h"
 #include "RedEngineFL/Util/RedLog.h"
 #include "Red3DModelElementLite.h"
@@ -178,6 +179,7 @@ RedScreenGroupElement::RedScreenGroupElement(const char* pcName)
     m_bUsePerspectiveHack = false;
     m_bHudReferenceLayout = false;
     m_bReferenceLayout = false;
+    m_bCppHud = false;
 
     m_fScreenRelativeY = 0.0f;
     m_fScreenRelativeX = 0.0f;
@@ -190,6 +192,7 @@ RedScreenGroupElement::RedScreenGroupElement()
     m_bUsePerspectiveHack = false;
     m_bHudReferenceLayout = false;
     m_bReferenceLayout = false;
+    m_bCppHud = false;
 
     m_fScreenRelativeY = 0.0f;
     m_fScreenRelativeX = 0.0f;
@@ -455,6 +458,12 @@ float RedInterfaceScreen::GetHudUserScale()
     return (float)DisplayCfg::gDisplay.uiHudScale / 100.0f;
 }
 
+float RedInterfaceScreen::GetHudElementScale()
+{
+    const float fFit = GetHudAreaWidth() / kHudDesignWidth;
+    return GetHudUserScale() * (fFit < 1.0f ? fFit : 1.0f);
+}
+
 float RedInterfaceScreen::GetHudLeftRelative()
 {
     return GetHudAnchorLeft() / (float)GetScreenWidth();
@@ -529,7 +538,7 @@ static void SnapToPixels(PblMatrix& rContext)
 }
 
 static void ProjectRectPoint(const PblMatrix& mContext, float fLocalX, float fLocalY, float& rfX,
-                             float& rfY)
+                             float& rfY, float& rfInvZ)
 {
     const float fX = fLocalX * mContext.m[0][0] + fLocalY * mContext.m[1][0] + mContext.m[3][0];
     const float fY = fLocalX * mContext.m[0][1] + fLocalY * mContext.m[1][1] + mContext.m[3][1];
@@ -539,6 +548,14 @@ static void ProjectRectPoint(const PblMatrix& mContext, float fLocalX, float fLo
     const float fNY = fY * RedHotSpot::s_fCotHalfFOVy * fInvZ;
     rfX = (fNX + 1.0f) * (float)RedInterfaceScreen::GetScreenWidth() * 0.5f;
     rfY = (1.0f - fNY) * (float)RedInterfaceScreen::GetScreenHeight() * 0.5f;
+    rfInvZ = fInvZ;
+}
+
+static void ProjectRectPoint(const PblMatrix& mContext, float fLocalX, float fLocalY, float& rfX,
+                             float& rfY)
+{
+    float fInvZ;
+    ProjectRectPoint(mContext, fLocalX, fLocalY, rfX, rfY, fInvZ);
 }
 
 void RedInterfaceScreen::ProjectRectBox(const PblMatrix& mContext, float fLeft, float fTop,
@@ -562,6 +579,104 @@ void RedInterfaceScreen::ProjectRectBox(const PblMatrix& mContext, float fLeft, 
     rfY0 = fY0;
     rfX1 = fX1;
     rfY1 = fY1;
+}
+
+void RedInterfaceScreen::ProjectDrawnBox(const PblMatrix& mContext, float fLeft, float fTop,
+                                         float fRight, float fBottom, float* pfBox,
+                                         float* pfShadow)
+{
+    const float afLocal[4][2] = {
+        { fLeft, fTop }, { fRight, fTop }, { fLeft, fBottom }, { fRight, fBottom }
+    };
+    const float fW = (float)GetScreenWidth();
+    const float fH = (float)GetScreenHeight();
+    for (unsigned int i = 0; i < 4; ++i)
+    {
+        float fX, fY, fInvZ;
+        ProjectRectPoint(mContext, afLocal[i][0], afLocal[i][1], fX, fY, fInvZ);
+        const float fSX = fX + fW * fInvZ;
+        const float fSY = fY + fH * fInvZ;
+        pfBox[0] = i && pfBox[0] < fX ? pfBox[0] : fX;
+        pfBox[1] = i && pfBox[1] < fY ? pfBox[1] : fY;
+        pfBox[2] = i && pfBox[2] > fX ? pfBox[2] : fX;
+        pfBox[3] = i && pfBox[3] > fY ? pfBox[3] : fY;
+        pfShadow[0] = i && pfShadow[0] < fSX ? pfShadow[0] : fSX;
+        pfShadow[1] = i && pfShadow[1] < fSY ? pfShadow[1] : fSY;
+        pfShadow[2] = i && pfShadow[2] > fSX ? pfShadow[2] : fSX;
+        pfShadow[3] = i && pfShadow[3] > fSY ? pfShadow[3] : fSY;
+    }
+}
+
+void RedInterfaceScreen::ProjectPoint(const PblMatrix& mContext, float fLocalX, float fLocalY,
+                                      float& rfX, float& rfY, float& rfShadowX, float& rfShadowY)
+{
+    float fInvZ;
+    ProjectRectPoint(mContext, fLocalX, fLocalY, rfX, rfY, fInvZ);
+    rfShadowX = rfX + (float)GetScreenWidth() * fInvZ;
+    rfShadowY = rfY + (float)GetScreenHeight() * fInvZ;
+}
+
+bool RedInterfaceScreen::ProjectModelBox(Red3DModelElementLite& rModel, const PblMatrix& mContext,
+                                         float* pfBox)
+{
+    return ProjectModelBox(rModel, mContext, RedRenderer::m_mSceneViewProjection, pfBox);
+}
+
+static PblMatrix samDrawnViewProj[2];
+static bool sabDrawnViewProj[2];
+
+bool RedInterfaceScreen::DrawnViewProjection(bool bFull, PblMatrix& rViewProj)
+{
+    const unsigned int uiSlot = bFull ? 1 : 0;
+    if (!sabDrawnViewProj[uiSlot])
+    {
+        return false;
+    }
+    rViewProj = samDrawnViewProj[uiSlot];
+    return true;
+}
+
+bool RedInterfaceScreen::ProjectModelBox(Red3DModelElementLite& rModel, const PblMatrix& mContext,
+                                         const PblMatrix& mViewProj, float* pfBox)
+{
+    const PblBox* pBounds = rModel.GetLocalBounds();
+    if (!pBounds)
+    {
+        return false;
+    }
+    PblMatrix mWorld;
+    rModel.GetDrawMatrix(mContext, mWorld);
+    const float fShift = rModel.GetScreenShiftX();
+    const float fW = (float)GetScreenWidth();
+    const float fH = (float)GetScreenHeight();
+    for (unsigned int i = 0; i < 8; ++i)
+    {
+        const PblVector3 vLocal((i & 1) ? pBounds->_vMax.x : pBounds->_vMin.x,
+                                (i & 2) ? pBounds->_vMax.y : pBounds->_vMin.y,
+                                (i & 4) ? pBounds->_vMax.z : pBounds->_vMin.z);
+        const PblVector3 vWorld = mWorld.ApplyTransform(vLocal);
+        float afClip[4];
+        for (unsigned int j = 0; j < 4; ++j)
+        {
+            afClip[j] = vWorld.x * mViewProj.m[0][j] + vWorld.y * mViewProj.m[1][j] +
+                        vWorld.z * mViewProj.m[2][j] + mViewProj.m[3][j];
+        }
+        if (afClip[3] <= 0.0f)
+        {
+            pfBox[0] = 0.0f;
+            pfBox[1] = 0.0f;
+            pfBox[2] = fW;
+            pfBox[3] = fH;
+            return true;
+        }
+        const float fX = (afClip[0] / afClip[3] + fShift + 1.0f) * fW * 0.5f;
+        const float fY = (1.0f - afClip[1] / afClip[3]) * fH * 0.5f;
+        pfBox[0] = i && pfBox[0] < fX ? pfBox[0] : fX;
+        pfBox[1] = i && pfBox[1] < fY ? pfBox[1] : fY;
+        pfBox[2] = i && pfBox[2] > fX ? pfBox[2] : fX;
+        pfBox[3] = i && pfBox[3] > fY ? pfBox[3] : fY;
+    }
+    return true;
 }
 
 static void ProjectRectBox(const PblMatrix& mContext, float fLeft, float fTop, float fRight,
@@ -632,7 +747,7 @@ struct DumpFileVisitor : RedLayoutVisitor
 
     virtual void Visit(RedInterfaceElement* pElement, const char* pcScreen, unsigned int uiGroup,
                        const char* pcPath, const PblMatrix& mContext, float fSX, float fSY,
-                       bool, bool bVisible, unsigned char ucAlpha)
+                       bool, bool bVisible, unsigned char ucAlpha, const RedColor&)
     {
         DumpRectLine(mFile, pElement, mContext, pcScreen, uiGroup, pcPath, bVisible, ucAlpha, fSX,
                      fSY);
@@ -641,7 +756,8 @@ struct DumpFileVisitor : RedLayoutVisitor
 
 static void LogRectTree(RedInterfaceElement* pElement, const PblMatrix& mParent, const char* pcScreen,
                         unsigned int uiGroup, int iPersp, char* pcPath, size_t uiLen, size_t uiCap,
-                        RedLayoutVisitor* pDump, bool bVisible, int iParentAlpha)
+                        RedLayoutVisitor* pDump, bool bVisible, int iParentAlpha,
+                        const RedColor& kParent)
 {
     PblMatrix mContext = pElement->GetMatrix() * mParent;
     SnapToPixels(mContext);
@@ -665,15 +781,18 @@ static void LogRectTree(RedInterfaceElement* pElement, const PblMatrix& mParent,
     const float fSY = sqrtf((fBX - fOX) * (fBX - fOX) + (fBY - fOY) * (fBY - fOY));
     ProjectRectPoint(mContext, 0.0f, 0.0f, fOX, fOY);
 
-    bVisible = bVisible && pElement->IsEnabled();
+    bVisible = bVisible && (pElement->IsEnabled() || (pDump && pDump->HeldVisible() && pElement->IsHeld()));
     const unsigned char ucAlpha = iParentAlpha < 0
                                       ? pElement->m_color.a
                                       : (unsigned char)((iParentAlpha * pElement->m_color.a) / 255);
+    RedColor kColor = pElement->m_color;
+    kColor.a = ucAlpha;
+    kColor *= kParent;
     char acRect[96] = "-";
     if (pDump)
     {
         pDump->Visit(pElement, pcScreen, uiGroup, uiLen ? pcPath : "root", mContext, fSX, fSY,
-                     pElement->IsEnabled(), bVisible, ucAlpha);
+                     pElement->IsEnabled(), bVisible, ucAlpha, kColor);
     }
     else if (pElement->IsBitmap())
     {
@@ -699,6 +818,7 @@ static void LogRectTree(RedInterfaceElement* pElement, const PblMatrix& mParent,
         return;
     }
     RedGroupElement* pGroup = static_cast<RedGroupElement*>(pElement);
+    kColor.a = 0xFF;
     unsigned int uiChild = 0;
     for (PblList<RedInterfaceElement>::Itor it = pGroup->m_children.Begin();
          it != pGroup->m_children.End(); ++it, ++uiChild)
@@ -714,8 +834,79 @@ static void LogRectTree(RedInterfaceElement* pElement, const PblMatrix& mParent,
             }
         }
         LogRectTree(it, mContext, pcScreen, uiGroup, iPersp, pcPath, uiNext, uiCap, pDump, bVisible,
-                    pGroup->GetPropagateAlpha() ? (int)ucAlpha : -1);
+                    pGroup->GetPropagateAlpha() ? (int)ucAlpha : -1, kColor);
         pcPath[uiLen] = '\0';
+    }
+}
+
+bool RedInterfaceElement::sRenderHooksDone;
+
+static const RedInterfaceElement* spMirrorGroup[RedInterfaceScreen::kMirrorPasses];
+static RedMirrorVisitor* spMirrorVisitor[RedInterfaceScreen::kMirrorPasses];
+
+void RedInterfaceScreen::SetMirror(unsigned int uiPass, const RedInterfaceElement* pGroup,
+                                   RedMirrorVisitor* pVisitor)
+{
+    if (uiPass < kMirrorPasses)
+    {
+        spMirrorGroup[uiPass] = pGroup;
+        spMirrorVisitor[uiPass] = pVisitor;
+    }
+}
+
+static bool RunRenderHooks(RedInterfaceElement* pElement)
+{
+    if (pElement->IsBitmap())
+    {
+        if (!pElement->IsMaskedBitmap() ||
+            static_cast<RedMaskedBitmapElement*>(pElement)->UsesBitmapPath())
+        {
+            static_cast<RedBitmapElement*>(pElement)->RunRenderHook();
+        }
+        return true;
+    }
+    if (pElement->IsBorderElement())
+    {
+        static_cast<RedBorderElement*>(pElement)->RunRenderHook();
+        return true;
+    }
+    return false;
+}
+
+static void MirrorTree(RedInterfaceElement* pElement, const PblMatrix& mParent,
+                       const RedColor& kParent, int iParentAlpha, RedMirrorVisitor& rVisitor,
+                       const char* pcScreen, unsigned int uiGroup)
+{
+    if (!pElement->IsEnabled())
+    {
+        return;
+    }
+    PblMatrix mContext = pElement->GetMatrix() * mParent;
+    SnapToPixels(mContext);
+    mContext.m[3][3] = 1.0f;
+    const unsigned char ucAlpha = iParentAlpha < 0
+                                      ? pElement->m_color.a
+                                      : (unsigned char)((iParentAlpha * pElement->m_color.a) / 255);
+    RedColor kColor = pElement->m_color;
+    kColor.a = ucAlpha;
+    kColor *= kParent;
+    if (!pElement->IsGroup() && !RunRenderHooks(pElement) && pElement->IsText())
+    {
+        static_cast<RedTextElement*>(pElement)->RunRenderHook(kColor.a);
+    }
+    rVisitor.Visit(pElement, pcScreen, uiGroup, "", mContext, 0.0f, 0.0f, true, true, ucAlpha,
+                   kColor);
+    if (!pElement->IsGroup())
+    {
+        return;
+    }
+    RedGroupElement* pGroup = static_cast<RedGroupElement*>(pElement);
+    kColor.a = 0xFF;
+    const int iChildAlpha = pGroup->GetPropagateAlpha() ? (int)ucAlpha : -1;
+    for (PblList<RedInterfaceElement>::Itor it = pGroup->m_children.Begin();
+         it != pGroup->m_children.End(); ++it)
+    {
+        MirrorTree(it, mContext, kColor, iChildAlpha, rVisitor, pcScreen, uiGroup);
     }
 }
 
@@ -859,13 +1050,37 @@ void RedInterfaceScreen::RenderGroups(RedLayoutVisitor* pDump, const char* pcDum
             char acPath[128] = "";
             LogRectTree(pGroup, bPerspective ? mPerspective : mScreen,
                         pDump ? pcDumpScreen : acRectScreen, uiRectGroup, (int)bPerspective, acPath,
-                        0, sizeof(acPath), pDump, true, -1);
+                        0, sizeof(acPath), pDump, true, -1, RedColor::WHITE);
         }
         ++uiRectGroup;
-        if (!pDump)
+        if (pDump)
         {
-            it->Render(it->m_bUsePerspectiveHack ? mPerspective : mScreen, RedColor::WHITE);
+            continue;
         }
+        RedMirrorVisitor* pMirror = 0;
+        unsigned int uiPass = 0;
+        for (; uiPass < kMirrorPasses; ++uiPass)
+        {
+            if (spMirrorVisitor[uiPass] && (spMirrorGroup[uiPass] == pGroup ||
+                (uiPass == kCppHudPass && pGroup->m_bCppHud)))
+            {
+                pMirror = spMirrorVisitor[uiPass];
+                break;
+            }
+        }
+        const PblMatrix& mGroup = it->m_bUsePerspectiveHack ? mPerspective : mScreen;
+        if (!pMirror || !pGroup->IsEnabled())
+        {
+            it->Render(mGroup, RedColor::WHITE);
+            continue;
+        }
+        MirrorTree(pGroup, mGroup, RedColor::WHITE, -1, *pMirror,
+                   this == &s_screenFull ? "full" : "view0", uiRectGroup - 1);
+        pMirror->Visited(uiPass);
+        RedInterfaceElement::sRenderHooksDone = true;
+        it->Render(mGroup, RedColor::WHITE);
+        RedInterfaceElement::sRenderHooksDone = false;
+        pMirror->Rendered(uiPass);
     }
 }
 
@@ -886,6 +1101,10 @@ void RedInterfaceElement::Render(const PblMatrix& mParent, const RedColor& color
     if (!IsMirrored())
     {
         RenderUsingContext(mContext, m_color * color);
+    }
+    else if (!sRenderHooksDone)
+    {
+        RunRenderHooks(this);
     }
 
     if (m_pHotSpot)
@@ -918,6 +1137,12 @@ void RedInterfaceScreen::Render() const
     RedRenderer::pcSetNearSceneEnd(0.0f);
     RedRenderer::BeginScene();
     RedHotSpot::UpdateCamera();
+    if (this == &s_screenFull || this == FLRenderer::m_pViewInterfaceScreen[0])
+    {
+        const unsigned int uiSlot = this == &s_screenFull ? 1 : 0;
+        samDrawnViewProj[uiSlot] = RedRenderer::m_mSceneViewProjection;
+        sabDrawnViewProj[uiSlot] = true;
+    }
 
     RenderGroups(0, 0);
 

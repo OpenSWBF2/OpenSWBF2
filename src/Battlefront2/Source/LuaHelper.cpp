@@ -494,6 +494,47 @@ bool LuaHelper::CallTableProcWThis(char const* pcTable, char const* pcFunc, char
     return true;
 }
 
+static void PushCallArg(const LuaHelper::CallArg& kArg)
+{
+    if (kArg.iKind == LuaHelper::CALLARG_NUMBER)
+    {
+        lua_pushnumber(LuaHelper::mState, (lua_Number)kArg.dNumber);
+    }
+    else if (kArg.iKind == LuaHelper::CALLARG_BOOL)
+    {
+        LuaHelper::PushBool(kArg.bValue);
+    }
+    else if (kArg.iKind == LuaHelper::CALLARG_STRING && kArg.pcText)
+    {
+        lua_pushstring(LuaHelper::mState, kArg.pcText);
+    }
+    else if (kArg.iKind == LuaHelper::CALLARG_WIDE && kArg.pusText)
+    {
+        LuaHelper::PushString(kArg.pusText);
+    }
+    else
+    {
+        LuaHelper::PushNil();
+    }
+}
+
+bool LuaHelper::CallTableProcWThis(char const* pcTable, char const* pcFunc, char const* pcArg1, char const* pcArg2,
+                                   float fArg3, float fArg4, const CallArg& kArg5, const CallArg& kArg6)
+{
+    if (!PushTableProcWThis(pcTable, pcFunc))
+    {
+        return false;
+    }
+    lua_pushstring(mState, pcArg1);
+    lua_pushstring(mState, pcArg2);
+    PushFloat(fArg3);
+    PushFloat(fArg4);
+    PushCallArg(kArg5);
+    PushCallArg(kArg6);
+    CallProc(0);
+    return true;
+}
+
 namespace LuaHelper
 {
 

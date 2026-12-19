@@ -551,6 +551,28 @@ bool SaveAdapter(unsigned int uiIndex, const char* pcName)
     return true;
 }
 
+bool LoadMaximized()
+{
+    char acPath[MAX_PATH];
+    if (!DisplayIniPath(acPath, sizeof(acPath)))
+    {
+        return false;
+    }
+    char acValue[16];
+    GetPrivateProfileStringA("Display", "Maximized", "0", acValue, sizeof(acValue), acPath);
+    bool bMaximized = false;
+    return ParseBool(acValue, bMaximized) && bMaximized;
+}
+
+void SaveMaximized(bool bMaximized)
+{
+    char acPath[MAX_PATH];
+    if (DisplayIniPath(acPath, sizeof(acPath)))
+    {
+        PutKey("Maximized", bMaximized ? "1" : "0", acPath);
+    }
+}
+
 static PendingAdapter sPendingAdapter;
 
 void SetPendingAdapter(unsigned int uiIndex, const char* pcName)

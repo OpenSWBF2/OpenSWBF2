@@ -135,7 +135,7 @@ function ifs_freeform_menu_fnEnter(this, bFwd)
 
 	gUi_fnEnter(this, "freeform_menu.rml", this.uiName)
 	gUi_fnViews(this)
-	gUi_fnMenuSync(this)
+	gUi_fnMenuData(this)
 
 	-- Move friends icon if appropriate
 	if(bShowFriends) then
@@ -230,6 +230,9 @@ ifs_freeform_menu = NewIFShellScreen {
 	uiLayout = ifsfreeformmenu_vbutton_layout,
 	OnUiEvent = gUi_fnOnEvent,
 	HandleMouse = gUi_fnMenuMouse,
+	uiOwnsInput = 1,
+	uiCalls = gUi_tMenuCalls,
+	uiFocusIds = {},
 
 	buttons = NewIFContainer {
 		ScreenRelativeX = 0.5, -- center
@@ -247,7 +250,7 @@ ifs_freeform_menu = NewIFShellScreen {
 
 	Update = function(this, fDt)
 		gIFShellScreenTemplate_fnUpdate(this, fDt)
-		gUi_fnMenuSync(this)
+		gUi_fnMenuData(this)
 	end,
 
 	Input_Accept = function(this, joystick)

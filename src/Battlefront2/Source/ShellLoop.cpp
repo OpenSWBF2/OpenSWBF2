@@ -133,7 +133,7 @@ int ShellLoop::Init()
 
     ObjectiveManager::Init();
     PAManager::Create();
-    LoadUtil::ReadDataFile("shell.lvl", 0, 0, 0, 0, 0);
+    LoadUtil::ReadRequiredDataFile("shell.lvl");
 
     LuaHelper::InitState();
     lua_setgcthreshold(LuaHelper::mState, 0x400);

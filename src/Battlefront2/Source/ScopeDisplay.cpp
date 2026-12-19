@@ -115,6 +115,7 @@ ScopeDisplay::ScopeDisplay()
     const int iHalfHeight = RedInterfaceScreen::s_screenFull.m_uiHeightInPixels / 2;
     mGroupWeaponScope.Enable(false);
     mGroupWeaponScope.SendToBack();
+    mGroupWeaponScope.m_bCppHud = true;
 
     const float fX = (float)iHalfWidth;
     const float fY = (float)iHalfHeight;

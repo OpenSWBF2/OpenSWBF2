@@ -1,0 +1,19 @@
+<rml>
+<head>
+<link type="text/rcss" href="load.rcss"/>
+</head>
+<body data-model="load">
+<div class="square" data-if="v.square" data-style-decorator="'image(' + v.bd + ' contain)'"></div>
+<div class="pic" data-if="!v.square" data-class-camp="v.camp">
+<img class="bd" data-attr-src="v.bd" rect="0 128 1024 768"/>
+<div class="ctitle text" data-if="v.camp">{{v.ctitle}}</div>
+<div class="cbrief text" data-if="v.camp">{{v.cbrief}}</div>
+</div>
+<div class="tips" data-if="!v.camp &amp;&amp; v.tips != ''"><div class="text">{{v.tips}}</div></div>
+<div class="bar top"><div class="col"><div class="text">{{v.map}}</div><div class="text">{{v.mode}}</div></div></div>
+<div class="bar bottom"><div class="col">
+<div class="text loading" data-style---ink="v.ink != '' ? v.ink : '#C8C8C8'">{{v.loading}}</div>
+<div class="led" data-for="l : v.leds" data-style-decorator="'image(' + v.led + ' fill)'" data-style-image-color="'rgba(' + l.r + ',' + l.g + ',' + l.b + ',' + l.a + ')'" data-style-width="v.ledw * 0.7 + 'dp'" data-style-height="v.ledh * 0.7 + 'dp'" data-style-margin-right="v.ledgap * 0.7 + 'dp'"></div>
+</div></div>
+</body>
+</rml>

@@ -122,6 +122,43 @@ function IFEditbox_fnBounceCursor(this, fDt)
 	IFObj_fnSetAlpha(this.cursor,gEditbox_CurAlpha)
 end
 
+gEditbox_tUiBad = { [47] = 1, [92] = 1, [58] = 1, [42] = 1, [63] = 1, [34] = 1, [60] = 1, [62] = 1, [124] = 1, [44] = 1 }
+
+function IFEditbox_fnUiRefuse()
+	ScriptCB_SndPlaySound("shell_menu_error")
+	return nil
+end
+
+function IFEditbox_fnUiValidate(editbox, newWide, oldWide, bad)
+	local new = ScriptCB_ununicode(newWide or "") or ""
+	local old = editbox.CurStr or ScriptCB_ununicode(oldWide or "") or ""
+	if(new == old) then
+		return nil
+	end
+	local len = string.len(new)
+	local i
+	for i = 1, len do
+		local c = string.byte(new, i)
+		if(c < 32 or c > 254 or (bad and bad[c])) then
+			return IFEditbox_fnUiRefuse()
+		end
+	end
+	if(len > string.len(old)) then
+		if(editbox.MaxChars and len > editbox.MaxChars) then
+			return IFEditbox_fnUiRefuse()
+		end
+		if(editbox.MaxLen) then
+			IFEditbox_fnSetString(editbox, string.sub(new, 1, len - 1))
+			local fLen = IFText_fnGetExtent(editbox.showtext)
+			IFEditbox_fnSetString(editbox, old)
+			if(fLen >= editbox.MaxLen) then
+				return IFEditbox_fnUiRefuse()
+			end
+		end
+	end
+	return new
+end
+
 function IFEditbox_fnUiRecord(box, cy, top, rec)
 	local str = box.CurStr or ""
 	if(box.bPasswordMode) then

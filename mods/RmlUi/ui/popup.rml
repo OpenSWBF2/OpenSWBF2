@@ -1,0 +1,24 @@
+<rml>
+<head>
+<link type="text/rcss" href="shell.rcss"/>
+</head>
+<body data-model="popup">
+<div class="frame sframe pp-modal" data-class-mission="v.mission">
+<div class="pp-anchor" data-style-top="(50 + (v.ry - 0.5) * v.sz * 100) + '%'">
+<div class="pp-box" data-class-popup="!v.error" data-class-popup-error="v.error" data-class-pp-fixed="!v.wrap" data-style-margin-top="((v.wrap ? v.y2 - 16 : v.h * -0.5) * 1) + 'dp'" data-style-padding-top="((v.wrap ? 16 : v.ty + v.h * 0.5) * 1) + 'dp'" data-style-min-width="((v.wrap ? 0 : v.w) * 1) + 'dp'" data-style-min-height="((v.wrap ? 0 : v.h) * 1) + 'dp'">
+<div class="popup-text text" data-class-gamefont_small="!v.medium" data-class-gamefont_medium="v.medium"><span data-for="s : v.segs">{{s.x}}<span class="mg" data-if="s.ic" data-style-width="(s.aw * 1) + 'dp'"><span class="mgi" data-style-decorator="s.ic ? ('image(lvl:' + s.nm + ' fill)') : 'none'" data-style-left="(s.il * 1) + 'dp'" data-style-top="(s.it * 1) + 'dp'" data-style-width="(s.iw * 1) + 'dp'" data-style-height="(s.ih * 1) + 'dp'"></span></span></span></div>
+<div class="pp-line text gamefont_small" data-if="v.line_show" data-style-top="(v.ly + v.h * 0.5) + 'dp'">{{v.line}}</div>
+<div class="pp-line text gamefont_small" data-for="x : v.xtext" data-style-top="((v.wrap ? x.y - v.y2 + 16 : x.y + v.h * 0.5) * 1) + 'dp'">{{x.text}}</div>
+<div class="pp-foot" data-style-min-height="((v.wrap ? 16 + v.bhh : 0) * 1) + 'dp'" data-style-top="((v.wrap ? 0 : v.by + v.b1 - v.bh1 * 0.5 + v.h * 0.5) * 1) + 'dp'">
+<div class="pp-col gamefont_small" data-if="!v.row" data-style-margin-top="((v.wrap ? v.thh + v.b1 - v.bh1 * 0.5 : 0) * 1) + 'dp'">
+<div class="pbutton" data-for="b : v.buttons" data-visible="b.show" data-style-display="b.on ? 'block' : 'none'" data-class-pb-top="b.art == 1" data-class-pb-mid="b.art == 2" data-class-pb-bot="b.art == 3" data-attr-id="'pp_' + b.tag" data-style-margin-top="(b.gap * 1) + 'dp'" data-event-click="call('pb', b.tag)"><div class="caption text">{{b.text}}</div></div>
+</div>
+<div class="pp-col pp-rowf gamefont_small" data-if="v.row" data-style-margin-top="((v.wrap ? v.thh + v.b1 - v.bh1 * 0.5 : 0) * 1) + 'dp'">
+<div class="pbutton pb-mid" data-for="b : v.buttons" data-visible="b.show" data-style-display="b.on ? 'block' : 'none'" data-attr-id="'pp_' + b.tag" data-style-width="(v.rw + 7) + 'dp'" data-style-margin-top="((v.bh1 - 17) * 0.5) + 'dp'" data-style-margin-left="((it_index == 0 ? 0 : v.rp - v.rw - 7) * 1) + 'dp'" data-event-click="call('pb', b.tag)"><div class="caption text" data-style---ink="b.ink">{{b.text}}</div></div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</body>
+</rml>

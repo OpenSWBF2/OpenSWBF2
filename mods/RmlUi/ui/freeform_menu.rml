@@ -1,0 +1,15 @@
+<rml>
+<head>
+<link type="text/rcss" href="shell.rcss"/>
+</head>
+<body data-model="freeform_menu">
+<div class="frame sframe" data-class-mission="v.lay == 'ifs_pausemenu' || v.lay == 'ifs_sideselect1'">
+<div class="vmenu" data-if="v.vb_show" data-class-pause="v.lay == 'ifs_pausemenu'" data-class-side="v.lay == 'ifs_sideselect1'">
+<div class="vmcol gamefont_large">
+<div class="wtitle" data-if="v.t_show"><div class="caption text">{{v.t_text}}</div></div>
+<div class="vb" data-for="b : v.vbuttons" data-attr-id="'vb_' + b.id" data-class-pb-top="b.art == 1" data-class-pb-mid="b.art == 2" data-class-pb-bot="b.art == 3" data-class-dim="b.dim" data-style-margin-top="(b.gap * 1) + 'dp'" data-event-click="call('vb', b.id)"><div class="caption text">{{b.text}}<span class="mg" data-if="b.fi"><span class="mgi gc-clip vmicon"><span class="gc-icon vmicon-img" data-style-transform="'translate(' + b.fu + '%, ' + b.fv + '%)'"></span></span></span></div></div>
+</div>
+</div>
+</div>
+</body>
+</rml>

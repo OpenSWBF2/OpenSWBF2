@@ -74,9 +74,50 @@ function ifs_opt_general_SaveProfileCancel()
 	this.NextScreen = nil
 end
 
+function ifs_opt_general_fnGetOpts()
+	local iToolTips = Settings.Get("Core.ToolTips")
+	return {
+		bFirstPerson = Settings.Get("Core.FirstPerson"),
+		bFirstPersonFlyer = Settings.Get("Core.FirstPersonFlyer"),
+		bRumble = Settings.Get("Core.Rumble"),
+		bAutoAim = Settings.Get("Core.AutoAim"),
+		iFriendlyFire = Settings.Get("Core.FriendlyFire"),
+		bHeroes = Settings.Get("Core.Heroes"),
+		iDifficulty = Settings.Get("Core.Difficulty"),
+		bToolTips = iToolTips == 3,
+		bToolTipAuto = iToolTips == 2,
+		bAimAssist = Settings.Get("Core.AimAssist"),
+		bStickyReticule = Settings.Get("Core.StickyReticule"),
+		bFlyerRolling = Settings.Get("Core.FlyerRolling"),
+		bObjectiveDetails = Settings.Get("Core.ObjectiveDetails"),
+		bMovieSubtitles = Settings.Get("Core.MovieSubtitles"),
+		bSoldierHints = Settings.Get("Core.SoldierHints"),
+		iReticuleAlpha = Settings.Get("Core.ReticuleAlpha"),
+	}
+end
+
+function ifs_opt_general_fnSetOpts(opts)
+	Settings.Set({
+		["Core.FirstPerson"] = opts.bFirstPerson,
+		["Core.FirstPersonFlyer"] = opts.bFirstPersonFlyer,
+		["Core.Rumble"] = opts.bRumble,
+		["Core.AutoAim"] = opts.bAutoAim,
+		["Core.FriendlyFire"] = opts.iFriendlyFire,
+		["Core.Heroes"] = opts.bHeroes,
+		["Core.AimAssist"] = opts.bAimAssist,
+		["Core.StickyReticule"] = opts.bStickyReticule,
+		["Core.FlyerRolling"] = opts.bFlyerRolling,
+		["Core.ObjectiveDetails"] = opts.bObjectiveDetails,
+		["Core.MovieSubtitles"] = opts.bMovieSubtitles,
+		["Core.SoldierHints"] = opts.bSoldierHints,
+		["Core.ReticuleAlpha"] = opts.iReticuleAlpha,
+		["Core.Difficulty"] = opts.iDifficulty,
+	})
+end
+
 -- Helper function, sets text of all the strings
 function ifs_opt_general_fnUpdateStrings(this)
-	this.GeneralOpts = ScriptCB_GetGeneralOptions()
+	this.GeneralOpts = ifs_opt_general_fnGetOpts()
 
 	if(this.Helptext_Accept) then
 		if(this.CurButton == "ttreset") then
@@ -97,12 +138,9 @@ function ifs_opt_general_fnUiSync(this)
 		return
 	end
 	local h = this.uiHandle
-	local c = this.formcontainergeneral
-	local form = c.form
-	local bFull = (c.UseSafezone == 0)
-	local ox = gUi_fnScreenX(c.ScreenRelativeX or 0, 0, bFull)
-	local oy = gUi_fnScreenY(c.ScreenRelativeY or 0, 0, bFull)
-	local bLists = ScriptCB_UiSetList(h, "rows", (Form_UiRows(this, form, oy)))
+	local rows, opts = Form_UiData(this, this.formcontainergeneral.form)
+	local bLists = ScriptCB_UiSetList(h, "rows", rows)
+	bLists = ScriptCB_UiSetList(h, "opts", opts) and bLists
 	bLists = ScriptCB_UiSetList(h, "tabs1", ifelem_tabmanager_fnUiTabs(this, gPCMainTabsLayout, nil)) and bLists
 	bLists = ScriptCB_UiSetList(h, "tabs2", ifelem_tabmanager_fnUiTabs(this, gPCOptionsTabsLayout, 1)) and bLists
 	bLists = ScriptCB_UiSetList(h, "bb", gUi_fnBottomRow(this, gUi_tOptBottom)) and bLists
@@ -110,24 +148,12 @@ function ifs_opt_general_fnUiSync(this)
 		gUi_fnRefused(this)
 		return
 	end
-	ScriptCB_UiSet(h, "fw", gUi_fWu)
-	ScriptCB_UiSet(h, "fh", gUi_fHu)
-	ScriptCB_UiSet(h, "tab_h", ifelem_tabmanager_fnUiTabH(this, 1))
-	Form_UiGeo(this, form, ox, oy)
+	ScriptCB_UiSet(h, "tabs2_n", table.getn(gPCOptionsTabsLayout))
+	ScriptCB_UiSet(h, "mission", not ScriptCB_GetShellActive())
 	ScriptCB_UiSet(h, "title_show", not this.bPCTitleHidden)
 	ScriptCB_UiSet(h, "title_profile", this.uiTitleProfile or gUi_fnText(""))
 	ScriptCB_UiSet(h, "title_version", this.uiTitleVersion or gUi_fnText(""))
-end
-
-function ifs_opt_general_fnUiMap(this, target)
-	local id = this.uiHover
-	if(not id) then
-		return
-	end
-	local _, _, kind, rest = string.find(id, "^(%a%a)_(.+)$")
-	if(not gUi_fnMapCommon(this, target, kind, rest)) then
-		ifelem_tabmanager_fnUiMap(this, kind, rest)
-	end
+	Form_UiFocus(this)
 end
 
 function ifs_opt_general_ShowHideButtons( this )
@@ -154,9 +180,9 @@ end
 
 function ifs_opt_general_fnApplySettings(this)
 	local generalForm = this.formcontainergeneral.form
-	this.GeneralOpts = ScriptCB_GetGeneralOptions()
+	this.GeneralOpts = ifs_opt_general_fnGetOpts()
 	
-	this.GeneralOpts = ScriptCB_GetGeneralOptions()
+	this.GeneralOpts = ifs_opt_general_fnGetOpts()
 
 	local ff = 2
 	if ( this.GeneralOpts.iFriendlyFire < 1 ) then
@@ -191,6 +217,7 @@ ifs_opt_general = NewIFShellScreen {
 	bNohelptext_backPC = 1,
 	bg_texture = image_background,
 	OnUiEvent = gUi_fnOnEvent,
+	uiOwnsInput = 1,
 
 	uiParts = function(this)
 		return { this.formcontainergeneral, this.resetbutton, this.donebutton, this.cancelbutton }
@@ -199,9 +226,7 @@ ifs_opt_general = NewIFShellScreen {
 	HandleMouse = function(this, x, y)
 		if(not this.bUi) then
 			gIFShellScreenTemplate_fnHandleMouse(this, x, y)
-			return
 		end
-		gUi_fnMouse(this, x, y, gIFShellScreenTemplate_fnHandleMouse, ifs_opt_general_fnUiMap, ifs_opt_general)
 	end,
 
 --	title = NewIFText {
@@ -218,7 +243,7 @@ ifs_opt_general = NewIFShellScreen {
 	-- When entering this screen, check if we need to save (triggered
 	-- by a subscreen or something). If so, start that process.
 	Enter = function(this, bFwd)
-		ScriptCB_MarkCurrentProfile()
+		Settings.Begin("General")
 		this.bResetProfile = nil --default to not resetting the profile
 		
 		if(gPlatformStr == "PC") then
@@ -230,6 +255,7 @@ ifs_opt_general = NewIFShellScreen {
 			if(gUi_fnEnter(this, "opt_general.rml", "ifs_opt_general")) then
 				this.uiForms = { this.formcontainergeneral.form }
 				this.uiButtons = { back = this.cancelbutton, reset = this.resetbutton, ok = this.donebutton }
+				Form_UiHandlers(this, this.formcontainergeneral.form)
 			end
 
 			-- if in the shell...
@@ -285,6 +311,7 @@ ifs_opt_general = NewIFShellScreen {
 		ifs_opt_general_fnUpdateStrings(this)
 		
 		Form_SetValues(generalForm)
+		Form_SyncSettingsBlock(generalForm)
 		ifs_opt_general_fnUiSync(this)
 
 		-- For foreign languages, 'reset tooltips' may need a switch to a
@@ -319,7 +346,9 @@ ifs_opt_general = NewIFShellScreen {
 	
 	Exit = function(this)
 		if( this.bResetProfile ) then
-			ScriptCB_ReloadMarkedProfile()
+			Settings.Cancel("General")
+		else
+			Settings.Apply("General", true)
 		end
 		if(gCurHiliteButton) then
 			IFButton_fnSelect(gCurHiliteButton,nil)
@@ -359,7 +388,11 @@ ifs_opt_general = NewIFShellScreen {
 				end
 			end -- this.Nextscreen is valid (i.e. clicked on a tab)
 		end -- cur platform == PC
-		
+
+		if(this.bUi and Form_UiAccept(this)) then
+			return
+		end
+
 		if (Form_InputAccept(this.formcontainergeneral.form) == true) then
 			return
 		end
@@ -370,6 +403,7 @@ ifs_opt_general = NewIFShellScreen {
  		elseif (this.CurButton == "_ok") then
 			ifelm_shellscreen_fnPlaySound(this.acceptSound)
 			this.bResetProfile = nil
+			Settings.Apply("General")
 			if(ScriptCB_IsCurProfileDirty()) then
 				this.NextScreen = -1 -- flag special behavior
 				ifs_opt_general_StartSaveProfile()
@@ -383,6 +417,7 @@ ifs_opt_general = NewIFShellScreen {
 			--this:ApplySettings()
 			ifs_opt_general_fnApplySettings(this)
 			Form_SetValues(this.formcontainergeneral.form)
+			Form_ResetSettingsBlock(this.formcontainergeneral.form)
 		else
 			-- Act like 'right' was hit. This reduces duplicated code.
 			--this:Input_GeneralRight()
@@ -414,28 +449,28 @@ ifs_opt_general = NewIFShellScreen {
 			-- 'easy' is 1, but there is no easy.
 			this.GeneralOpts.iDifficulty = btnNum + 1
 		elseif ( buttongroup.tag == "ttstate" ) then
-			ScriptCB_SetToolTipState(btnNum)
+			Settings.Set("Core.ToolTips", btnNum)
 		end
 
 		generalForm.elements[buttongroup.tag].selValue = btnNum
 		this:UpdateGeneralOptionBools()
 
 		Form_SetValues(this.formcontainergeneral.form)
-		ScriptCB_SetGeneralOptions(this.GeneralOpts)
+		ifs_opt_general_fnSetOpts(this.GeneralOpts)
 		ifs_opt_general_fnUpdateStrings(this)
 	end,
 
     OnElementChanged = function(form, element)
 		local this = ifs_opt_general
 		local generalForm = this.formcontainergeneral.form
-		this.GeneralOpts = ScriptCB_GetGeneralOptions()
+		this.GeneralOpts = ifs_opt_general_fnGetOpts()
 		
 		if ( element.tag == "reticulealpha" ) then
 			ScriptCB_SetReticuleTransparency(1 - element.selValue)
 			this.GeneralOpts.iReticuleAlpha = 1 - element.selValue
 		end
 		
-		ScriptCB_SetGeneralOptions(this.GeneralOpts)
+		ifs_opt_general_fnSetOpts(this.GeneralOpts)
 		Form_SetValues(this.formcontainergeneral.form)
 		ifs_opt_general_fnUpdateStrings(this)
 	end,
@@ -498,7 +533,7 @@ ifs_opt_general = NewIFShellScreen {
 			ScriptCB_NextToolTipState();
 			button_changed = 1
 		end
-		ScriptCB_SetGeneralOptions(this.GeneralOpts)
+		ifs_opt_general_fnSetOpts(this.GeneralOpts)
 		ifs_opt_general_fnUpdateStrings(this)
 		
 		Form_SetValues(this.formcontainergeneral.form)
@@ -582,6 +617,7 @@ function ifs_opt_general_fnBuildScreen(this)
 			element.width = w * 0.75 * 0.5
 		end
 	end
+	Form_AppendSettingsBlock(this.formcontainergeneral, ifs_opt_general_layout, "General")
 	Form_CreateVertical(this.formcontainergeneral, ifs_opt_general_layout)
 	this.formcontainergeneral.form.radiobuttons.x = 0
 	this.formcontainergeneral.form.sliders.x = ifs_opt_general_layout.width * 0.5 
@@ -665,3 +701,579 @@ ifs_opt_general_fnBuildScreen(ifs_opt_general)
 ifs_opt_general_fnBuildScreen = nil
 AddIFScreen(ifs_opt_general,"ifs_opt_general")
 ifs_opt_general = DoPostDelete(ifs_opt_general)
+
+ifs_opt_mods_iMaxRows = 256
+
+function ifs_opt_mods_fnTabOn()
+	local i
+	for i = 1, table.getn(gPCOptionsTabsLayout or {}) do
+		if(gPCOptionsTabsLayout[i].tag == "_tab_mods") then
+			return true
+		end
+	end
+	return false
+end
+
+function ifs_opt_mods_fnRegistries()
+	local out = {}
+	local regs = Settings.Registries()
+	local i, j
+	for i = 1, table.getn(regs) do
+		local list = Settings.List(regs[i].name) or {}
+		local mine = {}
+		for j = 1, table.getn(list) do
+			if(list[j].owner ~= "Core") then
+				table.insert(mine, list[j])
+			end
+		end
+		if(table.getn(mine) > 0) then
+			table.insert(out, { name = regs[i].name, label = regs[i].label, depth = regs[i].depth, entries = mine })
+		end
+	end
+	return out
+end
+
+function ifs_opt_mods_fnNumber(e, v)
+	local step = Form_SettingsStep(e)
+	local d = 0
+	if(math.abs(step - math.floor(step + 0.5)) > 0.0001) then
+		d = 1
+		if(math.abs(step * 10 - math.floor(step * 10 + 0.5)) > 0.0001) then
+			d = 2
+		end
+	end
+	return gUi_fnUStr(string.format("%." .. d .. "f", v) .. (e.suffix or ""))
+end
+
+function ifs_opt_mods_fnBuild(this)
+	local regs = ifs_opt_mods_fnRegistries()
+	local list = {}
+	local i, j
+	for i = 1, table.getn(regs) do
+		local reg = regs[i]
+		local shown = {}
+		for j = 1, table.getn(reg.entries) do
+			if(reg.entries[j].visible) then
+				table.insert(shown, reg.entries[j])
+			end
+		end
+		if(table.getn(shown) > 0) then
+			table.insert(list, { header = reg })
+			for j = 1, table.getn(shown) do
+				table.insert(list, { e = shown[j] })
+			end
+		end
+	end
+	if(table.getn(list) > ifs_opt_mods_iMaxRows) then
+		if(not this.bLoggedCap) then
+			this.bLoggedCap = 1
+			print("ifs_opt_mods: " .. table.getn(list) .. " rows, only the first " .. ifs_opt_mods_iMaxRows .. " are shown")
+		end
+		for i = table.getn(list), ifs_opt_mods_iMaxRows + 1, -1 do
+			list[i] = nil
+		end
+	end
+	return list
+end
+
+function ifs_opt_mods_fnFocus(this, list)
+	local old = this.focusId
+	local idx = nil
+	local i
+	for i = 1, table.getn(list) do
+		local e = list[i].e
+		if(e and e.enabled and e.id == old) then
+			idx = i
+		end
+	end
+	if(not idx) then
+		local from = this.focusIdx or 1
+		for i = from, table.getn(list) do
+			if(not idx and list[i].e and list[i].e.enabled) then
+				idx = i
+			end
+		end
+		for i = math.min(from, table.getn(list)), 1, -1 do
+			if(not idx and list[i].e and list[i].e.enabled) then
+				idx = i
+			end
+		end
+	end
+	this.focusIdx = idx
+	this.focusId = idx and list[idx].e.id
+	return idx
+end
+
+function ifs_opt_mods_fnMove(this, d)
+	local list = this.uiList or {}
+	local i = (this.focusIdx or 0) + d
+	while(list[i]) do
+		if(list[i].e and list[i].e.enabled) then
+			this.focusIdx = i
+			this.focusId = list[i].e.id
+			this.CurButton = nil
+			ifelm_shellscreen_fnPlaySound(this.selectSound)
+			Form_UiFocus(this)
+			return
+		end
+		i = i + d
+	end
+end
+
+function ifs_opt_mods_fnStep(this, e, d)
+	if(not e or not e.enabled) then
+		return
+	end
+	if(e.type == "slider") then
+		Settings.Set(e.id, Form_SettingsSnap(e, Form_SettingsSnap(e, e.value or e.min) + d * Form_SettingsStep(e)))
+	elseif(e.type == "switch") then
+		Settings.Set(e.id, d > 0)
+	else
+		local opts = Form_SettingsOptions(e)
+		local k = Form_SettingsSel(e, e.value) + d
+		if(opts[k]) then
+			Settings.Set(e.id, opts[k].value)
+		end
+	end
+	ifelm_shellscreen_fnPlaySound(this.selectSound)
+end
+
+function ifs_opt_mods_fnUiSet(this, n, v, field)
+	local r = this.uiList and this.uiList[n]
+	local e = r and r.e
+	v = tonumber(v)
+	if(not e or not e.enabled or not v) then
+		return
+	end
+	local opts = e.type == "choice" and Form_SettingsOptions(e)
+	if(opts) then
+		v = v - (this.uiOptBase[n] or 0)
+	end
+	if(field == "sv" and e.type == "slider") then
+		Settings.Set(e.id, Form_SettingsSnap(e, e.min + v / 1000 * (e.max - e.min)))
+	elseif(field == "rv" and e.type == "switch" and (v == 1 or v == 2)) then
+		ifelm_shellscreen_fnPlaySound(this.acceptSound)
+		Settings.Set(e.id, v == 2)
+	elseif(field == "dv" and opts and opts[v]) then
+		ifelm_shellscreen_fnPlaySound(this.acceptSound)
+		Settings.Set(e.id, opts[v].value)
+	else
+		return
+	end
+	this.focusIdx = n
+	this.focusId = e.id
+end
+
+function ifs_opt_mods_fnCurRow(this)
+	local r = this.uiList and this.focusIdx and this.uiList[this.focusIdx]
+	local e = r and r.e
+	if(not e) then
+		return ""
+	end
+	if(e.type == "slider") then
+		return "msl_" .. this.focusIdx
+	elseif(e.type == "choice") then
+		return "mdd_" .. this.focusIdx
+	end
+	return "mrb_" .. this.focusIdx .. "_" .. (e.value and 2 or 1)
+end
+
+function ifs_opt_mods_fnUiHover(this, id)
+	local _, _, n = string.find(id, "^m%a%a_(%d+)")
+	if(not n) then
+		Form_UiHover(this, id)
+		return
+	end
+	if(gCurPopup) then
+		return
+	end
+	local r = this.uiList and this.uiList[tonumber(n)]
+	if(not r or not r.e or not r.e.enabled) then
+		return
+	end
+	local before = this.CurButton or this.focusIdx
+	this.CurButton = nil
+	this.focusIdx = tonumber(n)
+	this.focusId = r.e.id
+	if(before ~= this.focusIdx) then
+		ScriptCB_SndPlaySound("shell_select_change")
+	end
+	Form_UiFocus(this)
+end
+
+function ifs_opt_mods_fnKeyAccept(this)
+	local h = this.uiHandle
+	if(gUi_fnSelectOpen(this)) then
+		ScriptCB_UiSelectOpen(h, this.uiSelectOpen, false)
+		this.uiSelectOpen = nil
+		return
+	end
+	local r = this.uiList and this.focusIdx and this.uiList[this.focusIdx]
+	local e = r and r.e
+	if(not e or not e.enabled) then
+		return
+	end
+	if(e.type == "choice" and table.getn(Form_SettingsOptions(e)) > 0) then
+		ifelm_shellscreen_fnPlaySound(this.acceptSound)
+		local id = "mdd_" .. this.focusIdx
+		if(ScriptCB_UiSelectOpen(h, id, true)) then
+			this.uiSelectOpen = id
+		end
+	elseif(e.type == "switch") then
+		Settings.Set(e.id, not e.value)
+		ifelm_shellscreen_fnPlaySound(this.acceptSound)
+	end
+end
+
+function ifs_opt_mods_fnSelectStep(this, d)
+	local _, _, n = string.find(this.uiSelectOpen, "^mdd_(%d+)$")
+	local r = n and this.uiList and this.uiList[tonumber(n)]
+	local e = r and r.e
+	if(e and e.enabled) then
+		local opts = Form_SettingsOptions(e)
+		local k = Form_SettingsSel(e, e.value) + d
+		if(opts[k]) then
+			Settings.Set(e.id, opts[k].value)
+		end
+	end
+end
+
+function ifs_opt_mods_fnEach(this, fn)
+	local i
+	for i = 1, table.getn(this.modRegs or {}) do
+		fn(this.modRegs[i], true)
+	end
+end
+
+function ifs_opt_mods_fnReset(this)
+	local list = this.uiList or {}
+	local i
+	for i = 1, table.getn(list) do
+		local e = list[i].e
+		if(e and e.visible and e.enabled and e.value ~= e.default) then
+			Settings.Set(e.id, e.default)
+		end
+	end
+end
+
+function ifs_opt_mods_fnLeave(this)
+	if(this.bShellMode) then
+		this:Exit(false)
+		this:Enter(true)
+	else
+		ScriptCB_PopScreen()
+	end
+end
+
+function ifs_opt_mods_fnUiSync(this)
+	if(not this.bUi) then
+		return
+	end
+	local h = this.uiHandle
+	local list = ifs_opt_mods_fnBuild(this)
+	this.uiList = list
+	ifs_opt_mods_fnFocus(this, list)
+	local _, _, nHover = string.find(this.uiHover or "", "^m%a%a_(%d+)")
+	nHover = tonumber(nHover)
+	local info = gUi_fnText("")
+	this.uiRows = this.uiRows or {}
+	this.uiOpts = this.uiOpts or {}
+	this.uiOptBase = {}
+	local rows = this.uiRows
+	local opts = this.uiOpts
+	local m = 0
+	local i, k
+	for i = 1, table.getn(list) do
+		local item = list[i]
+		local rec = rows[i] or {}
+		rows[i] = rec
+		rec.n = i
+		rec.kind = 0
+		rec.sub = false
+		rec.gap = false
+		rec.value = gUi_fnText("")
+		rec.lock = false
+		rec.sv = 0
+		rec.dv = 0
+		rec.rv = 0
+		if(item.header) then
+			local reg = item.header
+			rec.gap = i > 1
+			rec.sub = reg.depth > 0
+			rec.label = gUi_fnText((reg.label ~= "" and reg.label) or reg.name)
+		else
+			local e = item.e
+			rec.label = gUi_fnText(e.label)
+			rec.lock = not e.enabled
+			if(e.type == "slider") then
+				rec.kind = 1
+				local v = e.value or e.min
+				if(e.max > e.min) then
+					rec.sv = math.floor((v - e.min) / (e.max - e.min) * 1000 + 0.5)
+				end
+				rec.value = ifs_opt_mods_fnNumber(e, v)
+			elseif(e.type == "choice") then
+				rec.kind = 2
+				local o = Form_SettingsOptions(e)
+				this.uiOptBase[i] = m
+				rec.dv = m + Form_SettingsSel(e, e.value)
+				for k = 1, table.getn(o) do
+					m = m + 1
+					local rk = opts[m] or {}
+					opts[m] = rk
+					rk.r = i
+					rk.k = m
+					rk.text = Form_SettingsOptionText(o[k])
+				end
+			else
+				rec.kind = 3
+				rec.rv = e.value and 2 or 1
+			end
+			if(nHover == i and not e.enabled) then
+				info = gUi_fnText(e.reason ~= "" and e.reason or "Not available right now.")
+			end
+		end
+	end
+	for i = table.getn(rows), table.getn(list) + 1, -1 do
+		rows[i] = nil
+	end
+	for i = table.getn(opts), m + 1, -1 do
+		opts[i] = nil
+	end
+	local bLists = ScriptCB_UiSetList(h, "rows", rows)
+	bLists = ScriptCB_UiSetList(h, "opts", opts) and bLists
+	bLists = ScriptCB_UiSetList(h, "tabs1", ifelem_tabmanager_fnUiTabs(this, gPCMainTabsLayout, nil)) and bLists
+	bLists = ScriptCB_UiSetList(h, "tabs2", ifelem_tabmanager_fnUiTabs(this, gPCOptionsTabsLayout, 1)) and bLists
+	bLists = ScriptCB_UiSetList(h, "bb", gUi_fnBottomRow(this, gUi_tOptBottom)) and bLists
+	if(not bLists) then
+		gUi_fnRefused(this)
+		return
+	end
+	ScriptCB_UiSet(h, "tabs2_n", table.getn(gPCOptionsTabsLayout))
+	ScriptCB_UiSet(h, "mission", not ScriptCB_GetShellActive())
+	ScriptCB_UiSet(h, "t_off", gUi_fnText("common.off"))
+	ScriptCB_UiSet(h, "t_on", gUi_fnText("common.on"))
+	ScriptCB_UiSet(h, "info", info)
+	ScriptCB_UiSet(h, "empty", table.getn(rows) == 0)
+	ScriptCB_UiSet(h, "e1", gUi_fnText("No mod settings to show."))
+	ScriptCB_UiSet(h, "e2", gUi_fnText("Settings that depend on others may be hidden. Press Cancel to go back."))
+	ScriptCB_UiSet(h, "title_show", not this.bPCTitleHidden)
+	ScriptCB_UiSet(h, "title_profile", this.uiTitleProfile or gUi_fnText(""))
+	ScriptCB_UiSet(h, "title_version", this.uiTitleVersion or gUi_fnText(""))
+	Form_UiFocus(this)
+end
+
+function ifs_opt_mods_fnBuildScreen(this)
+	local w, h = ScriptCB_GetSafeScreenInfo()
+	AddPCTitleText(this)
+	if(not ScriptCB_GetShellActive()) then
+		local aw, ah, av, awide, sw = ScriptCB_GetScreenInfo()
+		this.Background = NewIFImage {
+			ZPos = 255,
+			x = w / 2,
+			y = h / 2,
+			alpha = 1,
+			localpos_l = -sw, localpos_t = -h / 1.5,
+			localpos_r = sw, localpos_b = h / 1.5,
+			texture = "opaque_black",
+			ColorR = 0, ColorG = 0, ColorB = 0,
+		}
+	end
+	ifelem_tabmanager_Create(this, gPCMainTabsLayout, gPCOptionsTabsLayout)
+	local BackButtonW = 150
+	local BackButtonH = 25
+	this.cancelbutton = NewPCIFButton {
+		ScreenRelativeX = 0.0,
+		ScreenRelativeY = 1.0,
+		y = -15,
+		x = BackButtonW * 0.5,
+		btnw = BackButtonW,
+		btnh = BackButtonH,
+		font = "gamefont_medium",
+		bg_width = BackButtonW,
+		noTransitionFlash = 1,
+		tag = "_back",
+		bInertPos = 1,
+		string = "common.cancel",
+	}
+	this.resetbutton = NewPCIFButton {
+		ScreenRelativeX = 0.5,
+		ScreenRelativeY = 1.0,
+		x = 0,
+		y = -15,
+		btnw = BackButtonW * 1.5,
+		btnh = BackButtonH,
+		font = "gamefont_medium",
+		noTransitionFlash = 1,
+		tag = "reset",
+		bInertPos = 1,
+		string = "common.reset",
+	}
+	this.donebutton = NewPCIFButton {
+		ScreenRelativeX = 1.0,
+		ScreenRelativeY = 1.0,
+		y = -15,
+		x = -BackButtonW * 0.5,
+		btnw = BackButtonW,
+		btnh = BackButtonH,
+		font = "gamefont_medium",
+		bg_width = BackButtonW,
+		noTransitionFlash = 1,
+		tag = "_ok",
+		bInertPos = 1,
+		string = "common.accept",
+	}
+end
+
+if(gPlatformStr == "PC" and ifs_opt_mods_fnTabOn()) then
+	ifs_opt_mods = NewIFShellScreen {
+		nologo = 1,
+		bNohelptext_backPC = 1,
+		bg_texture = image_background,
+		OnUiEvent = gUi_fnOnEvent,
+		uiOwnsInput = 1,
+		uiCurRow = ifs_opt_mods_fnCurRow,
+
+		uiParts = function(this)
+			return { this.resetbutton, this.donebutton, this.cancelbutton }
+		end,
+
+		HandleMouse = function(this, x, y)
+			if(not this.bUi) then
+				gIFShellScreenTemplate_fnHandleMouse(this, x, y)
+			end
+		end,
+
+		Enter = function(this, bFwd)
+			local regs = ifs_opt_mods_fnRegistries()
+			local i
+			this.modRegs = {}
+			for i = 1, table.getn(regs) do
+				this.modRegs[i] = regs[i].name
+			end
+			ifs_opt_mods_fnEach(this, Settings.Begin)
+			this.bCancel = nil
+			this.focusId = nil
+			this.focusIdx = nil
+			this.bShellMode = ScriptCB_GetShellActive() and ScriptCB_GetGameRules() ~= "metagame" and
+				ScriptCB_GetGameRules() ~= "campaign"
+			if(gUi_fnEnter(this, "opt_mods.rml", "ifs_opt_mods")) then
+				this.uiButtons = { back = this.cancelbutton, reset = this.resetbutton, ok = this.donebutton }
+				Form_UiHandlers(this, nil, function(this, v, n, field) ifs_opt_mods_fnUiSet(this, n, v, field) end,
+					ifs_opt_mods_fnUiHover)
+			end
+			if(this.bShellMode) then
+				IFObj_fnSetVis(this.donebutton, 1)
+				IFObj_fnSetVis(this.cancelbutton, false)
+				ifs_main.option_mp = nil
+				ifelem_tabmanager_SetSelected(this, gPCMainTabsLayout, "_tab_options")
+				ifelem_tabmanager_SetSelected(this, gPCOptionsTabsLayout, "_tab_mods", 1)
+				UpdatePCTitleText(this)
+			else
+				IFObj_fnSetVis(this.donebutton, true)
+				IFObj_fnSetVis(this.cancelbutton, true)
+				ifelem_tabmanager_SelectTabGroup(this, nil, 1, nil)
+				ifelem_tabmanager_SetSelected(this, gPCOptionsTabsLayout, "_tab_mods", 1)
+				HidePCTitleText(this)
+			end
+			ifs_DimTabsPCDemo(this)
+			gUi_fnViews(this)
+			gIFShellScreenTemplate_fnEnter(this, bFwd)
+			ifs_opt_mods_fnUiSync(this)
+		end,
+
+		Exit = function(this)
+			if(this.bCancel) then
+				ifs_opt_mods_fnEach(this, Settings.Cancel)
+			end
+			this.bCancel = nil
+			this.uiSelectOpen = nil
+			if(gCurHiliteButton) then
+				IFButton_fnSelect(gCurHiliteButton, nil)
+			end
+			gUi_fnExit(this)
+		end,
+
+		Input_Accept = function(this)
+			this.NextScreen = ifelem_tabmanager_HandleInputAccept(this, gPCOptionsTabsLayout, 1, 1)
+			if(not this.NextScreen) then
+				this.NextScreen = ifelem_tabmanager_HandleInputAccept(this, gPCMainTabsLayout, nil, 1)
+			end
+			if(this.NextScreen == -1) then
+				this.NextScreen = nil
+				return
+			end
+			if(this.NextScreen) then
+				ifs_opt_mods_fnEach(this, Settings.Apply)
+				ScriptCB_SetIFScreen(this.NextScreen)
+				this.NextScreen = nil
+				return
+			end
+			if(this.CurButton == "_back") then
+				this.bCancel = 1
+				ifs_opt_mods_fnLeave(this)
+			elseif(this.CurButton == "_ok") then
+				ifelm_shellscreen_fnPlaySound(this.acceptSound)
+				ifs_opt_mods_fnEach(this, Settings.Apply)
+				ifs_opt_mods_fnLeave(this)
+			elseif(this.CurButton == "reset") then
+				ifelm_shellscreen_fnPlaySound(this.acceptSound)
+				ifs_opt_mods_fnReset(this)
+			else
+				ifs_opt_mods_fnKeyAccept(this)
+			end
+		end,
+
+		Input_Back = function(this)
+			if(gUi_fnSelectOpen(this)) then
+				ScriptCB_UiSelectOpen(this.uiHandle, this.uiSelectOpen, false)
+				this.uiSelectOpen = nil
+				return
+			end
+			this.bCancel = 1
+			ifs_opt_mods_fnLeave(this)
+		end,
+
+		Input_Start = function(this)
+			if(not this.bShellMode) then
+				this.bCancel = 1
+				ScriptCB_PopScreen()
+			end
+		end,
+
+		Input_GeneralUp = function(this)
+			if(gUi_fnSelectOpen(this)) then
+				ifs_opt_mods_fnSelectStep(this, -1)
+			else
+				ifs_opt_mods_fnMove(this, -1)
+			end
+		end,
+
+		Input_GeneralDown = function(this)
+			if(gUi_fnSelectOpen(this)) then
+				ifs_opt_mods_fnSelectStep(this, 1)
+			else
+				ifs_opt_mods_fnMove(this, 1)
+			end
+		end,
+
+		Input_GeneralLeft = function(this)
+			local r = not gUi_fnSelectOpen(this) and this.uiList and this.focusIdx and this.uiList[this.focusIdx]
+			ifs_opt_mods_fnStep(this, r and r.e, -1)
+		end,
+
+		Input_GeneralRight = function(this)
+			local r = not gUi_fnSelectOpen(this) and this.uiList and this.focusIdx and this.uiList[this.focusIdx]
+			ifs_opt_mods_fnStep(this, r and r.e, 1)
+		end,
+
+		Update = function(this, fDt)
+			gIFShellScreenTemplate_fnUpdate(this, fDt)
+			ifs_opt_mods_fnUiSync(this)
+		end,
+	}
+	ifs_opt_mods_fnBuildScreen(ifs_opt_mods)
+	ifs_opt_mods_fnBuildScreen = nil
+	AddIFScreen(ifs_opt_mods, "ifs_opt_mods")
+	ifs_opt_mods = DoPostDelete(ifs_opt_mods)
+end

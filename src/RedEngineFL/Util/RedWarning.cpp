@@ -120,26 +120,62 @@ static bool ClaimLogFile(char const* pcPath)
     return true;
 }
 
-static void ClaimLogFileName()
+static size_t LogFileStem(char const* pcPath)
 {
-    if (ClaimLogFile(g_pcLogFileName))
-    {
-        return;
-    }
-    size_t uStem = strlen(g_pcLogFileName);
+    size_t uStem = strlen(pcPath);
     for (size_t i = uStem; i > 0; --i)
     {
-        const char c = g_pcLogFileName[i - 1];
+        const char c = pcPath[i - 1];
         if (c == '\\' || c == '/')
         {
             break;
         }
         if (c == '.')
         {
-            uStem = i - 1;
-            break;
+            return i - 1;
         }
     }
+    return uStem;
+}
+
+static int g_iLogKeep = 5;
+
+static void RotateLogFile()
+{
+    WIN32_FILE_ATTRIBUTE_DATA kData;
+    if (g_iLogKeep <= 0 || !GetFileAttributesExA(g_pcLogFileName, GetFileExInfoStandard, &kData)
+        || (kData.nFileSizeHigh == 0 && kData.nFileSizeLow == 0))
+    {
+        return;
+    }
+    const size_t uStem = LogFileStem(g_pcLogFileName);
+    char acFrom[sizeof(g_pcLogFileName) + 8];
+    char acTo[sizeof(g_pcLogFileName) + 8];
+    for (int i = g_iLogKeep; i >= 1; --i)
+    {
+        _snprintf(acTo, sizeof(acTo), "%.*s.%d%s", (int)uStem, g_pcLogFileName, i, g_pcLogFileName + uStem);
+        acTo[sizeof(acTo) - 1] = '\0';
+        if (i == 1)
+        {
+            _snprintf(acFrom, sizeof(acFrom), "%s", g_pcLogFileName);
+        }
+        else
+        {
+            _snprintf(acFrom, sizeof(acFrom), "%.*s.%d%s", (int)uStem, g_pcLogFileName, i - 1,
+                      g_pcLogFileName + uStem);
+        }
+        acFrom[sizeof(acFrom) - 1] = '\0';
+        MoveFileExA(acFrom, acTo, MOVEFILE_REPLACE_EXISTING);
+    }
+}
+
+static void ClaimLogFileName()
+{
+    if (ClaimLogFile(g_pcLogFileName))
+    {
+        return;
+    }
+    const size_t uStem = LogFileStem(g_pcLogFileName);
     char acName[sizeof(g_pcLogFileName)];
     const int iLength = _snprintf(acName, sizeof(acName), "%.*s-%lu%s", (int)uStem, g_pcLogFileName,
                                   GetCurrentProcessId(), g_pcLogFileName + uStem);
@@ -172,6 +208,11 @@ void __cdecl RedWarning::SetLogFileName(char const* pcPath)
     g_pcLogFileName[sizeof(g_pcLogFileName) - 1] = '\0';
     g_bValidLogFile = false;
     ClaimLogFileName();
+}
+
+void __cdecl RedWarning::SetLogFileKeep(int iKeep)
+{
+    g_iLogKeep = iKeep < 0 ? 0 : (iKeep > 99 ? 99 : iKeep);
 }
 
 void __cdecl RedWarning::SetSuppressDialogs(bool bSuppress)
@@ -608,6 +649,7 @@ void RedWarning::SetSeverityToDestination(RED_LOG_DESTINATION_INDEX eIndex,
     if (!g_bValidLogFile && g_pcLogFileName[0] != '\0'
         && eIndex == RED_LOG_DESTINATION_INDEX_FILE && eSeverity < RED_SEVERITY_NONE)
     {
+        RotateLogFile();
         FILE* pFile = fopen(g_pcLogFileName, "w");
         g_bValidLogFile = (pFile != 0);
 

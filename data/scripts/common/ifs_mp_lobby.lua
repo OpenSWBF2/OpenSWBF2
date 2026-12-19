@@ -616,146 +616,112 @@ function ifs_mp_lobby_UpdateBandwidth(this, value)
 					 ScriptCB_tounicode( string.format("%d",value) )))
 end
 
-ifs_mp_lobby_tUiText = { "namefield", "teamfield", "killsfield", "pingfield" }
-ifs_mp_lobby_tUiHead = { "namefield", "teamfield", "killsfield", "pingfield", "qosfield", "voiceSendField",
-	"voiceReceiveField" }
-ifs_mp_lobby_tUiIcon = { "StateIcon", "VoiceIcon", "voiceSendField", "voiceReceiveField" }
+ifs_mp_lobby_iUiMax = 256
 
-ifs_mp_lobby_tUiTextKey = { "t1", "t2", "t3", "t4" }
-ifs_mp_lobby_tUiInkKey = { "i1", "i2", "i3", "i4" }
-ifs_mp_lobby_tUiColL = { "m_c1", "m_c2", "m_c3", "m_c4" }
-ifs_mp_lobby_tUiColW = { "m_w1", "m_w2", "m_w3", "m_w4" }
-ifs_mp_lobby_tUiInfo = { "ServerName", "IPAddr" }
-ifs_mp_lobby_tUiInfoAlign = { 0, 2 }
-ifs_mp_lobby_tUiBtn = { "voteboot", "forceboot" }
-ifs_mp_lobby_tUiBtnObj = { "Helptext_Misc", "Helptext_ForceBoot" }
-
-function ifs_mp_lobby_fnUiText(obj, px, py, font, al, rec)
-	rec = rec or {}
-	rec.show = false
-	rec.text = gUi_fnText("")
-	rec.f = gUi_tCellFont[font] or 3
-	rec.al = al
-	rec.l = 0
-	rec.t = 0
-	rec.w = 0
-	rec.ink = gUi_fnUStr("#FFFFFF")
-	rec.a = 1
-	if(type(obj) == "table" and obj.cp) then
-		rec.show = gUi_fnWant(obj) and true or false
-		rec.text = gUi_fnNet(obj)
-		rec.l = px
-		rec.t = gUi_fnTextTop(font, py, obj.uiTextH, obj.uiVAlign or "top")
-		rec.w = obj.uiTextW or 0
-		rec.ink = gUi_fnInk(obj)
-		rec.a = gUi_fnAlpha(obj)
+function ifs_mp_lobby_fnUiStr(s)
+	if(type(s) == "number") then
+		s = tostring(s)
+	elseif(type(s) ~= "string") then
+		s = ""
 	end
-	return rec
+	return ScriptCB_getlocalizestr(s, 1) or ScriptCB_tounicode(s)
 end
 
-function ifs_mp_lobby_fnUiIcon(img, rx, ry, bShow, rec)
-	local _, _, l, t, r, b = gUi_fnImg(img)
-	local x, y = gUi_fnPos(img, rx, ry)
-	local w = math.abs(r - l)
-	local h = math.abs(b - t)
-	local ul, vt = img.uvs_l or 0, img.uvs_t or 0
-	local uw = math.abs((img.uvs_r or 1) - ul)
-	local vh = math.abs((img.uvs_b or 1) - vt)
-	local tex = gUi_fnIcon(img)
-	if(uw <= 0 or vh <= 0) then
-		tex = nil
+function ifs_mp_lobby_fnUiRecord(this, Data, n, bSel)
+	local ink = bSel and this.uiInkSel or this.uiInkUn
+	local r = { n = n, sel = bSel, ink = ink, tink = ink }
+	r.name = ifs_mp_lobby_fnUiStr(Data.namestr)
+	if((Data.iTeam or 0) < 0.5) then
+		r.team = this.uiTeams[1]
+	else
+		r.team = this.uiTeams[2]
 	end
-	rec = rec or {}
-	rec.show = (bShow and tex and IFObj_fnGetVis(img)) and true or false
-	rec.tex = gUi_fnUStr(tex or "lobby_icons")
-	rec.l = x + math.min(l, r)
-	rec.t = y + math.min(t, b)
-	rec.w = w
-	rec.h = h
-	rec.il = tex and -ul * w / uw or 0
-	rec.it = tex and -vt * h / vh or 0
-	rec.iw = tex and w / uw or 0
-	rec.ih = tex and h / vh or 0
-	rec.a = gUi_fnAlpha(img)
-	return rec
+	r.kills = ifs_mp_lobby_fnUiStr(Data.killsstr)
+	r.ping = ifs_mp_lobby_fnUiStr(Data.pingstr)
+	if(Data.ColorR) then
+		r.tink = gUi_fnInk(Data)
+	end
+	return r
 end
 
-function ifs_mp_lobby_fnUiTrim(list, n)
-	local k = n + 1
-	while(list[k]) do
-		list[k] = nil
-		k = k + 1
+function ifs_mp_lobby_fnUiSame(a, b)
+	local n = table.getn(a)
+	if(n ~= table.getn(b)) then
+		return nil
 	end
+	local i
+	for i = 1, n do
+		local x, y = a[i], b[i]
+		if(x.sel ~= y.sel or x.name ~= y.name or x.team ~= y.team or x.kills ~= y.kills or x.ping ~= y.ping or
+			x.ink ~= y.ink or x.tink ~= y.tink) then
+			return nil
+		end
+	end
+	return 1
 end
 
-function ifs_mp_lobby_fnUiRows(this, h, cx, cy, bShow)
-	local lb = this.listbox
-	local layout = lobby_listbox_layout
-	local r1 = lb[1]
-	local rx, ry = gUi_fnPos(r1, cx, cy)
-	local step = layout.yHeight + layout.ySpacing
-	ScriptCB_UiSet(h, "m_l", rx)
-	ScriptCB_UiSet(h, "m_t", ry - layout.yHeight * 0.5)
-	ScriptCB_UiSet(h, "m_w", layout.width)
-	ScriptCB_UiSet(h, "m_h", layout.yHeight)
-	ScriptCB_UiSet(h, "m_step", step)
-	this.uiCols = this.uiCols or {}
-	local cols = this.uiCols
-	local i, k
-	for k = 1, 4 do
-		local f = r1[ifs_mp_lobby_tUiText[k]]
-		local c = cols[k] or {}
-		if(f) then
-			local fx, fy = gUi_fnPos(f, rx, ry)
-			ifs_mp_lobby_fnUiText(f, fx, fy, "gamefont_tiny", 0, c)
-		else
-			c.l = 0
-			c.t = 0
-			c.w = 0
-		end
-		cols[k] = c
-		ScriptCB_UiSet(h, ifs_mp_lobby_tUiColL[k], c.l)
-		ScriptCB_UiSet(h, ifs_mp_lobby_tUiColW[k], c.w)
+function ifs_mp_lobby_fnUiRows(this, h)
+	local contents = ifs_mp_lobby_listbox_contents or {}
+	local sel = lobby_listbox_layout.SelectedIdx
+	local t1 = ScriptCB_GetTeamName(1) or gUi_fnText("")
+	local t2 = ScriptCB_GetTeamName(2) or gUi_fnText("")
+	if(contents == this.uiSrc and sel == this.uiSel and t1 == this.uiTeams[1] and t2 == this.uiTeams[2]) then
+		return 1
 	end
-	ScriptCB_UiSet(h, "m_tt", cols[1].t)
-	local count = table.getn(lb.Contents or {})
-	local first = layout.FirstShownIdx or 1
-	this.uiRows = this.uiRows or {}
-	this.uiIcons = this.uiIcons or {}
-	local rows = this.uiRows
-	local icons = this.uiIcons
-	local ni = 0
-	for i = 1, layout.showcount do
-		local row = lb[i]
-		local bRow = (bShow and IFObj_fnGetVis(row)) and true or false
-		local rec = rows[i] or {}
-		rec.n = first + i - 1
-		rec.show = bRow
-		rec.hit = (bShow and count > 0) and true or false
-		rec.a = gUi_fnAlpha(row.namefield)
-		for k = 1, 4 do
-			local f = row[ifs_mp_lobby_tUiText[k]]
-			if(f) then
-				rec[ifs_mp_lobby_tUiTextKey[k]] = gUi_fnNet(f)
-				rec[ifs_mp_lobby_tUiInkKey[k]] = gUi_fnInk(f)
-			else
-				rec[ifs_mp_lobby_tUiTextKey[k]] = gUi_fnText("")
-				rec[ifs_mp_lobby_tUiInkKey[k]] = gUi_fnUStr("#FFFFFF")
-			end
+	this.uiSrc = contents
+	this.uiTeams = { t1, t2 }
+	local n = table.getn(contents)
+	if(n > ifs_mp_lobby_iUiMax) then
+		if(not this.uiCapped) then
+			this.uiCapped = 1
+			print("ifs_mp_lobby: rows holds " .. n .. " records; a list may hold at most " .. ifs_mp_lobby_iUiMax ..
+				", so the rest are not shown")
 		end
-		rows[i] = rec
-		local yy = ry + step * (i - 1)
-		for k = 1, 4 do
-			local img = row[ifs_mp_lobby_tUiIcon[k]]
-			if(type(img) == "table" and img.cp and img.uiTexture) then
-				ni = ni + 1
-				icons[ni] = ifs_mp_lobby_fnUiIcon(img, rx, yy, bRow, icons[ni])
-			end
+		n = ifs_mp_lobby_iUiMax
+	end
+	local rows = {}
+	local i
+	for i = 1, n do
+		rows[i] = ifs_mp_lobby_fnUiRecord(this, contents[i], i, i == sel)
+	end
+	if(not this.uiRows or not ifs_mp_lobby_fnUiSame(rows, this.uiRows)) then
+		if(not ScriptCB_UiSetList(h, "rows", rows)) then
+			this.uiSrc = nil
+			return nil
+		end
+		this.uiRows = rows
+	end
+	if(sel ~= this.uiSel) then
+		this.uiSel = sel
+		if(sel and rows[sel]) then
+			this.uiScroll = "li_m_" .. sel
 		end
 	end
-	ifs_mp_lobby_fnUiTrim(rows, layout.showcount)
-	ifs_mp_lobby_fnUiTrim(icons, ni)
-	return rows, icons
+	return 1
+end
+
+function ifs_mp_lobby_fnUiText(h, key, text)
+	ScriptCB_UiSet(h, key .. "_show", gUi_fnWant(text) and true or false)
+	ScriptCB_UiSet(h, key .. "_text", gUi_fnObjText(text))
+end
+
+function ifs_mp_lobby_fnUiBtn(h, key, btn)
+	ScriptCB_UiSet(h, key .. "_show", (btn and gUi_fnWant(btn) and gUi_fnWant(btn.label)) and true or false)
+	ScriptCB_UiSet(h, key .. "_text", gUi_fnObjText(btn and btn.label))
+end
+
+function ifs_mp_lobby_fnUiFocus(this, h)
+	local hot = ""
+	local key, value
+	for key, value in pairs(this.uiButtons) do
+		if(this.CurButton and value.tag == this.CurButton and gUi_fnWant(value)) then
+			hot = "bt_" .. key
+		end
+	end
+	ScriptCB_UiSet(h, "hot", gUi_fnUStr(hot))
+	if(not gCurPopup) then
+		gUi_fnFocus(this, hot)
+	end
 end
 
 function ifs_mp_lobby_fnUiSync(this)
@@ -763,110 +729,103 @@ function ifs_mp_lobby_fnUiSync(this)
 		return
 	end
 	local h = this.uiHandle
-	local lb = this.listbox
-	local layout = lobby_listbox_layout
-	local bShow = gUi_fnWant(lb)
-	local cx, cy = gUi_fnRoot(lb)
-	local rows, icons = ifs_mp_lobby_fnUiRows(this, h, cx, cy, bShow)
-	this.uiFrames = this.uiFrames or {}
-	gUi_fnFrames(lb, cx, cy, bShow, this.uiFrames, 0)
-	this.uiBars = this.uiBars or {}
-	if(lb.sliderbg) then
-		this.uiBars[1] = gUi_fnBar("m", lb, layout, cx, cy, bShow, this.uiBars[1])
-	else
-		this.uiBars[1] = nil
-	end
-	this.uiLWins = this.uiLWins or { {} }
-	local win = this.uiLWins[1]
-	win.show = bShow and true or false
-	win.l = cx - lb.width * 0.5
-	win.t = cy - lb.height * 0.5
-	win.w = lb.width
-	win.h = lb.height
-	this.uiHeads = this.uiHeads or {}
-	local heads = this.uiHeads
-	local nh = 0
-	local ch = this.columnheaders
-	local hx, hy = gUi_fnRoot(ch)
-	local bHead = gUi_fnWant(ch)
-	local k
-	for k = 1, table.getn(ifs_mp_lobby_tUiHead) do
-		local f = ch[ifs_mp_lobby_tUiHead[k]]
-		if(type(f) == "table" and f.cp and f.uiFont) then
-			local fx, fy = gUi_fnPos(f, hx, hy)
-			nh = nh + 1
-			local rec = ifs_mp_lobby_fnUiText(f, fx, fy, "gamefont_tiny", 0, heads[nh])
-			rec.show = (bHead and rec.show) and true or false
-			heads[nh] = rec
-		end
-	end
-	ifs_mp_lobby_fnUiTrim(heads, nh)
-	this.uiTexts = this.uiTexts or {}
-	local texts = this.uiTexts
-	local tt = this.title
-	local tx, ty = gUi_fnRoot(tt)
-	texts[1] = ifs_mp_lobby_fnUiText(tt, tx, ty, "gamefont_large", 1, texts[1])
-	for k = 1, 2 do
-		local t = this[ifs_mp_lobby_tUiInfo[k]]
-		local ox, oy = gUi_fnRoot(t)
-		texts[k + 1] = ifs_mp_lobby_fnUiText(t, ox, oy, "gamefont_small", ifs_mp_lobby_tUiInfoAlign[k], texts[k + 1])
-	end
-	this.uiLBtns = this.uiLBtns or {}
-	local btns = this.uiLBtns
-	local nb = 0
-	for k = 1, 2 do
-		local b = this[ifs_mp_lobby_tUiBtnObj[k]]
-		if(b and b.label) then
-			nb = nb + 1
-			btns[nb] = gUi_fnEngineButton(ifs_mp_lobby_tUiBtn[k], b, true, "gamefont_small", btns[nb])
-		end
-	end
-	ifs_mp_lobby_fnUiTrim(btns, nb)
-	this.uiBBtns = this.uiBBtns or {}
-	if(this.Helptext_Back) then
-		this.uiBBtns[1] = gUi_fnEngineButton("back", this.Helptext_Back, true, "gamefont_medium", this.uiBBtns[1])
-	else
-		this.uiBBtns[1] = nil
-	end
-	ScriptCB_UiSet(h, "fw", gUi_fWu)
-	ScriptCB_UiSet(h, "fh", gUi_fHu)
-	local bLists = ScriptCB_UiSetList(h, "rows", rows)
-	bLists = ScriptCB_UiSetList(h, "icons", icons) and bLists
-	bLists = ScriptCB_UiSetList(h, "frames", this.uiFrames) and bLists
-	bLists = ScriptCB_UiSetList(h, "bars", this.uiBars) and bLists
-	bLists = ScriptCB_UiSetList(h, "wins", this.uiLWins) and bLists
-	bLists = ScriptCB_UiSetList(h, "heads", heads) and bLists
-	bLists = ScriptCB_UiSetList(h, "texts", texts) and bLists
-	bLists = ScriptCB_UiSetList(h, "btns", btns) and bLists
-	bLists = ScriptCB_UiSetList(h, "bbtns", this.uiBBtns) and bLists
-	if(not bLists) then
+	if(not ifs_mp_lobby_fnUiRows(this, h)) then
 		gUi_fnRefused(this)
-	end
-end
-
-function ifs_mp_lobby_fnUiMap(this, target)
-	local id = this.uiHover
-	if(not id) then
 		return
 	end
-	local _, _, kind, rest = string.find(id, "^(%a%a)_(.+)$")
-	local _, _, n = string.find(rest or "", "^m_(%d+)$")
-	local lb = this.listbox
-	if(kind == "li" and n) then
-		if(gUi_fnWant(lb)) then
-			gUi_fnListHit(lb, tonumber(n))
-		end
-	elseif(kind == "ls") then
-		if(gUi_fnWant(lb) and lb.Contents and table.getn(lb.Contents) > 0 and lb.sliderbg) then
-			HandleMouse_ListboxSlider_Apply(lb, this.uiHoverX, this.uiHoverY)
-		end
-	else
-		gUi_fnMapCommon(this, target, kind, rest)
+	ScriptCB_UiSet(h, "mission", not ScriptCB_GetShellActive())
+	ScriptCB_UiSet(h, "m_show", gUi_fnWant(this.listbox) and true or false)
+	ScriptCB_UiSet(h, "h_show", gUi_fnWant(this.columnheaders) and true or false)
+	ifs_mp_lobby_fnUiText(h, "t", this.title)
+	ifs_mp_lobby_fnUiText(h, "sn", this.ServerName)
+	ifs_mp_lobby_fnUiText(h, "ip", this.IPAddr)
+	ifs_mp_lobby_fnUiBtn(h, "vote", this.Helptext_Misc)
+	ifs_mp_lobby_fnUiBtn(h, "force", this.Helptext_ForceBoot)
+	ifs_mp_lobby_fnUiBtn(h, "back", this.Helptext_Back)
+	ifs_mp_lobby_fnUiFocus(this, h)
+	if(this.uiScroll) then
+		ScriptCB_UiScroll(h, "ls_m", this.uiScroll)
+		this.uiScroll = nil
 	end
 end
 
-function ifs_mp_lobby_fnUiMouse(this, x, y)
-	gUi_fnMouseWith(this, x, y, ifs_mp_lobby_fnUiMap)
+function ifs_mp_lobby_fnUiClick(this, btn)
+	if(gCurPopup or not btn) then
+		return
+	end
+	gMouseListBox = nil
+	gMouseOverImage = nil
+	gMouseOverButtonWindow = nil
+	gUi_fnButton(btn)
+	if(this.CurButton == btn.tag) then
+		this:Input_Accept()
+	end
+end
+
+function ifs_mp_lobby_fnUiPress(this, id)
+	local _, _, rest = string.find(id or "", "^bt_(.+)$")
+	ifs_mp_lobby_fnUiClick(this, rest and this.uiButtons[rest])
+end
+
+function ifs_mp_lobby_fnUiRow(this, id)
+	local _, _, n = string.find(id or "", "^li_m_(%d+)$")
+	local lb = this.listbox
+	n = tonumber(n)
+	if(gCurPopup or not n or not gUi_fnWant(lb) or not lb.Contents or not lb.Contents[n]) then
+		return
+	end
+	SetCurButton(nil)
+	gMouseOverImage = nil
+	gMouseOverButtonWindow = nil
+	gMouseListBox = nil
+	gUi_fnListHit(lb, n)
+	if(gMouseListBox == lb) then
+		this:Input_Accept()
+	end
+	gMouseListBox = nil
+end
+
+function ifs_mp_lobby_fnUiHover(this, id)
+	if(gCurPopup) then
+		return
+	end
+	local _, _, rest = string.find(id or "", "^bt_(.+)$")
+	local before = this.CurButton
+	gUi_fnButton(rest and this.uiButtons[rest])
+	if(this.CurButton and this.CurButton ~= before) then
+		ScriptCB_SndPlaySound("shell_select_change")
+	end
+end
+
+function ifs_mp_lobby_fnUiEnter(this)
+	if(gUi_fnEnter(this, "mp_lobby.rml", "ifs_mp_lobby")) then
+		local h = this.uiHandle
+		this.uiButtons = { voteboot = this.Helptext_Misc, forceboot = this.Helptext_ForceBoot,
+			back = this.Helptext_Back }
+		this.uiFocusIds = {}
+		local key
+		for key, _ in pairs(this.uiButtons) do
+			this.uiFocusIds["bt_" .. key] = ifs_mp_lobby_fnUiHover
+		end
+		this.uiCalls = { press = ifs_mp_lobby_fnUiPress, row = ifs_mp_lobby_fnUiRow }
+		this.uiInkSel = gUi_fnInk({ ColorR = gSelectedTextColor[1], ColorG = gSelectedTextColor[2],
+			ColorB = gSelectedTextColor[3] })
+		this.uiInkUn = gUi_fnInk({ ColorR = gUnselectedTextColor[1], ColorG = gUnselectedTextColor[2],
+			ColorB = gUnselectedTextColor[3] })
+		this.uiSrc = nil
+		this.uiSel = nil
+		this.uiRows = nil
+		this.uiTeams = {}
+		this.uiCapped = nil
+		this.uiScroll = nil
+		local ch = this.columnheaders
+		ScriptCB_UiSet(h, "hd_name", gUi_fnObjText(ch.namefield))
+		ScriptCB_UiSet(h, "hd_team", gUi_fnObjText(ch.teamfield))
+		ScriptCB_UiSet(h, "hd_kills", gUi_fnObjText(ch.killsfield))
+		ScriptCB_UiSet(h, "hd_ping", gUi_fnObjText(ch.pingfield))
+	end
+	gUi_fnViews(this)
+	ifs_mp_lobby_fnUiSync(this)
 end
 
 ifs_mp_lobby = NewIFShellScreen {
@@ -879,7 +838,8 @@ ifs_mp_lobby = NewIFShellScreen {
 	bIdiotMode       = nil,
 	launchflag       = nil,
 	OnUiEvent        = gUi_fnOnEvent,
-	HandleMouse      = ifs_mp_lobby_fnUiMouse,
+	HandleMouse      = gUi_fnMenuMouse,
+	uiOwnsInput      = 1,
 	uiParts = function(this)
 		local parts = {}
 		local keys = { "title", "IPAddr", "ServerName", "listbox", "columnheaders", "Helptext_Misc",
@@ -1030,12 +990,7 @@ ifs_mp_lobby = NewIFShellScreen {
 		ifs_mp_lobby_CalcCanForceBoot()
 
 		if(not this.bUiPopped) then
-			if(gUi_fnEnter(this, "mp_lobby.rml", "ifs_mp_lobby")) then
-				this.uiButtons = { voteboot = this.Helptext_Misc, forceboot = this.Helptext_ForceBoot,
-					back = this.Helptext_Back }
-			end
-			gUi_fnViews(this)
-			ifs_mp_lobby_fnUiSync(this)
+			ifs_mp_lobby_fnUiEnter(this)
 		end
 		this.bUiPopped = nil
 	end,

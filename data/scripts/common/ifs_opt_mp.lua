@@ -92,9 +92,41 @@ if( ScriptCB_IsInShell() ) then
 	image_background = "iface_bg_1"
 end
 
+function ifs_opt_mp_fnGetOpts()
+	local iOnlineIcon = 0
+	if(Settings.Get("Core.OnlineIcon")) then
+		iOnlineIcon = 1
+	end
+	return {
+		bAppearOffline = Settings.Get("Core.AppearOffline"),
+		bVoiceMask = Settings.Get("Core.VoiceMask"),
+		iTVVoiceVol = Settings.Get("Core.VoiceToTVVolume"),
+		iVoiceRecordVol = Settings.Get("Core.VoiceRecordVolume"),
+		iVoicePlayVol = Settings.Get("Core.VoicePlayVolume"),
+		iPlayersSupported = Settings.Get("Core.PlayersSupported"),
+		iTurnsPerSecond = Settings.Get("Core.TurnsPerSecond"),
+		iOnlineIcon = iOnlineIcon,
+		bAllRegions = Settings.Get("Core.AllRegions"),
+	}
+end
+
+function ifs_opt_mp_fnSetOpts(opts)
+	Settings.Set({
+		["Core.AppearOffline"] = opts.bAppearOffline,
+		["Core.VoiceMask"] = opts.bVoiceMask,
+		["Core.VoiceToTVVolume"] = opts.iTVVoiceVol,
+		["Core.VoiceRecordVolume"] = opts.iVoiceRecordVol,
+		["Core.VoicePlayVolume"] = opts.iVoicePlayVol,
+		["Core.PlayersSupported"] = opts.iPlayersSupported,
+		["Core.TurnsPerSecond"] = opts.iTurnsPerSecond,
+		["Core.OnlineIcon"] = opts.iOnlineIcon ~= 0,
+		["Core.AllRegions"] = opts.bAllRegions,
+	})
+end
+
 function ifs_opt_mp_fnUpdateForm( form )
 	local this = ifs_opt_mp
-	this.OnlinePrefs = ScriptCB_GetOnlineOpts()
+	this.OnlinePrefs = ifs_opt_mp_fnGetOpts()
 
 	if ( this.OnlinePrefs.bAppearOffline == true ) then
 		form.elements["appear"].selValue = 1
@@ -104,7 +136,7 @@ function ifs_opt_mp_fnUpdateForm( form )
 	
 	form.elements["voicemask"].selValue = ifs_opt_general_fnBoolToSelValue(this.OnlinePrefs.bVoiceMask)
 	form.elements["allregions"].selValue = ifs_opt_general_fnBoolToSelValue(this.OnlinePrefs.bAllRegions)
-	form.elements["voiceenable"].selValue = ifs_opt_general_fnBoolToSelValue(ScriptCB_GetVoiceEnable())
+	form.elements["voiceenable"].selValue = ifs_opt_general_fnBoolToSelValue(Settings.Get("Core.VoiceEnable"))
 	form.elements["voicevol"].selValue = ifs_opt_general_fnBoolToSelValue(this.OnlinePrefs.iTVVoiceVol)
 	form.elements["voicerecord"].selValue = this.OnlinePrefs.iVoiceRecordVol
 	form.elements["voiceplayback"].selValue = this.OnlinePrefs.iVoicePlayVol
@@ -141,46 +173,24 @@ function ifs_opt_mp_fnUiSync(this)
 		return
 	end
 	local h = this.uiHandle
-	local c = this.formcontainer
-	local form = c.form
-	local bFull = (c.UseSafezone == 0)
-	local ox = gUi_fnScreenX(c.ScreenRelativeX or 0, 0, bFull)
-	local oy = gUi_fnScreenY(c.ScreenRelativeY or 0, 0, bFull)
-	local rows, open = Form_UiRows(this, form, oy)
+	local rows, opts = Form_UiData(this, this.formcontainer.form)
 	local bLists = ScriptCB_UiSetList(h, "rows", rows)
+	bLists = ScriptCB_UiSetList(h, "opts", opts) and bLists
 	bLists = ScriptCB_UiSetList(h, "tabs1", ifelem_tabmanager_fnUiTabs(this, gPCMainTabsLayout, nil)) and bLists
 	bLists = ScriptCB_UiSetList(h, "tabs2", ifelem_tabmanager_fnUiTabs(this, gPCOptionsTabsLayout, 1)) and bLists
 	bLists = ScriptCB_UiSetList(h, "tabs3", ifelem_tabmanager_fnUiTabs(this, gPCMultiPlayerTabsLayout or {}, 2)) and bLists
 	bLists = ScriptCB_UiSetList(h, "bb", gUi_fnBottomRow(this, gUi_tOptBottom)) and bLists
-	if(open) then
-		bLists = Form_UiList(this, form, open, 0) and bLists
-	else
-		bLists = Form_UiNoList(this) and bLists
-	end
 	if(not bLists) then
 		gUi_fnRefused(this)
 		return
 	end
-	ScriptCB_UiSet(h, "fw", gUi_fWu)
-	ScriptCB_UiSet(h, "fh", gUi_fHu)
-	ScriptCB_UiSet(h, "tab_h", ifelem_tabmanager_fnUiTabH(this, 1))
-	Form_UiGeo(this, form, ox, oy)
-	Form_UiListGeo(this, form, open, ox, oy)
-	ScriptCB_UiSet(h, "list_open", open ~= nil)
+	ScriptCB_UiSet(h, "tabs2_n", table.getn(gPCOptionsTabsLayout))
+	ScriptCB_UiSet(h, "tabs3_n", table.getn(gPCMultiPlayerTabsLayout or {}))
+	ScriptCB_UiSet(h, "mission", not ScriptCB_GetShellActive())
 	ScriptCB_UiSet(h, "title_show", not this.bPCTitleHidden)
 	ScriptCB_UiSet(h, "title_profile", this.uiTitleProfile or gUi_fnText(""))
 	ScriptCB_UiSet(h, "title_version", this.uiTitleVersion or gUi_fnText(""))
-end
-
-function ifs_opt_mp_fnUiMap(this, target)
-	local id = this.uiHover
-	if(not id) then
-		return
-	end
-	local _, _, kind, rest = string.find(id, "^(%a%a)_(.+)$")
-	if(not gUi_fnMapCommon(this, target, kind, rest)) then
-		ifelem_tabmanager_fnUiMap(this, kind, rest)
-	end
+	Form_UiFocus(this)
 end
 
 ifs_opt_mp = NewIFShellScreen {
@@ -191,6 +201,7 @@ ifs_opt_mp = NewIFShellScreen {
 	bNohelptext_backPC = 1,
 	bg_texture = image_background,
 	OnUiEvent = gUi_fnOnEvent,
+	uiOwnsInput = 1,
 
 	uiParts = function(this)
 		return { this.formcontainer, this.resetbutton, this.donebutton, this.cancelbutton }
@@ -199,9 +210,7 @@ ifs_opt_mp = NewIFShellScreen {
 	HandleMouse = function(this, x, y)
 		if(not this.bUi) then
 			gIFShellScreenTemplate_fnHandleMouse(this, x, y)
-			return
 		end
-		gUi_fnMouse(this, x, y, gIFShellScreenTemplate_fnHandleMouse, ifs_opt_mp_fnUiMap, ifs_opt_mp)
 	end,
 
 	--bg_texture = "iface_bgmeta_space",
@@ -234,6 +243,7 @@ ifs_opt_mp = NewIFShellScreen {
 		if(gUi_fnEnter(this, "opt_mp.rml", "ifs_opt_mp")) then
 			this.uiForms = { this.formcontainer.form }
 			this.uiButtons = { back = this.cancelbutton, reset = this.resetbutton, ok = this.donebutton }
+			Form_UiHandlers(this, this.formcontainer.form)
 		end
 
 		-- if in the shell...
@@ -279,7 +289,7 @@ ifs_opt_mp = NewIFShellScreen {
 		ifs_DimTabsPCDemo(this)
 		gUi_fnViews(this)
 
-		ScriptCB_MarkCurrentProfile()
+		Settings.Begin("Multiplayer")
 		if(gPlatformStr == "PC") then
 			this.bReloadProfile = 1
 		end
@@ -335,7 +345,8 @@ ifs_opt_mp = NewIFShellScreen {
 		Form_SetValues(form)
 		Form_ShowHideElements(form)
 		SetCurButton(this.CurButton)
-		this.OnlinePrefs = ScriptCB_GetOnlineOpts()
+		this.OnlinePrefs = ifs_opt_mp_fnGetOpts()
+		Form_SyncSettingsBlock(form)
 		ifs_opt_mp_fnUiSync(this)
 	end,
 	Exit = function(this, bFwd)
@@ -343,7 +354,9 @@ ifs_opt_mp = NewIFShellScreen {
 		ScriptCB_SetVoiceLocalEchoEnable(0)
 		print("ifs_opt_mp - Exit. Reload = ", this.bReloadProfile)
 		if( this.bReloadProfile ) then
-			ScriptCB_ReloadMarkedProfile()
+			Settings.Cancel("Multiplayer")
+		else
+			Settings.Apply("Multiplayer", true)
 		end
 		if(gCurHiliteButton) then
 			IFButton_fnSelect(gCurHiliteButton,nil)
@@ -354,7 +367,7 @@ ifs_opt_mp = NewIFShellScreen {
 	OnRadioChanged = function(buttongroup, btnNum)
 		local this = ifs_opt_mp
 		local form = this.formcontainer.form
-		this.OnlinePrefs = ScriptCB_GetOnlineOpts()
+		this.OnlinePrefs = ifs_opt_mp_fnGetOpts()
 
 		if (buttongroup.tag == "appear") then
 			this.OnlinePrefs.bAppearOffline = btnNum == 2
@@ -365,11 +378,11 @@ ifs_opt_mp = NewIFShellScreen {
 		elseif (buttongroup.tag == "voicevol") then
 			this.OnlinePrefs.iTVVoiceVol = math.min(10, this.OnlinePrefs.iTVVoiceVol + 1)
 			if (this.OnlinePrefs.iTVVoiceVol > 0) then
-				ScriptCB_VoiceEnable(true)
+				Settings.Set("Core.VoiceEnable", true)
 			else
-				ScriptCB_VoiceEnable(false)
+				Settings.Set("Core.VoiceEnable", false)
 			end
-			ScriptCB_SetOnlineOpts(this.OnlinePrefs) -- apply now
+			ifs_opt_mp_fnSetOpts(this.OnlinePrefs) -- apply now
 		elseif (buttongroup.tag == "voicerecord") then
 			this.OnlinePrefs.iVoicePlayVol = btnNum
 		elseif (buttongroup.tag == "players") then
@@ -393,20 +406,20 @@ ifs_opt_mp = NewIFShellScreen {
             else iPrompt = 1 end						-- always
             ScriptCB_SetGSProfileInfo(NickStr,EmailStr,PasswordStr,iSaveType,iPrompt)
 		end
-		ScriptCB_SetOnlineOpts(this.OnlinePrefs)
+		ifs_opt_mp_fnSetOpts(this.OnlinePrefs)
 		ifs_opt_mp_fnUpdateForm(this.formcontainer.form)
 	end,
 	
 	OnElementChanged = function(form, element)
 		local this = ifs_opt_mp
-		this.OnlinePrefs = ScriptCB_GetOnlineOpts()
+		this.OnlinePrefs = ifs_opt_mp_fnGetOpts()
 
 		if (element.tag == "players") then
 			this.OnlinePrefs.iPlayersSupported = element.selValue - 1
 			Form_UpdateElement(form, "players")
 		end
 		
-		ScriptCB_SetOnlineOpts(this.OnlinePrefs)
+		ifs_opt_mp_fnSetOpts(this.OnlinePrefs)
 		ifs_opt_mp_fnUpdateForm(this.formcontainer.form)
 	end,
 
@@ -429,7 +442,7 @@ ifs_opt_mp = NewIFShellScreen {
 			if (this.OnlinePrefs.iTVVoiceVol == 0 and 
 					voiceTVGain                  == 0 and
 						not ScriptCB_GetVoiceCaptureConnected()) then
-				ScriptCB_VoiceEnable(nil) -- disable voice
+				Settings.Set("Core.VoiceEnable", false) -- disable voice
 
 				ifs_opt_mp_fnUpdateForm(this.formcontainer.form)
 			end
@@ -438,7 +451,7 @@ ifs_opt_mp = NewIFShellScreen {
 			-- update profile
 			if (this.OnlinePrefs.iTVVoiceVol ~= voiceTVGain) then
 				this.OnlinePrefs.iTVVoiceVol = voiceTVGain
-				ScriptCB_SetOnlineOpts(this.OnlinePrefs)
+				ifs_opt_mp_fnSetOpts(this.OnlinePrefs)
 				ifs_opt_mp_fnUpdateForm(this.formcontainer.form)
 			end
 		end
@@ -488,6 +501,10 @@ ifs_opt_mp = NewIFShellScreen {
 			ScriptCB_EnableJournal()
 		end
 
+		if(this.bUi and Form_UiAccept(this)) then
+			return
+		end
+
 		if (Form_InputAccept(this.formcontainer.form) == true) then
 			return
 		end
@@ -501,7 +518,8 @@ ifs_opt_mp = NewIFShellScreen {
 
 		if(this.CurButton == "_ok" ) then 
 			ifelm_shellscreen_fnPlaySound(this.acceptSound)
-			ScriptCB_SetOnlineOpts(this.OnlinePrefs)
+			ifs_opt_mp_fnSetOpts(this.OnlinePrefs)
+			Settings.Apply("Multiplayer")
 
 			if(ScriptCB_IsCurProfileDirty()) then
 				this.NextScreen = -1 -- flag special behavior
@@ -519,6 +537,7 @@ ifs_opt_mp = NewIFShellScreen {
 			ScriptCB_ResetOnlineOptionsToDefault()
 
 			ifs_opt_mp_fnUpdateForm(this.formcontainer.form)
+			Form_ResetSettingsBlock(this.formcontainer.form)
 		end
 	end,
     
@@ -645,6 +664,7 @@ function ifs_opt_mp_fnBuildScreen(this)
 		ScreenRelativeX = 0.7,
 		ScreenRelativeY = 0.5,
 	}
+	Form_AppendSettingsBlock(this.formcontainer, ifs_opt_mp_form_layout, "Multiplayer")
 	Form_CreateVertical(this.formcontainer, ifs_opt_mp_form_layout)
 	this.formcontainer.form.text.x = 0
 	this.formcontainer.form.text.y = -9

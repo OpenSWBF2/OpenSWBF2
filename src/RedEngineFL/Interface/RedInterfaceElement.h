@@ -25,7 +25,8 @@ public:
 
     enum
     {
-        FLAG_MIRRORED = 1
+        FLAG_MIRRORED = 1,
+        FLAG_HELD = 2
     };
 
     // FUNCTION: SWBF2 0x006bff90
@@ -167,6 +168,20 @@ public:
         }
     }
 
+    bool IsHeld() const { return (m_uiFlags & FLAG_HELD) != 0; }
+
+    void SetHeld(bool bHeld)
+    {
+        if (bHeld)
+        {
+            m_uiFlags |= FLAG_HELD;
+        }
+        else
+        {
+            m_uiFlags &= ~FLAG_HELD;
+        }
+    }
+
     static RedInterfaceElement* Find(const char* pcName);
 
     static RedInterfaceElement* Find(unsigned int uiNameHash);
@@ -214,6 +229,7 @@ public:
 
     static PblHashTable<RedInterfaceElement, 32768> sAllObjectsList;
     static PblPtrSet<65536> sLuaHandles;
+    static bool sRenderHooksDone;
     static void Reset();
 
     static unsigned int s_uiUnnamedCRC;

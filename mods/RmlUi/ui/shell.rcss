@@ -1,0 +1,1894 @@
+body
+{
+    --text-normal: #F0F0F0;
+    --text-label: #FFFFFF;
+    --text-accent: #FFD119;
+    --text-locked: #6E6E6E;
+    --text-unselectable: #FF0000;
+    --piece-rest: #969696;
+    --tab-sel: #E6E6E6;
+    --tab-rest: #969696;
+    --tab-text-sel: #D8D8D8;
+    --tab-text-rest: #8D8D8D;
+    --tab-text-hot-sel: #E6BC16;
+    --tab-text-hot-rest: #967B0F;
+    --text-title: #000000;
+    --text-caret: #FFFF00;
+    white-space: nowrap;
+    font-kerning: none;
+    position: absolute;
+    left: 0dp;
+    top: 0dp;
+    width: 800dp;
+    height: 600dp;
+    pointer-events: none;
+}
+
+div
+{
+    display: block;
+}
+
+.text
+{
+    --ink: var(--text-label);
+    font-family: Arial Black Shell;
+    color: var(--ink);
+    font-effect: blur(1dp var(--ink));
+}
+
+.gamefont_large
+{
+    font-size: 15.37dp;
+    line-height: 22dp;
+    letter-spacing: 1dp;
+}
+
+.gamefont_medium
+{
+    font-size: 12.6dp;
+    line-height: 19dp;
+    letter-spacing: 2dp;
+}
+
+.gamefont_small
+{
+    font-size: 11.1dp;
+    line-height: 17dp;
+    letter-spacing: 1.75dp;
+}
+
+.gamefont_tiny
+{
+    font-size: 8.7dp;
+    line-height: 13dp;
+    letter-spacing: 1.5dp;
+}
+
+.gamefont_super_tiny
+{
+    font-size: 8.7dp;
+    line-height: 13dp;
+    letter-spacing: 1.5dp;
+}
+
+@spritesheet border-dropdown
+{
+    src: lvl:border_dropdown;
+    resolution: 2x;
+    dd-tl: 0px 0px 32px 32px;
+    dd-t: 32px 0px 64px 32px;
+    dd-tr: 96px 0px 32px 32px;
+    dd-l: 0px 32px 32px 64px;
+    dd-c: 32px 32px 64px 64px;
+    dd-r: 96px 32px 32px 64px;
+    dd-bl: 0px 96px 32px 32px;
+    dd-b: 32px 96px 64px 32px;
+    dd-br: 96px 96px 32px 32px;
+}
+
+@spritesheet border-popup
+{
+    src: lvl:border_popup;
+    resolution: 2x;
+    pp-tl: 0px 0px 32px 32px;
+    pp-t: 32px 0px 64px 32px;
+    pp-tr: 96px 0px 32px 32px;
+    pp-l: 0px 32px 32px 64px;
+    pp-c: 32px 32px 64px 64px;
+    pp-r: 96px 32px 32px 64px;
+    pp-bl: 0px 96px 32px 32px;
+    pp-b: 32px 96px 64px 32px;
+    pp-br: 96px 96px 32px 32px;
+}
+
+@spritesheet listbox-cursor
+{
+    src: lvl:listbox_cursor;
+    cur-tl: 0px 0px 16px 16px;
+    cur-t: 16px 0px 32px 16px;
+    cur-tr: 48px 0px 16px 16px;
+    cur-l: 0px 16px 16px 32px;
+    cur-c: 16px 16px 32px 32px;
+    cur-r: 48px 16px 16px 32px;
+    cur-bl: 0px 48px 16px 16px;
+    cur-b: 16px 48px 32px 16px;
+    cur-br: 48px 48px 16px 16px;
+}
+
+@spritesheet listbox-hilight
+{
+    src: lvl:listbox_hilight;
+    hi-tl: 0px 0px 16px 16px;
+    hi-t: 16px 0px 32px 16px;
+    hi-tr: 48px 0px 16px 16px;
+    hi-l: 0px 16px 16px 32px;
+    hi-c: 16px 16px 32px 32px;
+    hi-r: 48px 16px 16px 32px;
+    hi-bl: 0px 48px 16px 16px;
+    hi-b: 16px 48px 32px 16px;
+    hi-br: 48px 48px 16px 16px;
+}
+
+@spritesheet border-3
+{
+    src: lvl:border_3_pieces;
+    resolution: 2x;
+    b3-tl: 0px 0px 32px 32px;
+    b3-t: 32px 0px 64px 32px;
+    b3-tr: 96px 0px 32px 32px;
+    b3-l: 0px 32px 32px 64px;
+    b3-c: 32px 32px 64px 64px;
+    b3-r: 96px 32px 32px 64px;
+    b3-bl: 0px 96px 32px 32px;
+    b3-b: 32px 96px 64px 32px;
+    b3-br: 96px 96px 32px 32px;
+}
+
+@spritesheet border-3a
+{
+    src: lvl:border_3a_pieces;
+    resolution: 2x;
+    b3a-tl: 0px 0px 32px 32px;
+    b3a-t: 32px 0px 64px 32px;
+    b3a-tr: 96px 0px 32px 32px;
+    b3a-l: 0px 32px 32px 64px;
+    b3a-c: 32px 32px 64px 64px;
+    b3a-r: 96px 32px 32px 64px;
+    b3a-bl: 0px 96px 32px 32px;
+    b3a-b: 32px 96px 64px 32px;
+    b3a-br: 96px 96px 32px 32px;
+}
+
+@spritesheet opaque-rect
+{
+    src: lvl:opaque_rect;
+    or-tl: 0px 0px 16px 16px;
+    or-t: 16px 0px 32px 16px;
+    or-tr: 48px 0px 16px 16px;
+    or-l: 0px 16px 16px 32px;
+    or-c: 16px 16px 32px 32px;
+    or-r: 48px 16px 16px 32px;
+    or-bl: 0px 48px 16px 16px;
+    or-b: 16px 48px 32px 16px;
+    or-br: 48px 48px 16px 16px;
+}
+
+@keyframes accent-pulse
+{
+    from { opacity: 0.3; }
+    to { opacity: 1; }
+}
+
+@keyframes cursor-pulse
+{
+    from { opacity: 0.5; }
+    to { opacity: 1; }
+}
+
+@keyframes radio-pulse
+{
+    from { opacity: 0.3; }
+    to { opacity: 1; }
+}
+
+@keyframes text-pulse
+{
+    from { filter: opacity(0.3); }
+    to { filter: opacity(1); }
+}
+
+.button
+{
+    image-color: var(--piece-rest);
+    decorator: tiled-horizontal(lvl:BF2_basicbutton_left, lvl:BF2_basicbutton_mid, lvl:BF2_basicbutton_right);
+}
+
+.button.focus, .button:focus
+{
+    image-color: #FFFFFF;
+    animation: 0.35s linear-in-out infinite alternate accent-pulse;
+}
+
+.button.focus.still, .button.focus.still .text, .button:focus.still, .button:focus.still .text
+{
+    animation: none;
+}
+
+.dropdown
+{
+    position: absolute;
+    width: 165dp;
+    height: 13dp;
+}
+
+.dropdown:focus, select:focus
+{
+    animation: 0.35s linear-in-out infinite alternate accent-pulse;
+}
+
+.dd-face, .dd-rim
+{
+    position: absolute;
+    left: 0dp;
+    top: 2.4375dp;
+    width: 165dp;
+    height: 8.125dp;
+    clip: always;
+}
+
+.dd-rim
+{
+    top: 0dp;
+    height: 2.4375dp;
+}
+
+.dd-rim.dd-low
+{
+    top: 10.5625dp;
+}
+
+.dd-art
+{
+    position: absolute;
+    left: 0dp;
+    top: 0dp;
+    width: 165dp;
+    height: 13dp;
+    image-color: var(--piece-rest);
+    decorator: tiled-horizontal(lvl:BF2_basicbutton_left, lvl:BF2_basicbutton_mid, lvl:BF2_dropdown_arrow);
+}
+
+.dd-face .dd-art
+{
+    top: -2.4375dp;
+}
+
+.dd-low .dd-art
+{
+    top: -10.5625dp;
+}
+
+.dropdown:focus .dd-art, select:focus selectarrow
+{
+    image-color: #FFFFFF;
+}
+
+.dropdown .caption
+{
+    position: absolute;
+    left: 12.5dp;
+    top: -2.9375dp;
+    width: 131.2dp;
+    height: 13.5dp;
+    overflow: hidden;
+}
+
+.track
+{
+    position: absolute;
+    width: 158.4dp;
+    height: 24dp;
+    opacity: 0.5;
+    decorator: image(lvl:slider_sound fill);
+}
+
+input.range:focus slidertrack
+{
+    image-color: rgba(255, 255, 255, 255);
+}
+.thumb
+{
+    position: absolute;
+    width: 14.4dp;
+    height: 24dp;
+    decorator: image(lvl:slider_fg fill);
+}
+
+.radio
+{
+    position: absolute;
+    width: 14dp;
+    height: 14dp;
+}
+input.radio:focus
+{
+    animation: 0.35s linear-in-out infinite alternate radio-pulse;
+}
+
+.listbox
+{
+    position: absolute;
+    width: 152dp;
+    decorator: tiled-box(dd-tl, dd-t, dd-tr, dd-l, dd-c, dd-r, dd-bl, dd-b, dd-br);
+}
+
+.listrow
+{
+    position: absolute;
+    width: 129.6dp;
+    height: 21dp;
+}
+
+.listrow .list-cursor, .listrow .list-hilight
+{
+    position: absolute;
+    left: 0dp;
+    top: 5.5dp;
+    width: 129.6dp;
+    height: 31dp;
+}
+
+.list-cursor
+{
+    decorator: tiled-box(cur-tl, cur-t, cur-tr, cur-l, cur-c, cur-r, cur-bl, cur-b, cur-br);
+    animation: 0.5s linear-in-out infinite alternate cursor-pulse;
+}
+
+.list-hilight
+{
+    decorator: tiled-box(hi-tl, hi-t, hi-tr, hi-l, hi-c, hi-r, hi-bl, hi-b, hi-br);
+}
+
+.listrow .item
+{
+    position: absolute;
+    left: 10dp;
+    top: 10.5dp;
+    width: 119.6dp;
+    height: 13dp;
+    overflow: hidden;
+}
+
+.item
+{
+    --ink: var(--text-normal);
+}
+
+.item.plain, .item.plain.selected
+{
+    --ink: var(--text-label);
+}
+.popup
+{
+    decorator: tiled-box(pp-tl, pp-t, pp-tr, pp-l, pp-c, pp-r, pp-bl, pp-b, pp-br);
+}
+
+.frame
+{
+    position: absolute;
+    left: 0dp;
+    top: 0dp;
+}
+
+.pp-anchor
+{
+    position: absolute;
+    left: 0dp;
+    right: 0dp;
+    display: flex;
+    justify-content: center;
+}
+
+.pp-modal
+{
+    pointer-events: auto;
+}
+
+.pp-box
+{
+    position: relative;
+    box-sizing: border-box;
+    padding-left: 16dp;
+    padding-right: 16dp;
+    text-align: center;
+}
+
+.popup-text
+{
+    white-space: pre;
+}
+
+.mg
+{
+    display: inline-block;
+    position: relative;
+    height: 0dp;
+    vertical-align: top;
+}
+
+.mgi
+{
+    position: absolute;
+}
+
+.wrapt
+{
+    white-space: pre;
+}
+
+.wrapc
+{
+    display: flex;
+    justify-content: center;
+}
+
+.wrapc .wrapt
+{
+    flex-shrink: 0;
+    text-align: center;
+}
+
+.pp-line
+{
+    position: absolute;
+    left: 0dp;
+    right: 0dp;
+}
+
+.pp-foot
+{
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+}
+
+.pp-fixed .pp-foot
+{
+    position: absolute;
+    left: 0dp;
+    right: 0dp;
+}
+
+.pp-col
+{
+    white-space: nowrap;
+}
+
+.pp-col .pbutton .caption
+{
+    padding-top: 2.72dp;
+}
+
+.pp-rowf
+{
+    display: flex;
+    padding-right: 7dp;
+}
+
+.pp-rowf .pbutton
+{
+    height: 17dp;
+    margin-right: 0dp;
+    margin-bottom: 0dp;
+    padding: 0dp;
+}
+
+.pp-rowf .pbutton .caption
+{
+    padding-top: 0dp;
+    padding-left: 7dp;
+}
+
+.pbutton
+{
+    height: 23dp;
+    margin: 0dp -1dp 4dp -2dp;
+    padding: 0dp 61.5dp;
+    image-color: var(--piece-rest);
+}
+
+.pb-top
+{
+    decorator: tiled-horizontal(lvl:bf2_buttons_upleft, lvl:bf2_buttons_items_center, lvl:bf2_buttons_upright);
+}
+
+.pb-bot
+{
+    decorator: tiled-horizontal(lvl:bf2_buttons_botleft, lvl:bf2_buttons_items_center, lvl:bf2_buttons_botright);
+}
+
+.pb-mid
+{
+    decorator: tiled-horizontal(lvl:bf2_buttons_midleft, lvl:bf2_buttons_items_center, lvl:bf2_buttons_midright);
+}
+
+.pbutton:focus
+{
+    image-color: #FFFFFF;
+    animation: 0.35s linear-in-out infinite alternate accent-pulse;
+}
+
+.vb
+{
+    position: relative;
+    height: 28dp;
+    margin-bottom: 4dp;
+    text-align: center;
+    image-color: var(--piece-rest);
+}
+
+.vb .caption
+{
+    padding-right: 4dp;
+}
+
+.vb:focus
+{
+    image-color: #FFFFFF;
+    animation: 0.35s linear-in-out infinite alternate accent-pulse;
+}
+
+.vmenu
+{
+    position: absolute;
+    left: 2dp;
+    top: 37dp;
+    width: 800dp;
+    height: 600dp;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+}
+
+.vmenu.pause
+{
+    left: 50vw;
+    margin-left: -398dp;
+    top: 223dp;
+}
+
+.vmenu.side
+{
+    left: 75vw;
+    margin-left: -446.5dp;
+    top: 253dp;
+}
+
+.vmenu.spmenu
+{
+    left: 48.3dp;
+    top: -14dp;
+    align-items: flex-start;
+}
+
+.vmenu.spmenu.spc
+{
+    top: -4dp;
+}
+
+.vmcol
+{
+    display: flex;
+    flex-direction: column;
+}
+
+.side .vmcol
+{
+    max-width: 50vw;
+}
+
+.vmcol .vb
+{
+    padding: 0dp 62dp;
+}
+
+.vmcol .vb .caption
+{
+    padding-top: 3.13dp;
+}
+
+.vmcol .wtitle
+{
+    position: relative;
+    height: 22dp;
+    margin-bottom: 4dp;
+    padding: 3dp 62dp;
+}
+
+.vmcol .wtitle .caption
+{
+    position: relative;
+    padding-top: 0.13dp;
+    padding-right: 4dp;
+}
+
+.vmicon
+{
+    left: 20dp;
+    top: 0dp;
+    width: 22.8dp;
+    height: 22.8dp;
+}
+
+.vmicon-img
+{
+    left: 0dp;
+    top: 0dp;
+    width: 91.2dp;
+    height: 91.2dp;
+    decorator: image(lvl:lobby_icons fill);
+}
+
+.crview
+{
+    position: absolute;
+    left: 0dp;
+    top: 0dp;
+    width: 800dp;
+    height: 600dp;
+    perspective: 692.8203dp;
+    perspective-origin: 400dp 300dp;
+}
+
+.crplane
+{
+    position: absolute;
+    left: 0dp;
+    top: 0dp;
+    width: 800dp;
+    height: 600dp;
+    transform-origin: 400dp 0dp 0dp;
+    transform: rotateX(40deg);
+}
+
+.crclip
+{
+    position: absolute;
+    left: 0dp;
+    top: -60dp;
+    width: 800dp;
+    height: 720dp;
+    overflow: hidden;
+}
+
+.crlines
+{
+    position: absolute;
+    left: 176.8dp;
+    top: 60dp;
+    width: 446.4dp;
+    padding-top: 550dp;
+    transform: translateY(-100%);
+    white-space: pre;
+    text-align: center;
+}
+
+.crl
+{
+    min-height: 20dp;
+}
+
+@keyframes credits-roll
+{
+    from { transform: translateY(0%); }
+    to { transform: translateY(-100%); }
+}
+.csinfo
+{
+    position: absolute;
+    white-space: pre;
+}
+.tab
+{
+    position: absolute;
+    image-color: var(--tab-rest);
+    decorator: tiled-horizontal(lvl:headerbuttonleft_highlighted, lvl:headerbuttonmid_highlighted, lvl:headerbuttonright_highlighted);
+}
+
+.tab.sel
+{
+    image-color: var(--tab-sel);
+    decorator: tiled-horizontal(lvl:headerbuttonleft, lvl:headerbuttonmid, lvl:headerbuttonright);
+}
+
+.tab.pulse, .tab:focus
+{
+    animation: 0.35s linear-in-out infinite alternate accent-pulse;
+}
+
+.tab .text
+{
+    opacity: 1;
+}
+
+.button.focus .text, .tab.pulse .text,
+.button:focus .text, .dropdown:focus .text, select:focus selectvalue, .pbutton:focus .text, .vb:focus .text, .tab:focus .text
+{
+    opacity: 1;
+    animation: 0.35s linear-in-out infinite alternate text-pulse;
+}
+
+.tabcap
+{
+    position: absolute;
+    left: 12dp;
+}
+
+.tab .caption
+{
+    text-align: center;
+}
+.pctitle-left, .pctitle-right
+{
+    position: absolute;
+    top: -1.71dp;
+    width: 600dp;
+    height: 13dp;
+}
+
+.pctitle-left
+{
+    left: 10dp;
+    text-align: left;
+}
+
+.pctitle-right
+{
+    left: 190dp;
+    text-align: right;
+}
+
+.bottom
+{
+    position: absolute;
+    top: 545.5dp;
+    height: 19dp;
+}
+
+.bottom .caption
+{
+    position: absolute;
+    left: 11.5dp;
+    top: 0.02dp;
+    height: 19dp;
+    text-align: center;
+}
+
+.back
+{
+    left: 28.5dp;
+    width: 169.4dp;
+}
+
+.back .caption
+{
+    width: 150dp;
+}
+.window, .editbox
+{
+    position: absolute;
+    decorator: tiled-box(b3-tl, b3-t, b3-tr, b3-l, b3-c, b3-r, b3-bl, b3-b, b3-br) border-box;
+}
+
+.window
+{
+    box-sizing: border-box;
+    border-width: 2dp;
+    border-color: #0a1018;
+}
+
+.checklist
+{
+    position: absolute;
+    left: 8dp;
+    top: 4dp;
+    right: 8dp;
+}
+
+.checkrow
+{
+    position: relative;
+    display: flex;
+    align-items: center;
+    height: 25dp;
+}
+
+.checkbox
+{
+    flex: 0 0 13dp;
+    height: 13dp;
+}
+
+.checkrow .text
+{
+    flex: 1 1 0dp;
+    margin-left: 5dp;
+    overflow: hidden;
+}
+
+.checkrow .hit
+{
+    position: absolute;
+    left: 0dp;
+    top: 0dp;
+    right: 0dp;
+    bottom: 0dp;
+}
+
+.scrolllist
+{
+    position: absolute;
+    left: 5dp;
+    top: 9dp;
+    right: 6dp;
+    bottom: 9dp;
+    overflow-y: auto;
+}
+
+.scrolllist scrollbarvertical
+{
+    width: 16dp;
+    margin-left: 4dp;
+    pointer-events: auto;
+    decorator: image(lvl:bf2_buttons_scroll_box fill);
+}
+
+.scrolllist scrollbarvertical slidertrack
+{
+    pointer-events: auto;
+}
+
+.scrolllist scrollbarvertical sliderbar
+{
+    min-height: 6dp;
+    pointer-events: auto;
+    decorator: image(lvl:bf2_buttons_scroll_tab fill);
+}
+
+.scrolllist scrollbarvertical sliderarrowdec, .scrolllist scrollbarvertical sliderarrowinc
+{
+    width: 0dp;
+    height: 0dp;
+}
+
+.listitem
+{
+    position: relative;
+    display: flex;
+    align-items: center;
+    height: 15dp;
+    padding: 0dp 2dp 0dp 3dp;
+}
+
+.listitem .text
+{
+    flex: 1 1 0dp;
+    overflow: hidden;
+}
+
+.listicon
+{
+    flex: 0 0 13dp;
+    height: 13dp;
+    margin-left: 5dp;
+}
+
+.checkrow:hover .checkbox, .checkrow:hover .listicon, .listitem:hover .listicon
+{
+    animation: 0.35s linear-in-out infinite alternate accent-pulse;
+}
+
+.listitem:hover .text
+{
+    animation: 0.35s linear-in-out infinite alternate text-pulse;
+}
+
+.checkrow.dim .checkbox, .checkrow.dim .text, .checkrow.dim .listicon
+{
+    opacity: 0.45;
+}
+
+.checkrow.dim .checkbox
+{
+    filter: grayscale(1) brightness(2.5);
+}
+
+@keyframes ghost-pulse
+{
+    from { opacity: 0.15; }
+    to { opacity: 0.5; }
+}
+
+.listitem.ghost
+{
+    opacity: 0.35;
+    pointer-events: none;
+    animation: 0.35s linear-in-out infinite alternate ghost-pulse;
+}
+
+.checkrow.dim .text
+{
+    --ink: var(--text-locked);
+}
+
+.checkrow.dim:hover .checkbox, .checkrow.dim:hover .listicon,
+.dragactive .checkrow:hover .checkbox, .dragactive .checkrow:hover .listicon, .dragactive .listitem:hover .listicon, .dragactive .listitem:hover .text
+{
+    animation: none;
+}
+
+.dragrow
+{
+    drag: clone;
+}
+
+.dragrow:drag
+{
+    opacity: 0.8;
+}
+
+.dragrow:dragging
+{
+    opacity: 0.35;
+}
+
+.listitem .hit
+{
+    position: absolute;
+    left: 0dp;
+    top: 0dp;
+    right: 0dp;
+    bottom: 0dp;
+}
+
+input.text:focus
+{
+    decorator: tiled-box(b3a-tl, b3a-t, b3a-tr, b3a-l, b3a-c, b3a-r, b3a-bl, b3a-b, b3a-br) border-box;
+}
+
+.popup-error
+{
+    decorator: tiled-box(or-tl, or-t, or-tr, or-l, or-c, or-r, or-bl, or-b, or-br);
+}
+
+.wtitle
+{
+    position: absolute;
+    padding: 3dp 0dp;
+    image-color: var(--piece-rest);
+    decorator: tiled-horizontal(lvl:bf2_buttons_topleft, lvl:bf2_buttons_title_center, lvl:bf2_buttons_topright);
+}
+
+.wtitle .caption
+{
+    position: absolute;
+    left: 0dp;
+    right: 0dp;
+    text-align: center;
+}
+
+.gc-icon, .gc-text
+{
+    position: absolute;
+}
+.gc-clip
+{
+    position: absolute;
+    clip: always;
+}
+
+.trow.fftabs
+{
+    left: 9dp;
+    top: 5.5dp;
+}
+
+.trow.fftabs .tab
+{
+    width: 260dp;
+}
+
+.fftitle
+{
+    left: 298dp;
+    top: 31dp;
+    width: 205dp;
+    height: 19dp;
+}
+
+.fftitle .caption
+{
+    left: -6dp;
+    right: auto;
+    top: 3.2618dp;
+    width: 216dp;
+}
+
+.ffpicon
+{
+    left: 384dp;
+    top: 59dp;
+    width: 32dp;
+    height: 32dp;
+}
+
+.ffinfo
+{
+    left: 42dp;
+    top: 432dp;
+    width: 716dp;
+    height: 108dp;
+}
+
+.ffname
+{
+    left: 22dp;
+    top: 64.7621dp;
+    width: 360dp;
+    text-align: right;
+}
+
+.ffcred
+{
+    left: 420dp;
+    top: 64.7621dp;
+    width: 720dp;
+}
+
+.ffcap
+{
+    left: 58dp;
+    top: 448.2835dp;
+    width: 684dp;
+}
+
+.ffsub
+{
+    text-align: right;
+}
+
+.fftxt
+{
+    left: 58dp;
+    top: 470.3655dp;
+    width: 684dp;
+}
+
+.ffrbox
+{
+    position: absolute;
+    left: 184dp;
+    top: 156dp;
+    width: 432dp;
+    height: 108dp;
+}
+
+.ffrbox2
+{
+    top: 336dp;
+}
+
+.ffrwin
+{
+    left: 0dp;
+    top: 0dp;
+    width: 432dp;
+    height: 108dp;
+}
+
+.ffrn
+{
+    left: 0dp;
+    top: 5.2618dp;
+    width: 432dp;
+    text-align: center;
+}
+
+.ffrd, .ffrr
+{
+    width: 216dp;
+}
+
+.ffrd
+{
+    left: 15dp;
+}
+
+.ffrr
+{
+    left: 201dp;
+    text-align: right;
+}
+
+.ffr1
+{
+    top: 25.2835dp;
+}
+
+.ffr2
+{
+    top: 40.2835dp;
+}
+
+.ffr3
+{
+    top: 55.2835dp;
+}
+
+.ffbtn
+{
+    position: absolute;
+    top: 560dp;
+    width: 169dp;
+    height: 19dp;
+}
+
+.ffbtn .caption
+{
+    position: absolute;
+    left: 12dp;
+    top: 0.2618dp;
+    width: 150dp;
+    text-align: center;
+}
+
+.ffb0
+{
+    left: 28dp;
+}
+
+.ffb1
+{
+    left: 218dp;
+}
+
+.ffb2
+{
+    left: 408dp;
+}
+
+.ffb3
+{
+    left: 598dp;
+}
+
+.ffend
+{
+    position: absolute;
+    left: 0dp;
+    top: 0dp;
+    width: 800dp;
+    opacity: 0;
+}
+
+.ffend.run
+{
+    animation: 8s 1 ff-end;
+}
+
+@keyframes ff-end
+{
+    0% { opacity: 0; }
+    25% { opacity: 1; }
+    75% { opacity: 1; }
+    100% { opacity: 0; }
+}
+
+.ffe-clip
+{
+    left: 272dp;
+    top: 236dp;
+    width: 256dp;
+    height: 64dp;
+}
+
+.ffe-icon
+{
+    left: 0dp;
+    top: 0dp;
+    width: 256dp;
+    height: 128dp;
+    decorator: image(lvl:ig_victory_defeat fill);
+}
+
+.ffe-icon.def
+{
+    top: -64dp;
+}
+
+.ffe-msg
+{
+    position: absolute;
+    left: 250dp;
+    top: 300.1855dp;
+    width: 300dp;
+}
+.text.locked
+{
+    --ink: var(--text-locked);
+}
+
+.focus .text, .text.selected
+{
+    --ink: var(--text-accent);
+}
+
+.button:focus .text, .dropdown:focus .text, .pbutton:focus .text, .vb:focus .text, select:focus selectvalue
+{
+    --ink: var(--text-accent);
+}
+
+.text.unselectable
+{
+    --ink: var(--text-unselectable);
+}
+
+.tab .text
+{
+    --ink: var(--tab-text-rest);
+}
+
+.tab.sel .text
+{
+    --ink: var(--tab-text-sel);
+}
+
+.tab.focus .text, .tab:focus .text
+{
+    --ink: var(--tab-text-hot-rest);
+}
+
+.tab.sel.focus .text, .tab.sel:focus .text
+{
+    --ink: var(--tab-text-hot-sel);
+}
+
+.wtitle .text
+{
+    --ink: var(--text-title);
+}
+
+.text.cryellow
+{
+    --ink: #FFFF00;
+}
+
+.text.cred
+{
+    --ink: #FF0000;
+}
+
+.text.cmod
+{
+    --ink: #FFBF40;
+}
+
+.flash
+{
+    animation: 0.35s linear-in-out infinite alternate accent-pulse;
+}
+
+.vb.dim .text
+{
+    --ink: var(--text-locked);
+}
+
+.button.dim
+{
+    image-color: var(--piece-rest);
+    opacity: 0.45;
+    animation: none;
+}
+
+.button.dim .text
+{
+    --ink: var(--text-locked);
+    animation: none;
+}
+
+input.text:focus
+{
+    --ink: var(--text-label);
+}
+.scalet
+{
+    position: absolute;
+    text-align: center;
+    transform-origin: 0dp 0dp 0dp;
+}
+
+.button, .tab, .listitem, .listrow, .vb, .pbutton, input, select, option
+{
+    pointer-events: auto;
+}
+
+.button *, .tab *, .listrow *, .vb *, .pbutton *, input *, select selectarrow, select selectvalue, option *
+{
+    pointer-events: none;
+}
+
+.listitem *
+{
+    pointer-events: none;
+}
+
+.listitem .hit
+{
+    pointer-events: auto;
+}
+
+input.range
+{
+    width: 158.4dp;
+    height: 24dp;
+}
+
+input.range slidertrack
+{
+    pointer-events: auto;
+    width: 158.4dp;
+    height: 24dp;
+    image-color: rgba(255, 255, 255, 127);
+    decorator: image(lvl:slider_sound fill);
+}
+
+input.range sliderprogress
+{
+    pointer-events: auto;
+    height: 24dp;
+    filter: brightness(1.6);
+    transform-origin: 0dp 0dp 0dp;
+    transform: scaleY(1.5);
+    decorator: image(lvl:slider_sound repeat-x left top);
+}
+
+input.range sliderbar
+{
+    pointer-events: auto;
+    width: 14.4dp;
+    height: 24dp;
+    decorator: image(lvl:slider_fg fill);
+}
+
+input.range sliderarrowdec, input.range sliderarrowinc
+{
+    width: 0dp;
+    height: 0dp;
+}
+
+input.radio
+{
+    width: 14dp;
+    height: 14dp;
+    decorator: image(lvl:BF2_radiobutton_off fill);
+}
+
+input.radio:checked
+{
+    decorator: image(lvl:BF2_radiobutton_on fill);
+}
+
+select
+{
+    width: 165dp;
+    height: 13dp;
+}
+
+select selectarrow
+{
+    width: 165dp;
+    height: 13dp;
+    image-color: var(--piece-rest);
+    decorator: tiled-horizontal(lvl:BF2_basicbutton_left, lvl:BF2_basicbutton_mid, lvl:BF2_dropdown_arrow);
+}
+
+select selectvalue
+{
+    --ink: var(--text-label);
+    position: relative;
+    left: 12.5dp;
+    top: -2.9375dp;
+    width: 131.2dp;
+    height: 13.5dp;
+    text-align: center;
+    font-family: Arial Black Shell;
+    color: var(--ink);
+    font-effect: blur(1dp var(--ink));
+}
+
+select selectbox
+{
+    width: 152dp;
+    max-height: 210dp;
+    overflow-y: auto;
+    z-index: 3;
+    decorator: tiled-box(dd-tl, dd-t, dd-tr, dd-l, dd-c, dd-r, dd-bl, dd-b, dd-br);
+}
+
+select selectbox scrollbarvertical
+{
+    width: 16dp;
+    pointer-events: auto;
+    decorator: image(lvl:bf2_buttons_scroll_box fill);
+}
+
+select selectbox scrollbarvertical slidertrack
+{
+    pointer-events: auto;
+}
+
+select selectbox scrollbarvertical sliderbar
+{
+    min-height: 6dp;
+    pointer-events: auto;
+    decorator: image(lvl:bf2_buttons_scroll_tab fill);
+}
+
+select selectbox scrollbarvertical sliderarrowdec, select selectbox scrollbarvertical sliderarrowinc
+{
+    width: 0dp;
+    height: 0dp;
+}
+
+select option
+{
+    --ink: var(--text-normal);
+    display: block;
+    width: 129.6dp;
+    height: 21dp;
+    padding-left: 10dp;
+    box-sizing: border-box;
+    font-family: Arial Black Shell;
+    color: var(--ink);
+    font-effect: blur(1dp var(--ink));
+}
+
+select option:hover
+{
+    decorator: tiled-box(hi-tl, hi-t, hi-tr, hi-l, hi-c, hi-r, hi-bl, hi-b, hi-br);
+}
+
+select option:checked
+{
+    --ink: var(--text-accent);
+    decorator: tiled-box(cur-tl, cur-t, cur-tr, cur-l, cur-c, cur-r, cur-bl, cur-b, cur-br);
+    animation: 0.5s linear-in-out infinite alternate cursor-pulse;
+}
+
+input.text
+{
+    --ink: var(--text-label);
+    box-sizing: border-box;
+    padding-left: 10dp;
+    padding-right: 16dp;
+    overflow: hidden;
+    font-family: Arial Black Shell;
+    color: var(--ink);
+    font-effect: blur(1dp var(--ink));
+    caret-color: var(--text-caret);
+    decorator: tiled-box(b3-tl, b3-t, b3-tr, b3-l, b3-c, b3-r, b3-bl, b3-b, b3-br) border-box;
+}
+
+input.text selection
+{
+    color: var(--text-accent);
+}
+
+@keyframes snd-enter
+{
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+.snd-enter
+{
+    animation: 0.4s linear 1 snd-enter;
+}
+
+.lgpage
+{
+    position: absolute;
+    left: 0dp;
+    top: 0dp;
+    width: 800dp;
+    height: 600dp;
+    display: flex;
+    justify-content: center;
+    z-index: 1;
+    opacity: 0;
+    transition: opacity 0.25s;
+}
+
+.lgpage.in
+{
+    z-index: 2;
+    opacity: 1;
+    transition: opacity 0.4s;
+}
+
+.lgimg
+{
+    flex: 0 0 auto;
+    height: 600dp;
+}
+
+.dim03
+{
+    opacity: 0.3;
+}
+
+.dim05
+{
+    opacity: 0.5;
+}
+
+.sframe
+{
+    width: 800dp;
+    height: 600dp;
+}
+
+.sframe.mission
+{
+    width: 100vw;
+    height: 100vh;
+}
+
+.trow
+{
+    position: absolute;
+    left: 6dp;
+    width: 800dp;
+    height: 19dp;
+    display: flex;
+}
+
+.trow .tab
+{
+    position: relative;
+    flex: 0 0 auto;
+    width: 164dp;
+    height: 19dp;
+    margin-right: 1dp;
+}
+
+.trow .tab.tsmall
+{
+    width: 59dp;
+}
+
+.trow .tab.tgap
+{
+    margin-left: 12dp;
+}
+
+.trow2 .tab
+{
+    width: 157dp;
+    margin-right: 1.5dp;
+}
+
+.trow2.t6
+{
+    left: 8dp;
+}
+
+.trow2.t6 .tab
+{
+    width: 127dp;
+    margin-right: 1dp;
+}
+
+.trow .tabcap
+{
+    top: 0.3137dp;
+    right: 7dp;
+    height: 19dp;
+}
+
+.sbtn
+{
+    position: absolute;
+    top: 545dp;
+    height: 19dp;
+}
+
+.sbtn .caption
+{
+    position: absolute;
+    left: 12dp;
+    top: 0.3137dp;
+    text-align: center;
+}
+
+.sb0
+{
+    left: 28dp;
+    width: 169dp;
+}
+
+.sb1
+{
+    left: 276dp;
+    width: 244dp;
+}
+
+.sb2
+{
+    left: 598dp;
+    width: 169dp;
+}
+
+.mission .trow2
+{
+    left: 0.8854vw;
+    width: 100vw;
+}
+
+.mission .trow2 .tab
+{
+    width: 19.7396vw;
+    margin-right: 0.0651vw;
+}
+
+.mission .trow2.t6
+{
+    left: 1vw;
+}
+
+.mission .trow2.t6 .tab
+{
+    width: 15.875vw;
+    margin-right: 0.125vw;
+}
+
+.mission .sbtn
+{
+    top: 1001.25dp;
+}
+
+.mission .sb0
+{
+    left: 4.375vw;
+}
+
+.mission .sb1
+{
+    left: 43.5286vw;
+}
+
+.mission .sb2
+{
+    left: 86.5625vw;
+}
+
+.tcol
+{
+    position: absolute;
+    left: 13dp;
+    top: 111.5dp;
+    width: 167dp;
+    height: 379.5dp;
+    display: flex;
+    flex-direction: column;
+}
+
+.tcol .tab
+{
+    position: relative;
+    flex: 0 0 auto;
+    width: 167dp;
+    height: 17dp;
+    margin-bottom: 13dp;
+}
+
+.tcol .tab.tfirst
+{
+    margin-bottom: 33dp;
+}
+
+.tcol .tabcap
+{
+    top: 0.28dp;
+    right: 5dp;
+    height: 17dp;
+}
+
+.tcol .window
+{
+    position: relative;
+    flex: 1 1 auto;
+    margin-top: 1dp;
+}
+
+.msinfo
+{
+    position: absolute;
+    left: 8dp;
+    top: 8dp;
+    right: 8dp;
+    white-space: pre-wrap;
+}
+
+.msset
+{
+    position: absolute;
+    left: 20dp;
+    top: 143.35dp;
+}
+
+.mscheat
+{
+    position: absolute;
+    left: 42dp;
+    top: 470.35dp;
+    width: 120dp;
+    height: 90dp;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    white-space: pre;
+}
+
+.mswin.k1, .mswt.k1
+{
+    left: 193dp;
+    width: 170dp;
+}
+
+.mswin.k2, .mswin.k3, .mswt.k2, .mswt.k3
+{
+    left: 367dp;
+    width: 200dp;
+}
+
+.mswin.k4, .mswt.k4
+{
+    left: 571dp;
+    width: 220dp;
+}
+
+.mswin
+{
+    top: 135dp;
+    height: 356dp;
+}
+
+.mswin.k2
+{
+    height: 170dp;
+}
+
+.mswin.k3
+{
+    top: 337dp;
+    height: 154dp;
+}
+
+.mswt
+{
+    top: 108dp;
+    height: 17dp;
+}
+
+.mswt.k3
+{
+    top: 310dp;
+}
+
+.mswt .caption
+{
+    top: 3.28dp;
+}
+
+.checkrow
+{
+    pointer-events: auto;
+}
+
+.checkrow *
+{
+    pointer-events: none;
+}
+
+.msarrow
+{
+    position: absolute;
+    left: 735dp;
+    top: 495dp;
+    width: 20dp;
+    height: 20dp;
+    pointer-events: auto;
+    decorator: image(lvl:window_arrow_solo fill);
+}
+
+#ar_down
+{
+    left: 760dp;
+    decorator: image(lvl:window_arrow_solo flip-vertical fill);
+}
+
+.msbtn
+{
+    position: absolute;
+    top: 496dp;
+    width: 167dp;
+    height: 17dp;
+}
+
+.msbtn .caption
+{
+    position: absolute;
+    left: 12dp;
+    top: 0.28dp;
+    right: 5dp;
+    text-align: center;
+}
+
+.msbtn#bt_selectall
+{
+    left: 193dp;
+}
+
+.msbtn#bt_add, .msbtn#bt_launch
+{
+    left: 383dp;
+}
+
+.msbtn#bt_launch, .msbtn#bt_removeall
+{
+    top: 521dp;
+}
+
+.msbtn#bt_remove, .msbtn#bt_removeall
+{
+    left: 578dp;
+}
+
+.msbtn#bt_remove
+{
+    width: 147dp;
+}
+
+.msbtn#bt_removeall
+{
+    width: 207dp;
+}
+
+.trow .tab#tb_2__tab_campaign, .trow .tab#tb_3__tab_campaign
+{
+    width: 182dp;
+}
+
+.trow .tab#tb_2__tab_gc, .trow .tab#tb_3__tab_gc
+{
+    width: 242dp;
+    margin-right: 2dp;
+}
+
+.trow .tab#tb_2__tab_instant, .trow .tab#tb_3__tab_instant
+{
+    width: 197dp;
+}
+
+.trow .tab#tb_2__tab_career, .trow .tab#tb_3__tab_career
+{
+    width: 167dp;
+}
+
+.gone
+{
+    display: none;
+}

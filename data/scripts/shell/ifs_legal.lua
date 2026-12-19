@@ -28,22 +28,24 @@ function ifs_legal_fnShowPage(this, image, page)
 	image.uiHalfW = halfW
 end
 
-function ifs_legal_fnUiImage(this, key, image)
+function ifs_legal_fnUiPage(this, key, page, bIn)
 	local h = this.uiHandle
-	local w = 800 * (image.uiHalfW or this.fullW * 0.5) * 2 / this.fullW
-	ScriptCB_UiSet(h, key .. "_show", gUi_fnWant(image) and true or false)
-	ScriptCB_UiSet(h, key .. "_l", 400 - w * 0.5)
-	ScriptCB_UiSet(h, key .. "_w", w)
-	ScriptCB_UiSet(h, key .. "_tex", gUi_fnUStr(image.uiTexture or "opaque_black"))
-	ScriptCB_UiSet(h, key .. "_alpha", image.uiAlpha or 1)
+	ScriptCB_UiSet(h, key .. "_tex", gUi_fnUStr(page and page.texture or "opaque_black"))
+	ScriptCB_UiSet(h, key .. "_asp", page and page.aspect or this.fullW / this.fullH)
+	ScriptCB_UiSet(h, key .. "_in", bIn and true or false)
 end
 
-function ifs_legal_fnUiSync(this)
+function ifs_legal_fnUiNext(this, page)
 	if(not this.bUi) then
 		return
 	end
-	ifs_legal_fnUiImage(this, "a", this.ShowTexture)
-	ifs_legal_fnUiImage(this, "b", this.ShowTexture2)
+	if(this.uiKey) then
+		ScriptCB_UiSet(this.uiHandle, this.uiKey .. "_in", false)
+	end
+	this.uiKey = (this.uiKey == "a") and "b" or "a"
+	if(page) then
+		ifs_legal_fnUiPage(this, this.uiKey, page, true)
+	end
 end
 
 function ifs_legal_GotoNext(this,bWasSkip)
@@ -128,6 +130,7 @@ function ifs_legal_GotoNext(this,bWasSkip)
 		AnimationMgr_AddAnimation(this.ShowTexture2 , { fTotalTime = 0.1, fStartAlpha = 0, fEndAlpha = 0,})
 		ifelem_shellscreen_fnStartMovie(gLegalScreenList[this.iOnPage].movie, 0, nil, 1)
 	end
+	ifs_legal_fnUiNext(this, (next == "texture") and gLegalScreenList[this.iOnPage] or nil)
 
 	-- Store page # we're on
 	this.iLastPage = this.iOnPage
@@ -154,6 +157,9 @@ function ifs_legal_fnTryToSkip(this)
 				ifelem_shellscreen_fnStopMovie()
 				ifs_legal_fnShowPage(this, this.ShowTexture2, gLegalScreenList[this.iOnPage])
 				AnimationMgr_AddAnimation(this.ShowTexture2, { fTotalTime = 0.4, fStartAlpha = 0, fEndAlpha = 1,})
+				if(this.bUi and this.uiKey) then
+					ifs_legal_fnUiPage(this, this.uiKey, gLegalScreenList[this.iOnPage], true)
+				end
 				this.Timer = 0.6
 			end
 		else -- current screen is a texture
@@ -247,7 +253,11 @@ ifs_legal = NewIFShellScreen {
 
 		IFObj_fnSetVis(this.ShowTexture, nil)
 		IFObj_fnSetVis(this.ShowTexture2, nil)
-		ifs_legal_fnUiSync(this)
+		this.uiKey = nil
+		if(this.bUi) then
+			ifs_legal_fnUiPage(this, "a")
+			ifs_legal_fnUiPage(this, "b")
+		end
 	end,
 	
 	Exit = function(this, bFwd)
@@ -294,7 +304,6 @@ ifs_legal = NewIFShellScreen {
 				end
 			end
 		end
-		ifs_legal_fnUiSync(this)
 	end,
 
 	-- Start actually works on this screen

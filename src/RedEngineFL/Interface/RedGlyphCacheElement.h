@@ -68,6 +68,7 @@ public:
     void SetTextStyle(TextStyleT eStyle) { m_eStyle = eStyle; }
 
     const RedFont* GetFont() const { return m_pFont; }
+    bool GetDrawnRect(float& rfLeft, float& rfTop, float& rfRight, float& rfBottom) const;
 private:
     // FUNCTION: SWBF2 0x006db800
     void ReallocateCache();

@@ -108,6 +108,7 @@ void DamageArrowGroup::Bind(unsigned int hView)
 {
     for (int i = 0; i < 4; ++i)
     {
+        mArrows[i].mGroup.m_bCppHud = true;
         FLRenderer::AddInterfaceElement(hView, &mArrows[i].mGroup, sData[i].mRelativeX,
                                         sData[i].mRelativeY, true);
     }
@@ -267,6 +268,7 @@ void SquadCommandGroup::Init()
 // FUNCTION: SWBF2 0x00650f20
 void SquadCommandGroup::Bind(unsigned int hView)
 {
+    m_bCppHud = true;
     FLRenderer::AddInterfaceElement(hView, this, sRelativeX, sRelativeY, true);
 }
 
@@ -330,6 +332,7 @@ void OutOfBoundsGroup::Init()
 // FUNCTION: SWBF2 0x006511c0
 void OutOfBoundsGroup::Bind(unsigned int hView)
 {
+    m_bCppHud = true;
     FLRenderer::AddInterfaceElement(hView, this, RedInterfaceScreen::CENTER,
                                     RedInterfaceScreen::CENTER, true);
 }
@@ -419,6 +422,7 @@ void VoiceChatGroup::Bind(unsigned int hView)
         mLines[i].mText.SetTextAlign(RedTextElement::TEXT_HALIGN_RIGHT,
                                      RedTextElement::TEXT_VALIGN_CENTER);
     }
+    m_bCppHud = true;
     FLRenderer::AddInterfaceElement(hView, this, RedInterfaceScreen::LEFT,
                                     RedInterfaceScreen::CENTER, true);
 }

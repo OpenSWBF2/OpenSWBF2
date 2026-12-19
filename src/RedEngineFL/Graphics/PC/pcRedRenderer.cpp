@@ -1348,6 +1348,9 @@ static void ExitIfDeviceRemoved(long hr)
     }
 }
 
+static unsigned int sDragWidth;
+static unsigned int sDragHeight;
+
 static void ApplyCurrentMode(bool bMinimized)
 {
     if (g_bNoRender)
@@ -1360,6 +1363,12 @@ static void ApplyCurrentMode(bool bMinimized)
     {
         uiClientW = RedRenderer::m_clientW;
         uiClientH = RedRenderer::m_clientH;
+    }
+    if (!bMinimized && RedRenderer::m_displayMode == DisplayLogic::kModeWindowed &&
+        uiClientW == sDragWidth && uiClientH == sDragHeight &&
+        (GetWindowLongA(hGlobalWnd, GWL_STYLE) & WS_THICKFRAME) && PcWindow::AcceptClientSize(uiClientW, uiClientH))
+    {
+        return;
     }
     HMONITOR hMon =
         RedGetBackend().HasInterface() ? (HMONITOR)RedGetBackend().GetAdapterMonitor(gAdapter) : 0;
@@ -1528,11 +1537,11 @@ void RedRenderer::Init()
     if (!bMinimized && !g_bNoRender)
     {
         ApplyCurrentMode(bMinimized);
-        if (gUiDumpShow)
+        if (gUiDumpShow && !IsWindowVisible(hGlobalWnd))
         {
             ShowWindow(hGlobalWnd, SW_SHOWNOACTIVATE);
         }
-        else if (!gUiDumpHidden)
+        else if (!gUiDumpHidden && !IsWindowVisible(hGlobalWnd))
         {
 #ifdef OPENSWBF2_TEST
             ShowWindow(hGlobalWnd, pcCrash::HandsOffRequested() ? SW_SHOWNOACTIVATE : SW_SHOWNORMAL);
@@ -2319,9 +2328,12 @@ struct PendingApply
     unsigned int uiClientW;
     unsigned int uiClientH;
     DisplayRequestTag kTag;
+    bool bWindowDrag;
     bool bSet;
 };
 
+static bool sShellActive;
+static bool sApplyingWindowDrag;
 static PendingApply sPendingApply;
 static DisplayLogic::ApplyPhase sApplyPhase = DisplayLogic::kApplyNone;
 static bool sForceReset;
@@ -2351,6 +2363,45 @@ void RedRenderer::pcSetGammaRamp(const RedGammaRamp& ramp)
 void RedRenderer::pcStageRequestTag(const DisplayRequestTag& kTag)
 {
     sStagedTag = kTag;
+}
+
+bool RedRenderer::pcResolveDraggedSize(bool bKeep, unsigned int& uiW, unsigned int& uiH)
+{
+    if (!bKeep)
+    {
+        sDragWidth = sDragHeight = 0;
+    }
+    else if (sDragWidth && sDragHeight)
+    {
+        uiW = sDragWidth;
+        uiH = sDragHeight;
+        return true;
+    }
+    return false;
+}
+
+void RedRenderer::pcResizeWindowClient(unsigned int uiW, unsigned int uiH)
+{
+    if (m_displayMode != DisplayLogic::kModeWindowed || !DisplayLogic::SizeInBounds(uiW, uiH) ||
+        !DisplayLogic::SizeFitsCaps(uiW, uiH, m_deviceCaps.MaxTextureWidth, m_deviceCaps.MaxTextureHeight) ||
+        (sPendingApply.bSet && !sPendingApply.bWindowDrag) || sApplyPhase != DisplayLogic::kApplyNone ||
+        m_bResourcesReleased || sInReset || PcWindow::IsApplying())
+    {
+        return;
+    }
+    sPendingApply.pp = m_d3dpp;
+    if (!sShellActive)
+    {
+        sPendingApply.pp.BackBufferWidth = uiW;
+        sPendingApply.pp.BackBufferHeight = uiH;
+    }
+    sPendingApply.eMode = m_displayMode;
+    sPendingApply.uiClientW = uiW;
+    sPendingApply.uiClientH = uiH;
+    sPendingApply.kTag = DisplayRequestTag();
+    sPendingApply.bWindowDrag = true;
+    sPendingApply.bSet = uiW != m_clientW || uiH != m_clientH;
+    sApplyStartTick = GetTickCount();
 }
 
 bool RedRenderer::pcApplyPending()
@@ -2408,6 +2459,7 @@ bool RedRenderer::pcApplyDisplayMode(unsigned int uiWidth, unsigned int uiHeight
     const unsigned int uiClientHSave = m_clientH;
 
     pcSetDisplayMode(uiWidth, uiHeight, eMode, uiClientW, uiClientH, bVSync, msType, ulMSQuality);
+    sPendingApply.bWindowDrag = false;
     sPendingApply.pp = m_d3dpp;
     sPendingApply.eMode = m_displayMode;
     sPendingApply.uiClientW = m_clientW;
@@ -2510,8 +2562,17 @@ static void PromoteApplied()
     RedRenderer::m_displayModeLast = RedRenderer::m_displayMode;
     RedRenderer::m_clientWLast = RedRenderer::m_clientW;
     RedRenderer::m_clientHLast = RedRenderer::m_clientH;
-    sNoticeTag = sInFlightTag;
-    sApplyNotice = 1;
+    if (sApplyingWindowDrag)
+    {
+        sDragWidth = RedRenderer::m_clientW;
+        sDragHeight = RedRenderer::m_clientH;
+        sApplyingWindowDrag = false;
+    }
+    else
+    {
+        sNoticeTag = sInFlightTag;
+        sApplyNotice = 1;
+    }
     LOG(LogRender, Inform, "Display applied %ux%u mode=%s refresh=%u/%u vsync=%s ms=%u",
         RedRenderer::m_d3dpp.BackBufferWidth, RedRenderer::m_d3dpp.BackBufferHeight,
         DisplayModeName(RedRenderer::m_displayMode),
@@ -2560,7 +2621,11 @@ static void BeginRevert(HRESULT hr)
     ResizeBuffersToBackBuffer();
     sResetRevertUsed = true;
     sForceReset = true;
-    sApplyNotice = 2;
+    if (!sApplyingWindowDrag)
+    {
+        sApplyNotice = 2;
+    }
+    sApplyingWindowDrag = false;
 }
 
 // FUNCTION: SWBF2 0x006b68a0
@@ -2656,7 +2721,7 @@ void RedRenderer::internalReset()
             return;
         }
 
-        if (bRestyle)
+        if (bRestyle && !(sApplyingWindowDrag && PcWindow::AcceptClientSize(m_clientW, m_clientH)))
         {
             ApplyCurrentMode(IsIconic(hGlobalWnd) != 0);
         }
@@ -2723,7 +2788,11 @@ void RedRenderer::internalReset()
     {
         LogDisplayReverted(ppAsked, eAsked, hr);
         sApplyPhase = DisplayLogic::kApplyNone;
-        sApplyNotice = 2;
+        if (!sApplyingWindowDrag)
+        {
+            sApplyNotice = 2;
+        }
+        sApplyingWindowDrag = false;
     }
 }
 
@@ -3756,6 +3825,7 @@ bool RedRenderer::BeginFrame()
             m_displayMode = sPendingApply.eMode;
             m_clientW = sPendingApply.uiClientW;
             m_clientH = sPendingApply.uiClientH;
+            sApplyingWindowDrag = sPendingApply.bWindowDrag;
             sInFlightTag = sPendingApply.kTag;
             sPendingApply.bSet = false;
             sStageArm = false;
@@ -3847,7 +3917,7 @@ static unsigned int sShellH;
 static bool sShellLinear;
 static bool sShellRegistered;
 static bool sShellFailLogged;
-static bool sShellActive;
+
 static bool sShellFailed;
 static unsigned int sShellFailW;
 static unsigned int sShellFailH;
@@ -4049,6 +4119,7 @@ void RedRenderer::Cleanup()
     sResetAttempts = 0;
     sResetRevertUsed = false;
     sApplyPhase = DisplayLogic::kApplyNone;
+    sApplyingWindowDrag = false;
     sForceReset = false;
     sPendingApply.bSet = false;
     sApplyNotice = 0;

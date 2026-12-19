@@ -98,6 +98,7 @@ void NameDisplay::Init()
             sNameDisplayThread[i]->mPlayerNamesText[j].m_eStyle = RedGlyphCacheElement::TEXT_STYLE_SHADOW;
             sNameDisplayThread[i]->mPlayerNamesText[j].SetTextAlign(RedTextElement::TEXT_HALIGN_CENTER,
                                                                     RedTextElement::TEXT_VALIGN_BOTTOM);
+            sNameDisplayThread[i]->mPlayerNames[j].m_bCppHud = true;
             FLRenderer::AddInterfaceElement(hView, &sNameDisplayThread[i]->mPlayerNames[j],
                                             RedInterfaceScreen::CENTER, RedInterfaceScreen::CENTER,
                                             false);

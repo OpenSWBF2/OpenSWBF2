@@ -546,13 +546,72 @@ function ifs_login_fnClickDropDownButtons( this )
 	ifs_login_listbox_layout.LastSelectedIdx = ifs_login_listbox_layout.SelectedIdx or ifs_login_listbox_layout.LastSelectedIdx
 end
 
-function ifs_login_fnUiOpenList(this)
-	if(gUi_fnWant(this.listbox)) then
-		return this.listbox, 1
-	elseif(gUi_fnWant(this.diff_listbox)) then
-		return this.diff_listbox, 2
+ifs_login_tUiBtn = { _create = "bt_create", _accept = "bt_accept", _delete = "bt_delete", _back = "bt_back",
+	_profile_dropdown = "bt_profile", _diff_dropdown = "bt_diff" }
+
+function ifs_login_fnUiBtnId(this)
+	local cur = this.CurButton
+	if(not cur or cur == "") then
+		return ""
 	end
-	return nil, 0
+	if(ifs_login_tUiBtn[cur]) then
+		return ifs_login_tUiBtn[cur]
+	end
+	local g
+	for g = 0, 1 do
+		local Tabs = ifelem_tabmanager_fnGroup(this, g)
+		if(Tabs and Tabs[cur]) then
+			return "tb_" .. (g + 1) .. "_" .. cur
+		end
+	end
+	return ""
+end
+
+function ifs_login_fnUiEditing(this)
+	return gCurEditbox and gCurEditbox == this.NewBox.nameedit
+end
+
+function ifs_login_fnUiFocus(this)
+	if(gCurPopup) then
+		return
+	end
+	local id = ifs_login_fnUiBtnId(this)
+	if(ifs_login_fnUiEditing(this)) then
+		ScriptCB_UiSet(this.uiHandle, "ebhot", gUi_fnUStr(id))
+		id = this.uiSelFocus or "eb_name"
+	else
+		ScriptCB_UiSet(this.uiHandle, "ebhot", gUi_fnUStr(""))
+	end
+	gUi_fnFocus(this, id)
+end
+
+function ifs_login_fnUiDiffs(this)
+	if(not this.uiDiffs) then
+		this.uiDiffs = {}
+		local i
+		for i = 1, table.getn(ifs_login_diff_listbox_contents) do
+			this.uiDiffs[i] = { n = i, text = gUi_fnText(ifs_login_diff_listbox_contents[i].showstr) }
+		end
+	end
+	return this.uiDiffs
+end
+
+function ifs_login_fnUiProfiles(this)
+	this.uiProfiles = this.uiProfiles or {}
+	local rows = this.uiProfiles
+	local n = table.getn(ifs_login_listbox_contents)
+	local i
+	for i = 1, n do
+		rows[i] = rows[i] or {}
+		rows[i].n = i
+		rows[i].text = ifs_login_listbox_contents[i].showstr
+	end
+	i = n + 1
+	while(rows[i]) do
+		rows[i] = nil
+		i = i + 1
+	end
+	return rows
 end
 
 function ifs_login_fnUiSync(this)
@@ -560,31 +619,8 @@ function ifs_login_fnUiSync(this)
 		return
 	end
 	local h = this.uiHandle
-	local listbox, which = ifs_login_fnUiOpenList(this)
-	local items = {}
-	local tabTop = 0
-	local tabH = 0
-	if(listbox) then
-		local contents = listbox.Contents or {}
-		local layout = ifs_login_diff_listbox_layout
-		if(which == 1) then
-			layout = ifs_login_listbox_layout
-		end
-		items, tabTop, tabH = ListManager_fnUiRows(layout, table.getn(contents), function(idx, bSel, bHover)
-			local data = contents[idx]
-			if(not data) then
-				return nil
-			end
-			local text
-			if(which == 1) then
-				text = data.showstr
-			else
-				text = gUi_fnText(data.showstr)
-			end
-			return { n = idx, text = text, sel = bSel, hover = bHover }
-		end)
-	end
-	local bLists = ScriptCB_UiSetList(h, "list", items)
+	local bLists = ScriptCB_UiSetList(h, "profiles", ifs_login_fnUiProfiles(this))
+	bLists = ScriptCB_UiSetList(h, "diffs", ifs_login_fnUiDiffs(this)) and bLists
 	bLists = ScriptCB_UiSetList(h, "tabs1", ifelem_tabmanager_fnUiTabs(this, gPCMainTabsLayout, nil)) and bLists
 	bLists = ScriptCB_UiSetList(h, "tabs2", ifelem_tabmanager_fnUiTabs(this, gPCMinimizeQuitTabsLayout, 1)) and bLists
 	if(not bLists) then
@@ -598,10 +634,6 @@ function ifs_login_fnUiSync(this)
 		leftText = this.Helptext_Delete.label
 		leftId = "bt_delete"
 	end
-	ScriptCB_UiSet(h, "list_which", which)
-	ScriptCB_UiSet(h, "list_bar", listbox and listbox.sliderfg and true or false)
-	ScriptCB_UiSet(h, "list_tab_y", tabTop)
-	ScriptCB_UiSet(h, "list_tab_h", tabH)
 	ScriptCB_UiSet(h, "title_profile", this.uiTitleProfile or gUi_fnText(""))
 	ScriptCB_UiSet(h, "title_version", this.uiTitleVersion or gUi_fnText(""))
 	ScriptCB_UiSet(h, "win_title", ButtonWindow_fnUiRecord(this.ProfileBox).title)
@@ -611,18 +643,10 @@ function ifs_login_fnUiSync(this)
 	ScriptCB_UiSet(h, "text_diff", gUi_fnObjText(this.select_diff))
 	ScriptCB_UiSet(h, "profile_show", gUi_fnWant(this.profile_button) and true or false)
 	ScriptCB_UiSet(h, "diff_show", gUi_fnWant(this.diff_button) and true or false)
-	ScriptCB_UiSet(h, "dd_profile", gUi_fnObjText(this.profile_button.label))
-	ScriptCB_UiSet(h, "dd_diff", gUi_fnObjText(this.diff_button.label))
-	ScriptCB_UiSet(h, "profile_hot", this.CurButton == "_profile_dropdown")
-	ScriptCB_UiSet(h, "diff_hot", this.CurButton == "_diff_dropdown")
+	ScriptCB_UiSet(h, "profile", ifs_login_listbox_layout.SelectedIdx or 0)
+	ScriptCB_UiSet(h, "diff", ifs_login_diff_listbox_layout.SelectedIdx or 0)
 	ScriptCB_UiSet(h, "eb_show", gUi_fnWant(this.NewBox) and true or false)
-	local nb = this.NewBox
-	local ecy = gUi_fnScreenY(nb.ScreenRelativeY or 0, nb.y or 0) + (nb.nameedit.y or 0)
-	local eb = IFEditbox_fnUiRecord(nb.nameedit, ecy, ecy - nb.nameedit.height * 0.5)
-	ScriptCB_UiSet(h, "eb_text", eb.text)
-	ScriptCB_UiSet(h, "eb_focus", eb.focus)
-	ScriptCB_UiSet(h, "eb_caret", eb.caret)
-	ScriptCB_UiSet(h, "eb_tt", eb.tt)
+	ScriptCB_UiSet(h, "name", gUi_fnUStr(this.NewBox.nameedit.CurStr or ""))
 	ScriptCB_UiSet(h, "left_show", (bLeftBack or gUi_fnWant(this.Helptext_Delete)) and true or false)
 	ScriptCB_UiSet(h, "left_id", gUi_fnUStr(leftId))
 	ScriptCB_UiSet(h, "text_left", gUi_fnObjText(leftText))
@@ -630,34 +654,138 @@ function ifs_login_fnUiSync(this)
 	ScriptCB_UiSet(h, "text_create", gUi_fnObjText(this.Helptext_Create.label))
 	ScriptCB_UiSet(h, "accept_show", gUi_fnWant(this.Helptext_Accept) and true or false)
 	ScriptCB_UiSet(h, "text_accept", gUi_fnObjText(this.Helptext_Accept.label))
-	local focus = 0
-	if(this.CurButton == "_back" or this.CurButton == "_delete") then
-		focus = 1
-	elseif(this.CurButton == "_create") then
-		focus = 2
-	elseif(this.CurButton == "_accept") then
-		focus = 3
-	end
-	ScriptCB_UiSet(h, "focus_btn", focus)
+	ifs_login_fnUiFocus(this)
 end
 
-function ifs_login_fnUiMap(this, target)
-	local id = this.uiHover
-	if(not id) then
+function ifs_login_fnUiHover(this, id)
+	if(gCurPopup) then
 		return
 	end
+	local before = this.CurButton
 	local _, _, kind, rest = string.find(id, "^(%a%a)_(.+)$")
-	if(kind == "eb" and rest == "name") then
-		HandleMouse_Editbox_Apply(this.NewBox.nameedit)
-	elseif(kind == "li") then
-		gUi_fnListHit(ifs_login_fnUiOpenList(this), tonumber(rest))
-	elseif(kind == "ls" and rest == "bar") then
-		if(gUi_fnWant(this.listbox) and this.listbox.sliderbg) then
-			HandleMouse_ListboxSlider_Apply(this.listbox, this.uiHoverX, this.uiHoverY)
-		end
-	elseif(not gUi_fnMapCommon(this, target, kind, rest)) then
+	if(kind == "bt") then
+		gUi_fnButton(this.uiButtons[rest])
+	elseif(kind == "tb") then
 		ifelem_tabmanager_fnUiMap(this, kind, rest)
 	end
+	if(this.CurButton ~= before) then
+		ScriptCB_SndPlaySound("shell_select_change")
+		ifs_login_fnUiFocus(this)
+	end
+end
+
+function ifs_login_fnUiPress(this, id)
+	local _, _, rest = string.find(id or "", "^bt_(.+)$")
+	local btn = rest and this.uiButtons[rest]
+	gUi_fnButton(btn)
+	if(btn and this.CurButton == btn.tag) then
+		this:Input_Accept()
+	end
+end
+
+function ifs_login_fnUiTab(this, id)
+	local _, _, g, tag = string.find(id or "", "^tb_(%d)_(.+)$")
+	local Tabs = g and ifelem_tabmanager_fnGroup(this, tonumber(g) - 1)
+	local tab = Tabs and Tabs[tag]
+	gUi_fnButton(tab)
+	if(tab and this.CurButton == tag) then
+		this:Input_Accept()
+	end
+end
+
+function ifs_login_fnUiName(this, v)
+	local box = this.NewBox.nameedit
+	local s = IFEditbox_fnUiValidate(box, v, nil, gEditbox_tUiBad)
+	if(s) then
+		IFEditbox_fnSetString(box, s)
+	else
+		ScriptCB_UiSet(this.uiHandle, "name", gUi_fnUStr(box.CurStr or ""))
+	end
+end
+
+function ifs_login_fnUiPick(this, v, layout, contents, button, bWide)
+	local idx = tonumber(v)
+	if(not idx or idx == layout.SelectedIdx or not contents[idx] or not gUi_fnWant(button)) then
+		return
+	end
+	layout.SelectedIdx = idx
+	layout.CursorIdx = idx
+	if(bWide) then
+		layout.LastSelectedIdx = idx
+		RoundIFButtonLabel_fnSetUString(button, contents[idx].showstr)
+	else
+		RoundIFButtonLabel_fnSetString(button, contents[idx].showstr)
+	end
+	ScriptCB_SndPlaySound("shell_select_change")
+	if(not (this.uiSelFocus and ScriptCB_UiSelectIsOpen(this.uiHandle, this.uiSelFocus))) then
+		this.uiSelFocus = nil
+		ifs_login_fnUiFocus(this)
+	end
+end
+
+function ifs_login_fnUiAccept(this)
+	local id = ifs_login_tUiBtn[this.CurButton or ""]
+	if(id ~= "bt_profile" and id ~= "bt_diff") then
+		return nil
+	end
+	local h = this.uiHandle
+	if(gUi_fnSelectOpen(this)) then
+		ScriptCB_UiSelectOpen(h, this.uiSelectOpen, false)
+		this.uiSelectOpen = nil
+	else
+		this.uiSelFocus = id
+		gUi_fnFocus(this, id)
+		if(ScriptCB_UiSelectOpen(h, id, true)) then
+			this.uiSelectOpen = id
+		end
+	end
+	return 1
+end
+
+function ifs_login_fnUiEbFocus(this)
+	this.uiFocused = "eb_name"
+	local box = this.NewBox.nameedit
+	if(gCurEditbox ~= box and this.bUi and gUi_fnWant(this.NewBox)) then
+		if(gCurEditbox) then
+			IFEditbox_fnHilight(gCurEditbox, nil)
+		end
+		gCurEditbox = box
+		IFEditbox_fnHilight(box, 1)
+	end
+end
+
+function ifs_login_fnUiEbBlur(this)
+	this.uiFocused = nil
+	local box = this.NewBox.nameedit
+	if(gCurEditbox == box and not (this.bUi and gUi_fnWant(this.NewBox))) then
+		IFEditbox_fnHilight(box, nil)
+		gCurEditbox = nil
+	end
+end
+
+function ifs_login_fnUiEnter(this)
+	local h = this.uiHandle
+	ScriptCB_UiWritable(h, "name")
+	ScriptCB_UiWritable(h, "profile")
+	ScriptCB_UiWritable(h, "diff")
+	this.uiButtons = { create = this.Helptext_Create, accept = this.Helptext_Accept,
+		delete = this.Helptext_Delete, back = this.Helptext_Back,
+		profile = this.profile_button, diff = this.diff_button }
+	this.uiSelectOpen = nil
+	this.uiSelFocus = nil
+	local ids = this.uiFocusIds
+	local k
+	for k, _ in pairs(this.uiButtons) do
+		ids["bt_" .. k] = ifs_login_fnUiHover
+	end
+	local layouts = { gPCMainTabsLayout, gPCMinimizeQuitTabsLayout }
+	local g, i
+	for g = 1, 2 do
+		for i = 1, table.getn(layouts[g]) do
+			ids["tb_" .. g .. "_" .. layouts[g][i].tag] = ifs_login_fnUiHover
+		end
+	end
+	ifs_login_fnUiSync(this)
 end
 
 ----------------------------------------------------------------------------------------
@@ -679,6 +807,34 @@ ifs_login = NewIFShellScreen {
     enterSound      = "",
     bg_texture = image_background,
 	OnUiEvent = gUi_fnOnEvent,
+	uiOwnsInput = 1,
+	uiFocusIds = {},
+	uiChange = {
+		name = function(this, v) ifs_login_fnUiName(this, v) end,
+		profile = function(this, v)
+			ifs_login_fnUiPick(this, v, ifs_login_listbox_layout, ifs_login_listbox_contents, this.profile_button, 1)
+		end,
+		diff = function(this, v)
+			ifs_login_fnUiPick(this, v, ifs_login_diff_listbox_layout, ifs_login_diff_listbox_contents, this.diff_button)
+		end,
+	},
+	uiCalls = {
+		press = function(this, id) ifs_login_fnUiPress(this, id) end,
+		tab = function(this, id) ifs_login_fnUiTab(this, id) end,
+		ebfocus = function(this) ifs_login_fnUiEbFocus(this) end,
+		ebblur = function(this) ifs_login_fnUiEbBlur(this) end,
+		sfocus = function(this, id)
+			this.uiSelFocus = id
+			this.uiFocused = id
+		end,
+		sblur = function(this, id)
+			if(this.uiSelFocus == id) then
+				this.uiSelFocus = nil
+			end
+			this.uiSelectOpen = nil
+			this.uiFocused = nil
+		end,
+	},
 
 	uiParts = function(this)
 		return { this.ProfileBox, this.select_profile, this.profile_button, this.listbox, this.select_diff,
@@ -691,7 +847,6 @@ ifs_login = NewIFShellScreen {
 			gIFShellScreenTemplate_fnHandleMouse(this, x, y)
 			return
 		end
-		gUi_fnMouse(this, x, y, gIFShellScreenTemplate_fnHandleMouse, ifs_login_fnUiMap, ifs_login)
 	end,
 
 --	title = NewIFText {
@@ -712,9 +867,7 @@ ifs_login = NewIFShellScreen {
 		UpdatePCTitleText(this)
 
 		if(gUi_fnEnter(this, "login.rml", "ifs_login")) then
-			this.uiButtons = { create = this.Helptext_Create, accept = this.Helptext_Accept,
-				delete = this.Helptext_Delete, back = this.Helptext_Back,
-				profile = this.profile_button, diff = this.diff_button }
+			ifs_login_fnUiEnter(this)
 		end
 		gUi_fnViews(this)
 
@@ -988,7 +1141,11 @@ ifs_login = NewIFShellScreen {
    			or ifelem_tabmanager_HandleInputAccept(this, gPCMinimizeQuitTabsLayout, 1)) then
    			return
    		end
-  
+
+		if(this.bUi and ifs_login_fnUiAccept(this)) then
+			return
+		end
+
 		-- click profile dropdown box
 		ifs_login_fnClickDropDownButtons( this )
   
@@ -1350,5 +1507,8 @@ ifs_login.Enter = function(this, bFwd)
 	this.uiEnter(this, bFwd)
 	ifs_login_fnUiSync(this)
 end
+gUi_fnWrapInput(ifs_login, "Input_Accept", ifs_login_fnUiSync)
+gUi_fnWrapInput(ifs_login, "Input_Back", ifs_login_fnUiSync)
+gUi_fnWrapInput(ifs_login, "Input_KeyDown", ifs_login_fnUiSync)
 
 AddIFScreen(ifs_login,"ifs_login")

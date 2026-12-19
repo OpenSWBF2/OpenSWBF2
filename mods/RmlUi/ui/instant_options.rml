@@ -1,0 +1,58 @@
+<rml>
+<head>
+<link type="text/rcss" href="shell.rcss"/>
+<style>
+.iorows { position: absolute; left: 0dp; top: 128.5dp; width: 800dp; }
+.iorow { position: relative; height: 23dp; }
+.iolbl { position: absolute; left: 165dp; top: 5.35dp; width: 250dp; height: 13dp; text-align: right; }
+.ioval { position: absolute; left: 730dp; top: 5.35dp; height: 13dp; }
+input.range.iorange { position: absolute; left: 435dp; top: -0.5dp; width: 275dp; height: 24dp; }
+input.range.iorange slidertrack { width: 275dp; height: 24dp; }
+input.range.iorange sliderbar { width: 25dp; height: 24dp; }
+.ior1, .ior2 { top: 4.5dp; width: 14dp; height: 14dp; }
+.ior1 { left: 440dp; }
+.ior2 { left: 584dp; }
+.iort1, .iort2 { position: absolute; top: 5.35dp; width: 106dp; height: 13dp; overflow: hidden; }
+.iort1 { left: 459dp; }
+.iort2 { left: 603dp; }
+select.iosel { position: absolute; left: 423dp; top: 5dp; width: 275dp; height: 13dp; }
+select.iosel selectarrow { width: 275dp; height: 13dp; }
+select.iosel selectvalue { position: relative; left: 12dp; top: 0.35dp; width: 250dp; height: 13dp; text-align: left; }
+select.iosel selectbox { margin-left: 5.75dp; margin-top: -1.5dp; width: 262.5dp; padding-top: 8.5dp; padding-bottom: 21.5dp; }
+select.iosel option { margin-left: 18.75dp; width: 225dp; height: 21dp; }
+.iohelp { position: absolute; left: 213.6dp; top: 500.28dp; width: 525dp; }
+</style>
+</head>
+<body data-model="instant_options">
+<div class="pctitle-left text gamefont_tiny">{{v.title_profile}}</div>
+<div class="pctitle-right text gamefont_tiny">{{v.title_version}}</div>
+<div class="gamefont_medium">
+<div class="trow" style="top: 13.5dp;">
+<div class="tab" data-for="t : v.tabs1" data-attr-id="'tb_1_' + t.id" data-visible="t.show" data-class-sel="t.sel" data-class-tsmall="t.id == '_tab_mini' || t.id == '_tab_quit'" data-class-tgap="t.id == '_tab_mini'" data-style-opacity="t.a" data-event-click="call('tab')"><div class="tabcap"><div class="caption text">{{t.text}}</div></div></div>
+</div>
+<div class="trow trow2" style="top: 35.5dp;" data-visible="v.mp">
+<div class="tab" data-for="t : v.tabs2" data-attr-id="'tb_2_' + t.id" data-visible="t.show" data-class-sel="t.sel" data-style-opacity="t.a" data-event-click="call('tab')"><div class="tabcap"><div class="caption text">{{t.text}}</div></div></div>
+</div>
+<div class="trow" style="top: 35.5dp;" data-visible="!v.mp">
+<div class="tab" data-for="t : v.tabs3" data-attr-id="'tb_3_' + t.id" data-visible="t.show" data-class-sel="t.sel" data-style-opacity="t.a" data-event-click="call('tab')"><div class="tabcap"><div class="caption text">{{t.text}}</div></div></div>
+</div>
+</div>
+<div class="tcol gamefont_small">
+<div class="tab" data-for="t : v.tabs4" data-attr-id="'tb_4_' + t.id" data-class-gone="!t.show" data-class-sel="t.sel" data-class-tfirst="it_index == 0" data-style-opacity="t.a" data-event-click="call('tab')"><div class="tabcap"><div class="caption text">{{t.text}}</div></div></div>
+</div>
+<div class="text gamefont_tiny msset" data-if="v.set_show">{{v.set_text}}</div>
+<div class="iorows gamefont_tiny">
+<div class="iorow" data-for="row : v.rows" data-visible="!row.hide">
+<div class="text iolbl" data-class-locked="row.lock">{{row.label}}</div>
+<input type="range" class="range iorange" data-if="row.kind == 1" data-attr-id="'sl_' + row.id" min="0" max="1000" step="1" data-value="row.sv"/>
+<div class="text ioval" data-if="row.kind == 1">{{row.value}}</div>
+<select class="iosel" data-if="row.kind == 2" data-attr-id="'dd_' + row.id" data-value="row.dv"><option data-for="o : v.opts" data-style-display="o.t == row.id ? 'block' : 'none'" data-attr-value="o.k">{{o.text}}</option></select>
+<input type="radio" class="radio ior1" data-if="row.kind == 3" data-attr-id="'rb_' + row.id + '_1'" data-attr-name="'r_' + row.id" value="1" data-checked="row.rv"/>
+<input type="radio" class="radio ior2" data-if="row.kind == 3" data-attr-id="'rb_' + row.id + '_2'" data-attr-name="'r_' + row.id" value="2" data-checked="row.rv"/>
+<div class="text iort1" data-if="row.kind == 3">{{row.r1}}</div>
+<div class="text iort2" data-if="row.kind == 3">{{row.r2}}</div>
+</div>
+</div>
+<div class="text gamefont_small wrapt iohelp" data-if="v.help_show">{{v.help_text}}</div>
+</body>
+</rml>

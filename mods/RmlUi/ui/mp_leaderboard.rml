@@ -1,0 +1,100 @@
+<rml>
+<head>
+<link type="text/rcss" href="shell.rcss"/>
+<style>
+.lwm { left: 40dp; top: 85dp; width: 720dp; height: 320dp; }
+.lwe { left: 40dp; top: 432dp; width: 720dp; height: 110dp; }
+.wtitle.lwt { left: 39dp; top: 407dp; width: 713dp; height: 19dp; box-sizing: border-box; }
+.wtitle.lwt .caption { left: -1dp; right: auto; top: 3.35dp; width: 720dp; }
+.scrolllist.lbm, .scrolllist.lbe { left: 49.5dp; right: auto; bottom: auto; width: 701dp; overflow-y: scroll; }
+.scrolllist.lbm { top: 114dp; height: 280dp; }
+.scrolllist.lbe { top: 445dp; height: 84dp; }
+.scrolllist.lbm scrollbarvertical, .scrolllist.lbe scrollbarvertical { margin-left: 0dp; }
+.listrow.lbr { position: relative; width: auto; height: 14dp; }
+.listrow.lbr .lbcur { position: absolute; left: 0dp; right: 0dp; top: -1dp; width: auto; height: 22dp; }
+.listrow.lbr .list-hilight { display: none; }
+.listrow.lbr:hover .list-hilight { display: block; }
+.listrow.lbr .item { top: 1.35dp; height: 13dp; }
+.listrow.lbr .lbc1 { left: 10dp; width: 120dp; }
+.listrow.lbr .lbc2 { left: 142.5dp; width: 400dp; text-align: center; }
+.listrow.lbr .lbc3 { left: 555dp; width: 120dp; text-align: right; }
+.listrow.lbr .lbn { left: 10dp; width: 332.5dp; }
+.listrow.lbr .lbv { left: 342.5dp; width: 332.5dp; text-align: right; }
+.lbh { position: absolute; top: 90.78dp; }
+.lbh1 { left: 55dp; width: 100dp; }
+.lbh2 { left: 250dp; width: 300dp; text-align: center; }
+.lbh3 { left: 630dp; width: 100dp; text-align: right; }
+.lbsz { position: absolute; left: 18.4dp; top: 22.28dp; width: 216dp; height: 50dp; display: flex; flex-direction: column; justify-content: flex-end; text-align: center; }
+.lbnum { position: absolute; left: 26.4dp; top: 67.28dp; width: 200dp; text-align: center; }
+.lbdl { position: absolute; left: 150dp; top: 526.8dp; width: 500dp; text-align: center; }
+.lbbtn { position: absolute; top: 561.5dp; width: 167dp; height: 17dp; }
+.lbbtn .caption { position: absolute; left: 12dp; top: 0.28dp; width: 150dp; height: 17dp; text-align: center; }
+#bt_player { left: 393dp; }
+#bt_top { left: 593dp; }
+.lbdd { left: 261dp; top: 60dp; width: 279dp; height: 19dp; }
+.lbdd .dd-face { top: 3.5625dp; width: 279dp; height: 11.875dp; }
+.lbdd .dd-face .dd-art { top: -3.5625dp; }
+.lbdd .dd-rim { width: 279dp; height: 3.5625dp; }
+.lbdd .dd-rim.dd-low { top: 15.4375dp; }
+.lbdd .dd-low .dd-art { top: -15.4375dp; }
+.lbdd .dd-art { width: 279dp; height: 19dp; }
+select.lbsel { position: absolute; left: 261dp; top: 60dp; width: 279dp; height: 19dp; z-index: 2; }
+select.lbsel selectarrow { width: 279dp; height: 19dp; decorator: none; }
+select.lbsel selectvalue { left: 12dp; top: 0.31dp; width: 260dp; height: 19dp; text-align: center; }
+select.lbsel selectbox { margin-left: 9dp; margin-top: -1dp; width: 260dp; height: 100dp; padding-top: 10dp; padding-bottom: 10dp; box-sizing: border-box; }
+select.lbsel option { width: 260dp; height: 20dp; padding-left: 10dp; padding-top: 3.35dp; }
+select.lbsel:focus + .lbdd { animation: 0.35s linear-in-out infinite alternate accent-pulse; }
+select.lbsel:focus + .lbdd .dd-art { image-color: #FFFFFF; }
+</style>
+</head>
+<body data-model="mp_leaderboard">
+<div class="pctitle-left text gamefont_tiny">{{v.title_profile}}</div>
+<div class="pctitle-right text gamefont_tiny">{{v.title_version}}</div>
+<div class="gamefont_medium">
+<div class="trow" style="top: 13.5dp;">
+<div class="tab" data-for="t : v.tabs1" data-attr-id="'tb_1_' + t.id" data-visible="t.show" data-class-sel="t.sel" data-class-tsmall="t.id == '_tab_mini' || t.id == '_tab_quit'" data-class-tgap="t.id == '_tab_mini'" data-style-opacity="t.a" data-event-click="call('tab')"><div class="tabcap"><div class="caption text">{{t.text}}</div></div></div>
+</div>
+<div class="trow trow2" style="top: 35.5dp;">
+<div class="tab" data-for="t : v.tabs2" data-attr-id="'tb_2_' + t.id" data-visible="t.show" data-class-sel="t.sel" data-style-opacity="t.a" data-event-click="call('tab')"><div class="tabcap"><div class="caption text">{{t.text}}</div></div></div>
+</div>
+</div>
+<div class="window lwm" data-visible="v.m_show"></div>
+<div class="scrolllist lbm gamefont_tiny" id="ls_m" data-visible="v.m_show">
+<div class="listrow lbr" data-for="r : v.rows" data-attr-id="'li_m_' + r.n" data-event-click="call('row')">
+<div class="list-cursor lbcur" data-if="r.sel"></div>
+<div class="list-hilight lbcur"></div>
+<div class="text item lbc1" data-class-selected="r.sel">{{r.rank}}</div>
+<div class="text item lbc2" data-class-selected="r.sel">{{r.name}}</div>
+<div class="text item lbc3" data-class-selected="r.sel">{{r.rating}}</div>
+</div>
+</div>
+<div class="window lwe" data-visible="v.e_show"></div>
+<div class="wtitle lwt gamefont_small" data-visible="v.e_show"><div class="caption text">{{v.e_title}}</div></div>
+<div class="scrolllist lbe gamefont_tiny" id="ls_e" data-visible="v.e_show">
+<div class="listrow lbr" data-for="r : v.erows" data-attr-id="'li_e_' + r.n" data-event-click="call('row')">
+<div class="list-cursor lbcur" data-if="r.sel"></div>
+<div class="list-hilight lbcur"></div>
+<div class="text item lbn" data-class-selected="r.sel">{{r.name}}</div>
+<div class="text item lbv" data-class-selected="r.sel">{{r.value}}</div>
+</div>
+</div>
+<div class="gamefont_small">
+<div class="text lbh lbh1" data-visible="v.h_rank_show">{{v.h_rank}}</div>
+<div class="text lbh lbh2" data-visible="v.h_name_show">{{v.h_name}}</div>
+<div class="text lbh lbh3" data-visible="v.h_rating_show">{{v.h_rating}}</div>
+<div class="lbsz" data-visible="v.sz_show"><div class="text">{{v.sz_text}}</div></div>
+<div class="text lbnum" data-visible="v.num_show">{{v.num_text}}</div>
+<div class="button lbbtn" id="bt_player" data-visible="v.player_show" data-class-focus="v.hot == 'bt_player'" data-event-click="call('press')"><div class="caption text">{{v.player_text}}</div></div>
+<div class="button lbbtn" id="bt_top" data-visible="v.top_show" data-class-focus="v.hot == 'bt_top'" data-event-click="call('press')"><div class="caption text">{{v.top_text}}</div></div>
+</div>
+<div class="text gamefont_medium lbdl" data-visible="v.dl_show">{{v.dl_text}}</div>
+<div class="gamefont_tiny">
+<div class="text" data-visible="v.la_show" style="position: absolute; left: 5dp; top: 540.35dp;">{{v.la_text}}</div>
+<div class="text" data-visible="v.lb_show" style="position: absolute; left: 5dp; top: 552.35dp;">{{v.lb_text}}</div>
+</div>
+<div class="gamefont_medium" data-visible="v.md_show">
+<select class="lbsel" id="bt_mode" data-value="v.mode" data-event-focus="call('sfocus')" data-event-blur="call('sblur')"><option class="gamefont_tiny" data-for="o : v.modes" data-attr-value="o.n">{{o.text}}</option></select>
+<div class="dropdown lbdd"><div class="dd-face"><div class="dd-art"></div></div><div class="dd-rim"><div class="dd-art"></div></div><div class="dd-rim dd-low"><div class="dd-art"></div></div></div>
+</div>
+</body>
+</rml>

@@ -499,8 +499,6 @@ function missionlist_ExpandMaplist(bForMP)
             missionselect_listbox_contents[i] = SourceList[i]
             missionselect_listbox_contents[i].bIsWildcard = nil
         end -- Mapluafile is not our magic constant
-        -- for multiple selection
-        missionselect_listbox_contents[i].bSelected = nil
     end -- i loop over input maps
     --print("++++bSelected clear")
     --remove "all maps" because we have "select all" button

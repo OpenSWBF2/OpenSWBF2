@@ -83,6 +83,7 @@ static void f_luaopen (lua_State *L, void *ud) {
   L->l_G = g;
   g->mainthread = L;
   g->GCthreshold = 0;
+  g->GClimit = 0;
   g->strt.size = 0;
   g->strt.nuse = 0;
   g->strt.hash = NULL;

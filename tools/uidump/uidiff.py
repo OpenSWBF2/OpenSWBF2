@@ -32,13 +32,29 @@ RmlUi elements under a CSS transform carry rect_dp_xf (the transformed box)
 and transform; those are used instead of the layout box, and transformed text
 is placed by mapping its line ends through the transform.
 
-Box deltas over --tol are flagged. Text is compared by its alignment anchor
+An RmlUi image is compared with its engine element's rect_drawn_dp (the
+rounded vertices the engine draws) when that element has one, otherwise with
+rect_dp. Box deltas over --tol are flagged. Text is compared by its alignment anchor
 (left, centre or right edge) and flagged over --tol; the width difference is
 listed as "text width (font)" and the baseline must fall inside the engine
 text box. Alpha of pulsed elements is listed, not flagged. Every rect_dp is
 checked against its rect_px and the frame (engine: px * dp_per_px; RmlUi:
 (px - rml_frame origin) / dp_ratio). Rects written as null (non-finite) are
 left out and counted per screen.
+
+HUD (rml_hud): each RmlUi HUD record is matched to its engine leaf by path
+(--held: the same dump; old UI against new UI: the old dump's leaf). A quad's
+drawn mesh bounds are compared with the engine's drawn rect (rect_drawn_dp,
+rect_shadow_dp for its shadow copy), never with rect_dp; its texture hash and
+UVs must equal the engine's and its colour bytes the engine's rgba (shadow:
+0, 0, 0, a >> 1), with the vertex colour the premultiplied bytes. A text
+line's anchor and RmlUi baseline must be within --tol of the engine's
+anchor_dp and baseline_dp for that line, and the baseline inside the engine
+box; its width is listed as "text width (font)". Old against new, colour is
+compared by rgb and a changed alpha is listed as a pulse. A model's mesh_dp
+must lie inside its rect_drawn_dp, and engine-kept leaves keep their old box,
+alpha and colour. Two dumps that both have rml_hud are compared record by
+record: boxes, anchors and baselines within --tol, colour bytes equal.
 
 --otol is the RmlUi opacity tolerance between two dumps. Win32 runs the x87
 unit at 24-bit precision (RedMatchDirect3D9FpuPrecision), and RmlUi adds the
@@ -321,9 +337,11 @@ def rml_to_engine(new, old, new2old, tol, out, flag, stats):
                 if compare_text(el, e, frame, tol, out, flag, where + " via " + via):
                     stats["font"] += 1
             else:
-                d = edge_deltas(e["rect_dp"], r)
-                out.append("  %s %s id=%s via %s -> %s: %s" % (
-                    where, el.get("tag"), el.get("id"), via, label(e), " ".join("%+.3f" % v for v in d)))
+                drawn = bool(el.get("image")) and e.get("rect_drawn_dp") is not None
+                d = edge_deltas(e["rect_drawn_dp"] if drawn else e["rect_dp"], r)
+                out.append("  %s %s id=%s via %s -> %s%s: %s" % (
+                    where, el.get("tag"), el.get("id"), via, label(e), " drawn" if drawn else "",
+                    " ".join("%+.3f" % v for v in d)))
                 if worst(d) > tol:
                     flag("%s id=%s via %s box off by %s" % (where, el.get("id"), via, " ".join("%+.3f" % v for v in d)))
             alpha = e.get("alpha", 255) / 255.0
@@ -371,6 +389,248 @@ def rml_to_rml(old, new, tol, otol, out, flag, stats):
                 out.append("  %s opacity %.6f -> %.6f (within --otol)" % (where, o.get("opacity", 1.0), el.get("opacity", 1.0)))
     for key in old_docs:
         out.append("  rml document %s only in old" % (key,))
+
+
+HUD_EPS = 1e-3
+UV_EPS = 1e-5
+LEAF_TYPES = ("bitmap", "border", "text", "flashy_text", "model", "masked_bitmap")
+
+
+def hud_of(screen):
+    h = screen.get("rml_hud") or {}
+    return h if h.get("available") else None
+
+
+def premultiply(rgba, additive):
+    a = rgba[3]
+    return [(c * a + 127) // 255 for c in rgba[:3]] + [0 if additive else a]
+
+
+def engine_texture(e):
+    return e.get("texture") or (e.get("border") or {}).get("texture")
+
+
+def engine_uv(e):
+    return e.get("uv") or (e.get("border") or {}).get("uv")
+
+
+def hud_frame_check(screen, side, flag):
+    h = hud_of(screen)
+    if not h:
+        return
+    k = h.get("dp_per_px")
+    ox, oy = (h.get("rect") or [0, 0])[:2]
+    for i, r in enumerate(h.get("elements", [])):
+        px, dp = r.get("rect_px"), r.get("rect_dp")
+        if k and px and dp:
+            want = [(px[0] - ox) * k, (px[1] - oy) * k, (px[2] - ox) * k, (px[3] - oy) * k]
+            if worst(edge_deltas(want, dp)) > FRAME_EPS:
+                flag("frame %s rml_hud #%d %s rect_dp %s, (rect_px - origin) * dp_per_px is %s" % (
+                    side, i, r.get("engine"), fmt_rect(dp), fmt_rect(want)))
+
+
+def hud_where(i, r):
+    return "hud#%d %s %s%s%s" % (i, r.get("part"), r.get("engine"), " shadow" if r.get("shadow") else "",
+                                 " line %d" % r["line"] if r.get("part") == "text" else "")
+
+
+def hud_colour(r, e, held, where, out, flag):
+    want = list(e.get("rgba") or [])
+    if len(want) != 4:
+        out.append("  %s no engine rgba" % where)
+        return
+    if r.get("shadow"):
+        want = [0, 0, 0, want[3] >> 1]
+    got = list(r.get("rgba") or [])
+    if held:
+        if got != want:
+            flag("%s rgba %s, engine %s" % (where, got, want))
+    elif got[:3] != want[:3]:
+        flag("%s rgb %s, old engine %s" % (where, got[:3], want[:3]))
+    elif got[3] != want[3]:
+        out.append("  %s alpha (pulse) %d, old engine %d" % (where, got[3], want[3]))
+    if r.get("part") != "text" and r.get("vertex_rgba") is not None:
+        vwant = premultiply(got, r.get("additive"))
+        if list(r["vertex_rgba"]) != vwant:
+            flag("%s vertex_rgba %s, premultiplied rgba is %s" % (where, list(r["vertex_rgba"]), vwant))
+
+
+def hud_quad(r, e, ref_eng, tol, where, out, flag):
+    key = "rect_shadow_dp" if r.get("shadow") else "rect_drawn_dp"
+    ref = ref_eng.get(key) if ref_eng is not None else None
+    if ref is None:
+        ref = e.get(key)
+    if r.get("rect_dp") is None:
+        out.append("  %s hidden (texture not loaded)" % where)
+        return
+    if ref is None:
+        flag("%s no engine %s" % (where, key))
+        return
+    d = edge_deltas(ref, r["rect_dp"])
+    out.append("  %s -> %s: %s" % (where, key, " ".join("%+.3f" % v for v in d)))
+    if worst(d) > tol:
+        flag("%s box off the engine %s by %s" % (where, key, " ".join("%+.3f" % v for v in d)))
+    tex = engine_texture(e)
+    if tex is not None and r.get("texture") != tex:
+        flag("%s texture %s, engine %s" % (where, r.get("texture"), tex))
+    uv = engine_uv(e)
+    if uv is not None and r.get("uv") is not None and worst(edge_deltas(uv, r["uv"])) > UV_EPS:
+        flag("%s uv %s, engine %s" % (where, fmt_rect(r["uv"]), fmt_rect(uv)))
+
+
+def hud_text(r, e, tol, where, out, flag):
+    line = r.get("line", 0)
+    pre = "shadow_" if r.get("shadow") else ""
+    anchors, bases = e.get(pre + "anchor_dp") or [], e.get(pre + "baseline_dp") or []
+    if r.get("anchor_dp") is None or line >= len(anchors) or line >= len(bases):
+        flag("%s no laid-out line or no engine %sbaseline_dp for it" % (where, pre))
+        return
+    da = round(r["anchor_dp"] - anchors[line], 3)
+    db = round(r["baseline_dp"] - bases[line], 3)
+    dd = round((r.get("baseline_drawn_dp") or r["baseline_dp"]) - bases[line], 3)
+    box = e.get("rect_dp")
+    wd = round((r["x_dp"][1] - r["x_dp"][0]) - (box[2] - box[0]), 3) if box and r.get("x_dp") else 0.0
+    out.append("  %s %r %s: anchor %+.3f, baseline %+.3f, drawn baseline %+.3f, text width (font) %+.3f" % (
+        where, r.get("text"), r.get("font"), da, db, dd, wd))
+    if abs(da) > tol:
+        flag("%s %r anchor off by %+.3f dp" % (where, r.get("text"), da))
+    if abs(db) > tol:
+        flag("%s %r baseline off the engine baseline by %+.3f dp" % (where, r.get("text"), db))
+    if not pre and box and not (box[1] - tol <= r["baseline_dp"] <= box[3] + tol):
+        flag("%s %r baseline %.3f outside engine box %.3f-%.3f" % (where, r.get("text"), r["baseline_dp"],
+                                                                    box[1], box[3]))
+    lines = (e.get("lines") or "").split("\n")
+    want = lines[line].strip() if line < len(lines) else None
+    if want is not None and "{" not in want and (r.get("text") or "").strip() != want:
+        flag("%s text %r, engine line %r" % (where, r.get("text"), want))
+    return wd != 0
+
+
+def hud_models(screen, side, out, flag, stats):
+    for e in screen.get("engine", []):
+        if e.get("type") != "model" or not e.get("vis") or not e.get("alpha"):
+            continue
+        box, mesh = e.get("rect_drawn_dp"), e.get("mesh_dp")
+        if box is None or mesh is None:
+            stats["mesh_missing"] += 1
+            out.append("  %s model %s no mesh box (points %s, boned %s, unread %s)" % (
+                side, e["path"], e.get("mesh_points"), e.get("mesh_boned"), e.get("mesh_unread")))
+            continue
+        stats["models"] += 1
+        if (mesh[0] < box[0] - HUD_EPS or mesh[1] < box[1] - HUD_EPS or
+                mesh[2] > box[2] + HUD_EPS or mesh[3] > box[3] + HUD_EPS):
+            flag("%s model %s mesh %s outside rect_drawn %s" % (side, e["path"], fmt_rect(mesh), fmt_rect(box)))
+
+
+def hud_groups(h):
+    return {"/".join((r.get("engine") or "").split("/")[:2]) for r in h.get("elements", []) if r.get("engine")}
+
+
+def hud_compare(old, new, held, tol, out, flag):
+    stats = {"quad": 0, "text": 0, "shadow": 0, "icon": 0, "kept": 0, "font": 0, "models": 0, "mesh_missing": 0,
+             "unmatched": 0}
+    oh, nh = hud_of(old), hud_of(new)
+    if not nh and not (old.get("rml_hud") or new.get("rml_hud")):
+        return
+    out.append("  hud:")
+    hud_frame_check(old, "old", flag)
+    if not held:
+        hud_frame_check(new, "new", flag)
+    hud_models(new, "new", out, flag, stats)
+    if not held:
+        hud_models(old, "old", out, flag, stats)
+    if not nh:
+        out.append("  hud: no RmlUi HUD in new")
+    elif oh and not held:
+        hud_rml_to_rml(oh, nh, tol, out, flag, stats)
+    else:
+        new_eng = {e["path"]: e for e in new.get("engine", [])}
+        old_eng = {e["path"]: e for e in old.get("engine", [])}
+        for i, r in enumerate(nh.get("elements", [])):
+            where = hud_where(i, r)
+            part = r.get("part")
+            stats[part] = stats.get(part, 0) + 1
+            if r.get("shadow"):
+                stats["shadow"] += 1
+            e = old_eng.get(r.get("engine"))
+            if e is None:
+                stats["unmatched"] += 1
+                flag("%s no engine leaf %s in %s" % (where, r.get("engine"), "the dump" if held else "old"))
+                continue
+            if part == "icon":
+                out.append("  %s %s" % (where, fmt_rect(r["rect_dp"]) if r.get("rect_dp") else "hidden"))
+                continue
+            hud_colour(r, e, held, where, out, flag)
+            if part == "text":
+                if hud_text(r, e, tol, where, out, flag):
+                    stats["font"] += 1
+            else:
+                ref = e if "rect_drawn_dp" in e or held else new_eng.get(r.get("engine"))
+                if ref is not e:
+                    out.append("  %s old has no rect_drawn_dp, using the new engine's" % where)
+                hud_quad(r, e, ref, tol, where, out, flag)
+        groups = hud_groups(nh)
+        mirrored = {r.get("engine") for r in nh.get("elements", [])}
+        for e in new.get("engine", []):
+            if (e.get("type") not in LEAF_TYPES or not e.get("vis") or not e.get("alpha") or
+                    e["path"] in mirrored or "/".join(e["path"].split("/")[:2]) not in groups):
+                continue
+            stats["kept"] += 1
+            if held:
+                continue
+            o = old_eng.get(e["path"])
+            if o is None:
+                continue
+            for key in ("alpha", "rgba"):
+                if o.get(key) != e.get(key):
+                    flag("engine-kept %s %s %s -> %s" % (e["path"], key, o.get(key), e.get(key)))
+            for key in ("rect_dp", "rect_drawn_dp"):
+                if o.get(key) and e.get(key) and worst(edge_deltas(o[key], e[key])) > tol:
+                    flag("engine-kept %s %s %s -> %s" % (e["path"], key, fmt_rect(o[key]), fmt_rect(e[key])))
+    out.append("  hud totals: quads %d, texts %d, shadows %d, icons %d, engine-kept %d, models checked %d, "
+               "models without mesh %d, text width (font) %d, unmatched %d" % (
+                   stats["quad"], stats["text"], stats["shadow"], stats["icon"], stats["kept"], stats["models"],
+                   stats["mesh_missing"], stats["font"], stats["unmatched"]))
+
+
+def hud_key_list(h):
+    seen = {}
+    keys = []
+    for r in h.get("elements", []):
+        k = (r.get("engine"), r.get("part"), bool(r.get("shadow")), r.get("line"))
+        seen[k] = seen.get(k, 0) + 1
+        keys.append((k + (seen[k],), r))
+    return keys
+
+
+def hud_rml_to_rml(oh, nh, tol, out, flag, stats):
+    olds = dict(hud_key_list(oh))
+    for k, r in hud_key_list(nh):
+        part = r.get("part")
+        stats[part] = stats.get(part, 0) + 1
+        if r.get("shadow"):
+            stats["shadow"] += 1
+        where = "hud %s %s%s%s" % (part, k[0], " shadow" if k[2] else "", " line %d" % k[3] if k[3] is not None else "")
+        o = olds.pop(k, None)
+        if o is None:
+            stats["unmatched"] += 1
+            flag("%s only in new" % where)
+            continue
+        if (o.get("rect_dp") is None) != (r.get("rect_dp") is None):
+            flag("%s rect present %s -> %s" % (where, o.get("rect_dp") is not None, r.get("rect_dp") is not None))
+        elif r.get("rect_dp") is not None:
+            d = edge_deltas(o["rect_dp"], r["rect_dp"])
+            if worst(d) > tol:
+                flag("%s box off by %s" % (where, " ".join("%+.3f" % v for v in d)))
+        for key in ("anchor_dp", "baseline_dp"):
+            if o.get(key) is not None and r.get(key) is not None and abs(r[key] - o[key]) > tol:
+                flag("%s %s %.3f -> %.3f" % (where, key, o[key], r[key]))
+        for key in ("rgba", "vertex_rgba", "texture", "text", "font_px"):
+            if o.get(key) != r.get(key):
+                flag("%s %s %s -> %s" % (where, key, o.get(key), r.get(key)))
+    for k in olds:
+        stats["unmatched"] += 1
+        flag("hud %s %s line %s only in old" % (k[1], k[0], k[3]))
 
 
 def side_by_side(old, new, out):
@@ -451,6 +711,7 @@ def compare_dumps(old, new, tol=0.5, otol=1e-4, held=False, only=None):
                 rml_to_rml(o, n, tol, otol, out, flag, stats)
             else:
                 rml_to_engine(n, o, new2old, tol, out, flag, stats)
+        hud_compare(o, n, held, tol, out, flag)
         methods = ", ".join("%s %d" % (k, v) for k, v in sorted(stats.items())
                             if v and k not in ("unmatched", "ambiguous", "font", "opacity_max", "opacity_within"))
         out.append("totals %s: %d flagged; %s; rml %s, unmatched %d, ambiguous %d, text width (font) %d, opacity within --otol %d (max %.6f), null rects %s | %s" % (
@@ -462,9 +723,13 @@ def compare_dumps(old, new, tol=0.5, otol=1e-4, held=False, only=None):
 
 
 def fixture():
-    def eng(path, rect, lua=None, text=None, align=None, alpha=255, kind="bitmap", texture=None, dp=None):
+    def eng(path, rect, lua=None, text=None, align=None, alpha=255, kind="bitmap", texture=None, dp=None,
+            drawn=None):
         e = {"path": path, "lua": lua or [], "type": kind, "vis": True, "alpha": alpha,
              "rect_px": list(rect), "rect_dp": list(dp or rect)}
+        if drawn is not None:
+            e["rect_drawn_px"] = list(drawn)
+            e["rect_drawn_dp"] = list(drawn)
         if text is not None:
             e.update(type="flashy_text", text=text, align=align or [0, 0])
         if texture is not None:
@@ -536,7 +801,80 @@ def fixture():
                                 rml(2, (0, 0, 10, 10), xf=(5, 5, 25, 25))])}
     rr_new = {"rr": screen([], [rml(0, (10, 10, 50, 30), opacity=0.7), rml(1, (61, 10, 91, 30)),
                                 rml(2, (0, 0, 10, 10), xf=(5, 5, 27, 25))])}
-    return dump(old), dump(new), dump(rr_old), dump(rr_new)
+    drawn = (11.125, 11.125, 51.125, 31.125)
+    img_eng = [eng("full/1/0", (10, 10, 50, 30), ["t.m"], texture="#0000abce", drawn=drawn)]
+    img = {"img_drawn": screen(img_eng, [rml(0, drawn, image="#0000abce")], held=["full/1/0"]),
+           "img_getrect": screen(img_eng, [rml(0, (10, 10, 50, 30), image="#0000abce")], held=["full/1/0"])}
+    return dump(old), dump(new), dump(rr_old), dump(rr_new), dump(img)
+
+
+def hud_fixture():
+    def bitmap(path, rect, drawn, shadow=None, k=1.0, rgba=(200, 100, 50, 255)):
+        e = {"path": path, "lua": [], "type": "bitmap", "vis": True, "alpha": rgba[3], "rgba": list(rgba),
+             "rect_px": [v / k for v in rect], "rect_dp": list(rect), "rect_drawn_px": [v / k for v in drawn],
+             "rect_drawn_dp": list(drawn), "texture": "#00000001", "uv": [0.0, 0.0, 1.0, 1.0], "mirrored": True}
+        if shadow:
+            e["rect_shadow_px"] = [v / k for v in shadow]
+            e["rect_shadow_dp"] = list(shadow)
+        return e
+
+    def quad(path, rect, rgba=(200, 100, 50, 255), shadow=False, k=1.0):
+        return {"engine": path, "context": "hud", "kind": "bitmap", "part": "quad", "shadow": shadow,
+                "rgba": list(rgba), "vertex_rgba": premultiply(list(rgba), False),
+                "rect_px": [v / k for v in rect], "rect_dp": list(rect), "additive": False, "texture": "#00000001",
+                "uv": [0.0, 0.0, 1.0, 1.0]}
+
+    def text(path, box, anchor, base, text_="150"):
+        return {"path": path, "lua": [], "type": "text", "vis": True, "alpha": 255, "rgba": [255, 255, 255, 255],
+                "rect_px": list(box), "rect_dp": list(box), "text": text_, "lines": text_, "align": [0, 0],
+                "anchor_dp": [anchor], "baseline_dp": [base], "mirrored": True}
+
+    def line(path, x0, x1, base, text_="150"):
+        return {"engine": path, "context": "hudfull", "kind": "text", "part": "text", "shadow": False,
+                "rgba": [255, 255, 255, 255], "line": 0, "font": "hf-large", "font_px": 25.0, "text": text_,
+                "rect_px": [x0, base - 20.0, x1, base + 5.0], "rect_dp": [x0, base - 20.0, x1, base + 5.0],
+                "x_dp": [x0, x1], "anchor_dp": x0, "baseline_dp": base, "baseline_drawn_dp": base}
+
+    def model(path, drawn, mesh):
+        return {"path": path, "lua": [], "type": "model", "vis": True, "alpha": 255, "rgba": [255, 255, 255, 255],
+                "rect_px": None, "rect_drawn_px": list(drawn), "rect_drawn_dp": list(drawn),
+                "mesh_px": list(mesh), "mesh_dp": list(mesh), "mesh_points": 8, "mesh_boned": 0, "mesh_unread": 0,
+                "mirrored": False}
+
+    def screen(engine, records, k=1.0, w=1920, h=1080):
+        for e in engine:
+            if e.get("rect_px") is None:
+                del e["rect_px"]
+        return {"status": "ok", "engine_frame": {"dp_per_px": k}, "engine": engine,
+                "rml_frame": {"available": False}, "rml": [],
+                "rml_hud": {"available": True, "rect": [0, 0, w, h], "dp_per_px": k, "elements": records}}
+
+    getrect = (10.0, 10.0, 50.0, 30.0)
+    drawn = (11.125, 11.125, 51.125, 31.125)
+    shadow = (14.5, 13.0, 54.5, 33.0)
+    tbox = (100.0, 89.0, 160.0, 128.6)
+    held = {
+        "q_getrect": screen([bitmap("view0/20/1", getrect, drawn)], [quad("view0/20/1", drawn)]),
+        "q_off": screen([bitmap("view0/20/1", getrect, drawn)],
+                        [quad("view0/20/1", (12.125, 11.125, 52.125, 31.125))]),
+        "sh_ok": screen([bitmap("view0/20/1", getrect, drawn, shadow)],
+                        [quad("view0/20/1", shadow, (0, 0, 0, 127), True), quad("view0/20/1", drawn)]),
+        "sh_ceil": screen([bitmap("view0/20/1", getrect, drawn, shadow)],
+                          [quad("view0/20/1", shadow, (0, 0, 0, 128), True), quad("view0/20/1", drawn)]),
+        "t_wide": screen([text("full/10/0", tbox, 100.0, 119.6)], [line("full/10/0", 100.0, 172.0, 119.6)]),
+        "t_base1": screen([text("full/10/0", tbox, 100.0, 119.6)], [line("full/10/0", 100.0, 160.0, 120.6)]),
+        "t_base03": screen([text("full/10/0", tbox, 100.0, 119.6)], [line("full/10/0", 100.0, 160.0, 119.9)]),
+        "m_miss": screen([model("view0/20/5", (10.0, 10.0, 50.0, 50.0), (5.0, 12.0, 40.0, 45.0))], []),
+        "d3840": screen([bitmap("view0/20/1", getrect, drawn, k=0.5)], [quad("view0/20/1", drawn, k=0.5)],
+                        k=0.5, w=3840, h=2160),
+    }
+    pair_old = {"rr": screen([text("full/10/0", tbox, 100.0, 119.6)], [line("full/10/0", 100.0, 160.0, 119.6)])}
+    pair_new = {"rr": screen([text("full/10/0", tbox, 100.0, 119.6)], [line("full/10/0", 100.0, 160.0, 120.6)])}
+
+    def dump(screens):
+        return {"index": {"screens": [{"screen": k, "file": k + ".json", "status": "ok"} for k in screens]},
+                "screens": screens}
+    return dump(held), dump(pair_old), dump(pair_new)
 
 
 def selftest():
@@ -545,7 +883,7 @@ def selftest():
     def check(ok, what):
         if not ok:
             problems.append(what)
-    old, new, rr_old, rr_new = fixture()
+    old, new, rr_old, rr_new, img = fixture()
     check(abs(new["screens"]["letterbox"]["rml"][0]["elements"][0]["rect_px"][0] - 1280.0) < 1e-6, "letterbox px")
     out, flags = compare_dumps(old, new)
     text = "\n".join(out)
@@ -567,6 +905,29 @@ def selftest():
     check(any("m#1 rml box off by +1.000" in m for m in msgs), "rml to rml box flag")
     check(any("m#2 rml transformed box off by" in m for m in msgs), "rml to rml transformed box flag")
     check("m#0 opacity 0.700010 -> 0.700000 (within --otol)" in text2, "opacity within otol")
+    out5, flags5 = compare_dumps(img, img, held=True)
+    text5 = "\n".join(out5)
+    check(sorted(set(n for n, _ in flags5)) == ["img_getrect"], "held image flags %s, want img_getrect" % flags5)
+    check("m#0 div id=None via held:texture -> full/1/0 (t.m) drawn: +0.000 +0.000 +0.000 +0.000" in text5,
+          "held image on its engine rect_drawn_dp")
+    hud, pair_old, pair_new = hud_fixture()
+    out3, flags3 = compare_dumps(hud, hud, held=True)
+    text3 = "\n".join(out3)
+    names3 = sorted(set(n for n, _ in flags3))
+    check(names3 == ["m_miss", "q_off", "sh_ceil", "t_base1"],
+          "hud flagged screens %s, want m_miss, q_off, sh_ceil and t_base1" % names3)
+    msgs3 = [m for _, m in flags3]
+    check(any("box off the engine rect_drawn_dp by +1.000" in m for m in msgs3), "hud quad 1 dp off")
+    check(any("rgba [0, 0, 0, 128], engine [0, 0, 0, 127]" in m for m in msgs3), "hud shadow a / 2 rounded up")
+    check(any("baseline off the engine baseline by +1.000" in m for m in msgs3), "hud text baseline 1 dp low")
+    check(any("model view0/20/5 mesh" in m for m in msgs3), "hud model mesh outside rect_drawn")
+    check("hud#0 text full/10/0 line 0 '150' hf-large: anchor +0.000, baseline +0.000, drawn baseline +0.000, "
+          "text width (font) +12.000" in text3, "hud text width listed")
+    check("baseline +0.300" in text3, "hud text 0.3 dp listed")
+    out4, flags4 = compare_dumps(pair_old, pair_new)
+    check(sorted(m for _, m in flags4) == ["hud text full/10/0 line 0 baseline_dp 119.600 -> 120.600",
+                                           "hud text full/10/0 line 0 box off by +0.000 +1.000 +0.000 +1.000"],
+          "hud rml to rml flags %s" % [m for _, m in flags4])
     if problems:
         for p in problems:
             print("selftest FAILED: " + p)

@@ -72,6 +72,11 @@ void RedMaskedBitmapElement::Init()
     m_pInterfaceMaskedBitmapShader->m_mode = pcInterfaceShader::INTERFACE_MODE_MASKEDBITMAP;
 }
 
+bool RedMaskedBitmapElement::UsesBitmapPath() const
+{
+    return !m_pInterfaceMaskedBitmapShader || !m_pInterfaceMaskedBitmapShader->m_bitmapMaskHash;
+}
+
 // FUNCTION: SWBF2 0x006f8000
 void RedMaskedBitmapElement::RenderUsingContext(const PblMatrix& mContext,
                                                 const RedColor& color)

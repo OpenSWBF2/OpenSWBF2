@@ -119,7 +119,7 @@ bool FreeType::GetFaceVariations(Span<const byte> data, Vector<FaceVariation>& o
 	return true;
 }
 
-FontFaceHandleFreetype FreeType::LoadFace(Span<const byte> data, const String& source, int face_index, int named_style_index)
+FontFaceHandleFreetype FreeType::LoadFace(Span<const byte> data, const String& source, int face_index, int named_style_index, float thinning)
 {
 	RMLUI_ASSERT(ft_library);
 
@@ -132,6 +132,8 @@ FontFaceHandleFreetype FreeType::LoadFace(Span<const byte> data, const String& s
 		Log::Message(Log::LT_ERROR, "FreeType error %d while loading face from %s.", error, source.c_str());
 		return 0;
 	}
+
+	face->generic.data = reinterpret_cast<void*>(intptr_t(thinning * 65536.f + 0.5f));
 
 	// Initialise the character mapping on the face.
 	if (face->charmap == nullptr)
@@ -306,10 +308,10 @@ static bool BuildGlyph(FT_Face ft_face, const Character character, FontGlyphMap&
 			(unsigned int)index, ft_face->family_name, ft_face->style_name, error);
 #endif
 	}
-	else if (ft_face->glyph->format == FT_GLYPH_FORMAT_OUTLINE)
+	else if (ft_face->generic.data && ft_face->glyph->format == FT_GLYPH_FORMAT_OUTLINE)
 	{
-		const float em = float(FT_MulFix(ft_face->units_per_EM, ft_face->size->metrics.y_scale));
-		FT_Outline_Embolden(&ft_face->glyph->outline, -FT_Pos(OPENSWBF2_FONT_THINNING * em));
+		const FT_Long em = FT_MulFix(ft_face->units_per_EM, ft_face->size->metrics.y_scale);
+		FT_Outline_Embolden(&ft_face->glyph->outline, -FT_MulFix(em, FT_Long(reinterpret_cast<intptr_t>(ft_face->generic.data))));
 	}
 
 	error = FT_Render_Glyph(ft_face->glyph, FT_RENDER_MODE_NORMAL);

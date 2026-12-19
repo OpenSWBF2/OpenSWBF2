@@ -1,5 +1,7 @@
 #include <windows.h>
 
+#include "UiSystem.h"
+
 #include <process.h>
 #include <stdlib.h>
 #include <string.h>
@@ -41,6 +43,7 @@
 #include "RedEngineFL/input/pc/pcRedInputManager.h"
 #include "NetSetup.h"
 #include "PlayerProfile.h"
+#include "SettingsVm.h"
 
 void __fastcall ParseAutoNetCommandLine(char* pCmdLine);
 void InitializeMainCameraState();
@@ -227,6 +230,40 @@ static void SoundEnable(bool bEnable)
 }
 
 static bool sCloseDeferred;
+static bool sDragSizing;
+static bool sMaximized;
+static bool sMaxRestored;
+static bool sInGameUpdate;
+static DWORD sDragFrameTick;
+static const UINT_PTR kDragFrameTimer = 0x5753;
+static const DWORD kDragFrameMs = 15;
+
+static void RunDragFrame(HWND hWnd)
+{
+    if (!sDragSizing || sInGameUpdate || gLoading || IsIconic(hWnd) || !UiSystem::ReadyForWindowResize() ||
+        !PlayerProfile::CanDragResize())
+    {
+        return;
+    }
+    const DWORD now = GetTickCount();
+    if (now - sDragFrameTick < kDragFrameMs)
+    {
+        return;
+    }
+    sDragFrameTick = now;
+    RECT client;
+    if (GetClientRect(hWnd, &client) && client.right > 0 && client.bottom > 0)
+    {
+        RedRenderer::pcResizeWindowClient(client.right, client.bottom);
+    }
+    sInGameUpdate = true;
+    const bool bRunning = GameState::Update();
+    sInGameUpdate = false;
+    if (!bRunning)
+    {
+        PostMessageA(hWnd, WM_CLOSE, 0, 0);
+    }
+}
 
 // FUNCTION: SWBF2 0x006172a0
 LRESULT CALLBACK WindowProc(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM lParam)
@@ -310,10 +347,71 @@ LRESULT CALLBACK WindowProc(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM lParam)
         RedRenderer::pcNoteMonitorChange(false);
         return DefWindowProcA(hWnd, Msg, wParam, lParam);
 
+    case WM_GETMINMAXINFO:
+        if (UiSystem::ReadyForWindowResize() && RedRenderer::GetDisplayMode() == DisplayLogic::kModeWindowed)
+        {
+            DefWindowProcA(hWnd, Msg, wParam, lParam);
+            MINMAXINFO* pBounds = (MINMAXINFO*)lParam;
+            const DisplayLogic::Frame frame = PcWindow::MeasureFrame(GetWindowLongA(hWnd, GWL_STYLE),
+                                                                       GetWindowLongA(hWnd, GWL_EXSTYLE), hWnd);
+            const LONG minW = (LONG)DisplayLogic::kMinW + frame.r - frame.l;
+            const LONG minH = (LONG)DisplayLogic::kMinH + frame.b - frame.t;
+            if (pBounds->ptMinTrackSize.x < minW)
+            {
+                pBounds->ptMinTrackSize.x = minW;
+            }
+            if (pBounds->ptMinTrackSize.y < minH)
+            {
+                pBounds->ptMinTrackSize.y = minH;
+            }
+            return 0;
+        }
+        return DefWindowProcA(hWnd, Msg, wParam, lParam);
+
+    case WM_ENTERSIZEMOVE:
+        sDragSizing = true;
+        sDragFrameTick = GetTickCount();
+        SetTimer(hWnd, kDragFrameTimer, kDragFrameMs, 0);
+        return DefWindowProcA(hWnd, Msg, wParam, lParam);
+
+    case WM_TIMER:
+        if (wParam == kDragFrameTimer)
+        {
+            RunDragFrame(hWnd);
+            return 0;
+        }
+        return DefWindowProcA(hWnd, Msg, wParam, lParam);
+
+    case WM_EXITSIZEMOVE:
+        if (sDragSizing && UiSystem::ReadyForWindowResize() && PlayerProfile::CanDragResize() && !IsIconic(hWnd))
+        {
+            RECT client;
+            if (GetClientRect(hWnd, &client))
+            {
+                RedRenderer::pcResizeWindowClient(client.right, client.bottom);
+            }
+        }
+        KillTimer(hWnd, kDragFrameTimer);
+        sDragSizing = false;
+        return DefWindowProcA(hWnd, Msg, wParam, lParam);
+
     case WM_SIZE:
         if (wParam != SIZE_MINIMIZED)
         {
             PcWindow::ApplyPending();
+            const bool bWasMaximized = sMaximized;
+            sMaximized = wParam == SIZE_MAXIMIZED;
+            if (sMaxRestored && sMaximized != bWasMaximized && !PcWindow::IsApplying() &&
+                RedRenderer::GetDisplayMode() == DisplayLogic::kModeWindowed)
+            {
+                DisplayCfg::SaveMaximized(sMaximized);
+            }
+            if ((sMaximized || bWasMaximized) && !sDragSizing && !PcWindow::IsApplying() &&
+                UiSystem::ReadyForWindowResize() && PlayerProfile::CanDragResize())
+            {
+                RedRenderer::pcResizeWindowClient(LOWORD(lParam), HIWORD(lParam));
+            }
+            RunDragFrame(hWnd);
         }
         return DefWindowProcA(hWnd, Msg, wParam, lParam);
 
@@ -340,6 +438,16 @@ LRESULT CALLBACK WindowProc(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM lParam)
         return 0;
 
     case WM_SYSCOMMAND:
+        if (((wParam & 0xfff0) == SC_SIZE || (wParam & 0xfff0) == SC_MAXIMIZE ||
+             ((wParam & 0xfff0) == SC_RESTORE && IsZoomed(hWnd))) &&
+            UiSystem::ReadyForWindowResize() && !PlayerProfile::CanDragResize())
+        {
+            return 0;
+        }
+        if ((wParam & 0xfff0) == SC_KEYMENU && lParam != ' ')
+        {
+            return 0;
+        }
         switch (wParam)
         {
         case SC_MINIMIZE:
@@ -570,6 +678,16 @@ int __stdcall GameWinMain(HINSTANCE hInstance, HINSTANCE, char* lpCmdLine, int)
         LOG(LogCore, Warning, "-fixedfunction was removed, using the programmable pipeline");
     }
 
+    if (!SettingsVm::Start())
+    {
+        char acReason[0x200];
+        _snprintf(acReason, sizeof(acReason) - 1,
+                  "The built-in Core settings could not be loaded. See the log for the setting that failed.");
+        acReason[sizeof(acReason) - 1] = '\0';
+        LOG(LogCore, Fatal, "%s", acReason);
+        pcCrash::FatalMessageExit(acReason);
+    }
+
     char acFpsText[16];
     DisplayCfg::FpsText(DisplayCfg::gDisplay, acFpsText, sizeof(acFpsText));
     LOG(LogCore, Inform, "Display settings fps=%s fov=%u hudscale=%u anisotropy=%u hudwidth=%u",
@@ -734,7 +852,19 @@ int __stdcall GameWinMain(HINSTANCE hInstance, HINSTANCE, char* lpCmdLine, int)
             {
                 Sleep(10);
             }
-            if (!GameState::Update())
+            sInGameUpdate = true;
+            const bool bRunning = GameState::Update();
+            sInGameUpdate = false;
+            if (!sMaxRestored && !gLoading && !gUiDumpDir[0] && UiSystem::ReadyForWindowResize() &&
+                PlayerProfile::CanDragResize() && !IsIconic(hGlobalWnd))
+            {
+                sMaxRestored = true;
+                if (RedRenderer::GetDisplayMode() == DisplayLogic::kModeWindowed && DisplayCfg::LoadMaximized())
+                {
+                    ShowWindow(hGlobalWnd, SW_MAXIMIZE);
+                }
+            }
+            if (!bRunning)
             {
                 SendMessageA(hGlobalWnd, WM_CLOSE, 0, 0);
             }

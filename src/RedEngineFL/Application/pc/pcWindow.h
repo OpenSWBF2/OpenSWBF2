@@ -23,6 +23,7 @@ void ApplyWindowMode(DisplayLogic::DisplayMode mode, unsigned int uiClientW, uns
                      HMONITOR hMon, bool bMinimized);
 
 void ApplyPending();
+bool AcceptClientSize(unsigned int uiW, unsigned int uiH);
 
 bool IsApplying();
 

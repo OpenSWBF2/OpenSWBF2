@@ -10,6 +10,7 @@
 #include <shlobj.h>
 
 #include "CommandLine.h"
+#include "Mods.h"
 #include "NetSetup.h"
 
 namespace UiFiles
@@ -588,14 +589,15 @@ bool ResolveRoot()
     {
         return siRootState > 0;
     }
-    siRootState = FolderPath(L"data\\ui", sacRoot, suRootLength) ? 1 : -1;
+    const wchar_t* pcFolder = Mods::UiFolder();
+    siRootState = pcFolder && FolderPath(pcFolder, sacRoot, suRootLength) ? 1 : -1;
     if (siRootState > 0)
     {
         LOG(LogLoad, Inform, "Ui root %ls", sacRoot);
     }
     else
     {
-        LOG(LogLoad, Warning, "Ui folder data\\ui not found, using the old screens");
+        LOG(LogLoad, Inform, "No enabled mod has a ui folder, using the old screens");
     }
     return siRootState > 0;
 }
@@ -828,7 +830,7 @@ int SystemInterface::Problems() const
 
 void SystemInterface::JoinPath(Rml::String& kTranslated, const Rml::String& kDocumentPath, const Rml::String& kPath)
 {
-    if (kPath.compare(0, 4, "lvl:") == 0)
+    if (kPath.compare(0, 4, "lvl:") == 0 || kPath.compare(0, 5, "icon:") == 0)
     {
         kTranslated = kPath;
         return;

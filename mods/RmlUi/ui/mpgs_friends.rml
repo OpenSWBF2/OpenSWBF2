@@ -1,0 +1,92 @@
+<rml>
+<head>
+<link type="text/rcss" href="shell.rcss"/>
+<style>
+.fdtt { position: absolute; left: 170dp; top: 30.165dp; width: 460dp; text-align: center; }
+.fdpane { position: absolute; left: 0dp; top: 0dp; width: 100%; height: 100%; }
+.fdwin { left: 166dp; top: 80dp; width: 468dp; height: 192dp; }
+.scrolllist.fdl { left: 175.5dp; top: 85dp; right: auto; bottom: auto; width: 449dp; height: 162dp; overflow-y: scroll; }
+.scrolllist.fdl scrollbarvertical { margin-left: 0dp; }
+.listrow.fdr { position: relative; width: auto; height: 27dp; }
+.listrow.fdr .fdcur { position: absolute; left: 0dp; right: 0dp; top: 9dp; width: auto; height: 37dp; }
+.listrow.fdr .list-hilight { display: none; }
+.listrow.fdr:hover .list-hilight { display: block; }
+.listrow.fdr .item { left: 15dp; top: 13.17dp; width: 220dp; height: 22dp; }
+.fdiw { left: 58dp; top: 420dp; width: 684dp; height: 110dp; }
+.fdit { position: absolute; left: 74dp; top: 415dp; width: 652dp; height: 110dp; display: flex; flex-direction: column; justify-content: center; text-align: center; }
+.fdbtn { position: absolute; left: 263dp; width: 267dp; height: 17dp; }
+.fdbtn .caption { position: absolute; left: 12dp; top: 0.28dp; width: 250dp; height: 17dp; text-align: center; }
+#bt_accept { top: 291.5dp; }
+#bt_decline { top: 321.5dp; }
+#bt_join { top: 351.5dp; }
+#bt_remove { top: 381.5dp; }
+.fdpt { position: absolute; left: 150dp; top: 250.17dp; }
+input.text.fdpe { position: absolute; left: 150dp; top: 280dp; width: 500dp; height: 40dp; padding-top: 10.81dp; }
+.fdok { position: absolute; left: 450dp; top: 325dp; width: 199dp; height: 19dp; }
+.fdok .caption, .fdback .caption { position: absolute; left: 12dp; top: 0.31dp; height: 19dp; text-align: center; }
+.fdok .caption { width: 180dp; }
+.fdback { position: absolute; left: 28dp; top: 545dp; width: 169dp; height: 19dp; }
+.fdback .caption { width: 150dp; }
+.mission .fdtt { left: 50vw; top: 54.1dp; margin-left: -230dp; }
+.mission .fdwin { left: 20.75vw; right: 20.75vw; top: 104dp; width: auto; }
+.mission .scrolllist.fdl { left: 20.75vw; right: 20.75vw; top: 109dp; width: auto; margin-left: 9.5dp; margin-right: 9.5dp; }
+.mission .listrow.fdr .item { top: 13.1dp; }
+.mission .fdiw { left: 7.25vw; right: 7.25vw; top: 876dp; width: auto; }
+.mission .fdit { left: 7.25vw; right: 7.25vw; top: 871dp; width: auto; margin-left: 16dp; margin-right: 16dp; }
+.mission .fdbtn { left: 50vw; margin-left: -137dp; }
+.mission #bt_accept { top: 315.5dp; }
+.mission #bt_decline { top: 345.5dp; }
+.mission #bt_join { top: 375.5dp; }
+.mission #bt_remove { top: 405.5dp; }
+.mission .fdpt { left: 50vw; top: 490.17dp; margin-left: -250dp; }
+.mission input.text.fdpe { left: 50vw; top: 520dp; margin-left: -250dp; }
+.mission .fdok { left: 50vw; top: 565dp; margin-left: 50dp; }
+.mission .fdback { left: 5vw; top: 1001dp; margin-left: -12dp; }
+</style>
+</head>
+<body data-model="mpgs_friends">
+<div class="frame sframe" data-class-mission="v.mission">
+<div class="pctitle-left text gamefont_tiny" data-visible="v.title_show">{{v.title_profile}}</div>
+<div class="pctitle-right text gamefont_tiny" data-visible="v.title_show">{{v.title_version}}</div>
+<div class="gamefont_medium">
+<div class="trow" style="top: 13.5dp;">
+<div class="tab" data-for="t : v.tabs1" data-attr-id="'tb_1_' + t.id" data-visible="t.show" data-class-sel="t.sel" data-class-tsmall="t.id == '_tab_mini' || t.id == '_tab_quit'" data-class-tgap="t.id == '_tab_mini'" data-style-opacity="t.a" data-event-click="call('tab')"><div class="tabcap"><div class="caption text">{{t.text}}</div></div></div>
+</div>
+<div class="trow trow2" style="top: 35.5dp;">
+<div class="tab" data-for="t : v.tabs2" data-attr-id="'tb_2_' + t.id" data-visible="t.show" data-class-sel="t.sel" data-style-opacity="t.a" data-event-click="call('tab')"><div class="tabcap"><div class="caption text">{{t.text}}</div></div></div>
+</div>
+</div>
+<div class="text gamefont_large fdtt" data-visible="v.tt_show">{{v.tt_text}}</div>
+<div class="fdpane" data-style-opacity="v.la_fade">
+<div class="window fdwin" data-visible="v.m_show"></div>
+<div class="scrolllist fdl gamefont_large" id="ls_m" data-visible="v.m_show">
+<div class="listrow fdr" data-for="r : v.rows" data-attr-id="'li_m_' + r.n" data-event-click="call('row')">
+<div class="list-cursor fdcur" data-if="r.sel"></div>
+<div class="list-hilight fdcur"></div>
+<div class="text item" data-class-selected="r.sel">{{r.text}}</div>
+</div>
+</div>
+</div>
+<div class="fdpane" data-style-opacity="v.ib_fade" data-visible="v.i_show">
+<div class="window fdiw"></div>
+<div class="gamefont_small fdit"><div class="text">{{v.it_text}}</div></div>
+</div>
+<div class="gamefont_small">
+<div class="button fdbtn" id="bt_accept" data-class-focus="v.hot == 'bt_accept'" data-visible="v.accept_show" data-event-click="call('press')"><div class="caption text">{{v.accept_text}}</div></div>
+<div class="button fdbtn" id="bt_decline" data-class-focus="v.hot == 'bt_decline'" data-visible="v.decline_show" data-event-click="call('press')"><div class="caption text">{{v.decline_text}}</div></div>
+<div class="button fdbtn" id="bt_join" data-class-focus="v.hot == 'bt_join'" data-visible="v.join_show" data-event-click="call('press')"><div class="caption text">{{v.join_text}}</div></div>
+<div class="button fdbtn" id="bt_remove" data-class-focus="v.hot == 'bt_remove'" data-visible="v.remove_show" data-event-click="call('press')"><div class="caption text">{{v.remove_text}}</div></div>
+</div>
+<div class="gamefont_tiny">
+<div class="text" data-visible="v.la_show" style="position: absolute; left: 5dp; top: 540.35dp;">{{v.la_text}}</div>
+<div class="text" data-visible="v.lb_show" style="position: absolute; left: 5dp; top: 552.35dp;">{{v.lb_text}}</div>
+</div>
+<div data-visible="v.pass_show">
+<div class="text gamefont_large fdpt">{{v.pass_title}}</div>
+<div class="gamefont_medium"><input type="password" class="text fdpe" id="eb_pass" maxlength="31" data-value="v.pass" data-event-focus="call('ebfocus')" data-event-blur="call('ebblur')"/></div>
+<div class="button fdok gamefont_medium" id="bt_passok" data-class-focus="v.hot == 'bt_passok'" data-event-click="call('press')"><div class="caption text">{{v.passok_text}}</div></div>
+</div>
+<div class="button fdback gamefont_medium" id="bt_back" data-class-focus="v.hot == 'bt_back'" data-visible="v.back_show" data-event-click="call('press')"><div class="caption text">{{v.back_text}}</div></div>
+</div>
+</body>
+</rml>

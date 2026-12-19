@@ -1,4 +1,5 @@
 #include "LuaCallbacks_LoadSave.h"
+#include "SettingsStore.h"
 #include "FLInputManager.h"
 #include "LuaHelper.h"
 #include "NetSetup.h"
@@ -848,21 +849,31 @@ int ScriptCB_RestoreDefaultProfile(lua_State* L)
     return 0;
 }
 
-// FUNCTION: SWBF2 0x00589080
-int ScriptCB_MarkCurrentProfile(lua_State* L)
+void MarkProfileForCancel()
 {
     memcpy(&sSavedPlayerOne, PlayerProfile::GetProfile(0), sizeof(PlayerProfile::tProfile));
-    return 0;
 }
 
-// FUNCTION: SWBF2 0x005890a0
-int ScriptCB_ReloadMarkedProfile(lua_State* L)
+void ReloadProfileForCancel()
 {
     int iViewport = FLInputManager::Instance()->GetPrimaryPort();
     memcpy(PlayerProfile::GetProfile(iViewport), &sSavedPlayerOne, sizeof(PlayerProfile::tProfile));
     PlayerProfile::SetCurProfile(iViewport);
     PlayerPrefs::mAllUserPrefs[0].pProfile = PlayerProfile::GetCurProfile();
     PlayerProfile::SetCurProfile(iViewport);
+}
+
+// FUNCTION: SWBF2 0x00589080
+int ScriptCB_MarkCurrentProfile(lua_State* L)
+{
+    MarkProfileForCancel();
+    return 0;
+}
+
+// FUNCTION: SWBF2 0x005890a0
+int ScriptCB_ReloadMarkedProfile(lua_State* L)
+{
+    ReloadProfileForCancel();
     return 0;
 }
 
@@ -885,6 +896,7 @@ static void DeleteProfileDoneCallback()
     if (bSuccess)
     {
         ForgetProfile(sDeleteProfileName);
+        SettingsStore::DeleteSidecar(sDeleteProfileName);
     }
     LuaHelper::CallGlobalProc("ifs_saveop_DeleteProfileDone", bSuccess);
 }
@@ -914,6 +926,7 @@ int ScriptCB_StartDeleteProfile(lua_State* L)
     int iFound = PlayerProfile::FindByName(pusName);
     if (iFound >= 0)
     {
+        SettingsStore::DeleteSidecar(pusName);
         int iNum = PlayerProfile::GetNumMemoryProfiles();
         if (iFound < iNum - 1)
         {
@@ -938,6 +951,7 @@ static void SaveProfileDoneCallback()
         SaveGameManager::SetMemoryMode(false);
         PlayerProfile::GetProfile(savedWhich)->mIsDirty = false;
         RememberProfile(PlayerProfile::GetProfile(savedWhich)->GetTrueProfileName());
+        SettingsStore::SavePendingProfileRows();
     }
     LuaHelper::CallGlobalProc("ifs_saveop_SaveProfileDone", bSuccess);
 }

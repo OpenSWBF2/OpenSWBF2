@@ -38,11 +38,8 @@ static float ApplyHudReferenceLayout(RedScreenGroupElement* pGroup)
 {
     pGroup->m_bHudReferenceLayout = true;
     const float fRes = RedInterfaceScreen::FixHudReferenceScale();
-    if (fRes != 1.0f)
-    {
-        PblVector3 vPos = pGroup->GetPosition();
-        pGroup->SetMatrixPosScale(vPos.x, vPos.y, fRes, fRes);
-    }
+    PblVector3 vPos = pGroup->GetPosition();
+    pGroup->SetMatrixPosScale(vPos.x, vPos.y, fRes, fRes);
     return fRes;
 }
 
@@ -411,7 +408,25 @@ static unsigned int sLoadNumViews;
 
 void HUD::Manager::RefreshViewport()
 {
+    for (Element* pElement = Element::GetFirst(); pElement; pElement = Element::GetNext(pElement))
+    {
+        pElement->RestoreHudLayout();
+    }
     HUD::Element::SetupViewportDimensions(sLoadNumViews, false);
+    if (HUD::gScreenGroup && HUD::gScreenGroupEdit)
+    {
+        for (unsigned int uGroup = 0; uGroup <= sLoadNumViews && uGroup < 5; ++uGroup)
+        {
+            HUD::gScreenGroup[uGroup].m_fScreenRelativeX = RedInterfaceScreen::GetHudLeftRelative();
+            HUD::gScreenGroupEdit[uGroup].m_fScreenRelativeX = RedInterfaceScreen::GetHudLeftRelative();
+            AdjustScreenGroupAspect(&HUD::gScreenGroup[uGroup]);
+            ApplyHudReferenceLayout(&HUD::gScreenGroupEdit[uGroup]);
+        }
+    }
+    for (Element* pElement = Element::GetFirst(); pElement; pElement = Element::GetNext(pElement))
+    {
+        pElement->ReapplyHudLayout();
+    }
 }
 
 // FUNCTION: SWBF2 0x00565950

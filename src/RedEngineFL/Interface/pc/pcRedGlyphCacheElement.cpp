@@ -313,6 +313,40 @@ void RedGlyphCacheElement::RenderUsingContext(const PblMatrix& mContext,
     }
 }
 
+bool RedGlyphCacheElement::GetDrawnRect(float& rfLeft, float& rfTop, float& rfRight,
+                                        float& rfBottom) const
+{
+    if (!m_puiNumGlyphs)
+    {
+        return false;
+    }
+    bool bAny = false;
+    const unsigned int uiNumTextures = GlyphCacheCount(m_pFont, m_ppInterfaceShader);
+    for (unsigned int i = 0; i < uiNumTextures; ++i)
+    {
+        if (!m_puiNumGlyphs[i])
+        {
+            continue;
+        }
+        for (RedGlyphMemoryManager::Iterator it(m_ppGlyphData[i]); it; it.NextBlock())
+        {
+            const GlyphVertexT* pVertex = &*it;
+            const unsigned int uiCount = it.GetBlockSize();
+            for (unsigned int j = 0; j < uiCount; ++j)
+            {
+                const float fX = pVertex[j].x;
+                const float fY = pVertex[j].y;
+                rfLeft = bAny && rfLeft < fX ? rfLeft : fX;
+                rfTop = bAny && rfTop < fY ? rfTop : fY;
+                rfRight = bAny && rfRight > fX ? rfRight : fX;
+                rfBottom = bAny && rfBottom > fY ? rfBottom : fY;
+                bAny = true;
+            }
+        }
+    }
+    return bAny;
+}
+
 // FUNCTION: SWBF2 0x006dbae0
 void RedGlyphCacheElement::SetFont(unsigned int uiFontHash)
 {

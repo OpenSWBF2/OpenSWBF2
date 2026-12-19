@@ -45,8 +45,18 @@ bool UiBlurEffect::Initialise(float _width_dp)
 	return true;
 }
 
+bool UiBlurEffect::InitialisePx(float width_px)
+{
+	width_dp = 0.f;
+	const UiBlurEffect& self = *this;
+	return width_px <= float(kMaxWidthPx) && self.Initialise(int(width_px));
+}
+
 int UiBlurEffect::ResolveWidth() const
 {
+	if (width_dp == 0.f)
+		return width;
+
 	const int resolved = sfDpRatio < kMinDpRatio ? 0 : Math::Min(int(Math::Round(width_dp * sfDpRatio)), kMaxWidthPx);
 	if (resolved != width)
 	{
@@ -142,22 +152,24 @@ SharedPtr<FontEffect> UiBlurEffectInstancer::InstanceFontEffect(const String& /*
 
 	for (const Instance& instance : instances)
 	{
-		if (instance.width_dp == width && instance.color == color && width_property->unit == Unit::DP)
+		if (instance.width == width && instance.color == color && instance.unit == width_property->unit)
 			return instance.font_effect;
 	}
 
 	auto font_effect = MakeShared<UiBlurEffect>();
-	if (width_property->unit == Unit::DP && font_effect->Initialise(width))
+	if ((width_property->unit == Unit::DP && font_effect->Initialise(width)) ||
+		(width_property->unit == Unit::PX && font_effect->InitialisePx(width)))
 	{
 		font_effect->SetColour(color);
-		instances.push_back(Instance{width, color, font_effect});
+		instances.push_back(Instance{width, width_property->unit, color, font_effect});
 		return font_effect;
 	}
 
 	if (!mbWarned)
 	{
 		mbWarned = true;
-		LOG(LogRender, Warning, "Ui font-effect blur refused: width must be above 0 and at most %d dp", (int)kMaxWidthDp);
+		LOG(LogRender, Warning, "Ui font-effect blur refused: width must be above 0 and at most %d dp, or 1 to %d px",
+			(int)kMaxWidthDp, kMaxWidthPx);
 	}
 	return nullptr;
 }

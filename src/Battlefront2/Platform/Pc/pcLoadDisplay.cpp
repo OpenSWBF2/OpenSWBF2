@@ -17,10 +17,16 @@ void LoadDisplay::PlatformRender()
     RedRenderer::pcSetNearScene(true);
     RedRenderer::pcClear(7, RedColor::BLACK, 1.0f, 0);
     RedRenderer::BeginScene();
-    RenderScreen();
+    if (!m_uiHandle)
+    {
+        RenderScreen();
+    }
     RedRenderer::Flush();
     RedRenderer::EndScene();
-    m_loadingScreen.Render();
+    if (!m_uiHandle)
+    {
+        m_loadingScreen.Render();
+    }
     RedRenderer::pcSetNearScene(false);
     RedRenderer::EndFrame();
 }

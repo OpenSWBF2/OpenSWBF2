@@ -56,17 +56,14 @@ function ifs_mp_lobby_quick_fnUiSync(this)
 	end
 	ifs_mp_lobby_quick_fnUiTake(this)
 	local h = this.uiHandle
-	local text = this.launching
-	local _, sh = ScriptCB_GetSafeScreenInfo()
-	ScriptCB_UiSet(h, "l_show", gUi_fnWant(text) and true or false)
-	ScriptCB_UiSet(h, "l_text", gUi_fnObjText(text))
-	ScriptCB_UiSet(h, "l_x", 400 - text.uiTextW * 0.5)
-	ScriptCB_UiSet(h, "l_w", text.uiTextW)
-	ScriptCB_UiSet(h, "l_y", 300 + (text.ScreenRelativeY - 0.5) * sh)
+	ScriptCB_UiSet(h, "l_show", gUi_fnWant(this.launching) and true or false)
+	ScriptCB_UiSet(h, "l_text", gUi_fnObjText(this.launching))
 end
 
 ifs_mp_lobby_quick = NewIFShellScreen {
 	OnUiEvent = gUi_fnOnEvent,
+	HandleMouse = gUi_fnMenuMouse,
+	uiOwnsInput = 1,
 	uiParts = function(this)
 		return { this.launching }
 	end,

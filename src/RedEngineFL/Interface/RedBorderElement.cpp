@@ -92,6 +92,11 @@ const RedTexture* RedBorderElement::GetTexture() const
     return RedTexture::Find(m_pInterfaceShader->GetTexture());
 }
 
+unsigned int RedBorderElement::GetTextureHash() const
+{
+    return m_pInterfaceShader ? m_pInterfaceShader->GetTexture() : 0;
+}
+
 // FUNCTION: SWBF2 0x006f76b0
 void RedBorderElement::Init()
 {
@@ -220,6 +225,21 @@ void RedBorderElement::BeforeRender()
 // FUNCTION: SWBF2 0x006f7720
 void RedBorderElement::RenderUsingContext(const PblMatrix& mContext, const RedColor& color)
 {
+    if (!m_pInterfaceShader)
+    {
+        return;
+    }
+
+    if (!sRenderHooksDone)
+    {
+        BeforeRender();
+    }
+
+    DrawUsingContext(mContext, color);
+}
+
+void RedBorderElement::DrawUsingContext(const PblMatrix& mContext, const RedColor& color)
+{
     // GLOBAL: SWBF2 0x00784140
     static const unsigned short sIndices[28] = {
         0, 4, 1, 5, 2, 6, 3, 7, 7, 4,
@@ -231,8 +251,6 @@ void RedBorderElement::RenderUsingContext(const PblMatrix& mContext, const RedCo
     {
         return;
     }
-
-    BeforeRender();
 
     pcRedPrimitive* pPrimitive = pcRedPrimitive::Create(
         RED_PT_TRIANGLESTRIP, 0x202, sizeof(Vertex), 16, 28, false);

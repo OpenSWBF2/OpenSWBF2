@@ -1033,7 +1033,6 @@ function ifs_credits_fnUpdate(this, fDt)
 	end
 end
 
-
 local ifs_credits_uiFonts = { gamefont_large = 1, gamefont_medium = 2, gamefont_small = 3, gamefont_tiny = 4 }
 
 function ifs_credits_fnUiSync(this)
@@ -1041,30 +1040,65 @@ function ifs_credits_fnUiSync(this)
 		return
 	end
 	local h = this.uiHandle
-	local lines = {}
+	ScriptCB_UiSet(h, "text_back", gUi_fnText("common.back"))
+	ScriptCB_UiSet(h, "focus_back", this.CurButton == "_back")
+end
+
+function ifs_credits_fnUiLines(this)
+	local h = this.uiHandle
+	local line = this.Lines.l1
+	local bIsPS2 = (gPlatformStr == "PS2")
+	local bIsXBox = (gPlatformStr == "XBox")
+	local bIsPC = (gPlatformStr == "PC")
+	local lists = { {} }
 	local i
-	for i = 1, this.iMaxLines do
-		local line = this.Lines[string.format("l%d", i)]
-		local entry = CreditLines[line.uiEntry or 1]
-		local str = entry.str or CreditsDefaults.str
-		local bShow = (str ~= "" and line.y > this.uiTopY and line.y < this.uiBotY)
-		lines[i] = {
-			show = bShow,
-			y = line.y,
-			text = bShow and gUi_fnWrapText(line, gUi_fnText(str)) or gUi_fnText(""),
-			font = ifs_credits_uiFonts[entry.font or CreditsDefaults.font] or 3,
-			yellow = ((entry.ColorB or CreditsDefaults.ColorB) == 0),
-		}
+	for i = 1, table.getn(CreditLines) do
+		local entry = CreditLines[i]
+		if(not ((bIsPS2 and entry.bNoPS2) or (bIsXBox and entry.bNoXBox) or (bIsPC and entry.bNoPC))) then
+			local list = lists[table.getn(lists)]
+			if(table.getn(list) >= 256) then
+				if(table.getn(lists) >= 4) then
+					return nil
+				end
+				list = {}
+				table.insert(lists, list)
+			end
+			local font = entry.font or CreditsDefaults.font
+			local str = entry.str or CreditsDefaults.str
+			local text = gUi_fnText("")
+			if(str ~= "") then
+				IFText_fnSetFont(line, font)
+				IFText_fnSetString(line, str)
+				text = gUi_fnWrapText(line, gUi_fnText(str))
+			end
+			table.insert(list, {
+				t = text,
+				f = ifs_credits_uiFonts[font] or 3,
+				y = ((entry.ColorB or CreditsDefaults.ColorB) == 0),
+				g = entry.ySpacing or CreditsDefaults.ySpacing,
+			})
+		end
 	end
-	if(not ScriptCB_UiSetList(h, "lines", lines)) then
+	for i = 1, 4 do
+		if(not ScriptCB_UiSetList(h, "cl" .. i, lists[i] or {})) then
+			return nil
+		end
+	end
+	return ScriptCB_UiHeight(h, "cr_lines")
+end
+
+function ifs_credits_fnUiStart(this)
+	if(not this.bUi) then
+		return
+	end
+	ScriptCB_UiSet(this.uiHandle, "anim", gUi_fnUStr("none"))
+	ifs_credits_fnUiSync(this)
+	local fHeight = ifs_credits_fnUiLines(this)
+	if(not fHeight or fHeight <= 0) then
 		gUi_fnRefused(this)
 		return
 	end
-	ScriptCB_UiSet(h, "x", 400 - this.uiTextW * 0.5)
-	ScriptCB_UiSet(h, "w", this.uiTextW)
-	ScriptCB_UiSet(h, "depth", this.uiDepth)
-	ScriptCB_UiSet(h, "text_back", gUi_fnText("common.back"))
-	ScriptCB_UiSet(h, "focus_back", this.CurButton == "_back")
+	ScriptCB_UiSet(this.uiHandle, "anim", gUi_fnUStr(string.format("%.4fs 1 credits-roll", fHeight / CreditsDefaults.ySpeed)))
 end
 
 function ifs_credits_fnUiMap(this, target)
@@ -1110,6 +1144,7 @@ ifs_credits = NewIFShellScreen {
 			this.uiButtons = { back = this.Helptext_Back }
 		end
 		gUi_fnViews(this)
+		ifs_credits_fnUiStart(this)
 
 		-- Start items so that the first entry is near the bottom of the screen
 		local r,b,v
@@ -1118,7 +1153,6 @@ ifs_credits = NewIFShellScreen {
 
 		this.Lines.l1.y = 0 -- set first entry to top of screen
 		ifs_credits_fnSetAllLines(this)
-		ifs_credits_fnUiSync(this)
 	end,
 
 	Exit = function(this, bFwd)
@@ -1129,8 +1163,11 @@ ifs_credits = NewIFShellScreen {
 	Update = function(this, fDt)
 		-- Call base class functionality
 		gIFShellScreenTemplate_fnUpdate(this, fDt)
-		ifs_credits_fnUpdate(this, fDt)
-		ifs_credits_fnUiSync(this)
+		if(this.bUi) then
+			ifs_credits_fnUiSync(this)
+		else
+			ifs_credits_fnUpdate(this, fDt)
+		end
 	end,
 
 	-- Overrides for most input handlers, as we want to do nothing
@@ -1184,10 +1221,6 @@ function ifs_credits_fnBuildScreen(this)
 	sr,sb=ScriptCB_GetSafeScreenInfo()
 	sr = sr * 0.62 -- angle on text blows things out of safezone by a mile, must shrink it
 	this.fScreenB = b
-	this.uiTextW = sr
-	this.uiDepth = r * w * math.sqrt(3) * 0.5
-	this.uiTopY = -60
-	this.uiBotY = b + 60
 	this.iMaxLines = math.floor(b / CreditsDefaults.MinHeight) + 5
 	this.fTextX = (r*w - sr) * 0.5 -- center text within safezone
 
@@ -1211,3 +1244,8 @@ end
 ifs_credits_fnBuildScreen(ifs_credits) -- programatic chunks
 ifs_credits_fnBuildScreen = nil
 AddIFScreen(ifs_credits,"ifs_credits")
+ifs_credits.uiAnimEnd = {
+	cr_lines = function(this, id)
+		ScriptCB_PopScreen()
+	end,
+}

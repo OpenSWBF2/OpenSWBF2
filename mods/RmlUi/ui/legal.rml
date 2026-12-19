@@ -1,0 +1,9 @@
+<rml>
+<head>
+<link type="text/rcss" href="shell.rcss"/>
+</head>
+<body data-model="legal">
+<div class="lgpage" data-class-in="v.a_in"><div class="lgimg" data-style-width="(v.a_asp * 600) + 'dp'" data-style-decorator="'image(lvl:' + v.a_tex + ' fill)'"></div></div>
+<div class="lgpage" data-class-in="v.b_in"><div class="lgimg" data-style-width="(v.b_asp * 600) + 'dp'" data-style-decorator="'image(lvl:' + v.b_tex + ' fill)'"></div></div>
+</body>
+</rml>

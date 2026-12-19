@@ -1644,7 +1644,7 @@ float HUD::Element::AnchorHudMatrix(PblMatrix& rMatrix, float fBoxWidth, float f
     float afMax[2] = { -FLT_MAX, -FLT_MAX };
     const bool bFullScreen = MeasureContent(mElement, rMatrix, GetContainerViewWidth(),
                                             GetContainerViewHeight(), afMin, afMax);
-    const float fScale = bFullScreen ? 1.0f : RedInterfaceScreen::GetHudUserScale();
+    const float fScale = bFullScreen ? 1.0f : RedInterfaceScreen::GetHudElementScale();
     if (fBoxWidth > 0.0f && fBoxHeight > 0.0f)
     {
         const float afX[2] = { 0.0f, fBoxWidth };

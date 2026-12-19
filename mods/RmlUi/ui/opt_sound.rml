@@ -1,0 +1,133 @@
+<rml>
+<head>
+<link type="text/rcss" href="shell.rcss"/>
+<style>
+.sndwin { position: absolute; left: -5dp; top: 61dp; width: 811dp; height: 364dp; }
+.srow { position: relative; height: 35dp; }
+.srow.slast { height: 29dp; }
+.slbl { position: absolute; left: 48dp; top: 8.8137dp; width: 280dp; height: 19dp; text-align: right; }
+.slbl.l5 { top: 5.3137dp; }
+.slbl.l2 { top: 2.8137dp; }
+.sval { position: absolute; left: 700dp; top: 8.8137dp; width: 60dp; height: 19dp; text-align: right; }
+input.range.srange { position: absolute; left: 348dp; top: 6dp; width: 277.2dp; }
+input.range.srange slidertrack { width: 277.2dp; }
+input.range.srange sliderbar { width: 25.2dp; }
+select.ssel { position: absolute; left: 347dp; top: 5dp; width: 271dp; height: 19dp; }
+select.ssel selectarrow { width: 271dp; height: 19dp; }
+select.ssel selectvalue { position: relative; left: 12dp; top: 0.3137dp; width: 252dp; height: 19dp; }
+select.ssel selectbox { clip: none; margin-left: 12dp; margin-top: 1dp; width: 252dp; font-size: 8.7dp; line-height: 13dp; letter-spacing: 1.5dp; }
+#bt_mode selectbox { padding-top: 2dp; padding-bottom: 9dp; }
+#bt_mixer selectbox { padding-top: 1dp; padding-bottom: 8dp; }
+select.ssel option { margin-left: 6dp; margin-bottom: -8dp; width: 240dp; height: 25dp; padding-top: 6dp; }
+.sr1 { left: 343dp; top: 5dp; }
+.sr2 { left: 452dp; top: 5dp; }
+.srt1, .srt2 { position: absolute; top: 2.8137dp; width: 71dp; height: 19dp; }
+.srt1 { left: 362dp; }
+.srt2 { left: 471dp; }
+.smod select.ssel { top: 8.5dp; }
+.smod .sr1, .smod .sr2 { top: 11dp; }
+.smod .srt1, .smod .srt2 { top: 8.8137dp; }
+.sinfo { position: absolute; left: 400dp; top: 424.7810dp; width: 300dp; }
+.sinfo .text { width: 300dp; height: 17dp; margin-bottom: 13dp; }
+.slogo { position: absolute; left: 160dp; top: 432dp; width: 212dp; height: 66dp; }
+.mission .sndwin { left: 0dp; top: 85dp; width: 100vw; height: 676.78dp; }
+.mission #snd_list { left: 0dp; right: auto; width: 100vw; }
+.mission .slbl { left: 5.4167vw; width: 35.5833vw; }
+.mission .sval { left: 91.875vw; width: 3.125vw; }
+.mission input.range.srange { left: 42.0508vw; width: 34.65vw; }
+.mission input.range.srange slidertrack { width: 34.65vw; }
+.mission input.range.srange sliderbar { width: 3.15vw; }
+.mission .sr1 { left: 41.7708vw; }
+.mission .sr2 { left: 54.0104vw; }
+.mission .srt1 { left: 42.7604vw; width: 10.2604vw; }
+.mission .srt2 { left: 55vw; width: 10.2604vw; }
+.mission .sinfo { left: 50vw; top: 760.78dp; }
+.mission .slogo { left: 20vw; top: 777.75dp; }
+</style>
+</head>
+<body data-model="opt_sound">
+<div class="frame sframe" data-class-mission="v.mission">
+<div class="pctitle-left text gamefont_tiny" data-visible="v.title_show">{{v.title_profile}}</div>
+<div class="pctitle-right text gamefont_tiny" data-visible="v.title_show">{{v.title_version}}</div>
+<div class="gamefont_medium">
+<div class="trow" style="top: 13.5dp;">
+<div class="tab" data-for="t : v.tabs1" data-attr-id="'tb_1_' + t.id" data-visible="t.show" data-class-sel="t.sel" data-class-tsmall="t.id == '_tab_mini' || t.id == '_tab_quit'" data-class-tgap="t.id == '_tab_mini'" data-style-opacity="t.a" data-event-click="call('tab')"><div class="tabcap"><div class="caption text">{{t.text}}</div></div></div>
+</div>
+<div class="trow trow2" style="top: 35.5dp;" data-class-t6="v.tabs2_n == 6">
+<div class="tab" data-for="t : v.tabs2" data-attr-id="'tb_2_' + t.id" data-visible="t.show" data-class-sel="t.sel" data-style-opacity="t.a" data-event-click="call('tab')"><div class="tabcap"><div class="caption text">{{t.text}}</div></div></div>
+</div>
+</div>
+<div class="sndwin gamefont_medium">
+<div class="scrolllist" id="snd_list">
+<div class="srow">
+<div class="text slbl" data-class-snd-enter="v.enter">{{v.lbl_master}}</div>
+<input type="range" class="range srange" id="sl_master" min="0" max="10" step="1" data-value="v.vol_master" data-class-snd-enter="v.enter"/>
+<div class="text sval">{{v.val_master}}</div>
+</div>
+<div class="srow">
+<div class="text slbl" data-class-snd-enter="v.enter">{{v.lbl_music}}</div>
+<input type="range" class="range srange" id="sl_music" min="0" max="10" step="1" data-value="v.vol_music" data-class-snd-enter="v.enter"/>
+<div class="text sval">{{v.val_music}}</div>
+</div>
+<div class="srow">
+<div class="text slbl" data-class-snd-enter="v.enter">{{v.lbl_sfx}}</div>
+<input type="range" class="range srange" id="sl_sfx" min="0" max="10" step="1" data-value="v.vol_sfx" data-class-snd-enter="v.enter"/>
+<div class="text sval">{{v.val_sfx}}</div>
+</div>
+<div class="srow">
+<div class="text slbl" data-class-snd-enter="v.enter">{{v.lbl_voice}}</div>
+<input type="range" class="range srange" id="sl_voice" min="0" max="10" step="1" data-value="v.vol_voice" data-class-snd-enter="v.enter"/>
+<div class="text sval">{{v.val_voice}}</div>
+</div>
+<div class="srow">
+<div class="text slbl" data-class-snd-enter="v.enter">{{v.lbl_battlevoice}}</div>
+<input type="range" class="range srange" id="sl_battlevoice" min="0" max="10" step="1" data-value="v.vol_battlevoice" data-class-snd-enter="v.enter"/>
+<div class="text sval">{{v.val_battlevoice}}</div>
+</div>
+<div class="srow">
+<div class="text slbl l5" data-visible="v.ls_output" data-class-snd-enter="v.enter">{{v.lbl_output}}</div>
+<select class="ssel" id="bt_mode" data-visible="v.mode_show" data-value="v.mode"><option data-for="o : v.modes" data-attr-id="'li_' + o.n" data-attr-value="o.n">{{o.text}}</option></select>
+</div>
+<div class="srow">
+<div class="text slbl l2" data-visible="v.ls_bass" data-class-snd-enter="v.enter">{{v.lbl_bass}}</div>
+<input type="radio" class="radio sr1" id="rb_bassmang_1" name="bass" value="1" data-visible="v.bass_show" data-checked="v.bass"/>
+<input type="radio" class="radio sr2" id="rb_bassmang_2" name="bass" value="2" data-visible="v.bass_show" data-checked="v.bass"/>
+<div class="text srt1" data-visible="v.bass_show" data-class-dim05="v.bass_dim">{{v.text_no}}</div>
+<div class="text srt2" data-visible="v.bass_show" data-class-dim05="v.bass_dim">{{v.text_yes}}</div>
+</div>
+<div class="srow">
+<div class="text slbl l5" data-visible="v.ls_mixer" data-class-snd-enter="v.enter">{{v.lbl_mixer}}</div>
+<select class="ssel" id="bt_mixer" data-visible="v.mixer_show" data-value="v.mixer"><option data-for="o : v.mixers" data-attr-id="'li_' + o.n" data-attr-value="o.n">{{o.text}}</option></select>
+</div>
+<div class="srow slast">
+<div class="text slbl l2" data-visible="v.ls_effects" data-class-snd-enter="v.enter">{{v.lbl_effects}}</div>
+<input type="radio" class="radio sr1" id="rb_effects_1" name="effects" value="1" data-visible="v.fx_show" data-checked="v.effects"/>
+<input type="radio" class="radio sr2" id="rb_effects_2" name="effects" value="2" data-visible="v.fx_show" data-checked="v.effects"/>
+<div class="text srt1" data-visible="v.fx_show" data-class-dim05="v.fx_dim">{{v.text_no}}</div>
+<div class="text srt2" data-visible="v.fx_show" data-class-dim05="v.fx_dim">{{v.text_yes}}</div>
+</div>
+<div class="srow smod" data-for="row : v.mrows">
+<div class="text slbl" data-class-locked="row.lock" data-class-snd-enter="v.enter">{{row.label}}</div>
+<input type="range" class="range srange" data-if="row.kind == 1" data-attr-id="'msl_' + row.n" min="0" max="1000" step="1" data-value="row.sv" data-class-snd-enter="v.enter"/>
+<div class="text sval" data-if="row.kind == 1" data-class-locked="row.lock">{{row.value}}</div>
+<select class="ssel" data-if="row.kind == 2" data-attr-id="'mdd_' + row.n" data-value="row.dv"><option data-for="o : v.mopts" data-style-display="o.r == row.n ? 'block' : 'none'" data-attr-value="o.g">{{o.text}}</option></select>
+<input type="radio" class="radio sr1" data-if="row.kind == 3" data-attr-id="'mrb_' + row.n + '_1'" data-attr-name="'m' + row.n" value="1" data-checked="row.rv"/>
+<input type="radio" class="radio sr2" data-if="row.kind == 3" data-attr-id="'mrb_' + row.n + '_2'" data-attr-name="'m' + row.n" value="2" data-checked="row.rv"/>
+<div class="text srt1" data-if="row.kind == 3" data-class-locked="row.lock">{{row.r1}}</div>
+<div class="text srt2" data-if="row.kind == 3" data-class-locked="row.lock">{{row.r2}}</div>
+</div>
+</div>
+</div>
+<div class="slogo" data-visible="v.logo_show" data-class-snd-enter="v.enter">
+<div style="position: absolute; left: 0dp; top: 0dp; width: 212dp; height: 66dp; decorator: image(lvl:eax_logo fill);" data-if="!v.logo_hd" data-class-dim03="v.logo_dim"></div>
+<div style="position: absolute; left: 0dp; top: 0dp; width: 212dp; height: 66dp; decorator: image(lvl:eaxhd_logo fill);" data-if="v.logo_hd" data-class-dim03="v.logo_dim"></div>
+</div>
+<div class="sinfo gamefont_small">
+<div class="text" data-for="info : v.infos" data-visible="info.show" data-class-dim03="info.dim">{{info.text}}</div>
+</div>
+<div class="button gamefont_medium sbtn sb0" id="bt_back" data-visible="v.bb[0].show" data-class-still="v.bb[0].still &gt; 0" data-style-filter="v.bb[0].still &gt; 0 ? 'opacity(' + v.bb[0].still + ')' : 'none'" data-event-click="call('back')"><div class="caption text" style="width: 150dp;">{{v.bb[0].text}}</div></div>
+<div class="button gamefont_medium sbtn sb1" id="bt_reset" data-visible="v.bb[1].show" data-class-still="v.bb[1].still &gt; 0" data-style-filter="v.bb[1].still &gt; 0 ? 'opacity(' + v.bb[1].still + ')' : 'none'" data-event-click="call('reset')"><div class="caption text" style="width: 225dp;">{{v.bb[1].text}}</div></div>
+<div class="button gamefont_medium sbtn sb2" id="bt_ok" data-visible="v.bb[2].show" data-class-still="v.bb[2].still &gt; 0" data-style-filter="v.bb[2].still &gt; 0 ? 'opacity(' + v.bb[2].still + ')' : 'none'" data-event-click="call('accept')"><div class="caption text" style="width: 150dp;">{{v.bb[2].text}}</div></div>
+</div>
+</body>
+</rml>

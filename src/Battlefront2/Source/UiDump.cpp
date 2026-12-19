@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include <RmlUi/Core/ComputedValues.h>
+#include <RmlUi/Core/Context.h>
 #include <RmlUi/Core/Element.h>
 #include <RmlUi/Core/ElementDocument.h>
 #include <RmlUi/Core/ElementText.h>
@@ -32,14 +33,24 @@
 #include "NetSetup.h"
 #include "PauseMenu.h"
 #include "PlayerProfile.h"
+#include "UiHud.h"
 #include "UiSystem.h"
 #include "Battlefront2/Platform/Pc/pcSpawnDisplay.h"
 #include "PebbleFL/Common/PblHashTable.h"
 #include "RedEngineFL/Graphics/PC/pcDisplayLogic.h"
 #include "RedEngineFL/Graphics/PC/pcDisplaySettings.h"
+#include "RedEngineFL/Graphics/PC/pcRedBackendD3D11.h"
+#include "RedEngineFL/Graphics/PC/pcRedPrimitive.h"
 #include "RedEngineFL/Graphics/PC/pcRedRenderer.h"
+#include "RedEngineFL/Graphics/PC/pcRedSegment.h"
 #include "RedEngineFL/Graphics/PC/pcRedTexture.h"
+#include "RedEngineFL/Graphics/PC/pcRedVertexBuffer.h"
+#include "RedEngineFL/Graphics/PC/pcRedVertexFormat.h"
+#include "RedEngineFL/Graphics/RedModel.h"
+#include "RedEngineFL/Graphics/RedPose.h"
+#include "RedEngineFL/Graphics/RedSkeleton.h"
 #include "RedEngineFL/Graphics/PC/Shaders/pcInterfaceShader.h"
+#include "RedEngineFL/Interface/Red3DModelElementLite.h"
 #include "RedEngineFL/Interface/RedBitmapElement.h"
 #include "RedEngineFL/Interface/RedBorderElement.h"
 #include "RedEngineFL/Interface/RedFont.h"
@@ -55,6 +66,7 @@
 
 extern int pcWidth;
 extern int pcHeight;
+extern HWND hGlobalWnd;
 
 #define UIDUMP_STR2(x) #x
 #define UIDUMP_STR(x) UIDUMP_STR2(x)
@@ -114,6 +126,7 @@ enum Step
     STEP_SETTLE,
     STEP_WAIT_POP,
     STEP_WAIT_PLAYER,
+    STEP_STEPS,
     STEP_DONE
 };
 
@@ -127,6 +140,7 @@ struct Item
     char acFile[160];
     int iBaseOk;
     const char* pcHookError;
+    char acStepError[96];
 };
 
 struct HudEntry
@@ -154,6 +168,11 @@ bool sbPopupOpened;
 char sacStateError[256];
 unsigned int suSpawnTurn;
 int siExitCode;
+unsigned int suStepIndex;
+unsigned int suStepPhase;
+unsigned int suStepWait;
+int siStepX;
+int siStepY;
 HudEntry saHud[kMaxHud];
 unsigned int suHud;
 unsigned short sausLines[4096];
@@ -1190,12 +1209,180 @@ bool WorldBox(const RedHotSpot& kHot, float* pfOut)
     return bSet;
 }
 
+const unsigned int kMaxMeshBytes = 1 << 24;
+const unsigned int kMaxBaselines = 80;
+
+struct MeshBox
+{
+    float afBox[4];
+    unsigned int uiPoints;
+    unsigned int uiBoned;
+    unsigned int uiUnread;
+};
+
+void MeshPoint(MeshBox& rBox, const PblMatrix& mWorld, const PblMatrix& mViewProj, const PblVector3& vLocal,
+               float fShift)
+{
+    const PblVector3 vWorld = mWorld.ApplyTransform(vLocal);
+    float afClip[4];
+    for (unsigned int j = 0; j < 4; ++j)
+    {
+        afClip[j] = vWorld.x * mViewProj.m[0][j] + vWorld.y * mViewProj.m[1][j] +
+                    vWorld.z * mViewProj.m[2][j] + mViewProj.m[3][j];
+    }
+    const float fW = (float)RedInterfaceScreen::GetScreenWidth();
+    const float fH = (float)RedInterfaceScreen::GetScreenHeight();
+    float afPoint[4] = { 0.0f, 0.0f, fW, fH };
+    if (afClip[3] > 0.0f)
+    {
+        afPoint[0] = afPoint[2] = (afClip[0] / afClip[3] + fShift + 1.0f) * fW * 0.5f;
+        afPoint[1] = afPoint[3] = (1.0f - afClip[1] / afClip[3]) * fH * 0.5f;
+    }
+    const bool bFirst = rBox.uiPoints == 0;
+    for (unsigned int i = 0; i < 4; ++i)
+    {
+        const bool bLess = i < 2 ? afPoint[i] < rBox.afBox[i] : afPoint[i] > rBox.afBox[i];
+        rBox.afBox[i] = bFirst || bLess ? afPoint[i] : rBox.afBox[i];
+    }
+    ++rBox.uiPoints;
+}
+
+bool SegmentPoints(MeshBox& rBox, const pcShaderSegment& rSegment, const PblMatrix& mWorld,
+                   const PblMatrix& mViewProj, float fShift)
+{
+    const pcRedPrimitive* pPrim = rSegment.m_pPrimitive;
+    const pcRedVertexBuffer* pBuffer = pPrim ? pPrim->m_vertexBuffer : 0;
+    if (!pBuffer || !pBuffer->m_buffer || !pPrim->m_vertexFormat)
+    {
+        return false;
+    }
+    const unsigned int uiFormat = pPrim->m_vertexFormat->m_uiVertexBufferRVF;
+    const unsigned int uiSize = pBuffer->m_vertexSize;
+    const unsigned int uiCount = pPrim->m_numVertices;
+    const unsigned int uiComponents = (uiFormat & 3) + 1;
+    const bool bCompressed = (uiFormat & 0x1000) != 0;
+    const unsigned int uiNeed = bCompressed ? (uiComponents > 2 ? 8u : 4u) : uiComponents * 4u;
+    if (!(uiFormat & 3) || !uiCount || uiSize < uiNeed || uiCount > kMaxMeshBytes / uiSize)
+    {
+        return false;
+    }
+    unsigned char* pucData = (unsigned char*)malloc(uiCount * uiSize);
+    if (!pucData)
+    {
+        return false;
+    }
+    const bool bRead = RedGetBackendD3D11().ReadBuffer(pBuffer->m_buffer, pPrim->m_startVertex * uiSize,
+                                                       uiCount * uiSize, pucData) == RED_OK;
+    const PblBox& kBox = pPrim->m_bbox;
+    const PblVector3 vScale = (kBox._vMax - kBox._vMin) * (1.0f / 65534.0f);
+    const PblVector3 vCentre = (kBox._vMax + kBox._vMin) * 0.5f;
+    for (unsigned int i = 0; bRead && i < uiCount; ++i)
+    {
+        const unsigned char* pucVertex = pucData + (size_t)i * uiSize;
+        PblVector3 vLocal(0.0f, 0.0f, 0.0f);
+        if (bCompressed)
+        {
+            short asPos[3] = { 0, 0, 0 };
+            memcpy(asPos, pucVertex, (uiComponents > 2 ? 3 : 2) * sizeof(short));
+            vLocal.x = asPos[0] * vScale.x + vCentre.x;
+            vLocal.y = asPos[1] * vScale.y + vCentre.y;
+            vLocal.z = uiComponents > 2 ? asPos[2] * vScale.z + vCentre.z : vCentre.z;
+        }
+        else
+        {
+            float afPos[3] = { 0.0f, 0.0f, 0.0f };
+            memcpy(afPos, pucVertex, (uiComponents > 3 ? 3 : uiComponents) * sizeof(float));
+            vLocal = PblVector3(afPos[0], afPos[1], afPos[2]);
+        }
+        MeshPoint(rBox, mWorld, mViewProj, vLocal, fShift);
+    }
+    free(pucData);
+    return bRead;
+}
+
+bool MeshBounds(Red3DModelElementLite& rModel, const PblMatrix& mContext, const PblMatrix& mViewProj,
+                MeshBox& rBox)
+{
+    memset(&rBox, 0, sizeof(rBox));
+    if (!rModel.GetLocalBounds())
+    {
+        return false;
+    }
+    const RedModel* pModel = rModel.GetModel();
+    const RedSkeleton* pSkeleton = pModel->GetSkeleton();
+    RedPose kPose;
+    kPose.Clear();
+    kPose.BindToSkeleton(0);
+    PblMatrix mWorld;
+    rModel.GetDrawMatrix(mContext, mWorld);
+    pModel->SetupPose(kPose);
+    kPose.BindToSkeleton(pSkeleton);
+    for (int i = 0; i < pModel->_iNumSegments; ++i)
+    {
+        const RedSegment* pSegment = pModel->_apSegments[i];
+        if (pSegment->m_uiNumBones > 0)
+        {
+            ++rBox.uiBoned;
+            continue;
+        }
+        const pcShaderSegment* pShader = dynamic_cast<const pcShaderSegment*>(pSegment);
+        if (!pShader || !pSkeleton || pSegment->m_uiBoneIndex >= pSkeleton->GetNumBones() ||
+            pSegment->m_uiBoneIndex > 255)
+        {
+            ++rBox.uiUnread;
+            continue;
+        }
+        const unsigned char ucBone = (unsigned char)pSegment->m_uiBoneIndex;
+        PblMatrix mBone;
+        kPose.GetHardSkinMatrices(&mBone, &ucBone, 1);
+        if (!SegmentPoints(rBox, *pShader, mBone * mWorld, mViewProj, rModel.GetScreenShiftX()))
+        {
+            ++rBox.uiUnread;
+        }
+    }
+    return rBox.uiPoints > 0 && !rBox.uiBoned && !rBox.uiUnread;
+}
+
+void LocalBounds(const float* pfX, const float* pfY, unsigned int uiStride, unsigned int uiCount,
+                 float* pfLocal)
+{
+    for (unsigned int i = 0; i < uiCount; ++i)
+    {
+        const float fX = *(const float*)((const char*)pfX + i * uiStride);
+        const float fY = *(const float*)((const char*)pfY + i * uiStride);
+        pfLocal[0] = i && pfLocal[0] < fX ? pfLocal[0] : fX;
+        pfLocal[1] = i && pfLocal[1] < fY ? pfLocal[1] : fY;
+        pfLocal[2] = i && pfLocal[2] > fX ? pfLocal[2] : fX;
+        pfLocal[3] = i && pfLocal[3] > fY ? pfLocal[3] : fY;
+    }
+}
+
+void Bytes(FILE* pFile, const unsigned char* pucBytes)
+{
+    fprintf(pFile, "[%u,%u,%u,%u]", (unsigned int)pucBytes[0], (unsigned int)pucBytes[1],
+            (unsigned int)pucBytes[2], (unsigned int)pucBytes[3]);
+}
+
+void PxDp(FILE* pFile, const char* pcName, const float* pfPx, float fDpPerPx)
+{
+    float afDp[4];
+    for (unsigned int i = 0; i < 4; ++i)
+    {
+        afDp[i] = pfPx[i] * fDpPerPx;
+    }
+    fprintf(pFile, ",\"%s_px\":", pcName);
+    F3Array(pFile, pfPx, 4);
+    fprintf(pFile, ",\"%s_dp\":", pcName);
+    F3Array(pFile, afDp, 4);
+}
+
 struct ScanVisitor : RedLayoutVisitor
 {
     unsigned int uiActiveFlashy;
 
     virtual void Visit(RedInterfaceElement* pElement, const char* pcScreen, unsigned int uiGroup,
-                       const char* pcPath, const PblMatrix&, float, float, bool, bool, unsigned char)
+                       const char* pcPath, const PblMatrix&, float, float, bool, bool, unsigned char,
+                       const RedColor&)
     {
         if (pElement->IsFlashyText() &&
             FlashyTextManager::IsElementActive(static_cast<FlashyTextElement*>(pElement)))
@@ -1287,6 +1474,68 @@ struct ElementVisitor : RedLayoutVisitor
         fprintf(pFile, ",\"leading\":%d,\"spacing\":%d,\"break\":%u,\"clip\":%u",
                 (int)pText->m_leading, (int)pText->m_iSpacing, (unsigned int)pText->m_break,
                 (unsigned int)pText->m_clip);
+    }
+
+    void Drawn(const PblMatrix& mContext, const float* pfLocal, bool bShadow)
+    {
+        float afPx[4];
+        float afShadow[4];
+        RedInterfaceScreen::ProjectDrawnBox(mContext, pfLocal[0], pfLocal[1], pfLocal[2], pfLocal[3], afPx,
+                                            afShadow);
+        PxDp(pJson->pFile, "rect_drawn", afPx, fDpPerPx);
+        if (bShadow)
+        {
+            PxDp(pJson->pFile, "rect_shadow", afShadow, fDpPerPx);
+        }
+    }
+
+    void Baselines(RedTextElement* pText, const PblMatrix& mContext)
+    {
+        FILE* pFile = pJson->pFile;
+        const RedFont* pFont = pText->GetFont();
+        const unsigned int uiLines = pFont ? (pText->m_uiNumLines < kMaxBaselines ? pText->m_uiNumLines
+                                                                                   : kMaxBaselines)
+                                           : 0;
+        const int iHeight = pFont ? (int)pText->GetTextHeight() : 0;
+        int iTop = 0;
+        if (pText->m_valign == RedTextElement::TEXT_VALIGN_BOTTOM)
+        {
+            iTop = (int)pText->m_uiHeight - (int)pText->m_uiNumLines * iHeight;
+        }
+        else if (pText->m_valign == RedTextElement::TEXT_VALIGN_CENTER)
+        {
+            iTop = ((int)pText->m_uiHeight - (int)pText->m_uiNumLines * iHeight) / 2;
+        }
+        else if (pText->m_valign == RedTextElement::TEXT_VALIGN_BASELINE && pFont)
+        {
+            iTop = -(int)(pFont->m_iAscent * pText->m_fScaleY + 0.5f);
+        }
+        const float fBase = pFont ? floorf(UiSystem::FontBaseline(pFont) * pText->m_fScaleY + 0.5f) : 0.0f;
+        float fAnchor = 0.0f;
+        if (pText->m_halign == RedTextElement::TEXT_HALIGN_RIGHT)
+        {
+            fAnchor = (float)pText->m_uiWidth;
+        }
+        else if (pText->m_halign == RedTextElement::TEXT_HALIGN_CENTER)
+        {
+            fAnchor = (float)pText->m_uiWidth * 0.5f;
+        }
+        const bool bShadow = pText->m_eStyle == RedGlyphCacheElement::TEXT_STYLE_SHADOW;
+        static const char* const sapcKey[4] = { "anchor_dp", "baseline_dp", "shadow_anchor_dp",
+                                                "shadow_baseline_dp" };
+        for (unsigned int k = 0; k < (bShadow ? 4u : 2u); ++k)
+        {
+            fprintf(pFile, ",\"%s\":[", sapcKey[k]);
+            for (unsigned int i = 0; i < uiLines; ++i)
+            {
+                float afPoint[4];
+                RedInterfaceScreen::ProjectPoint(mContext, fAnchor, (float)(iTop + (int)i * iHeight) + fBase,
+                                                 afPoint[0], afPoint[1], afPoint[2], afPoint[3]);
+                Comma(pFile, (int)i);
+                F3(pFile, afPoint[k] * fDpPerPx);
+            }
+            fputc(']', pFile);
+        }
     }
 
     void Flashy(FlashyTextElement* pFlashy, const PblMatrix& mContext)
@@ -1382,7 +1631,7 @@ struct ElementVisitor : RedLayoutVisitor
 
     virtual void Visit(RedInterfaceElement* pElement, const char* pcScreen, unsigned int uiGroup,
                        const char* pcPath, const PblMatrix& mContext, float fSX, float fSY,
-                       bool bEnabled, bool bVisible, unsigned char ucAlpha)
+                       bool bEnabled, bool bVisible, unsigned char ucAlpha, const RedColor& kColor)
     {
         FILE* pFile = pJson->pFile;
         Sep(*pJson);
@@ -1424,6 +1673,9 @@ struct ElementVisitor : RedLayoutVisitor
         fprintf(pFile, ",\"alpha\":%u,\"color\":[%u,%u,%u,%u]", (unsigned int)ucAlpha,
                 (unsigned int)pElement->m_color.r, (unsigned int)pElement->m_color.g,
                 (unsigned int)pElement->m_color.b, (unsigned int)pElement->m_color.a);
+        const unsigned char aucRgba[4] = { kColor.r, kColor.g, kColor.b, kColor.a };
+        fputs(",\"rgba\":", pFile);
+        Bytes(pFile, aucRgba);
         fputs(",\"mirrored\":", pFile);
         Bool(pFile, pElement->IsMirrored());
         unsigned int uiFirst;
@@ -1476,6 +1728,11 @@ struct ElementVisitor : RedLayoutVisitor
             pBitmap->GetTexCoords(afUv[0], afUv[1], afUv[2], afUv[3]);
             fputs(",\"uv\":", pFile);
             F6Array(pFile, afUv, 4);
+            const RedBitmapElement::BitmapVertexT* pDrawn = pBitmap->GetDrawnVertices();
+            LocalBounds(&pDrawn[0].x, &pDrawn[0].y, sizeof(pDrawn[0]), 4, afLocal);
+            Drawn(mContext, afLocal,
+                  pBitmap->GetStyle() == RedBitmapElement::BITMAP_STYLE_SHADOW &&
+                      pBitmap->GetBlendMode() != RedInterfaceElement::BLEND_ADDITIVE);
         }
         else if (pElement->IsBorderElement())
         {
@@ -1505,6 +1762,14 @@ struct ElementVisitor : RedLayoutVisitor
                 fputs("null,\"texture_name\":null", pFile);
             }
             fputc('}', pFile);
+            if (pBorder->CanRender())
+            {
+                const RedBorderElement::Vertex* pDrawn = pBorder->GetDrawnVertices();
+                LocalBounds(&pDrawn[0].x, &pDrawn[0].y, sizeof(pDrawn[0]), RedBorderElement::kNumVertices,
+                            afLocal);
+                Drawn(mContext, afLocal,
+                      pBorder->IsShadowed() && pBorder->GetBlendMode() != RedInterfaceElement::BLEND_ADDITIVE);
+            }
         }
         else if (pElement->IsText())
         {
@@ -1515,10 +1780,34 @@ struct ElementVisitor : RedLayoutVisitor
                 Rects(mContext, afLocal);
             }
             Text(pText);
+            Baselines(pText, mContext);
             if (pElement->IsFlashyText())
             {
                 Flashy(static_cast<FlashyTextElement*>(pElement), mContext);
             }
+        }
+        else if (pElement->IsModel())
+        {
+            Red3DModelElementLite* pModel = static_cast<Red3DModelElementLite*>(pElement);
+            PblMatrix mViewProj;
+            const bool bViewProj = RedInterfaceScreen::DrawnViewProjection(strcmp(pcScreen, "full") == 0, mViewProj);
+            float afBox[4];
+            if (bViewProj && RedInterfaceScreen::ProjectModelBox(*pModel, mContext, mViewProj, afBox))
+            {
+                PxDp(pFile, "rect_drawn", afBox, fDpPerPx);
+            }
+            MeshBox kMesh;
+            memset(&kMesh, 0, sizeof(kMesh));
+            if (bViewProj && MeshBounds(*pModel, mContext, mViewProj, kMesh))
+            {
+                PxDp(pFile, "mesh", kMesh.afBox, fDpPerPx);
+            }
+            else
+            {
+                fputs(",\"mesh_px\":null,\"mesh_dp\":null", pFile);
+            }
+            fprintf(pFile, ",\"mesh_points\":%u,\"mesh_boned\":%u,\"mesh_unread\":%u", kMesh.uiPoints,
+                    kMesh.uiBoned, kMesh.uiUnread);
         }
         HotSpot(pElement->m_pHotSpot, mContext);
         fputc('}', pFile);
@@ -1845,7 +2134,9 @@ struct RmlVisitor : UiSystem::UiDocVisitor
     void Source(const char* pcToken, const char* pcSource, const Rml::Rectanglef* pRect)
     {
         FILE* pFile = pJson->pFile;
-        const char* pcLvl = pcSource && strncmp(pcSource, "lvl:", 4) == 0 ? pcSource + 4 : 0;
+        const char* pcLvl = pcSource && strncmp(pcSource, "lvl:", 4) == 0    ? pcSource + 4
+                            : pcSource && strncmp(pcSource, "icon:", 5) == 0 ? pcSource + 5
+                                                                              : 0;
         fputs("{\"token\":", pFile);
         Str(pFile, pcToken);
         fputs(",\"lvl\":", pFile);
@@ -1896,7 +2187,7 @@ struct RmlVisitor : UiSystem::UiDocVisitor
             if (uiStop > i)
             {
                 const Rml::String kToken = kValue.substr(i, uiStop - i);
-                if (kToken.compare(0, 4, "lvl:") == 0)
+                if (kToken.compare(0, 4, "lvl:") == 0 || kToken.compare(0, 5, "icon:") == 0)
                 {
                     Comma(pFile, iCount++);
                     Source(kToken.c_str(), kToken.c_str(), 0);
@@ -2130,11 +2421,275 @@ bool WriteRml(Json& j)
     return !pcError || strcmp(pcError, "heap") == 0;
 }
 
+struct HudVisitor : UiHud::UiHudVisitor
+{
+    FILE* pFile;
+    float fDpPerPx;
+    unsigned int uiCount;
+
+    void Quad(const UiHud::UiHudPart& kPart)
+    {
+        fputs(",\"rgba\":", pFile);
+        Bytes(pFile, kPart.aucColor);
+        fputs(",\"vertex_rgba\":", pFile);
+        if (kPart.bMesh)
+        {
+            Bytes(pFile, kPart.aucVertex);
+            PxDp(pFile, "rect", kPart.afRect, fDpPerPx);
+        }
+        else
+        {
+            fputs("null,\"rect_px\":null,\"rect_dp\":null", pFile);
+        }
+        fputs(",\"additive\":", pFile);
+        Bool(pFile, kPart.bAdditive);
+        fputs(",\"texture\":", pFile);
+        if (kPart.uiTexture)
+        {
+            Hash(pFile, kPart.uiTexture);
+        }
+        else
+        {
+            fputs("null", pFile);
+        }
+        fputs(",\"uv\":", pFile);
+        if (kPart.bMesh)
+        {
+            F6Array(pFile, kPart.afUv, 4);
+        }
+        else
+        {
+            fputs("null", pFile);
+        }
+    }
+
+    void Text(const UiHud::UiHudPart& kPart)
+    {
+        Rml::Element* pDiv = kPart.pRml;
+        const Rml::ComputedValues& kValues = pDiv->GetComputedValues();
+        fputs(",\"rgba\":", pFile);
+        Bytes(pFile, kPart.aucColor);
+        fprintf(pFile, ",\"line\":%u,\"font\":", kPart.uiLine);
+        Str(pFile, kPart.pcFont);
+        fputs(",\"font_px\":", pFile);
+        F3(pFile, kValues.font_size());
+        char acText[1024];
+        acText[0] = 0;
+        bool bAny = false;
+        bool bBase = false;
+        float afPx[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+        float fBase = 0.0f;
+        float fDrawn = 0.0f;
+        const int iCount = pDiv->GetNumChildren();
+        for (int c = 0; c < iCount; ++c)
+        {
+            Rml::Element* pChild = pDiv->GetChild(c);
+            const Rml::Vector2f kAt = pChild->GetAbsoluteOffset(Rml::BoxArea::Border);
+            Rml::ElementText* pNode = dynamic_cast<Rml::ElementText*>(pChild);
+            float fX0 = kAt.x;
+            float fX1 = kAt.x + pChild->GetBox().GetSize(Rml::BoxArea::Border).x;
+            if (pNode)
+            {
+                const Rml::ElementText::LineList& kLines = pNode->GetLines();
+                if (kLines.empty())
+                {
+                    continue;
+                }
+                fX0 = kAt.x + kLines[0].position.x;
+                fX1 = fX0 + (float)kLines[0].width;
+                for (size_t i = 0; i < kLines.size(); ++i)
+                {
+                    fX0 = fX0 < kAt.x + kLines[i].position.x ? fX0 : kAt.x + kLines[i].position.x;
+                    const float fEnd = kAt.x + kLines[i].position.x + (float)kLines[i].width;
+                    fX1 = fX1 > fEnd ? fX1 : fEnd;
+                }
+                if (!bBase)
+                {
+                    bBase = true;
+                    fBase = kAt.y + kLines[0].position.y;
+                    fDrawn = kAt.Round().y + kLines[0].position.y;
+                    afPx[1] = kAt.y;
+                    afPx[3] = kAt.y + pNode->GetBox().GetSize(Rml::BoxArea::Border).y;
+                }
+                strlcat(acText, pNode->GetText().c_str(), (unsigned int)sizeof(acText));
+            }
+            else if (!bBase && !bAny)
+            {
+                fBase = kAt.y;
+                fDrawn = kAt.Round().y;
+                afPx[1] = afPx[3] = kAt.y;
+            }
+            afPx[0] = bAny && afPx[0] < fX0 ? afPx[0] : fX0;
+            afPx[2] = bAny && afPx[2] > fX1 ? afPx[2] : fX1;
+            bAny = true;
+        }
+        fputs(",\"text\":", pFile);
+        Str(pFile, acText);
+        if (!bAny)
+        {
+            fputs(",\"rect_px\":null,\"rect_dp\":null,\"x_dp\":null,\"anchor_dp\":null,\"baseline_dp\":null,"
+                  "\"baseline_drawn_dp\":null",
+                  pFile);
+            return;
+        }
+        PxDp(pFile, "rect", afPx, fDpPerPx);
+        const float afX[2] = { afPx[0] * fDpPerPx, afPx[2] * fDpPerPx };
+        fputs(",\"x_dp\":", pFile);
+        F3Array(pFile, afX, 2);
+        const RedTextElement* pText = static_cast<const RedTextElement*>(kPart.pElement);
+        float fAnchor = afX[0];
+        if (pText->m_halign == RedTextElement::TEXT_HALIGN_RIGHT)
+        {
+            fAnchor = afX[1];
+        }
+        else if (pText->m_halign == RedTextElement::TEXT_HALIGN_CENTER)
+        {
+            fAnchor = (afX[0] + afX[1]) * 0.5f;
+        }
+        fputs(",\"anchor_dp\":", pFile);
+        F3(pFile, fAnchor);
+        fputs(",\"baseline_dp\":", pFile);
+        F3(pFile, fBase * fDpPerPx);
+        fputs(",\"baseline_drawn_dp\":", pFile);
+        F3(pFile, fDrawn * fDpPerPx);
+    }
+
+    virtual void Part(const UiHud::UiHudPart& kPart)
+    {
+        if (uiCount >= kMaxEngine)
+        {
+            sbTruncated = true;
+            return;
+        }
+        fprintf(pFile, "%s\n{\"engine\":", uiCount ? "," : "");
+        ++uiCount;
+        Str(pFile, EnginePath(kPart.pElement));
+        fputs(",\"context\":", pFile);
+        const Rml::Context* pContext = kPart.pRml->GetContext();
+        Str(pFile, pContext ? pContext->GetName().c_str() : 0);
+        fputs(",\"kind\":", pFile);
+        Str(pFile, TypeName(kPart.pElement));
+        fputs(",\"part\":", pFile);
+        Str(pFile, kPart.iKind == UiHud::PART_QUAD ? "quad" : (kPart.iKind == UiHud::PART_TEXT ? "text" : "icon"));
+        fputs(",\"shadow\":", pFile);
+        Bool(pFile, kPart.bShadow);
+        if (kPart.iKind == UiHud::PART_TEXT)
+        {
+            Text(kPart);
+        }
+        else
+        {
+            Quad(kPart);
+        }
+        fputc('}', pFile);
+    }
+};
+
+void WriteRmlHud(Json& j, float fDpPerPx)
+{
+    Key(j, "rml_hud");
+    fputs("{\"elements\":[", j.pFile);
+    HudVisitor kVisitor;
+    kVisitor.pFile = j.pFile;
+    kVisitor.fDpPerPx = fDpPerPx;
+    kVisitor.uiCount = 0;
+    const bool bOpen = UiHud::Visit(kVisitor);
+    fputs("\n],\"available\":", j.pFile);
+    Bool(j.pFile, bOpen);
+    Rml::ElementDocument* pDocument = UiSystem::HudDocument(0);
+    const Rml::Context* pContext = pDocument ? pDocument->GetContext() : 0;
+    fputs(",\"rect\":", j.pFile);
+    if (bOpen && pContext)
+    {
+        const Rml::Vector2i kSize = pContext->GetDimensions();
+        fprintf(j.pFile, "[0,0,%d,%d]", kSize.x, kSize.y);
+    }
+    else
+    {
+        fputs("null", j.pFile);
+    }
+    fputs(",\"dp_per_px\":", j.pFile);
+    F6(j.pFile, fDpPerPx);
+    fputc('}', j.pFile);
+}
+
 void OutPath(char* pcOut, size_t uiCap, const char* pcFile)
 {
     const size_t uiLen = strlen(gUiDumpDir);
     const bool bSlash = uiLen && (gUiDumpDir[uiLen - 1] == '\\' || gUiDumpDir[uiLen - 1] == '/');
     snprintf(pcOut, uiCap, "%s%s%s", gUiDumpDir, bSlash ? "" : "\\", pcFile);
+}
+
+void PutLe(unsigned char* pucOut, unsigned int uiValue, int iBytes)
+{
+    for (int i = 0; i < iBytes; ++i)
+    {
+        pucOut[i] = (unsigned char)(uiValue >> (8 * i));
+    }
+}
+
+bool WriteFrame(const char* pcName, bool bChain)
+{
+    char acFile[192];
+    snprintf(acFile, sizeof(acFile), "%s.bmp", pcName);
+    char acPath[512];
+    OutPath(acPath, sizeof(acPath), acFile);
+    RedLockedImage kImage;
+    if (bChain)
+    {
+        RedGetBackendD3D11().LockChainImage(kImage);
+    }
+    else
+    {
+        RedRenderer::pcLockFrontBuffer(kImage);
+    }
+    if (!kImage.pBits || kImage.uiWidth == 0 || kImage.uiHeight == 0 || kImage.uiWidth > 16384 ||
+        kImage.uiHeight > 16384)
+    {
+        RedRenderer::pcUnlockFrontBuffer(kImage);
+        LOG(LogCore, Warning, "UiDump frame %s not written: the back buffer could not be read", acFile);
+        return false;
+    }
+    const unsigned int uiRow = (kImage.uiWidth * 3 + 3) & ~3u;
+    const unsigned int uiPixels = uiRow * kImage.uiHeight;
+    unsigned char aucHeader[54];
+    memset(aucHeader, 0, sizeof(aucHeader));
+    aucHeader[0] = 'B';
+    aucHeader[1] = 'M';
+    PutLe(aucHeader + 2, 54 + uiPixels, 4);
+    PutLe(aucHeader + 10, 54, 4);
+    PutLe(aucHeader + 14, 40, 4);
+    PutLe(aucHeader + 18, kImage.uiWidth, 4);
+    PutLe(aucHeader + 22, kImage.uiHeight, 4);
+    PutLe(aucHeader + 26, 1, 2);
+    PutLe(aucHeader + 28, 24, 2);
+    PutLe(aucHeader + 34, uiPixels, 4);
+    unsigned char* pucRow = (unsigned char*)malloc(uiRow);
+    FILE* pFile = pucRow ? fopen(acPath, "wb") : 0;
+    bool bOk = pFile && fwrite(aucHeader, sizeof(aucHeader), 1, pFile) == 1;
+    for (unsigned int y = kImage.uiHeight; bOk && y-- > 0;)
+    {
+        const unsigned char* pucSrc = (const unsigned char*)kImage.pBits + (size_t)kImage.iPitch * y;
+        memset(pucRow, 0, uiRow);
+        for (unsigned int x = 0; x < kImage.uiWidth; ++x)
+        {
+            pucRow[x * 3] = pucSrc[x * 4];
+            pucRow[x * 3 + 1] = pucSrc[x * 4 + 1];
+            pucRow[x * 3 + 2] = pucSrc[x * 4 + 2];
+        }
+        bOk = fwrite(pucRow, uiRow, 1, pFile) == 1;
+    }
+    RedRenderer::pcUnlockFrontBuffer(kImage);
+    free(pucRow);
+    if (pFile && fclose(pFile) != 0)
+    {
+        bOk = false;
+    }
+    if (!bOk)
+    {
+        LOG(LogCore, Warning, "UiDump frame %s not written", acFile);
+    }
+    return bOk;
 }
 
 void SetStatus(Item& kItem, const char* pcStatus, const char* pcDetail)
@@ -2156,6 +2711,10 @@ void Dump(Item& kItem)
     if (kItem.pcHookError)
     {
         SetStatus(kItem, "hook_error", kItem.pcHookError);
+    }
+    else if (kItem.acStepError[0])
+    {
+        SetStatus(kItem, "step_error", kItem.acStepError);
     }
     else if (kItem.acPopup[0] && !Same(pcPopup, kItem.acPopup))
     {
@@ -2324,6 +2883,10 @@ void Dump(Item& kItem)
         WriteHud(j);
     }
     const bool bRmlOk = WriteRml(j);
+    if (sbMission)
+    {
+        WriteRmlHud(j, kFrame.fDpPerPx);
+    }
     Key(j, "truncated");
     Bool(pFile, sbTruncated || RedTexture::DumpNamesFull());
     End(j, '}');
@@ -2331,6 +2894,10 @@ void Dump(Item& kItem)
     if (fclose(pFile) != 0 || !bRmlOk)
     {
         SetStatus(kItem, "write_failed", 0);
+    }
+    if (gUiDumpFrame)
+    {
+        WriteFrame(kItem.acName, false);
     }
 }
 
@@ -2883,6 +3450,256 @@ void StateChanged(unsigned int uiState)
     GameLoop::PostRunComplete();
 }
 
+int StepAt(const char* pcScreen, unsigned int uiIndex, char* pcVerb, unsigned int uiVerbCap, char* pcArg,
+           unsigned int uiArgCap, double& rdNumber)
+{
+    lua_State* L = LuaHelper::mState;
+    if (!L)
+    {
+        return 0;
+    }
+    const int iTop = lua_gettop(L);
+    int iResult = 0;
+    lua_pushstring(L, "gUiDumpSteps");
+    lua_rawget(L, LUA_GLOBALSINDEX);
+    if (lua_istable(L, -1))
+    {
+        lua_pushstring(L, pcScreen);
+        lua_rawget(L, -2);
+        if (lua_istable(L, -1))
+        {
+            lua_rawgeti(L, -1, (int)uiIndex);
+            if (lua_istable(L, -1))
+            {
+                iResult = -1;
+                lua_rawgeti(L, -1, 1);
+                lua_rawgeti(L, -2, 2);
+                if (lua_type(L, -2) == LUA_TSTRING)
+                {
+                    strlcpy(pcVerb, lua_tostring(L, -2), uiVerbCap);
+                    pcArg[0] = 0;
+                    rdNumber = 0.0;
+                    if (lua_type(L, -1) == LUA_TSTRING)
+                    {
+                        const size_t uiLength = lua_strlen(L, -1);
+                        const char* pcValue = lua_tostring(L, -1);
+                        if (uiLength < uiArgCap && strlen(pcValue) == uiLength)
+                        {
+                            strlcpy(pcArg, pcValue, uiArgCap);
+                        }
+                    }
+                    else if (lua_type(L, -1) == LUA_TNUMBER)
+                    {
+                        rdNumber = lua_tonumber(L, -1);
+                    }
+                    iResult = 1;
+                }
+            }
+            else if (!lua_isnil(L, -1))
+            {
+                iResult = -1;
+            }
+        }
+    }
+    lua_settop(L, iTop);
+    return iResult;
+}
+
+bool HasSteps(const char* pcScreen)
+{
+    char acVerb[16];
+    char acArg[64];
+    double dNumber = 0.0;
+    return StepAt(pcScreen, 1, acVerb, sizeof(acVerb), acArg, sizeof(acArg), dNumber) != 0;
+}
+
+void PointAt(int iX, int iY, bool bDown)
+{
+    UiSystem::DumpPointer(iX, iY, bDown);
+    RECT kRc = { 0, 0, 0, 0 };
+    if (!hGlobalWnd || !GetClientRect(hGlobalWnd, &kRc))
+    {
+        return;
+    }
+    const unsigned int uiCw = (unsigned int)kRc.right;
+    const unsigned int uiCh = (unsigned int)kRc.bottom;
+    const int iSw = (int)RedInterfaceScreen::GetScreenWidth();
+    const int iSh = (int)RedInterfaceScreen::GetScreenHeight();
+    int iEx = 0;
+    int iEy = 0;
+    if (RedRenderer::pcShellPresented())
+    {
+        DisplayLogic::MapClientToBackBufferRect(iX, iY, DisplayLogic::ShellPresentRect(iSw, iSh, uiCw, uiCh), iSw,
+                                                iSh, iEx, iEy);
+    }
+    else
+    {
+        DisplayLogic::MapClientToBackBuffer(iX, iY, uiCw, uiCh, iSw, iSh, iEx, iEy);
+    }
+    iEx = iEx < 0 ? 0 : (iEx > iSw ? iSw : iEx);
+    iEy = iEy < 0 ? 0 : (iEy > iSh ? iSh : iEy);
+    GuiManager* pGui = GuiManager::Instance(0);
+    if (GuiManager::mMouseX != iEx || GuiManager::mMouseY != iEy)
+    {
+        GuiManager::mMouseX = iEx;
+        GuiManager::mMouseY = iEy;
+        pGui->CreateInputEvent(GuiManager::eInputCode_Coords, pGui->mJoystickIndex);
+    }
+}
+
+bool sbStepHeld = false;
+
+bool StepFailed(Item& kItem, const char* pcVerb, const char* pcWhy)
+{
+    snprintf(kItem.acStepError, sizeof(kItem.acStepError), "%u %s: %s", suStepIndex, pcVerb, pcWhy);
+    LOG(LogCore, Error, "UiDump %s step %s", kItem.acName, kItem.acStepError);
+    siExitCode = kExitFailed;
+    sbStepHeld = false;
+    PointAt(-1, -1, false);
+    return true;
+}
+
+bool NextStep()
+{
+    ++suStepIndex;
+    suStepPhase = 0;
+    return false;
+}
+
+bool RunStep()
+{
+    Item& kItem = saItems[suCur];
+    if (suStepWait)
+    {
+        --suStepWait;
+        return false;
+    }
+    char acVerb[16];
+    char acArg[64];
+    double dNumber = 0.0;
+    const int iFound = StepAt(kItem.acScreen, suStepIndex, acVerb, sizeof(acVerb), acArg, sizeof(acArg), dNumber);
+    if (iFound == 0)
+    {
+        sbStepHeld = false;
+        PointAt(-1, -1, false);
+        return true;
+    }
+    if (iFound < 0)
+    {
+        return StepFailed(kItem, "?", "a step must be {verb[, argument]}");
+    }
+    if (strcmp(acVerb, "hover") == 0 || strcmp(acVerb, "click") == 0)
+    {
+        if (suStepPhase == 0 && !UiSystem::DumpPointAt(acArg, siStepX, siStepY))
+        {
+            return StepFailed(kItem, acVerb, "no visible element with that id");
+        }
+        const bool bClick = acVerb[0] == 'c';
+        PointAt(siStepX, siStepY, sbStepHeld || (bClick && suStepPhase == 1));
+        if (bClick && suStepPhase == 1 && !UiSystem::OwnsMouse())
+        {
+            GuiManager* pGui = GuiManager::Instance(0);
+            pGui->CreateInputEvent(GuiManager::eInputCode_Accept, pGui->mJoystickIndex);
+        }
+        if (bClick && suStepPhase < 2)
+        {
+            ++suStepPhase;
+            return false;
+        }
+        return NextStep();
+    }
+    if (strcmp(acVerb, "press") == 0)
+    {
+        if (!UiSystem::DumpPointAt(acArg, siStepX, siStepY))
+        {
+            return StepFailed(kItem, acVerb, "no visible element with that id");
+        }
+        PointAt(siStepX, siStepY, true);
+        if (!UiSystem::OwnsMouse())
+        {
+            GuiManager* pGui = GuiManager::Instance(0);
+            pGui->CreateInputEvent(GuiManager::eInputCode_Accept, pGui->mJoystickIndex);
+        }
+        sbStepHeld = true;
+        return NextStep();
+    }
+    if (strcmp(acVerb, "release") == 0)
+    {
+        sbStepHeld = false;
+        PointAt(siStepX, siStepY, false);
+        return NextStep();
+    }
+    if (strcmp(acVerb, "wheel") == 0)
+    {
+        if (!(dNumber >= -100.0 && dNumber <= 100.0 && dNumber != 0.0))
+        {
+            return StepFailed(kItem, acVerb, "needs a notch count from -100 to 100, positive scrolls down");
+        }
+        UiSystem::DumpWheel((float)dNumber);
+        return NextStep();
+    }
+    if (strcmp(acVerb, "key") == 0)
+    {
+        if (!UiSystem::DumpKey(acArg))
+        {
+            return StepFailed(kItem, acVerb, "needs left, right, up, down, home, end, backspace, delete, a-z or 0-9");
+        }
+        return NextStep();
+    }
+    if (strcmp(acVerb, "text") == 0)
+    {
+        bool bValid = acArg[0] != 0;
+        for (const unsigned char* pc = (const unsigned char*)acArg; *pc; ++pc)
+        {
+            bValid = bValid && *pc >= 32 && *pc != 127 && *pc != 255;
+        }
+        if (!bValid)
+        {
+            return StepFailed(kItem, acVerb, "needs 1 to 63 bytes, each 32 to 126 or 128 to 254");
+        }
+        UiSystem::DumpText(acArg);
+        return NextStep();
+    }
+    if (strcmp(acVerb, "leave") == 0)
+    {
+        sbStepHeld = false;
+        PointAt(-1, -1, false);
+        return NextStep();
+    }
+    if (strcmp(acVerb, "wait") == 0)
+    {
+        if (!(dNumber >= 1.0 && dNumber <= (double)kReadyCap))
+        {
+            return StepFailed(kItem, acVerb, "needs a frame count from 1 to 9000");
+        }
+        suStepWait = (unsigned int)dNumber - 1;
+        return NextStep();
+    }
+    if (strcmp(acVerb, "shot") == 0)
+    {
+        if (!UiDumpNameOk(acArg, strlen(acArg)))
+        {
+            return StepFailed(kItem, acVerb, "needs a name of 1 to 63 characters of [A-Za-z0-9_]");
+        }
+        if (suStepPhase == 0)
+        {
+            RedGetBackendD3D11().RequestChainImage();
+            suStepPhase = 1;
+            return false;
+        }
+        Item kShot = kItem;
+        snprintf(kShot.acName, sizeof(kShot.acName), "%s.%s", kItem.acName, acArg);
+        Dump(kShot);
+        LOG(LogCore, Inform, "UiDump %s %s", kShot.acName, kShot.acStatus);
+        if (!WriteFrame(kShot.acName, true))
+        {
+            return StepFailed(kItem, acVerb, "the presented frame could not be read");
+        }
+        return NextStep();
+    }
+    return StepFailed(kItem, acVerb, "unknown step, use hover, click, press, release, wheel, key, text, leave, wait or shot");
+}
+
 }
 
 void Tick(bool bMission)
@@ -3004,7 +3821,22 @@ void Tick(bool bMission)
                 suCount = 0;
                 return;
             }
+            if (HasSteps(kItem.acScreen))
+            {
+                suStepIndex = 1;
+                suStepPhase = 0;
+                suStepWait = 0;
+                seStep = STEP_STEPS;
+                return;
+            }
             Dump(kItem);
+            AfterDump();
+        }
+        return;
+    case STEP_STEPS:
+        if (RunStep())
+        {
+            Dump(saItems[suCur]);
             AfterDump();
         }
         return;
