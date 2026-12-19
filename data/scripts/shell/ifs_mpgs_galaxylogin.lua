@@ -168,17 +168,16 @@ end
 
 
 function ifs_mpgs_login_fnUiEnter(this)
-    gUi_fnEnter(this, "mpgs_login.rml", "ifs_mpgs_login")
+    if gUi_fnEnter(this, "mpgs_login.rml", "ifs_mpgs_login") then
+        this.uiFocusIds = {}
+        gUi_fnMenuTabIds(this, { gPCMainTabsLayout, gPCMultiPlayerTabsLayout })
+    end
     gUi_fnViews(this)
 end
 
-function ifs_mpgs_login_fnUiText(this, h, key, text)
-    local _, sh = ScriptCB_GetSafeScreenInfo()
+function ifs_mpgs_login_fnUiText(h, key, text)
     ScriptCB_UiSet(h, key .. "_show", gUi_fnWant(text) and true or false)
     ScriptCB_UiSet(h, key .. "_text", gUi_fnWrapText(text))
-    ScriptCB_UiSet(h, key .. "_x", 400 - text.uiTextW * 0.5)
-    ScriptCB_UiSet(h, key .. "_w", text.uiTextW)
-    ScriptCB_UiSet(h, key .. "_y", 300 + (text.ScreenRelativeY - 0.5) * sh + (text.uiY or 0))
 end
 
 function ifs_mpgs_login_fnUiSync(this)
@@ -194,27 +193,9 @@ function ifs_mpgs_login_fnUiSync(this)
     end
     ScriptCB_UiSet(h, "title_profile", this.uiTitleProfile or gUi_fnText(""))
     ScriptCB_UiSet(h, "title_version", this.uiTitleVersion or gUi_fnText(""))
-    ifs_mpgs_login_fnUiText(this, h, "a", this.LoginAsTextA)
-    ifs_mpgs_login_fnUiText(this, h, "b", this.LoginAsTextB)
-end
-
-function ifs_mpgs_login_fnUiMap(this, target)
-    local id = this.uiHover
-    if not id then
-        return
-    end
-    local _, _, kind, rest = string.find(id, "^(%a%a)_(.+)$")
-    if not gUi_fnMapCommon(this, target, kind, rest) then
-        ifelem_tabmanager_fnUiMap(this, kind, rest)
-    end
-end
-
-function ifs_mpgs_login_fnUiMouse(this, x, y)
-    if not this.bUi then
-        gIFShellScreenTemplate_fnHandleMouse(this, x, y)
-        return
-    end
-    gUi_fnMouse(this, x, y, gIFShellScreenTemplate_fnHandleMouse, ifs_mpgs_login_fnUiMap, this)
+    ifs_mpgs_login_fnUiText(h, "a", this.LoginAsTextA)
+    ifs_mpgs_login_fnUiText(h, "b", this.LoginAsTextB)
+    Form_UiFocus(this)
 end
 
 function ifs_mpgs_login_fnUiUpdate(this, fDt)
@@ -230,10 +211,12 @@ ifs_mpgs_login = NewIFShellScreen {
     enable_autologin = nil,
     bNohelptext_backPC = 1,
     OnUiEvent = gUi_fnOnEvent,
+    uiOwnsInput = 1,
+    uiCalls = gUi_tMenuTabCalls,
     uiParts = function(this)
         return { this.LoginAsTextA, this.LoginAsTextB }
     end,
-    HandleMouse = ifs_mpgs_login_fnUiMouse,
+    HandleMouse = gUi_fnMenuMouse,
     Update = ifs_mpgs_login_fnUiUpdate,
     buttonlabels = NewIFContainer { ScreenRelativeX = 0.2, ScreenRelativeY = 0.5 },
     buttons = NewIFContainer { ScreenRelativeX = 0.215, ScreenRelativeY = 0.5 },
@@ -447,7 +430,6 @@ function ifs_mpgs_login_fnBuildScreen(this)
         font = "gamefont_large", y = 20, textw = 500, halign = "hcenter",
         ScreenRelativeX = 0.5, ScreenRelativeY = 0.5, nocreatebackground = 1,
     }
-    this.LoginAsTextB.uiY = this.LoginAsTextB.y
     local BackButtonW = 155
     local BackButtonH = 25
 end

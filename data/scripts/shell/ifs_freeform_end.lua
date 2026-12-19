@@ -9,7 +9,8 @@ ifs_freeform_end = NewIFShellScreen {
 	bNohelptext_accept = 1,
 	bNohelptext_back = 1,
 	bNohelptext_backPC = 1,
-	
+	OnUiEvent = gUi_fnOnEvent,
+
 	message = NewIFContainer{
 		ScreenRelativeX = 0.5,
 		ScreenRelativeY = 0.5,
@@ -41,48 +42,27 @@ ifs_freeform_end = NewIFShellScreen {
 		return { this.message }
 	end,
 
-	UiSync = function(this)
+	UiStart = function(this)
 		if(not this.bUi) then
 			return
 		end
 		local h = this.uiHandle
 		local m = this.message
-		local img = m.image
-		local txt = m.text
-		local cx = gUi_fnScreenX(m.ScreenRelativeX, m.x or 0, m.UseSafezone == 0)
-		local cy = gUi_fnScreenY(m.ScreenRelativeY, m.y or 0, m.UseSafezone == 0)
 		local bLists = ScriptCB_UiSetList(h, "sec_common", {})
-		bLists = ScriptCB_UiSetList(h, "sec_end", { { show = gUi_fnWant(m) and true or false } }) and bLists
+		bLists = ScriptCB_UiSetList(h, "sec_result", {}) and bLists
+		bLists = ScriptCB_UiSetList(h, "sec_end", { {} }) and bLists
 		if(not bLists) then
 			gUi_fnRefused(this)
 			return
 		end
-		local ix, iy, il, it, ir, ib = gUi_fnImg(img)
-		local u0, v0 = img.uvs_l or 0, img.uvs_t or 0
-		local cw = ir - il
-		local ch = ib - it
-		local iw = cw / ((img.uvs_r or 1) - u0)
-		local ih = ch / ((img.uvs_b or 1) - v0)
-		ScriptCB_UiSet(h, "e_cl", cx + ix + il)
-		ScriptCB_UiSet(h, "e_ct", cy + iy + it)
-		ScriptCB_UiSet(h, "e_cw", cw)
-		ScriptCB_UiSet(h, "e_ch", ch)
-		ScriptCB_UiSet(h, "e_il", -u0 * iw)
-		ScriptCB_UiSet(h, "e_it", -v0 * ih)
-		ScriptCB_UiSet(h, "e_iw", iw)
-		ScriptCB_UiSet(h, "e_ih", ih)
-		local tex = gUi_fnIcon(img)
-		ScriptCB_UiSet(h, "e_dec", gUi_fnUStr(tex and ("image(lvl:" .. tex .. " fill)") or "none"))
-		ScriptCB_UiSet(h, "e_ink", gUi_fnInk(img))
-		ScriptCB_UiSet(h, "e_ia", IFObj_fnGetVis(img) and gUi_fnAlpha(img) or 0)
-		ScriptCB_UiSet(h, "e_tl", cx + (txt.x or 0))
-		ScriptCB_UiSet(h, "e_tt", gUi_fnTextTop("gamefont_large", cy + (txt.y or 0), txt.uiTextH, "top"))
-		ScriptCB_UiSet(h, "e_tw", txt.uiTextW)
-		ScriptCB_UiSet(h, "e_text", gUi_fnWrapText(txt))
-		ScriptCB_UiSet(h, "e_tink", gUi_fnInk(txt))
-		ScriptCB_UiSet(h, "e_ta", IFObj_fnGetVis(txt) and gUi_fnAlpha(txt) or 0)
+		ScriptCB_UiSet(h, "e_vis", gUi_fnWant(m) and true or false)
+		ScriptCB_UiSet(h, "e_def", this.uiDefeat and true or false)
+		ScriptCB_UiSet(h, "e_ink", gUi_fnInk(m.image))
+		ScriptCB_UiSet(h, "e_text", gUi_fnWrapText(m.text))
+		ScriptCB_UiSet(h, "e_tink", gUi_fnInk(m.text))
+		ScriptCB_UiSet(h, "e_run", true)
 	end,
-			
+
 	Enter = function(this)
 		gIFShellScreenTemplate_fnEnter(this, bFwd)
 		
@@ -92,7 +72,8 @@ ifs_freeform_end = NewIFShellScreen {
 		end
 		
 		-- if the active player won...
-		if ifs_freeform_main.teamVictory == ifs_freeform_main.playerTeam then
+		this.uiDefeat = (ifs_freeform_main.teamVictory ~= ifs_freeform_main.playerTeam)
+		if not this.uiDefeat then
 			-- show the victory display
 			IFImage_fnSetUVs(this.message.image, 0, 0, 1, 0.5)
 		else
@@ -114,7 +95,7 @@ ifs_freeform_end = NewIFShellScreen {
 
 		gUi_fnEnter(this, "freeform.rml", "ifs_freeform_end")
 		gUi_fnViews(this)
-		this:UiSync()
+		this:UiStart()
 		
 		-- play a movie
 		gMovieAlwaysPlay = 1
@@ -149,6 +130,10 @@ ifs_freeform_end = NewIFShellScreen {
 			ScriptCB_EnableCursor(nil) -- PC needs to kill the cursor - BF2 bug 6363 NM 9/27/05            
 		end
 		
+		if this.bUi then
+			return
+		end
+
 		-- update fade
 		this.displayTimer = this.displayTimer + fDt
 		local alpha
@@ -167,8 +152,6 @@ ifs_freeform_end = NewIFShellScreen {
 		else
 			IFObj_fnSetVis(this.message, false)
 		end
-
-		this:UiSync()
 	end,
 	
 	Done = function(this)
@@ -197,3 +180,9 @@ ifs_freeform_end = NewIFShellScreen {
 }
 
 AddIFScreen(ifs_freeform_end,"ifs_freeform_end")
+ifs_freeform_end.uiAnimEnd = {
+	ff_msg = function(this, id)
+		IFObj_fnSetVis(this.message, false)
+		ScriptCB_UiSet(this.uiHandle, "e_vis", false)
+	end,
+}

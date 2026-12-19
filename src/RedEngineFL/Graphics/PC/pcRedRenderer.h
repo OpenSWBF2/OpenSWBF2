@@ -709,6 +709,8 @@ public:
     static void pcStageRequestTag(const DisplayRequestTag& kTag);
 
     static bool pcApplyPending();
+    static bool pcResolveDraggedSize(bool bKeep, unsigned int& uiW, unsigned int& uiH);
+    static void pcResizeWindowClient(unsigned int uiW, unsigned int uiH);
 
     static bool pcPendingConfirm();
 

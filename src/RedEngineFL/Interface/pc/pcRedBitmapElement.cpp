@@ -52,6 +52,11 @@ const RedTexture* RedBitmapElement::GetTexture() const
     return RedTexture::Find(m_pInterfaceBitmapShader->GetTexture());
 }
 
+unsigned int RedBitmapElement::GetTextureHash() const
+{
+    return m_pInterfaceBitmapShader ? m_pInterfaceBitmapShader->GetTexture() : 0;
+}
+
 // FUNCTION: SWBF2 0x006e4960
 void RedBitmapElement::Init()
 {
@@ -71,7 +76,20 @@ void RedBitmapElement::RenderUsingContext(const PblMatrix& mContext,
         return;
     }
 
-    OnRender();
+    if (!sRenderHooksDone)
+    {
+        OnRender();
+    }
+
+    DrawUsingContext(mContext, color);
+}
+
+void RedBitmapElement::DrawUsingContext(const PblMatrix& mContext, const RedColor& color)
+{
+    if (!m_pInterfaceBitmapShader)
+    {
+        return;
+    }
 
     pcRedPrimitive* pPrimitive = pcRedPrimitive::Create(
         RED_PT_TRIANGLESTRIP, 0x202, sizeof(BitmapVertexT), 4, 0, false);

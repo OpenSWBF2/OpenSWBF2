@@ -1,0 +1,52 @@
+<rml>
+<head>
+<link type="text/rcss" href="shell.rcss"/>
+</head>
+<body data-model="freeform">
+<div data-for="s : v.sec_common">
+<div class="trow fftabs gamefont_medium">
+<div class="tab" data-for="t : v.tabs1" data-attr-id="'tb_1_' + t.id" data-visible="t.show" data-class-sel="t.sel" data-class-focus="t.hot" data-class-pulse="t.pulse" data-style-opacity="t.a"><div class="tabcap"><div class="caption text">{{t.text}}</div></div></div>
+</div>
+<div class="wtitle gamefont_medium fftitle" data-if="v.t_show" data-style-filter="v.t_a &lt; 1 ? 'opacity(' + v.t_a + ')' : 'none'"><div class="caption text" data-style---ink="v.t_ink">{{v.t_text}}</div></div>
+<div class="gc-icon ffpicon" data-if="v.p_ishow" data-style-decorator="v.p_ishow ? ('image(lvl:' + v.p_icon + ' fill)') : 'none'" data-style-image-color="v.p_iink" data-style-filter="v.p_ia &lt; 1 ? 'opacity(' + v.p_ia + ')' : 'none'"></div>
+<div class="window ffinfo" data-if="v.i_show"></div>
+<div class="gc-text text gamefont_medium ffname" data-visible="v.texts[0].show" data-style---ink="v.texts[0].ink" data-style-filter="v.texts[0].a &lt; 1 ? 'opacity(' + v.texts[0].a + ')' : 'none'">{{v.texts[0].text}}</div>
+<div class="gc-text text gamefont_medium ffcred" data-visible="v.texts[1].show" data-style---ink="v.texts[1].ink" data-style-filter="v.texts[1].a &lt; 1 ? 'opacity(' + v.texts[1].a + ')' : 'none'">{{v.texts[1].text}}</div>
+<div class="gc-text text gamefont_small ffcap" data-visible="v.texts[2].show" data-style---ink="v.texts[2].ink" data-style-filter="v.texts[2].a &lt; 1 ? 'opacity(' + v.texts[2].a + ')' : 'none'">{{v.texts[2].text}}</div>
+<div class="gc-text text gamefont_small ffcap ffsub" data-visible="v.texts[3].show" data-style---ink="v.texts[3].ink" data-style-filter="v.texts[3].a &lt; 1 ? 'opacity(' + v.texts[3].a + ')' : 'none'">{{v.texts[3].text}}</div>
+<div class="gc-text text gamefont_tiny wrapt fftxt" data-visible="v.texts[4].show" data-style---ink="v.texts[4].ink" data-style-filter="v.texts[4].a &lt; 1 ? 'opacity(' + v.texts[4].a + ')' : 'none'">{{v.texts[4].text}}</div>
+<div data-for="r : v.sec_result">
+<div class="ffrbox" data-visible="v.rwin[0].show">
+<div class="window ffrwin"></div>
+<div class="gc-text text gamefont_medium ffrn" data-visible="v.rtx[0].show" data-style---ink="v.rtx[0].ink" data-style-filter="v.rtx[0].a &lt; 1 ? 'opacity(' + v.rtx[0].a + ')' : 'none'">{{v.rtx[0].text}}</div>
+<div class="gc-text text gamefont_small ffrd ffr1" data-visible="v.rtx[1].show" data-style---ink="v.rtx[1].ink" data-style-filter="v.rtx[1].a &lt; 1 ? 'opacity(' + v.rtx[1].a + ')' : 'none'">{{v.rtx[1].text}}</div>
+<div class="gc-text text gamefont_small ffrr ffr1" data-visible="v.rtx[2].show" data-style---ink="v.rtx[2].ink" data-style-filter="v.rtx[2].a &lt; 1 ? 'opacity(' + v.rtx[2].a + ')' : 'none'">{{v.rtx[2].text}}</div>
+<div class="gc-text text gamefont_small ffrd ffr2" data-visible="v.rtx[3].show" data-style---ink="v.rtx[3].ink" data-style-filter="v.rtx[3].a &lt; 1 ? 'opacity(' + v.rtx[3].a + ')' : 'none'">{{v.rtx[3].text}}</div>
+<div class="gc-text text gamefont_small ffrr ffr2" data-visible="v.rtx[4].show" data-style---ink="v.rtx[4].ink" data-style-filter="v.rtx[4].a &lt; 1 ? 'opacity(' + v.rtx[4].a + ')' : 'none'">{{v.rtx[4].text}}</div>
+<div class="gc-text text gamefont_small ffrd ffr3" data-visible="v.rtx[5].show" data-style---ink="v.rtx[5].ink" data-style-filter="v.rtx[5].a &lt; 1 ? 'opacity(' + v.rtx[5].a + ')' : 'none'">{{v.rtx[5].text}}</div>
+<div class="gc-text text gamefont_small ffrr ffr3" data-visible="v.rtx[6].show" data-style---ink="v.rtx[6].ink" data-style-filter="v.rtx[6].a &lt; 1 ? 'opacity(' + v.rtx[6].a + ')' : 'none'">{{v.rtx[6].text}}</div>
+</div>
+<div class="ffrbox ffrbox2" data-visible="v.rwin[1].show">
+<div class="window ffrwin"></div>
+<div class="gc-text text gamefont_medium ffrn" data-visible="v.rtx[7].show" data-style---ink="v.rtx[7].ink" data-style-filter="v.rtx[7].a &lt; 1 ? 'opacity(' + v.rtx[7].a + ')' : 'none'">{{v.rtx[7].text}}</div>
+<div class="gc-text text gamefont_small ffrd ffr1" data-visible="v.rtx[8].show" data-style---ink="v.rtx[8].ink" data-style-filter="v.rtx[8].a &lt; 1 ? 'opacity(' + v.rtx[8].a + ')' : 'none'">{{v.rtx[8].text}}</div>
+<div class="gc-text text gamefont_small ffrr ffr1" data-visible="v.rtx[9].show" data-style---ink="v.rtx[9].ink" data-style-filter="v.rtx[9].a &lt; 1 ? 'opacity(' + v.rtx[9].a + ')' : 'none'">{{v.rtx[9].text}}</div>
+<div class="gc-text text gamefont_small ffrd ffr2" data-visible="v.rtx[10].show" data-style---ink="v.rtx[10].ink" data-style-filter="v.rtx[10].a &lt; 1 ? 'opacity(' + v.rtx[10].a + ')' : 'none'">{{v.rtx[10].text}}</div>
+<div class="gc-text text gamefont_small ffrr ffr2" data-visible="v.rtx[11].show" data-style---ink="v.rtx[11].ink" data-style-filter="v.rtx[11].a &lt; 1 ? 'opacity(' + v.rtx[11].a + ')' : 'none'">{{v.rtx[11].text}}</div>
+<div class="gc-text text gamefont_small ffrd ffr3" data-visible="v.rtx[12].show" data-style---ink="v.rtx[12].ink" data-style-filter="v.rtx[12].a &lt; 1 ? 'opacity(' + v.rtx[12].a + ')' : 'none'">{{v.rtx[12].text}}</div>
+<div class="gc-text text gamefont_small ffrr ffr3" data-visible="v.rtx[13].show" data-style---ink="v.rtx[13].ink" data-style-filter="v.rtx[13].a &lt; 1 ? 'opacity(' + v.rtx[13].a + ')' : 'none'">{{v.rtx[13].text}}</div>
+</div>
+</div>
+<div class="gamefont_medium">
+<div class="button ffbtn ffb0" id="bt_back" data-visible="v.btns[0].show" data-class-focus="v.btns[0].hot" data-class-still="v.btns[0].still &gt; 0" data-style-filter="v.btns[0].still &gt; 0 ? 'opacity(' + v.btns[0].still + ')' : 'none'"><div class="caption text">{{v.btns[0].text}}</div></div>
+<div class="button ffbtn ffb1" id="bt_help" data-visible="v.btns[1].show" data-class-focus="v.btns[1].hot" data-class-still="v.btns[1].still &gt; 0" data-style-filter="v.btns[1].still &gt; 0 ? 'opacity(' + v.btns[1].still + ')' : 'none'"><div class="caption text">{{v.btns[1].text}}</div></div>
+<div class="button ffbtn ffb2" id="bt_misc" data-visible="v.btns[2].show" data-class-focus="v.btns[2].hot" data-class-still="v.btns[2].still &gt; 0" data-style-filter="v.btns[2].still &gt; 0 ? 'opacity(' + v.btns[2].still + ')' : 'none'"><div class="caption text">{{v.btns[2].text}}</div></div>
+<div class="button ffbtn ffb3" id="bt_accept" data-visible="v.btns[3].show" data-class-focus="v.btns[3].hot" data-class-still="v.btns[3].still &gt; 0" data-style-filter="v.btns[3].still &gt; 0 ? 'opacity(' + v.btns[3].still + ')' : 'none'"><div class="caption text">{{v.btns[3].text}}</div></div>
+</div>
+</div>
+<div id="ff_msg" class="ffend" data-for="e : v.sec_end" data-class-run="v.e_run" data-visible="v.e_vis">
+<div class="gc-clip ffe-clip"><div class="gc-icon ffe-icon" data-class-def="v.e_def" data-style-image-color="v.e_ink"></div></div>
+<div class="wrapc ffe-msg"><div class="text gamefont_large wrapt" data-style---ink="v.e_tink">{{v.e_text}}</div></div>
+</div>
+</body>
+</rml>

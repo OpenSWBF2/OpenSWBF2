@@ -1,6 +1,6 @@
 # FreeType subset
 
-Generated: 2026-12-10
+Generated: 2026-12-13
 
 - Version: 2.14.3
 - Source: https://download.savannah.gnu.org/releases/freetype/freetype-2.14.3.tar.xz

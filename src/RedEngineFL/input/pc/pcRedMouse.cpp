@@ -164,8 +164,8 @@ static void WantedSize(unsigned int& uiW, unsigned int& uiH)
     const float fScale = RedInterfaceScreen::GetLayoutScale();
     DisplayLogic::CursorSize((unsigned int)((float)suiSrcW * fScale + 0.5f),
                              (unsigned int)((float)suiSrcH * fScale + 0.5f),
-                             RedInterfaceScreen::GetScreenWidth(),
-                             RedInterfaceScreen::GetScreenHeight(), (unsigned int)kRc.right,
+                             RedInterfaceScreen::GetScreenHeight(),
+                             RedInterfaceScreen::GetScreenHeight(), (unsigned int)kRc.bottom,
                              (unsigned int)kRc.bottom, uiW, uiH);
 }
 

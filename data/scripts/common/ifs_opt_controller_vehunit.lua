@@ -1391,7 +1391,7 @@ ifs_opt_controller = NewIFShellScreen {
 				else
 					this.iControllerScaleX = 10
 				end
-				ScriptCB_SetControlScale(0, this.iControllerScaleX)
+				Settings.Set("Core.ControlScaleX", this.iControllerScaleX)
 				ifs_opt_controller_UpdateSensitivity(this, "x")
 			elseif((this.cont_menu_state == 0) and (Platform_btn_map[this.CurButton].name == "lookslidey")) then
 				ifelm_shellscreen_fnPlaySound(this.selectSound)
@@ -1400,15 +1400,15 @@ ifs_opt_controller = NewIFShellScreen {
 				else
 					this.iControllerScaleY = 10
 				end
-				ScriptCB_SetControlScale(1, this.iControllerScaleY)
+				Settings.Set("Core.ControlScaleY", this.iControllerScaleY)
 				ifs_opt_controller_UpdateSensitivity(this, "y")
 			elseif((this.cont_menu_state == 0) and (Platform_btn_map[this.CurButton].name == "yflip")) then
 				ifelm_shellscreen_fnPlaySound(this.selectSound)
-				if(ScriptCB_GetYAxisFlip() == 1) then
-					ScriptCB_SetYAxisFlip(0)
+				if(Settings.Get("Core.InvertY")) then
+					Settings.Set("Core.InvertY", false)
 					IFText_fnSetString(this.flipStatus,"ifs.controls.General.FlipYAxisOff")
 				else
-					ScriptCB_SetYAxisFlip(1)
+					Settings.Set("Core.InvertY", true)
 					IFText_fnSetString(this.flipStatus, "ifs.controls.General.FlipYAxisOn")
 				end
 			end
@@ -1433,7 +1433,7 @@ ifs_opt_controller = NewIFShellScreen {
 				else
 					this.iControllerScaleX = 1
 				end
-				ScriptCB_SetControlScale(0, this.iControllerScaleX)
+				Settings.Set("Core.ControlScaleX", this.iControllerScaleX)
 				ifs_opt_controller_UpdateSensitivity(this, "x")
 			elseif((this.cont_menu_state == 0) and Platform_btn_map[this.CurButton].name == "lookslidey") then
 				ifelm_shellscreen_fnPlaySound(this.selectSound)
@@ -1442,15 +1442,15 @@ ifs_opt_controller = NewIFShellScreen {
 				else
 					this.iControllerScaleY = 1
 				end
-				ScriptCB_SetControlScale(1, this.iControllerScaleY)
+				Settings.Set("Core.ControlScaleY", this.iControllerScaleY)
 				ifs_opt_controller_UpdateSensitivity(this, "y")
 			elseif((this.cont_menu_state == 0) and Platform_btn_map[this.CurButton].name == "yflip") then
 				ifelm_shellscreen_fnPlaySound(this.selectSound)
-				if(ScriptCB_GetYAxisFlip() == 0) then
-					ScriptCB_SetYAxisFlip(1)
+				if(not Settings.Get("Core.InvertY")) then
+					Settings.Set("Core.InvertY", true)
 					IFText_fnSetString(this.flipStatus,"ifs.controls.General.FlipYAxisOn")
 				else
-					ScriptCB_SetYAxisFlip(0)
+					Settings.Set("Core.InvertY", false)
 					IFText_fnSetString(this.flipStatus, "ifs.controls.General.FlipYAxisOff")
 				end
 			end
@@ -1541,7 +1541,7 @@ function ifs_opt_controller_ApplyPresetSettings(this)
 			end -- type ~= 5
 		end -- k,v loop over Platform_btn_map
 
-		ScriptCB_SetYAxisFlip(gControllerPresets[this.iPresetIdx].yFlip)
+		Settings.Set("Core.InvertY", gControllerPresets[this.iPresetIdx].yFlip == 1)
 	end
 
 	ifs_opt_controller_SetPresetText(this)
@@ -1556,12 +1556,12 @@ end
 
 function ifs_opt_controller_UpdateSensitivity(this, axis)
 	if ( axis == "x" ) then
-		this.iControllerScaleX = ScriptCB_GetControlScale(0)
+		this.iControllerScaleX = Settings.Get("Core.ControlScaleX")
 		local ScaleUStr = ScriptCB_usprintf("ifs.controls.looksensitivityX",
 											ScriptCB_tounicode(string.format("%d",this.iControllerScaleX)))
 		IFText_fnSetUString(this.SensitivityTextX,ScaleUStr)
 	elseif ( axis == "y" ) then
-		this.iControllerScaleY = ScriptCB_GetControlScale(1)
+		this.iControllerScaleY = Settings.Get("Core.ControlScaleY")
 		local ScaleUStr = ScriptCB_usprintf("ifs.controls.looksensitivityY",
 											ScriptCB_tounicode(string.format("%d",this.iControllerScaleY)))
 		IFText_fnSetUString(this.SensitivityTextY,ScaleUStr)
@@ -1633,7 +1633,7 @@ function ifs_opt_controller_GetAllEntries(this)
 	IFText_fnSetUString(this.lines[9].label, buttonstr)
 	
 	-- Updates visual status of y-axis flip
-	if(ScriptCB_GetYAxisFlip() == 1) then
+	if(Settings.Get("Core.InvertY")) then
 		IFText_fnSetString(this.flipStatus,"ifs.controls.General.FlipYAxisOn")
 	else
 		IFText_fnSetString(this.flipStatus,"ifs.controls.General.FlipYAxisOff")	

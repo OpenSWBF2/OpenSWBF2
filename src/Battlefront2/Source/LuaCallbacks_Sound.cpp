@@ -16,6 +16,7 @@
 #include "Music.h"
 #include "PauseMenu.h"
 #include "PlayerProfile.h"
+#include "SettingsStore.h"
 #include "PebbleFL/Common/PblChunk.h"
 #include "PebbleFL/Common/PblFile.h"
 #include "PebbleFL/Common/PblHashTable.h"
@@ -98,19 +99,7 @@ static unsigned int GetStreamIndex(Snd::Stream* pStream);
 // FUNCTION: SWBF2 0x0059d0c0
 int ScriptCB_ToggleEffects(lua_State*)
 {
-    int iEffects = Snd::Engine::smSoftwareEffectsEnabled || Snd::Engine::smHardwareEffectsAvailable;
-    GameSoundEngine::ChangeMixConfig(Snd::Engine::GetMixConfig(), !iEffects);
-    PlayerProfile::tProfile* pProfile = PlayerProfile::GetProfile(PauseMenu::GetPausingJoystick());
-    if (pProfile)
-    {
-        PlayerProfile::tSoundOpt& opt = pProfile->mSoundOptions;
-        const int iEnabled = Snd::Engine::smSoftwareEffectsEnabled || Snd::Engine::smHardwareEffectsAvailable;
-        opt.mEffectsEnabled = iEnabled != 0;
-        opt.mMixerMode = (unsigned char)Snd::Engine::GetMixConfig();
-        opt.mPlaybackMode = (unsigned char)Snd::EngineBase::smSpeakerConfig;
-        pProfile->UpdateProfCRC();
-        opt.ApplySettings();
-    }
+    SettingsStore::CommitEffects(!SettingsStore::EffectsEnabled());
     return 0;
 }
 
@@ -139,158 +128,46 @@ int ScriptCB_PreviousOutputMode(lua_State*)
         }
     }
     Snd::Engine::SetSpeakerConfig((Snd::EngineBase::SpeakerConfig)iMode);
-    if (pProfile)
-    {
-        PlayerProfile::tSoundOpt& opt = pProfile->mSoundOptions;
-        const int iEnabled = (Snd::Engine::smSoftwareEffectsEnabled || Snd::Engine::smHardwareEffectsAvailable) ? 1 : 0;
-        opt.mEffectsEnabled = (unsigned char)iEnabled != 0;
-        opt.mMixerMode = (unsigned char)Snd::Engine::GetMixConfig();
-        opt.mPlaybackMode = (unsigned char)Snd::EngineBase::smSpeakerConfig;
-        pProfile->UpdateProfCRC();
-        opt.ApplySettings();
-    }
+    SettingsStore::StoreSoundEngine();
     return 0;
 }
 
 // FUNCTION: SWBF2 0x0059d2b0
 int ScriptCB_NextOutputMode(lua_State*)
 {
-    PlayerProfile::tProfile* pProfile = PlayerProfile::GetProfile(PauseMenu::GetPausingJoystick());
-    int iMode = Snd::EngineBase::smSpeakerConfig + 1;
-    if (iMode > 7)
-    {
-        iMode = 1;
-    }
-    if (iMode <= 4)
-    {
-        if (Snd::Engine::GetMixConfig() == Snd::Engine::mixConfig_DirectSoundSoftware)
-        {
-            GameSoundEngine::ChangeMixConfig(1, (Snd::Engine::smSoftwareEffectsEnabled || Snd::Engine::smHardwareEffectsAvailable) ? 1 : 0);
-        }
-    }
-    else if (Snd::Engine::GetMixConfig() == Snd::Engine::mixConfig_Software)
-    {
-        if (pProfile)
-        {
-            pProfile->mSoundOptions.mPlaybackMode = (unsigned char)iMode;
-        }
-        if (!GameSoundEngine::ChangeMixConfig(2, false))
-        {
-            iMode = 1;
-        }
-    }
-    Snd::Engine::SetSpeakerConfig((Snd::EngineBase::SpeakerConfig)iMode);
-    if (pProfile)
-    {
-        const int iEnabled = (Snd::Engine::smSoftwareEffectsEnabled || Snd::Engine::smHardwareEffectsAvailable) ? 1 : 0;
-        pProfile->mSoundOptions.mEffectsEnabled = (unsigned char)iEnabled != 0;
-        pProfile->mSoundOptions.mMixerMode = (unsigned char)Snd::Engine::GetMixConfig();
-        pProfile->mSoundOptions.mPlaybackMode = (unsigned char)Snd::EngineBase::smSpeakerConfig;
-        pProfile->UpdateProfCRC();
-        pProfile->mSoundOptions.ApplySettings();
-    }
+    SettingsStore::CommitOutputMode(Snd::EngineBase::smSpeakerConfig + 1);
     return 0;
 }
 
 // FUNCTION: SWBF2 0x0059d3a0
 int ScriptCB_SetOutputMode(lua_State*)
 {
-    int iMode = (int)luaL_checknumber(LuaHelper::mState, 1);
-    PlayerProfile::tProfile* pProfile = PlayerProfile::GetProfile(PauseMenu::GetPausingJoystick());
-    if (iMode > 7)
-    {
-        iMode = 1;
-    }
-    if (iMode <= 4)
-    {
-        if (Snd::Engine::GetMixConfig() == Snd::Engine::mixConfig_DirectSoundSoftware)
-        {
-            GameSoundEngine::ChangeMixConfig(1, (Snd::Engine::smSoftwareEffectsEnabled || Snd::Engine::smHardwareEffectsAvailable) ? 1 : 0);
-        }
-    }
-    else if (Snd::Engine::GetMixConfig() == Snd::Engine::mixConfig_Software)
-    {
-        if (pProfile)
-        {
-            pProfile->mSoundOptions.mPlaybackMode = (unsigned char)iMode;
-        }
-        if (!GameSoundEngine::ChangeMixConfig(2, false))
-        {
-            iMode = 1;
-        }
-    }
-    Snd::Engine::SetSpeakerConfig((Snd::EngineBase::SpeakerConfig)iMode);
-    if (pProfile)
-    {
-        const int iEnabled = (Snd::Engine::smSoftwareEffectsEnabled || Snd::Engine::smHardwareEffectsAvailable) ? 1 : 0;
-        pProfile->mSoundOptions.mEffectsEnabled = (unsigned char)iEnabled != 0;
-        pProfile->mSoundOptions.mMixerMode = (unsigned char)Snd::Engine::GetMixConfig();
-        pProfile->mSoundOptions.mPlaybackMode = (unsigned char)Snd::EngineBase::smSpeakerConfig;
-        pProfile->UpdateProfCRC();
-        pProfile->mSoundOptions.ApplySettings();
-    }
+    SettingsStore::CommitOutputMode((int)luaL_checknumber(LuaHelper::mState, 1));
     return 0;
 }
 
-// FUNCTION: SWBF2 0x0059d4e0
-int ScriptCB_PreviousMixConfig(lua_State*)
+static int StepMixConfig()
 {
-    if (!Lua_Callbacks::sSoundEnabled)
-    {
-        return 0;
-    }
-    bool bEffects = Snd::Engine::smSoftwareEffectsEnabled || Snd::Engine::smHardwareEffectsAvailable;
     int iMix = Snd::Engine::GetMixConfig();
     switch (iMix)
     {
     case 1: case 3: iMix = 2; break;
     case 2: case 4: iMix = Snd::EngineBase::smSpeakerConfig > 4 ? 3 : 1; break;
     }
-    if (!GameSoundEngine::ChangeMixConfig(iMix, bEffects))
-    {
-        GameSoundEngine::ChangeMixConfig(iMix, !bEffects);
-    }
-    PlayerProfile::tProfile* pProfile = PlayerProfile::GetProfile(PauseMenu::GetPausingJoystick());
-    if (pProfile)
-    {
-        const int iEnabled = (Snd::Engine::smSoftwareEffectsEnabled || Snd::Engine::smHardwareEffectsAvailable) ? 1 : 0;
-        pProfile->mSoundOptions.mEffectsEnabled = (unsigned char)iEnabled != 0;
-        pProfile->mSoundOptions.mMixerMode = (unsigned char)Snd::Engine::GetMixConfig();
-        pProfile->mSoundOptions.mPlaybackMode = (unsigned char)Snd::EngineBase::smSpeakerConfig;
-        pProfile->UpdateProfCRC();
-        pProfile->mSoundOptions.ApplySettings();
-    }
+    return iMix;
+}
+
+// FUNCTION: SWBF2 0x0059d4e0
+int ScriptCB_PreviousMixConfig(lua_State*)
+{
+    SettingsStore::CommitMixConfig(StepMixConfig());
     return 0;
 }
 
 // FUNCTION: SWBF2 0x0059d5d0
 int ScriptCB_NextMixConfig(lua_State*)
 {
-    if (!Lua_Callbacks::sSoundEnabled)
-    {
-        return 0;
-    }
-    bool bEffects = Snd::Engine::smSoftwareEffectsEnabled || Snd::Engine::smHardwareEffectsAvailable;
-    int iMix = Snd::Engine::GetMixConfig();
-    switch (iMix)
-    {
-    case 1: case 3: iMix = 2; break;
-    case 2: case 4: iMix = Snd::EngineBase::smSpeakerConfig > 4 ? 3 : 1; break;
-    }
-    if (!GameSoundEngine::ChangeMixConfig(iMix, bEffects))
-    {
-        GameSoundEngine::ChangeMixConfig(iMix, !bEffects);
-    }
-    PlayerProfile::tProfile* pProfile = PlayerProfile::GetProfile(PauseMenu::GetPausingJoystick());
-    if (pProfile)
-    {
-        const int iEnabled = (Snd::Engine::smSoftwareEffectsEnabled || Snd::Engine::smHardwareEffectsAvailable) ? 1 : 0;
-        pProfile->mSoundOptions.mEffectsEnabled = (unsigned char)iEnabled != 0;
-        pProfile->mSoundOptions.mMixerMode = (unsigned char)Snd::Engine::GetMixConfig();
-        pProfile->mSoundOptions.mPlaybackMode = (unsigned char)Snd::EngineBase::smSpeakerConfig;
-        pProfile->UpdateProfCRC();
-        pProfile->mSoundOptions.ApplySettings();
-    }
+    SettingsStore::CommitMixConfig(StepMixConfig());
     return 0;
 }
 
@@ -302,40 +179,20 @@ int ScriptCB_SetMixConfig(lua_State*)
         return 0;
     }
     int iMix = (int)luaL_checknumber(LuaHelper::mState, 1);
-    bool bEffects = Snd::Engine::smSoftwareEffectsEnabled || Snd::Engine::smHardwareEffectsAvailable;
     switch (iMix)
     {
     case 1: iMix = Snd::EngineBase::smSpeakerConfig > 4 ? 3 : 1; break;
     case 2: iMix = 2; break;
     case 3: iMix = 4; break;
     }
-    if (!GameSoundEngine::ChangeMixConfig(iMix, bEffects))
-    {
-        GameSoundEngine::ChangeMixConfig(iMix, !bEffects);
-    }
-    PlayerProfile::tProfile* pProfile = PlayerProfile::GetProfile(PauseMenu::GetPausingJoystick());
-    if (pProfile)
-    {
-        const int iEffects = (Snd::Engine::smSoftwareEffectsEnabled || Snd::Engine::smHardwareEffectsAvailable) ? 1 : 0;
-        pProfile->mSoundOptions.mEffectsEnabled = (unsigned char)iEffects != 0;
-        pProfile->mSoundOptions.mMixerMode = (unsigned char)Snd::Engine::GetMixConfig();
-        pProfile->mSoundOptions.mPlaybackMode = (unsigned char)Snd::EngineBase::smSpeakerConfig;
-        pProfile->UpdateProfCRC();
-        pProfile->mSoundOptions.ApplySettings();
-    }
+    SettingsStore::CommitMixConfig(iMix);
     return 0;
 }
 
 // FUNCTION: SWBF2 0x0059d850
 int ScriptCB_SetBassManagement(lua_State*)
 {
-    Snd::Engine::SetBassManagement(lua_toboolean(LuaHelper::mState, 1) != 0);
-    PlayerProfile::tProfile* pProfile = PlayerProfile::GetProfile(PauseMenu::GetPausingJoystick());
-    if (pProfile)
-    {
-        pProfile->mSoundOptions.mBassManagement = Snd::Engine::GetBassManagement() != 0;
-        pProfile->UpdateProfCRC();
-    }
+    SettingsStore::CommitBass(lua_toboolean(LuaHelper::mState, 1) != 0);
     return 0;
 }
 
@@ -1030,27 +887,14 @@ int ScriptCB_SetSoundEffect(lua_State* L)
 // FUNCTION: SWBF2 0x0059ce40
 int ScriptCB_GetVolumes(lua_State* L)
 {
-    float fMaster = 0.0f;
-    float fMusic = 0.0f;
-    float fSFX = 0.0f;
-    float fSpeech = 0.0f;
-    float fBattleSpeech = 0.0f;
-    PlayerProfile::tProfile* pProfile = PlayerProfile::GetProfile(PauseMenu::GetPausingJoystick());
-    if (pProfile)
-    {
-        const PlayerProfile::tSoundOpt& opt = pProfile->mSoundOptions;
-        fMaster = (float)opt.mu8MasterVol;
-        fMusic = (float)opt.mu8MusicVol;
-        fSFX = (float)opt.mu8SFXVol;
-        fSpeech = (float)opt.mu8SpeechVol;
-        fBattleSpeech = (float)opt.mu8BattleSpeechVol;
-    }
-    lua_pushnumber(LuaHelper::mState, fMusic);
-    lua_pushnumber(LuaHelper::mState, fSFX);
-    lua_pushnumber(LuaHelper::mState, fSpeech);
-    lua_pushnumber(LuaHelper::mState, fBattleSpeech);
+    SettingsStore::VolumeState kState;
+    SettingsStore::ReadVolumes(kState);
+    lua_pushnumber(LuaHelper::mState, kState.fMusic);
+    lua_pushnumber(LuaHelper::mState, kState.fSFX);
+    lua_pushnumber(LuaHelper::mState, kState.fSpeech);
+    lua_pushnumber(LuaHelper::mState, kState.fBattleSpeech);
     lua_pushnumber(LuaHelper::mState, 10.0f);
-    lua_pushnumber(LuaHelper::mState, fMaster);
+    lua_pushnumber(LuaHelper::mState, kState.fMaster);
     return 6;
 }
 
@@ -1064,30 +908,20 @@ int ScriptCB_SetVolumes(lua_State* L)
     {
         return 0;
     }
-    float fMusic = (float)luaL_checknumber(LuaHelper::mState, 1);
-    float fSFX = (float)luaL_checknumber(LuaHelper::mState, 2);
-    float fSpeech = (float)luaL_checknumber(LuaHelper::mState, 3);
-    float fBattleSpeech = (float)luaL_checknumber(LuaHelper::mState, 4);
-    float fMaster = (float)luaL_checknumber(LuaHelper::mState, 5);
-    PlayerProfile::tProfile* pProfile = PlayerProfile::GetProfile(PauseMenu::GetPausingJoystick());
-    if (pProfile)
-    {
-        pProfile->mSoundOptions.mu8MusicVol = (unsigned char)(int)fMusic;
-        pProfile->mSoundOptions.mu8SFXVol = (unsigned char)(int)fSFX;
-        pProfile->mSoundOptions.mu8SpeechVol = (unsigned char)(int)fSpeech;
-        pProfile->mSoundOptions.mu8MasterVol = (unsigned char)(int)fMaster;
-        pProfile->mSoundOptions.mu8BattleSpeechVol = (unsigned char)(int)fBattleSpeech;
-        pProfile->UpdateProfCRC();
-        pProfile->mSoundOptions.ApplySettings();
-    }
+    SettingsStore::VolumeState kVolumes;
+    kVolumes.fMusic = (float)luaL_checknumber(LuaHelper::mState, 1);
+    kVolumes.fSFX = (float)luaL_checknumber(LuaHelper::mState, 2);
+    kVolumes.fSpeech = (float)luaL_checknumber(LuaHelper::mState, 3);
+    kVolumes.fBattleSpeech = (float)luaL_checknumber(LuaHelper::mState, 4);
+    kVolumes.fMaster = (float)luaL_checknumber(LuaHelper::mState, 5);
+    SettingsStore::CommitVolumes(kVolumes);
     return 0;
 }
 
 // FUNCTION: SWBF2 0x0059d080
 int ScriptCB_EffectsEnabled(lua_State* L)
 {
-    const int iEnabled = (Snd::Engine::smSoftwareEffectsEnabled || Snd::Engine::smHardwareEffectsAvailable) ? 1 : 0;
-    lua_pushboolean(LuaHelper::mState, (unsigned char)iEnabled);
+    lua_pushboolean(LuaHelper::mState, SettingsStore::EffectsEnabled());
     return 1;
 }
 
@@ -1102,14 +936,14 @@ int ScriptCB_HWSupport(lua_State* L)
 // FUNCTION: SWBF2 0x0059d190
 int ScriptCB_GetOutputMode(lua_State* L)
 {
-    lua_pushnumber(LuaHelper::mState, (float)Snd::EngineBase::smSpeakerConfig);
+    lua_pushnumber(LuaHelper::mState, (float)SettingsStore::OutputMode());
     return 1;
 }
 
 // FUNCTION: SWBF2 0x0059d4b0
 int ScriptCB_GetMixConfig(lua_State* L)
 {
-    lua_pushnumber(LuaHelper::mState, (float)Snd::Engine::GetMixConfig());
+    lua_pushnumber(LuaHelper::mState, (float)SettingsStore::MixConfig());
     return 1;
 }
 
@@ -1142,7 +976,7 @@ int ScriptCB_GetMixConfigChanged(lua_State* L)
 // FUNCTION: SWBF2 0x0059d8a0
 int ScriptCB_GetBassManagement(lua_State* L)
 {
-    lua_pushboolean(LuaHelper::mState, Snd::Engine::GetBassManagement());
+    lua_pushboolean(LuaHelper::mState, SettingsStore::BassManagement());
     return 1;
 }
 

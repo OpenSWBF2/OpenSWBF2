@@ -47,6 +47,7 @@ void __cdecl SetLogData(RED_ERROR_SEVERITY eSeverity, char const* pcFileName, in
 
 void __cdecl SetLogFileOverwrite(bool bOverwrite);
 void __cdecl SetLogFileName(char const* pcPath);
+void __cdecl SetLogFileKeep(int iKeep);
 char const* __cdecl GetLogFileName();
 void __cdecl SetSuppressDialogs(bool bSuppress);
 bool __cdecl DialogsSuppressed();

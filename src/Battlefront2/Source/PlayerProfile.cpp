@@ -2,6 +2,7 @@
 #include "RedEngineFL/Application/pc/pcRedParticle.h"
 
 #include "PlayerProfile.h"
+#include "SettingsStore.h"
 
 #include "CommandLine.h"
 #include "FLInputManager.h"
@@ -33,6 +34,7 @@
 #include "GameVoiceChat.h"
 #include "GameVoiceChatNode.h"
 #include "NetMatch.h"
+#include "NetSetup.h"
 #include "RedEngineFL/input/RedJoystick.h"
 
 BOOL CALLBACK EnumObjectsCallback(DIDEVICEOBJECTINSTANCEA const* pObject, void* pvRef);
@@ -314,22 +316,25 @@ void PlayerProfile::tSoundOpt::ResetToDefault()
 // FUNCTION: SWBF2 0x0061c900
 void PlayerProfile::tSoundOpt::ApplySettings()
 {
-    if (mMixerMode != 0)
+    if (!g_bNoSound)
     {
-        if (mMixerMode != (unsigned int)Snd::Engine::GetMixConfig() ||
-            (mEffectsEnabled == 1) !=
-                (bool)((Snd::Engine::smSoftwareEffectsEnabled || Snd::Engine::smHardwareEffectsAvailable) ? 1 : 0))
+        if (mMixerMode != 0)
         {
-            GameSoundEngine::ChangeMixConfig(mMixerMode, mEffectsEnabled != 0);
+            if (mMixerMode != (unsigned int)Snd::Engine::GetMixConfig() ||
+                (mEffectsEnabled == 1) !=
+                    (bool)((Snd::Engine::smSoftwareEffectsEnabled || Snd::Engine::smHardwareEffectsAvailable) ? 1 : 0))
+            {
+                GameSoundEngine::ChangeMixConfig(mMixerMode, mEffectsEnabled != 0);
+            }
         }
-    }
-    mMixerMode = (unsigned char)Snd::Engine::GetMixConfig();
+        mMixerMode = (unsigned char)Snd::Engine::GetMixConfig();
 
-    if (mPlaybackMode && mPlaybackMode != Snd::EngineBase::smSpeakerConfig)
-    {
-        Snd::Engine::SetSpeakerConfig((Snd::EngineBase::SpeakerConfig)mPlaybackMode);
+        if (mPlaybackMode && mPlaybackMode != Snd::EngineBase::smSpeakerConfig)
+        {
+            Snd::Engine::SetSpeakerConfig((Snd::EngineBase::SpeakerConfig)mPlaybackMode);
+        }
+        mPlaybackMode = (unsigned char)Snd::EngineBase::smSpeakerConfig;
     }
-    mPlaybackMode = (unsigned char)Snd::EngineBase::smSpeakerConfig;
 
     GameSoundEngine::UpdateBusGains(mu8SFXVol * 0.1f, mu8MusicVol * 0.1f, mu8SpeechVol * 0.1f,
                                     mu8BattleSpeechVol * 0.1f, mu8MasterVol * 0.1f);
@@ -511,7 +516,7 @@ static bool ProfileSizeUsable(unsigned int uiW, unsigned int uiH)
            DisplayLogic::SizeFitsCaps(uiW, uiH, uiMaxW, uiMaxH);
 }
 
-static void ComputeTargetMode(const PlayerProfile::tPCOpt& rOpt, bool bQuiet, TargetMode& rOut)
+static void ComputeTargetMode(const PlayerProfile::tPCOpt& rOpt, bool bQuiet, bool bKeepDrag, TargetMode& rOut)
 {
     const bool bIsShell = (GameState::GetState() == 0x11E1FC01 /* "shell" */);
     RedRenderer::pcSetShellActive(bIsShell);
@@ -665,6 +670,11 @@ static void ComputeTargetMode(const PlayerProfile::tPCOpt& rOpt, bool bQuiet, Ta
     rOut.eMode = eMode;
     rOut.uiClientW = uiClientW ? uiClientW : uiWidth;
     rOut.uiClientH = uiClientH ? uiClientH : uiHeight;
+    if (RedRenderer::pcResolveDraggedSize(bKeepDrag && eMode == DisplayLogic::kModeWindowed, rOut.uiClientW, rOut.uiClientH) && !bIsShell)
+    {
+        rOut.uiWidth = rOut.uiClientW;
+        rOut.uiHeight = rOut.uiClientH;
+    }
     rOut.bVSync = rOpt.mVSync;
     rOut.msType = msType;
     rOut.ulMSQuality = ulMSQuality;
@@ -676,7 +686,7 @@ void PlayerProfile::tPCOpt::ApplyPreLoadSettings()
     RedRenderer::pcSetRenderOptions(renderOptions);
 
     TargetMode kMode;
-    ComputeTargetMode(*this, false, kMode);
+    ComputeTargetMode(*this, false, true, kMode);
 
     const unsigned int uiWidth = kMode.uiWidth;
     const unsigned int uiHeight = kMode.uiHeight;
@@ -685,6 +695,11 @@ void PlayerProfile::tPCOpt::ApplyPreLoadSettings()
     RedRenderer::pcSetDisplayMode(uiWidth, uiHeight, kMode.eMode, kMode.uiClientW,
                                   kMode.uiClientH, kMode.bVSync, kMode.msType,
                                   kMode.ulMSQuality);
+}
+
+bool PlayerProfile::CanDragResize()
+{
+    return sConfirmPhase == DisplayLogic::kConfirmNone;
 }
 
 void PlayerProfile::ApplyLiveDisplay()
@@ -704,7 +719,10 @@ void PlayerProfile::ApplyLiveDisplay()
     }
 
     TargetMode kMode;
-    ComputeTargetMode(rPC, true, kMode);
+    const bool bKeepDrag = sAppliedPC.bValid &&
+        sAppliedPC.uiOwner == PlayerProfile::GetCurProfileIndex() && sAppliedPC.resX == rPC.mResolutionX &&
+        sAppliedPC.resY == rPC.mResolutionY && sAppliedPC.windowed == rPC.mWindowed;
+    ComputeTargetMode(rPC, true, bKeepDrag, kMode);
 
     StageRequestTag(rPC);
     if (RedRenderer::pcApplyDisplayMode(kMode.uiWidth, kMode.uiHeight, kMode.eMode,
@@ -712,7 +730,7 @@ void PlayerProfile::ApplyLiveDisplay()
                                         kMode.msType, kMode.ulMSQuality))
     {
         TargetMode kLogged;
-        ComputeTargetMode(rPC, false, kLogged);
+        ComputeTargetMode(rPC, false, bKeepDrag, kLogged);
     }
 
     if (RedRenderer::pcPendingConfirm())
@@ -1806,6 +1824,7 @@ unsigned int PlayerProfile::GetCurProfileIndex()
 bool PlayerProfile::SetCurProfile(unsigned int uiIndex)
 {
     PlayerProfile::mCurProfile = uiIndex;
+    SettingsStore::LoadProfileRows();
 
     if (uiIndex >= sizeof(mProfiles) / sizeof(mProfiles[0]))
     {

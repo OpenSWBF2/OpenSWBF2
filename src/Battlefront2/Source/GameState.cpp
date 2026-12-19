@@ -25,6 +25,7 @@
 #include "NetSetup.h"
 #include "ShellLoop.h"
 #include "UiSystem.h"
+#include "UiHud.h"
 #include "UiDump.h"
 #include "CollisionBody.h"
 #include "CollisionObject.h"
@@ -1057,7 +1058,7 @@ void GameState::PreStateInit(bool bMission)
         RedLocalizeDB::SetSkipCount(1);
     }
 
-    LoadUtil::ReadDataFile("core.lvl", 0, 0, 0, 0, 0);
+    LoadUtil::ReadRequiredDataFile("core.lvl");
 
     if (bMission && DownloadableContent::IsDownloadableContent())
     {
@@ -1072,7 +1073,7 @@ void GameState::PreStateInit(bool bMission)
         }
     }
 
-    LoadUtil::ReadDataFile("common.lvl", 0, 0, 0, 0, 0);
+    LoadUtil::ReadRequiredDataFile("common.lvl");
     RedFont::PostCommonInit();
     GameSoundEngine::InitializeBusGains();
     gSoundEnabled = true;
@@ -1328,6 +1329,7 @@ void GameState::ShellState::Exit()
 {
     RedProfile::DisplayCountersByGroup();
     ShellLoop::Cleanup();
+    UiHud::Release();
     UiSystem::ReleaseDocuments();
     PostStateCleanup(false);
 }
@@ -1466,6 +1468,7 @@ void GameState::MissionState::Exit()
     CameraManager::sInstance->EnableScene(false);
     RedProfile::DisplayCountersByGroup();
     GameLoop::Cleanup();
+    UiHud::Release();
     UiSystem::ReleaseDocuments();
     PostStateCleanup(true);
 

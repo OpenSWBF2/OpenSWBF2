@@ -127,6 +127,7 @@ void BootDisplay::Bind(unsigned int uiViewport)
     mStatusGroup.AddElement(&mStatusText0);
     mStatusGroup.AddElement(&mStatusText1);
     mStatusGroup.AddElement(&mStatusText2);
+    mStatusGroup.m_bCppHud = true;
     FLRenderer::AddInterfaceElement(hView, &mStatusGroup, RedInterfaceScreen::LEFT,
                                     RedInterfaceScreen::TOP, true);
     if (NetGame::IsEnabled())

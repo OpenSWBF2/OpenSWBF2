@@ -1,0 +1,49 @@
+<rml>
+<head>
+<link type="text/rcss" href="shell.rcss"/>
+<style>
+.ldwin { left: 76dp; top: 50dp; width: 648dp; height: 372dp; }
+.ldtitle { left: 75dp; top: 18dp; width: 650dp; height: 22dp; }
+.ldtitle .caption { position: absolute; left: -1dp; top: 3.16dp; width: 648dp; height: 22dp; }
+.ldlist { left: 88dp; top: 65dp; right: auto; bottom: auto; width: 624dp; height: 342dp; }
+.ldlist scrollbarvertical { margin-left: 0dp; }
+.ldrow { position: relative; width: 608dp; height: 38dp; }
+.listrow.ldrow .ldcur { position: absolute; left: 0dp; top: -1dp; width: 608dp; height: 48dp; }
+.listrow.ldrow .list-hilight { display: none; }
+.listrow.ldrow:hover .list-hilight { display: block; }
+.ldicon { position: absolute; left: 20dp; top: 6dp; width: 26dp; height: 26dp; }
+.ldicon.gc { decorator: image(lvl:conquest_icon fill); }
+.ldicon.rote { decorator: image(lvl:rote_icon fill); }
+.listrow.ldrow .ldname, .listrow.ldrow .lddate { position: absolute; left: 55.5dp; width: 552.5dp; height: 17dp; overflow: hidden; }
+.listrow.ldrow .ldname { top: 4.28dp; }
+.listrow.ldrow .lddate { top: 19.28dp; }
+.ldname.sx75 { transform: scaleX(0.75); transform-origin: 0dp 50% 0dp; }
+.ldng { position: absolute; left: 170dp; top: 300.31dp; width: 460dp; height: 19dp; text-align: center; }
+.ldnt { position: absolute; left: 76dp; top: 450.31dp; width: 460dp; height: 19dp; }
+input.text.ldeb { position: absolute; left: 76dp; top: 470dp; width: 648dp; height: 40dp; padding-top: 10.81dp; }
+.ldbtn { position: absolute; top: 545dp; width: 169dp; height: 19dp; }
+.ldbtn .caption { position: absolute; left: 12dp; top: 0.31dp; width: 150dp; height: 19dp; text-align: center; }
+</style>
+</head>
+<body data-model="freeform_load">
+<div class="window ldwin" data-visible="v.lb_show"></div>
+<div class="wtitle gamefont_large ldtitle" data-visible="v.lb_show"><div class="caption text">{{v.title}}</div></div>
+<div class="scrolllist ldlist gamefont_small" id="ld_list" data-visible="v.lb_show">
+<div class="listrow ldrow" data-for="r : v.rows" data-attr-id="'li_' + r.n" data-event-click="call('row')">
+<div class="list-cursor ldcur" data-if="r.sel"></div>
+<div class="list-hilight ldcur"></div>
+<div class="ldicon" data-class-gc="r.ic == 1" data-class-rote="r.ic == 2" data-if="r.ic != 0"></div>
+<div class="item text ldname" data-class-selected="r.sel" data-class-gamefont_tiny="r.f == 2" data-class-gamefont_super_tiny="r.f == 3" data-class-sx75="r.f == 3">{{r.name}}</div>
+<div class="item text lddate" data-class-selected="r.sel">{{r.date}}</div>
+</div>
+</div>
+<div class="gamefont_medium">
+<div class="text ldng" data-visible="v.ng_show">{{v.ng_text}}</div>
+<div class="text ldnt" data-visible="v.nt_show">{{v.nt_text}}</div>
+<input type="text" class="text ldeb" id="eb_name" maxlength="63" data-visible="v.eb_show" data-value="v.name" data-event-focus="call('ebfocus')" data-event-blur="call('ebblur')" data-event-click="call('ebclick')"/>
+<div class="button ldbtn" id="bt_delete" style="left: 313dp;" data-visible="v.del_show" data-class-focus="v.hot == 'bt_delete'" data-event-click="call('press')"><div class="caption text">{{v.del_text}}</div></div>
+<div class="button ldbtn" id="bt_accept" style="left: 613dp;" data-visible="v.acc_show" data-class-focus="v.hot == 'bt_accept'" data-event-click="call('press')"><div class="caption text">{{v.acc_text}}</div></div>
+<div class="bottom button back" id="bt_back" data-visible="v.back_show" data-class-focus="v.hot == 'bt_back'" data-event-click="call('press')"><div class="caption text">{{v.back_text}}</div></div>
+</div>
+</body>
+</rml>

@@ -91,6 +91,7 @@ protected:
 public:
 
     void AcceptSide(int iSelection);
+    bool AcceptSideFromUi();
     void SendSpawnCancelMessage();
     void SendSpawnReadyMessage();
     void Read(NetPktGroup& group);

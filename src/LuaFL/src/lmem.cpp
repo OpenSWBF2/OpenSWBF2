@@ -22,6 +22,9 @@
 
 #define MINSIZEARRAY	4
 
+bool (*luaM_ownsstate) (lua_State *L) = NULL;
+void *(*luaM_ownedrealloc) (void *block, size_t oldsize, size_t size) = NULL;
+
 // LIBRARY: SWBF2 0x006a84b0
 // luaM_growaux
 void *luaM_growaux (lua_State *L, void *block, int *size, int size_elems,
@@ -48,7 +51,10 @@ void *luaM_realloc (lua_State *L, void *block, lu_mem oldsize, lu_mem size) {
   lua_assert((oldsize == 0) == (block == NULL));
   if (size == 0) {
     if (block != NULL) {
-      l_free(block, oldsize);
+      if (luaM_ownsstate && luaM_ownsstate(L))
+        luaM_ownedrealloc(block, oldsize, 0);
+      else
+        l_free(block, oldsize);
       block = NULL;
     }
     else return NULL;
@@ -56,7 +62,10 @@ void *luaM_realloc (lua_State *L, void *block, lu_mem oldsize, lu_mem size) {
   else if (size >= MAX_SIZET)
     luaG_runerror(L, "memory allocation error: block too big");
   else {
-    block = l_realloc(block, oldsize, size);
+    if (luaM_ownsstate && luaM_ownsstate(L))
+      block = luaM_ownedrealloc(block, oldsize, size);
+    else
+      block = l_realloc(block, oldsize, size);
     if (block == NULL) {
       if (L)
         luaD_throw(L, LUA_ERRMEM);

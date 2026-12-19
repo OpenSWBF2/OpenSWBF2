@@ -167,28 +167,28 @@ function ifs_opt_pcvideo_fnReadDisplay(this)
 	local customForm = this.formcontainercustom.form
 	local display = ifs_opt_pcvideo_fnGetDisplay(this)
 	if(display) then
-		generalForm.elements["displaymode"].selValue = display.mode
-		this.iRefresh = display.clirefresh
-		this.bVsyncHalf = (display.vsync == 3)
-		if(display.vsync == 1) then
+		local iVsync = Settings.Get("Core.Vsync")
+		generalForm.elements["displaymode"].selValue = Settings.Get("Core.DisplayMode")
+		this.bVsyncHalf = (iVsync == 3)
+		if(iVsync == 1) then
 			generalForm.elements["vsync"].selValue = 1
 		else
 			generalForm.elements["vsync"].selValue = 2
 		end
-		generalForm.elements["futureframes"].selValue = display.futureframes
+		generalForm.elements["futureframes"].selValue = Settings.Get("Core.FutureFrames")
 		this.framecapList = display.fpscaps
-		this.iFrameCap = display.fps
-		this.iDisplayFov = display.fov
-		this.iDisplayHudScale = display.hudscale
-		this.iDisplayHudWidth = display.hudwidth
-		this.iDisplayAnisotropy = display.anisotropy
+		this.iFrameCap = Settings.Get("Core.FrameCap")
+		this.iDisplayFov = Settings.Get("Core.Fov")
+		this.iDisplayHudScale = Settings.Get("Core.HudScale")
+		this.iDisplayHudWidth = Settings.Get("Core.HudWidth")
+		this.iDisplayAnisotropy = nil
 		generalForm.elements["fov"].selValue = this.iDisplayFov
 		generalForm.elements["hudsize"].selValue = this.iDisplayHudScale
 		generalForm.elements["hudwidth"].selValue = this.iDisplayHudWidth
 		generalForm.elements["framecap"].locked = nil
-		ifs_opt_pcvideo_fnFillList(generalForm, "adapter", display.adapters, display.adapter - 1)
-		ifs_opt_pcvideo_fnFillList(generalForm, "framecap", display.fpscaps, display.fps)
-		ifs_opt_pcvideo_fnFillList(generalForm, "anisotropy", display.anisotropies, display.anisotropyshown)
+		ifs_opt_pcvideo_fnFillList(generalForm, "adapter", display.adapters, Settings.Get("Core.Monitor") - 1)
+		ifs_opt_pcvideo_fnFillList(generalForm, "framecap", display.fpscaps, this.iFrameCap)
+		ifs_opt_pcvideo_fnFillList(generalForm, "anisotropy", display.anisotropies, Settings.Get("Core.Anisotropy"))
 	end
 	ifs_opt_pcvideo_fnShowRows(this, display)
 	Form_SetValues(generalForm)
@@ -207,7 +207,7 @@ function ifs_opt_pcvideo_fnSaveFailed(fnNext)
 end
 
 function ifs_opt_pcvideo_fnSaveDisplay(fnNext)
-	if(ScriptCB_SaveDisplayOptions() == 2) then
+	if(Settings.Apply("Video") == 2) then
 		ifs_opt_pcvideo_fnSaveFailed(fnNext)
 	elseif(fnNext) then
 		fnNext()
@@ -251,8 +251,7 @@ function ifs_opt_pcvideo_fnMark(this)
 		return
 	end
 	this.bMarkPending = nil
-	ScriptCB_MarkCurrentProfile()
-	ScriptCB_MarkDisplayOptions()
+	Settings.Begin("Video")
 end
 
 function ifs_opt_pcvideo_fnConfirmEnded(this)
@@ -375,65 +374,36 @@ function ifs_opt_pcvideo_fnUiSync(this)
 		return
 	end
 	local h = this.uiHandle
-	local gc = this.formcontainergeneral
-	local cc = this.formcontainercustom
-	local generalForm = gc.form
-	local customForm = cc.form
-	local gx = gUi_fnScreenX(gc.ScreenRelativeX or 0, gc.x or 0, gc.UseSafezone == 0)
-	local gy = gUi_fnScreenY(gc.ScreenRelativeY or 0, gc.y or 0, gc.UseSafezone == 0)
-	local cx = gUi_fnScreenX(cc.ScreenRelativeX or 0, cc.x or 0, cc.UseSafezone == 0)
-	local cy = gUi_fnScreenY(cc.ScreenRelativeY or 0, cc.y or 0, cc.UseSafezone == 0)
-	local generalRows, generalOpen = Form_UiRows(this, generalForm, gy)
-	local customRows, customOpen = Form_UiRows(this, customForm, cy)
-	local bLists = ScriptCB_UiSetList(h, "general", generalRows)
-	bLists = ScriptCB_UiSetList(h, "custom", customRows) and bLists
+	local rows, opts = Form_UiData(this, this.formcontainergeneral.form)
+	local crows, copts = Form_UiData(this, this.formcontainercustom.form)
+	local bLists = ScriptCB_UiSetList(h, "rows", rows)
+	bLists = ScriptCB_UiSetList(h, "opts", opts) and bLists
+	bLists = ScriptCB_UiSetList(h, "crows", crows) and bLists
+	bLists = ScriptCB_UiSetList(h, "copts", copts) and bLists
 	bLists = ScriptCB_UiSetList(h, "tabs1", ifelem_tabmanager_fnUiTabs(this, gPCMainTabsLayout, nil)) and bLists
 	bLists = ScriptCB_UiSetList(h, "tabs2", ifelem_tabmanager_fnUiTabs(this, gPCOptionsTabsLayout, 1)) and bLists
 	bLists = ScriptCB_UiSetList(h, "bb", gUi_fnBottomRow(this, gUi_tVideoBottom)) and bLists
-	if(generalOpen) then
-		bLists = Form_UiList(this, generalForm, generalOpen, 0) and bLists
-	elseif(customOpen) then
-		bLists = Form_UiList(this, customForm, customOpen, 1) and bLists
-	else
-		bLists = Form_UiNoList(this) and bLists
-	end
 	if(not bLists) then
 		gUi_fnRefused(this)
 		return
 	end
-	ScriptCB_UiSet(h, "fw", gUi_fWu)
-	ScriptCB_UiSet(h, "fh", gUi_fHu)
-	ScriptCB_UiSet(h, "tab_h", ifelem_tabmanager_fnUiTabH(this, 1))
-	Form_UiGeo(this, generalForm, gx, gy, "f_")
-	Form_UiGeo(this, customForm, cx, cy, "c_")
-	if(customOpen) then
-		Form_UiListGeo(this, customForm, customOpen, cx, cy)
-	else
-		Form_UiListGeo(this, generalForm, generalOpen, gx, gy)
-	end
-	ScriptCB_UiSet(h, "list_open", (generalOpen or customOpen) ~= nil)
-	ScriptCB_UiSet(h, "tg_l", gx - (gc.title.uiTextW or 0) * 0.5)
-	ScriptCB_UiSet(h, "tc_l", cx - (cc.title.uiTextW or 0) * 0.5)
-	ScriptCB_UiSet(h, "tg_w", gc.title.uiTextW or 0)
-	ScriptCB_UiSet(h, "tc_w", cc.title.uiTextW or 0)
-	ScriptCB_UiSet(h, "tg_t", gUi_fnTextTop("gamefont_medium", gy + Form_UiY(gc.title), gc.title.uiTextH, "vcenter"))
-	ScriptCB_UiSet(h, "tc_t", gUi_fnTextTop("gamefont_medium", cy + Form_UiY(cc.title), cc.title.uiTextH, "vcenter"))
+	ScriptCB_UiSet(h, "tabs2_n", table.getn(gPCOptionsTabsLayout))
+	ScriptCB_UiSet(h, "mission", not ScriptCB_GetShellActive())
 	ScriptCB_UiSet(h, "title_general", gUi_fnText("ifs.videoopt.titlegeneral"))
 	ScriptCB_UiSet(h, "title_custom", gUi_fnText("ifs.videoopt.titlecustom"))
 	ScriptCB_UiSet(h, "title_show", not this.bPCTitleHidden)
 	ScriptCB_UiSet(h, "title_profile", this.uiTitleProfile or gUi_fnText(""))
 	ScriptCB_UiSet(h, "title_version", this.uiTitleVersion or gUi_fnText(""))
+	Form_UiFocus(this)
 end
 
-function ifs_opt_pcvideo_fnUiMap(this, target)
-	local id = this.uiHover
-	if(not id) then
-		return
-	end
-	local _, _, kind, rest = string.find(id, "^(%a%a)_(.+)$")
-	if(not gUi_fnMapCommon(this, target, kind, rest)) then
-		ifelem_tabmanager_fnUiMap(this, kind, rest)
-	end
+function ifs_opt_pcvideo_fnUiHandlers(this)
+	Form_UiHandlers(this, this.formcontainergeneral.form)
+	ScriptCB_UiWritable(this.uiHandle, "crows")
+	this.uiChange.crows = Form_UiChange(this.formcontainercustom.form)
+	this.uiCalls.cancel = function(this) Form_UiPress(this, "cancel") end
+	this.uiCalls.autodetect = function(this) Form_UiPress(this, "autodetect") end
+	this.uiCalls.apply = function(this) Form_UiPress(this, "apply") end
 end
 
 ifs_opt_pcvideo = NewIFShellScreen {
@@ -444,6 +414,7 @@ ifs_opt_pcvideo = NewIFShellScreen {
 	bg_texture = image_background,
 	bDimBackdrop = dim_backdrop,
 	OnUiEvent = gUi_fnOnEvent,
+	uiOwnsInput = 1,
 
 	uiParts = function(this)
 		return { this.formcontainergeneral, this.formcontainercustom, this.formcontainergeneral.title,
@@ -453,9 +424,7 @@ ifs_opt_pcvideo = NewIFShellScreen {
 	HandleMouse = function(this, x, y)
 		if(not this.bUi) then
 			gIFShellScreenTemplate_fnHandleMouse(this, x, y)
-			return
 		end
-		gUi_fnMouse(this, x, y, gIFShellScreenTemplate_fnHandleMouse, ifs_opt_pcvideo_fnUiMap, ifs_opt_pcvideo)
 	end,
 
 	ApplySettings = function(this, bCancelable)
@@ -467,57 +436,45 @@ ifs_opt_pcvideo = NewIFShellScreen {
 			-- only change resolutions in the shell
 			local values = customForm.elements["resolution"].values
 			local index = customForm.elements["resolution"].selValue
-			ScriptCB_SetResolution(values[index].data["resX"],values[index].data["resY"])
+			Settings.Set{ ["Core.ResolutionX"] = values[index].data["resX"], ["Core.ResolutionY"] = values[index].data["resY"] }
 		end
 		-- change other options all the time
 		ScriptCB_SetHUDScale(generalForm.elements["hudscale"].selValue)
-
-		local iWindowed = this.iLegacyWindowed or 1
-		local iVsync = this.iLegacyVsync or 1
-		if(ScriptCB_GetShellActive()) then
-			iWindowed = 1
-			if(generalForm.elements["displaymode"].selValue == 2) then
-				iWindowed = 2
-			end
-			iVsync = 1
-			if(generalForm.elements["vsync"].selValue ~= 1) then
-				iVsync = 2
-			end
-		end
-
-		ScriptCB_SetPCVideoOptions(
-									generalForm.elements["overallquality"].selValue, customForm.elements["lightingquality"].selValue,
-									customForm.elements["texturedetail"].selValue, customForm.elements["texturequality"].selValue,
-									this.iMultiSample, this.iMultiSampleQuality,
-									customForm.elements["waterquality"].selValue, customForm.elements["terrainquality"].selValue,
-									customForm.elements["particlequality"].selValue, customForm.elements["shadowquality"].selValue,
-									customForm.elements["specularquality"].selValue, customForm.elements["lightbloom"].selValue,
-									customForm.elements["bumpmapping"].selValue, customForm.elements["motionblur"].selValue, 
-									customForm.elements["distortion"].selValue, iWindowed,
-									generalForm.elements["brightness"].selValue, generalForm.elements["contrast"].selValue,
-									customForm.elements["viewdistance"].selValue, customForm.elements["loddistance"].selValue,
-									iVsync
-									)
 
 		local iVsyncMode = generalForm.elements["vsync"].selValue
 		if(iVsyncMode == 2 and this.bVsyncHalf) then
 			iVsyncMode = 3
 		end
 		local bShell = ScriptCB_GetShellActive()
-		ScriptCB_SetDisplayOptions({
-			mode = bShell and generalForm.elements["displaymode"].selValue or nil,
-			refresh = bShell and (this.iRefresh or 0) or nil,
-			vsync = bShell and iVsyncMode or nil,
-			fps = ifs_opt_pcvideo_fnSelData(generalForm, "framecap", -1),
-			futureframes = bShell and generalForm.elements["futureframes"].selValue or nil,
-			fov = this.iDisplayFov,
-			hudscale = this.iDisplayHudScale,
-			hudwidth = this.iDisplayHudWidth,
-			anisotropy = this.iDisplayAnisotropy,
-			defaults = this.bApplyDefaults,
-		})
-
-		ScriptCB_SetPCBrightnessContrast(generalForm.elements["brightness"].selValue, generalForm.elements["contrast"].selValue)
+		Settings.Set({
+			["Core.OverallQuality"] = generalForm.elements["overallquality"].selValue,
+			["Core.LightingQuality"] = customForm.elements["lightingquality"].selValue,
+			["Core.TextureDetail"] = customForm.elements["texturedetail"].selValue,
+			["Core.TextureQuality"] = customForm.elements["texturequality"].selValue,
+			["Core.MultiSample"] = this.iMultiSample,
+			["Core.MultiSampleQuality"] = this.iMultiSampleQuality,
+			["Core.WaterQuality"] = customForm.elements["waterquality"].selValue,
+			["Core.TerrainQuality"] = customForm.elements["terrainquality"].selValue,
+			["Core.ParticleQuality"] = customForm.elements["particlequality"].selValue,
+			["Core.ShadowQuality"] = customForm.elements["shadowquality"].selValue,
+			["Core.SpecularQuality"] = customForm.elements["specularquality"].selValue,
+			["Core.LightBloom"] = customForm.elements["lightbloom"].selValue,
+			["Core.BumpMapping"] = customForm.elements["bumpmapping"].selValue,
+			["Core.MotionBlur"] = customForm.elements["motionblur"].selValue,
+			["Core.Distortion"] = customForm.elements["distortion"].selValue,
+			["Core.Brightness"] = generalForm.elements["brightness"].selValue,
+			["Core.Contrast"] = generalForm.elements["contrast"].selValue,
+			["Core.ViewDistance"] = customForm.elements["viewdistance"].selValue,
+			["Core.LodDistance"] = customForm.elements["loddistance"].selValue,
+			["Core.DisplayMode"] = bShell and generalForm.elements["displaymode"].selValue or nil,
+			["Core.Vsync"] = bShell and iVsyncMode or nil,
+			["Core.FutureFrames"] = bShell and generalForm.elements["futureframes"].selValue or nil,
+			["Core.FrameCap"] = ifs_opt_pcvideo_fnSelData(generalForm, "framecap", -1),
+			["Core.Fov"] = this.iDisplayFov,
+			["Core.HudScale"] = this.iDisplayHudScale,
+			["Core.HudWidth"] = this.iDisplayHudWidth,
+			["Core.Anisotropy"] = this.iDisplayAnisotropy,
+		}, { defaults = this.bApplyDefaults })
 
 		this.bChangedSettings = nil or bCancelable
 		if(gPlatformStr == "PC") and this.bShellMode then
@@ -543,6 +500,7 @@ ifs_opt_pcvideo = NewIFShellScreen {
 			if(gUi_fnEnter(this, "video_options.rml", "ifs_opt_pcvideo")) then
 				this.uiForms = { this.formcontainergeneral.form, this.formcontainercustom.form }
 				this.uiButtons = { cancel = this.cancelbutton, autodetect = this.autodetectbutton, apply = this.donebutton }
+				ifs_opt_pcvideo_fnUiHandlers(this)
 			end
 			gUi_fnViews(this)
 
@@ -628,16 +586,23 @@ ifs_opt_pcvideo = NewIFShellScreen {
 
 
 		--get all the other video options
-		generalForm.elements["overallquality"].selValue, customForm.elements["lightingquality"].selValue,
-		customForm.elements["texturedetail"].selValue, customForm.elements["texturequality"].selValue,
-		generalForm.elements["brightness"].selValue, generalForm.elements["contrast"].selValue,
-		customForm.elements["viewdistance"].selValue, customForm.elements["loddistance"].selValue,
-		customForm.elements["waterquality"].selValue, customForm.elements["terrainquality"].selValue,
-		customForm.elements["particlequality"].selValue, customForm.elements["shadowquality"].selValue,
-		customForm.elements["specularquality"].selValue, customForm.elements["lightbloom"].selValue,
-		customForm.elements["bumpmapping"].selValue, customForm.elements["motionblur"].selValue, 
-		customForm.elements["distortion"].selValue,	this.iLegacyWindowed,
-		this.iLegacyVsync = ScriptCB_GetPCVideoOptions()
+		generalForm.elements["overallquality"].selValue = Settings.Get("Core.OverallQuality")
+		customForm.elements["lightingquality"].selValue = Settings.Get("Core.LightingQuality")
+		customForm.elements["texturedetail"].selValue = Settings.Get("Core.TextureDetail")
+		customForm.elements["texturequality"].selValue = Settings.Get("Core.TextureQuality")
+		generalForm.elements["brightness"].selValue = Settings.Get("Core.Brightness")
+		generalForm.elements["contrast"].selValue = Settings.Get("Core.Contrast")
+		customForm.elements["viewdistance"].selValue = Settings.Get("Core.ViewDistance")
+		customForm.elements["loddistance"].selValue = Settings.Get("Core.LodDistance")
+		customForm.elements["waterquality"].selValue = Settings.Get("Core.WaterQuality")
+		customForm.elements["terrainquality"].selValue = Settings.Get("Core.TerrainQuality")
+		customForm.elements["particlequality"].selValue = Settings.Get("Core.ParticleQuality")
+		customForm.elements["shadowquality"].selValue = Settings.Get("Core.ShadowQuality")
+		customForm.elements["specularquality"].selValue = Settings.Get("Core.SpecularQuality")
+		customForm.elements["lightbloom"].selValue = Settings.Get("Core.LightBloom")
+		customForm.elements["bumpmapping"].selValue = Settings.Get("Core.BumpMapping")
+		customForm.elements["motionblur"].selValue = Settings.Get("Core.MotionBlur")
+		customForm.elements["distortion"].selValue = Settings.Get("Core.Distortion")
 
 		generalForm.elements["hudscale"].selValue = ScriptCB_GetHUDScale()
 
@@ -652,13 +617,13 @@ ifs_opt_pcvideo = NewIFShellScreen {
 
 		Form_SetValues(generalForm)
 		Form_SetValues(customForm)
+		Form_SyncSettingsBlock(generalForm)
 		ifs_opt_pcvideo_fnUiSync(this)
 	end, -- function Enter()
   
 	Exit = function(this)
 		if( this.bResetProfile ) then
-			ScriptCB_ReloadMarkedProfile()
-			ScriptCB_RestoreDisplayOptions()
+			Settings.Cancel("Video")
 
 			-- update brightness/contrast since it may have changed in the reload
 			local generalForm = this.formcontainergeneral.form
@@ -733,6 +698,9 @@ ifs_opt_pcvideo = NewIFShellScreen {
 		elseif (not this.formcontainercustom.form) then
 --			print("Uhoh, this.formcontainergeneral.form is nil. Punting...")
 		else
+			if(this.bUi and Form_UiAccept(this)) then
+				return
+			end
 			if(Form_InputAccept(this.formcontainergeneral.form, this) == true) then
 				return
 			end
@@ -845,7 +813,8 @@ ifs_opt_pcvideo = NewIFShellScreen {
 			end
 			this.bApplyDefaults = nil
 			ifs_opt_pcvideo_fnShowRows(this)
-			
+			Form_ResetSettingsBlock(generalForm)
+
 			this.bChangedSettings = true
 			if(gPlatformStr == "PC") and this.bShellMode then
 				--IFObj_fnSetVis(this.donebutton, this.bChangedSettings)
@@ -940,7 +909,7 @@ ifs_opt_pcvideo = NewIFShellScreen {
   		end
 
 		if( element.tag == "adapter" ) then
-			if( ScriptCB_SetPCDisplayAdapter(ifs_opt_pcvideo_fnSelData(form, "adapter")) ) then
+			if( Settings.Set("Core.Monitor", ifs_opt_pcvideo_fnSelData(form, "adapter") + 1) ) then
 				Popup_Ok.fnDone = nil
 				Popup_Ok:fnActivate(1)
 				gPopup_fnSetTitleStr(Popup_Ok, "Restart the game to use the new monitor.")
@@ -1255,6 +1224,7 @@ function ifs_opt_pcvideo_fnBuildScreen(this,layout)
 		element.width = ifs_opt_pcvideo_custom_options_layout.width * 0.40
 	end
   
+	Form_AppendSettingsBlock(this.formcontainergeneral, ifs_opt_pcvideo_general_options_layout, "Video")
 	Form_CreateVertical(this.formcontainergeneral, ifs_opt_pcvideo_general_options_layout);
 	Form_CreateVertical(this.formcontainercustom, ifs_opt_pcvideo_custom_options_layout);
 	this.formcontainercustom.form.dropdowns.x = this.formcontainercustom.form.dropdowns.x + 10

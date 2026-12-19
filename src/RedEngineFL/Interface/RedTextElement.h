@@ -129,6 +129,16 @@ public:
 
     unsigned int GetWrappedText(unsigned short* pusOut, unsigned int uiOutCount);
 
+    void DrawUsingContext(const PblMatrix& mContext, const RedColor& color);
+
+    void RunRenderHook(unsigned char ucAlpha)
+    {
+        if (ucAlpha && m_dirtyGlyphCache)
+        {
+            WriteCache(m_text.GetData());
+        }
+    }
+
     // FUNCTION: SWBF2 0x006d8060
     unsigned int GetTabSpacing() const;
 

@@ -1,0 +1,211 @@
+<rml>
+<head>
+<link type="text/rcss" href="shell.rcss"/>
+<style>
+.slw1 { left: 11.2dp; top: 137.5dp; width: 777.6dp; height: 205dp; }
+.slw2 { left: 11.5dp; top: 370.5dp; width: 395dp; height: 165dp; }
+.slw3 { left: 414.5dp; top: 370.5dp; width: 375dp; height: 165dp; }
+.slt1 { left: 10dp; top: 114dp; width: 770dp; height: 13dp; }
+.slt2 { left: 11dp; top: 347dp; width: 388dp; height: 13dp; }
+.slt3 { left: 414dp; top: 347dp; width: 368dp; height: 13dp; }
+.wtitle.slt .caption { left: -1dp; right: auto; top: 3.35dp; }
+.slt1 .caption { width: 777.6dp; }
+.slt2 .caption { width: 395dp; }
+.slt3 .caption { width: 375dp; }
+.scrolllist.sll { right: auto; bottom: auto; overflow-y: scroll; }
+.scrolllist.sll scrollbarvertical { margin-left: 0dp; }
+.sll1 { left: 20.7dp; top: 149.5dp; width: 758.6dp; height: 180dp; }
+.sll2 { left: 20.5dp; top: 385.5dp; width: 376dp; height: 135dp; }
+.sll3 { left: 423.5dp; top: 385.5dp; width: 356dp; height: 135dp; }
+.listrow.slr { position: relative; width: auto; height: 15dp; }
+.listrow.slr .slcur { position: absolute; left: 0dp; right: 0dp; top: -1dp; width: auto; height: 25dp; }
+.listrow.slr .list-hilight { display: none; }
+.listrow.slr:hover .list-hilight { display: block; }
+.slcells { position: absolute; left: 37dp; top: 2.85dp; display: flex; }
+.slcells .text { flex: 0 0 auto; overflow: hidden; }
+.slc1 { width: 204.95dp; }
+.slc2 { width: 60dp; }
+.slc3 { width: 130dp; }
+.slc4 { width: 100dp; }
+.slc5 { width: 50dp; }
+.slc6 { width: 60dp; }
+.slc7 { width: 85.65dp; }
+.slera { position: absolute; left: 534dp; top: 4.5dp; width: 12dp; height: 12dp; }
+.sllock { position: absolute; left: 729dp; top: 3.5dp; width: 13dp; height: 11dp; }
+.slit { position: absolute; left: 10dp; top: 2.85dp; width: 340dp; overflow: hidden; }
+.slpn { position: absolute; left: 10dp; top: 2.85dp; width: 211dp; overflow: hidden; }
+.slpv { position: absolute; top: 2.85dp; width: 34dp; text-align: right; }
+.slpv1 { left: 178dp; }
+.slpv2 { left: 212dp; }
+.slpv3 { left: 246dp; }
+.slpv4 { left: 280dp; }
+.slpi { position: absolute; top: 378.5dp; width: 10dp; height: 10dp; }
+.slpi1 { left: 624.5dp; decorator: image(lvl:points fill); }
+.slpi2 { left: 658.5dp; decorator: image(lvl:stats_kills fill); }
+.slpi3 { left: 692.5dp; decorator: image(lvl:stats_deaths fill); }
+.slpi4 { left: 726.5dp; decorator: image(lvl:hero_points fill); }
+input.text.sleb { position: absolute; top: 85dp; height: 30dp; padding-top: 8.85dp; }
+#eb_gamename { left: 52dp; width: 204dp; }
+#eb_numplayers { left: 256dp; width: 62dp; }
+#eb_ping { left: 598dp; width: 60dp; }
+select.slsel { position: absolute; top: 85dp; height: 30dp; z-index: 2; }
+select.slsel selectarrow { height: 30dp; decorator: none; }
+select.slsel selectvalue { visibility: hidden; }
+select.slsel selectbox { margin-top: 1.5dp; padding-top: 8dp; padding-bottom: 8dp; max-height: 300dp; }
+select.slsel option { height: 15dp; padding-top: 2.35dp; }
+select.slsel:focus + .window { decorator: tiled-box(b3a-tl, b3a-t, b3a-tr, b3a-l, b3a-c, b3a-r, b3a-bl, b3a-b, b3a-br) border-box; }
+.window.slfw { top: 85dp; height: 30dp; }
+#fl_mapname, #fl_mapname selectarrow, .slfw.slfm { left: 318dp; width: 130dp; }
+#fl_gamemode, #fl_gamemode selectarrow, .slfw.slfg { left: 448dp; width: 100dp; }
+#fl_era, #fl_era selectarrow, .slfw.slfe { left: 548dp; width: 50dp; }
+#fl_servertypeLabel, #fl_servertypeLabel selectarrow, .slfw.slfs { left: 658dp; width: 116dp; }
+#fl_mapname selectarrow, #fl_gamemode selectarrow, #fl_era selectarrow, #fl_servertypeLabel selectarrow { left: 0dp; }
+#fl_mapname selectbox, #fl_mapname option { width: 215dp; }
+#fl_gamemode selectbox, #fl_gamemode option { width: 165dp; }
+#fl_era selectbox, #fl_era option { width: 215dp; }
+#fl_servertypeLabel selectbox, #fl_servertypeLabel option { width: 146dp; }
+.slopt { display: flex; }
+.slopt .text { flex: 1 1 0dp; overflow: hidden; }
+.slft { position: absolute; top: 94.35dp; overflow: hidden; }
+.slft1 { left: 328.15dp; width: 120dp; }
+.slft2 { left: 458.15dp; width: 90dp; }
+.slft3 { left: 558.15dp; width: 40dp; }
+.slft4 { left: 668.15dp; width: 105.65dp; }
+.slfi { position: absolute; top: 92dp; width: 18dp; height: 18dp; }
+.slfi1 { left: 555dp; }
+.slfi2 { left: 490dp; }
+.slhd { position: absolute; top: 113dp; height: 25dp; pointer-events: auto; }
+.slhd * { pointer-events: none; }
+.slhd .text { position: absolute; left: 0dp; top: 5.35dp; }
+.slhd:hover .text { --ink: var(--text-accent); }
+#hd_favorite { left: 26.2dp; width: 32dp; }
+#hd_gamename { left: 58.2dp; width: 204.95dp; }
+#hd_numplayers { left: 263.15dp; width: 60dp; }
+#hd_mapname { left: 323.15dp; width: 130dp; }
+#hd_gamemode { left: 453.15dp; width: 100dp; }
+#hd_era { left: 553.15dp; width: 50dp; }
+#hd_ping { left: 603.15dp; width: 60dp; }
+#hd_servertypeLabel { left: 663.15dp; width: 85.65dp; }
+.slbtn { position: absolute; width: 199dp; height: 19dp; }
+.slbtn .caption { position: absolute; left: 12dp; top: 0.31dp; width: 180dp; height: 19dp; text-align: center; }
+#bt_refresh { left: 396dp; top: 575dp; }
+#bt_join { left: 598dp; top: 575dp; }
+#bt_passok { left: 450dp; top: 325dp; }
+#bt_passback { left: 146dp; top: 325dp; }
+.slpt { position: absolute; left: 150dp; top: 250.17dp; }
+input.text.slpe { position: absolute; left: 150dp; top: 280dp; width: 500dp; height: 40dp; padding-top: 10.81dp; }
+.sldd { left: 13dp; top: 61.5dp; width: 207dp; height: 17dp; }
+.sldd .dd-face { top: 3.19dp; width: 207dp; height: 10.62dp; }
+.sldd .dd-face .dd-art { top: -3.19dp; }
+.sldd .dd-rim { width: 207dp; height: 3.19dp; }
+.sldd .dd-rim.dd-low { top: 13.81dp; }
+.sldd .dd-low .dd-art { top: -13.81dp; }
+.sldd .dd-art { width: 207dp; height: 17dp; }
+select.slsrc { position: absolute; left: 13dp; top: 61.5dp; width: 207dp; height: 17dp; z-index: 2; }
+select.slsrc selectarrow { width: 207dp; height: 17dp; decorator: none; }
+select.slsrc selectvalue { left: 12dp; top: 0.28dp; width: 190dp; height: 17dp; text-align: center; }
+select.slsrc selectbox { margin-left: 2dp; margin-top: 1.5dp; width: 170dp; height: 50dp; padding-top: 8dp; }
+select.slsrc option { width: 170dp; height: 15dp; padding-left: 10dp; padding-top: 2.35dp; }
+select.slsrc:focus + .sldd { animation: 0.35s linear-in-out infinite alternate accent-pulse; }
+select.slsrc:focus + .sldd .dd-art { image-color: #FFFFFF; }
+</style>
+</head>
+<body data-model="mp_sessionlist">
+<div class="pctitle-left text gamefont_tiny">{{v.title_profile}}</div>
+<div class="pctitle-right text gamefont_tiny">{{v.title_version}}</div>
+<div class="gamefont_medium">
+<div class="trow" style="top: 13.5dp;">
+<div class="tab" data-for="t : v.tabs1" data-attr-id="'tb_1_' + t.id" data-visible="t.show" data-class-sel="t.sel" data-class-tsmall="t.id == '_tab_mini' || t.id == '_tab_quit'" data-class-tgap="t.id == '_tab_mini'" data-style-opacity="t.a" data-event-click="call('tab')"><div class="tabcap"><div class="caption text">{{t.text}}</div></div></div>
+</div>
+<div class="trow trow2" style="top: 35.5dp;">
+<div class="tab" data-for="t : v.tabs2" data-attr-id="'tb_2_' + t.id" data-visible="t.show" data-class-sel="t.sel" data-style-opacity="t.a" data-event-click="call('tab')"><div class="tabcap"><div class="caption text">{{t.text}}</div></div></div>
+</div>
+</div>
+<div style="position: absolute; left: 0dp; top: 0dp; width: 800dp; height: 600dp;" data-style-filter="v.fade &lt; 1 ? 'opacity(' + v.fade + ')' : 'none'">
+<div class="window slw1" data-visible="v.m_show"></div>
+<div class="wtitle slt slt1 gamefont_super_tiny" data-visible="v.m_show"><div class="caption text">{{v.m_title}}</div></div>
+<div class="window slw2" data-visible="v.i_show"></div>
+<div class="wtitle slt slt2 gamefont_super_tiny" data-visible="v.i_show"><div class="caption text">{{v.i_title}}</div></div>
+<div class="window slw3" data-visible="v.p_show"></div>
+<div class="wtitle slt slt3 gamefont_super_tiny" data-visible="v.p_show"><div class="caption text">{{v.p_title}}</div></div>
+<div class="gamefont_super_tiny" data-visible="v.f_show">
+<input type="text" class="text sleb" id="eb_gamename" maxlength="20" data-value="v.fname" data-event-focus="call('ebfocus')" data-event-blur="call('ebblur')"/>
+<input type="text" class="text sleb" id="eb_numplayers" maxlength="2" data-value="v.fnum" data-event-focus="call('ebfocus')" data-event-blur="call('ebblur')"/>
+<input type="text" class="text sleb" id="eb_ping" maxlength="4" data-value="v.fping" data-event-focus="call('ebfocus')" data-event-blur="call('ebblur')"/>
+<select class="slsel" id="fl_mapname" data-value="v.fmap" data-event-focus="call('sfocus')" data-event-blur="call('sblur')"><option class="gamefont_super_tiny" data-for="o : v.maps" data-attr-value="o.n"><div class="slopt"><div class="text">{{o.text}}</div></div></option></select>
+<div class="window slfw slfm"></div>
+<select class="slsel" id="fl_gamemode" data-value="v.fmode" data-event-focus="call('sfocus')" data-event-blur="call('sblur')"><option class="gamefont_super_tiny" data-for="o : v.modes" data-attr-value="o.n"><div class="slopt"><div class="text">{{o.text}}</div><div class="listicon" data-if="o.icon != ''" data-style-decorator="'image(lvl:' + o.icon + ' fill)'"></div></div></option></select>
+<div class="window slfw slfg"></div>
+<select class="slsel" id="fl_era" data-value="v.fera" data-event-focus="call('sfocus')" data-event-blur="call('sblur')"><option class="gamefont_super_tiny" data-for="o : v.eras" data-attr-value="o.n"><div class="slopt"><div class="text">{{o.text}}</div><div class="listicon" data-if="o.icon != ''" data-style-decorator="'image(lvl:' + o.icon + ' fill)'"></div></div></option></select>
+<div class="window slfw slfe"></div>
+<select class="slsel" id="fl_servertypeLabel" data-visible="v.fs_show" data-value="v.fsrv" data-event-focus="call('sfocus')" data-event-blur="call('sblur')"><option class="gamefont_super_tiny" data-for="o : v.srvs" data-attr-value="o.n"><div class="slopt"><div class="text">{{o.text}}</div></div></option></select>
+<div class="window slfw slfs" data-visible="v.fs_show"></div>
+<div class="text slft slft1">{{v.fm_text}}</div>
+<div class="text slft slft2">{{v.fg_text}}</div>
+<div class="text slft slft3">{{v.fe_text}}</div>
+<div class="text slft slft4" data-visible="v.fs_show">{{v.fs_text}}</div>
+</div>
+<div class="scrolllist sll sll1 gamefont_super_tiny" id="ls_m" data-visible="v.m_show">
+<div class="listrow slr" data-for="r : v.rows" data-attr-id="'li_m_' + r.n" data-event-click="call('row')">
+<div class="list-cursor slcur" data-if="r.sel"></div>
+<div class="list-hilight slcur"></div>
+<div class="slcells"><div class="text slc1">{{r.name}}</div><div class="text slc2">{{r.np}}</div><div class="text slc3" data-class-cryellow="r.myel">{{r.map}}</div><div class="text slc4">{{r.mode}}</div><div class="text slc5">{{r.era}}</div><div class="text slc6">{{r.ping}}</div><div class="text slc7">{{r.srv}}</div></div>
+<div class="slera" data-if="r.et != ''" data-style-decorator="'image(lvl:' + r.et + ' fill)'"></div>
+<div class="sllock" data-if="r.lt != ''" data-style-decorator="'image(lvl:' + r.lt + ' fill)'"></div>
+</div>
+</div>
+<div class="scrolllist sll sll2 gamefont_super_tiny" id="ls_i" data-visible="v.i_show">
+<div class="listrow slr" data-for="r : v.irows" data-attr-id="'li_i_' + r.n" data-event-click="call('row')">
+<div class="list-cursor slcur" data-if="r.sel"></div>
+<div class="list-hilight slcur"></div>
+<div class="text slit">{{r.text}}</div>
+</div>
+</div>
+<div class="scrolllist sll sll3 gamefont_super_tiny" id="ls_p" data-visible="v.p_show">
+<div class="listrow slr" data-for="r : v.prows" data-attr-id="'li_p_' + r.n" data-event-click="call('row')">
+<div class="list-cursor slcur" data-if="r.sel"></div>
+<div class="list-hilight slcur"></div>
+<div class="text slpn">{{r.text}}</div>
+<div class="text slpv slpv1">{{r.pts}}</div>
+<div class="text slpv slpv2">{{r.k}}</div>
+<div class="text slpv slpv3">{{r.d}}</div>
+<div class="text slpv slpv4">{{r.hp}}</div>
+</div>
+</div>
+<div class="slpi slpi1" data-visible="v.p_show"></div>
+<div class="slpi slpi2" data-visible="v.p_show"></div>
+<div class="slpi slpi3" data-visible="v.p_show"></div>
+<div class="slpi slpi4" data-visible="v.p_show"></div>
+<div class="gamefont_medium">
+<div class="button slbtn" id="bt_refresh" data-visible="v.ref_show" data-class-focus="v.hot == 'bt_refresh'" data-event-click="call('press')"><div class="caption text">{{v.ref_text}}</div></div>
+<div class="button slbtn" id="bt_join" data-visible="v.join_show" data-class-focus="v.hot == 'bt_join'" data-event-click="call('press')"><div class="caption text">{{v.join_text}}</div></div>
+<div class="button slbtn" id="bt_passok" data-visible="v.pass_show" data-class-focus="v.hot == 'bt_passok'" data-event-click="call('press')"><div class="caption text">{{v.ok_text}}</div></div>
+<div class="button slbtn" id="bt_passback" data-visible="v.pass_show" data-class-focus="v.hot == 'bt_passback'" data-event-click="call('press')"><div class="caption text">{{v.cancel_text}}</div></div>
+</div>
+</div>
+<div class="gamefont_super_tiny" data-visible="v.h_show">
+<div class="slhd" id="hd_favorite" data-visible="v.hs_favorite" data-event-click="call('head')"><div class="text">{{v.ht_favorite}}</div></div>
+<div class="slhd" id="hd_gamename" data-visible="v.hs_gamename" data-event-click="call('head')"><div class="text">{{v.ht_gamename}}</div></div>
+<div class="slhd" id="hd_numplayers" data-visible="v.hs_numplayers" data-event-click="call('head')"><div class="text">{{v.ht_numplayers}}</div></div>
+<div class="slhd" id="hd_mapname" data-visible="v.hs_mapname" data-event-click="call('head')"><div class="text">{{v.ht_mapname}}</div></div>
+<div class="slhd" id="hd_gamemode" data-visible="v.hs_gamemode" data-event-click="call('head')"><div class="text">{{v.ht_gamemode}}</div></div>
+<div class="slhd" id="hd_era" data-visible="v.hs_era" data-event-click="call('head')"><div class="text">{{v.ht_era}}</div></div>
+<div class="slhd" id="hd_ping" data-visible="v.hs_ping" data-event-click="call('head')"><div class="text">{{v.ht_ping}}</div></div>
+<div class="slhd" id="hd_servertypeLabel" data-visible="v.hs_servertypelabel" data-event-click="call('head')"><div class="text">{{v.ht_servertypelabel}}</div></div>
+</div>
+<div class="slfi slfi1" data-visible="v.fei_show" data-style-decorator="'image(lvl:' + v.fei_tex + ' fill)'"></div>
+<div class="slfi slfi2" data-visible="v.fgi_show" data-style-decorator="'image(lvl:' + v.fgi_tex + ' fill)'"></div>
+<div class="gamefont_tiny">
+<div class="text" data-if="v.la_show" style="position: absolute; left: 5dp; top: 540.35dp;">{{v.la_text}}</div>
+<div class="text" data-if="v.lb_show" style="position: absolute; left: 5dp; top: 552.35dp;">{{v.lb_text}}</div>
+</div>
+<div class="gamefont_small">
+<select class="slsrc" id="bt_source" data-visible="v.src_show" data-value="v.src" data-event-focus="call('sfocus')" data-event-blur="call('sblur')"><option class="gamefont_super_tiny" data-for="o : v.srcs" data-attr-value="o.n">{{o.text}}</option></select>
+<div class="dropdown sldd" data-visible="v.src_show"><div class="dd-face"><div class="dd-art"></div></div><div class="dd-rim"><div class="dd-art"></div></div><div class="dd-rim dd-low"><div class="dd-art"></div></div></div>
+</div>
+<div data-visible="v.pass_show">
+<div class="text gamefont_large slpt">{{v.pass_title}}</div>
+<div class="gamefont_medium"><input type="password" class="text slpe" id="eb_pass" maxlength="31" data-value="v.pass" data-event-focus="call('ebfocus')" data-event-blur="call('ebblur')"/></div>
+</div>
+</body>
+</rml>

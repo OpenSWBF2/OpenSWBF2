@@ -230,14 +230,20 @@ function ListManager_fnScrollbarClick(this)
 	-- If we click outside of the slider, then just do a pageup/down
 	-- Otherwise, we need to drag it. this.fHitY is a % into the slider,
 	-- not a pixel position.
-	if(this.fSliderYBot < this.fHitY) then
-		ListManager_fnPageDown(this,this.Contents,this.Layout)
-		return
-	end
+	if(gMouseListBoxSliderHeld ~= "tab") then
+		gMouseListBoxSliderHeld = "page"
+		if(this.fSliderYBot < this.fHitY) then
+			ListManager_fnPageDown(this,this.Contents,this.Layout)
+			return
+		end
 
-	if(this.fSliderYTop > this.fHitY) then
-		ListManager_fnPageUp(this,this.Contents,this.Layout)
-		return
+		if(this.fSliderYTop > this.fHitY) then
+			ListManager_fnPageUp(this,this.Contents,this.Layout)
+			return
+		end
+
+		gMouseListBoxSliderHeld = "tab"
+		this.fGrabY = this.fHitY - (this.fSliderYTop + this.fSliderYBot) * 0.5
 	end
 
 	-- Must be on the slider to get here. Check to see if these are still valid
@@ -246,7 +252,7 @@ function ListManager_fnScrollbarClick(this)
 -- 	end
 
 	-- Now, try and center the listbox around the click position
-	ClickPos = math.floor(this.fHitY * n + 1) - math.floor(this.Layout.showcount * 0.5)
+	ClickPos = math.floor((this.fHitY - this.fGrabY) * n - this.Layout.showcount * 0.5 + 1.5)
 	ClickPos = math.min(n, ClickPos)
 	ClickPos = math.max(1, ClickPos)
 	this.Layout.FirstShownIdx = ClickPos
@@ -559,37 +565,4 @@ end
 -- Returns the listbox with 'focus'
 function ListManager_fnGetFocus()
 	return gListManager_FocusListbox
-end
-
-function ListManager_fnUiRows(layout, count, fnRow)
-	if(not gUi_bCapable) then
-		return {}, 0, 0
-	end
-	local first = layout.FirstShownIdx or 1
-	local shown = math.min(layout.showcount, count)
-	local items = {}
-	local i
-	for i = 1, layout.showcount do
-		local idx = first + i - 1
-		local row = nil
-		if(i <= shown) then
-			row = fnRow(idx, idx == layout.SelectedIdx,
-				layout.CursorIdx ~= nil and layout.CursorIdx ~= layout.SelectedIdx and idx == layout.CursorIdx)
-		end
-		if(row) then
-			row.show = true
-		else
-			row = { n = 0, show = false, sel = false, hover = false }
-		end
-		items[i] = row
-	end
-	local top = 0
-	local bot = 0
-	if(layout.slider and count > 0) then
-		local height = layout.showcount * (layout.yHeight + layout.ySpacing)
-		top = height * ((first - 1) / count)
-		bot = height * ((first - 1 + shown) / count)
-		bot = math.max(bot, top + 6)
-	end
-	return items, top, bot - top
 end

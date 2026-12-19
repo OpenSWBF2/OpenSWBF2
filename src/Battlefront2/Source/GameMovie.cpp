@@ -181,7 +181,7 @@ void GameMovie::Open()
         return;
     }
 #endif
-    if (GameMovie::sUseMovies)
+    if (GameMovie::sUseMovies && sFilename)
     {
         Open(sFilename, sFilename + strlen(sFilename), GameMovie::sDataHeap, GameMovie::sTextureHeap);
     }

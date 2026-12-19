@@ -3,6 +3,7 @@
 #include <stddef.h>
 #include "RedInterfaceElement.h"
 
+class PblBox;
 class RedModel;
 
 // VTABLE: SWBF2 0x00773148
@@ -50,6 +51,8 @@ public:
     bool FindModel();
     unsigned int GetRenderFlags() const;
     void LocalToWorld(PblMatrix& mMatrix) const;
+    void GetDrawMatrix(const PblMatrix& mContext, PblMatrix& rWorld) const;
+    const PblBox* GetLocalBounds();
 
 protected:
 

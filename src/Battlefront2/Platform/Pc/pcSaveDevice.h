@@ -40,6 +40,7 @@ public:
     static bool ReadLastProfile(unsigned short* pName, unsigned int uiChars);
     static void WriteLastProfile(const unsigned short* pName);
     static bool ClaimLastProfile();
+    static bool ModSettingsPath(const unsigned short* pName, wchar_t* path, const wchar_t* ext);
 private:
     void EmptyFileList();
 public:

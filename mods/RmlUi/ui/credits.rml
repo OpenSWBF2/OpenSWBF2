@@ -1,0 +1,20 @@
+<rml>
+<head>
+<link type="text/rcss" href="shell.rcss"/>
+</head>
+<body data-model="credits">
+<div class="crview">
+<div class="crplane">
+<div class="crclip">
+<div id="cr_lines" class="crlines" data-style-animation="v.anim == '' ? 'none' : v.anim">
+<div class="crl" data-for="l : v.cl1" data-style-margin-bottom="(l.g * 1) + 'dp'"><div class="text wrapt" data-class-gamefont_large="l.f == 1" data-class-gamefont_medium="l.f == 2" data-class-gamefont_small="l.f == 3" data-class-gamefont_tiny="l.f == 4" data-class-cryellow="l.y">{{l.t}}</div></div>
+<div class="crl" data-for="l : v.cl2" data-style-margin-bottom="(l.g * 1) + 'dp'"><div class="text wrapt" data-class-gamefont_large="l.f == 1" data-class-gamefont_medium="l.f == 2" data-class-gamefont_small="l.f == 3" data-class-gamefont_tiny="l.f == 4" data-class-cryellow="l.y">{{l.t}}</div></div>
+<div class="crl" data-for="l : v.cl3" data-style-margin-bottom="(l.g * 1) + 'dp'"><div class="text wrapt" data-class-gamefont_large="l.f == 1" data-class-gamefont_medium="l.f == 2" data-class-gamefont_small="l.f == 3" data-class-gamefont_tiny="l.f == 4" data-class-cryellow="l.y">{{l.t}}</div></div>
+<div class="crl" data-for="l : v.cl4" data-style-margin-bottom="(l.g * 1) + 'dp'"><div class="text wrapt" data-class-gamefont_large="l.f == 1" data-class-gamefont_medium="l.f == 2" data-class-gamefont_small="l.f == 3" data-class-gamefont_tiny="l.f == 4" data-class-cryellow="l.y">{{l.t}}</div></div>
+</div>
+</div>
+</div>
+</div>
+<div id="bt_back" class="bottom button back gamefont_medium" data-class-focus="v.focus_back"><div class="caption text">{{v.text_back}}</div></div>
+</body>
+</rml>

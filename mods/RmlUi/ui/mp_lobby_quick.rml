@@ -1,0 +1,11 @@
+<rml>
+<head>
+<link type="text/rcss" href="shell.rcss"/>
+<style>
+.lqt { position: absolute; left: 170dp; top: 190.9dp; width: 460dp; text-align: center; }
+</style>
+</head>
+<body data-model="mp_lobby_quick">
+<div class="text gamefont_large lqt" data-visible="v.l_show">{{v.l_text}}</div>
+</body>
+</rml>

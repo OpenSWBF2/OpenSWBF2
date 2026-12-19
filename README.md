@@ -42,6 +42,8 @@ The build automatically finds the Steam install's GameData through Steam's regis
 
 More than one instance can run at once; they share the settings and save files, and a second instance given the same `-log` file writes to one with its process id in the name.
 
+Each run keeps the previous five `-log` files, newest first, as `name.1.log` to `name.5.log`. `-logkeep N` changes the count, and `-logkeep 0` turns this off.
+
 ## Layout dump
 
 `-layoutdump <file> <turn> <screen>` writes the screen rectangle of every interface and HUD element to `<file>` at simulation turn `<turn>` and exits. `<screen>` is the script screen that must be current (`ifs_sideselect1` is the team select screen), or `-` for whatever is up. It works with `-norender`, so no window is needed. `tools\layoutdump.py draw` outlines a dump as a PNG and `tools\layoutdump.py diff` compares two dumps; the file format is in its header.

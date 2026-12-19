@@ -319,192 +319,281 @@ function ifs_mp_leaderboard_fnListScroll( this, direction )
 	end	
 end
 
-function ifs_mp_leaderboard_fnUiEnter(this)
-	gUi_fnEnter(this, "mp_leaderboard.rml", "ifs_mp_leaderboard")
-	this.uiButtons = { player = this.filter_buttons.player, top = this.filter_buttons.top, mode = this.mode_button }
-	gUi_fnViews(this)
+ifs_mp_leaderboard_iUiMax = 256
+
+function ifs_mp_leaderboard_fnUiStr(s)
+	if(type(s) ~= "string") then
+		s = s and tostring(s) or ""
+	end
+	return ScriptCB_getlocalizestr(s, 1) or ScriptCB_tounicode(s)
 end
 
-function ifs_mp_leaderboard_fnUiText(id, text, font, valign, align, sw, sh)
-	local ox, oy = gUi_fnOrigin(text, sw, sh)
-	return {
-		id = gUi_fnUStr(id),
-		show = gUi_fnWant(text) and true or false,
-		text = gUi_fnObjText(text),
-		l = ox + text.x,
-		t = gUi_fnTextTop(font, oy + text.y, text.uiTextH, valign),
-		w = text.uiTextW,
-		al = align,
-	}
+function ifs_mp_leaderboard_fnUiMainRow(Data)
+	return { rank = ifs_mp_leaderboard_fnUiStr(Data.rankfield), name = ifs_mp_leaderboard_fnUiStr(Data.namefield),
+		rating = ifs_mp_leaderboard_fnUiStr(Data.ratingfield) }
 end
 
-function ifs_mp_leaderboard_fnUiRows(lb, layout, fnRow)
-	local bShow = gUi_fnWant(lb)
-	local count = table.getn(lb.Contents or {})
-	local first = layout.FirstShownIdx or 1
+function ifs_mp_leaderboard_fnUiDetailRow(Data)
+	return { name = ifs_mp_leaderboard_fnUiStr(Data.name), value = ifs_mp_leaderboard_fnUiStr(Data.value or "") }
+end
+
+function ifs_mp_leaderboard_fnUiSame(a, b)
+	local n = table.getn(a)
+	if(n ~= table.getn(b)) then
+		return nil
+	end
+	local i, k, v
+	for i = 1, n do
+		for k, v in pairs(a[i]) do
+			if(b[i][k] ~= v) then
+				return nil
+			end
+		end
+	end
+	return 1
+end
+
+function ifs_mp_leaderboard_fnUiList(this, h, key, lb, fnRow, prefix)
+	local st = this.uiLists[key]
+	local contents = (gUi_fnWant(lb) and lb.Contents) or {}
+	local sel = lb.Layout.SelectedIdx
+	local n = table.getn(contents)
+	if(n > ifs_mp_leaderboard_iUiMax) then
+		if(not st.capped) then
+			st.capped = 1
+			print("ifs_mp_leaderboard: " .. key .. " holds " .. n .. " records; a list may hold at most " ..
+				ifs_mp_leaderboard_iUiMax .. ", so the rest are not shown")
+		end
+		n = ifs_mp_leaderboard_iUiMax
+	end
 	local rows = {}
 	local i
-	for i = 1, layout.showcount do
-		local row = lb[i]
-		local rec = fnRow(row)
-		rec.n = first + i - 1
-		rec.show = (bShow and IFObj_fnGetVis(row)) and true or false
-		rec.hit = (bShow and count > 0) and true or false
-		rec.sel = (rec.n == layout.SelectedIdx)
-		rows[i] = rec
+	for i = 1, n do
+		local r = fnRow(contents[i])
+		r.n = i
+		r.sel = (i == sel)
+		rows[i] = r
 	end
-	return rows
+	if(not st.rows or not ifs_mp_leaderboard_fnUiSame(rows, st.rows)) then
+		if(not ScriptCB_UiSetList(h, key, rows)) then
+			return nil
+		end
+		st.rows = rows
+	end
+	if(sel ~= st.sel) then
+		st.sel = sel
+		if(sel and rows[sel]) then
+			st.scroll = prefix .. sel
+		end
+	end
+	return 1
 end
 
-function ifs_mp_leaderboard_fnUiMain(this, h, sw, sh, frames, bars)
-	local lb = this.listbox
-	local layout = leaderboard_listbox_layout
-	local ox, oy = gUi_fnOrigin(lb, sw, sh)
-	local r1 = lb[1]
-	local cx, cy = gUi_fnGeo(h, "m", lb, layout, r1.rankfield, ox, oy, "gamefont_tiny")
-	local x0 = cx + r1.x
-	ScriptCB_UiSet(h, "m_w1", gUi_fnCol(h, "m_c1", x0, r1.rankfield))
-	ScriptCB_UiSet(h, "m_w2", gUi_fnCol(h, "m_c2", x0, r1.namefield))
-	ScriptCB_UiSet(h, "m_w3", gUi_fnCol(h, "m_c3", x0, r1.ratingfield))
-	local rows = ifs_mp_leaderboard_fnUiRows(lb, layout, function(row)
-		return {
-			rank = gUi_fnNet(row.rankfield),
-			name = gUi_fnNet(row.namefield),
-			rating = gUi_fnNet(row.ratingfield),
-		}
-	end)
-	local bShow = gUi_fnWant(lb)
-	gUi_fnFrames(lb, cx, cy, bShow, frames)
-	table.insert(bars, gUi_fnBar("m", lb, layout, cx, cy, bShow))
-	return rows, gUi_fnWin(lb, ox, oy, "gamefont_super_tiny")
+function ifs_mp_leaderboard_fnUiText(h, key, text)
+	ScriptCB_UiSet(h, key .. "_show", gUi_fnWant(text) and true or false)
+	ScriptCB_UiSet(h, key, gUi_fnObjText(text))
 end
 
-function ifs_mp_leaderboard_fnUiDetail(this, h, sw, sh, frames, bars)
-	local lb = this.detail_listbox
-	local layout = ifs_mp_leaderboard_details_listbox_layout
-	local ox, oy = gUi_fnOrigin(lb, sw, sh)
-	local r1 = lb[1]
-	local cx, cy = gUi_fnGeo(h, "e", lb, layout, r1.name1, ox, oy, "gamefont_tiny")
-	local x0 = cx + r1.x
-	ScriptCB_UiSet(h, "e_w1", gUi_fnCol(h, "e_c1", x0, r1.name1))
-	ScriptCB_UiSet(h, "e_w2", gUi_fnCol(h, "e_c2", x0, r1.value1))
-	local rows = ifs_mp_leaderboard_fnUiRows(lb, layout, function(row)
-		return {
-			name = gUi_fnNet(row.name1),
-			value = gUi_fnNet(row.value1),
-		}
-	end)
-	local bShow = gUi_fnWant(lb)
-	gUi_fnFrames(lb, cx, cy, bShow, frames)
-	table.insert(bars, gUi_fnBar("e", lb, layout, cx, cy, bShow))
-	local win = gUi_fnWin(lb, ox, oy, "gamefont_super_tiny")
-	win.show = bShow and true or false
-	return rows, win
+function ifs_mp_leaderboard_fnUiBtn(h, key, btn, bShow)
+	ScriptCB_UiSet(h, key .. "_show", (bShow and gUi_fnWant(btn)) and true or false)
+	ScriptCB_UiSet(h, key .. "_text", gUi_fnObjText(btn.label))
 end
 
-function ifs_mp_leaderboard_fnUiModeList(this, h, sw, sh, frames)
-	local lb = this.mode_listbox
-	local layout = ifs_mp_leaderboard_mode_listbox_layout
-	local ox, oy = gUi_fnOrigin(lb, sw, sh)
-	local r1 = lb[1]
-	local cx, cy = gUi_fnGeo(h, "o", lb, layout, r1.NameStr, ox, oy, "gamefont_tiny")
-	ScriptCB_UiSet(h, "o_w1", gUi_fnCol(h, "o_c1", cx + r1.x, r1.NameStr))
-	local bShow = gUi_fnWant(lb)
-	ScriptCB_UiSet(h, "ol_show", bShow and true or false)
-	ScriptCB_UiSet(h, "ol_l", cx - lb.width * 0.5)
-	ScriptCB_UiSet(h, "ol_t", cy - lb.height * 0.5)
-	ScriptCB_UiSet(h, "ol_w", lb.width)
-	ScriptCB_UiSet(h, "ol_h", lb.height)
-	local rows = ifs_mp_leaderboard_fnUiRows(lb, layout, function(row)
-		return { text = IFObj_fnGetVis(row.NameStr) and gUi_fnObjText(row.NameStr) or gUi_fnText("") }
-	end)
-	gUi_fnFrames(lb, cx, cy, bShow, frames)
-	return rows
+function ifs_mp_leaderboard_fnUiFocus(this, h)
+	local hot = ""
+	local key, value
+	for key, value in pairs(this.uiButtons) do
+		if(this.CurButton and value.tag == this.CurButton and gUi_fnWant(value)) then
+			hot = "bt_" .. key
+		end
+	end
+	ScriptCB_UiSet(h, "hot", gUi_fnUStr(hot))
+	if(gCurPopup or this.uiSelFocus) then
+		return
+	end
+	gUi_fnFocus(this, hot)
 end
 
 function ifs_mp_leaderboard_fnUiSync(this)
 	if(not this.bUi) then
 		return
 	end
+	ifs_mp_leaderboard_fnUiModeApply(this)
 	local h = this.uiHandle
-	local sw, sh = ScriptCB_GetSafeScreenInfo()
-	local frames = {}
-	local oframes = {}
-	local bars = {}
-	local rows, mwin = ifs_mp_leaderboard_fnUiMain(this, h, sw, sh, frames, bars)
-	local erows, ewin = ifs_mp_leaderboard_fnUiDetail(this, h, sw, sh, frames, bars)
-	local orows = ifs_mp_leaderboard_fnUiModeList(this, h, sw, sh, oframes)
-	local fb = this.filter_buttons
-	local fx, fy = gUi_fnOrigin(fb, sw, sh)
-	fx = fx + (fb.x or 0)
-	fy = fy + (fb.y or 0)
-	local bFb = gUi_fnWant(fb)
-	local btns = {
-		gUi_fnSmallButtonRecord("player", fb.player, fx, fy, bFb),
-		gUi_fnSmallButtonRecord("top", fb.top, fx, fy, bFb),
-	}
-	local texts = {
-		ifs_mp_leaderboard_fnUiText("rank", this.rankTitle, "gamefont_small", "vcenter", 0, sw, sh),
-		ifs_mp_leaderboard_fnUiText("name", this.nameTitle, "gamefont_small", "vcenter", 1, sw, sh),
-		ifs_mp_leaderboard_fnUiText("rating", this.ratingTitle, "gamefont_small", "vcenter", 2, sw, sh),
-		ifs_mp_leaderboard_fnUiText("size", this.BoardSize_Text, "gamefont_small", "bottom", 1, sw, sh),
-		ifs_mp_leaderboard_fnUiText("num", this.BoardSize_Num, "gamefont_small", "top", 1, sw, sh),
-	}
-	local bLists = ScriptCB_UiSetList(h, "rows", rows)
-	bLists = ScriptCB_UiSetList(h, "erows", erows) and bLists
-	bLists = ScriptCB_UiSetList(h, "orows", orows) and bLists
-	bLists = ScriptCB_UiSetList(h, "frames", frames) and bLists
-	bLists = ScriptCB_UiSetList(h, "oframes", oframes) and bLists
-	bLists = ScriptCB_UiSetList(h, "bars", bars) and bLists
-	bLists = ScriptCB_UiSetList(h, "wins", { mwin, ewin }) and bLists
-	bLists = ScriptCB_UiSetList(h, "btns", btns) and bLists
-	bLists = ScriptCB_UiSetList(h, "texts", texts) and bLists
+	local bLists = ifs_mp_leaderboard_fnUiList(this, h, "rows", this.listbox, ifs_mp_leaderboard_fnUiMainRow, "li_m_")
+	bLists = ifs_mp_leaderboard_fnUiList(this, h, "erows", this.detail_listbox, ifs_mp_leaderboard_fnUiDetailRow, "li_e_") and
+		bLists
 	bLists = ScriptCB_UiSetList(h, "tabs1", ifelem_tabmanager_fnUiTabs(this, gPCMainTabsLayout, nil)) and bLists
 	bLists = ScriptCB_UiSetList(h, "tabs2", ifelem_tabmanager_fnUiTabs(this, gPCMultiPlayerTabsLayout, 1)) and bLists
 	if(not bLists) then
 		gUi_fnRefused(this)
 		return
 	end
-	local dt = this.Download_Text
-	local dx, dy = gUi_fnOrigin(dt, sw, sh)
-	ScriptCB_UiSet(h, "dl_show", gUi_fnWant(dt) and true or false)
-	ScriptCB_UiSet(h, "dl_text", gUi_fnObjText(dt))
-	ScriptCB_UiSet(h, "dl_l", dx + dt.x)
-	ScriptCB_UiSet(h, "dl_t", dy + dt.y)
-	ScriptCB_UiSet(h, "dl_w", dt.uiTextW)
 	ScriptCB_UiSet(h, "title_profile", this.uiTitleProfile or gUi_fnText(""))
 	ScriptCB_UiSet(h, "title_version", this.uiTitleVersion or gUi_fnText(""))
-	ScriptCB_UiSet(h, "fh_med", ScriptCB_GetFontHeight("gamefont_medium"))
-	gUi_fnLoginAs(this, h, sw, sh)
-	gUi_fnDropButton(h, "md", this.mode_button, sw, sh, "gamefont_medium")
-end
-
-function ifs_mp_leaderboard_fnUiMap(this, target)
-	local id = this.uiHover
-	if(not id) then
-		return
+	ScriptCB_UiSet(h, "m_show", gUi_fnWant(this.listbox) and true or false)
+	ScriptCB_UiSet(h, "e_show", gUi_fnWant(this.detail_listbox) and true or false)
+	ScriptCB_UiSet(h, "e_title", gUi_fnText(this.detail_listbox.titleText or ""))
+	ifs_mp_leaderboard_fnUiText(h, "h_rank", this.rankTitle)
+	ifs_mp_leaderboard_fnUiText(h, "h_name", this.nameTitle)
+	ifs_mp_leaderboard_fnUiText(h, "h_rating", this.ratingTitle)
+	ScriptCB_UiSet(h, "sz_show", gUi_fnWant(this.BoardSize_Text) and true or false)
+	ScriptCB_UiSet(h, "sz_text", gUi_fnObjText(this.BoardSize_Text))
+	ScriptCB_UiSet(h, "num_show", gUi_fnWant(this.BoardSize_Num) and true or false)
+	ScriptCB_UiSet(h, "num_text", gUi_fnObjText(this.BoardSize_Num))
+	ScriptCB_UiSet(h, "dl_show", gUi_fnWant(this.Download_Text) and true or false)
+	ScriptCB_UiSet(h, "dl_text", gUi_fnObjText(this.Download_Text))
+	local fb = this.filter_buttons
+	local bFb = gUi_fnWant(fb)
+	ifs_mp_leaderboard_fnUiBtn(h, "player", fb.player, bFb)
+	ifs_mp_leaderboard_fnUiBtn(h, "top", fb.top, bFb)
+	local i
+	for i = 1, 2 do
+		local k = gUi_tLoginAsKeys[i]
+		local t = this[k[1]]
+		ScriptCB_UiSet(h, k[2], gUi_fnWant(t) and true or false)
+		ScriptCB_UiSet(h, k[3], gUi_fnObjText(t))
 	end
-	local _, _, kind, rest = string.find(id, "^(%a%a)_(.+)$")
-	local _, _, which, n = string.find(rest or "", "^(%a)_(%d+)$")
-	local lists = { m = this.listbox, e = this.detail_listbox, o = this.mode_listbox }
-	if(kind == "li" and which) then
-		gUi_fnListHit(lists[which], tonumber(n))
-	elseif(kind == "ls") then
-		local lb = lists[rest]
-		if(lb and lb.Contents and table.getn(lb.Contents) > 0 and lb.sliderbg) then
-			HandleMouse_ListboxSlider_Apply(lb, this.uiHoverX, this.uiHoverY)
+	ScriptCB_UiSet(h, "md_show", gUi_fnWant(this.mode_button) and true or false)
+	ScriptCB_UiSet(h, "mode", this.uiModePending or this.iGameMode)
+	ifs_mp_leaderboard_fnUiFocus(this, h)
+	local lists = { rows = "ls_m", erows = "ls_e" }
+	local key, id
+	for key, id in pairs(lists) do
+		local st = this.uiLists[key]
+		if(st.scroll) then
+			ScriptCB_UiScroll(h, id, st.scroll)
+			st.scroll = nil
 		end
-	elseif(not gUi_fnMapCommon(this, target, kind, rest)) then
-		ifelem_tabmanager_fnUiMap(this, kind, rest)
 	end
 end
 
-function ifs_mp_leaderboard_fnUiMouse(this, x, y)
-	if(not this.bUi) then
-		gIFShellScreenTemplate_fnHandleMouse(this, x, y)
+function ifs_mp_leaderboard_fnUiPress(this, id)
+	local _, _, rest = string.find(id or "", "^bt_(.+)$")
+	local btn = rest and this.uiButtons[rest]
+	if(gCurPopup or not btn) then
 		return
 	end
-	gUi_fnMouse(this, x, y, gIFShellScreenTemplate_fnHandleMouse, ifs_mp_leaderboard_fnUiMap, this)
+	gMouseListBox = nil
+	gMouseOverImage = nil
+	gMouseOverButtonWindow = nil
+	gUi_fnButton(btn)
+	if(this.CurButton == btn.tag) then
+		this:Input_Accept()
+	end
+end
+
+function ifs_mp_leaderboard_fnUiRow(this, id)
+	local _, _, which, n = string.find(id or "", "^li_(%a)_(%d+)$")
+	local lists = { m = this.listbox, e = this.detail_listbox }
+	local lb = which and lists[which]
+	n = tonumber(n)
+	if(gCurPopup or not lb or not n or not gUi_fnWant(lb) or not lb.Contents or not lb.Contents[n]) then
+		return
+	end
+	SetCurButton(nil)
+	gMouseOverImage = nil
+	gMouseOverButtonWindow = nil
+	gMouseListBox = nil
+	gUi_fnListHit(lb, n)
+	if(gMouseListBox == lb) then
+		this:Input_Accept()
+	end
+	gMouseListBox = nil
+end
+
+function ifs_mp_leaderboard_fnUiHover(this, id)
+	if(gCurPopup) then
+		return
+	end
+	local _, _, rest = string.find(id or "", "^bt_(.+)$")
+	local before = this.CurButton
+	gUi_fnButton(rest and this.uiButtons[rest])
+	if(this.CurButton and this.CurButton ~= before) then
+		ScriptCB_SndPlaySound("shell_select_change")
+	end
+end
+
+function ifs_mp_leaderboard_fnUiMode(this, v)
+	this.uiModePending = tonumber(v)
+	ifs_mp_leaderboard_fnUiModeApply(this)
+end
+
+function ifs_mp_leaderboard_fnUiModeApply(this)
+	local idx = this.uiModePending
+	if(not idx or ScriptCB_UiSelectIsOpen(this.uiHandle, "bt_mode")) then
+		return
+	end
+	this.uiModePending = nil
+	if(gCurPopup or not idx or idx == this.iGameMode or idx < this.iGameModeMin or idx > this.iGameModeMax or
+		not gUi_fnWant(this.mode_button)) then
+		ScriptCB_UiSet(this.uiHandle, "mode", this.iGameMode)
+		return
+	end
+	ifs_mp_leaderboard_fnShowModeDropbox(this, 1)
+	ifs_mp_leaderboard_mode_listbox_layout.CursorIdx = idx
+	gMouseListBox = this.mode_listbox
+	ifs_mp_leaderboard_fnClickDropDownButtons(this)
+	gMouseListBox = nil
+end
+
+function ifs_mp_leaderboard_fnUiAccept(this)
+	local h = this.uiHandle
+	if(gUi_fnSelectOpen(this)) then
+		ScriptCB_UiSelectOpen(h, this.uiSelectOpen, false)
+		this.uiSelectOpen = nil
+		return 1
+	end
+	if(this.uiSelFocus) then
+		ScriptCB_SndPlaySound("shell_menu_ok")
+		if(ScriptCB_UiSelectOpen(h, this.uiSelFocus, true)) then
+			this.uiSelectOpen = this.uiSelFocus
+		end
+		return 1
+	end
+	return nil
+end
+
+function ifs_mp_leaderboard_fnUiEnter(this)
+	if(gUi_fnEnter(this, "mp_leaderboard.rml", "ifs_mp_leaderboard")) then
+		local h = this.uiHandle
+		this.uiButtons = { player = this.filter_buttons.player, top = this.filter_buttons.top, mode = this.mode_button }
+		this.uiFocusIds = {}
+		local key
+		for key, _ in pairs(this.uiButtons) do
+			this.uiFocusIds["bt_" .. key] = ifs_mp_leaderboard_fnUiHover
+		end
+		gUi_fnMenuTabIds(this, { gPCMainTabsLayout, gPCMultiPlayerTabsLayout })
+		this.uiCalls = {
+			tab = function(this, id) Form_UiTab(this, id) end,
+			press = ifs_mp_leaderboard_fnUiPress,
+			row = ifs_mp_leaderboard_fnUiRow,
+			sfocus = function(this, id)
+				this.uiFocused = id
+				this.uiSelFocus = id
+			end,
+			sblur = function(this, id)
+				if(this.uiFocused == id) then
+					this.uiFocused = nil
+				end
+				this.uiSelFocus = nil
+				this.uiSelectOpen = nil
+			end,
+		}
+		this.uiChange = { mode = ifs_mp_leaderboard_fnUiMode }
+		ScriptCB_UiWritable(h, "mode")
+		local modes = {}
+		local i
+		for i = this.iGameModeMin, this.iGameModeMax do
+			table.insert(modes, { n = i, text = gUi_fnText(LeaderBoard_GameMode_List[i].string) })
+		end
+		ScriptCB_UiSetList(h, "modes", modes)
+		this.uiLists = { rows = {}, erows = {} }
+		this.uiSelFocus = nil
+		this.uiSelectOpen = nil
+		this.uiModePending = nil
+	end
+	gUi_fnViews(this)
 end
 
 ifs_mp_leaderboard = NewIFShellScreen {
@@ -516,7 +605,8 @@ ifs_mp_leaderboard = NewIFShellScreen {
 	bg_texture= "iface_bg_1",
 	bNohelptext_backPC = 1,
 	OnUiEvent = gUi_fnOnEvent,
-	HandleMouse = ifs_mp_leaderboard_fnUiMouse,
+	HandleMouse = gUi_fnMenuMouse,
+	uiOwnsInput = 1,
 	uiParts = function(this)
 		return { this.BoardSize_Text, this.BoardSize_Num, this.Download_Text, this.rankTitle, this.nameTitle,
 			this.ratingTitle, this.listbox, this.detail_listbox, this.filter_buttons, this.mode_button, this.mode_listbox,
@@ -609,6 +699,9 @@ ifs_mp_leaderboard = NewIFShellScreen {
 
 	-- Accept button bumps the page
 	Input_Accept = function(this)
+		if(this.bUi and ifs_mp_leaderboard_fnUiAccept(this)) then
+			return
+		end
 		-- If the tab manager handled this event, then we're done
 		if((gPlatformStr == "PC") and
 		   ( ifelem_tabmanager_HandleInputAccept(this, gPCMainTabsLayout) or

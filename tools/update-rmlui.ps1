@@ -315,20 +315,33 @@ $rmlVendored = [string[]]$rmlFiles.ToArray()
 [Array]::Sort($rmlVendored, [StringComparer]::Ordinal)
 foreach ($f in $rmlVendored) { Copy-Rel $rmlSrc $rmlStage $f }
 $thinRel = 'Source\Core\FontEngineDefault\FreeTypeInterface.cpp'
-$thinPath = Join-Path $rmlStage $thinRel
-$thinText = [IO.File]::ReadAllText($thinPath)
-$thinEdits = @(
-    @("#include FT_MULTIPLE_MASTERS_H`n", "#include FT_MULTIPLE_MASTERS_H`n#include FT_OUTLINE_H`n"),
-    @("`t}`n`n`terror = FT_Render_Glyph(", ("`t}`n`telse if (ft_face->glyph->format == FT_GLYPH_FORMAT_OUTLINE)`n`t{`n" +
-        "`t`tconst float em = float(FT_MulFix(ft_face->units_per_EM, ft_face->size->metrics.y_scale));`n" +
-        "`t`tFT_Outline_Embolden(&ft_face->glyph->outline, -FT_Pos(OPENSWBF2_FONT_THINNING * em));`n`t}`n`n`terror = FT_Render_Glyph("))
-)
-foreach ($e in $thinEdits) {
-    $at = $thinText.IndexOf($e[0], [StringComparison]::Ordinal)
-    if ($at -lt 0 -or $thinText.IndexOf($e[0], $at + 1, [StringComparison]::Ordinal) -ge 0) { Fail "$thinRel no longer has exactly one '$($e[0].Trim())'" }
-    $thinText = $thinText.Remove($at, $e[0].Length).Insert($at, $e[1])
+function Set-SourceEdits($relativePath, $edits) {
+    $path = Join-Path $rmlStage $relativePath
+    $source = [IO.File]::ReadAllText($path)
+    foreach ($e in $edits) {
+        $at = $source.IndexOf($e[0], [StringComparison]::Ordinal)
+        if ($at -lt 0 -or $source.IndexOf($e[0], $at + 1, [StringComparison]::Ordinal) -ge 0) { Fail "$relativePath no longer has exactly one '$($e[0].Trim())'" }
+        $source = $source.Remove($at, $e[0].Length).Insert($at, $e[1])
+    }
+    Write-Bytes $path $utf8.GetBytes($source)
 }
-Write-Bytes $thinPath $utf8.GetBytes($thinText)
+$thinEdits = @(
+    @('int named_style_index)', 'int named_style_index, float thinning)'),
+    @("	// Initialise the character mapping on the face.", "	face->generic.data = reinterpret_cast<void*>(intptr_t(thinning * 65536.f + 0.5f));`n`n	// Initialise the character mapping on the face."),
+    @("#include FT_MULTIPLE_MASTERS_H`n", "#include FT_MULTIPLE_MASTERS_H`n#include FT_OUTLINE_H`n"),
+    @("`t}`n`n`terror = FT_Render_Glyph(", ("`t}`n`telse if (ft_face->generic.data && ft_face->glyph->format == FT_GLYPH_FORMAT_OUTLINE)`n`t{`n" +
+        "`t`tconst FT_Long em = FT_MulFix(ft_face->units_per_EM, ft_face->size->metrics.y_scale);`n" +
+        "`t`tFT_Outline_Embolden(&ft_face->glyph->outline, -FT_MulFix(em, FT_Long(reinterpret_cast<intptr_t>(ft_face->generic.data))));`n`t}`n`n`terror = FT_Render_Glyph("))
+)
+Set-SourceEdits $thinRel $thinEdits
+Set-SourceEdits 'Source\Core\FontEngineDefault\FreeTypeInterface.h' (, @('int named_instance_index = 0);', 'int named_instance_index, float thinning);'))
+$familyEdits = @(
+    @("static FontProvider* g_font_provider = nullptr;`n", "static FontProvider* g_font_provider = nullptr;`nfloat (*font_thinning)(const String& family) = nullptr;`n"),
+    @('FreeType::LoadFace(data, source, face_index, variation.named_instance_index);', 'FreeType::LoadFace(data, source, face_index, variation.named_instance_index, font_thinning ? font_thinning(font_family) : 0.f);')
+)
+Set-SourceEdits 'Source\Core\FontEngineDefault\FontProvider.cpp' $familyEdits
+$suspendRel = 'Source\Core\Element.cpp'
+Set-SourceEdits $suspendRel (, @("		children[i]->Update(dp_ratio, vp_dimensions);`n", "	{`n		if (children[i]->GetOwnerDocument() != children[i].get() || !children[i]->HasAttribute(`"suspended`"))`n			children[i]->Update(dp_ratio, vp_dimensions);`n	}`n"))
 $forRel = 'Source\Core\DataViewDefault.cpp'
 $forPath = Join-Path $rmlStage $forRel
 $forText = [IO.File]::ReadAllText($forPath)
@@ -342,6 +355,18 @@ foreach ($e in $forEdits) {
     $forText = $forText.Remove($at, $e[0].Length).Insert($at, $e[1])
 }
 Write-Bytes $forPath $utf8.GetBytes($forText)
+$sizeRel = 'Source\Core\ElementStyle.cpp'
+$sizePath = Join-Path $rmlStage $sizeRel
+$sizeText = [IO.File]::ReadAllText($sizePath)
+$sizeEdits = @(
+    , @("values.font_weight(), (int)values.font_size()));", "values.font_weight(), (int)(values.font_size() + 0.5f)));")
+)
+foreach ($e in $sizeEdits) {
+    $at = $sizeText.IndexOf($e[0], [StringComparison]::Ordinal)
+    if ($at -lt 0 -or $sizeText.IndexOf($e[0], $at + 1, [StringComparison]::Ordinal) -ge 0) { Fail "$sizeRel no longer has exactly one '$($e[0].Trim())'" }
+    $sizeText = $sizeText.Remove($at, $e[0].Length).Insert($at, $e[1])
+}
+Write-Bytes $sizePath $utf8.GetBytes($sizeText)
 $rmlCpp = @($rmlVendored | Where-Object { $_.StartsWith('Source/Core/') -and $_.EndsWith('.cpp') })
 $rmlHdr = @($rmlVendored | Where-Object { ($_.StartsWith('Include/') -or $_.StartsWith('Source/Core/')) -and ($_.EndsWith('.h') -or $_.EndsWith('.inl') -or $_.EndsWith('.hpp')) })
 $rmlOther = @($rmlVendored | Where-Object { ($_.StartsWith('Include/') -or $_.StartsWith('Source/')) -and $rmlCpp -notcontains $_ -and $rmlHdr -notcontains $_ })
@@ -418,8 +443,11 @@ Write-CrlfText (Join-Path $rmlStage 'UPSTREAM.md') @(
     "- Tag commit: $RmlUiCommit (refs/tags/$RmlUiVersion, checked with git ls-remote $rmlRepo)",
     '- Licence: MIT, LICENSE.txt; NOTICE.txt is ours',
     '- Bytes: every vendored file except the ones under Changed is copied byte for byte from the archive; line endings are not changed',
-    "- Changed: $($thinRel -replace '\\', '/') includes FT_OUTLINE_H and, after a successful FT_Load_Glyph of an outline glyph, calls FT_Outline_Embolden with -OPENSWBF2_FONT_THINNING x the em in 26.6 pixels before FT_Render_Glyph. OPENSWBF2_FONT_THINNING is defined in RmlUiFL.vcxproj as a fraction of the em; 0 makes FT_Outline_Embolden return without touching the outline. Reason: Arial Black drawn from its unhinted outlines has heavier stems than the retail gamefont, and thinning by a fraction of the em looks the same at every size. Glyph advances and metrics are not changed, so letter spacing and layout stay the same. FT_Outline_Embolden is in src/base/ftoutln.c, which src/base/ftbase.c already compiles",
+    "- Changed: $($thinRel -replace '\\', '/') and .h: LoadFace takes the thinning of the face as a fraction of the em and keeps it in 16.16 in FT_Face's generic.data; after a successful FT_Load_Glyph of an outline glyph of a thinned face, BuildGlyph calls FT_Outline_Embolden with minus that fraction of the em in 26.6 pixels before FT_Render_Glyph. Reason: Arial Black drawn from its unhinted outlines has heavier stems than the retail gamefont, and thinning by a fraction of the em looks the same at every size. Glyph advances and metrics are not changed, so letter spacing and layout stay the same. FT_Outline_Embolden is in src/base/ftoutln.c, which src/base/ftbase.c already compiles",
+    "- Changed: Source/Core/FontEngineDefault/FontProvider.cpp asks the engine for the thinning of each family through the function pointer Rml::font_thinning, 0 when it is not set. UiSystem sets it and registers Arial Black once per thinning, each family with its own glyph cache over the same source bytes",
     "- Changed: $($forRel -replace '\\', '/') gives DataViewFor the sort offset SortOffset_DataFor = -1 instead of 0, so a data-for view updates before the views on its iteration elements, which share its depth; see DATAVIEW-COPY.md",
+    "- Changed: $($sizeRel -replace '\\', '/') asks the font engine for the face at the computed font-size rounded to the nearest px, (int)(values.font_size() + 0.5f), instead of truncated, (int)values.font_size(). Reason: screen and HUD text sizes are arbitrary products of the font cell, the text scale and the frame scale (12.6 dp is 12.6 px at 1920x1080), and truncation drew the text up to a whole px smaller, which put its ink up to 1.4 dp low against the engine text it replaces. The computed font-size itself is not changed, so line-height, em and ex lengths stay the same",
+    "- Changed: $($suspendRel -replace '\\', '/') skips a document that has the attribute suspended, and everything under it, in Element::Update. Reason: UiSystem keeps the documents of left screens for reuse, and a kept document is hidden, so walking its elements every frame is wasted",
     "- Sources: $($rmlCpp.Count) .cpp files, all of Source/Core/** (Core, Elements, Layout, FontEngineDefault); upstream's CMake build compiles every one of them",
     "- Headers: $($rmlHdr.Count) files from Include/RmlUi/Core.h, Include/RmlUi/Config/** and Include/RmlUi/Core/** and the private headers under Source/Core/**",
     "- Reference only, not compiled: Backends/RmlUi_Renderer_DX11.h and Backends/RmlUi_Renderer_DX11.cpp, kept unchanged so the engine's copy of the renderer can be compared with them",
@@ -432,7 +460,7 @@ Write-CrlfText (Join-Path $rmlStage 'UPSTREAM.md') @(
     '',
     '## Exemptions',
     '',
-    'RmlUiFL.vcxproj builds a static library under OpenSWBF2.Game.props and OpenSWBF2.RmlUi.props with no exemption from their flags.'
+    'RmlUiFL.vcxproj builds a static library under OpenSWBF2.Game.props and OpenSWBF2.RmlUi.props. Its one exemption is that Debug compiles it with MaxSpeed and default inlining: unoptimized, opening a menu screen spends over 200 ms in data binding.'
 )
 
 Write-CrlfText (Join-Path $ftStage 'UPSTREAM.md') @(

@@ -290,6 +290,20 @@ bool FlashyTextElement::UpdateFlashiness(float fDeltaTime)
     return true;
 }
 
+float FlashyTextElement::GetStateTime() const
+{
+    return GetStateTime(mState, mTimeDelay);
+}
+
+float FlashyTextElement::GetStateTime(unsigned int uiState, float fDelay)
+{
+    if (uiState >= FLASHY_STATE_DONE)
+    {
+        return 0.0f;
+    }
+    return uiState == FLASHY_STATE_DELAY ? fDelay : cStateTimes[uiState];
+}
+
 // FUNCTION: SWBF2 0x005269d0
 void FlashyTextManager::Clean()
 {

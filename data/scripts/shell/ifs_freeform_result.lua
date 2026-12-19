@@ -26,28 +26,21 @@ ifs_freeform_result = NewIFShellScreen {
 		return parts
 	end,
 
-	fnUiResult = function(this, texts)
+	fnUiResult = function(this)
 		local wins = {}
-		local fm = "gamefont_medium"
-		local fs = "gamefont_small"
+		local texts = {}
 		for _, win in ipairs({ this.player_result, this.enemy_result }) do
-			local rec = gUi_fnWin(win, 0, 0)
-			local cx = rec.l + rec.w * 0.5
-			local cy = rec.t + rec.h * 0.5
-			table.insert(wins, { show = rec.show, l = rec.l, t = rec.t, w = rec.w, h = rec.h })
-			local nm = win.name
-			table.insert(texts, ifs_freeform_fnUiText(nm, rec.show, cx + nm.x, gUi_fnTextTop(fm, cy + nm.y, nm.uiTextH, "top"), nm.uiTextW, 1, "center"))
+			local bWin = gUi_fnWant(win) and true or false
+			table.insert(wins, { show = bWin })
+			table.insert(texts, ifs_freeform_fnUiText(win.name, bWin))
 			for _, tag in ipairs({ "battle", "planet", "total" }) do
 				local row = win[tag]
-				local bRow = rec.show and gUi_fnWant(row)
-				local ry = gUi_fnSnapY(cy + row.y)
-				local d = row.description
-				local r = row.resources
-				table.insert(texts, ifs_freeform_fnUiText(d, bRow, cx + row.x + d.x, gUi_fnTextTop(fs, ry + (d.y or 0), d.uiTextH, "top"), d.uiTextW, 2, "left"))
-				table.insert(texts, ifs_freeform_fnUiText(r, bRow, cx + row.x + r.x, gUi_fnTextTop(fs, ry + (r.y or 0), r.uiTextH, "top"), r.uiTextW, 2, "right"))
+				local bRow = bWin and gUi_fnWant(row)
+				table.insert(texts, ifs_freeform_fnUiText(row.description, bRow))
+				table.insert(texts, ifs_freeform_fnUiText(row.resources, bRow))
 			end
 		end
-		return wins
+		return wins, texts
 	end,
 
 	Enter = function(this, bFwd)

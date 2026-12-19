@@ -1,0 +1,31 @@
+<rml>
+<head>
+<link type="text/rcss" href="shell.rcss"/>
+</head>
+<body data-model="missionselect">
+<div class="pctitle-left text gamefont_tiny">{{v.title_profile}}</div>
+<div class="pctitle-right text gamefont_tiny">{{v.title_version}}</div>
+<div class="gamefont_medium">
+<div class="trow" style="top: 13.5dp;">
+<div class="tab" data-for="t : v.tabs1" data-attr-id="'tb_1_' + t.id" data-visible="t.show" data-class-sel="t.sel" data-class-tsmall="t.id == '_tab_mini' || t.id == '_tab_quit'" data-class-tgap="t.id == '_tab_mini'" data-style-opacity="t.a" data-event-click="call('tab')"><div class="tabcap"><div class="caption text">{{t.text}}</div></div></div>
+</div>
+<div class="trow" style="top: 35.5dp;">
+<div class="tab" data-for="t : v.tabs2" data-attr-id="'tb_2_' + t.id" data-visible="t.show" data-class-sel="t.sel" data-style-opacity="t.a" data-event-click="call('tab')"><div class="tabcap"><div class="caption text">{{t.text}}</div></div></div>
+</div>
+</div>
+<div class="tcol gamefont_small">
+<div class="tab" data-for="t : v.tabs3" data-attr-id="'tb_3_' + t.id" data-class-gone="!t.show" data-class-sel="t.sel" data-class-tfirst="it_index == 0" data-style-opacity="t.a" data-event-click="call('tab')"><div class="tabcap"><div class="caption text">{{t.text}}</div></div></div>
+<div class="window" data-visible="v.info_show"><div class="msinfo gamefont_tiny"><div class="text">{{v.info1}}</div><div class="text">{{v.info2}}</div><div class="text">{{v.info3}}</div></div></div>
+</div>
+<div class="text gamefont_tiny msset" data-if="v.set_show">{{v.set_text}}</div>
+<div data-for="w : v.wins">
+<div class="window mswin" data-if="w.show" data-class-k1="w.k == 1" data-class-k2="w.k == 2" data-class-k3="w.k == 3" data-class-k4="w.k == 4"><div class="checklist gamefont_tiny" data-if="w.k == 2"><div class="checkrow" data-for="c : v.modes" data-class-gone="!c.show" data-attr-id="'ck_' + c.id" data-class-dim="c.dim" data-attr-data-fx-new="c.fx" data-event-click="call('press')"><div class="checkbox" data-style-decorator="'image(lvl:' + (c.on ? 'check_yes' : 'check_no') + ' fill)'"></div><div class="text">{{c.text}}</div><div class="listicon" data-style-decorator="'image(icon:' + c.icon + ' contain)'"></div></div></div><div class="checklist gamefont_tiny" data-if="w.k == 3"><div class="checkrow" data-for="c : v.eras" data-class-gone="!c.show" data-attr-id="'ck_' + c.id" data-class-dim="c.dim" data-attr-data-fx-new="c.fx" data-event-click="call('press')"><div class="checkbox" data-style-decorator="'image(lvl:' + (c.on ? 'check_yes' : 'check_no') + ' fill)'"></div><div class="text">{{c.text}}</div><div class="listicon" data-style-decorator="'image(icon:' + c.icon + ' contain)'"></div></div></div><div class="scrolllist gamefont_tiny" data-if="w.k == 1"><div class="listitem" data-for="r : v.maps" data-attr-id="'li_m_' + r.n" data-event-click="call('press')"><div class="text" data-class-cred="r.red" data-class-cmod="r.mod">{{r.text}}</div></div></div><div class="scrolllist gamefont_tiny" data-if="w.k == 4"><div class="listitem dragrow gamefont_tiny" data-for="r : v.plays" data-attr-id="'li_p_' + r.n" data-attr-data-fx-new="r.fx" data-event-click="call('play')"><div class="text" data-class-cred="r.red" data-class-cmod="r.mod">{{r.text}}</div><div class="listicon" data-if="r.t2 != ''" data-style-decorator="'image(icon:' + r.t2 + ' contain)'"></div><div class="listicon" data-if="r.t1 != ''" data-style-decorator="'image(icon:' + r.t1 + ' contain)'"></div></div><div class="listitem ghost gamefont_tiny" data-for="r : v.ghosts"><div class="text">{{r.text}}</div><div class="listicon" data-if="r.t2 != ''" data-style-decorator="'image(icon:' + r.t2 + ' contain)'"></div><div class="listicon" data-if="r.t1 != ''" data-style-decorator="'image(icon:' + r.t1 + ' contain)'"></div></div></div></div>
+<div class="wtitle mswt gamefont_small" data-if="w.show &amp;&amp; w.ttl" data-class-k1="w.k == 1" data-class-k2="w.k == 2" data-class-k3="w.k == 3" data-class-k4="w.k == 4"><div class="caption text">{{w.title}}</div></div>
+</div>
+<div class="msarrow" data-for="a : v.arrows" data-attr-id="'ar_' + a.id" data-visible="a.show" data-class-flash="a.flash" data-event-click="call('press')"></div>
+<div class="gamefont_small">
+<div class="button msbtn" data-for="b : v.btns" data-attr-id="'bt_' + b.id" data-visible="b.show" data-class-dim="b.still &lt; 0" data-class-still="b.still &gt; 0" data-style-filter="b.still &gt; 0 ? 'opacity(' + b.still + ')' : 'none'" data-event-click="call('press')"><div class="caption text">{{b.text}}</div></div>
+</div>
+<div class="mscheat" data-if="v.cheat_show"><div class="text gamefont_tiny">{{v.cheat_text}}</div></div>
+</body>
+</rml>

@@ -1,0 +1,46 @@
+<rml>
+<head>
+<link type="text/rcss" href="shell.rcss"/>
+<style>
+.cltitle { position: absolute; left: 170dp; top: 30.16dp; width: 460dp; height: 22dp; text-align: center; }
+.cldd { left: 206dp; top: 182dp; width: 439dp; height: 19dp; pointer-events: auto; }
+.cldd * { pointer-events: none; }
+.cldd .dd-face { top: 3.5625dp; width: 439dp; height: 11.875dp; }
+.cldd .dd-face .dd-art { top: -3.5625dp; }
+.cldd .dd-rim { width: 439dp; height: 3.5625dp; }
+.cldd .dd-rim.dd-low { top: 15.4375dp; }
+.cldd .dd-low .dd-art { top: -15.4375dp; }
+.cldd .dd-art { width: 439dp; height: 19dp; }
+.cldd .caption { left: 12dp; top: 0.31dp; width: 400dp; height: 19dp; text-align: left; }
+.cllb { left: 208dp; top: 197dp; width: 420dp; height: 300dp; z-index: 3; }
+.cllist { left: 22dp; top: 5.5dp; right: auto; bottom: auto; width: 376dp; height: 270dp; }
+.cllist scrollbarvertical { margin-left: 0dp; }
+.clrow { position: relative; width: 360dp; height: 27dp; }
+.listrow.clrow .clcur { position: absolute; left: 0dp; top: 9dp; width: 360dp; height: 37dp; }
+.listrow.clrow .list-hilight { display: none; }
+.listrow.clrow:hover .list-hilight { display: block; }
+.listrow.clrow .item { position: absolute; left: 10dp; top: 13.5dp; right: auto; bottom: auto; width: 350dp; height: 19dp; }
+.clbtn { position: absolute; top: 561dp; width: 167dp; height: 17dp; }
+.clbtn .caption { position: absolute; left: 12dp; top: 0.32dp; width: 150dp; height: 17dp; text-align: center; }
+</style>
+</head>
+<body data-model="sp_campaign_list">
+<div class="pctitle-left text gamefont_tiny">{{v.title_profile}}</div>
+<div class="pctitle-right text gamefont_tiny">{{v.title_version}}</div>
+<div class="cltitle text gamefont_large" data-visible="v.title_show">{{v.title_text}}</div>
+<div class="gamefont_medium">
+<div class="dropdown cldd" id="dd_clist" data-visible="v.dd_show" data-event-click="call('dd')"><div class="dd-face"><div class="dd-art"></div></div><div class="dd-rim"><div class="dd-art"></div></div><div class="dd-rim dd-low"><div class="dd-art"></div></div><div class="caption text">{{v.dd_text}}</div></div>
+</div>
+<div class="listbox cllb gamefont_medium" data-visible="v.list_open">
+<div class="scrolllist cllist" id="cl_list">
+<div class="listrow clrow" data-for="r : v.rows" data-attr-id="'li_' + r.n" data-event-click="call('row')">
+<div class="list-cursor clcur" data-if="r.sel"></div>
+<div class="list-hilight clcur"></div>
+<div class="item text" data-class-plain="r.plain" data-class-selected="r.sel" data-class-unselectable="r.bad">{{r.text}}</div>
+</div>
+</div>
+</div>
+<div class="button clbtn gamefont_small" id="bt_back" style="left: 28dp;" data-visible="v.back_show" data-event-click="call('back')"><div class="caption text">{{v.text_back}}</div></div>
+<div class="button clbtn gamefont_small" id="bt_accept" style="left: 598dp;" data-visible="v.accept_show" data-event-click="call('accept')"><div class="caption text">{{v.text_accept}}</div></div>
+</body>
+</rml>

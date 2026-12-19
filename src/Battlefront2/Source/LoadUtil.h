@@ -22,6 +22,8 @@ bool ReadDataFile(PblFile& file, unsigned int const* puiIds, unsigned int uiIdCo
                   unsigned int const* puiHashes,
                   unsigned int uiCount, char const** ppNames);
 
+void ReadRequiredDataFile(char const* pName);
+
 bool ReadDataFileOnHeap(char const* pName, int iHeap, unsigned int const* puiIds,
                         unsigned int uiIdCount, unsigned int const* puiHashes,
                         unsigned int uiCount, char const** ppNames);

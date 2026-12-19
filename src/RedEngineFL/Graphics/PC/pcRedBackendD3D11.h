@@ -173,6 +173,9 @@ struct RedD3D11Stream
 typedef void (*RedOverlayFn)(void* pUser, ID3D11Device1* pDevice, ID3D11DeviceContext1* pContext,
                              ID3D11RenderTargetView* pTarget, unsigned int uiWidth, unsigned int uiHeight);
 typedef bool (*RedOverlayActiveFn)(void* pUser);
+typedef bool (*RedHudPassFn)(void* pUser, ID3D11Device1* pDevice, ID3D11DeviceContext1* pContext,
+                             ID3D11RenderTargetView* pTarget, unsigned int uiWidth, unsigned int uiHeight);
+typedef void (*RedHudFallbackFn)(void* pUser);
 
 class RedBackendD3D11 : public RedBackend
 {
@@ -327,6 +330,11 @@ public:
                          unsigned int uiStride) override;
 
     void SetOverlay(RedOverlayFn pfnOverlay, RedOverlayActiveFn pfnActive, void* pUser);
+    void SetHudPass(RedHudPassFn pfnPass, RedHudFallbackFn pfnFallback, void* pUser);
+    long RunHudPass();
+    void RequestChainImage();
+    void LockChainImage(RedLockedImage& rImage);
+    long ReadBuffer(RedGpuVertexBuffer* pBuffer, unsigned int uiOffset, unsigned int uiSize, void* pOut);
     ID3D11Device* GetDevice() const { return m_pDevice; }
 
 private:
@@ -366,6 +374,8 @@ private:
     long BuildChainSurface();
     long PresentChain();
     long RunOverlay();
+    bool CopyToStaging(ID3D11Texture2D* pSource, ID3D11Texture2D*& rpRead);
+    void MapStaging(ID3D11Texture2D* pRead, RedLockedImage& rImage);
     long CheckRemoved(long hr);
     void ApplyParams(const RedGpuPresentParams* pParams);
     void ResetShadow();
@@ -434,12 +444,18 @@ private:
     RedD3D11Surface m_kAutoDepth;
     RedD3D11Surface m_kResolve;
     ID3D11Texture2D* m_pScreenRead;
+    ID3D11Texture2D* m_pChainRead;
+    bool m_bChainRequest;
+    bool m_bChainReady;
     RedD3D11Chain m_kChain;
     RedD3D11Surface m_kChainSurface;
     RedOverlayFn m_pfnOverlay;
     RedOverlayActiveFn m_pfnOverlayActive;
     void* m_pOverlayUser;
     ID3D11RenderTargetView* m_pOverlayRtv;
+    RedHudPassFn m_pfnHudPass;
+    RedHudFallbackFn m_pfnHudFallback;
+    void* m_pHudPassUser;
 
     unsigned long m_aulRenderState[256];
     unsigned long m_aulStageState[8][33];

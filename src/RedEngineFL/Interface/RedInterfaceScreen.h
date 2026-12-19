@@ -49,6 +49,7 @@ public:
     bool m_bUsePerspectiveHack : 1;
     bool m_bHudReferenceLayout : 1;
     bool m_bReferenceLayout : 1;
+    bool m_bCppHud : 1;
 };
 
  
@@ -57,13 +58,22 @@ public:
  
 
 class RedDirectionalLight;
+class Red3DModelElementLite;
 struct RedLightingState;
 
 struct RedLayoutVisitor
 {
     virtual void Visit(RedInterfaceElement* pElement, const char* pcScreen, unsigned int uiGroup,
                        const char* pcPath, const PblMatrix& mContext, float fSX, float fSY,
-                       bool bEnabled, bool bVisible, unsigned char ucAlpha) = 0;
+                       bool bEnabled, bool bVisible, unsigned char ucAlpha,
+                       const RedColor& kColor) = 0;
+    virtual bool HeldVisible() const { return false; }
+};
+
+struct RedMirrorVisitor : RedLayoutVisitor
+{
+    virtual void Visited(unsigned int uiPass) = 0;
+    virtual void Rendered(unsigned int uiPass) = 0;
 };
 
 class RedInterfaceScreen
@@ -92,6 +102,24 @@ public:
     void RenderGroups(RedLayoutVisitor* pDump, const char* pcDumpScreen) const;
     static void ProjectRectBox(const PblMatrix& mContext, float fLeft, float fTop, float fRight,
                                float fBottom, float& rfX0, float& rfY0, float& rfX1, float& rfY1);
+    static void ProjectDrawnBox(const PblMatrix& mContext, float fLeft, float fTop, float fRight,
+                                float fBottom, float* pfBox, float* pfShadow);
+    static void ProjectPoint(const PblMatrix& mContext, float fLocalX, float fLocalY, float& rfX,
+                             float& rfY, float& rfShadowX, float& rfShadowY);
+    static bool ProjectModelBox(Red3DModelElementLite& rModel, const PblMatrix& mContext,
+                                float* pfBox);
+    static bool ProjectModelBox(Red3DModelElementLite& rModel, const PblMatrix& mContext,
+                                const PblMatrix& mViewProj, float* pfBox);
+    static bool DrawnViewProjection(bool bFull, PblMatrix& rViewProj);
+
+    enum
+    {
+        kCppHudPass = 2,
+        kMirrorPasses = 3
+    };
+
+    static void SetMirror(unsigned int uiPass, const RedInterfaceElement* pGroup,
+                          RedMirrorVisitor* pVisitor);
     float FrustumHeight() const;
 
     // FUNCTION: SWBF2 0x006c14c0
@@ -134,6 +162,7 @@ public:
     static float GetHudAspectCorrection();
     static float GetScreenToHudWidth();
     static float GetHudUserScale();
+    static float GetHudElementScale();
     static float GetHudResolutionScale();
     static float GetHudReferenceScale() { return s_fHudReferenceScale; }
     static float FixHudReferenceScale();

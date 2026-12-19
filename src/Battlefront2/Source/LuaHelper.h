@@ -1,5 +1,7 @@
 #pragma once
 
+#include <string.h>
+
 #include "LuaFL/include/lua.h"
 #include "LuaFL/include/lauxlib.h"
 
@@ -38,6 +40,16 @@ inline bool IsTable(int iIndex) { return lua_type(mState, iIndex) == LUA_TTABLE;
 inline bool IsBool(int iIndex) { return lua_type(mState, iIndex) == LUA_TBOOLEAN; }
 
 inline bool Equal(int iIndex1, int iIndex2) { return lua_equal(mState, iIndex1, iIndex2) != 0; }
+
+inline const char* CheckedString(lua_State* L, int iIndex)
+{
+    if (lua_type(L, iIndex) != LUA_TSTRING)
+    {
+        return 0;
+    }
+    const char* pcValue = lua_tostring(L, iIndex);
+    return pcValue && strlen(pcValue) == lua_strlen(L, iIndex) ? pcValue : 0;
+}
 
 extern unsigned int m_uiOpenScriptNameHash;
 
@@ -129,6 +141,27 @@ bool CallTableProcWThis(char const* pcTable, char const* pcFunc, unsigned short 
 bool CallTableProcWThis(char const* pcTable, char const* pcFunc, float fArg1, float fArg2);
 bool CallTableProcWThis(char const* pcTable, char const* pcFunc, char const* pcArg1, char const* pcArg2, float fArg3,
                         float fArg4);
+
+enum CallArgKind
+{
+    CALLARG_NIL,
+    CALLARG_NUMBER,
+    CALLARG_BOOL,
+    CALLARG_STRING,
+    CALLARG_WIDE
+};
+
+struct CallArg
+{
+    int iKind;
+    double dNumber;
+    bool bValue;
+    const char* pcText;
+    const unsigned short* pusText;
+};
+
+bool CallTableProcWThis(char const* pcTable, char const* pcFunc, char const* pcArg1, char const* pcArg2, float fArg3,
+                        float fArg4, const CallArg& kArg5, const CallArg& kArg6);
 void TableWriteNil(char const* pcKey);
 
 // FUNCTION: SWBF2 0x00527f80

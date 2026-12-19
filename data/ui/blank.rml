@@ -1,8 +1,0 @@
-<rml>
-<head>
-<link type="text/rcss" href="shell.rcss"/>
-</head>
-<body data-model="blank">
-<div class="frame" data-style-width="(v.fw * 1) + 'dp'" data-style-height="(v.fh * 1) + 'dp'"></div>
-</body>
-</rml>

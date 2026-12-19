@@ -609,7 +609,7 @@ void pcCrash::FatalReset(long hr, unsigned int uiFailures, unsigned int uiElapse
     TerminateNow(1);
 }
 
-static DWORD WINAPI DeviceRemovedBoxThread(LPVOID pParam)
+static DWORD WINAPI FatalBoxThread(LPVOID pParam)
 {
     MessageBoxA(0, (char const*)pParam, "Star Wars Battlefront II",
                 MB_OK | MB_ICONERROR | MB_SETFOREGROUND | MB_TOPMOST);
@@ -629,7 +629,7 @@ void pcCrash::DeviceRemovedExit(long hr)
         wsprintfA(acMessage, "The graphics device stopped working (hr=0x%08X). The game will close.",
                   (unsigned int)hr);
         DisableProcessWindowsGhosting();
-        HANDLE hThread = CreateThread(0, 0, DeviceRemovedBoxThread, acMessage, 0, 0);
+        HANDLE hThread = CreateThread(0, 0, FatalBoxThread, acMessage, 0, 0);
         if (hThread != 0)
         {
             WaitForSingleObject(hThread, INFINITE);
@@ -894,6 +894,26 @@ void pcCrash::FatalExit(char const* pcReason)
     wsprintfA(acLine, "FATAL: %.200s\r\n", pcReason);
     AppendLog(acLine);
     WriteEnsureSummary();
+    pcCrash::Exit(1);
+}
+
+void pcCrash::FatalMessageExit(char const* pcMessage)
+{
+    char acLine[600];
+    wsprintfA(acLine, "FATAL: %.560s\r\n", pcMessage);
+    AppendLog(acLine);
+    WriteEnsureSummary();
+    HwCursor::ReleaseClip();
+    if (!RedWarning::DialogsSuppressed())
+    {
+        DisableProcessWindowsGhosting();
+        HANDLE hThread = CreateThread(0, 0, FatalBoxThread, (LPVOID)pcMessage, 0, 0);
+        if (hThread != 0)
+        {
+            WaitForSingleObject(hThread, INFINITE);
+            CloseHandle(hThread);
+        }
+    }
     pcCrash::Exit(1);
 }
 

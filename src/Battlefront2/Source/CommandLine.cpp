@@ -72,6 +72,7 @@ char gUiDumpDir[260];
 char gUiDumpList[1024];
 char gUiDumpState[260];
 bool gUiDumpShow;
+bool gUiDumpFrame;
 bool gUiDumpHidden;
 unsigned int gUiDumpUpdates;
 char* gUiDumpStateBuf;
@@ -812,13 +813,14 @@ static void RedirectUiDumpSaves(const char* pcDir)
     SAVE_DIRECTORY = (unsigned short*)sawcSaves;
 }
 
-static void ApplyUiDump(const char* pcDir, const char* pcList, const char* pcState, bool bShowGiven)
+static void ApplyUiDump(const char* pcDir, const char* pcList, const char* pcState, bool bShowGiven,
+                        bool bFrameGiven)
 {
     if (!pcDir)
     {
-        if (bShowGiven || pcState)
+        if (bShowGiven || bFrameGiven || pcState)
         {
-            RefuseUiDump("-uistate and -uidumpshow need -uidump");
+            RefuseUiDump("-uistate, -uidumpshow and -uidumpframe need -uidump");
         }
         return;
     }
@@ -857,6 +859,7 @@ static void ApplyUiDump(const char* pcDir, const char* pcList, const char* pcSta
     strcpy(gUiDumpDir, pcDir);
     strcpy(gUiDumpList, pcList);
     gUiDumpShow = bShowGiven;
+    gUiDumpFrame = bFrameGiven;
     gUiDumpHidden = !bShowGiven;
     gUiDumpUpdates = 0;
     pcWindowed = true;
@@ -915,11 +918,13 @@ void ParseCommandLine(int iArgc, char** const apcArgv)
     gUiDumpList[0] = 0;
     gUiDumpState[0] = 0;
     gUiDumpShow = false;
+    gUiDumpFrame = false;
     gUiDumpHidden = false;
     const char* pcUiDumpDir = 0;
     const char* pcUiDumpList = 0;
     const char* pcUiDumpState = 0;
     bool bUiDumpShow = false;
+    bool bUiDumpFrame = false;
     bool bNamed = false;
 
     for (int i = 1; i < iArgc; ++i)
@@ -986,6 +991,15 @@ void ParseCommandLine(int iArgc, char** const apcArgv)
                     pcCrash::SetLogPath(RedWarning::GetLogFileName());
                     pcEnableLogging = true;
                 }
+            }
+            continue;
+        }
+
+        if (_stricmp(apcArgv[i] + 1, "logkeep") == 0)
+        {
+            if (i + 1 < iArgc)
+            {
+                RedWarning::SetLogFileKeep(Clamp(atoi(apcArgv[++i]), 0, 99));
             }
             continue;
         }
@@ -1128,6 +1142,12 @@ void ParseCommandLine(int iArgc, char** const apcArgv)
         if (_stricmp(apcArgv[i] + 1, "uidumpshow") == 0)
         {
             bUiDumpShow = true;
+            continue;
+        }
+
+        if (_stricmp(apcArgv[i] + 1, "uidumpframe") == 0)
+        {
+            bUiDumpFrame = true;
             continue;
         }
 
@@ -2059,7 +2079,7 @@ void ParseCommandLine(int iArgc, char** const apcArgv)
                                         ? ShellLoop::eLEGALSCREENS_SKIP
                                         : ShellLoop::eLEGALSCREENS_SHOWFAST);
     }
-    ApplyUiDump(pcUiDumpDir, pcUiDumpList, pcUiDumpState, bUiDumpShow);
+    ApplyUiDump(pcUiDumpDir, pcUiDumpList, pcUiDumpState, bUiDumpShow, bUiDumpFrame);
 }
 
 

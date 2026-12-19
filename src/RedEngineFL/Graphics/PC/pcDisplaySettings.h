@@ -112,6 +112,8 @@ void LoadIni(DisplaySettings& kSettings, const char* pcPath);
 bool SaveIni(const DisplaySettings& kSettings, const char* pcPath, bool bGoodFrame);
 bool DisplayIniPath(char* pcPath, unsigned int uiSize);
 bool SaveAdapter(unsigned int uiIndex, const char* pcName);
+bool LoadMaximized();
+void SaveMaximized(bool bMaximized);
 void SetPendingAdapter(unsigned int uiIndex, const char* pcName);
 void ClearPendingAdapter();
 const PendingAdapter& GetPendingAdapter();

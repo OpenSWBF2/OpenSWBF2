@@ -87,6 +87,7 @@ void ChatMessageDisplay::Init()
     mTextElement.SetZOrder(0);
     mMessageGroup.AddElement(&mTextElement);
 
+    mMessageGroup.m_bCppHud = true;
     FLRenderer::AddInterfaceElement(&mMessageGroup, RedInterfaceScreen::LEFT, RedInterfaceScreen::TOP, true);
 }
 

@@ -219,44 +219,15 @@ function ifs_sp_campaign_fnUiSync(this)
 		return
 	end
 	local h = this.uiHandle
-	local list, n, w = gUi_fnVButtons(this)
-	local bLists = ScriptCB_UiSetList(h, "vbuttons", list)
-	bLists = ScriptCB_UiSetList(h, "tabs1", ifelem_tabmanager_fnUiTabs(this, gPCMainTabsLayout, nil)) and bLists
+	local bLists = ScriptCB_UiSetList(h, "tabs1", ifelem_tabmanager_fnUiTabs(this, gPCMainTabsLayout, nil))
 	bLists = ScriptCB_UiSetList(h, "tabs2", ifelem_tabmanager_fnUiTabs(this, gPCSinglePlayerTabsLayout, 1)) and bLists
 	if(not bLists) then
 		gUi_fnRefused(this)
 		return
 	end
-	local layout = this.uiLayout
 	ScriptCB_UiSet(h, "title_profile", this.uiTitleProfile or gUi_fnText(""))
 	ScriptCB_UiSet(h, "title_version", this.uiTitleVersion or gUi_fnText(""))
-	ScriptCB_UiSet(h, "vb_show", gUi_fnWant(this.buttons) and true or false)
-	ScriptCB_UiSet(h, "vw", w + layout.yHeight)
-	local by = gUi_fnScreenY(this.buttons.ScreenRelativeY or 0, this.buttons.y or 0)
-	ScriptCB_UiSet(h, "vtop", gUi_fnSnapY(gUi_fnSnapY(by - n * (layout.yHeight + layout.ySpacing) * 0.5) - layout.yHeight * 0.5))
-end
-
-function ifs_sp_campaign_fnUiMap(this, target)
-	local id = this.uiHover
-	if(not id) then
-		return
-	end
-	local _, _, kind, rest = string.find(id, "^(%a%a)_(.+)$")
-	if(kind == "vb") then
-		if(gUi_fnWant(this.buttons)) then
-			gUi_fnButton(this.buttons[rest])
-		end
-	elseif(not gUi_fnMapCommon(this, target, kind, rest)) then
-		ifelem_tabmanager_fnUiMap(this, kind, rest)
-	end
-end
-
-function ifs_sp_campaign_fnUiMouse(this, x, y)
-	if(not this.bUi) then
-		gIFShellScreenTemplate_fnHandleMouse(this, x, y)
-		return
-	end
-	gUi_fnMouse(this, x, y, gIFShellScreenTemplate_fnHandleMouse, ifs_sp_campaign_fnUiMap, this)
+	gUi_fnMenuData(this)
 end
 
 function ifs_sp_campaign_fnUiUpdate(this, fDt)
@@ -335,7 +306,10 @@ ifs_sp_campaign = NewIFShellScreen {
 	uiLayout = ifs_sp_campaign_vbutton_layout,
 
 	OnUiEvent = gUi_fnOnEvent,
-	HandleMouse = ifs_sp_campaign_fnUiMouse,
+	HandleMouse = gUi_fnMenuMouse,
+	uiOwnsInput = 1,
+	uiCalls = gUi_tMenuTabCalls,
+	uiFocusIds = {},
 	Update = ifs_sp_campaign_fnUiUpdate,
 
 	buttons = NewIFContainer {
@@ -573,7 +547,10 @@ ifs_sp_gc_main = NewIFShellScreen {
 	uiLayout = ifs_sp_gc_vbutton_layout,
 
 	OnUiEvent = gUi_fnOnEvent,
-	HandleMouse = ifs_sp_campaign_fnUiMouse,
+	HandleMouse = gUi_fnMenuMouse,
+	uiOwnsInput = 1,
+	uiCalls = gUi_tMenuTabCalls,
+	uiFocusIds = {},
 	Update = ifs_sp_campaign_fnUiUpdate,
 
 	buttons = NewIFContainer {
@@ -769,6 +746,7 @@ function ifs_sp_campaign_fnBuildScreen( this )
 	
 		-- Add tabs to screen
 		ifelem_tabmanager_Create(this, gPCMainTabsLayout, gPCSinglePlayerTabsLayout)
+		gUi_fnMenuTabIds(this, { gPCMainTabsLayout, gPCSinglePlayerTabsLayout })
 	end
 end
 

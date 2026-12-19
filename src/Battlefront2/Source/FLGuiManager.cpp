@@ -14,8 +14,10 @@
 #include "PebbleFL/Common/PblUnicode.h"
 #include "RedEngineFL/Interface/RedIFScreen.h"
 #include "RedEngineFL/Interface/RedInterfaceScreen.h"
+#include "RedEngineFL/input/RedKeyboard.h"
 #include "RedEngineFL/Memory/RedMemory.h"
 #include "RedEngineFL/Util/RedLog.h"
+#include "UiSystem.h"
 
 namespace FLRenderer
 {
@@ -819,6 +821,11 @@ void GuiManager::CollectInputs(int iJoystick, GUIInputs* pInputs, int iControlle
             CreateInputEvent(eInputCode_Start, iController);
         }
     }
+    if (pInputs->mProcessedGUIInputs[eGUIINPUT_Accept] < 0.125f)
+    {
+        lua_pushnil(LuaHelper::mState);
+        lua_setglobal(LuaHelper::mState, "gMouseListBoxSliderHeld");
+    }
     if (!bEventCreated && pInputs->mProcessedGUIInputs[eGUIINPUT_Accept] >= 0.125f)
     {
         bTriggered[eGUIINPUT_Accept] = true;
@@ -1047,7 +1054,11 @@ void GuiManager::CollectInputs(int iJoystick, GUIInputs* pInputs, int iControlle
         sKeygrabber.Init();
     }
     KeyStroke stroke = sKeygrabber.GetStroke();
-    if (stroke.key)
+    const bool bAcceptKey = stroke.key == DIK_RETURN || stroke.key == DIK_NUMPADENTER;
+    const bool bUiKey = stroke.key == DIK_ESCAPE ? UiSystem::IsEscSwallowed()
+                        : bAcceptKey             ? UiSystem::IsAcceptSwallowed()
+                                                 : UiSystem::WantsKeys() && stroke.key != DIK_TAB;
+    if (stroke.key && !bUiKey)
     {
         if (stroke.ascii)
         {

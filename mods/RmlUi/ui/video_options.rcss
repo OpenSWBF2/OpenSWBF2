@@ -1,0 +1,225 @@
+.title
+{
+    position: absolute;
+    top: 70.762dp;
+    width: 360dp;
+    height: 19dp;
+    text-align: center;
+}
+
+.tg
+{
+    left: 33dp;
+}
+
+.tc
+{
+    left: 414dp;
+}
+
+.vcol
+{
+    position: absolute;
+    left: 0dp;
+    top: 96dp;
+    width: 800dp;
+}
+
+.vcol.vc
+{
+    left: 381dp;
+}
+
+.vrow
+{
+    position: relative;
+    height: 23dp;
+}
+
+.vlbl
+{
+    position: absolute;
+    left: -31dp;
+    top: 5.8655dp;
+    width: 180dp;
+    height: 13dp;
+    text-align: right;
+}
+
+.vval
+{
+    position: absolute;
+    left: 343dp;
+    top: 5.8655dp;
+    height: 13dp;
+}
+
+input.range.vrange
+{
+    position: absolute;
+    left: 169dp;
+    top: 0dp;
+}
+
+select.vsel
+{
+    position: absolute;
+    left: 167dp;
+    top: 5.5dp;
+    width: 164dp;
+    height: 13dp;
+}
+
+select.vsel selectarrow
+{
+    width: 164dp;
+    height: 13dp;
+}
+
+select.vsel selectvalue
+{
+    left: 12dp;
+    top: 0.3655dp;
+    width: 131.2dp;
+    height: 13dp;
+    text-align: left;
+    overflow: hidden;
+}
+
+select.vsel selectbox
+{
+    margin-left: 12dp;
+    width: 140dp;
+}
+
+.vr1, .vr2
+{
+    top: 5dp;
+}
+
+.vr1
+{
+    left: 168dp;
+}
+
+.vr2
+{
+    left: 259dp;
+}
+
+.vrt1, .vrt2
+{
+    position: absolute;
+    top: 5.8655dp;
+    width: 53dp;
+    height: 13dp;
+}
+
+.vrt1
+{
+    left: 187dp;
+}
+
+.vrt2
+{
+    left: 278dp;
+}
+
+.mission .title
+{
+    top: 94.803dp;
+    width: 45vw;
+}
+
+.mission .tg
+{
+    left: 4.1016vw;
+}
+
+.mission .tc
+{
+    left: 51.8099vw;
+}
+
+.mission .vcol
+{
+    top: 120dp;
+    width: 100vw;
+}
+
+.mission .vcol.vc
+{
+    left: 47.7083vw;
+}
+
+.mission .vlbl
+{
+    left: -3.1771vw;
+    top: 6.036dp;
+    width: 22.5vw;
+}
+
+.mission .vval
+{
+    left: 46.4974vw;
+    top: 6.036dp;
+}
+
+.mission input.range.vrange
+{
+    left: 20.375vw;
+    width: 19.8vw;
+}
+
+.mission input.range.vrange slidertrack
+{
+    width: 19.8vw;
+}
+
+.mission input.range.vrange sliderbar
+{
+    width: 1.8vw;
+}
+
+.mission select.vsel
+{
+    left: 20.2604vw;
+    width: 19.5313vw;
+}
+
+.mission select.vsel selectarrow
+{
+    width: 19.5313vw;
+}
+
+.mission select.vsel selectvalue
+{
+    top: 0.536dp;
+    width: 17.8583vw;
+}
+
+.mission .vr1
+{
+    left: 21.3932vw;
+}
+
+.mission .vr2
+{
+    left: 31.3828vw;
+}
+
+.mission .vrt1, .mission .vrt2
+{
+    top: 6.036dp;
+    width: 8.0104vw;
+}
+
+.mission .vrt1
+{
+    left: 22.3828vw;
+}
+
+.mission .vrt2
+{
+    left: 32.3724vw;
+}

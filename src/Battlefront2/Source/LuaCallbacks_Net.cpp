@@ -26,6 +26,7 @@
 #include "NetSetup.h"
 #include "PauseMenu.h"
 #include "PlayerProfile.h"
+#include "SettingsStore.h"
 #include "Team.h"
 #include "VoiceChatNode.h"
 #include "LuaCallbacks_Options.h"
@@ -1142,19 +1143,7 @@ int ScriptCB_GetVoiceEnable(lua_State* L)
 {
     const unsigned int iJoystick = lua_gettop(LuaHelper::mState) >= 1
         ? LuaHelper::GetInt(1) : PauseMenu::GetPausingJoystick();
-    int iPlayer = iJoystick;
-    if (GameState::GetState() != 0x11e1fc01 /* "shell" */)
-    {
-        iPlayer = NetGame::GetLocalIndex(PauseMenu::GetPausingViewport());
-    }
-
-    bool bEnabled = false;
-    if (iPlayer >= 0)
-    {
-        VoiceChat::Node* pNode = (VoiceChat::Node*)GameVoiceChat::FindNodeByDeviceID(iJoystick);
-        bEnabled = pNode && pNode->GetID() != 0xFF;
-    }
-    lua_pushboolean(LuaHelper::mState, bEnabled);
+    lua_pushboolean(LuaHelper::mState, SettingsStore::VoiceEnabled(iJoystick));
     return 1;
 }
 
@@ -3490,16 +3479,15 @@ int ScriptCB_GetVoiceReceiveStatus(lua_State*)
     return 1;
 }
 
-// FUNCTION: SWBF2 0x00596130
-int ScriptCB_VoiceEnable(lua_State*)
+}
+
+bool SettingsStore::CommitVoiceEnable(bool bEnable, int joystick)
 {
     bool enabled = false;
     if (Snd::Engine::GetMixConfig() == Snd::Engine::mixConfig_Disabled)
     {
-        return 0;
+        return false;
     }
-    const int joystick = lua_gettop(LuaHelper::mState) >= 2
-        ? LuaHelper::GetInt(2) : PauseMenu::GetPausingJoystick();
     const int local = GameState::GetState() == 0x11e1fc01 /* "shell" */
         ? joystick : NetGame::GetLocalIndex(PauseMenu::GetPausingViewport());
     VoiceChat::Decoder* decoder = 0;
@@ -3508,7 +3496,7 @@ int ScriptCB_VoiceEnable(lua_State*)
         VoiceChat::Node* node = (VoiceChat::Node*)GameVoiceChat::FindNodeByDeviceID(joystick);
         if (node)
         {
-            enabled = LuaHelper::GetBool(1);
+            enabled = bEnable;
             ((GameVoiceChat::Node*)node)->SetID(enabled ? local : 0xff);
             if (enabled)
             {
@@ -3536,6 +3524,18 @@ int ScriptCB_VoiceEnable(lua_State*)
     {
         VoiceLocalEchoEnable(true);
     }
+    return profile != 0;
+}
+
+namespace Lua_Callbacks
+{
+
+// FUNCTION: SWBF2 0x00596130
+int ScriptCB_VoiceEnable(lua_State*)
+{
+    const int joystick = lua_gettop(LuaHelper::mState) >= 2
+        ? LuaHelper::GetInt(2) : PauseMenu::GetPausingJoystick();
+    SettingsStore::CommitVoiceEnable(LuaHelper::GetBool(1), joystick);
     return 0;
 }
 

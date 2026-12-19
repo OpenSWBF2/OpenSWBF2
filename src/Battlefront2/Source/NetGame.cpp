@@ -5767,6 +5767,17 @@ void SpawnDisplay::AcceptSideSelect()
     AcceptSide(GetTeamSelection());
 }
 
+bool SpawnDisplay::AcceptSideFromUi()
+{
+    if (!IsSelectingTeam() || !GetTeamSelection())
+    {
+        return false;
+    }
+    AcceptSideSelect();
+    mMode = eSPAWNDISPLAY;
+    return true;
+}
+
 void SpawnDisplay::AcceptSide(int iSelection)
 {
     mSpectateMode = false;

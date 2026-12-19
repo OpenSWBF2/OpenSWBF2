@@ -624,7 +624,7 @@ ifs_campaign_load = NewIFShellScreen {
 	movieIntro      = nil,
 	movieBackground = nil,
 	OnUiEvent = gUi_fnOnEvent,
-	HandleMouse = gUi_fnSaveListMouse,
+	HandleMouse = gUi_fnMenuMouse,
 	uiParts = gUi_fnSaveListParts,
 
 	nogames = NewIFText {
@@ -878,7 +878,7 @@ ifs_campaign_load = NewIFShellScreen {
 
 			IFObj_fnSetVis(this.Helptext_Delete,ifs_campaign_load_fnGetShowDelete(this))
 		end
-		gUi_fnSaveListSync(this, ifs_campaign_load_listbox_layout)
+		gUi_fnSaveListData(this, ifs_campaign_load_listbox_layout)
 	end,
 
 	Input_Accept = function(this,iJoystick)

@@ -1520,95 +1520,34 @@ if(gPlatformStr == "PC") then
 	option_bg_texture = "single_player_option"
 end
 
-function ifs_instant_options_fnUiOrigin(obj, sw, sh)
-	return 400 - 0.5 * sw + (obj.ScreenRelativeX or 0) * sw + (obj.x or 0),
-		300 - 0.5 * sh + (obj.ScreenRelativeY or 0) * sh + (obj.y or 0)
+function ifs_instant_options_fnUiForm(this)
+	return this.screens[ifs_io_PageName].form
 end
 
-function ifs_instant_options_fnUiGeometry(this, h, form, fx, fy, rows)
-	local layout = form.layout
-	local font = layout.font
-	local n = 0
-	local bLabel
-	local i
-	for i = 1, table.getn(layout.elements) do
-		local tag = layout.elements[i].tag
-		local element = form.elements[tag]
-		if(not element.hidden) then
-			n = n + 1
-			local row = rows[n]
-			local text = form.text[tag]
-			local button = form.buttons[tag]
-			local y = fy + form.buttons.y + button.y
-			row.y = y
-			row.lt = gUi_fnTextTop(font, fy + form.text.y + text.y, text.uiTextH, "vcenter")
-			row.vt = gUi_fnTextTop(font, y + button.label.y, button.label.uiTextH, "vcenter")
-			row.rt = 0
-			if(not bLabel) then
-				bLabel = 1
-				ScriptCB_UiSet(h, "lab_l", fx + form.text.x + text.x)
-				ScriptCB_UiSet(h, "lab_w", text.uiTextW)
-				ScriptCB_UiSet(h, "val_l", fx + form.buttons.x + button.x + button.label.x)
-			end
-			if(element.control == "radio") then
-				local g = form.radiobuttons[tag]
-				local t1 = g[1].radiotext
-				row.rt = gUi_fnTextTop(font, fy + form.radiobuttons.y + g.y + t1.y, t1.uiTextH, "vcenter")
-			end
-		end
-	end
-end
-
-function ifs_instant_options_fnUiScalars(this, h, fx, fy)
-	local bSlider, bDrop, bRadio
-	local key, value
+function ifs_instant_options_fnUiOpts(this)
+	local opts = {}
+	local base = {}
+	local pages = {}
+	local key, value, i, k
 	for key, value in pairs(ifs_io_listtags) do
-		local form = this.screens[key].form
-		local fh = ScriptCB_GetFontHeight(form.layout.font)
-		local i
-		for i = 1, table.getn(form.layout.elements) do
-			local tag = form.layout.elements[i].tag
+		table.insert(pages, key)
+	end
+	table.sort(pages)
+	for i = 1, table.getn(pages) do
+		local form = this.screens[pages[i]].form
+		for k = 1, table.getn(form.layout.elements) do
+			local tag = form.layout.elements[k].tag
 			local element = form.elements[tag]
-			if(element.control == "slider" and not bSlider) then
-				bSlider = 1
-				local s = form.sliders[tag]
-				ScriptCB_UiSet(h, "sl_l", fx + form.sliders.x + s.x - s.width * 0.5)
-				ScriptCB_UiSet(h, "sl_t", form.sliders.y - form.buttons.y - s.HalfHeight)
-				ScriptCB_UiSet(h, "sl_h", s.HalfHeight * 2)
-				ScriptCB_UiSet(h, "sl_w", s.width + s.width * s.thumbwidth)
-				ScriptCB_UiSet(h, "sl_span", s.width)
-				ScriptCB_UiSet(h, "th_w", s.width * s.thumbwidth)
-			elseif(element.control == "dropdown" and not bDrop) then
-				bDrop = 1
-				local b = form.dropdowns[tag].button
-				local label = b.label
-				local tl = fx + form.dropdowns.x + b.x + label.x
-				ScriptCB_UiSet(h, "dd_l", tl - 12)
-				ScriptCB_UiSet(h, "dd_t", form.dropdowns.y - form.buttons.y + label.y + (label.uiTextH - fh) * 0.5)
-				ScriptCB_UiSet(h, "dd_w", fh + math.floor(b.btnw))
-				ScriptCB_UiSet(h, "dd_cl", 12)
-				ScriptCB_UiSet(h, "dd_cw", label.uiTextW)
-				ScriptCB_UiSet(h, "dd_hl", tl + b.btnw * -0.5 + b.hotspot_x)
-				ScriptCB_UiSet(h, "dd_ht", form.dropdowns.y - form.buttons.y + label.y + b.btnh * -0.5 + b.hotspot_y)
-				ScriptCB_UiSet(h, "dd_hw", b.hotspot_width)
-				ScriptCB_UiSet(h, "dd_hh", b.btnh)
-			elseif(element.control == "radio" and not bRadio) then
-				bRadio = 1
-				local g = form.radiobuttons[tag]
-				local t1 = g[1].radiotext
-				local gx = fx + form.radiobuttons.x + g.x
-				local x1, _, l1, t, r1 = gUi_fnImg(g[1].radiobutton)
-				local x2, _, l2 = gUi_fnImg(g[2].radiobutton)
-				ScriptCB_UiSet(h, "rd_l1", gx + x1 + l1)
-				ScriptCB_UiSet(h, "rd_l2", gx + x2 + l2)
-				ScriptCB_UiSet(h, "rd_t", form.radiobuttons.y - form.buttons.y + t)
-				ScriptCB_UiSet(h, "rd_s", r1 - l1)
-				ScriptCB_UiSet(h, "rdt_l1", gx + t1.x)
-				ScriptCB_UiSet(h, "rdt_l2", gx + g[2].radiotext.x)
-				ScriptCB_UiSet(h, "rdt_w", t1.uiTextW)
+			if(element.control == "dropdown") then
+				base[tag] = table.getn(opts)
+				for value = 1, table.getn(element.values) do
+					table.insert(opts, { t = gUi_fnUStr(tag), k = table.getn(opts) + 1, text = gUi_fnValueText(element.values[value]) })
+				end
 			end
 		end
 	end
+	this.uiOpts = opts
+	this.uiOptBase = base
 end
 
 function ifs_instant_options_fnUiSync(this)
@@ -1616,72 +1555,40 @@ function ifs_instant_options_fnUiSync(this)
 		return
 	end
 	local h = this.uiHandle
-	local sw, sh = ScriptCB_GetSafeScreenInfo()
-	local form = this.screens[ifs_io_PageName].form
+	local form = ifs_instant_options_fnUiForm(this)
 	this.uiForms = { form }
-	local sx, sy = ifs_instant_options_fnUiOrigin(this.screens, sw, sh)
-	local fx = sx + (this.screens[ifs_io_PageName].x or 0) + (form.x or 0)
-	local fy = sy + (this.screens[ifs_io_PageName].y or 0) + (form.y or 0)
-	local rows, open = Form_UiRows(this, form)
-	ifs_instant_options_fnUiGeometry(this, h, form, fx, fy, rows)
-	ifs_instant_options_fnUiScalars(this, h, fx, fy)
+	local rows = Form_UiData(this, form, 1)
+	local n
+	for n = 1, table.getn(rows) do
+		if(rows[n].kind == 2) then
+			local tag = form.uiTags[n]
+			form.uiOptBase[n] = this.uiOptBase[tag]
+			rows[n].dv = this.uiOptBase[tag] + form.elements[tag].selValue
+		end
+	end
 	local bLists = ScriptCB_UiSetList(h, "rows", rows)
+	bLists = ScriptCB_UiSetList(h, "opts", this.uiOpts) and bLists
 	bLists = ScriptCB_UiSetList(h, "tabs1", ifelem_tabmanager_fnUiTabs(this, gPCMainTabsLayout, nil)) and bLists
 	bLists = ScriptCB_UiSetList(h, "tabs2", ifelem_tabmanager_fnUiTabs(this, gPCMultiPlayerTabsLayout, 1)) and bLists
 	bLists = ScriptCB_UiSetList(h, "tabs3", ifelem_tabmanager_fnUiTabs(this, gPCSinglePlayerTabsLayout, 2)) and bLists
 	bLists = ScriptCB_UiSetList(h, "tabs4", ifelem_tabmanager_fnUiTabs(this, gPCMultiPlayerSettingsTabsLayout, 3)) and bLists
-	if(open) then
-		bLists = Form_UiList(this, form, open, 0) and bLists
-		local lb = form.dropdowns[open.tag].listbox
-		local lx = fx + form.dropdowns.x + lb.x - lb.width * 0.5
-		ScriptCB_UiSet(h, "ls_l", lx)
-		ScriptCB_UiSet(h, "ls_t", fy + form.dropdowns.y + lb.y - lb.height * 0.5)
-		ScriptCB_UiSet(h, "ls_w", lb.width)
-		ScriptCB_UiSet(h, "ls_h", lb.height)
-		ScriptCB_UiSet(h, "ls_rl", (lb.width - lb.Layout.width) * 0.5)
-		ScriptCB_UiSet(h, "ls_rw", lb.Layout.width)
-		ScriptCB_UiSet(h, "ls_step", lb.Layout.yHeight + lb.Layout.ySpacing)
-	else
-		bLists = Form_UiNoList(this) and bLists
-		ScriptCB_UiSet(h, "ls_l", 0)
-		ScriptCB_UiSet(h, "ls_t", 0)
-		ScriptCB_UiSet(h, "ls_w", 0)
-		ScriptCB_UiSet(h, "ls_h", 0)
-	end
 	if(not bLists) then
 		gUi_fnRefused(this)
 		return
 	end
-	ScriptCB_UiSet(h, "list_open", open ~= nil)
+	ScriptCB_UiSet(h, "mp", (ifs_main and ifs_main.option_mp) and true or false)
 	ScriptCB_UiSet(h, "title_profile", this.uiTitleProfile or gUi_fnText(""))
 	ScriptCB_UiSet(h, "title_version", this.uiTitleVersion or gUi_fnText(""))
 	local ob = this.option_buttons
 	local st = ob.setting
-	local ox, oy = ifs_instant_options_fnUiOrigin(ob, sw, sh)
 	ScriptCB_UiSet(h, "set_show", (gUi_fnWant(ob) and IFObj_fnGetVis(st)) and true or false)
 	ScriptCB_UiSet(h, "set_text", gUi_fnObjText(st))
-	ScriptCB_UiSet(h, "set_l", ox + st.x)
-	ScriptCB_UiSet(h, "set_t", gUi_fnTextTop("gamefont_tiny", oy + st.y, st.uiTextH, "vcenter"))
 	local ib = this.InfoboxBot
 	local it = ib.Text
-	local ix, iy = ifs_instant_options_fnUiOrigin(ib, sw, sh)
 	local help = it.uiUString or it.uiString or ""
 	ScriptCB_UiSet(h, "help_show", (gUi_fnWant(ib) and help ~= "") and true or false)
 	ScriptCB_UiSet(h, "help_text", gUi_fnWrapText(it))
-	ScriptCB_UiSet(h, "help_l", ix + it.x)
-	ScriptCB_UiSet(h, "help_t", gUi_fnTextTop("gamefont_small", gUi_fnScreenY(ib.ScreenRelativeY or 0, ib.y or 0) + it.y, 0, "top"))
-	ScriptCB_UiSet(h, "help_w", it.uiTextW)
-end
-
-function ifs_instant_options_fnUiMap(this, target)
-	local id = this.uiHover
-	if(not id) then
-		return
-	end
-	local _, _, kind, rest = string.find(id, "^(%a%a)_(.+)$")
-	if(not gUi_fnMapCommon(this, target, kind, rest)) then
-		ifelem_tabmanager_fnUiMap(this, kind, rest)
-	end
+	Form_UiFocus(this)
 end
 
 ifs_instant_options = NewIFShellScreen {
@@ -1691,6 +1598,7 @@ ifs_instant_options = NewIFShellScreen {
     music           = "shell_soundtrack",
     bNohelptext_backPC = 1,
     OnUiEvent = gUi_fnOnEvent,
+    uiOwnsInput = 1,
 
     uiParts = function(this)
         return { this.screens, this.InfoboxBot, this.option_buttons }
@@ -1699,9 +1607,7 @@ ifs_instant_options = NewIFShellScreen {
     HandleMouse = function(this, x, y)
         if(not this.bUi) then
             gIFShellScreenTemplate_fnHandleMouse(this, x, y)
-            return
         end
-        gUi_fnMouse(this, x, y, gIFShellScreenTemplate_fnHandleMouse, ifs_instant_options_fnUiMap, this)
     end,
 
 --  modegroup = NewHelptext {
@@ -1828,7 +1734,14 @@ ifs_instant_options = NewIFShellScreen {
 	        IFObj_fnSetVis(this.Helptext_Password, nil)
 		end
 
-		gUi_fnEnter(this, "instant_options.rml", "ifs_instant_options")
+		if(gUi_fnEnter(this, "instant_options.rml", "ifs_instant_options")) then
+			this.uiForms = { ifs_instant_options_fnUiForm(this) }
+			this.uiButtons = {}
+			ifs_instant_options_fnUiOpts(this)
+			Form_UiHandlers(this, nil, function(this, v, n, field)
+				return Form_UiChange(ifs_instant_options_fnUiForm(this))(this, v, n, field)
+			end)
+		end
 		gUi_fnViews(this)
 		ifs_instant_options_fnUiSync(this)
     end,
@@ -1859,6 +1772,9 @@ ifs_instant_options = NewIFShellScreen {
                 end
             end         
             
+			if(this.bUi and Form_UiAccept(this)) then
+				return
+			end
 			-- process the form's input
 			if(Form_InputAccept(this.screens[ifs_io_PageName].form, this) == true) then
 				return

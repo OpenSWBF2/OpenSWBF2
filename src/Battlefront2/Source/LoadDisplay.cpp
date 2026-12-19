@@ -16,6 +16,7 @@
 #include "MissionPlayList.h"
 #include "NetSetup.h"
 #include "ScreenTransition.h"
+#include "UiSystem.h"
 #include "PebbleFL/Common/PblChunk.h"
 #include "PebbleFL/Common/PblConfig.h"
 #include "PebbleFL/Common/PblFile.h"
@@ -258,6 +259,8 @@ LoadDisplay::LoadDisplay()
     m_areaAspectW = 4.0f;
     m_backDropAspectW = 4.0f;
     m_shellBackDropFileName[0] = 0;
+    m_uiHandle = 0;
+    m_pusTip = 0;
     if (!g_bNoRender)
     {
         ApplyLoadArea(m_loadingScreen, m_areaAspectW);
@@ -648,6 +651,7 @@ void LoadDisplay::Begin()
     m_groupTitleBar.Enable(true);
     m_groupLoadingTips.Enable(false);
     m_groupCampaign.Enable(false);
+    m_pusTip = 0;
 
     if (m_missionHash != MISSION_SHELL && m_missionHash != MISSION_GAL_CAM_SHELL &&
         m_missionHash != MISSION_GAL_CAM)
@@ -664,7 +668,8 @@ void LoadDisplay::Begin()
         else
         {
             m_groupLoadingTips.Enable(true);
-            m_textLevelTips.SetText(RedLocalizeDB::Find(sTipsDatabase.GetRandomID(), false), true);
+            m_pusTip = RedLocalizeDB::Find(sTipsDatabase.GetRandomID(), false);
+            m_textLevelTips.SetText(m_pusTip, true);
             float fLeft, fTop, fRight, fBottom, fBorderX, fBorderY;
             m_tipsBox.GetBorderRect(fLeft, fTop, fRight, fBottom, fBorderX, fBorderY);
             m_textLevelTips.GetRect(fLeft, fTop, fRight, fBottom);
@@ -701,6 +706,7 @@ void LoadDisplay::Begin()
     m_redCamera->SetNearFarPlane(0.1f, 3000.0f);
 
     PostLoad();
+    OpenUi(bMissionLayout);
 
     m_bDisplay = true;
     m_firstUpdate = true;
@@ -719,7 +725,17 @@ void LoadDisplay::End()
     }
 
     m_progressBar.SetAllOn();
+    if (m_uiHandle)
+    {
+        PushUiLeds();
+        UiSystem::Update(0.0f);
+    }
     Render();
+    if (m_uiHandle)
+    {
+        UiSystem::CloseLoadScreen(m_uiHandle);
+        m_uiHandle = 0;
+    }
     m_loadState = LOAD_STATE_FINISHED;
     DeleteData();
     m_bDisplay = false;
@@ -756,12 +772,14 @@ void LoadDisplay::Update()
     if (m_tipTimer <= 0.0f)
     {
         m_tipTimer = m_timePerTip;
-        m_textLevelTips.SetText(RedLocalizeDB::Find(sTipsDatabase.GetRandomID(), false), true);
+        m_pusTip = RedLocalizeDB::Find(sTipsDatabase.GetRandomID(), false);
+        m_textLevelTips.SetText(m_pusTip, true);
         float fLeft, fTop, fRight, fBottom, fBorderX, fBorderY;
         m_tipsBox.GetBorderRect(fLeft, fTop, fRight, fBottom, fBorderX, fBorderY);
         m_textLevelTips.GetRect(fLeft, fTop, fRight, fBottom);
         m_tipsBox.SetBorderRect(fLeft - fBorderX, fTop - fBorderY, fRight + fBorderX,
                                   fBottom + fBorderY, fBorderX, fBorderY);
+        PushUiTips();
     }
 
     ScreenTransition::sInstance->ScreenTransition::Update(fDelta);
@@ -776,6 +794,12 @@ void LoadDisplay::Update()
     m_textLoading.SetColor(color);
 
     m_progressBar.Update(fDelta, 0, 0);
+    if (m_uiHandle)
+    {
+        PushUiLoadingColor(color);
+        PushUiLeds();
+        UiSystem::Update(fDelta);
+    }
     Render();
     RedSetCurrentHeap(iHeap);
 }
@@ -830,6 +854,100 @@ void LoadDisplay::RenderScreen() const
     PlatformRenderTexture(m_backDropHash, fLeft, fTop, fLeft + fWidth,
                           fTop + fHeight, RedColor::WHITE, false, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f,
                           1.0f, 0.0f, 0.0f);
+}
+
+static void SetUiText(int iHandle, const char* pcKey, const unsigned short* pusText)
+{
+    static const unsigned short kusEmpty[1] = { 0 };
+    UiSystem::SetText(iHandle, pcKey, pusText ? pusText : kusEmpty);
+}
+
+static void SetUiTexture(int iHandle, const char* pcKey, unsigned int uiHash)
+{
+    char acSource[16];
+    _snprintf(acSource, sizeof(acSource), "lvl:#%08x", uiHash);
+    unsigned short ausSource[16];
+    for (int i = 0; i < 16; ++i)
+    {
+        ausSource[i] = (unsigned char)acSource[i];
+    }
+    UiSystem::SetText(iHandle, pcKey, ausSource);
+}
+
+void LoadDisplay::OpenUi(bool bMissionLayout)
+{
+    m_uiHandle = UiSystem::OpenLoadScreen();
+    if (!m_uiHandle)
+    {
+        return;
+    }
+    const bool bCampaign = bMissionLayout && m_campaignLayout;
+    SetUiTexture(m_uiHandle, "bd", m_backDropHash);
+    SetUiTexture(m_uiHandle, "led", m_LEDTextureHash);
+    SetUiText(m_uiHandle, "map", RedLocalizeDB::Find(m_missionNameHash, true));
+    SetUiText(m_uiHandle, "mode", RedLocalizeDB::Find(m_modeNameHash, true));
+    SetUiText(m_uiHandle, "loading", RedLocalizeDB::Find(PblHash("common.loading"), false));
+    UiSystem::SetBool(m_uiHandle, "camp", bCampaign);
+    UiSystem::SetBool(m_uiHandle, "square", m_backDropAspectW == sLoadAreaAspectH);
+    char acBuffer[256];
+    _snprintf(acBuffer, sizeof(acBuffer) - 1, "ifs.briefing.%s", m_entireMissionFileName);
+    acBuffer[sizeof(acBuffer) - 1] = 0;
+    SetUiText(m_uiHandle, "ctitle", bCampaign ? RedLocalizeDB::Find(m_campaignNameHash, false) : 0);
+    SetUiText(m_uiHandle, "cbrief", bCampaign ? RedLocalizeDB::Find(PblHash(acBuffer), false) : 0);
+    UiSystem::SetNumber(m_uiHandle, "ledw", m_LEDWidth);
+    UiSystem::SetNumber(m_uiHandle, "ledh", m_LEDHeight);
+    UiSystem::SetNumber(m_uiHandle, "ledgap", m_LEDSpacing);
+    PushUiTips();
+    PushUiLeds();
+    PushUiLoadingColor(m_loadingColorPallete[0]);
+    UiSystem::Update(0.0f);
+}
+
+void LoadDisplay::PushUiTips()
+{
+    if (m_uiHandle)
+    {
+        SetUiText(m_uiHandle, "tips", m_pusTip);
+    }
+}
+
+void LoadDisplay::PushUiLeds()
+{
+    static UiSystem::UiRecord sakLeds[64];
+    const int iCount = Min(m_progressBar.m_numLEDs, 64);
+    for (int i = 0; i < iCount; ++i)
+    {
+        const RedColor& color = m_progressBar.m_pColor[i];
+        const float fIntensity = m_progressBar.m_pIntensity[i];
+        UiSystem::UiRecord& kRecord = sakLeds[i];
+        const char* const apcKeys[4] = { "r", "g", "b", "a" };
+        const double adValues[4] = { (int)(color.r * fIntensity), (int)(color.g * fIntensity),
+                                     (int)(color.b * fIntensity), color.a };
+        for (int j = 0; j < 4; ++j)
+        {
+            UiSystem::UiField& kField = kRecord.akFields[j];
+            kField.pcKey = apcKeys[j];
+            kField.iKind = UiSystem::UI_NUMBER;
+            kField.dNumber = adValues[j];
+            kField.bValue = false;
+            kField.pusText = 0;
+        }
+        kRecord.iFieldCount = 4;
+    }
+    UiSystem::SetList(m_uiHandle, "leds", sakLeds, iCount);
+}
+
+void LoadDisplay::PushUiLoadingColor(const RedColor& color)
+{
+    char acInk[32];
+    _snprintf(acInk, sizeof(acInk), "rgba(%d,%d,%d,%d)", color.r, color.g, color.b, color.a);
+    acInk[sizeof(acInk) - 1] = 0;
+    unsigned short ausInk[32];
+    for (int i = 0; i < 32; ++i)
+    {
+        ausInk[i] = (unsigned char)acInk[i];
+    }
+    UiSystem::SetText(m_uiHandle, "ink", ausInk);
 }
 
 // FUNCTION: SWBF2 0x005772f0

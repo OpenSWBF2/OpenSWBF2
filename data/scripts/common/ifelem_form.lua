@@ -82,6 +82,17 @@ function Form_UpdateAllElements(form)
 end
 
 function Form_ShowHideElements(form)
+	local block = form.layout.settingsBlock
+	if(block) then
+		Form_SettingsShown(form, block)
+	end
+	Form_ShowHideLayout(form)
+	if(block and Form_SettingsOverflow(form, block)) then
+		Form_ShowHideLayout(form)
+	end
+end
+
+function Form_ShowHideLayout(form)
 	local key, value
 	for key,value in pairs(form.elements) do
 		if(type(value) ~= "table") then
@@ -145,7 +156,7 @@ function Form_SetValues(form)
 			if(form.elements[key].sliderString) then
 				RoundIFButtonLabel_fnSetUString(form.buttons[key], string.format(form.elements[key].sliderString, form.elements[key].selValue * mult))
 			else
-				RoundIFButtonLabel_fnSetUString(form.buttons[key], ScriptCB_tounicode(string.format("%d", form.elements[key].selValue * mult)))
+				RoundIFButtonLabel_fnSetUString(form.buttons[key], ScriptCB_tounicode(string.format(form.elements[key].sliderFormat or "%d", form.elements[key].selValue * mult)))
 			end
 		elseif( form.elements[key].control == "dropdown" ) then
 			form.elements[key].selValue = Form_ClampValue(form.elements[key].selValue, 1, table.getn(form.elements[key].values)	)
@@ -182,252 +193,6 @@ function Form_UiPos(c)
 	return c.x or c.uiX or 0, c.y or c.uiY or 0
 end
 
-function Form_UiY(obj)
-	local y = obj.y or obj.uiY
-	if(not y and obj.cp) then
-		local _
-		_, y = ScriptCB_IFObj_GetPos(obj.cp)
-	end
-	return y or 0
-end
-
-function Form_UiFirst(form, control)
-	local i
-	for i = 1, table.getn(form.layout.elements) do
-		local tag = form.layout.elements[i].tag
-		local element = form.elements[tag]
-		if(not element.hidden and (not control or element.control == control)) then
-			return tag
-		end
-	end
-	return nil
-end
-
-function Form_UiGeo(this, form, ox, oy, pre)
-	local h = this.uiHandle
-	pre = pre or "f_"
-	local tx = Form_UiPos(form.text)
-	local bx = Form_UiPos(form.buttons)
-	local rx = Form_UiPos(form.radiobuttons)
-	local sx = Form_UiPos(form.sliders)
-	local dx = Form_UiPos(form.dropdowns)
-	local tag = Form_UiFirst(form)
-	local ll, lw = 0, 0
-	if(tag) then
-		ll = gUi_fnSnapX(gUi_fnSnapX(ox + tx) + (form.text[tag].x or 0)) - ox
-		lw = math.floor(form.text[tag].uiTextW or 0)
-	end
-	local tl, tw, kw, sw, vl = 0, 0, 0, 0, 0
-	tag = Form_UiFirst(form, "slider")
-	if(tag) then
-		local s = form.sliders[tag]
-		tl = gUi_fnSnapX(gUi_fnSnapX(ox + sx) + (s.x or 0)) - ox - s.width * 0.5
-		tw = s.width * (1 + s.thumbwidth)
-		kw = s.width * s.thumbwidth
-		sw = s.width
-		vl = bx + (form.buttons[tag].x or 0)
-	end
-	local dl, dw, dt, al, aw, ah, cs = 0, 0, 0, 0, 0, 0, 0
-	tag = Form_UiFirst(form, "dropdown")
-	if(tag) then
-		local b = form.dropdowns[tag].button
-		local font = form.layout.font or "gamefont_small"
-		local l, _, w, fh, lx = gUi_fnDropArt(b, gUi_fnSnapX(gUi_fnSnapX(ox + dx) + (b.x or 0)), 0, font)
-		dl = lx - ox
-		dw = b.btnw
-		dt = b.label.uiTextW or dw
-		al = l - ox
-		aw = w
-		ah = fh
-		cs = gUi_fnTextShift(font)
-	end
-	local rl = 0
-	tag = Form_UiFirst(form, "radio")
-	if(tag and form.radiobuttons[tag]) then
-		rl = gUi_fnSnapX(gUi_fnSnapX(ox + rx) + Form_UiPos(form.radiobuttons[tag])) - ox
-	end
-	ScriptCB_UiSet(h, pre .. "l", ox)
-	ScriptCB_UiSet(h, pre .. "ll", ll)
-	ScriptCB_UiSet(h, pre .. "lw", lw)
-	ScriptCB_UiSet(h, pre .. "rl", rl)
-	ScriptCB_UiSet(h, pre .. "tl", tl)
-	ScriptCB_UiSet(h, pre .. "tw", tw)
-	ScriptCB_UiSet(h, pre .. "kw", kw)
-	ScriptCB_UiSet(h, pre .. "sw", sw)
-	ScriptCB_UiSet(h, pre .. "vl", vl)
-	ScriptCB_UiSet(h, pre .. "dl", dl)
-	ScriptCB_UiSet(h, pre .. "dw", dw)
-	ScriptCB_UiSet(h, pre .. "dt", dt)
-	ScriptCB_UiSet(h, pre .. "al", al)
-	ScriptCB_UiSet(h, pre .. "aw", aw)
-	ScriptCB_UiSet(h, pre .. "ah", ah)
-	ScriptCB_UiSet(h, pre .. "cs", cs)
-end
-
-function Form_UiRows(this, form, oy)
-	form.uiRowList = form.uiRowList or {}
-	form.uiRowRec = form.uiRowRec or {}
-	local rows = form.uiRowList
-	local open = nil
-	local n = 0
-	if(not gUi_bCapable) then
-		return rows, open
-	end
-	local font = form.layout.font or "gamefont_small"
-	local _, ty = Form_UiPos(form.text)
-	local _, by = Form_UiPos(form.buttons)
-	local _, ry = Form_UiPos(form.radiobuttons)
-	local _, sy = Form_UiPos(form.sliders)
-	local _, dy = Form_UiPos(form.dropdowns)
-	local i
-	for i = 1, table.getn(form.layout.elements) do
-		local tag = form.layout.elements[i].tag
-		local element = form.elements[tag]
-		if(not element.hidden) then
-			local row = form.uiRowRec[tag] or {}
-			form.uiRowRec[tag] = row
-			row.id = ScriptCB_tounicode(tag)
-			row.kind = 0
-			row.label = gUi_fnText(element.title)
-			row.lock = element.locked and true or false
-			row.hot = 0
-			local cy = 0
-			if(oy) then
-				local text = form.text[tag]
-				cy = gUi_fnSnapY(gUi_fnSnapY(oy + by) + (form.buttons[tag].y or 0))
-				row.cy = cy
-				row.ct = gUi_fnTextTop(font, oy + ty + (text.y or 0), text.uiTextH, "vcenter") - cy
-			end
-			if(element.control == "slider") then
-				row.kind = 1
-				row.t = form.sliders[tag].thumbposn or 0
-				row.value = gUi_fnObjText(form.buttons[tag].label)
-				if(gMouseOverHorz and gMouseOverHorz == form.sliders[tag]) then
-					row.hot = 1
-				end
-				if(oy) then
-					local b = form.buttons[tag]
-					local s = form.sliders[tag]
-					row.vt = gUi_fnTextTop(font, oy + by + (b.y or 0) - b.btnh * 0.5, b.btnh, "vcenter") - cy
-					row.kt = gUi_fnSnapY(gUi_fnSnapY(oy + sy) + (s.y or 0)) - s.height * 0.5 - cy
-				end
-			elseif(element.control == "dropdown") then
-				row.kind = 2
-				row.value = gUi_fnValueText(element.values[element.selValue])
-				if(this.CurButton == "button_" .. tag) then
-					row.hot = 1
-				end
-				if(form.dropdowns[tag].expanded) then
-					form.uiOpen = form.uiOpen or {}
-					open = form.uiOpen
-					open.tag = tag
-					open.index = n
-				end
-				if(oy) then
-					local b = form.dropdowns[tag].button
-					local dcy = gUi_fnSnapY(gUi_fnSnapY(oy + dy) + (b.y or 0))
-					local _, at = gUi_fnDropArt(b, 0, dcy, font)
-					row.dd = dcy - cy
-					row.da = at - cy
-				end
-			elseif(element.control == "radio") then
-				local group = form.radiobuttons[tag]
-				row.kind = 3
-				row.t = element.selValue
-				row.value = gUi_fnValueText(element.values[1])
-				row.r2 = gUi_fnValueText(element.values[2])
-				row.r3 = gUi_fnValueText(element.values[3])
-				if(oy and group) then
-					local text = group[1].radiotext
-					local _, gy = Form_UiPos(group)
-					local _, _, _, it = gUi_fnImg(group[1].radiobutton)
-					row.rs = group[2] and (gUi_fnImg(group[2].radiobutton)) or 0
-					row.rw = text.uiTextW or 0
-					row.rt = gUi_fnTextTop(font, oy + ry + gy + Form_UiY(text), text.uiTextH, "vcenter") - cy
-					row.rr = gUi_fnSnapY(gUi_fnSnapY(oy + ry) + gy) + (it or 0) - cy
-				end
-				if(gMouseOverImage and group) then
-					local n
-					for n = 1, 3 do
-						if(group[n] and gMouseOverImage == group[n].radiobutton) then
-							row.hot = n
-							break
-						end
-					end
-				end
-			end
-			n = n + 1
-			rows[n] = row
-		end
-	end
-	for i = table.getn(rows), n + 1, -1 do
-		rows[i] = nil
-	end
-	return rows, open
-end
-
-function Form_UiList(this, form, open, column)
-	if(not gUi_bCapable) then
-		return nil
-	end
-	local listbox = form.dropdowns[open.tag].listbox
-	local layout = listbox.Layout
-	local contents = listbox.Contents or {}
-	local items, top, height = ListManager_fnUiRows(layout, table.getn(contents), function(idx, bSel, bHover)
-		local data = contents[idx]
-		if(not data) then
-			return nil
-		end
-		return {
-			n = idx,
-			text = gUi_fnValueText(data),
-			sel = bSel,
-			hover = bHover,
-			plain = (type(data) ~= "table"),
-			bad = (type(data) == "table" and data.bUnselectable ~= nil),
-		}
-	end)
-	local h = this.uiHandle
-	local bList = ScriptCB_UiSetList(h, "list", items)
-	ScriptCB_UiSet(h, "list_col", column)
-	ScriptCB_UiSet(h, "list_row", open.index)
-	ScriptCB_UiSet(h, "list_show", layout.showcount)
-	ScriptCB_UiSet(h, "list_bar", layout.slider ~= nil)
-	ScriptCB_UiSet(h, "list_tab_y", top)
-	ScriptCB_UiSet(h, "list_tab_h", height)
-	return bList
-end
-
-function Form_UiListGeo(this, form, open, ox, oy)
-	local h = this.uiHandle
-	if(not open) then
-		gUi_fnNoListRule(h)
-		return
-	end
-	local lb = form.dropdowns[open.tag].listbox
-	local dx, dy = Form_UiPos(form.dropdowns)
-	local cx = gUi_fnSnapX(gUi_fnSnapX(ox + dx) + (lb.x or 0))
-	local cy = gUi_fnSnapY(gUi_fnSnapY(oy + dy) + (lb.y or 0))
-	local layout = lb.Layout or {}
-	local font = layout.font or "gamefont_small"
-	gUi_fnListRule(h, lb, cx, cy, gUi_fnTextLine(font, layout.yHeight, "vcenter") + gUi_fnTextShift(font))
-end
-
-function Form_UiNoList(this)
-	if(not gUi_bCapable) then
-		return nil
-	end
-	local h = this.uiHandle
-	local bList = ScriptCB_UiSetList(h, "list", {})
-	ScriptCB_UiSet(h, "list_col", 0)
-	ScriptCB_UiSet(h, "list_row", 0)
-	ScriptCB_UiSet(h, "list_show", 0)
-	ScriptCB_UiSet(h, "list_bar", false)
-	ScriptCB_UiSet(h, "list_tab_y", 0)
-	ScriptCB_UiSet(h, "list_tab_h", 0)
-	return bList
-end
-
 function Form_UiFind(this, part, tag)
 	if(not gUi_bCapable or not this.uiForms) then
 		return nil
@@ -456,6 +221,261 @@ function Form_UiOpenList(this)
 		end
 	end
 	return nil
+end
+
+function Form_UiData(this, form, bAll)
+	form.uiData = form.uiData or {}
+	form.uiOpts = form.uiOpts or {}
+	form.uiTags = {}
+	form.uiOptBase = {}
+	local rows = form.uiData
+	local opts = form.uiOpts
+	local n = 0
+	local m = 0
+	local i, k
+	for i = 1, table.getn(form.layout.elements) do
+		local tag = form.layout.elements[i].tag
+		local element = form.elements[tag]
+		if(bAll or not element.hidden) then
+			n = n + 1
+			local row = rows[n] or {}
+			rows[n] = row
+			form.uiTags[n] = tag
+			row.n = n
+			row.hide = element.hidden and true or false
+			row.id = gUi_fnUStr(tag)
+			row.kind = 0
+			row.label = gUi_fnText(element.title)
+			row.value = gUi_fnText("")
+			row.lock = element.locked and true or false
+			row.sv = 0
+			row.dv = 0
+			row.rv = 0
+			row.r1 = gUi_fnText("")
+			row.r2 = gUi_fnText("")
+			row.r3 = gUi_fnText("")
+			row.three = false
+			if(element.hidden) then
+				row.kind = 0
+			elseif(element.control == "slider") then
+				row.kind = 1
+				if(element.maxValue > element.minValue) then
+					row.sv = math.floor((element.selValue - element.minValue) / (element.maxValue - element.minValue) * 1000 + 0.5)
+				end
+				row.value = gUi_fnObjText(form.buttons[tag].label)
+			elseif(element.control == "dropdown") then
+				row.kind = 2
+				form.uiOptBase[n] = m
+				row.dv = m + element.selValue
+				row.value = gUi_fnValueText(element.values[element.selValue])
+				for k = 1, table.getn(element.values) do
+					m = m + 1
+					local o = opts[m] or {}
+					opts[m] = o
+					o.r = n
+					o.k = m
+					o.text = gUi_fnValueText(element.values[k])
+				end
+			elseif(element.control == "radio") then
+				row.kind = 3
+				row.rv = element.selValue
+				row.r1 = gUi_fnValueText(element.values[1])
+				row.r2 = gUi_fnValueText(element.values[2])
+				row.r3 = gUi_fnValueText(element.values[3])
+				row.three = element.values[3] ~= nil
+			end
+		end
+	end
+	for i = table.getn(rows), n + 1, -1 do
+		rows[i] = nil
+	end
+	for i = table.getn(opts), m + 1, -1 do
+		opts[i] = nil
+	end
+	return rows, opts
+end
+
+function Form_UiElement(this, tag)
+	local i
+	for i = 1, table.getn(this.uiForms or {}) do
+		local element = this.uiForms[i].elements[tag]
+		if(type(element) == "table") then
+			return this.uiForms[i], element
+		end
+	end
+	return nil
+end
+
+function Form_UiSet(this, tag, field, v)
+	local form, element = Form_UiElement(this, tag)
+	v = tonumber(v)
+	if(not element or element.locked or element.hidden or not v) then
+		return
+	end
+	if(field == "sv" and element.control == "slider") then
+		element.selValue = Form_ClampValue(element.minValue + v / 1000 * (element.maxValue - element.minValue),
+			element.minValue, element.maxValue)
+	elseif(field == "dv" and element.control == "dropdown" and element.values[v]) then
+		element.selValue = v
+	elseif(field == "rv" and element.control == "radio") then
+		local group = form.radiobuttons[tag]
+		if(not group or not group[v]) then
+			return
+		end
+		ifelem_SelectRadioButton(group, v)
+		return true
+	else
+		return
+	end
+	if(element.fnChanged) then
+		element.fnChanged(form, element)
+	end
+	Form_SetValues(form)
+	return true
+end
+
+function Form_UiCurId(this)
+	local cur = this.CurButton
+	if(not cur) then
+		return this.uiCurRow and this:uiCurRow() or ""
+	end
+	local key, value, i, g, n
+	for key, value in pairs(this.uiButtons or {}) do
+		if(type(value) == "table" and value.tag == cur) then
+			return "bt_" .. key
+		end
+	end
+	for i = 1, table.getn(this.uiForms or {}) do
+		local form = this.uiForms[i]
+		if(type(form.sliders[cur]) == "table") then
+			return "sl_" .. cur
+		end
+		local _, _, drop = string.find(cur, "^button_(.+)$")
+		if(drop and type(form.dropdowns[drop]) == "table") then
+			return "dd_" .. drop
+		end
+		for key, value in pairs(form.radiobuttons) do
+			if(type(key) == "string" and type(value) == "table") then
+				for n = 1, table.getn(value) do
+					if(type(value[n]) == "table" and type(value[n].radiobutton) == "table" and value[n].radiobutton.tag == cur) then
+						return "rb_" .. key .. "_" .. n
+					end
+				end
+			end
+		end
+	end
+	for g = 0, 3 do
+		local Tabs = ifelem_tabmanager_fnGroup(this, g)
+		if(Tabs and Tabs[cur]) then
+			return "tb_" .. (g + 1) .. "_" .. cur
+		end
+	end
+	return ""
+end
+
+function Form_UiFocus(this)
+	if(not gCurPopup) then
+		gUi_fnFocus(this, Form_UiCurId(this))
+	end
+end
+
+function Form_UiHover(this, id)
+	if(gCurPopup) then
+		return
+	end
+	local before = this.CurButton
+	local _, _, kind, rest = string.find(id, "^(%a%a)_(.+)$")
+	if(kind == "bt") then
+		gUi_fnButton(this.uiButtons and this.uiButtons[rest])
+	elseif(kind == "tb") then
+		ifelem_tabmanager_fnUiMap(this, kind, rest)
+	elseif(kind == "sl" and Form_UiFind(this, "sliders", rest)) then
+		this.CurButton = rest
+	elseif(kind == "dd" and Form_UiFind(this, "dropdowns", rest)) then
+		this.CurButton = "button_" .. rest
+	elseif(kind == "rb") then
+		local _, _, tag, n = string.find(rest, "^(.+)_(%d)$")
+		local group = tag and Form_UiFind(this, "radiobuttons", tag)
+		local item = group and group[tonumber(n)]
+		if(type(item) == "table" and type(item.radiobutton) == "table") then
+			this.CurButton = item.radiobutton.tag
+		end
+	end
+	if(this.CurButton ~= before) then
+		ScriptCB_SndPlaySound("shell_select_change")
+	end
+	Form_UiFocus(this)
+end
+
+function Form_UiPress(this, name)
+	local btn = this.uiButtons and this.uiButtons[name]
+	gUi_fnButton(btn)
+	if(btn and this.CurButton == btn.tag) then
+		this:Input_Accept()
+	end
+end
+
+function Form_UiTab(this, id)
+	local _, _, g, tag = string.find(id or "", "^tb_(%d)_(.+)$")
+	local Tabs = g and ifelem_tabmanager_fnGroup(this, tonumber(g) - 1)
+	local tab = Tabs and Tabs[tag]
+	gUi_fnButton(tab)
+	if(tab and this.CurButton == tag) then
+		this:Input_Accept()
+	end
+end
+
+function Form_UiAccept(this)
+	local h = this.uiHandle
+	if(gUi_fnSelectOpen(this)) then
+		ScriptCB_UiSelectOpen(h, this.uiSelectOpen, false)
+		this.uiSelectOpen = nil
+		return 1
+	end
+	local id = Form_UiCurId(this)
+	local _, _, kind, rest = string.find(id, "^(%a%a)_(.+)$")
+	if(kind == "dd") then
+		local _, element = Form_UiElement(this, rest)
+		if(element and not element.locked) then
+			ScriptCB_SndPlaySound("shell_menu_ok")
+			if(ScriptCB_UiSelectOpen(h, id, true)) then
+				this.uiSelectOpen = id
+			end
+		end
+		return 1
+	elseif(kind == "rb") then
+		local _, _, tag, n = string.find(rest, "^(.+)_(%d)$")
+		Form_UiSet(this, tag, "rv", n)
+		return 1
+	elseif(kind == "sl") then
+		return 1
+	end
+	return nil
+end
+
+function Form_UiChange(form)
+	return function(this, v, n, field)
+		local tag = form.uiTags and form.uiTags[n]
+		if(tag and field == "dv") then
+			v = tonumber(v) and form.uiOptBase[n] and v - form.uiOptBase[n]
+		end
+		return tag and Form_UiSet(this, tag, field, v)
+	end
+end
+
+function Form_UiHandlers(this, form, fnChange, fnHover)
+	local key = "rows"
+	ScriptCB_UiWritable(this.uiHandle, key)
+	this.uiSelectOpen = nil
+	this.uiChange = { [key] = fnChange or Form_UiChange(form) }
+	this.uiCalls = {
+		back = function(this) Form_UiPress(this, "back") end,
+		reset = function(this) Form_UiPress(this, "reset") end,
+		accept = function(this) Form_UiPress(this, "ok") end,
+		tab = function(this, id) Form_UiTab(this, id) end,
+	}
+	fnHover = fnHover or Form_UiHover
+	this.uiFocusIds = setmetatable({}, { __index = function() return fnHover end })
 end
 
 function Form_Update(form, fDt)
@@ -710,6 +730,253 @@ function Form_GetMouseOverTag(this)
 end
 -- end mouseover bit
 
+function Form_SettingsEntries(registryName)
+	local out = {}
+	local regs = Settings.Registries()
+	local depth = nil
+	local i, j
+	for i = 1, table.getn(regs) do
+		local reg = regs[i]
+		if(depth and reg.depth <= depth) then
+			break
+		end
+		if(depth or reg.name == registryName) then
+			depth = depth or reg.depth
+			local list = Settings.List(reg.name) or {}
+			for j = 1, table.getn(list) do
+				if(list[j].owner ~= "Core") then
+					table.insert(out, list[j])
+				end
+			end
+		end
+	end
+	return out
+end
+
+function Form_SettingsOptions(e)
+	return e.options or e.poptions or {}
+end
+
+function Form_SettingsOptionText(o)
+	if(not o) then
+		return gUi_fnText("")
+	end
+	return o.ulabel or gUi_fnText(o.label or "")
+end
+
+function Form_SettingsSel(s, value)
+	if(s.switch) then
+		return value and 2 or 1
+	elseif(s.options or s.poptions) then
+		local opts = Form_SettingsOptions(s)
+		local k
+		for k = 1, table.getn(opts) do
+			if(opts[k].value == value) then
+				return k
+			end
+		end
+		return 1
+	end
+	return value or s.min
+end
+
+function Form_SettingsStep(e)
+	local step = e.step or 0
+	if(step <= 0) then
+		step = (e.max - e.min) / 100
+	end
+	if(step <= 0) then
+		step = 1
+	end
+	return step
+end
+
+function Form_SettingsSnap(s, v)
+	local step = Form_SettingsStep(s)
+	v = s.min + math.floor((v - s.min) / step + 0.5) * step
+	return math.min(s.max, math.max(s.min, v))
+end
+
+function Form_AppendSettingsBlock(container, layout, registryName, fBottom)
+	local _, h = ScriptCB_GetSafeScreenInfo()
+	local font = layout.font or "gamefont_small"
+	local rowH = ScriptCB_GetFontHeight(font) + gButtonHeightPad
+	local pitch = rowH + gButtonGutter
+	if(layout.bNoDefaultSizing) then
+		rowH = layout.yHeight or ScriptCB_GetFontHeight(font)
+		pitch = rowH + ((layout.UseYSpacing and layout.ySpacing) or 0)
+	end
+	local block = {
+		name = registryName,
+		tags = {},
+		count = 0,
+		half = math.max(rowH, 24) * 0.5,
+		bottom = (fBottom or (h - 15 - 25 * 0.5)) - (container.ScreenRelativeY or 0) * h - (container.y or 0) - 8,
+	}
+	local top = layout.yTop or 0
+	local n = table.getn(layout.elements)
+	local width = nil
+	if(n > 0) then
+		width = layout.elements[n].width
+	end
+	local entries = Form_SettingsEntries(registryName)
+	local i, k
+	for i = 1, table.getn(entries) do
+		if(top + block.count * pitch + block.half > block.bottom) then
+			break
+		end
+		local e = entries[i]
+		local tag = "set_" .. (block.count + 1)
+		local s = { id = e.id, min = e.min, max = e.max, step = Form_SettingsStep(e), default = e.default, shown = e.visible }
+		local el = { tag = tag, title = e.label, width = width, fnChanged = Form_SettingsChanged }
+		if(e.type == "slider") then
+			el.control = "slider"
+			el.minValue = e.min
+			el.maxValue = e.max
+			el.sliderMultiplier = 1
+			el.sliderFormat = "%g" .. (string.gsub(e.suffix or "", "%%", "%%%%"))
+		elseif(e.type == "switch") then
+			s.switch = 1
+			el.control = "radio"
+			el.values = { "common.off", "common.on" }
+			el.fnChanged = Form_SettingsRadio
+		elseif(table.getn(Form_SettingsOptions(e)) > 0) then
+			s.options = Form_SettingsOptions(e)
+			el.control = "dropdown"
+			el.values = {}
+			for k = 1, table.getn(s.options) do
+				el.values[k] = s.options[k].ulabel and { label = s.options[k].ulabel } or s.options[k].label
+			end
+		else
+			el = nil
+		end
+		if(el) then
+			el.selValue = Form_SettingsSel(s, e.value)
+			block.count = block.count + 1
+			block.tags[tag] = s
+			table.insert(layout.elements, el)
+		end
+	end
+	if(block.count > 0) then
+		layout.settingsBlock = block
+	end
+end
+
+function Form_SettingsShown(form, block)
+	local i
+	for i = 1, block.count do
+		local tag = "set_" .. i
+		form.elements[tag].hidden = (not block.tags[tag].shown) and 1 or nil
+		Form_UpdateElement(form, tag)
+	end
+end
+
+function Form_SettingsOverflow(form, block)
+	local _, by = Form_UiPos(form.buttons)
+	local over = nil
+	local i
+	for i = 1, block.count do
+		local tag = "set_" .. i
+		local element = form.elements[tag]
+		if(not element.hidden and (over or by + (form.buttons[tag].y or 0) + block.half > block.bottom)) then
+			over = 1
+			element.hidden = 1
+			Form_UpdateElement(form, tag)
+		end
+	end
+	return over
+end
+
+function Form_SyncSettingsBlock(form)
+	local block = form.layout.settingsBlock
+	if(not block) then
+		return
+	end
+	local state = {}
+	local entries = Form_SettingsEntries(block.name)
+	local i
+	for i = 1, table.getn(entries) do
+		state[entries[i].id] = entries[i]
+	end
+	for i = 1, block.count do
+		local tag = "set_" .. i
+		local s = block.tags[tag]
+		local e = state[s.id]
+		local element = form.elements[tag]
+		s.shown = e and e.visible
+		element.locked = (e and not e.enabled) and 1 or nil
+		if(e) then
+			element.selValue = Form_SettingsSel(s, e.value)
+		end
+	end
+	Form_ShowHideElements(form)
+	Form_SetValues(form)
+end
+
+function Form_ResetSettingsBlock(form)
+	local block = form.layout.settingsBlock
+	if(not block) then
+		return
+	end
+	local state = {}
+	local entries = Form_SettingsEntries(block.name)
+	local i
+	for i = 1, table.getn(entries) do
+		state[entries[i].id] = entries[i]
+	end
+	for i = 1, block.count do
+		local e = state[block.tags["set_" .. i].id]
+		if(e and e.visible and e.enabled and e.value ~= e.default) then
+			Settings.Set(e.id, e.default)
+		end
+	end
+	Form_SyncSettingsBlock(form)
+end
+
+function Form_SettingsChanged(form, element)
+	local s = form.layout.settingsBlock.tags[element.tag]
+	if(not element.locked) then
+		local v
+		if(s.options) then
+			v = s.options[element.selValue] and s.options[element.selValue].value
+		else
+			v = Form_SettingsSnap(s, element.selValue)
+		end
+		if(v) then
+			Settings.Set(s.id, v)
+		end
+	end
+	Form_SyncSettingsBlock(form)
+end
+
+function Form_SettingsGroupForm(group)
+	local screen = gCurScreenTable
+	if(type(screen) ~= "table") then
+		return nil
+	end
+	local key, value
+	for key, value in pairs(screen) do
+		if(type(value) == "table" and type(value.form) == "table" and type(value.form.radiobuttons) == "table" and value.form.radiobuttons[group.tag] == group) then
+			return value.form
+		end
+	end
+	return nil
+end
+
+function Form_SettingsRadio(group, btn)
+	local form = Form_SettingsGroupForm(group)
+	if(not form or not form.layout.settingsBlock) then
+		return nil
+	end
+	local element = form.elements[group.tag]
+	if(element.locked) then
+		return element.selValue
+	end
+	element.selValue = btn
+	Settings.Set(form.layout.settingsBlock.tags[group.tag].id, btn == 2)
+	Form_SyncSettingsBlock(form)
+end
+
 function Form_CreateVertical(container, layout)
 	layout.buttonlist = {}
 	layout.width = layout.width / 2
@@ -773,6 +1040,7 @@ function Form_CreateVertical(container, layout)
 		form.elements[tag].fnChanged = layout.elements[i].fnChanged
 		form.elements[tag].sliderMultiplier = layout.elements[i].sliderMultiplier -- for sliders
 		form.elements[tag].sliderString = layout.elements[i].sliderString -- for sliders
+		form.elements[tag].sliderFormat = layout.elements[i].sliderFormat
 		
 		if(layout.elements[i].values) then
 			-- copy all values

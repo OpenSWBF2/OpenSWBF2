@@ -347,7 +347,7 @@ function ifs_pc_SpawnSelect_fnUiSync(this)
 		local str = gUi_fnWrapText(it, gUi_fnText(""))
 		n.show = (bWin and IFObj_fnGetVis(it)) and true or false
 		n.text = str
-		n.t = n.bt + gUi_fnTrunc((n.bh - ifs_pc_SpawnSelect_fnUiLines(str) * n.sh) / 2) + n.dy
+		n.t = n.bt + (n.bh - ifs_pc_SpawnSelect_fnUiLines(str) * n.sh) * 0.5 + n.dy
 		n.ink = gUi_fnInk(it)
 		n.a = gUi_fnAlpha(it)
 	end

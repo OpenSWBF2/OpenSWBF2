@@ -1,0 +1,11 @@
+Settings.CreateRegistry{ name = "Sound", label = "ifs.options.tabs.audio", order = 30 }
+
+Settings.AddSlider{ registry = "Sound", id = "MasterVolume", label = "ifs.soundopt.mastervol", store = "profile", key = "MasterVolume", default = 8, min = 0, max = 10, step = 1 }
+Settings.AddSlider{ registry = "Sound", id = "MusicVolume", label = "ifs.soundopt.musicvol", store = "profile", key = "MusicVolume", default = 7, min = 0, max = 10, step = 1 }
+Settings.AddSlider{ registry = "Sound", id = "SfxVolume", label = "ifs.soundopt.sfxvol", store = "profile", key = "SfxVolume", default = 7, min = 0, max = 10, step = 1 }
+Settings.AddSlider{ registry = "Sound", id = "SpeechVolume", label = "ifs.soundopt.speechvol", store = "profile", key = "SpeechVolume", default = 9, min = 0, max = 10, step = 1 }
+Settings.AddSlider{ registry = "Sound", id = "BattleSpeechVolume", label = "ifs.soundopt.battlespeechvol", store = "profile", key = "BattleSpeechVolume", default = 10, min = 0, max = 10, step = 1 }
+Settings.AddChoice{ registry = "Sound", id = "SpeakerConfig", label = "ifs.soundopt.outputmode.title", store = "profile", key = "SpeakerConfig", default = 3, options = { { label = "ifs.soundopt.outputmode.mono", value = 1 }, { label = "ifs.soundopt.outputmode.headphones", value = 2 }, { label = "ifs.soundopt.outputmode.stereo", value = 3 }, { label = "ifs.soundopt.outputmode.dolby", value = 4 }, { label = "ifs.soundopt.outputmode.4point0", value = 5 }, { label = "ifs.soundopt.outputmode.5point1", value = 6 }, { label = "ifs.soundopt.outputmode.7point1", value = 7 } } }
+Settings.AddSwitch{ registry = "Sound", id = "BassManagement", label = "ifs.soundopt.bassmanagement", store = "profile", key = "BassManagement", default = 0 }
+Settings.AddChoice{ registry = "Sound", id = "MixConfig", label = "ifs.soundopt.mixconfig.title", store = "profile", key = "MixConfig", default = 1, options = { { label = "ifs.soundopt.mixconfig.software", value = 1 }, { label = "ifs.soundopt.mixconfig.hardware", value = 2 }, { label = "ifs.soundopt.mixconfig.software", value = 3 }, { label = "ifs.soundopt.mixconfig.disabled", value = 4 } } }
+Settings.AddSwitch{ registry = "Sound", id = "Effects", label = "ifs.soundopt.effects.title", store = "profile", key = "Effects", default = 1 }

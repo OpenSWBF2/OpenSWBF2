@@ -57,10 +57,44 @@ function gPopup_fnActivate(this,v)
 	end
 end
 
+function gPopup_fnUiShown()
+	if(ScriptCB_IsErrorBoxOpen()) then
+		return Popup_Error
+	end
+	return gCurPopup
+end
+
+function gPopup_fnUiPick(tag)
+	local popup = gPopup_fnUiShown()
+	local btn = type(tag) == "string" and gUiPopup.byTag[tag]
+	if(not (popup and popup.bUiMirror and btn and popup.buttons and popup.buttons[tag] == btn)) then
+		return nil
+	end
+	gUi_fnButton(btn)
+	return popup.CurButton == tag and popup
+end
+
+function gPopup_fnUiPress(this, id, tag)
+	local popup = gPopup_fnUiPick(tag)
+	if(popup) then
+		popup:Input_Accept()
+	end
+end
+
+function gPopup_fnUiHover(this, id)
+	local popup = gPopup_fnUiShown()
+	local before = popup and popup.CurButton
+	local _, _, tag = string.find(id or "", "^pp_(.+)$")
+	if(gPopup_fnUiPick(tag) and before ~= tag) then
+		ScriptCB_SndPlaySound("shell_select_change")
+	end
+end
+
 gUiPopup = {
-	OnUiEvent = function(this, event, id, fx, fy)
-		gUi_fnOnEvent(this, event, id, fx, fy)
-	end,
+	OnUiEvent = gUi_fnOnEvent,
+	uiCalls = { pb = gPopup_fnUiPress },
+	uiFocusIds = {},
+	byTag = {},
 	tags = {},
 }
 
@@ -92,6 +126,9 @@ function gPopup_fnUiAttach(popup)
 	if(bUi and not gUiPopup.handle) then
 		gUiPopup.handle = ScriptCB_UiOpen("popup.rml", "gUiPopup")
 		gUiPopup.bFailed = not gUiPopup.handle
+		if(gUiPopup.handle) then
+			ScriptCB_UiOwnInput(gUiPopup.handle, true)
+		end
 	end
 	bUi = bUi and gUiPopup.handle
 	gUiPopup.uiHover = nil
@@ -99,21 +136,7 @@ function gPopup_fnUiAttach(popup)
 	gPopup_fnUiSync()
 end
 
-function gPopup_fnUiMap(ui, popup)
-	local _, _, tag = string.find(ui.uiHover or "", "^pp_(.+)$")
-	if(tag and popup.buttons) then
-		gUi_fnButton(popup.buttons[tag])
-		return
-	end
-	local screen = popup.this_screen
-	if(screen and screen == gCurScreenTable and screen.bUi and screen.uiMap and
-			not string.find(screen.uiHover or "", "^tb_")) then
-		screen.uiMap(screen, screen)
-	end
-end
-
 function gPopup_fnUiMouse(popup, x, y)
-	gUi_fnMouse(popup, x, y, popup.uiHandleMouse or PopupHandleMouse, gPopup_fnUiMap, gUiPopup)
 end
 
 function gPopup_fnUiTag(tag)
@@ -123,14 +146,6 @@ function gPopup_fnUiTag(tag)
 		gUiPopup.tags[tag] = text
 	end
 	return text
-end
-
-function gPopup_fnUiRest(rec)
-	rec = rec or {}
-	rec.l, rec.t, rec.w, rec.h, rec.cl, rec.ct, rec.cw = 0, 0, 0, 0, 0, 0, 0
-	rec.still = false
-	rec.ink = gUi_fnUStr("#FFFFFF")
-	return rec
 end
 
 function gPopup_fnUiByX(a, c)
@@ -147,15 +162,20 @@ function gPopup_fnUiButtons(popup)
 	local list = gUiPopup.list
 	local buttons = popup.buttons
 	local shown = gUiPopup.shown
+	local byTag = gUiPopup.byTag
 	local bRow = popup.bUiRow
 	local k, b
 	local ns = 0
+	for k in pairs(byTag) do
+		byTag[k] = nil
+	end
 	if(buttons and buttons.bUiWant) then
 		for k, b in pairs(buttons) do
 			if(type(b) == "table" and b.type == "button" and b.tag and
 					(bRow or (not b.hidden and gUi_fnWant(b)))) then
 				ns = ns + 1
 				shown[ns] = b
+				byTag[b.tag] = b
 			end
 		end
 	end
@@ -170,7 +190,6 @@ function gPopup_fnUiButtons(popup)
 	else
 		table.sort(shown, gPopup_fnUiByY)
 	end
-	local fh = ScriptCB_GetFontHeight("gamefont_small")
 	local n = table.getn(shown)
 	local i
 	for i = 1, n do
@@ -189,43 +208,32 @@ function gPopup_fnUiButtons(popup)
 		elseif(not bRow and n > 1 and i == n) then
 			art = 3
 		end
-		local rec = gPopup_fnUiRest(list[i])
-		rec.show = true
+		local rec = list[i] or {}
+		rec.on = true
+		rec.show = (not bRow or gUi_fnWant(s)) and true or false
 		rec.tag = gPopup_fnUiTag(s.tag)
 		rec.text = gUi_fnWrapText(s.label)
 		rec.art = art
-		rec.focus = popup.CurButton == s.tag
 		rec.gap = gap
-		if(bRow) then
-			local bw = math.floor(s.btnw or 0)
-			local bh = math.floor(s.btnh or 0)
-			local lx = (s.x or 0) - bw * 0.5
-			rec.show = gUi_fnWant(s) and true or false
-			rec.focus = (s.label and s.label.uiStyle == "selected") and true or false
-			rec.still = s ~= gCurHiliteButton
-			rec.ink = gUi_fnInk(s.label)
-			rec.l = lx + 5 - 12
-			rec.t = (bh - fh) * 0.5
-			rec.w = bw - 10 + fh
-			rec.h = fh
-			rec.cl = lx - rec.l
-			rec.ct = gUi_fnTextTop("gamefont_small", 0, bh, "vcenter") - rec.t
-			rec.cw = bw
-		end
+		rec.ink = bRow and gUi_fnInk(s.label) or gUi_fnUStr("#FFFFFF")
 		list[i] = rec
+		if(not gUiPopup.uiFocusIds["pp_" .. s.tag]) then
+			gUiPopup.uiFocusIds["pp_" .. s.tag] = gPopup_fnUiHover
+		end
 	end
 	gUiPopup.nButtons = math.max(gUiPopup.nButtons or 0, n)
 	for i = n + 1, gUiPopup.nButtons do
-		local rec = gPopup_fnUiRest(list[i])
+		local rec = list[i] or {}
+		rec.on = false
 		rec.show = false
 		rec.tag = gPopup_fnUiTag("")
 		rec.text = gUi_fnText("")
 		rec.art = 2
-		rec.focus = false
 		rec.gap = 0
+		rec.ink = gUi_fnUStr("#FFFFFF")
 		list[i] = rec
 	end
-	return list, shown[1]
+	return list, shown[1], shown[2]
 end
 
 function gPopup_fnUiSegs(popup)
@@ -248,13 +256,34 @@ function gPopup_fnUiSegs(popup)
 	return list
 end
 
+function gPopup_fnUiTemplate(h, popup, first, second)
+	local title = popup.title or {}
+	ScriptCB_UiSet(h, "mission", not ScriptCB_GetShellActive())
+	ScriptCB_UiSet(h, "ry", popup.ScreenRelativeY or 0.5)
+	ScriptCB_UiSet(h, "sz", popup.UseSafezone == 0 and 1 or gUi_fTu / gUi_fHu)
+	ScriptCB_UiSet(h, "wrap", popup.uiWrapW and true or false)
+	ScriptCB_UiSet(h, "w", popup.width or 0)
+	ScriptCB_UiSet(h, "h", popup.height or 0)
+	ScriptCB_UiSet(h, "ty", title.y or popup.uiTitleY or 0)
+	ScriptCB_UiSet(h, "y2", title.y2 or 0)
+	ScriptCB_UiSet(h, "bhh", popup.ButtonHeightHint or 50)
+	ScriptCB_UiSet(h, "thh", popup.TitleHeightHint or 14)
+	ScriptCB_UiSet(h, "by", popup.uiButtonsY or 0)
+	ScriptCB_UiSet(h, "b1", first and first.y or 0)
+	ScriptCB_UiSet(h, "bh1", first and first.btnh or 0)
+	ScriptCB_UiSet(h, "rw", first and first.btnw or 0)
+	ScriptCB_UiSet(h, "rp", (first and second) and (second.x or 0) - (first.x or 0) or 0)
+	ScriptCB_UiSet(h, "ly", popup.uiLineY or 0)
+	ScriptCB_UiSet(h, "row", popup.bUiRow and true or false)
+	ScriptCB_UiSet(h, "error", popup.bUiOpaque and true or false)
+	ScriptCB_UiSet(h, "medium", popup.uiFont == "gamefont_medium")
+end
+
 function gPopup_fnUiSync()
 	local h = gUiPopup.handle
 	if(not h) then
 		return
 	end
-	ScriptCB_UiSet(h, "fw", gUi_fWu)
-	ScriptCB_UiSet(h, "fh", gUi_fHu)
 	if(not (gCurScreenTable and gCurScreenTable.bUi)) then
 		if(gCurPopup and gCurPopup.bUiMirror) then
 			gPopup_fnUiMirror(gCurPopup, nil)
@@ -263,24 +292,12 @@ function gPopup_fnUiSync()
 			gPopup_fnUiMirror(Popup_Error, nil)
 		end
 	end
-	local popup = gCurPopup
-	if(ScriptCB_IsErrorBoxOpen()) then
-		popup = Popup_Error
-	end
+	local popup = gPopup_fnUiShown()
 	local bShow = popup and popup.bUiMirror and popup.cp and ScriptCB_IFObj_GetVis(popup.cp) and
 		(ScriptCB_IFObj_GetAlpha(popup.cp) or 1) > 0
 	if(bShow) then
-		local title = popup.title or {}
-		local list, first = gPopup_fnUiButtons(popup)
-		local y1 = first and first.y or 0
+		local list, first, second = gPopup_fnUiButtons(popup)
 		local line = popup.BusyTimeStr
-		local w = popup.width or 0
-		local hh = (popup.height or 0) * 0.5
-		local cy = gUi_fnScreenY(popup.ScreenRelativeY or 0.5, 0, popup.UseSafezone == 0)
-		local top = cy - hh
-		if(popup.uiWrapW) then
-			top = cy + (title.y2 or 0) - 16
-		end
 		gUiPopup.xtext = gUiPopup.xtext or {}
 		local xtext = gUiPopup.xtext
 		xtext[1] = nil
@@ -290,7 +307,7 @@ function gPopup_fnUiSync()
 			gUiPopup.xrec = gUiPopup.xrec or {}
 			local x = gUiPopup.xrec
 			x.text = gUi_fnWrapText(xt)
-			x.t = gUi_fnTextTop("gamefont_small", cy + (xy or 0), xt.uiTextH, xt.uiVAlign or "top") - top
+			x.y = xy or 0
 			xtext[1] = x
 		end
 		if(not (ScriptCB_UiSetList(h, "buttons", list) and ScriptCB_UiSetList(h, "segs", gPopup_fnUiSegs(popup)) and
@@ -302,36 +319,28 @@ function gPopup_fnUiSync()
 			gPopup_fnUiMirror(popup, nil)
 			return
 		end
-		if(popup.uiWrapW) then
-			ScriptCB_UiSet(h, "top", top)
-			ScriptCB_UiSet(h, "pt", 16)
-			ScriptCB_UiSet(h, "minw", 0)
-			ScriptCB_UiSet(h, "minh", 0)
-			ScriptCB_UiSet(h, "foot", 16 + (popup.ButtonHeightHint or 50))
-			ScriptCB_UiSet(h, "ftop", 0)
-			ScriptCB_UiSet(h, "bgap", (popup.TitleHeightHint or 14) + gUi_fnSnapY(y1 - (first and first.btnh or 0) * 0.5))
-		else
-			ScriptCB_UiSet(h, "top", top)
-			ScriptCB_UiSet(h, "pt", (title.y or popup.uiTitleY or 0) + hh)
-			ScriptCB_UiSet(h, "minw", w)
-			ScriptCB_UiSet(h, "minh", hh * 2)
-			ScriptCB_UiSet(h, "foot", 0)
-			local by = gUi_fnSnapY(gUi_fnSnapY(cy + (popup.uiButtonsY or 0)) + y1)
-			ScriptCB_UiSet(h, "ftop", gUi_fnSnapY(by - (first and first.btnh or 0) * 0.5) - cy + hh)
-			ScriptCB_UiSet(h, "bgap", 0)
+		if(gUiPopup.tplPopup ~= popup or gUiPopup.tplWrap ~= popup.uiWrapW or gUiPopup.tplFirst ~= first or
+				not gUiPopup.bShown) then
+			gUiPopup.tplPopup = popup
+			gUiPopup.tplWrap = popup.uiWrapW
+			gUiPopup.tplFirst = first
+			gPopup_fnUiTemplate(h, popup, first, second)
 		end
-		ScriptCB_UiSet(h, "fixed", not popup.uiWrapW)
-		ScriptCB_UiSet(h, "row", popup.bUiRow and true or false)
-		ScriptCB_UiSet(h, "error", popup.bUiOpaque and true or false)
-		ScriptCB_UiSet(h, "medium", popup.uiFont == "gamefont_medium")
 		ScriptCB_UiSet(h, "line_show", (line and line.bUiWant) and true or false)
 		ScriptCB_UiSet(h, "line", gUi_fnObjText(line))
-		ScriptCB_UiSet(h, "ly", (popup.uiLineY or 0) + hh)
+		local focus = popup.CurButton and gUiPopup.byTag[popup.CurButton] and ("pp_" .. popup.CurButton) or ""
+		if(gUiPopup.focused ~= focus or not gUiPopup.bShown) then
+			gUiPopup.focused = focus
+			ScriptCB_UiFocus(h, focus)
+		end
 	end
 	bShow = bShow and true or false
 	if(gUiPopup.bShown ~= bShow) then
 		gUiPopup.bShown = bShow
 		ScriptCB_UiShow(h, bShow)
+		if(bShow) then
+			ScriptCB_UiFocus(h, gUiPopup.focused or "")
+		end
 	end
 end
 

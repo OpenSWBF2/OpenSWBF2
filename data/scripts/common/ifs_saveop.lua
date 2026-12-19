@@ -927,10 +927,7 @@ ifs_saveop = NewIFShellScreen {
 		this.bDoPreDeleteOps = (this.doOp == "DeleteProfile") or (this.doOp == "DeleteMetagame") 
 		this.bDoPreSaveOps = (this.doOp == "SaveProfile") or (this.doOp == "SaveMetagame") or (this.doOp == "SavePatch") or (this.doOp == "StartGC") or (this.doOp == "SaveCampaign")
 
-		if(gUi_fnEnter(this, "blank.rml", "ifs_saveop")) then
-			ScriptCB_UiSet(this.uiHandle, "fw", gUi_fWu)
-			ScriptCB_UiSet(this.uiHandle, "fh", gUi_fHu)
-		end
+		gUi_fnEnter(this, "blank.rml", "ifs_saveop")
 		gUi_fnViews(this)
 
 		-- start the ops

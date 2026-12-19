@@ -301,7 +301,7 @@ function ifs_pausemenu_fnEnter(this, bFwd, iInstance)
 
 	gUi_fnEnter(this, "freeform_menu.rml", this.uiName, not this.uiName)
 	gUi_fnViews(this)
-	gUi_fnMenuSync(this)
+	gUi_fnMenuData(this)
 end
 
 -- Function shared by instances: Update 
@@ -450,6 +450,9 @@ ifs_pausemenu = NewIFShellScreen {
 	uiLayout = ifspausemenu_vbutton_layout,
 	OnUiEvent = gUi_fnOnEvent,
 	HandleMouse = gUi_fnMenuMouse,
+	uiOwnsInput = 1,
+	uiCalls = gUi_tMenuCalls,
+	uiFocusIds = {},
 
 	buttons = NewIFContainer {
 		ScreenRelativeX = 0.5, -- center
@@ -469,7 +472,7 @@ ifs_pausemenu = NewIFShellScreen {
 	fFriendCheck = 0.1,
 	Update = function(this, fDt)
 		ifs_pausemenu_fnUpdate(this, fDt)
-		gUi_fnMenuSync(this)
+		gUi_fnMenuData(this)
 	end,
 
 	Input_Accept = function(this)
