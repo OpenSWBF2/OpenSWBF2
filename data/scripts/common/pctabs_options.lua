@@ -263,9 +263,8 @@ end
 
 function PCTitle_fnUiHide(this, bHide)
 	if(gPlatformStr == "PC" and this.PCTitleText_Profile) then
-		local bVis = not bHide and not this.bPCTitleHidden
-		IFObj_fnSetVis(this.PCTitleText_Profile, bVis)
-		IFObj_fnSetVis(this.PCTitleText_Title, bVis)
+		gUi_fnHold(this.PCTitleText_Profile, bHide)
+		gUi_fnHold(this.PCTitleText_Title, bHide)
 	end
 end
 

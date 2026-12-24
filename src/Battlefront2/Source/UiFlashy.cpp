@@ -31,6 +31,7 @@ const int kMaxActive = 256;
 const int kMaxCandidates = 2048;
 const int kMaxStyled = 1024;
 const int kMaxCursors = 256;
+const int kMaxFills = 256;
 const int kMaxNative = 256;
 const size_t kTextBytes = 512;
 const int kMaxBgDepth = 2;
@@ -44,9 +45,9 @@ const char kCursorAttr[] = "data-fx-cursor";
 const char kOpacityAttr[] = "data-fx-opacity";
 const char kTransformAttr[] = "data-fx-transform";
 const char kOriginAttr[] = "data-fx-origin";
-const char kMaxWidthAttr[] = "data-fx-max-width";
-const char kWidthAttr[] = "data-fx-width";
-const char kHeightAttr[] = "data-fx-height";
+const char kDecoratorAttr[] = "data-fx-decorator";
+const char kPositionAttr[] = "data-fx-position";
+const char kFillAttr[] = "data-fx-fill";
 const char kNewAttr[] = "data-fx-new";
 const char kStartAttr[] = "data-fx-start";
 const char kDelayAttr[] = "data-fx-delay";
@@ -86,6 +87,8 @@ Rml::Element* sapStyledBg[kMaxStyled];
 int siStyledBg = 0;
 Rml::Element* sapCursors[kMaxCursors];
 int siCursors = 0;
+Rml::Element* sapFills[kMaxFills];
+int siFills = 0;
 Rml::Element* sapNative[kMaxNative];
 int siNative = 0;
 int siNativeHigh = 0;
@@ -217,6 +220,14 @@ void Walk(Rml::Element* pElement, bool bVisible)
             }
             continue;
         }
+        if (pChild->HasAttribute(kFillAttr))
+        {
+            if (siFills < kMaxFills)
+            {
+                sapFills[siFills++] = pChild;
+            }
+            continue;
+        }
         if (pChild->GetComputedValues().display() == Rml::Style::Display::None)
         {
             continue;
@@ -278,13 +289,18 @@ void RestoreText(Rml::Element* pElement)
     pElement->RemoveAttribute(kOriginAttr);
 }
 
+void RestoreBgStyle(Rml::Element* pElement)
+{
+    SetOrRemove(pElement, "decorator", pElement->GetAttribute<Rml::String>(kDecoratorAttr, ""));
+    SetOrRemove(pElement, "position", pElement->GetAttribute<Rml::String>(kPositionAttr, ""));
+}
+
 void RestoreBg(Rml::Element* pElement)
 {
-    SetOrRemove(pElement, "max-width", pElement->GetAttribute<Rml::String>(kMaxWidthAttr, ""));
+    RestoreBgStyle(pElement);
     pElement->RemoveAttribute(kBgAttr);
-    pElement->RemoveAttribute(kMaxWidthAttr);
-    pElement->RemoveAttribute(kWidthAttr);
-    pElement->RemoveAttribute(kHeightAttr);
+    pElement->RemoveAttribute(kDecoratorAttr);
+    pElement->RemoveAttribute(kPositionAttr);
 }
 
 bool HasDecorator(Rml::Element* pElement)
@@ -339,115 +355,115 @@ void Claim(Active& kActive, Rml::Element* pText)
     kActive.pText = pText;
 }
 
-bool Clipped(Rml::Element* pElement, const float* afRect)
-{
-    for (Rml::Element* pParent = pElement->GetParentNode(); pParent; pParent = pParent->GetParentNode())
-    {
-        if (pParent->GetComputedValues().overflow_y() == Rml::Style::Overflow::Visible)
-        {
-            continue;
-        }
-        const Rml::Vector2f kOffset = pParent->GetAbsoluteOffset(Rml::BoxArea::Padding);
-        const Rml::Vector2f kSize = pParent->GetBox().GetSize(Rml::BoxArea::Padding);
-        if (afRect[0] < kOffset.x || afRect[1] < kOffset.y || afRect[2] > kOffset.x + kSize.x ||
-            afRect[3] > kOffset.y + kSize.y)
-        {
-            return true;
-        }
-    }
-    return false;
-}
-
-float Random01()
-{
-    suSeed = suSeed * 1103515245u + 12345u;
-    return (float)((suSeed >> 16) & 0x7fff) / 32767.0f;
-}
-
-Rml::ElementText* TextNode(Rml::Element* pElement)
-{
-    Rml::ElementText* pNode = 0;
-    for (int i = 0; i < pElement->GetNumChildren() && !pNode; ++i)
-    {
-        pNode = dynamic_cast<Rml::ElementText*>(pElement->GetChild(i));
-    }
-    return pNode;
-}
-
-void AddNative(Rml::Element* pElement, double dNow)
-{
-    if (pElement->GetAttribute<int>(kNewAttr, 0) > siNativeHigh)
-    {
-        pElement->SetAttribute(kStartAttr, dNow);
-        pElement->SetAttribute(kDelayAttr, Random01() * kMaxNativeDelay);
-        pElement->SetAttribute(kSpeedAttr, kMinNativeSpeed + Random01() * (kMaxNativeSpeed - kMinNativeSpeed));
-    }
-    if (!pElement->HasAttribute(kStartAttr))
-    {
-        return;
-    }
-    const float fSpeed = pElement->GetAttribute<float>(kSpeedAttr, 1.0f);
-    const float fDelay = pElement->GetAttribute<float>(kDelayAttr, 0.0f) * fSpeed;
-    float fTime = (float)(dNow - pElement->GetAttribute<double>(kStartAttr, dNow)) * fSpeed;
-    unsigned int uiState = FLASHY_STATE_DELAY;
-    while (uiState < FLASHY_STATE_DONE && fTime >= FlashyTextElement::GetStateTime(uiState, fDelay))
-    {
-        fTime -= FlashyTextElement::GetStateTime(uiState, fDelay);
-        ++uiState;
-    }
-    if (uiState == FLASHY_STATE_DONE || siActive == kMaxActive)
-    {
-        pElement->RemoveAttribute(kStartAttr);
-        pElement->RemoveAttribute(kDelayAttr);
-        pElement->RemoveAttribute(kSpeedAttr);
-        return;
-    }
-    Active& kOut = sakActive[siActive++];
-    kOut.pElement = 0;
-    kOut.pNative = pElement;
-    kOut.uiState = uiState;
-    const float fStateTime = FlashyTextElement::GetStateTime(uiState, fDelay);
-    kOut.fFraction = fStateTime > 0.0f ? fTime / fStateTime : 1.0f;
-    kOut.bDrawBG = false;
-    kOut.pText = 0;
-    kOut.pBg = 0;
-    kOut.acText[0] = 0;
-    _snprintf_s(kOut.acKey, sizeof(kOut.acKey), _TRUNCATE, "n%llx", (unsigned long long)(size_t)pElement);
-
-    Candidate kCandidate = { pElement, TextNode(pElement) };
-    for (int i = 0; i < pElement->GetNumChildren() && !kCandidate.pNode; ++i)
-    {
-        kCandidate.pText = pElement->GetChild(i);
-        kCandidate.pNode = TextNode(kCandidate.pText);
-    }
-    float afText[4];
-    if (kCandidate.pNode)
-    {
-        TextRect(kCandidate, afText);
-    }
-    if (kCandidate.pText != pElement || !kCandidate.pNode)
-    {
-        const Rml::Vector2f kBox = pElement->GetAbsoluteOffset(Rml::BoxArea::Border);
-        const Rml::Vector2f kSize = pElement->GetBox().GetSize(Rml::BoxArea::Border);
-        afText[0] = kBox.x;
-        afText[2] = kBox.x + kSize.x;
-        if (!kCandidate.pNode)
-        {
-            afText[1] = kBox.y;
-            afText[3] = kBox.y + kSize.y;
-        }
-    }
-    const float fCursor = uiState == FLASHY_STATE_CURSOR ? kOut.fFraction : 0.0f;
-    const float fX = (afText[2] - afText[0]) * fCursor + afText[0];
-    kOut.afCursor[0] = fX;
-    kOut.afCursor[1] = afText[1];
-    kOut.afCursor[2] = fX + (afText[3] - afText[1]);
-    kOut.afCursor[3] = afText[3];
-    kOut.fFixedY = (afText[1] + afText[3]) * 0.5f;
-    const Rml::Colourb kColor = pElement->GetComputedValues().color();
-    kOut.kColor = RedColor(kColor.red, kColor.green, kColor.blue, kColor.alpha);
-}
-
+bool Clipped(Rml::Element* pElement, const float* afRect)
+{
+    for (Rml::Element* pParent = pElement->GetParentNode(); pParent; pParent = pParent->GetParentNode())
+    {
+        if (pParent->GetComputedValues().overflow_y() == Rml::Style::Overflow::Visible)
+        {
+            continue;
+        }
+        const Rml::Vector2f kOffset = pParent->GetAbsoluteOffset(Rml::BoxArea::Padding);
+        const Rml::Vector2f kSize = pParent->GetBox().GetSize(Rml::BoxArea::Padding);
+        if (afRect[0] < kOffset.x || afRect[1] < kOffset.y || afRect[2] > kOffset.x + kSize.x ||
+            afRect[3] > kOffset.y + kSize.y)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+float Random01()
+{
+    suSeed = suSeed * 1103515245u + 12345u;
+    return (float)((suSeed >> 16) & 0x7fff) / 32767.0f;
+}
+
+Rml::ElementText* TextNode(Rml::Element* pElement)
+{
+    Rml::ElementText* pNode = 0;
+    for (int i = 0; i < pElement->GetNumChildren() && !pNode; ++i)
+    {
+        pNode = dynamic_cast<Rml::ElementText*>(pElement->GetChild(i));
+    }
+    return pNode;
+}
+
+void AddNative(Rml::Element* pElement, double dNow)
+{
+    if (pElement->GetAttribute<int>(kNewAttr, 0) > siNativeHigh)
+    {
+        pElement->SetAttribute(kStartAttr, dNow);
+        pElement->SetAttribute(kDelayAttr, Random01() * kMaxNativeDelay);
+        pElement->SetAttribute(kSpeedAttr, kMinNativeSpeed + Random01() * (kMaxNativeSpeed - kMinNativeSpeed));
+    }
+    if (!pElement->HasAttribute(kStartAttr))
+    {
+        return;
+    }
+    const float fSpeed = pElement->GetAttribute<float>(kSpeedAttr, 1.0f);
+    const float fDelay = pElement->GetAttribute<float>(kDelayAttr, 0.0f) * fSpeed;
+    float fTime = (float)(dNow - pElement->GetAttribute<double>(kStartAttr, dNow)) * fSpeed;
+    unsigned int uiState = FLASHY_STATE_DELAY;
+    while (uiState < FLASHY_STATE_DONE && fTime >= FlashyTextElement::GetStateTime(uiState, fDelay))
+    {
+        fTime -= FlashyTextElement::GetStateTime(uiState, fDelay);
+        ++uiState;
+    }
+    if (uiState == FLASHY_STATE_DONE || siActive == kMaxActive)
+    {
+        pElement->RemoveAttribute(kStartAttr);
+        pElement->RemoveAttribute(kDelayAttr);
+        pElement->RemoveAttribute(kSpeedAttr);
+        return;
+    }
+    Active& kOut = sakActive[siActive++];
+    kOut.pElement = 0;
+    kOut.pNative = pElement;
+    kOut.uiState = uiState;
+    const float fStateTime = FlashyTextElement::GetStateTime(uiState, fDelay);
+    kOut.fFraction = fStateTime > 0.0f ? fTime / fStateTime : 1.0f;
+    kOut.bDrawBG = false;
+    kOut.pText = 0;
+    kOut.pBg = 0;
+    kOut.acText[0] = 0;
+    _snprintf_s(kOut.acKey, sizeof(kOut.acKey), _TRUNCATE, "n%llx", (unsigned long long)(size_t)pElement);
+
+    Candidate kCandidate = { pElement, TextNode(pElement) };
+    for (int i = 0; i < pElement->GetNumChildren() && !kCandidate.pNode; ++i)
+    {
+        kCandidate.pText = pElement->GetChild(i);
+        kCandidate.pNode = TextNode(kCandidate.pText);
+    }
+    float afText[4];
+    if (kCandidate.pNode)
+    {
+        TextRect(kCandidate, afText);
+    }
+    if (kCandidate.pText != pElement || !kCandidate.pNode)
+    {
+        const Rml::Vector2f kBox = pElement->GetAbsoluteOffset(Rml::BoxArea::Border);
+        const Rml::Vector2f kSize = pElement->GetBox().GetSize(Rml::BoxArea::Border);
+        afText[0] = kBox.x;
+        afText[2] = kBox.x + kSize.x;
+        if (!kCandidate.pNode)
+        {
+            afText[1] = kBox.y;
+            afText[3] = kBox.y + kSize.y;
+        }
+    }
+    const float fCursor = uiState == FLASHY_STATE_CURSOR ? kOut.fFraction : 0.0f;
+    const float fX = (afText[2] - afText[0]) * fCursor + afText[0];
+    kOut.afCursor[0] = fX;
+    kOut.afCursor[1] = afText[1];
+    kOut.afCursor[2] = fX + (afText[3] - afText[1]);
+    kOut.afCursor[3] = afText[3];
+    kOut.fFixedY = (afText[1] + afText[3]) * 0.5f;
+    const Rml::Colourb kColor = pElement->GetComputedValues().color();
+    kOut.kColor = RedColor(kColor.red, kColor.green, kColor.blue, kColor.alpha);
+}
+
 void Match(Active& kActive)
 {
     const float* afText = kActive.afText;
@@ -490,7 +506,7 @@ void Match(Active& kActive)
     Rml::Element* pBg = pText;
     for (int iDepth = 0; iDepth <= kMaxBgDepth && pBg; ++iDepth, pBg = pBg->GetParentNode())
     {
-        if (HasDecorator(pBg))
+        if (HasDecorator(pBg) || pBg->HasAttribute(kBgAttr))
         {
             break;
         }
@@ -499,10 +515,8 @@ void Match(Active& kActive)
     {
         return;
     }
-    const Rml::Vector2f kSize = pBg->GetBox().GetSize(Rml::BoxArea::Border);
-    pBg->SetAttribute(kMaxWidthAttr, LocalProperty(pBg, "max-width"));
-    pBg->SetAttribute(kWidthAttr, kSize.x);
-    pBg->SetAttribute(kHeightAttr, kSize.y);
+    pBg->SetAttribute(kDecoratorAttr, LocalProperty(pBg, "decorator"));
+    pBg->SetAttribute(kPositionAttr, LocalProperty(pBg, "position"));
     pBg->SetAttribute(kBgAttr, Rml::String(kActive.acKey));
     kActive.pBg = pBg;
 }
@@ -542,25 +556,70 @@ void StyleText(const Active& kActive)
     SetOrRemove(pText, "transform-origin", pText->GetAttribute<Rml::String>(kOriginAttr, ""));
 }
 
-void StyleBg(const Active& kActive)
+Rml::Element* TakeFill(Rml::Element* pBg, bool* abUsed)
+{
+    for (int i = 0; i < siFills; ++i)
+    {
+        if (!abUsed[i] && sapFills[i]->GetParentNode() == pBg)
+        {
+            abUsed[i] = true;
+            return sapFills[i];
+        }
+    }
+    Rml::ElementPtr kFill = pBg->GetOwnerDocument()->CreateElement("div");
+    if (!kFill)
+    {
+        return 0;
+    }
+    SetOrRemove(pBg, "decorator", pBg->GetAttribute<Rml::String>(kDecoratorAttr, ""));
+    const Rml::Property* pDecorator = pBg->GetProperty(Rml::PropertyId::Decorator);
+    if (pDecorator)
+    {
+        kFill->SetProperty(Rml::PropertyId::Decorator, *pDecorator);
+    }
+    kFill->SetAttribute(kFillAttr, "");
+    kFill->SetProperty("position", "absolute");
+    kFill->SetProperty("pointer-events", "none");
+    kFill->SetProperty("left", "0px");
+    kFill->SetProperty("top", "0px");
+    return pBg->InsertBefore(std::move(kFill), pBg->GetFirstChild());
+}
+
+void StyleBg(const Active& kActive, bool* abFillUsed)
 {
     Rml::Element* pBg = kActive.pBg;
-    char acValue[64];
+    if (kActive.uiState > FLASHY_STATE_BG)
+    {
+        RestoreBgStyle(pBg);
+        return;
+    }
+    Rml::Element* pFill = TakeFill(pBg, abFillUsed);
+    pBg->SetProperty("decorator", "none");
+    if (pBg->GetComputedValues().position() == Rml::Style::Position::Static)
+    {
+        pBg->SetProperty("position", "relative");
+    }
+    if (!pFill)
+    {
+        return;
+    }
     if (kActive.uiState == FLASHY_STATE_DELAY)
     {
-        pBg->SetProperty("max-width", "0px");
+        pFill->SetProperty("display", "none");
         return;
     }
-    if (kActive.uiState == FLASHY_STATE_BG)
-    {
-        const float fWidth = pBg->GetAttribute<float>(kWidthAttr, 0.0f);
-        const float fHeight = pBg->GetAttribute<float>(kHeightAttr, 0.0f);
-        const float fFull = fWidth > fHeight ? fWidth - fHeight : 0.0f;
-        Number(acValue, sizeof(acValue), "%.3fpx", (fWidth > fHeight ? fHeight : fWidth) + kActive.fFraction * fFull);
-        pBg->SetProperty("max-width", acValue);
-        return;
-    }
-    SetOrRemove(pBg, "max-width", pBg->GetAttribute<Rml::String>(kMaxWidthAttr, ""));
+    const Rml::Vector2f kSize = pBg->GetBox().GetSize(Rml::BoxArea::Padding);
+    const float fFull = kSize.x > kSize.y ? kSize.x - kSize.y : 0.0f;
+    char acValue[64];
+    Number(acValue, sizeof(acValue), "%.3fpx", (kSize.x > kSize.y ? kSize.y : kSize.x) + kActive.fFraction * fFull);
+    pFill->SetProperty("width", acValue);
+    Number(acValue, sizeof(acValue), "%.3fpx", kSize.y);
+    pFill->SetProperty("height", acValue);
+    const Rml::Colourb kColor = pBg->GetComputedValues().image_color();
+    _snprintf_s(acValue, sizeof(acValue), _TRUNCATE, "rgba(%u,%u,%u,%u)", (unsigned int)kColor.red,
+                (unsigned int)kColor.green, (unsigned int)kColor.blue, (unsigned int)kColor.alpha);
+    pFill->SetProperty("image-color", acValue);
+    pFill->SetProperty("display", "block");
 }
 
 void StyleCursor(Rml::Element* pCursor, const Active& kActive)
@@ -606,17 +665,17 @@ Rml::Element* TakeCursor(Rml::ElementDocument* pDocument, bool* abUsed)
 
 }
 
-void Wake()
-{
-    sbWake = true;
-}
-
-void Reset()
-{
-    siNativeHigh = 0;
-    sbWake = false;
-}
-
+void Wake()
+{
+    sbWake = true;
+}
+
+void Reset()
+{
+    siNativeHigh = 0;
+    sbWake = false;
+}
+
 bool Apply(Rml::ElementDocument* const* apDocuments, const bool* abVisible, int iCount, float fScaleX,
            float fScaleY)
 {
@@ -649,6 +708,7 @@ bool Apply(Rml::ElementDocument* const* apDocuments, const bool* abVisible, int 
     siStyledText = 0;
     siStyledBg = 0;
     siCursors = 0;
+    siFills = 0;
     siNative = 0;
     for (int i = 0; i < iCount; ++i)
     {
@@ -692,6 +752,8 @@ bool Apply(Rml::ElementDocument* const* apDocuments, const bool* abVisible, int 
     }
     bool abUsed[kMaxCursors];
     memset(abUsed, 0, sizeof(abUsed));
+    bool abFillUsed[kMaxFills];
+    memset(abFillUsed, 0, sizeof(abFillUsed));
     bool bAny = false;
     for (int i = 0; i < siActive; ++i)
     {
@@ -715,7 +777,7 @@ bool Apply(Rml::ElementDocument* const* apDocuments, const bool* abVisible, int 
         StyleText(kActive);
         if (kActive.pBg)
         {
-            StyleBg(kActive);
+            StyleBg(kActive, abFillUsed);
         }
         if ((kActive.uiState == FLASHY_STATE_DELAY2 || kActive.uiState == FLASHY_STATE_CURSOR) &&
             !(kActive.pNative && Clipped(kActive.pNative, kActive.afCursor)))
@@ -740,6 +802,13 @@ bool Apply(Rml::ElementDocument* const* apDocuments, const bool* abVisible, int 
         else
         {
             sapCursors[i]->GetParentNode()->RemoveChild(sapCursors[i]);
+        }
+    }
+    for (int i = 0; i < siFills; ++i)
+    {
+        if (!abFillUsed[i])
+        {
+            sapFills[i]->GetParentNode()->RemoveChild(sapFills[i]);
         }
     }
     sbAny = bAny;
