@@ -181,6 +181,11 @@ select.vsel selectbox
     width: 1.8vw;
 }
 
+.mission input.range.vrange sliderprogress
+{
+    padding-right: 0.9vw;
+}
+
 .mission select.vsel
 {
     left: 20.2604vw;

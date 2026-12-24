@@ -9,6 +9,7 @@
 input.range.iorange { position: absolute; left: 435dp; top: -0.5dp; width: 275dp; height: 24dp; }
 input.range.iorange slidertrack { width: 275dp; height: 24dp; }
 input.range.iorange sliderbar { width: 25dp; height: 24dp; }
+input.range.iorange sliderprogress { padding-right: 12.5dp; }
 .ior1, .ior2 { top: 4.5dp; width: 14dp; height: 14dp; }
 .ior1 { left: 440dp; }
 .ior2 { left: 584dp; }

@@ -166,7 +166,7 @@ end
 
 function ifelem_tabmanager_fnSetGroupVis(this, Tabs, bVis)
 	Tabs.bUiGroupHidden = not bVis
-	IFObj_fnSetVis(Tabs, bVis and not this.bUiTabsHidden)
+	IFObj_fnSetVis(Tabs, bVis)
 end
 
 function ifelem_tabmanager_fnGroup(this, useTab)
@@ -181,12 +181,12 @@ function ifelem_tabmanager_fnGroup(this, useTab)
 end
 
 function ifelem_tabmanager_fnUiHide(this, bHide)
-	this.bUiTabsHidden = bHide
 	local i
 	for i = 0, 3 do
 		local Tabs = ifelem_tabmanager_fnGroup(this, i)
 		if(Tabs) then
-			IFObj_fnSetVis(Tabs, not Tabs.bUiGroupHidden and not bHide)
+			gUi_fnHold(Tabs, bHide)
+			IFObj_fnSetVis(Tabs, not Tabs.bUiGroupHidden)
 		end
 	end
 end

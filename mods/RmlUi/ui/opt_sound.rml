@@ -12,6 +12,7 @@
 input.range.srange { position: absolute; left: 348dp; top: 6dp; width: 277.2dp; }
 input.range.srange slidertrack { width: 277.2dp; }
 input.range.srange sliderbar { width: 25.2dp; }
+input.range.srange sliderprogress { padding-right: 12.6dp; }
 select.ssel { position: absolute; left: 347dp; top: 5dp; width: 271dp; height: 19dp; }
 select.ssel selectarrow { width: 271dp; height: 19dp; }
 select.ssel selectvalue { position: relative; left: 12dp; top: 0.3137dp; width: 252dp; height: 19dp; }
@@ -37,6 +38,7 @@ select.ssel option { margin-left: 6dp; margin-bottom: -8dp; width: 240dp; height
 .mission input.range.srange { left: 42.0508vw; width: 34.65vw; }
 .mission input.range.srange slidertrack { width: 34.65vw; }
 .mission input.range.srange sliderbar { width: 3.15vw; }
+.mission input.range.srange sliderprogress { padding-right: 1.575vw; }
 .mission .sr1 { left: 41.7708vw; }
 .mission .sr2 { left: 54.0104vw; }
 .mission .srt1 { left: 42.7604vw; width: 10.2604vw; }

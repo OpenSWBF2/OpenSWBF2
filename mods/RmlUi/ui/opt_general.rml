@@ -9,6 +9,7 @@
 input.range.frange { position: absolute; left: 400dp; top: 1.5dp; width: 198dp; }
 input.range.frange slidertrack { width: 198dp; }
 input.range.frange sliderbar { width: 18dp; }
+input.range.frange sliderprogress { padding-right: 9dp; }
 .fr1, .fr2, .fr3 { top: 6.5dp; }
 .fr1 { left: 400dp; }
 .fr2 { left: 509dp; }
@@ -27,6 +28,7 @@ select.fsel selectbox { margin-left: 12dp; width: 173dp; }
 .mission input.range.frange { left: 50vw; width: 24.75vw; }
 .mission input.range.frange slidertrack { width: 24.75vw; }
 .mission input.range.frange sliderbar { width: 2.25vw; }
+.mission input.range.frange sliderprogress { padding-right: 1.125vw; }
 .mission .fr1 { left: 50vw; }
 .mission .fr2 { left: 62.2396vw; }
 .mission .fr3 { left: 74.4792vw; }

@@ -148,6 +148,7 @@ function IFObj_fnSetVis(this,v)
 --	this.vis = v
 	if(this.bUiHide) then
 		this.bUiWant = v
+		ScriptCB_UiHold(this.cp, v and true or false)
 		return
 	end
 	if(this.cp) then
@@ -1409,7 +1410,7 @@ function gUi_fnHold(obj, bHide)
 		if(not obj.bUiHide) then
 			obj.bUiWant = IFObj_fnGetVis(obj)
 			obj.bUiHide = 1
-			ScriptCB_UiHold(obj.cp, true)
+			ScriptCB_UiHold(obj.cp, obj.bUiWant and true or false)
 			ScriptCB_IFObj_SetVis(obj.cp, nil)
 		end
 	elseif(obj.bUiHide) then
@@ -1659,6 +1660,12 @@ end
 function gUi_fnMenuMouse(this, x, y)
 	if(not this.bUi) then
 		gIFShellScreenTemplate_fnHandleMouse(this, x, y)
+		return
+	end
+	this.uiMouseX = x
+	this.uiMouseY = y
+	if(not this.uiHover and not gCurPopup) then
+		SetCurButton(nil, this)
 	end
 end
 
@@ -2402,6 +2409,9 @@ function gUi_fnOnEvent(this, event, id, fx, fy, arg5, arg6)
 	if(event == "mouseout") then
 		if(this.uiHover == id) then
 			this.uiHover = nil
+			if(this.uiMouseX and this.HandleMouse and this == gCurScreenTable and not gCurPopup) then
+				this:HandleMouse(this.uiMouseX, this.uiMouseY)
+			end
 		end
 	elseif(event ~= "mouseover" and event ~= "mousemove") then
 		return

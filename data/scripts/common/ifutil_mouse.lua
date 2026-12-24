@@ -253,6 +253,8 @@ function gUi_fnMouse(target, x, y, fnDefault, fnMap, screen)
 		fnDefault(target, x, y)
 		return
 	end
+	screen.uiMouseX = x
+	screen.uiMouseY = y
 	local entryHorz = gMouseOverHorz
 	local entryListSlider = gMouseListBoxSlider
 	local entryImage = gMouseOverImage

@@ -295,7 +295,7 @@ div
 
 input.range:focus slidertrack
 {
-    image-color: rgba(255, 255, 255, 255);
+    image-color: rgba(255, 255, 255, 191);
 }
 .thumb
 {
@@ -1351,11 +1351,13 @@ input.range sliderprogress
     filter: brightness(1.6);
     transform-origin: 0dp 0dp 0dp;
     transform: scaleY(1.5);
+    padding-right: 7.2dp;
     decorator: image(lvl:slider_sound repeat-x left top);
 }
 
 input.range sliderbar
 {
+    z-index: 1;
     pointer-events: auto;
     width: 14.4dp;
     height: 24dp;
