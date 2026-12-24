@@ -22,7 +22,8 @@ bool RedGlyphCacheElement::s_bQuadsInUse;
 RedGlyphMemoryManager* RedGlyphCacheElement::s_pMemoryManager;
 
 // GLOBAL: SWBF2 0x009984f0
-RedGlyphCacheElement::Quad RedGlyphCacheElement::s_aQuads[512];
+RedGlyphCacheElement::Quad* RedGlyphCacheElement::s_aQuads;
+unsigned int RedGlyphCacheElement::s_uiMaxQuads;
 
 static unsigned int GlyphCacheCount(const RedFont* pFont, pcInterfaceShader* const* ppShader)
 {
@@ -60,7 +61,7 @@ void RedGlyphCacheElement::AddGlyph(const RedFont::Glyph& rGlyph,
     {
         uiPage = uiPage - 128 + m_pFont->GetBaseNumTextures();
     }
-    if (uiPage >= GlyphCacheCount(m_pFont, m_ppInterfaceShader))
+    if (uiPage >= GlyphCacheCount(m_pFont, m_ppInterfaceShader) || s_uiNumQuads >= s_uiMaxQuads)
     {
         return;
     }
@@ -205,6 +206,8 @@ void RedGlyphCacheElement::InitPool(unsigned int uiNumVertices)
     s_bQuadsInUse = false;
 
     s_pMemoryManager = new RedGlyphMemoryManager(uiNumVertices);
+    s_aQuads = new Quad[uiNumVertices];
+    s_uiMaxQuads = uiNumVertices;
 }
 
 // FUNCTION: SWBF2 0x006db800
@@ -392,4 +395,6 @@ RedGlyphCacheElement::RedGlyphCacheElement(const char* pcName)
 void RedGlyphCacheElement::CleanupPool()
 {
     s_pMemoryManager = 0;
+    s_aQuads = 0;
+    s_uiMaxQuads = 0;
 }

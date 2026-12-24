@@ -3,8 +3,11 @@
 
 #include "LuaCallbacks_Ui.h"
 #include "LuaCallbacks_IFace.h"
+#include "FLInputManager.h"
+#include "FLJoystick.h"
 #include "LuaHelper.h"
 #include "LuaWideString.h"
+#include "Mods.h"
 #include "UiSystem.h"
 #include "Battlefront2/Platform/Pc/pcSpawnDisplay.h"
 #include "LuaFL/include/lauxlib.h"
@@ -13,6 +16,7 @@
 #include "RedEngineFL/Interface/RedInterfaceScreen.h"
 #include "RedEngineFL/Interface/RedTextElement.h"
 #include "RedEngineFL/Util/RedLog.h"
+#include "RedEngineFL/input/pc/pcRedInputManager.h"
 
 namespace Lua_Callbacks
 {
@@ -144,6 +148,7 @@ bool sbLogAcceptSide = false;
 bool sbLogHeight = false;
 bool sbLogSelectOpen = false;
 bool sbLogSelectIsOpen = false;
+bool sbLogSetModsEnabled = false;
 UiSystem::UiRecord sakRecords[UiSystem::kMaxRecords];
 
 int ScriptCB_UiAvailable(lua_State* L)
@@ -615,6 +620,265 @@ int ScriptCB_UiHold(lua_State* L)
     return 1;
 }
 
+bool sbLogGuiKeyName = false;
+
+int ScriptCB_GetInputDevice(lua_State* L)
+{
+    switch (FLInputManager::GetMenuDevice())
+    {
+    case FLInputManager::MENU_DEVICE_PLAYSTATION:
+        lua_pushstring(L, "playstation");
+        break;
+    case FLInputManager::MENU_DEVICE_XBOX:
+        lua_pushstring(L, "xbox");
+        break;
+    default:
+        lua_pushstring(L, "keyboard");
+        break;
+    }
+    return 1;
+}
+
+int ScriptCB_GetGuiKeyName(lua_State* L)
+{
+    static const struct
+    {
+        const char* pcTag;
+        int iGuiInput;
+    } s_aTags[] =
+    {
+        { "accept", eGUIINPUT_Accept },
+        { "back", eGUIINPUT_Back },
+        { "misc1", eGUIINPUT_Misc1 },
+        { "misc2", eGUIINPUT_Misc2 },
+        { "select", eGUIINPUT_Select },
+        { "start", eGUIINPUT_Start },
+        { "l1", eGUIINPUT_LeftTrigger },
+        { "r1", eGUIINPUT_RightTrigger },
+    };
+    const char* pcTag = lua_gettop(L) == 1 ? LuaHelper::CheckedString(L, 1) : 0;
+    int iGuiInput = eGUIINPUT_NONE;
+    for (unsigned int i = 0; pcTag && i < sizeof(s_aTags) / sizeof(s_aTags[0]); ++i)
+    {
+        if (strcmp(pcTag, s_aTags[i].pcTag) == 0)
+        {
+            iGuiInput = s_aTags[i].iGuiInput;
+        }
+    }
+    if (iGuiInput == eGUIINPUT_NONE)
+    {
+        Refuse(sbLogGuiKeyName, "ScriptCB_GetGuiKeyName", "expected accept, back, misc1, misc2, select, start, l1 or r1");
+        lua_pushnil(L);
+        return 1;
+    }
+    unsigned short ausName[256];
+    if (!FLInputManager::GetGuiKeyName(iGuiInput, ausName, 256))
+    {
+        lua_pushnil(L);
+        return 1;
+    }
+    char acName[256];
+    unsigned int i = 0;
+    for (; ausName[i] && i < 255; ++i)
+    {
+        acName[i] = ausName[i] < 0x100 ? (char)ausName[i] : '?';
+    }
+    acName[i] = 0;
+    lua_pushstring(L, acName);
+    return 1;
+}
+
+bool sbHasNewPatch = false;
+
+int ScriptCB_StartDNAS(lua_State*)
+{
+    return 0;
+}
+
+int ScriptCB_IsDNASDone(lua_State* L)
+{
+    lua_pushnumber(L, 1.0f);
+    return 1;
+}
+
+int ScriptCB_GetDNASError(lua_State* L)
+{
+    const unsigned short usEmpty = 0;
+    lua_pushlstring(L, (const char*)&usEmpty, sizeof(usEmpty));
+    return 1;
+}
+
+int ScriptCB_CancelDNAS(lua_State*)
+{
+    return 0;
+}
+
+int ScriptCB_StartPS2PatchCheck(lua_State*)
+{
+    return 0;
+}
+
+int ScriptCB_IsPS2PatchCheckDone(lua_State* L)
+{
+    lua_pushnumber(L, -1.0f);
+    return 1;
+}
+
+int ScriptCB_GetPS2PatchCheckError(lua_State* L)
+{
+    lua_pushstring(L, "");
+    lua_pushnumber(L, 4.0f);
+    return 2;
+}
+
+int ScriptCB_HasNewPatch(lua_State* L)
+{
+    lua_pushboolean(L, sbHasNewPatch);
+    return 1;
+}
+
+int ScriptCB_SetHasNewPatch(lua_State*)
+{
+    sbHasNewPatch = true;
+    return 0;
+}
+
+int ScriptCB_UpdateNetConfigs(lua_State* L)
+{
+    static const char* const s_apcFields[][2] =
+    {
+        { "IndexStr", "1" },
+        { "ManufacturerStr", "" },
+        { "DeviceStr", "" },
+        { "CommentStr", "" },
+        { "combostr", "Combination1" },
+    };
+    lua_pushstring(L, "ps2netconfig_listbox_contents");
+    lua_newtable(L);
+    lua_newtable(L);
+    for (unsigned int i = 0; i < sizeof(s_apcFields) / sizeof(s_apcFields[0]); ++i)
+    {
+        lua_pushstring(L, s_apcFields[i][0]);
+        lua_pushstring(L, s_apcFields[i][1]);
+        lua_settable(L, -3);
+    }
+    lua_rawseti(L, -2, 1);
+    lua_settable(L, LUA_GLOBALSINDEX);
+    lua_pushboolean(L, false);
+    lua_pushboolean(L, false);
+    return 2;
+}
+
+int ScriptCB_NeedToSelectNetConfig(lua_State* L)
+{
+    lua_pushboolean(L, false);
+    return 1;
+}
+
+int ScriptCB_ConnectUsingEntry(lua_State*)
+{
+    return 0;
+}
+
+int ScriptCB_GetConnectSocketsStatus(lua_State* L)
+{
+    lua_pushnumber(L, 1.0f);
+    return 1;
+}
+
+int ScriptCB_CancelConnectSockets(lua_State* L)
+{
+    lua_pushboolean(L, false);
+    return 1;
+}
+
+int ScriptCB_JumpToNTGUI(lua_State*)
+{
+    return 0;
+}
+
+int ScriptCB_GetUnusedControllerPort(lua_State* L)
+{
+    int iPort = 0;
+    const unsigned int uiSlots = sizeof(RedInputManager::m_joysticks) / sizeof(RedInputManager::m_joysticks[0]);
+    for (unsigned int uiPort = 0; iPort == 0 && uiPort < uiSlots; ++uiPort)
+    {
+        if (uiPort >= RedInputManager::GetNumJoystickPorts() || !RedInputManager::m_joysticks[uiPort].m_connected)
+        {
+            iPort = (int)uiPort + 1;
+        }
+    }
+    lua_pushnumber(L, (float)iPort);
+    return 1;
+}
+
+const int kMaxModEntries = 64;
+
+int ScriptCB_GetModList(lua_State* L)
+{
+    static Mods::ModEntry sakEntries[kMaxModEntries];
+    const int iCount = Mods::ListAll(sakEntries, kMaxModEntries);
+    lua_newtable(L);
+    for (int i = 0; i < iCount; ++i)
+    {
+        lua_newtable(L);
+        lua_pushstring(L, "name");
+        lua_pushstring(L, sakEntries[i].acName);
+        lua_settable(L, -3);
+        lua_pushstring(L, "enabled");
+        lua_pushboolean(L, sakEntries[i].bEnabled);
+        lua_settable(L, -3);
+        lua_rawseti(L, -2, i + 1);
+    }
+    return 1;
+}
+
+int ScriptCB_SetModsEnabled(lua_State* L)
+{
+    if (lua_gettop(L) != 1 || lua_type(L, 1) != LUA_TTABLE)
+    {
+        LuaHelper::PushBool(Refuse(sbLogSetModsEnabled, "ScriptCB_SetModsEnabled", "expected a table"));
+        return 1;
+    }
+    const int iCount = luaL_getn(L, 1);
+    if (iCount < 0 || iCount > kMaxModEntries)
+    {
+        LuaHelper::PushBool(Refuse(sbLogSetModsEnabled, "ScriptCB_SetModsEnabled", "more than 64 entries"));
+        return 1;
+    }
+    static char sacNames[kMaxModEntries][kMaxNameBytes + 1];
+    static const char* sapcNames[kMaxModEntries];
+    static bool sabEnabled[kMaxModEntries];
+    for (int i = 0; i < iCount; ++i)
+    {
+        lua_rawgeti(L, 1, i + 1);
+        if (lua_type(L, -1) != LUA_TTABLE)
+        {
+            lua_pop(L, 1);
+            LuaHelper::PushBool(Refuse(sbLogSetModsEnabled, "ScriptCB_SetModsEnabled", "entry is not a table"));
+            return 1;
+        }
+        lua_pushstring(L, "name");
+        lua_gettable(L, -2);
+        const char* pcName = LuaHelper::CheckedString(L, -1);
+        if (!pcName || strlen(pcName) < 1 || strlen(pcName) > kMaxNameBytes)
+        {
+            lua_pop(L, 2);
+            LuaHelper::PushBool(Refuse(sbLogSetModsEnabled, "ScriptCB_SetModsEnabled", "entry name is not a mod name"));
+            return 1;
+        }
+        strcpy(sacNames[i], pcName);
+        sapcNames[i] = sacNames[i];
+        lua_pop(L, 1);
+        lua_pushstring(L, "enabled");
+        lua_gettable(L, -2);
+        sabEnabled[i] = lua_toboolean(L, -1) != 0;
+        lua_pop(L, 2);
+    }
+    LuaHelper::PushBool(Mods::WriteEnabled(sapcNames, sabEnabled, iCount));
+    return 1;
+}
+
 const CallbackEntryT sUiCallbacks[] =
 {
     { "ScriptCB_UiAvailable", ScriptCB_UiAvailable },
@@ -639,6 +903,26 @@ const CallbackEntryT sUiCallbacks[] =
     { "ScriptCB_UiMagic", ScriptCB_UiMagic },
     { "ScriptCB_UiLive", ScriptCB_UiLive },
     { "ScriptCB_UiHold", ScriptCB_UiHold },
+    { "ScriptCB_GetInputDevice", ScriptCB_GetInputDevice },
+    { "ScriptCB_GetGuiKeyName", ScriptCB_GetGuiKeyName },
+    { "ScriptCB_StartDNAS", ScriptCB_StartDNAS },
+    { "ScriptCB_IsDNASDone", ScriptCB_IsDNASDone },
+    { "ScriptCB_GetDNASError", ScriptCB_GetDNASError },
+    { "ScriptCB_CancelDNAS", ScriptCB_CancelDNAS },
+    { "ScriptCB_StartPS2PatchCheck", ScriptCB_StartPS2PatchCheck },
+    { "ScriptCB_IsPS2PatchCheckDone", ScriptCB_IsPS2PatchCheckDone },
+    { "ScriptCB_GetPS2PatchCheckError", ScriptCB_GetPS2PatchCheckError },
+    { "ScriptCB_HasNewPatch", ScriptCB_HasNewPatch },
+    { "ScriptCB_SetHasNewPatch", ScriptCB_SetHasNewPatch },
+    { "ScriptCB_UpdateNetConfigs", ScriptCB_UpdateNetConfigs },
+    { "ScriptCB_NeedToSelectNetConfig", ScriptCB_NeedToSelectNetConfig },
+    { "ScriptCB_ConnectUsingEntry", ScriptCB_ConnectUsingEntry },
+    { "ScriptCB_GetConnectSocketsStatus", ScriptCB_GetConnectSocketsStatus },
+    { "ScriptCB_CancelConnectSockets", ScriptCB_CancelConnectSockets },
+    { "ScriptCB_JumpToNTGUI", ScriptCB_JumpToNTGUI },
+    { "ScriptCB_GetUnusedControllerPort", ScriptCB_GetUnusedControllerPort },
+    { "ScriptCB_GetModList", ScriptCB_GetModList },
+    { "ScriptCB_SetModsEnabled", ScriptCB_SetModsEnabled },
 };
 
 }

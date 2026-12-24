@@ -1,4 +1,5 @@
 #include "LuaCallbacks.h"
+#include "Mods.h"
 #include "LuaHelper.h"
 #include "LuaMatrixArg.h"
 #include "LuaScript.h"
@@ -431,7 +432,8 @@ int ScriptCB_DoFile(lua_State*)
 // FUNCTION: SWBF2 0x0057dd10
 int ScriptCB_GetPlatform(lua_State*)
 {
-    lua_pushstring(LuaHelper::mState, "PC");
+    const char* pcPlatform = GameState::GetState() == SHELL_STATE ? Mods::ShellPlatform() : 0;
+    lua_pushstring(LuaHelper::mState, pcPlatform ? pcPlatform : "PC");
     return 1;
 }
 
@@ -1338,7 +1340,7 @@ int ScriptCB_ShouldShowDemoPostscreen(lua_State*)
 // FUNCTION: SWBF2 0x0057f3a0
 int ScriptCB_ShouldCheckDNAS(lua_State*)
 {
-    lua_pushboolean(LuaHelper::mState, s_doDNAS != 0);
+    lua_pushboolean(LuaHelper::mState, false);
     return 1;
 }
 
@@ -1408,7 +1410,7 @@ int ScriptCB_IndexMultipageText(lua_State*)
     {
         sPageStart[i] = pusText;
         int iChars = pTextElement->SetText(pusText, true);
-        if (!iChars)
+        if (!iChars || (unsigned int)iChars >= PblUnicode::ustrlen(pusText))
         {
             break;
         }

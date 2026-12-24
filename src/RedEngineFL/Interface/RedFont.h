@@ -23,6 +23,10 @@ public:
 
     static void Read(PblFileChunk& chunk);
 
+    static void ClearGlyphText();
+    static void SetGlyphText(unsigned short usValue, const unsigned short* pusText);
+    static const unsigned short* GetGlyphText(unsigned short usValue);
+
     struct Glyph
     {
         unsigned short value;

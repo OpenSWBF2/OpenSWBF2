@@ -72,6 +72,7 @@ Refused with code 2:
 - Sockets: the LAN broadcast sockets, the direct socket and the interface-list socket refuse, Galaxy sign-in refuses, and the RiderLink listener refuses (Debug builds start it without `-riderlink`). Each refusal logs a `UiDump: refused` line.
 - Still running: the Steam API is initialised before the command line is parsed (`gf::_sap()->Init`, `pcMain.cpp`; local IPC to the Steam client, no socket of the game's own). `getlocalhost()` still calls `gethostname` and `gethostbyname` (`GameSpyFL/nonport.c`, called from `NetMatch.cpp`), which can make a DNS query.
 - Saves: the game's save folder is `<outdir>\SaveGames`. It starts as a copy of the files in `<cwd>\SaveGames`, so the profile loads as usual, and every profile, GC or ROTE save and `LastProfile.txt` write lands in the outdir. Nothing in `<cwd>\SaveGames` is written.
+- Mods: the `[Enabled]` overrides file is `<outdir>\mods.ini`. It starts as a copy of `<cwd>\mods\mods.ini`, and every MODS screen switch writes there. Nothing in `<cwd>\mods` is written.
 - The window (hidden runs): it is created without `WS_VISIBLE` and never shown, but the frame and the RmlUi overlay are drawn and presented to it every update as in a normal run, so nothing appears on screen and the run uses the same memory as a shown one.
 
 ## Driver recipes
@@ -142,6 +143,8 @@ A state script can drive a screen like a mouse would, with no real input. `gUiDu
 | `{"wait", n}` | Waits `n` updates (1 to 9000). |
 | `{"shot", name}` | Writes `<screen>.<name>.bmp`, the presented frame with the RmlUi overlay (client size, 24-bit), and `<screen>.<name>.json`, the dump at that moment. Takes two updates. |
 
+Classic (non-RmlUi) screens: when no RmlUi element has the id, `hover`, `click` and `press` take a Lua path to an engine element with a hotspot (`ifs_main.buttons.opts.label`, `ifs_mp_sessionlist.listbox.2`) and point at the centre of its hotspot; `path@0.25` points at that fraction of its width. A held `press` then repeats the accept input on each move while `gbWantMousedownEvents` is set, as a held button does. `wheel` also sends one GeneralUp or GeneralDown per notch when RmlUi does not own the mouse, and `key` and `text` also send the engine key event (`Input_KeyDown`) when no RmlUi text field wants keys.
+
 A step that fails (unknown verb, no visible element with that id, bad name) stops the steps and gives status `step_error:<n> <verb>: <why>` and exit code 4.
 
 ```lua
@@ -203,7 +206,7 @@ By type:
 - bitmap: `rect_px`, `rect_dp`, `rect_layout`, `texture` (hash, or `movie:<player>:<slot>`), `texture_name`, `uv`, `rect_drawn_px`/`rect_drawn_dp` (the drawn vertices, rounded to whole local units by the engine, projected) and, for a shadow-style bitmap that is not additive, `rect_shadow_px`/`rect_shadow_dp` (the same vertices at the shadow offset)
 - border: the rects, `border {local, size, uv, border_uv, texture, texture_name}`, and when it can draw, `rect_drawn_*` and `rect_shadow_*` from its 16 drawn vertices
 - text: the rects, `text`, `lines`, `num_lines`, `extent`, `max_line_extent`, `font`, `font_h`, `align [h, v]` (h: 0 left, 1 right, 2 centre), `box`, `scale`, `leading`, `spacing`, `break`, `clip`, `anchor_dp` and `baseline_dp` (one value per engine line: x of the alignment anchor, the left edge, right edge or centre of the text box, and y of the line's baseline, the bottom of `H` in the engine font, both projected) and, for shadow-style text, `shadow_anchor_dp` and `shadow_baseline_dp`
-- model: `rect_drawn_px`/`rect_drawn_dp` (the 8 corners of the model's bounding box projected, the box the HUD mirror tests for overlap), `mesh_px`/`mesh_dp` (every vertex of every mesh segment projected through the same matrices; null when a segment could not be read), `mesh_points`, `mesh_boned` (skinned segments, not walked; `mesh_px` is then null) and `mesh_unread` (segments whose vertices could not be read). Models use the view-projection the interface screen drew with in the last frame.
+- model: `rect_drawn_px`/`rect_drawn_dp` (the 8 corners of the model's bounding box projected, the box the HUD mirror tests for overlap), `mesh_px`/`mesh_dp` (every vertex of every mesh segment projected through the same matrices; null when a segment could not be read), `mesh_points`, `mesh_boned` (skinned segments, not walked; `mesh_px` is then null) and `mesh_unread` (segments whose vertices could not be read). Models use the view-projection the interface screen drew with in the last frame. A model's `hotspot` is its drawn screen box, set each frame from its posed segments: a rigid segment's box through its bone, and every vertex of a skinned segment through its bone as the renderer skins it.
 - flashy text: the text fields and `flashy {left, mid, right, left_name, mid_name, right_name, offset, expand, width, tail, state, time, flipped, xflipped, right_justify, draw_bg, bg}`, where `bg` is three `{texture, local, px}` quads or null
 
 Texture names come from the texture chunks as they load (dump runs only), then from strings in the screen's Lua tables. They are null only for hash `#00000000` or a texture that never loaded.

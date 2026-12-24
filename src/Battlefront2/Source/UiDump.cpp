@@ -3291,6 +3291,7 @@ void StartMain()
         const char* pcBase = seKind == KIND_SHELL ? sacBase : kPauseMenu;
         strcpy(sacPopTo, pcBase);
         GuiManager::Instance(0)->PushScreen(kItem.acScreen, -1, 0);
+        GuiManager::Instance(0)->HandleEvents();
         seStep = STEP_SETTLE;
         return;
     }
@@ -3421,6 +3422,7 @@ void AfterDump()
     if (seKind == KIND_SHELL || seKind == KIND_OVER_PAUSE)
     {
         pGui->PopScreen(sacPopTo);
+        pGui->HandleEvents();
         suCount = 0;
         seStep = STEP_WAIT_POP;
         return;
@@ -3547,7 +3549,156 @@ void PointAt(int iX, int iY, bool bDown)
     }
 }
 
+bool ClassicPointAt(const char* pcPath, int& riX, int& riY)
+{
+    lua_State* L = LuaHelper::mState;
+    if (!L || !pcPath || !pcPath[0])
+    {
+        return false;
+    }
+    char acPath[64];
+    strlcpy(acPath, pcPath, sizeof(acPath));
+    float fAlongX = 0.5f;
+    char* pcAt = strchr(acPath, '@');
+    if (pcAt)
+    {
+        *pcAt = 0;
+        char* pcEnd = 0;
+        fAlongX = (float)strtod(pcAt + 1, &pcEnd);
+        if (pcEnd == pcAt + 1 || *pcEnd || !(fAlongX >= 0.0f && fAlongX <= 1.0f))
+        {
+            return false;
+        }
+    }
+    const int iTop = lua_gettop(L);
+    bool bOk = true;
+    bool bFirst = true;
+    const char* pc = acPath;
+    while (bOk && *pc)
+    {
+        char acPart[64];
+        const size_t uiLen = strcspn(pc, ".");
+        bOk = uiLen > 0 && uiLen < sizeof(acPart);
+        if (!bOk)
+        {
+            break;
+        }
+        memcpy(acPart, pc, uiLen);
+        acPart[uiLen] = 0;
+        pc += uiLen;
+        if (*pc == '.')
+        {
+            ++pc;
+            bOk = *pc != 0;
+        }
+        if (bFirst)
+        {
+            bOk = bOk && Global(L, acPart);
+            bFirst = false;
+        }
+        else if (Digits(acPart))
+        {
+            bOk = bOk && Index(L, atoi(acPart));
+        }
+        else
+        {
+            bOk = bOk && Field(L, acPart);
+        }
+    }
+    RedInterfaceElement* pElement = bOk ? (RedInterfaceElement*)ElementOf(L, lua_gettop(L)) : 0;
+    lua_settop(L, iTop);
+    if (!pElement || !RedInterfaceElement::sLuaHandles.Contains(pElement) || !pElement->m_pHotSpot)
+    {
+        return false;
+    }
+    float afBox[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+    if (!WorldBox(*pElement->m_pHotSpot, afBox))
+    {
+        return false;
+    }
+    riX = (int)(afBox[0] + (afBox[2] - afBox[0]) * fAlongX);
+    riY = (int)((afBox[1] + afBox[3]) * 0.5f);
+    return true;
+}
+
+void PointAtScreen(int iEx, int iEy)
+{
+    const int iSw = (int)RedInterfaceScreen::GetScreenWidth();
+    const int iSh = (int)RedInterfaceScreen::GetScreenHeight();
+    iEx = iEx < 0 ? 0 : (iEx > iSw ? iSw : iEx);
+    iEy = iEy < 0 ? 0 : (iEy > iSh ? iSh : iEy);
+    GuiManager* pGui = GuiManager::Instance(0);
+    if (GuiManager::mMouseX != iEx || GuiManager::mMouseY != iEy)
+    {
+        GuiManager::mMouseX = iEx;
+        GuiManager::mMouseY = iEy;
+        pGui->CreateInputEvent(GuiManager::eInputCode_Coords, pGui->mJoystickIndex);
+    }
+}
+
+bool sbStepClassic = false;
 bool sbStepHeld = false;
+
+bool LuaGlobalSet(const char* pcName)
+{
+    lua_State* L = LuaHelper::mState;
+    if (!L)
+    {
+        return false;
+    }
+    lua_getglobal(L, pcName);
+    const bool bSet = !lua_isnil(L, -1);
+    lua_pop(L, 1);
+    return bSet;
+}
+
+bool StepTarget(const char* pcId)
+{
+    sbStepClassic = !UiSystem::DumpPointAt(pcId, siStepX, siStepY);
+    return !sbStepClassic || ClassicPointAt(pcId, siStepX, siStepY);
+}
+
+void PointStep(bool bDown)
+{
+    if (sbStepClassic)
+    {
+        UiSystem::DumpPointer(-1, -1, bDown);
+        const bool bWantDown = bDown && sbStepHeld && LuaGlobalSet("gbWantMousedownEvents");
+        PointAtScreen(siStepX, siStepY);
+        if (bWantDown)
+        {
+            GuiManager* pGui = GuiManager::Instance(0);
+            pGui->CreateInputEvent(GuiManager::eInputCode_Accept, pGui->mJoystickIndex);
+        }
+        return;
+    }
+    PointAt(siStepX, siStepY, bDown);
+}
+
+int ClassicKey(const char* pcName)
+{
+    static const struct
+    {
+        const char* pcName;
+        int iKey;
+    } kakKeys[] = {
+        { "left", -0xCB }, { "right", -0xCD }, { "up", -0xC8 }, { "down", -0xD0 }, { "home", -0xC7 },
+        { "end", -0xCF }, { "backspace", 8 }, { "delete", -0xD3 }, { "enter", 13 },
+    };
+    if (pcName[0] && !pcName[1])
+    {
+        return (unsigned char)pcName[0];
+    }
+    for (size_t k = 0; k < sizeof(kakKeys) / sizeof(kakKeys[0]); ++k)
+    {
+        if (!strcmp(kakKeys[k].pcName, pcName))
+        {
+            return kakKeys[k].iKey;
+        }
+    }
+    return 0;
+}
+
 
 bool StepFailed(Item& kItem, const char* pcVerb, const char* pcWhy)
 {
@@ -3590,12 +3741,12 @@ bool RunStep()
     }
     if (strcmp(acVerb, "hover") == 0 || strcmp(acVerb, "click") == 0)
     {
-        if (suStepPhase == 0 && !UiSystem::DumpPointAt(acArg, siStepX, siStepY))
+        if (suStepPhase == 0 && !StepTarget(acArg))
         {
-            return StepFailed(kItem, acVerb, "no visible element with that id");
+            return StepFailed(kItem, acVerb, "no visible element or hotspot with that id");
         }
         const bool bClick = acVerb[0] == 'c';
-        PointAt(siStepX, siStepY, sbStepHeld || (bClick && suStepPhase == 1));
+        PointStep(sbStepHeld || (bClick && suStepPhase == 1));
         if (bClick && suStepPhase == 1 && !UiSystem::OwnsMouse())
         {
             GuiManager* pGui = GuiManager::Instance(0);
@@ -3610,11 +3761,11 @@ bool RunStep()
     }
     if (strcmp(acVerb, "press") == 0)
     {
-        if (!UiSystem::DumpPointAt(acArg, siStepX, siStepY))
+        if (!StepTarget(acArg))
         {
-            return StepFailed(kItem, acVerb, "no visible element with that id");
+            return StepFailed(kItem, acVerb, "no visible element or hotspot with that id");
         }
-        PointAt(siStepX, siStepY, true);
+        PointStep(true);
         if (!UiSystem::OwnsMouse())
         {
             GuiManager* pGui = GuiManager::Instance(0);
@@ -3626,7 +3777,7 @@ bool RunStep()
     if (strcmp(acVerb, "release") == 0)
     {
         sbStepHeld = false;
-        PointAt(siStepX, siStepY, false);
+        PointStep(false);
         return NextStep();
     }
     if (strcmp(acVerb, "wheel") == 0)
@@ -3636,13 +3787,29 @@ bool RunStep()
             return StepFailed(kItem, acVerb, "needs a notch count from -100 to 100, positive scrolls down");
         }
         UiSystem::DumpWheel((float)dNumber);
+        if (!UiSystem::OwnsMouse())
+        {
+            GuiManager* pGui = GuiManager::Instance(0);
+            const int iCode = dNumber > 0.0 ? GuiManager::eInputCode_GeneralDown : GuiManager::eInputCode_GeneralUp;
+            for (int i = (int)fabs(dNumber); i > 0; --i)
+            {
+                pGui->CreateInputEvent(iCode, pGui->mJoystickIndex);
+            }
+        }
         return NextStep();
     }
     if (strcmp(acVerb, "key") == 0)
     {
-        if (!UiSystem::DumpKey(acArg))
+        const bool bClassic = !UiSystem::WantsKeys();
+        const int iClassicKey = ClassicKey(acArg);
+        if (!UiSystem::DumpKey(acArg) || !iClassicKey)
         {
             return StepFailed(kItem, acVerb, "needs left, right, up, down, home, end, backspace, delete, a-z or 0-9");
+        }
+        if (bClassic)
+        {
+            GuiManager* pGui = GuiManager::Instance(0);
+            pGui->CreateKeyInputEvent(pGui->mJoystickIndex, iClassicKey);
         }
         return NextStep();
     }
@@ -3657,7 +3824,16 @@ bool RunStep()
         {
             return StepFailed(kItem, acVerb, "needs 1 to 63 bytes, each 32 to 126 or 128 to 254");
         }
+        const bool bClassic = !UiSystem::WantsKeys();
         UiSystem::DumpText(acArg);
+        if (bClassic)
+        {
+            GuiManager* pGui = GuiManager::Instance(0);
+            for (const unsigned char* pc = (const unsigned char*)acArg; *pc; ++pc)
+            {
+                pGui->CreateKeyInputEvent(pGui->mJoystickIndex, *pc);
+            }
+        }
         return NextStep();
     }
     if (strcmp(acVerb, "leave") == 0)

@@ -139,11 +139,13 @@ int compile_lua_bytes(const std::string& path, std::string& bytes)
 
 int build_lvls(int argc, char** argv);
 int stage_gamedata(int argc, char** argv);
+int build_modlvl(int argc, char** argv);
 
 int main(int argc, char** argv)
 {
     if (argc > 1 && !strcmp(argv[1], "lvl")) return build_lvls(argc - 2, argv + 2);
     if (argc > 1 && !strcmp(argv[1], "stage")) return stage_gamedata(argc - 2, argv + 2);
+    if (argc > 1 && !strcmp(argv[1], "modlvl")) return build_modlvl(argc - 2, argv + 2);
     bool strip = false;
     bool listing = false;
     const char* output = "luac.out";

@@ -27,6 +27,9 @@
 #include "NetState.h"
 #include "EnergyBar.h"
 #include "PebbleFL/Common/PblUnicode.h"
+#include "RedEngineFL/input/RedKeyboard.h"
+#include "RedEngineFL/Util/RedLog.h"
+#include "Mods.h"
 
 namespace PblBuildType
 {
@@ -128,6 +131,155 @@ void FLInputManager::InitCustomFontData()
         d.glyphs_[i].texnum = (unsigned char)(0x80 + i);
         d.glyphs_[i].width = 0x32;
     }
+}
+
+static FLInputManager::MenuDevice sMenuDevice = FLInputManager::MENU_DEVICE_KEYBOARD;
+
+struct ShellGlyphTag
+{
+    const char* pcTag;
+    const char* pcXboxTexture;
+    int iGuiInput;
+};
+
+static const ShellGlyphTag sShellGlyphTags[] =
+{
+    { "btn_start", "xbox_btn_start", eGUIINPUT_Start },
+    { "btn_select", "xbox_btn_select", eGUIINPUT_Select },
+    { "btn_directional_pad_l", "xbox_btn_directional_pad", eGUIINPUT_Left },
+    { "btn_directional_pad_r", "xbox_btn_directional_pad", eGUIINPUT_Right },
+    { "btn_directional_pad_u", "xbox_btn_directional_pad", eGUIINPUT_Up },
+    { "btn_directional_pad_d", "xbox_btn_directional_pad", eGUIINPUT_Down },
+    { "btn_analog_l_down", "xbox_btn_analog_l_down", eGUIINPUT_NONE },
+    { "btn_analog_r_down", "xbox_btn_analog_r_down", eGUIINPUT_NONE },
+    { "btnmisc", "xbox_btnmisc", eGUIINPUT_Misc1 },
+    { "btnmisc2", "xbox_btnmisc2", eGUIINPUT_Misc2 },
+    { "btnb", "xbox_btnb", eGUIINPUT_Back },
+    { "btna", "xbox_btna", eGUIINPUT_Accept },
+    { "btnl1", "xbox_btnl1", eGUIINPUT_LeftTrigger },
+    { "btnr1", "xbox_btnr1", eGUIINPUT_RightTrigger },
+    { "btnl2", "xbox_btnl2", eGUIINPUT_NONE },
+    { "btnr2", "xbox_btnr2", eGUIINPUT_NONE },
+    { "btn_analog_l", "xbox_btn_analog_l", eGUIINPUT_NONE },
+    { "btn_analog_r", "xbox_btn_analog_r", eGUIINPUT_NONE },
+};
+
+static const unsigned int kRetailGlyphs = sizeof(gCustomGlyphData) / sizeof(gCustomGlyphData[0]);
+static const unsigned int kShellGlyphs = sizeof(sShellGlyphTags) / sizeof(sShellGlyphTags[0]);
+static const unsigned short kShellGlyphBase = 0xE000;
+static bool sbShellGlyphs;
+static int siGlyphDevice = -1;
+
+void FLInputManager::InitShellGlyphs(bool bShell)
+{
+    CustomFontData& d = RedFont::GetMagicCharFontData();
+    d.numGlyphs_ = kRetailGlyphs;
+    d.numTextures_ = kRetailGlyphs;
+    d.defaultMap_.Clear();
+    d.defaultMap_.Reallocate(d.numGlyphs_ * 2);
+    unsigned short usMax = 0;
+    for (unsigned int i = 0; i < kRetailGlyphs; i++)
+    {
+        d.textureHashes_[i] = gCustomGlyphData[i].textureHash;
+        d.defaultMap_[d.textureHashes_[i]] = d.glyphs_[i].value;
+        usMax = d.glyphs_[i].value > usMax ? d.glyphs_[i].value : usMax;
+    }
+    sbShellGlyphs = false;
+    siGlyphDevice = -1;
+    RedFont::ClearGlyphText();
+
+    if (bShell && Mods::ShellPlatform() && usMax < kShellGlyphBase)
+    {
+        for (unsigned int i = 0; i < kShellGlyphs; i++)
+        {
+            const unsigned int uiIndex = kRetailGlyphs + i;
+            RedFont::Glyph& rGlyph = d.glyphs_[uiIndex];
+            rGlyph = d.glyphs_[0];
+            rGlyph.value = (unsigned short)(kShellGlyphBase + i);
+            rGlyph.texnum = (unsigned char)(0x80 + uiIndex);
+            rGlyph.width = 0x32;
+            d.textureHashes_[uiIndex] = PblHash(sShellGlyphTags[i].pcTag);
+            d.defaultMap_[d.textureHashes_[uiIndex]] = rGlyph.value;
+        }
+        d.numGlyphs_ = kRetailGlyphs + kShellGlyphs;
+        d.numTextures_ = kRetailGlyphs + kShellGlyphs;
+        sbShellGlyphs = true;
+    }
+    LOG(LogCore, Inform, "Special font glyphs %u%s", d.numGlyphs_, sbShellGlyphs ? " (console shell)" : "");
+}
+
+void FLInputManager::ApplyGlyphDevice()
+{
+    if (!sbShellGlyphs || (int)sMenuDevice == siGlyphDevice)
+    {
+        return;
+    }
+    siGlyphDevice = (int)sMenuDevice;
+    CustomFontData& d = RedFont::GetMagicCharFontData();
+    RedFont::ClearGlyphText();
+    unsigned int uiText = 0;
+    for (unsigned int i = 0; i < kShellGlyphs; i++)
+    {
+        d.textureHashes_[kRetailGlyphs + i] = PblHash(sMenuDevice == MENU_DEVICE_XBOX ? sShellGlyphTags[i].pcXboxTexture
+                                                                                : sShellGlyphTags[i].pcTag);
+        unsigned short ausName[32];
+        if (sMenuDevice == MENU_DEVICE_KEYBOARD && sShellGlyphTags[i].iGuiInput != eGUIINPUT_NONE &&
+            GetGuiKeyName(sShellGlyphTags[i].iGuiInput, ausName, 32))
+        {
+            RedFont::SetGlyphText((unsigned short)(kShellGlyphBase + i), ausName);
+            uiText++;
+        }
+    }
+    RedFont::PostCommonInit();
+    static const char* const s_apcNames[] = { "keyboard", "playstation", "xbox" };
+    LOG(LogCore, Inform, "Glyph device %s, %u key names", s_apcNames[sMenuDevice], uiText);
+}
+
+void FLInputManager::SetMenuDevice(MenuDevice eDevice)
+{
+    if (eDevice == sMenuDevice)
+    {
+        return;
+    }
+    static const char* const s_apcNames[] = { "keyboard", "playstation", "xbox" };
+    sMenuDevice = eDevice;
+    LOG(LogCore, Inform, "Menu device %s", s_apcNames[eDevice]);
+}
+
+FLInputManager::MenuDevice FLInputManager::GetMenuDevice()
+{
+    return sMenuDevice;
+}
+
+bool FLInputManager::GetGuiKeyName(int iGuiInput, unsigned short* pusName, unsigned int uiCount)
+{
+    if (!pusName || !uiCount)
+    {
+        return false;
+    }
+    pusName[0] = 0;
+    RedKeyboard* pKeyboard = RedInputManager::GetKeyboard(0);
+    if (!pKeyboard || iGuiInput == eGUIINPUT_NONE)
+    {
+        return false;
+    }
+    for (int i = 0; i < 144; i++)
+    {
+        const UiBindKeys& rKeys = RawControllerInputs::sKeyboardGuiBindings[i];
+        if (rKeys.mKeyA == iGuiInput || rKeys.mKeyB == iGuiInput)
+        {
+            const unsigned int uiKey = (unsigned int)RawControllerInputs::IndexToRedKey(i);
+            if (!pKeyboard->pcGetKeyName(uiKey, pusName, uiCount))
+            {
+                pusName[0] = 0;
+                return false;
+            }
+            pusName[uiCount - 1] = 0;
+            _wcsupr((wchar_t*)pusName);
+            return pusName[0] != 0;
+        }
+    }
+    return false;
 }
 
 struct ProcessedInputMap
@@ -594,6 +746,8 @@ bool FLInputManager::Update(float fDeltaTime)
     {
         InitMagicCharMap();
     }
+
+    ApplyGlyphDevice();
 
     return true;
 }

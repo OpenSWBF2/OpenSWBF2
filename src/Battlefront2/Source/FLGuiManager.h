@@ -234,12 +234,12 @@ public:
     static void DebounceJoystick(int iJoystick);
     static int GetJoystickFromViewport(unsigned int uViewport);
     static void SetInputRepeat(bool bRepeat);
+    void HandleEvents();
 
 private:
     void _ExitScreen(const char* pScreen, bool bArg);
     void _EnterScreen(const char* pScreen, bool bArg);
     void SetCurrentScreen(const char* pScreen, bool bExitArg, bool bEnterArg);
-    void HandleEvents();
     void CollectInputs(int iJoystick, GUIInputs* pInputs, int iController,
                        float fElapsed);
     static void DebounceOneJoystick(int iJoystick);

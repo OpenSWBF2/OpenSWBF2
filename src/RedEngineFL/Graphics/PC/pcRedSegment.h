@@ -41,6 +41,10 @@ public:
 
     virtual bool IsVertexLit() const;
 
+    unsigned int GetNumVertices() const;
+
+    bool ReadSkinVertices(PblVector3* pvPos, unsigned char* pucBone) const;
+
     pcRedPrimitive* m_pPrimitive;
     pcRedShader* m_pShader;
     unsigned int m_uiSegmentRenderFlags;
@@ -90,6 +94,8 @@ public:
 
     pcRedPrimitive* _CreateSkinnedPrimitive(const PblMatrix* pBoneMatrices, int iNumBones,
                                             unsigned int count) const;
+
+    bool GetSkinnedPosition(unsigned int uiVertex, const PblMatrix* pBoneMatrices, PblVector3& rPos) const;
 
     unsigned char* m_pVertexData;
     unsigned char* m_puiSkinData;

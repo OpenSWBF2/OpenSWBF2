@@ -4,7 +4,9 @@
 #include "RedInterfaceElement.h"
 
 class PblBox;
+class RedPose;
 class RedModel;
+struct Red3DModelSkinCache;
 
 // VTABLE: SWBF2 0x00773148
 class Red3DModelElementLite : public RedInterfaceElement
@@ -17,6 +19,8 @@ public:
 
     // SYNTHETIC: SWBF2 0x00556290
     // Red3DModelElementLite::~Red3DModelElementLite
+
+    virtual ~Red3DModelElementLite();
 
     void SetModel(unsigned int uiModelHash);
     void SetModel(const char* const pcModelName);
@@ -51,12 +55,17 @@ public:
     bool FindModel();
     unsigned int GetRenderFlags() const;
     void LocalToWorld(PblMatrix& mMatrix) const;
-    void GetDrawMatrix(const PblMatrix& mContext, PblMatrix& rWorld) const;
+    virtual void GetDrawMatrix(const PblMatrix& mContext, PblMatrix& rWorld) const;
     const PblBox* GetLocalBounds();
 
 protected:
 
     void Init();
+
+    void UpdateHotSpot(const PblMatrix& mWorld, const RedPose* pPose);
+
+    bool AddHotSpotSkin(int iSegment, const PblMatrix& mWorld, const RedPose* pPose, float* pfBox,
+                        unsigned int& ruiPoints);
 
     virtual void RenderUsingContext(const PblMatrix& mContext, const RedColor& color);
 
@@ -68,6 +77,7 @@ public:
     bool m_bLightingEnabled : 1;
     bool m_searchForModel : 1;
     float m_fScreenShiftX;
+    Red3DModelSkinCache* m_pSkinCache = 0;
 };
  
  

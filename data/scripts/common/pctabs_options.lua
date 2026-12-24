@@ -36,7 +36,13 @@ function gPCOptionsTabs_fnHasMods()
 	return false
 end
 
-if(ScriptCB_UiAvailable() and gPCOptionsTabs_fnHasMods()) then
+local bModsTab
+if(ScriptCB_UiAvailable()) then
+	bModsTab = gPCOptionsTabs_fnHasMods()
+else
+	bModsTab = table.getn(ScriptCB_GetModList()) > 0
+end
+if(bModsTab) then
 	table.insert(gPCOptionsTabsLayout, { tag = "_tab_mods", string = "MODS", screen = "ifs_opt_mods", yPos = opt_tab_ypos })
 	local i
 	for i = 1, table.getn(gPCOptionsTabsLayout) do

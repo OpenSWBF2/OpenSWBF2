@@ -73,6 +73,7 @@ public:
     int DecodeVideoFrame(MovieFrame* pFrame);
     void SetAudioSink(const MovieAudioSink& kSink);
     int AudioChannels() const;
+    const char* AudioCodecName() const;
     int ProbeScore() const;
     int EndState() const;
     void Close();
@@ -84,6 +85,10 @@ private:
     static int __cdecl ReadCb(void* pOpaque, unsigned char* pBuf, int iSize);
     int PeekHeader(unsigned int uSegmentLength, MovieHeaderInfo* pInfo, const char** ppcReason);
     int OpenCodecs();
+    int OpenMpegPsCodecs(MovieHeaderInfo* pInfo);
+    int OpenAudio(int iStream);
+    int AllocFrames();
+    int FeedS16Planar(void* pAvFrame);
     int DecodeFrame(MovieFrame* pFrame);
     int DecodeAudioPacket();
 
@@ -97,6 +102,7 @@ private:
     void* mpAudioFrame;
     short* mpAudioChunk;
     MovieAudioSink mSink;
+    int miVideoStream;
     int miAudioStream;
     int miAudioChannels;
     int miEndState;

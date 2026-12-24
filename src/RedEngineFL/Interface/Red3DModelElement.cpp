@@ -67,12 +67,36 @@ void Red3DModelElement::EnsureAnimatorExists()
     }
 }
 
+void Red3DModelElement::GetDrawMatrix(const PblMatrix& mContext, PblMatrix& rWorld) const
+{
+    if (m_bAmAttached && m_bHavePoseMatrix)
+    {
+        rWorld = m_PosedMatrix * m_DrawMatrix;
+        return;
+    }
+
+    rWorld = mContext;
+    LocalToWorld(rWorld);
+
+    if (m_bApplyRotationScale)
+    {
+        PblMatrix mLocal(m_rotation, m_translation);
+        if (m_OmegaY != 0.0f)
+        {
+            mLocal.RotateY(m_Yaw * 0.017453292f);
+        }
+        mLocal.Scale(m_scale);
+        rWorld = mLocal * rWorld;
+    }
+}
+
 // FUNCTION: SWBF2 0x006dabe0
 void Red3DModelElement::RenderUsingContext(const PblMatrix& mContext,
                                            const RedColor& color)
 {
     if (!FindModel())
     {
+        UpdateHotSpot(mContext, 0);
         return;
     }
 
@@ -83,9 +107,14 @@ void Red3DModelElement::RenderUsingContext(const PblMatrix& mContext,
         if (m_bHavePoseMatrix)
         {
             PblMatrix mWorld = m_PosedMatrix * m_DrawMatrix;
+            UpdateHotSpot(mWorld, 0);
             RedRenderer::SetClipShiftX(m_fScreenShiftX);
             m_Model->Render(&mWorld, 0, color, uiFlags, 0);
             RedRenderer::SetClipShiftX(0.0f);
+        }
+        else if (m_pHotSpot)
+        {
+            m_pHotSpot->ClearContext();
         }
         return;
     }
@@ -97,30 +126,23 @@ void Red3DModelElement::RenderUsingContext(const PblMatrix& mContext,
         pPose = mAnimator->UpdatePose();
     }
 
-    PblMatrix mWorld = mContext;
-    LocalToWorld(mWorld);
+    PblMatrix mWorld;
+    Red3DModelElement::GetDrawMatrix(mContext, mWorld);
 
-    if (m_bApplyRotationScale)
+    if (m_bApplyRotationScale && m_OmegaY != 0.0f)
     {
-        PblMatrix mLocal(m_rotation, m_translation);
-        if (m_OmegaY != 0.0f)
+        unsigned __int64 uiNow = PblTime::GetTickCount();
+        int iFrame = RedRenderer::GetFrameNumber();
+        if (m_uiSpinStamp != 0 && (unsigned int)(iFrame - m_iSpinFrame) <= 1)
         {
-            mLocal.RotateY(m_Yaw * 0.017453292f);
-            unsigned __int64 uiNow = PblTime::GetTickCount();
-            int iFrame = RedRenderer::GetFrameNumber();
-            if (m_uiSpinStamp != 0 && (unsigned int)(iFrame - m_iSpinFrame) <= 1)
-            {
-                float fSeconds = (float)((double)(uiNow - m_uiSpinStamp) /
-                                         (double)PblTime::GetTicksPerSecond());
-                float fStep = m_OmegaY * (float)kSimCadenceRate * fSeconds;
-                m_Yaw += fStep;
-                SimCadence::Note(FRAMESTAT_IFACESPIN, fabsf(fStep), fSeconds);
-            }
-            m_uiSpinStamp = uiNow;
-            m_iSpinFrame = iFrame;
+            float fSeconds = (float)((double)(uiNow - m_uiSpinStamp) /
+                                     (double)PblTime::GetTicksPerSecond());
+            float fStep = m_OmegaY * (float)kSimCadenceRate * fSeconds;
+            m_Yaw += fStep;
+            SimCadence::Note(FRAMESTAT_IFACESPIN, fabsf(fStep), fSeconds);
         }
-        mLocal.Scale(m_scale);
-        mWorld = mLocal * mWorld;
+        m_uiSpinStamp = uiNow;
+        m_iSpinFrame = iFrame;
     }
 
     if (!pPose)
@@ -131,6 +153,7 @@ void Red3DModelElement::RenderUsingContext(const PblMatrix& mContext,
     }
 
     m_Model->SetupPose(*pPose);
+    UpdateHotSpot(mWorld, pPose);
     RedRenderer::SetClipShiftX(m_fScreenShiftX);
     m_Model->Render(&mWorld, pPose, color, uiFlags, 0);
     RedRenderer::SetClipShiftX(0.0f);

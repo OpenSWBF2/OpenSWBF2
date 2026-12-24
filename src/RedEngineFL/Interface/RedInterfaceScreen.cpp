@@ -616,6 +616,24 @@ void RedInterfaceScreen::ProjectPoint(const PblMatrix& mContext, float fLocalX, 
     rfShadowY = rfY + (float)GetScreenHeight() * fInvZ;
 }
 
+bool RedInterfaceScreen::ProjectWorldPoint(const PblMatrix& mViewProj, const PblVector3& vWorld, float fShift,
+                                           float& rfX, float& rfY)
+{
+    float afClip[4];
+    for (unsigned int j = 0; j < 4; ++j)
+    {
+        afClip[j] = vWorld.x * mViewProj.m[0][j] + vWorld.y * mViewProj.m[1][j] + vWorld.z * mViewProj.m[2][j] +
+                    mViewProj.m[3][j];
+    }
+    if (afClip[3] <= 0.0f)
+    {
+        return false;
+    }
+    rfX = (afClip[0] / afClip[3] + fShift + 1.0f) * (float)GetScreenWidth() * 0.5f;
+    rfY = (1.0f - afClip[1] / afClip[3]) * (float)GetScreenHeight() * 0.5f;
+    return true;
+}
+
 bool RedInterfaceScreen::ProjectModelBox(Red3DModelElementLite& rModel, const PblMatrix& mContext,
                                          float* pfBox)
 {
@@ -654,14 +672,8 @@ bool RedInterfaceScreen::ProjectModelBox(Red3DModelElementLite& rModel, const Pb
         const PblVector3 vLocal((i & 1) ? pBounds->_vMax.x : pBounds->_vMin.x,
                                 (i & 2) ? pBounds->_vMax.y : pBounds->_vMin.y,
                                 (i & 4) ? pBounds->_vMax.z : pBounds->_vMin.z);
-        const PblVector3 vWorld = mWorld.ApplyTransform(vLocal);
-        float afClip[4];
-        for (unsigned int j = 0; j < 4; ++j)
-        {
-            afClip[j] = vWorld.x * mViewProj.m[0][j] + vWorld.y * mViewProj.m[1][j] +
-                        vWorld.z * mViewProj.m[2][j] + mViewProj.m[3][j];
-        }
-        if (afClip[3] <= 0.0f)
+        float fX, fY;
+        if (!ProjectWorldPoint(mViewProj, mWorld.ApplyTransform(vLocal), fShift, fX, fY))
         {
             pfBox[0] = 0.0f;
             pfBox[1] = 0.0f;
@@ -669,8 +681,6 @@ bool RedInterfaceScreen::ProjectModelBox(Red3DModelElementLite& rModel, const Pb
             pfBox[3] = fH;
             return true;
         }
-        const float fX = (afClip[0] / afClip[3] + fShift + 1.0f) * fW * 0.5f;
-        const float fY = (1.0f - afClip[1] / afClip[3]) * fH * 0.5f;
         pfBox[0] = i && pfBox[0] < fX ? pfBox[0] : fX;
         pfBox[1] = i && pfBox[1] < fY ? pfBox[1] : fY;
         pfBox[2] = i && pfBox[2] > fX ? pfBox[2] : fX;
@@ -1107,7 +1117,7 @@ void RedInterfaceElement::Render(const PblMatrix& mParent, const RedColor& color
         RunRenderHooks(this);
     }
 
-    if (m_pHotSpot)
+    if (m_pHotSpot && !IsModel())
     {
         m_pHotSpot->SetContext(mContext);
     }

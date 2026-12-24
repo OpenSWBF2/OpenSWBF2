@@ -200,6 +200,7 @@
 #include "RedEngineFL/Util/ext/types.h"
 
 #include "LoadUtil.h"
+#include "Mods.h"
 
 #include "LuaCallbacks.h"
 
@@ -953,7 +954,12 @@ void GameState::PreStateInit(bool bMission)
     CommandPost::sEnableVO = true;
     EntitySoldier::sEnableMusic = true;
     EntitySoldier::sEnableAnnouncementVO = true;
+    if (!bMission)
+    {
+        Mods::RescanShell();
+    }
     FLInputManager::InitCustomFontData();
+    FLInputManager::InitShellGlyphs(!bMission);
     RedFont::Init();
     RedGlyphCacheElement::InitPool(0x1770);
 
@@ -1056,6 +1062,26 @@ void GameState::PreStateInit(bool bMission)
     if (bMission && DownloadableContent::IsDownloadableContent())
     {
         RedLocalizeDB::SetSkipCount(1);
+    }
+
+    if (!bMission)
+    {
+        const char* pcShellLvl = Mods::ShellLvlPath();
+        if (pcShellLvl)
+        {
+            static const unsigned int kaShellPreIds[4] = { CHUNK_ID('s', 'c', 'r', '_'), CHUNK_ID('f', 'o', 'n', 't'),
+                                                           CHUNK_ID('L', 'o', 'c', 'l'), CHUNK_ID('m', 'c', 'f', 'g') };
+            PblFile file;
+            if (file.Open(pcShellLvl, false, false, true))
+            {
+                LoadUtil::ReadDataFile(file, kaShellPreIds, 4, 0, 0, 0);
+                file.Close();
+            }
+            else
+            {
+                LOG(LogLoad, Warning, "Shell mod lvl %s could not be opened", pcShellLvl);
+            }
+        }
     }
 
     LoadUtil::ReadRequiredDataFile("core.lvl");

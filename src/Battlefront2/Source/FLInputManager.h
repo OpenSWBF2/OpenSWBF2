@@ -64,6 +64,19 @@ public:
     int CountControllers() const;
     static void Init();
     static void InitCustomFontData();
+
+    enum MenuDevice
+    {
+        MENU_DEVICE_KEYBOARD,
+        MENU_DEVICE_PLAYSTATION,
+        MENU_DEVICE_XBOX
+    };
+
+    static void SetMenuDevice(MenuDevice eDevice);
+    static MenuDevice GetMenuDevice();
+    static bool GetGuiKeyName(int iGuiInput, unsigned short* pusName, unsigned int uiCount);
+    static void InitShellGlyphs(bool bShell);
+    static void ApplyGlyphDevice();
     void RescanForMissing();
 
     bool Update(float fDeltaTime);

@@ -98,6 +98,91 @@ void pcShaderSegment::Render(const PblMatrix* pWorld, const PblMatrix* pBoneMatr
     }
 }
 
+unsigned int pcShaderSegment::GetNumVertices() const
+{
+    return m_pPrimitive ? m_pPrimitive->m_numVertices : 0;
+}
+
+bool pcShaderSegment::ReadSkinVertices(PblVector3* pvPos, unsigned char* pucBone) const
+{
+    const pcRedPrimitive* pPrim = m_pPrimitive;
+    const pcRedVertexBuffer* pBuffer = pPrim ? pPrim->m_vertexBuffer : 0;
+    if (!pBuffer || !pBuffer->m_buffer || !pPrim->m_vertexFormat || !pPrim->m_numVertices)
+    {
+        return false;
+    }
+    const unsigned int uiBufRVF = pPrim->m_vertexFormat->m_uiVertexBufferRVF;
+    const unsigned int uiInRVF = pPrim->m_vertexFormat->m_uiVertexInputRVF;
+    const unsigned int uiSize = pBuffer->m_vertexSize;
+    const unsigned int uiCount = pPrim->m_numVertices;
+    const bool bCompressed = (uiBufRVF & 0x1000) != 0;
+    const unsigned int uiInComponents = (uiInRVF & 3) + 1;
+    unsigned int uiOffset = 0;
+    if (uiBufRVF & 3)
+    {
+        uiOffset = bCompressed ? (uiInComponents > 2 ? 8u : 4u) : ((uiBufRVF & 3) + 1) * 4u;
+    }
+    const unsigned int uiBufPosBytes = uiOffset;
+    unsigned int uiPosBytes = !(uiBufRVF & 3) ? 0u
+                              : bCompressed ? (uiInComponents > 2 ? 3u : 2u) * sizeof(short)
+                              : uiInComponents > 1 ? (uiInComponents > 3 ? 3u : uiInComponents) * sizeof(float)
+                              : 0u;
+    uiPosBytes = uiPosBytes > uiBufPosBytes ? uiBufPosBytes : uiPosBytes;
+    bool bIndices = false;
+    unsigned int uiIndexOffset = 0;
+    if (uiBufRVF & 0x1C)
+    {
+        const unsigned int uiBufWeights = (uiBufRVF >> 2) & 7;
+        unsigned int uiInWeights = (uiInRVF >> 2) & 7;
+        uiInWeights = uiInWeights > uiBufWeights ? uiBufWeights : uiInWeights;
+        if (uiBufWeights > 1)
+        {
+            uiOffset += (uiBufRVF & 0x2000) ? 4u : uiBufWeights * 4u - 4u;
+        }
+        bIndices = uiInWeights != 0;
+        uiIndexOffset = uiOffset;
+        uiOffset += 4;
+    }
+    if (uiSize == 0 || uiSize < uiOffset || uiCount > 0xFFFFFFFFu / uiSize ||
+        pPrim->m_startVertex > (0xFFFFFFFFu - uiCount * uiSize) / uiSize)
+    {
+        return false;
+    }
+    unsigned char* pucData = new unsigned char[uiCount * uiSize];
+    if (RedGetBackend().ReadBuffer(pBuffer->m_buffer, pPrim->m_startVertex * uiSize, uiCount * uiSize, pucData) !=
+        RED_OK)
+    {
+        delete[] pucData;
+        return false;
+    }
+    const PblBox& kBox = pPrim->m_bbox;
+    const PblVector3 vScale =
+        bCompressed ? (kBox._vMax - kBox._vMin) * (1.0f / 65534.0f) : PblVector3(1.0f, 1.0f, 1.0f);
+    const PblVector3 vCentre = bCompressed ? (kBox._vMin + kBox._vMax) * 0.5f : PblVector3(0.0f, 0.0f, 0.0f);
+    for (unsigned int i = 0; i < uiCount; ++i)
+    {
+        const unsigned char* pucVertex = pucData + i * uiSize;
+        float afPos[3] = { 0.0f, 0.0f, 0.0f };
+        if (bCompressed)
+        {
+            short asPos[3] = { 0, 0, 0 };
+            memcpy(asPos, pucVertex, uiPosBytes);
+            afPos[0] = asPos[0];
+            afPos[1] = asPos[1];
+            afPos[2] = asPos[2];
+        }
+        else
+        {
+            memcpy(afPos, pucVertex, uiPosBytes);
+        }
+        pvPos[i] = PblVector3(afPos[0] * vScale.x + vCentre.x, afPos[1] * vScale.y + vCentre.y,
+                              afPos[2] * vScale.z + vCentre.z);
+        pucBone[i] = bIndices ? pucVertex[uiIndexOffset + 2] : 0;
+    }
+    delete[] pucData;
+    return true;
+}
+
 static const float kInv255 = 1.0f / 255.0f;
 
 static const PblMatrix& _GetSkinMatrix(unsigned int uiNumBones, const unsigned char* puiWeights,
@@ -317,6 +402,22 @@ pcSoftwareSkinnedShaderSegment::_CreateSkinnedPrimitive(
     p->Release();
 
     return model;
+}
+
+bool pcSoftwareSkinnedShaderSegment::GetSkinnedPosition(unsigned int uiVertex, const PblMatrix* pBoneMatrices,
+                                                        PblVector3& rPos) const
+{
+    const unsigned int uiFormat = m_uiVertexFormat & 0x5060;
+    if (uiVertex >= m_uiNumVertices || !m_pVertexData || !m_puiSkinData || !m_uiSkinNumBones ||
+        (uiFormat != 0 && uiFormat != 0x20 && uiFormat != 0x60))
+    {
+        return false;
+    }
+    const unsigned char* pucWeights = m_puiSkinData + uiVertex * (m_uiSkinNumBones * 2 - 1);
+    const unsigned char* pucIndices = pucWeights + m_uiSkinNumBones - 1;
+    const PblVector3* pvPos = (const PblVector3*)(m_pVertexData + uiVertex * (m_uiVertexSize >> 2) * 4);
+    rPos = _GetSkinMatrix(m_uiSkinNumBones, pucWeights, pucIndices, pBoneMatrices).ApplyTransform(*pvPos);
+    return true;
 }
 
 // FUNCTION: SWBF2 0x00718da0

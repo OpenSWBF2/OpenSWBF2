@@ -30,6 +30,8 @@ protected:
 
 public:
 
+    virtual void GetDrawMatrix(const PblMatrix& mContext, PblMatrix& rWorld) const;
+
     void SetModelScale(float fScale) { m_scale = fScale; }
 
     void SetOmegaY(float fOmegaY) { m_OmegaY = fOmegaY; }

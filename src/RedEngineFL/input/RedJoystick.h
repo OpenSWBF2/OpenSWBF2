@@ -49,6 +49,8 @@ public:
     float mPreviousAxisY;
 
     float mDeadZoneScale;
+
+    unsigned short m_usVendorId;
 };
  
  

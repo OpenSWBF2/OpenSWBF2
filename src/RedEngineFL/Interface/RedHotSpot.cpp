@@ -83,6 +83,21 @@ void RedHotSpot::SetContext(const PblMatrix& mContext)
     m_mWorld[2][2] = mContext.m[3][2];
 }
 
+void RedHotSpot::SetScreenBox(const float* pfBox)
+{
+    memset(m_mWorld, 0, sizeof(m_mWorld));
+    m_mWorld[0][0] = 1.0f;
+    m_mWorld[1][1] = 1.0f;
+    m_mWorld[2][2] = -1.0f;
+
+    const float fW = (float)RedInterfaceScreen::GetScreenWidth();
+    const float fH = (float)RedInterfaceScreen::GetScreenHeight();
+    m_fLeft = pfBox[0] * 2.0f / fW - 1.0f;
+    m_fRight = pfBox[2] * 2.0f / fW - 1.0f;
+    m_fTop = 1.0f - pfBox[3] * 2.0f / fH;
+    m_fBottom = 1.0f - pfBox[1] * 2.0f / fH;
+}
+
 // FUNCTION: SWBF2 0x006d6530
 bool RedHotSpot::GetLocalCoordinates(float fX, float fY, float& rfLocalX, float& rfLocalY) const
 {

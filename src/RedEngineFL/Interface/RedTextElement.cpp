@@ -8,6 +8,25 @@
 #include "RedMagicStrings.h"
 #include <stdarg.h>
 
+static int GlyphAdvance_(const RedFont::Glyph& rGlyph, float fScaleX)
+{
+    return (int)(rGlyph.width * fScaleX + 0.5f);
+}
+
+static int GlyphTextWidth_(const RedFont* pFont, const unsigned short* pusText, float fScaleX, int iSpacing)
+{
+    int iWidth = 0;
+    for (; *pusText; ++pusText)
+    {
+        const RedFont::Glyph* pGlyph = pFont->FindGlyph(*pusText);
+        if (pGlyph)
+        {
+            iWidth += GlyphAdvance_(*pGlyph, fScaleX) + iSpacing;
+        }
+    }
+    return iWidth > iSpacing ? iWidth - iSpacing : 0;
+}
+
 // FUNCTION: SWBF2 0x006d8510
 int RedTextElement::SetTextFormattedV(const char* pcFormat, char* pArgs)
 {
@@ -127,6 +146,11 @@ unsigned int RedTextElement::ClipString(const unsigned short* const pcText,
             sWidth = (short)(unsigned short)(uiTab - rsCursorX % (short)uiTab);
             sAdvance = sWidth;
             bSpace = true;
+        }
+        else if (const unsigned short* pusText = RedFont::GetGlyphText(c))
+        {
+            sWidth = (short)GlyphTextWidth_(m_pFont, pusText, m_fScaleX, m_iSpacing);
+            sAdvance = (short)(sWidth + m_iSpacing);
         }
         else
         {
@@ -506,6 +530,28 @@ int RedTextElement::WriteCache(const unsigned short* pcText)
                 }
 
                 const RedFont* pFont = m_pFont;
+                if (const unsigned short* pusText = RedFont::GetGlyphText(*pc))
+                {
+                    const int iTextWidth = GlyphTextWidth_(pFont, pusText, m_fScaleX, m_iSpacing);
+                    if (m_clip == 0 && m_uiWidth != 0 && iTextWidth + iX > (int)m_uiWidth)
+                    {
+                        break;
+                    }
+                    for (const unsigned short* pusChar = pusText; *pusChar; ++pusChar)
+                    {
+                        const RedFont::Glyph* pTextGlyph = pFont->FindGlyph(*pusChar);
+                        if (!pTextGlyph)
+                        {
+                            continue;
+                        }
+                        if (pFont->IsPrintingChar(*pusChar))
+                        {
+                            AddGlyph(*pTextGlyph, (float)iX, (float)iY, m_fScaleX, m_fScaleY);
+                        }
+                        iX += GlyphAdvance_(*pTextGlyph, m_fScaleX) + m_iSpacing;
+                    }
+                    continue;
+                }
                 const RedFont::Glyph* pGlyph = pFont->FindGlyph(*pc);
                 if (!pGlyph)
                 {

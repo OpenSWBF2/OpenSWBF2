@@ -22,6 +22,7 @@
 #include "GameState.h"
 #include "HUDManager.h"
 #include "LuaCallbacks_Options.h"
+#include "Mods.h"
 #include "NetSetup.h"
 #include "NetGame.h"
 #include "NetDrag.h"
@@ -813,6 +814,33 @@ static void RedirectUiDumpSaves(const char* pcDir)
     SAVE_DIRECTORY = (unsigned short*)sawcSaves;
 }
 
+static void RedirectUiDumpMods(const char* pcDir)
+{
+    char acMods[MAX_PATH];
+    _snprintf(acMods, sizeof(acMods), "%s\\mods.ini", pcDir);
+    acMods[sizeof(acMods) - 1] = 0;
+    if (!CopyFileA("mods\\mods.ini", acMods, TRUE))
+    {
+        const DWORD uError = GetLastError();
+        if (uError != ERROR_FILE_NOT_FOUND && uError != ERROR_PATH_NOT_FOUND)
+        {
+            ExitUiDump(3, "-uidump cannot copy mods\\mods.ini to %s", acMods);
+        }
+    }
+    else if (!SetFileAttributesA(acMods, GetFileAttributesA(acMods) & ~FILE_ATTRIBUTE_READONLY))
+    {
+        ExitUiDump(3, "-uidump cannot use %s", acMods);
+    }
+    char acFull[MAX_PATH];
+    wchar_t awcMods[MAX_PATH];
+    const DWORD uFull = GetFullPathNameA(acMods, sizeof(acFull), acFull, 0);
+    if (uFull == 0 || uFull >= sizeof(acFull) || !MultiByteToWideChar(CP_ACP, 0, acFull, -1, awcMods, MAX_PATH) ||
+        !Mods::SetOverridesFile(awcMods))
+    {
+        ExitUiDump(3, "-uidump cannot use %s", acMods);
+    }
+}
+
 static void ApplyUiDump(const char* pcDir, const char* pcList, const char* pcState, bool bShowGiven,
                         bool bFrameGiven)
 {
@@ -856,6 +884,7 @@ static void ApplyUiDump(const char* pcDir, const char* pcList, const char* pcSta
     }
     OpenUiDumpDir(pcDir);
     RedirectUiDumpSaves(pcDir);
+    RedirectUiDumpMods(pcDir);
     strcpy(gUiDumpDir, pcDir);
     strcpy(gUiDumpList, pcList);
     gUiDumpShow = bShowGiven;

@@ -16,6 +16,48 @@ void __cdecl PblTraceP(const char* Format, ...);
 // GLOBAL: SWBF2 0x00998434
 RedVariableWidthFont* s_SpecialFont;
 
+static const unsigned int kGlyphTextSlots = 32;
+static const unsigned int kGlyphTextChars = 32;
+static const unsigned short kGlyphTextBase = 0xE000;
+static unsigned short s_aausGlyphText[kGlyphTextSlots][kGlyphTextChars];
+static bool s_bGlyphText;
+
+void RedFont::ClearGlyphText()
+{
+    memset(s_aausGlyphText, 0, sizeof(s_aausGlyphText));
+    s_bGlyphText = false;
+}
+
+void RedFont::SetGlyphText(unsigned short usValue, const unsigned short* pusText)
+{
+    const unsigned int uiSlot = (unsigned int)(usValue - kGlyphTextBase);
+    if (usValue < kGlyphTextBase || uiSlot >= kGlyphTextSlots || !pusText)
+    {
+        return;
+    }
+    unsigned int i = 0;
+    for (; pusText[i] && i < kGlyphTextChars - 1; ++i)
+    {
+        s_aausGlyphText[uiSlot][i] = pusText[i];
+    }
+    s_aausGlyphText[uiSlot][i] = 0;
+    s_bGlyphText = s_bGlyphText || i != 0;
+}
+
+const unsigned short* RedFont::GetGlyphText(unsigned short usValue)
+{
+    if (!s_bGlyphText || usValue < kGlyphTextBase)
+    {
+        return 0;
+    }
+    const unsigned int uiSlot = (unsigned int)(usValue - kGlyphTextBase);
+    if (uiSlot >= kGlyphTextSlots || !s_aausGlyphText[uiSlot][0])
+    {
+        return 0;
+    }
+    return s_aausGlyphText[uiSlot];
+}
+
 // GLOBAL: SWBF2 0x00998438
 RedTexture* s_systemFontTexture;
 
@@ -2419,6 +2461,10 @@ void RedVariableWidthFont::Read(PblFileChunk& chunk)
             child.ReadString(acName, 256);
             m_crcName = PblHash(acName);
             PblTraceP("Font [%s]\tHash 0x%08x\n", acName, m_crcName);
+            if (s_fontHashTable.Find(m_crcName))
+            {
+                return;
+            }
             break;
 
         case 0x58455446u:

@@ -470,6 +470,11 @@ void RedMoviePlayer::Update()
         }
         else
         {
+            LOG(LogCore, Inform, "Movie open seg=0x%08X container=%s %ux%u audio=%s %uHz ch=%d",
+                pSegment ? pSegment->GetHashID() : 0,
+                mPlayback->mHeader.eContainer == MOVIE_CONTAINER_MPEGPS ? "mpegps" : "bink", mPlayback->mHeader.uWidth,
+                mPlayback->mHeader.uHeight, mPlayback->mDecoder.AudioCodecName(), mPlayback->mHeader.uRate,
+                mPlayback->mDecoder.AudioChannels());
             mPlayback->mbAudio = mPlayback->mHeader.uTracks != 0 &&
                                  mPlayback->mAudio.Open(mPlayback->mHeader.uRate,
                                                         (unsigned int)mPlayback->mDecoder.AudioChannels());

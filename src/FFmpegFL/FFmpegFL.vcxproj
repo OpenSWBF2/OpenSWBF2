@@ -67,6 +67,12 @@
     <ClCompile Update="$(MSBuildThisFileDirectory)libavcodec\avcodec.c">
       <Optimization Condition="'$(Configuration)'=='Debug'">MinSpace</Optimization>
     </ClCompile>
+    <ClCompile Update="$(MSBuildThisFileDirectory)libavcodec\mpegvideo_dec.c">
+      <Optimization Condition="'$(Configuration)'=='Debug'">MinSpace</Optimization>
+    </ClCompile>
+    <ClCompile Update="$(MSBuildThisFileDirectory)libavcodec\mpegvideo_motion.c">
+      <Optimization Condition="'$(Configuration)'=='Debug'">MinSpace</Optimization>
+    </ClCompile>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <Target Name="CheckFFmpegLicence" BeforeTargets="ClCompile">
@@ -78,11 +84,11 @@
       <FFmpegLicenceLine>$([System.Text.RegularExpressions.Regex]::Match($(FFmpegLicenceText), '(?m)^#define FFMPEG_CONFIGURATION "[^\r\n]*--enable-(?:gpl|nonfree|version3)\b[^\r\n]*'))</FFmpegLicenceLine>
       <FFmpegNoticeText>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)NOTICE.txt'))</FFmpegNoticeText>
       <FFmpegChangesText>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)changes.diff'))</FFmpegChangesText>
-      <FFmpegLicenceExtra>$([System.Text.RegularExpressions.Regex]::Match($(FFmpegLicenceText), '(?m)^#define CONFIG_(?!(?:BINK_DECODER|BINKAUDIO_DCT_DECODER|BINKAUDIO_RDFT_DECODER|BINK_DEMUXER) )\w+_(?:DECODER|DEMUXER|PARSER|BSF|PROTOCOL|MUXER|ENCODER|FILTER|INDEV|OUTDEV|HWACCEL) 1\b[^\r\n]*'))</FFmpegLicenceExtra>
+      <FFmpegLicenceExtra>$([System.Text.RegularExpressions.Regex]::Match($(FFmpegLicenceText), '(?m)^#define CONFIG_(?!(?:BINK_DECODER|BINKAUDIO_DCT_DECODER|BINKAUDIO_RDFT_DECODER|BINK_DEMUXER|MPEGPS_DEMUXER|MPEGVIDEO_DEMUXER|MPEG2VIDEO_DECODER|PCM_S16LE_PLANAR_DECODER|MPEGVIDEO_PARSER) )\w+_(?:DECODER|DEMUXER|PARSER|BSF|PROTOCOL|MUXER|ENCODER|FILTER|INDEV|OUTDEV|HWACCEL) 1\b[^\r\n]*'))</FFmpegLicenceExtra>
     </PropertyGroup>
     <Error Condition="'$(FFmpegLicenceFlag)'!=''" Text="FFmpeg licence gate: a GPL, nonfree or version3 licence flag is set: $(FFmpegLicenceFlag)" />
     <Error Condition="'$(FFmpegLicenceLine)'!=''" Text="FFmpeg licence gate: the configure line enables a GPL, nonfree or version3 option: $(FFmpegLicenceLine)" />
-    <Error Condition="'$(FFmpegLicenceExtra)'!=''" Text="FFmpeg licence gate: a component outside the four Bink ones is enabled: $(FFmpegLicenceExtra)" />
+    <Error Condition="'$(FFmpegLicenceExtra)'!=''" Text="FFmpeg licence gate: a component outside the Bink and PS2 movie ones is enabled: $(FFmpegLicenceExtra)" />
     <Error Condition="'$(FFmpegNoticeText.Contains(`https://github.com/OpenSWBF2/OpenSWBF2 under src/FFmpegFL`))'!='true'" Text="FFmpeg licence gate: NOTICE.txt does not say where the complete source of the DLL is published" />
     <Error Condition="'$(FFmpegChangesText.Contains(`+++ b/openswbf2/ossf2_alloc.c`))'!='true'" Text="FFmpeg licence gate: changes.diff does not hold the allocator shim openswbf2/ossf2_alloc.c" />
     <Error Condition="'$(FFmpegChangesText.Contains(`+++ b/openswbf2-ffmpeg.def`))'!='true'" Text="FFmpeg licence gate: changes.diff does not hold the export list openswbf2-ffmpeg.def" />
