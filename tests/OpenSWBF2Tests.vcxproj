@@ -85,6 +85,7 @@
     <ClCompile Include="..\src\PebbleFL\Common\PblRegion.cpp" />
     <ClCompile Include="..\src\PebbleFL\Common\PblSha256.cpp" />
     <ClCompile Include="..\src\Battlefront2\Source\CommandLine.cpp" />
+    <ClCompile Include="..\src\Battlefront2\Source\Mods.cpp" />
     <ClCompile Include="..\src\Battlefront2\Source\AutomationTest.cpp" />
     <ClCompile Include="..\src\Battlefront2\Source\InGameMovie.cpp" />
     <ClCompile Include="..\src\RedEngineFL\movie\pc\pcRedMovieHeader.cpp" />
