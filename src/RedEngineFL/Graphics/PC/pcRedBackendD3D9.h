@@ -104,6 +104,7 @@ public:
     long Lock(RedGpuVertexBuffer* pBuffer, unsigned int uiOffset, unsigned int uiSize, void** ppData,
               unsigned long ulFlags) override;
     long Unlock(RedGpuVertexBuffer* pBuffer) override;
+    long ReadBuffer(RedGpuVertexBuffer* pBuffer, unsigned int uiOffset, unsigned int uiSize, void* pOut) override;
     long Lock(RedGpuIndexBuffer* pBuffer, unsigned int uiOffset, unsigned int uiSize, void** ppData,
               unsigned long ulFlags) override;
     long Unlock(RedGpuIndexBuffer* pBuffer) override;

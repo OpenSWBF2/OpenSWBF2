@@ -1384,9 +1384,15 @@
   </Target>
   <Target Name="StageMods" AfterTargets="Build" DependsOnTargets="StageGameData" Condition="'$(SWBF2_GAMEDATA)' != '' and '$(SWBF2_NOSTAGE)' != 'true'">
     <ItemGroup>
-      <ModFile Include="mods\**\*" Exclude="mods\Core\**" />
+      <ModFile Include="mods\**\*" Exclude="mods\Core\**;mods\ConsoleShell\scripts\**;mods\ConsoleShell\scripts.json;mods\ConsoleShell\assets.lvl;mods\ConsoleShell\assets.json" />
     </ItemGroup>
     <Copy SourceFiles="@(ModFile)" DestinationFiles="@(ModFile->'$(OutDir)mods\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+  </Target>
+  <ItemGroup>
+    <ConsoleShellInput Include="mods\ConsoleShell\scripts\**\*.lua;mods\ConsoleShell\assets.lvl" />
+  </ItemGroup>
+  <Target Name="BuildConsoleShellLvl" AfterTargets="Build" DependsOnTargets="StageMods" Condition="'$(SWBF2_NOSTAGE)' != 'true'" Inputs="@(ConsoleShellInput);$(OutDir)LuaCompiler.exe" Outputs="$(OutDir)mods\ConsoleShell\shell.lvl">
+    <Exec WorkingDirectory="$(ProjectDir)" Command="&quot;$(OutDir)LuaCompiler.exe&quot; modlvl --scripts &quot;mods\ConsoleShell\scripts&quot; --assets &quot;mods\ConsoleShell\assets.lvl&quot; --out &quot;$(OutDir)mods\ConsoleShell\shell.lvl&quot;" />
   </Target>
   <Target Name="DeleteStaleDlls" AfterTargets="Build">
     <Delete Files="$(OutDir)unicows.dll" />

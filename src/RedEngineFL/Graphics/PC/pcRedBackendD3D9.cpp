@@ -811,6 +811,26 @@ long RedBackendD3D9::Unlock(RedGpuVertexBuffer* pBuffer)
     return D3D9(pBuffer)->Unlock();
 }
 
+long RedBackendD3D9::ReadBuffer(RedGpuVertexBuffer* pGpu, unsigned int uiOffset, unsigned int uiSize, void* pOut)
+{
+    IDirect3DVertexBuffer9* pBuffer = D3D9(pGpu);
+    D3DVERTEXBUFFER_DESC kDesc;
+    if (!pBuffer || !pOut || uiSize == 0 || FAILED(pBuffer->GetDesc(&kDesc)) || uiOffset > kDesc.Size ||
+        uiSize > kDesc.Size - uiOffset)
+    {
+        return RED_ERR_INVALIDCALL;
+    }
+    void* pData = 0;
+    const HRESULT hr = pBuffer->Lock(uiOffset, uiSize, &pData, D3DLOCK_READONLY);
+    if (FAILED(hr) || !pData)
+    {
+        return FAILED(hr) ? hr : RED_ERR_INVALIDCALL;
+    }
+    memcpy(pOut, pData, uiSize);
+    pBuffer->Unlock();
+    return RED_OK;
+}
+
 long RedBackendD3D9::Lock(RedGpuIndexBuffer* pBuffer, unsigned int uiOffset, unsigned int uiSize, void** ppData,
                           unsigned long ulFlags)
 {

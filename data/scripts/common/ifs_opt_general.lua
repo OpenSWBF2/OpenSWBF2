@@ -1125,7 +1125,204 @@ function ifs_opt_mods_fnBuildScreen(this)
 	}
 end
 
-if(gPlatformStr == "PC" and ifs_opt_mods_fnTabOn()) then
+ifs_opt_mods_iMaxRetailRows = 12
+
+function ifs_opt_mods_fnRetailBuild(this)
+	local w, h = ScriptCB_GetSafeScreenInfo()
+	local mods = ScriptCB_GetModList()
+	local layout = {
+		yTop = 25,
+		yHeight = 30,
+		ySpacing = 5,
+		bUseYSpacing = 1,
+		xSpacing = 20,
+		font = "gamefont_small",
+		flashy = 0,
+		width = w * 0.5,
+		elements = {},
+	}
+	if(table.getn(mods) > ifs_opt_mods_iMaxRetailRows) then
+		print("ifs_opt_mods: " .. table.getn(mods) .. " mods, only the first " .. ifs_opt_mods_iMaxRetailRows .. " are shown")
+	end
+	this.modTags = {}
+	local i
+	for i = 1, math.min(table.getn(mods), ifs_opt_mods_iMaxRetailRows) do
+		local tag = "mod_" .. i
+		this.modTags[i] = { tag = tag, name = mods[i].name }
+		table.insert(layout.elements, { tag = tag, title = "", control = "button", selValue = 1, values = {"common.off", "common.on"} })
+	end
+	this.formcontainer = NewIFContainer {
+		ScreenRelativeX = 0.5,
+		ScreenRelativeY = 0.28,
+		x = 0,
+		y = 0,
+	}
+	Form_CreateVertical(this.formcontainer, layout)
+	this.formcontainer.form.buttons.x = 0
+	ifs_opt_mods_fnBuildScreen(this)
+end
+
+function ifs_opt_mods_fnRetailLoad(this)
+	local form = this.formcontainer.form
+	local mods = ScriptCB_GetModList()
+	local i, j
+	for i = 1, table.getn(this.modTags) do
+		local row = this.modTags[i]
+		row.bStart = false
+		for j = 1, table.getn(mods) do
+			if(mods[j].name == row.name) then
+				row.bStart = mods[j].enabled
+			end
+		end
+		form.elements[row.tag].selValue = row.bStart and 2 or 1
+		IFText_fnSetUString(form.text[row.tag], ScriptCB_tounicode(row.name))
+	end
+	Form_SetValues(form)
+end
+
+function ifs_opt_mods_fnRetailSave(this, fnNext)
+	local form = this.formcontainer.form
+	local changed = {}
+	local i
+	for i = 1, table.getn(this.modTags) do
+		local row = this.modTags[i]
+		local bOn = form.elements[row.tag].selValue == 2
+		if(bOn ~= row.bStart) then
+			table.insert(changed, { name = row.name, enabled = bOn })
+		end
+	end
+	if(table.getn(changed) == 0) then
+		fnNext()
+		return
+	end
+	local text = "Mod changes take effect the next time the menus load."
+	if(not ScriptCB_SetModsEnabled(changed)) then
+		text = "ifs.loadsave_pc.save16"
+	end
+	Popup_Ok.fnDone = function()
+		Popup_Ok.fnDone = nil
+		fnNext()
+	end
+	Popup_Ok:fnActivate(1)
+	gPopup_fnSetTitleStr(Popup_Ok, text)
+end
+
+function ifs_opt_mods_fnRetailFlip(this)
+	local form = this.formcontainer.form
+	local element = form.elements[this.CurButton]
+	if(element and element.control == "button") then
+		element.selValue = 3 - element.selValue
+		Form_SetValues(form)
+		ifelm_shellscreen_fnPlaySound(this.acceptSound)
+	end
+end
+
+if(gPlatformStr == "PC" and ifs_opt_mods_fnTabOn() and not ScriptCB_UiAvailable()) then
+	ifs_opt_mods = NewIFShellScreen {
+		nologo = 1,
+		bNohelptext_backPC = 1,
+		bg_texture = image_background,
+
+		Enter = function(this, bFwd)
+			this.bShellMode = ScriptCB_GetShellActive() and ScriptCB_GetGameRules() ~= "metagame" and
+				ScriptCB_GetGameRules() ~= "campaign"
+			IFObj_fnSetVis(this.resetbutton, nil)
+			if(this.bShellMode) then
+				IFObj_fnSetVis(this.donebutton, 1)
+				IFObj_fnSetVis(this.cancelbutton, false)
+				ifs_main.option_mp = nil
+				ifelem_tabmanager_SetSelected(this, gPCMainTabsLayout, "_tab_options")
+				ifelem_tabmanager_SetSelected(this, gPCOptionsTabsLayout, "_tab_mods", 1)
+				UpdatePCTitleText(this)
+			else
+				IFObj_fnSetVis(this.donebutton, true)
+				IFObj_fnSetVis(this.cancelbutton, true)
+				ifelem_tabmanager_SelectTabGroup(this, nil, 1, nil)
+				ifelem_tabmanager_SetSelected(this, gPCOptionsTabsLayout, "_tab_mods", 1)
+				HidePCTitleText(this)
+			end
+			ifs_DimTabsPCDemo(this)
+			gIFShellScreenTemplate_fnEnter(this, bFwd)
+			Form_Enter(this.formcontainer.form, bFwd)
+			SetCurButton(this.CurButton)
+			Form_ShowHideElements(this.formcontainer.form)
+			ifs_opt_mods_fnRetailLoad(this)
+		end,
+
+		Exit = function(this)
+			if(gCurHiliteButton) then
+				IFButton_fnSelect(gCurHiliteButton, nil)
+			end
+		end,
+
+		Input_Accept = function(this)
+			this.NextScreen = ifelem_tabmanager_HandleInputAccept(this, gPCOptionsTabsLayout, 1, 1)
+			if(not this.NextScreen) then
+				this.NextScreen = ifelem_tabmanager_HandleInputAccept(this, gPCMainTabsLayout, nil, 1)
+			end
+			if(this.NextScreen == -1) then
+				this.NextScreen = nil
+				return
+			end
+			if(this.NextScreen) then
+				local nextScreen = this.NextScreen
+				this.NextScreen = nil
+				ifs_opt_mods_fnRetailSave(this, function() ScriptCB_SetIFScreen(nextScreen) end)
+				return
+			end
+			if(Form_InputAccept(this.formcontainer.form) == true) then
+				return
+			end
+			if(this.CurButton == "_back") then
+				ifs_opt_mods_fnLeave(this)
+			elseif(this.CurButton == "_ok") then
+				ifelm_shellscreen_fnPlaySound(this.acceptSound)
+				ifs_opt_mods_fnRetailSave(this, function() ifs_opt_mods_fnLeave(this) end)
+			end
+		end,
+
+		Input_Back = function(this)
+			ifs_opt_mods_fnRetailSave(this, function() ifs_opt_mods_fnLeave(this) end)
+		end,
+
+		Input_Start = function(this)
+			if(not this.bShellMode) then
+				ScriptCB_PopScreen()
+			end
+		end,
+
+		Input_GeneralLeft = function(this)
+			ifs_opt_mods_fnRetailFlip(this)
+		end,
+
+		Input_GeneralRight = function(this)
+			ifs_opt_mods_fnRetailFlip(this)
+		end,
+
+		Input_GeneralUp = function(this)
+			if(gShellScreen_fnDefaultInputUp(this)) then
+				return
+			end
+			gDefault_Input_GeneralUp(this)
+		end,
+
+		Input_GeneralDown = function(this)
+			if(gShellScreen_fnDefaultInputDown(this)) then
+				return
+			end
+			gDefault_Input_GeneralDown(this)
+		end,
+
+		Update = function(this, fDt)
+			gIFShellScreenTemplate_fnUpdate(this, fDt)
+			Form_Update(this.formcontainer.form, fDt)
+		end,
+	}
+	ifs_opt_mods_fnRetailBuild(ifs_opt_mods)
+	ifs_opt_mods_fnBuildScreen = nil
+	AddIFScreen(ifs_opt_mods, "ifs_opt_mods")
+	ifs_opt_mods = DoPostDelete(ifs_opt_mods)
+elseif(gPlatformStr == "PC" and ifs_opt_mods_fnTabOn()) then
 	ifs_opt_mods = NewIFShellScreen {
 		nologo = 1,
 		bNohelptext_backPC = 1,

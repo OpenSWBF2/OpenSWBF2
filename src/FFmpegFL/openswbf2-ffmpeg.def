@@ -3,6 +3,7 @@ EXPORTS
     avformat_alloc_context
     avformat_open_input
     avformat_close_input
+    avformat_find_stream_info
     av_find_input_format
     av_read_frame
     avio_alloc_context

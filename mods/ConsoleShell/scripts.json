@@ -1,0 +1,1068 @@
+{
+  "scripts": [
+    {
+      "name": "controller_presets",
+      "lvl": "common",
+      "body_sha256": "adfa85aaac831d433b20ca72ef5507c362f2f61635c45d0954102dd87c087b12",
+      "source": "mods/ConsoleShell/scripts/common/controller_presets.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/PSP/PSP_Shell/common/controller_presets.lua",
+      "deviations": ""
+    },
+    {
+      "name": "error_popup",
+      "lvl": "common",
+      "body_sha256": "b9af51759d70750650ee0627a06a472935e2e9c3479be68eaaaaf2205ee5dbba",
+      "source": "mods/ConsoleShell/scripts/common/error_popup.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Common/scripts/error_popup.lua",
+      "deviations": ""
+    },
+    {
+      "name": "globals",
+      "lvl": "common",
+      "body_sha256": "282d8f6ace9f6b1bc016919b809f110c71ad915d3642685d256c1a1ac51b49ae",
+      "source": "mods/ConsoleShell/scripts/common/globals.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Common/scripts/globals.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifelem_animationmgr",
+      "lvl": "common",
+      "body_sha256": "f3e7d894f2298595d0c72a276b564be3ef3b7e73e44f3d7c4b418d62cfb59f3a",
+      "source": "mods/ConsoleShell/scripts/common/ifelem_animationmgr.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Common/scripts/ifelem_animationmgr.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifelem_borderrect",
+      "lvl": "common",
+      "body_sha256": "a4bb8a59e2f8894ffa84fabee8c32a69f3b4ac2714a89cdeee5509d226301e7b",
+      "source": "mods/ConsoleShell/scripts/common/ifelem_borderrect.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Common/scripts/ifelem_borderrect.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifelem_button",
+      "lvl": "common",
+      "body_sha256": "cf73ec934b12cb3ee9655e242a7064768fc5a234fc6204782bc0dcd0f0c28819",
+      "source": "mods/ConsoleShell/scripts/common/ifelem_button.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Common/scripts/ifelem_button.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifelem_buttonwindow",
+      "lvl": "common",
+      "body_sha256": "89a1676913bd2fcdb95d5b37450cf0f7f71ac325be304198142b15790736dd3a",
+      "source": "mods/ConsoleShell/scripts/common/ifelem_buttonwindow.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Common/scripts/ifelem_buttonwindow.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifelem_flatbutton",
+      "lvl": "common",
+      "body_sha256": "6b49c64210d2b87846fa5a47854fe1846d0bb71c218251409988be4fd005db65",
+      "source": "mods/ConsoleShell/scripts/common/ifelem_flatbutton.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Common/scripts/ifelem_flatbutton.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifelem_helptext",
+      "lvl": "common",
+      "body_sha256": "34618fc1020c79067b6f7b5011ce2e4921c391b7447526b9e68c08cf5bee459b",
+      "source": "mods/ConsoleShell/scripts/common/ifelem_helptext.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Common/scripts/ifelem_helptext.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifelem_hslider",
+      "lvl": "common",
+      "body_sha256": "8d8bb59d2224e9ea9573f5a02c924500bea88879ff98351bc586025dc6bf8ccc",
+      "source": "mods/ConsoleShell/scripts/common/ifelem_hslider.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Common/scripts/ifelem_hslider.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifelem_listmanager",
+      "lvl": "common",
+      "body_sha256": "744a3db5a761218763e0056d93564a1675e893221f46059c4008e252a2e7f61e",
+      "source": "mods/ConsoleShell/scripts/common/ifelem_listmanager.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Common/scripts/ifelem_listmanager.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifelem_popup",
+      "lvl": "common",
+      "body_sha256": "8f45e8ac086932857981cd588ba3f1be168175ad3638799d06fd8a44631b9578",
+      "source": "mods/ConsoleShell/scripts/common/ifelem_popup.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Common/scripts/ifelem_popup.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifelem_roundbutton",
+      "lvl": "common",
+      "body_sha256": "a14f8bf7ff4d987b74e03d22b8fa274d8d68e64e375de39a600620a811206b2d",
+      "source": "mods/ConsoleShell/scripts/common/ifelem_roundbutton.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Common/scripts/ifelem_roundbutton.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifelem_segline",
+      "lvl": "common",
+      "body_sha256": "60a441e92f0cf93c00142e2e06a1a241ca52ae8107ef2592e8c1923ac0faa2c5",
+      "source": "mods/ConsoleShell/scripts/common/ifelem_segline.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Common/scripts/ifelem_segline.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifelem_shellscreen",
+      "lvl": "common",
+      "body_sha256": "26eb96e2b568a438df18aeb67df8253e07db42c95e7f2e5679c6fd8745d60ea4",
+      "source": "mods/ConsoleShell/scripts/common/ifelem_shellscreen.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Common/scripts/ifelem_shellscreen.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifelem_titlebar",
+      "lvl": "common",
+      "body_sha256": "2d29d39bb23585a217cd3f5dd15fab7c63db5f87fdfdf602b3b32cfe4b43e99e",
+      "source": "mods/ConsoleShell/scripts/common/ifelem_titlebar.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Common/scripts/ifelem_titlebar.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_awardstats",
+      "lvl": "common",
+      "body_sha256": "020115bef209f3861d8e0cc4585f8a352e17fb29e40dafe9c265abcc40da2bfc",
+      "source": "mods/ConsoleShell/scripts/common/ifs_awardstats.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Common/scripts/ifs_awardstats.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_careerstats",
+      "lvl": "common",
+      "body_sha256": "eac83459d457e0521669be24eb7a39b3a5825d07c42864caa6d5b43baa6c70f0",
+      "source": "mods/ConsoleShell/scripts/common/ifs_careerstats.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Common/scripts/ifs_careerstats.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_movietrans_game",
+      "lvl": "common",
+      "body_sha256": "0da5f02cba386e4ea7bb78d0c3f3a84c60acdbd31b2e040a6bbb28acdfc3a858",
+      "source": "mods/ConsoleShell/scripts/common/ifs_movietrans_game.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Common/scripts/ifs_movietrans_game.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_mp_lobby",
+      "lvl": "common",
+      "body_sha256": "2534405b0bf94088c5bb4bae467d8622b775f24639a25e440a50df855083524a",
+      "source": "mods/ConsoleShell/scripts/common/ifs_mp_lobby.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Common/scripts/ifs_mp_lobby.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_mpgs_friends",
+      "lvl": "common",
+      "body_sha256": "0364c6974b6854beebcb904fdc3f55a4fbb6f37c5a54a01e364a7449349544c9",
+      "source": "mods/ConsoleShell/scripts/common/ifs_mpgs_friends.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Common/scripts/ifs_mpgs_friends.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_opt_controller_common",
+      "lvl": "common",
+      "body_sha256": "59c73f5fb2f982a62d44ce7362fbddc2cdcdf9015157f266b9a698ac9551d72a",
+      "source": "mods/ConsoleShell/scripts/common/ifs_opt_controller_common.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/PSP/PSP_Shell/common/ifs_opt_controller_common.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_opt_controller_mode",
+      "lvl": "common",
+      "body_sha256": "1104e87dcc94f253c097963ef3a2547f817c6fb21ee86425750a345764291c41",
+      "source": "mods/ConsoleShell/scripts/common/ifs_opt_controller_mode.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Common/scripts/ifs_opt_controller_mode.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_opt_controller_vehunit",
+      "lvl": "common",
+      "body_sha256": "d66244e775012bbaff05b2eb32155ccd2628808a5f5590e2a9c08b113020daba",
+      "source": "mods/ConsoleShell/scripts/common/ifs_opt_controller_vehunit.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Common/scripts/ifs_opt_controller_vehunit.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_opt_general",
+      "lvl": "common",
+      "body_sha256": "b8a838f2f962b2975b9f8e3c436f9df1a2a39a9d7e51ed8a1b00ba5a2d6a5acd",
+      "source": "mods/ConsoleShell/scripts/common/ifs_opt_general.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Common/scripts/ifs_opt_general.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_opt_mp",
+      "lvl": "common",
+      "body_sha256": "b049b25c8e8429d8b9d9df66ffde8b84c8d8f2d6b75e1ab7f772a404faf75904",
+      "source": "mods/ConsoleShell/scripts/common/ifs_opt_mp.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Common/scripts/ifs_opt_mp.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_opt_mp_listtags",
+      "lvl": "common",
+      "body_sha256": "06c535a093e1b8a00827d368efa4bb6c021d8390c8e6911bb3a7b9647f038950",
+      "source": "mods/ConsoleShell/scripts/common/ifs_opt_mp_listtags.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Common/scripts/PC/ifs_opt_mp_listtags.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_opt_sound",
+      "lvl": "common",
+      "body_sha256": "617debe6968a71300bb1a321cf6ed13dd1594ef86fa394adc03b1e7095878bbe",
+      "source": "mods/ConsoleShell/scripts/common/ifs_opt_sound.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Common/scripts/ifs_opt_sound.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_opt_top",
+      "lvl": "common",
+      "body_sha256": "a17718f45338a939d6e28e5a5f8507655c0588731720ad69ea2a3f55ed43d207",
+      "source": "mods/ConsoleShell/scripts/common/ifs_opt_top.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Common/scripts/ifs_opt_top.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_pausemenu",
+      "lvl": "common",
+      "body_sha256": "8627eb58ad6d156e620f1dfb2d8abb21acb94a9fd472f16353c6446c8d58cc75",
+      "source": "mods/ConsoleShell/scripts/common/ifs_pausemenu.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Common/scripts/ifs_pausemenu.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_personalstats",
+      "lvl": "common",
+      "body_sha256": "6fdd0c981ff97f22bad1b54b6a4fb95815df9a7c916332df01cd9ccd6e27291f",
+      "source": "mods/ConsoleShell/scripts/common/ifs_personalstats.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Common/scripts/ifs_personalstats.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_saveop",
+      "lvl": "common",
+      "body_sha256": "14e1d3c3632cc5cd7a81241c28b15b8a6984baa36f272631c74e96432adc497e",
+      "source": "mods/ConsoleShell/scripts/common/ifs_saveop.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Common/scripts/ifs_saveop.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_teamstats",
+      "lvl": "common",
+      "body_sha256": "840ca1d35247b0f729cc1da958126b8e2666c3c16fc4669af426d44b2a569ebc",
+      "source": "mods/ConsoleShell/scripts/common/ifs_teamstats.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Common/scripts/ifs_teamstats.lua",
+      "deviations": ""
+    },
+    {
+      "name": "interface_util",
+      "lvl": "common",
+      "body_sha256": "efd1fd6e2eb91ae72febe028d019ad655627a6e0c8e40c1a9ba5f3daf07e513f",
+      "source": "mods/ConsoleShell/scripts/common/interface_util.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Common/scripts/interface_util.lua",
+      "deviations": ""
+    },
+    {
+      "name": "popup_busy",
+      "lvl": "common",
+      "body_sha256": "9067611986338f2693e0bb159141d33e596189b8afec525865795242e1c67b9d",
+      "source": "mods/ConsoleShell/scripts/common/popup_busy.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Common/scripts/popup_busy.lua",
+      "deviations": ""
+    },
+    {
+      "name": "popup_loadsave2",
+      "lvl": "common",
+      "body_sha256": "735209693c401660b2e6348cce602fbebf50d04bfb7d9c335eb63252955d8157",
+      "source": "mods/ConsoleShell/scripts/common/popup_loadsave2.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Common/scripts/popup_loadsave2.lua",
+      "deviations": ""
+    },
+    {
+      "name": "popup_ok",
+      "lvl": "common",
+      "body_sha256": "2e28eb44f47a3ec4631656d5f44ccb849b31b012464addd6eee3d896c230077a",
+      "source": "mods/ConsoleShell/scripts/common/popup_ok.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Common/scripts/popup_ok.lua",
+      "deviations": ""
+    },
+    {
+      "name": "popup_vote",
+      "lvl": "common",
+      "body_sha256": "cc498e0e566f70524f80622dd97eef7d81888e5ca11a34d7a40278e106b10b17",
+      "source": "mods/ConsoleShell/scripts/common/popup_vote.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Common/scripts/popup_vote.lua",
+      "deviations": ""
+    },
+    {
+      "name": "popup_yesno",
+      "lvl": "common",
+      "body_sha256": "829ffad94cad88405f9d0dc0749b01905795a477f14bc67999d84947902f6b34",
+      "source": "mods/ConsoleShell/scripts/common/popup_yesno.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Common/scripts/popup_yesno.lua",
+      "deviations": ""
+    },
+    {
+      "name": "popup_yesno_large",
+      "lvl": "common",
+      "body_sha256": "b3da05d3ec8f2236a3c89b95a3cefd2282f143ee16039c4920899679c1000e19",
+      "source": "mods/ConsoleShell/scripts/common/popup_yesno_large.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Common/scripts/popup_yesno_large.lua",
+      "deviations": ""
+    },
+    {
+      "name": "popups_common",
+      "lvl": "common",
+      "body_sha256": "3cb207b72b6bb21bfeec094e483416fc677e58d58d3d7d0ce9aa2a526ef83b51",
+      "source": "mods/ConsoleShell/scripts/common/popups_common.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Common/scripts/popups_common.lua",
+      "deviations": ""
+    },
+    {
+      "name": "popups_lobby",
+      "lvl": "common",
+      "body_sha256": "2d01701f170a510a7e3da209b24471255dc3afb641cfe65ca64fca0140976007",
+      "source": "mods/ConsoleShell/scripts/common/popups_lobby.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Common/scripts/popups_lobby.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifelem_iconbutton",
+      "lvl": "shell",
+      "body_sha256": "41981a2a15f925b810deff7a88d082d1455f7d6fae7f7b6f43339586d54cea49",
+      "source": "mods/ConsoleShell/scripts/shell/ifelem_iconbutton.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifelem_iconbutton.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifelem_mappreview",
+      "lvl": "shell",
+      "body_sha256": "7d4293e4524c5b478c2102c23232c0d9b958c724e4801224ebb0b20be8429e10",
+      "source": "mods/ConsoleShell/scripts/shell/ifelem_mappreview.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifelem_mappreview.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifelem_titlebar_large",
+      "lvl": "shell",
+      "body_sha256": "d82b7c403dd10521d82fe84c5c9ee43a22339363147c753b12d7ab6a6ee9b2b7",
+      "source": "mods/ConsoleShell/scripts/shell/ifelem_titlebar_large.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifelem_titlebar_large.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_attract",
+      "lvl": "shell",
+      "body_sha256": "149f129256f358497dd973b45e3d44b6460f398e1b80a9c656cb036bc0928113",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_attract.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_attract.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_boot",
+      "lvl": "shell",
+      "body_sha256": "14be1a216e1ae21d2ac31b8692c0b0c18d86705bd8a20c7dd965a9caade99ef7",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_boot.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_boot.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_campaign_battle",
+      "lvl": "shell",
+      "body_sha256": "eb02de520ac313eb153ef12d8c4ea791ae3541ac53e66188fdfab86b7f92d6a9",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_campaign_battle.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_campaign_battle.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_campaign_battle_card",
+      "lvl": "shell",
+      "body_sha256": "7657767d08f98af186a224864fb1e7c5401b1bc8abe602d4eda5ba422d1190b5",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_campaign_battle_card.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_campaign_battle_card.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_campaign_battle_intro",
+      "lvl": "shell",
+      "body_sha256": "36ed010fd70a38f133f97af0fd43edf1db22144ec28b007f01318a6da8a1429c",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_campaign_battle_intro.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_campaign_battle_intro.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_campaign_data",
+      "lvl": "shell",
+      "body_sha256": "c20a8ba654cd249fa87b9dd7c47c587f97642031bb777454613b93330526d2c9",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_campaign_data.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_campaign_data.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_campaign_end",
+      "lvl": "shell",
+      "body_sha256": "b371a63cab2c68330d177151ee7a0b4547e50508a4567010f0a6a4f80de5f23c",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_campaign_end.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_campaign_end.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_campaign_load",
+      "lvl": "shell",
+      "body_sha256": "24f7ad36592478c5dcc3c01c542a3c5754ec586f9e85c743091d72f934931cfe",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_campaign_load.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_campaign_load.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_campaign_main",
+      "lvl": "shell",
+      "body_sha256": "bbfdd014be5de434a8bceaa55f5db1c437771b5a28684f7cc9bb58c42a63060c",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_campaign_main.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_campaign_main.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_campaign_menu",
+      "lvl": "shell",
+      "body_sha256": "f851bafab3426eaca6d7b5e194926da6b17fec1154a828ce319b8a810216e1df",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_campaign_menu.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_campaign_menu.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_campaign_summary",
+      "lvl": "shell",
+      "body_sha256": "fdb792acc70bec236d87f0108641c044fd06714c6b62309d8481d80d78fc38e0",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_campaign_summary.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_campaign_summary.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_campaign_turn_intro",
+      "lvl": "shell",
+      "body_sha256": "f2cd199861e996919700c5518ad8bb73e3bf42f7ce6268a1af1e2f4efa3490e5",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_campaign_turn_intro.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_campaign_turn_intro.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_credits",
+      "lvl": "shell",
+      "body_sha256": "25567f746b9f666ce33b4a365bcbe52235742687efe51b7879cf3ff8a09053e5",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_credits.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_credits.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_difficulty",
+      "lvl": "shell",
+      "body_sha256": "1eeede2f32fff1996901e69a3421d810b903098d5daa795fe69dcea33207a649",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_difficulty.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_difficulty.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_fonttest",
+      "lvl": "shell",
+      "body_sha256": "9107d4e7168b20abb49614544c19ee46e6be559bf11aecca0d5e7b04d139b601",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_fonttest.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_fonttest.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_freeform_ai",
+      "lvl": "shell",
+      "body_sha256": "fdaaa063fad8035bb012e8bc67168355d5da3fb1e77dfbbfa406542428da608d",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_freeform_ai.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_freeform_ai.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_freeform_battle",
+      "lvl": "shell",
+      "body_sha256": "23354b30f746ae3faa52fe56a0bc1f8000f44b09109a0e4b129c48b9536b5995",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_freeform_battle.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_freeform_battle.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_freeform_battle_card",
+      "lvl": "shell",
+      "body_sha256": "bd0066a04df3ae1a18ec2b4a261dde888b4d6d058165fb1d0ce792817a1d4121",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_freeform_battle_card.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_freeform_battle_card.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_freeform_battle_mode",
+      "lvl": "shell",
+      "body_sha256": "909cd6fc20deb3c7f08bd5393a6b12d1e72cc5ff7e31a98677412f37faeebcd5",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_freeform_battle_mode.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_freeform_battle_mode.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_freeform_cheat",
+      "lvl": "shell",
+      "body_sha256": "0459c4049704e064a27afc79158cc4aa07bb12455d139a5bc4cc55076d1554da",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_freeform_cheat.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_freeform_cheat.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_freeform_customsetup",
+      "lvl": "shell",
+      "body_sha256": "5a6ebe38f2a7cc9637f8eb8531b9dbf565e2a543311346221cf6384c76756ebc",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_freeform_customsetup.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_freeform_customsetup.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_freeform_end",
+      "lvl": "shell",
+      "body_sha256": "c93e98c36fce3240d16c11cd6983ac35bf59cbe43a8057546b0707f7ab2d9f6c",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_freeform_end.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_freeform_end.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_freeform_fleet",
+      "lvl": "shell",
+      "body_sha256": "eb1d536578273b947445dd7f5f2525430aa02eaa438bc1ab8d7f32a9503fd61a",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_freeform_fleet.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_freeform_fleet.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_freeform_focus",
+      "lvl": "shell",
+      "body_sha256": "fef0999c054a9fe308b76d1474785a489eaa35198ef3a9dd4c83adb0b59dd270",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_freeform_focus.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_freeform_focus.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_freeform_init_common",
+      "lvl": "shell",
+      "body_sha256": "b733bbaf9da19a8a78a7ac432a39b463a74014e8d41cf0bb371e18adb45270e8",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_freeform_init_common.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_freeform_init_common.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_freeform_init_custom",
+      "lvl": "shell",
+      "body_sha256": "7a30cd4ecf75add07be681687437e89dc6160ecec5df18c15b3b84e20f14cb4e",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_freeform_init_custom.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_freeform_init_custom.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_freeform_init_cw",
+      "lvl": "shell",
+      "body_sha256": "19b3dda6baa7642246f3dd94896e76a6ddbf425d73ab6eb3e553af482daafe9b",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_freeform_init_cw.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_freeform_init_cw.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_freeform_init_gcw",
+      "lvl": "shell",
+      "body_sha256": "097085ec952d7b2ffc22af8c4516cceea5f370aadb400210606a971b2d568db1",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_freeform_init_gcw.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_freeform_init_gcw.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_freeform_load",
+      "lvl": "shell",
+      "body_sha256": "3fa5174dccd900a3e1a82f6eff7266605d79738c84263f5fb9750fc384dc4a2c",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_freeform_load.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_freeform_load.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_freeform_main",
+      "lvl": "shell",
+      "body_sha256": "d322bbe0eba75d231186e45b9a2ba9ab08143b9cddfa8456f7f576b23d1d70b5",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_freeform_main.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_freeform_main.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_freeform_menu",
+      "lvl": "shell",
+      "body_sha256": "7201e826b9518fd416b439fa78b87b12b4a24865991f50253b629221b863286f",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_freeform_menu.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_freeform_menu.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_freeform_pickscenario",
+      "lvl": "shell",
+      "body_sha256": "c3294ad9328d3792a0bc9e12a408da36379799b1c342beccff583710b412a4b2",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_freeform_pickscenario.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_freeform_pickscenario.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_freeform_purchase",
+      "lvl": "shell",
+      "body_sha256": "6f1f4166de28a7fc79d71c6942f6fd07fbb323528bdc464d8e9ac7f1dfb90f62",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_freeform_purchase.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_freeform_purchase.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_freeform_purchase_fleet",
+      "lvl": "shell",
+      "body_sha256": "fe539abd236ac5550bcdaab3868398ba56cc228722e5f61ffb8b5230ce21d8b3",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_freeform_purchase_fleet.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_freeform_purchase_fleet.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_freeform_purchase_tech",
+      "lvl": "shell",
+      "body_sha256": "33ed474b4efb61335fdadf49c00a7b4a5f65f3fa9163ddee4b407ae6fb8509f0",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_freeform_purchase_tech.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_freeform_purchase_tech.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_freeform_purchase_unit",
+      "lvl": "shell",
+      "body_sha256": "d50eba5e9c04f2496f83f1501a60dde0f2155a8606db564566e0b988e4910cf7",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_freeform_purchase_unit.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_freeform_purchase_unit.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_freeform_result",
+      "lvl": "shell",
+      "body_sha256": "c9a9dce6f81edf5bfbf66fbf21f3653d417f1a999358e9b8310adf223ecc039d",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_freeform_result.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_freeform_result.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_freeform_rise_newload",
+      "lvl": "shell",
+      "body_sha256": "41a9ec966f2b23e3899d8de0650f93e873d7ada677e4ed06768a56e260ff033f",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_freeform_rise_newload.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_freeform_rise_newload.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_freeform_sides",
+      "lvl": "shell",
+      "body_sha256": "e176b295008a3a46c0c4ed0b0676044c8d48244bd7781b51e20e53ffe03182a1",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_freeform_sides.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_freeform_sides.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_freeform_start_all",
+      "lvl": "shell",
+      "body_sha256": "77f318494554429e124071c7ac47bd7da7efef3cdd14374243355d5f40b8f4f3",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_freeform_start_all.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_freeform_start_all.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_freeform_start_cis",
+      "lvl": "shell",
+      "body_sha256": "9dc444e6eded44c72c7ced102045ee6395ec8dda88662232b92efc45bdbc0159",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_freeform_start_cis.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_freeform_start_cis.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_freeform_start_custom",
+      "lvl": "shell",
+      "body_sha256": "7f1c5acc57acd45e309a4d5e0c503a7cc699d8813de752003ff21450601a3127",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_freeform_start_custom.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_freeform_start_custom.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_freeform_start_cw",
+      "lvl": "shell",
+      "body_sha256": "2e61e0938429f88fd12bfe42d8dd7c3b94df990a2bae4938c7418da61b2584fc",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_freeform_start_cw.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_freeform_start_cw.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_freeform_start_gcw",
+      "lvl": "shell",
+      "body_sha256": "4c2022f6d910e25640dd325731ecd1ead00f5976084b8eb545d380c2f3219615",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_freeform_start_gcw.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_freeform_start_gcw.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_freeform_start_imp",
+      "lvl": "shell",
+      "body_sha256": "c1dbae0242abaabffc29af78482e767c5d6a4c89b4d2d239acbcb52d1b0f465e",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_freeform_start_imp.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_freeform_start_imp.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_freeform_start_rep",
+      "lvl": "shell",
+      "body_sha256": "17001b3253ef6c577c74645ea2c72b7d7f4c04ca13c80ef7926cbc32c86e68e4",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_freeform_start_rep.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_freeform_start_rep.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_freeform_summary",
+      "lvl": "shell",
+      "body_sha256": "9b08b97ace00bc5fa2750afab51077f8a333312b400234ea338aec502c861b0e",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_freeform_summary.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_freeform_summary.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_instant_options",
+      "lvl": "shell",
+      "body_sha256": "974fec28286b38bf417a2b03e62f36361822b5715bb374ae569df9c4b5becbe7",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_instant_options.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/PSP/PSP_Shell/shell/ifs_instant_options.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_instant_options_overview",
+      "lvl": "shell",
+      "body_sha256": "55434ec246467de9d0b80f962b2d210d600c15e43f388f9faccaaf3f5356fb96",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_instant_options_overview.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_instant_options_overview.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_instant_options_tags",
+      "lvl": "shell",
+      "body_sha256": "0f46060a23f953fa56fd5dc4cfb9c573e36dbbdf320f4a4a7eca6456837ef4bd",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_instant_options_tags.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_instant_options_tags.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_instant_side",
+      "lvl": "shell",
+      "body_sha256": "6c6dc502052c0cedda10cac7e0dd0696e155dd9e6a91f176fe89e053840d95a8",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_instant_side.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_instant_side.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_instant_top",
+      "lvl": "shell",
+      "body_sha256": "3d392f4c130543f35fc345d41aa71b914d00e474ce21ed4238a52161e99d9ca7",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_instant_top.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_instant_top.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_legal",
+      "lvl": "shell",
+      "body_sha256": "6436e29fdba3954a461cdd145a3714ffaf7fb984d904109d1366636cceedf55a",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_legal.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_legal.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_login",
+      "lvl": "shell",
+      "body_sha256": "a098b24db6b1012b0ea438cf2d87db4104cffdabecc72628996ba9ccb4a8929c",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_login.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_login.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_main",
+      "lvl": "shell",
+      "body_sha256": "4b3b4c19f930d9a5de361434d10d70b47e0ed716c88f514ad0c5d24ddb907d2a",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_main.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_main.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_missionselect",
+      "lvl": "shell",
+      "body_sha256": "15e8d31179ddd929735c3908a9e4c2c9bffa12014298b15cc440eefda352cf56",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_missionselect.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_missionselect.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_movietrans",
+      "lvl": "shell",
+      "body_sha256": "78492fe39e2f625c7173f39e818f25c1750db6e3999805ec182697bd5ce9e50b",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_movietrans.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_movietrans.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_mp",
+      "lvl": "shell",
+      "body_sha256": "a0247a2d21597d72cea09f359de2a741fae5a10d57907e8d928885f5f978a342",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_mp.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_mp.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_mp_autonet",
+      "lvl": "shell",
+      "body_sha256": "15e10ebc5084ad2bd6fddef26846802818d36da3f76379c01815b39083026b65",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_mp_autonet.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_mp_autonet.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_mp_leaderboard",
+      "lvl": "shell",
+      "body_sha256": "122294cd670596c433d80b46c2cbd5c0f1baf47c0bd6f1f5975062676de62067",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_mp_leaderboard.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_mp_leaderboard.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_mp_leaderboarddetails",
+      "lvl": "shell",
+      "body_sha256": "7252fe0e19373da73e7573b0460cc83e66101cb719d5abdc4430afd551ece98b",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_mp_leaderboarddetails.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_mp_leaderboarddetails.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_mp_lobby_quick",
+      "lvl": "shell",
+      "body_sha256": "edd1253ead56ece633358f79ea39138b3cc9fc54069e87be9c189087aed59f38",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_mp_lobby_quick.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_mp_lobby_quick.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_mp_main",
+      "lvl": "shell",
+      "body_sha256": "8c0984ac62f3e2bf647c1c385d73348881bc0908c7871856588e5b9799f89fea",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_mp_main.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_mp_main.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_mp_maptype",
+      "lvl": "shell",
+      "body_sha256": "c51eb0e563a43f13726a1a5832ba765c279936591e7ba9980384f64ef7669d29",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_mp_maptype.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_mp_maptype.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_mp_sessionlist",
+      "lvl": "shell",
+      "body_sha256": "6bead94ea499b93bf8ac0444e4ee5da916aa0a89d99fa561531a9f89efaf0a14",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_mp_sessionlist.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_mp_sessionlist.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_mpgs_login",
+      "lvl": "shell",
+      "body_sha256": "8cc6753d4e5d83f3e828f2a9d039f3692d70788f153450bc52dae0165e76a870",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_mpgs_login.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_mpgs_login.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_mpps2_dnas",
+      "lvl": "shell",
+      "body_sha256": "c5dd6b5349b808fab815c8919dde2286d48f59df2e65324f4db816b96b20a5e7",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_mpps2_dnas.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_mpps2_dnas.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_mpps2_eula",
+      "lvl": "shell",
+      "body_sha256": "5626576035e29fa91bf938e5424093d97d9c838d527cf5fcb0ca5bd8f32c148b",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_mpps2_eula.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_mpps2_eula.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_mpps2_netconfig",
+      "lvl": "shell",
+      "body_sha256": "062a2a2556a45343ea08f403246a441a9789f30ec9b3bc5da7183efbf919d41c",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_mpps2_netconfig.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_mpps2_netconfig.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_mpps2_optimatch",
+      "lvl": "shell",
+      "body_sha256": "fc55bd754457dda710248ec212f24dd631263006a771aa30aa3177611a39b25b",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_mpps2_optimatch.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_mpps2_optimatch.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_mpps2_patch",
+      "lvl": "shell",
+      "body_sha256": "3691b16400e183de526ed34ca377e287d4245be51bd48e732eccf5ec3b26b71b",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_mpps2_patch.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_mpps2_patch.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_pckeyboard",
+      "lvl": "shell",
+      "body_sha256": "0785ac3b8244131a41883ef6f29be8aa048d4e1bfdd3ec21200a3ed3146927f2",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_pckeyboard.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_pckeyboard.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_sp",
+      "lvl": "shell",
+      "body_sha256": "e83cd810c5c68918c91cde69899a0d2c9a6f4a3139589475b8cd89fb20983701",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_sp.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_sp.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_sp_briefing",
+      "lvl": "shell",
+      "body_sha256": "5c6c06bb1a0907a49a37b70b3639eec6844ab400ad1d0cc01f36ac53ef12f9f1",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_sp_briefing.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/XBOX/Xbox_Lua/assets/Shell/scripts/ifs_sp_briefing.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_sp_campaign",
+      "lvl": "shell",
+      "body_sha256": "6c038968aec9c58d39d5d38af4dd0356a743e28d6e2cc1c3784c26dd76a447aa",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_sp_campaign.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_sp_campaign.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_sp_era",
+      "lvl": "shell",
+      "body_sha256": "6d88927b65d2c8691ad6e01da2191082a90e2c293dd80b97f82889bf315b9a95",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_sp_era.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_sp_era.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_spacetraining",
+      "lvl": "shell",
+      "body_sha256": "e0b8393f52a7ff77db6b47fce43a6c39a252ad283d377c431af3c33089a73127",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_spacetraining.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_spacetraining.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_split_map",
+      "lvl": "shell",
+      "body_sha256": "88631fa910f3c400c60b5c578e11dbdde2af30c971b3dbd6cc7c979adfdefb8b",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_split_map.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_split_map.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_split_profile",
+      "lvl": "shell",
+      "body_sha256": "8ed5813cafb30895a487f3dc2bb05535c77553f6367d49df48728ff74f4569f6",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_split_profile.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_split_profile.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_start",
+      "lvl": "shell",
+      "body_sha256": "532aaeb671d84bb12513b59e2a908c22a88b6cf5bd3ebc922ef6291106d8b07e",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_start.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_start.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_tutorials",
+      "lvl": "shell",
+      "body_sha256": "ad740a35f43ab0a95baa5bb3c6ba337b7773772ae68e199a99373836cd16c88f",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_tutorials.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_tutorials.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_unlockables",
+      "lvl": "shell",
+      "body_sha256": "432c97c68b21e4f361647d3662a5e72bc0ea595fc52fea8af502e35912808a52",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_unlockables.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_unlockables.lua",
+      "deviations": ""
+    },
+    {
+      "name": "ifs_vkeyboard",
+      "lvl": "shell",
+      "body_sha256": "9019d23eb528ad5c4b671fc81a2ed6c5e8f5202fb9628a51308df9b4a4f86e04",
+      "source": "mods/ConsoleShell/scripts/shell/ifs_vkeyboard.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/ifs_vkeyboard.lua",
+      "deviations": ""
+    },
+    {
+      "name": "missionlist",
+      "lvl": "shell",
+      "body_sha256": "82bdb86f81b0533d207f1895259bd9aec7aa1efedcc73d5e62af59f459af437d",
+      "source": "mods/ConsoleShell/scripts/shell/missionlist.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/XBOX/Xbox_Lua/assets/Shell/scripts/missionlist.lua",
+      "deviations": ""
+    },
+    {
+      "name": "popup_loadsave",
+      "lvl": "shell",
+      "body_sha256": "364d55556d08bc3b04bd7704620d4332ffac7cb4a1ee332a489e8de6f1f637d5",
+      "source": "mods/ConsoleShell/scripts/shell/popup_loadsave.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/popup_loadsave.lua",
+      "deviations": ""
+    },
+    {
+      "name": "popup_ok_large",
+      "lvl": "shell",
+      "body_sha256": "5a89f81fe35af2fef32c128cac6c0099b6adc7db337e4e39117cb64bfa73e5b3",
+      "source": "mods/ConsoleShell/scripts/shell/popup_ok_large.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/popup_ok_large.lua",
+      "deviations": ""
+    },
+    {
+      "name": "popup_tutorial",
+      "lvl": "shell",
+      "body_sha256": "8589b458430f74973166cc8cac0514918ec9445d5f8edadb219636c58d0a0bb0",
+      "source": "mods/ConsoleShell/scripts/shell/popup_tutorial.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/ModTools_lua_src/Shell/scripts/popup_tutorial.lua",
+      "deviations": ""
+    },
+    {
+      "name": "shell_interface",
+      "lvl": "shell",
+      "body_sha256": "04b360ee50b89eb5747dbcc866e88c37efb41dd986f0b57b111c93f7466c8a05",
+      "source": "mods/ConsoleShell/scripts/shell/shell_interface.lua",
+      "reference": ".refs/community/SWBF2_Xbox_mod_effort/PS2/ps2_shell/shell_interface.lua",
+      "deviations": ""
+    }
+  ]
+}

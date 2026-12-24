@@ -4,6 +4,7 @@ param(
     [string]$KeyFingerprint = 'FCF986EA15E6E293A5644F10B4322F04D67658D8',
     [string]$PatchSha256 = '8e0158c1095d60f704d4aadd231066081f34c93934960666d92e6b390d343064',
     [string]$TxPatchSha256 = '67cc7007829f377493d9c5f4f7fae718765e1242dc1d09a2c63619724fa16e02',
+    [string]$SshdPatchSha256 = '3734bfa3ab8c23fb6c27abe56688f1247beb4c3aecf372b950226d198592026b',
     [string]$WorkDir,
     [string]$OutDir,
     [switch]$Verify
@@ -42,13 +43,14 @@ $OutDir = [IO.Path]::GetFullPath($OutDir)
 $patchCommit = '5195d6f9729ad00b93e4d0f0bea309416fb4713e'
 $patches = @(
     @{ File = (Join-Path $root 'src\FFmpegFL\patches\5195d6f9.patch'); Sha256 = $PatchSha256; Line = "- Local patch: patches/5195d6f9.patch, upstream commit $patchCommit (avcodec/bink: check init_get_bits8() for failure, CVE-2026-125068), SHA-256 {0}" },
-    @{ File = (Join-Path $root 'src\FFmpegFL\patches\tx-subtx-free.patch'); Sha256 = $TxPatchSha256; Line = '- Local patch: patches/tx-subtx-free.patch, not upstream (avutil/tx: free the sub-transform array of a failed codelet; an allocation failure in a binkaudio_dct open leaked one block, cause C-FFMPEG-TX-LEAK in tests/baseline/v143/CAUSES.md), SHA-256 {0}' }
+    @{ File = (Join-Path $root 'src\FFmpegFL\patches\tx-subtx-free.patch'); Sha256 = $TxPatchSha256; Line = '- Local patch: patches/tx-subtx-free.patch, not upstream (avutil/tx: free the sub-transform array of a failed codelet; an allocation failure in a binkaudio_dct open leaked one block, cause C-FFMPEG-TX-LEAK in tests/baseline/v143/CAUSES.md), SHA-256 {0}' },
+    @{ File = (Join-Path $root 'src\FFmpegFL\patches\mpegps-sshd.patch'); Sha256 = $SshdPatchSha256; Line = '- Local patch: patches/mpegps-sshd.patch, not upstream (avformat/mpeg: demux PS2 PSS SShd PCM audio from private stream 1 substream 0xff as pcm_s16le_planar in interleave-block packets, for the console shell movies), SHA-256 {0}' }
 )
 $archs = @(
     @{ Platform = 'Win32'; VcArch = 'x86'; Arch = 'x86'; Os = 'win32' },
     @{ Platform = 'x64'; VcArch = 'x64'; Arch = 'x86_64'; Os = 'win64' }
 )
-$commonArgs = @('--toolchain=msvc', '--enable-static', '--disable-shared', '--disable-programs', '--disable-doc', '--disable-debug', '--disable-autodetect', '--disable-network', '--disable-asm', '--disable-pthreads', '--disable-w32threads', '--disable-os2threads', '--disable-everything', '--disable-avdevice', '--disable-avfilter', '--disable-swresample', '--disable-swscale', '--enable-demuxer=bink', '--enable-decoder=bink,binkaudio_dct,binkaudio_rdft', '--malloc-prefix=ossf2_')
+$commonArgs = @('--toolchain=msvc', '--enable-static', '--disable-shared', '--disable-programs', '--disable-doc', '--disable-debug', '--disable-autodetect', '--disable-network', '--disable-asm', '--disable-pthreads', '--disable-w32threads', '--disable-os2threads', '--disable-everything', '--disable-avdevice', '--disable-avfilter', '--disable-swresample', '--disable-swscale', '--enable-demuxer=bink,mpegps,mpegvideo', '--enable-decoder=bink,binkaudio_dct,binkaudio_rdft,mpeg2video,pcm_s16le_planar', '--enable-parser=mpegvideo', '--malloc-prefix=ossf2_')
 $defines = @('HAVE_AV_CONFIG_H', '_ISOC11_SOURCE', '_FILE_OFFSET_BITS=64', '_LARGEFILE_SOURCE', 'WIN32_LEAN_AND_MEAN', '_USE_MATH_DEFINES', '_CRT_NONSTDC_NO_WARNINGS', '_WIN32_WINNT=0x0600', '_CRT_SECURE_NO_WARNINGS')
 $libs = @('libavutil', 'libavcodec', 'libavformat')
 $dropSources = @('libavcodec/file_open.c', 'libavformat/file_open.c')
@@ -532,7 +534,7 @@ $notice = @(
     "Source: $tarUrl",
     "Source SHA-256: $Sha256",
     '',
-    'openswbf2-ffmpeg.dll is built from a subset of that source with these local changes: the patches 5195d6f9.patch (upstream commit 5195d6f9729ad00b93e4d0f0bea309416fb4713e, CVE-2026-125068) and tx-subtx-free.patch, an edit of each generated config.h (HAVE_ALIGNED_MALLOC 0, HAVE_POSIX_MEMALIGN 1, and fixed CONFIG_THIS_YEAR and CC_IDENT values), the allocator shim openswbf2/ossf2_alloc.c and the export list openswbf2-ffmpeg.def.',
+    'openswbf2-ffmpeg.dll is built from a subset of that source with these local changes: the patches 5195d6f9.patch (upstream commit 5195d6f9729ad00b93e4d0f0bea309416fb4713e, CVE-2026-125068), tx-subtx-free.patch and mpegps-sshd.patch, an edit of each generated config.h (HAVE_ALIGNED_MALLOC 0, HAVE_POSIX_MEMALIGN 1, and fixed CONFIG_THIS_YEAR and CC_IDENT values), the allocator shim openswbf2/ossf2_alloc.c and the export list openswbf2-ffmpeg.def.',
     '',
     "The complete source of this DLL, with every local change and the project files that build it, is published in the OpenSWBF2 repository at $repoUrl under src/FFmpegFL, at the commit this build was made from. There, changes.diff holds every change against the FFmpeg source above, and UPSTREAM.md records how the subset was made."
 )
@@ -548,12 +550,13 @@ $upstream = @(
     "- Signature: $tarUrl.asc, checked against $keyUrl, primary key fingerprint $KeyFingerprint",
     ($patches[0].Line -f $patches[0].Hash),
     ($patches[1].Line -f $patches[1].Hash),
+    ($patches[2].Line -f $patches[2].Hash),
     "- Configure Win32: configure $($builds['Win32'].Args -join ' ')",
     "- Configure x64: configure $($builds['x64'].Args -join ' ')",
     '- Config edit: each config.h gets HAVE_ALIGNED_MALLOC 1 -> 0 and HAVE_POSIX_MEMALIGN 0 -> 1, so av_malloc, av_realloc and av_free reach ossf2_posix_memalign, ossf2_realloc and ossf2_free instead of the unprefixed CRT _aligned_* functions (cause C-FFMPEG-ALLOC-CONFIG in tests/baseline/v143/CAUSES.md).',
     '- Config fixed values: each config.h gets CONFIG_THIS_YEAR 2026 and the CC_IDENT of cl 19.44.35230 for its platform in place of the configure date and the installed compiler, so -Verify does not depend on the calendar or the Visual Studio update. No vendored source uses either name, and the script fails if one does (cause C-FFMPEG-CONFIG-FIXED in tests/baseline/v143/CAUSES.md).',
     "- Local sources: $($ownSources -join ' and ') are ours, compiled into or linked with the DLL.",
-    '- changes.diff holds both patches, both config.h edits and the local sources as new files.',
+    '- changes.diff holds the three patches, both config.h edits and the local sources as new files.',
     "- Dropped sources: $($dropSources -join ', ') (per-library copies of libavutil/file_open.c that would define ff_open twice in one DLL)",
     "- Sources: $($sources.Count) .c files from the OBJS, OBJS-yes, STLIBOBJS and STLIBOBJS-yes lists of $($libs -join ', ')",
     "- Headers: $($headers.Count) .h files from the cl /showIncludes closure of those sources on Win32 and x64",
@@ -568,7 +571,7 @@ $upstream = @(
     'FFmpegFL.vcxproj builds openswbf2-ffmpeg.dll under OpenSWBF2.Game.props. Each exemption from those flags is per warning or per file, with its cause in tests/baseline/v143/CAUSES.md:',
     '- /wd4146 on every FFmpegFL source, after /sdl on the command line (C-FFMPEG-WD4146)',
     '- /wd4703 on libavutil/encryption_info.c, libavformat/url.c, libavformat/avio.c, libavformat/av1.c and libavcodec/raw.c only (C-FFMPEG-WD4703)',
-    '- Optimization MinSpace on libavcodec/avcodec.c in Debug only (C-FFMPEG-DEBUG-O1)',
+    '- Optimization MinSpace on libavcodec/avcodec.c, libavcodec/mpegvideo_dec.c and libavcodec/mpegvideo_motion.c in Debug only (C-FFMPEG-DEBUG-O1; the two mpegvideo files reach ff_mpeg4_decode_studio, ff_wmv2_add_mb, ff_h261_loop_filter and ff_mpeg4_mcsel_motion only behind CONFIG_ checks that are 0 in this subset, which /Od does not fold away)',
     '- bcrypt.dll import kept (C-FFMPEG-BCRYPT): avformat_alloc_context -> av_opt_set_defaults -> av_opt_set_defaults2 -> set_string_color -> av_parse_color -> av_get_random_seed -> BCryptOpenAlgorithmProvider, BCryptGenRandom, BCryptCloseAlgorithmProvider. These are static calls from an export the decoder needs, so /OPT:REF keeps them; the /VERBOSE:REF link discards none of them. Measured links that export only avformat_alloc_context, avformat_open_input, avcodec_open2 or avutil_version each import bcrypt.dll too.',
     '- Link: /OPT:REF /OPT:ICF and /Gy in every configuration. Debug compiles at /Od, which does not imply /Gy, and without /Gy the linker cannot drop ff_tempfile (libavutil/file_open.c), whose free of the tempnam result is the only CRT heap call left after the config edit; the Debug DLL then imports free and the filesystem functions. With /Gy no Debug, Release or Test DLL imports api-ms-win-crt-heap-l1-1-0.dll.',
     '- Asan: the DLL imports malloc, calloc and free from api-ms-win-crt-heap-l1-1-0.dll because VCASAN.lib(vcasan.obj), which /fsanitize=address links into every image, references them. No FFmpegFL object references them after /OPT:REF.'

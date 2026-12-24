@@ -57,6 +57,7 @@ void RedJoystick::Init(unsigned char ucPortNum)
     pc_device = 0;
     m_portNum = ucPortNum;
     m_connected = false;
+    m_usVendorId = 0;
     mPreviousAxisX = 1000.0f;
     mPreviousAxisY = 1000.0f;
 }
@@ -100,6 +101,7 @@ bool RedJoystick::pcCreateDevice(DIDEVICEINSTANCEA const* pInstance)
         return false;
     }
 
+    m_usVendorId = LOWORD(pInstance->guidProduct.Data1);
     return true;
 }
 

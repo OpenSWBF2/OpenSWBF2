@@ -6,6 +6,7 @@
 #include "Battlefront2/Source/FLInputManager.h"
 #include "Battlefront2/Source/GameMovie.h"
 #include "Battlefront2/Source/GameState.h"
+#include "Battlefront2/Source/LuaHelper.h"
 #include "Battlefront2/Source/NetGame.h"
 #include "Battlefront2/Source/PauseMenu.h"
 #include "Battlefront2/Source/PlayerProfile.h"
@@ -897,16 +898,31 @@ void RawControllerInputs::ReadLatest(float fDeltaTime)
         m_pGuiInputs->Set(s_defUIBindings[i].mKeyB, mRawInputFloat[0][i]);
     }
 
+    static bool s_abPadGuiDown[10];
     for (int iPort = 0; iPort < 10; iPort++)
     {
+        bool bPadGuiDown = false;
         if (_redJoystick[iPort])
         {
             for (int i = 0; i < 64; i++)
             {
                 m_pGuiInputs->Set(s_defUIBindings[i].mKeyA, mRawInputFloat[iPort][i]);
                 m_pGuiInputs->Set(s_defUIBindings[i].mKeyB, mRawInputFloat[iPort][i]);
+                if (mRawInputFloat[iPort][i] != 0.0f &&
+                    (s_defUIBindings[i].mKeyA != eGUIINPUT_NONE ||
+                     s_defUIBindings[i].mKeyB != eGUIINPUT_NONE))
+                {
+                    bPadGuiDown = true;
+                }
+            }
+            if (bPadGuiDown && !s_abPadGuiDown[iPort])
+            {
+                FLInputManager::SetMenuDevice(_redJoystick[iPort]->m_usVendorId == 0x045E
+                                                  ? FLInputManager::MENU_DEVICE_XBOX
+                                                  : FLInputManager::MENU_DEVICE_PLAYSTATION);
             }
         }
+        s_abPadGuiDown[iPort] = bPadGuiDown;
     }
 
     m_pGuiInputs->Process();
@@ -926,15 +942,30 @@ void RawControllerInputs::ReadLatest(float fDeltaTime)
     }
 }
 
+static bool LuaWantsKeyText()
+{
+    if (!LuaHelper::mState)
+    {
+        return false;
+    }
+    LuaHelper::GetGlobal("gbWantKeyText");
+    const bool bWants = !LuaHelper::IsNil(-1);
+    LuaHelper::Pop(1);
+    return bWants;
+}
+
 // FUNCTION: SWBF2 0x004153c0
 void RawControllerInputs::StandardInputProcess()
 {
 
     bool bLocked = false;
 
-    const bool bUiKeys = UiSystem::WantsKeys();
+    const bool bKeyText = LuaWantsKeyText();
+    const bool bUiKeys = UiSystem::WantsKeys() || bKeyText;
     const bool bEscSwallowed = UiSystem::IsEscSwallowed();
-    const bool bAcceptSwallowed = UiSystem::IsAcceptSwallowed();
+    const bool bAcceptSwallowed = UiSystem::IsAcceptSwallowed() || bKeyText;
+    static bool s_bKeyGuiDown;
+    bool bKeyGuiDown = false;
     for (unsigned char i = 0; i < 144; i++)
     {
         const unsigned char ucKey = (unsigned char)RedKeyTo_BindID[i];
@@ -947,8 +978,18 @@ void RawControllerInputs::StandardInputProcess()
         {
             m_pGuiInputs->Set(sKeyboardGuiBindings[i].mKeyA, 1.0f);
             m_pGuiInputs->Set(sKeyboardGuiBindings[i].mKeyB, 1.0f);
+            if (sKeyboardGuiBindings[i].mKeyA != eGUIINPUT_NONE ||
+                sKeyboardGuiBindings[i].mKeyB != eGUIINPUT_NONE)
+            {
+                bKeyGuiDown = true;
+            }
         }
     }
+    if (bKeyGuiDown && !s_bKeyGuiDown)
+    {
+        FLInputManager::SetMenuDevice(FLInputManager::MENU_DEVICE_KEYBOARD);
+    }
+    s_bKeyGuiDown = bKeyGuiDown;
 
     bool bScreenshot = true;
     for (int iAction = 0; iAction < 43; iAction++)

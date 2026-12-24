@@ -1,0 +1,1235 @@
+{
+  "textures": [
+    {
+      "name": "_localize_english_bootlegal",
+      "source": "ps2:shell",
+      "width": 512,
+      "height": 512,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "_localize_english_ig_victory_defeat",
+      "source": "ps2:common",
+      "width": 256,
+      "height": 128,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "_localize_french_bootlegal",
+      "source": "ps2:shell",
+      "width": 512,
+      "height": 512,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "_localize_french_ig_victory_defeat",
+      "source": "ps2:common",
+      "width": 256,
+      "height": 128,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "_localize_german_bootlegal",
+      "source": "ps2:shell",
+      "width": 512,
+      "height": 512,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "_localize_german_ig_victory_defeat",
+      "source": "ps2:common",
+      "width": 256,
+      "height": 128,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "_localize_italian_bootlegal",
+      "source": "ps2:shell",
+      "width": 512,
+      "height": 512,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "_localize_italian_ig_victory_defeat",
+      "source": "ps2:common",
+      "width": 256,
+      "height": 128,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "_localize_spanish_bootlegal",
+      "source": "ps2:shell",
+      "width": 512,
+      "height": 512,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "_localize_spanish_ig_victory_defeat",
+      "source": "ps2:common",
+      "width": 256,
+      "height": 128,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "_localize_uk_english_bootlegal",
+      "source": "ps2:shell",
+      "width": 512,
+      "height": 512,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "_localize_uk_english_ig_victory_defeat",
+      "source": "ps2:common",
+      "width": 256,
+      "height": 128,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "all_fleet_normal_icon",
+      "source": "ps2:shell",
+      "width": 128,
+      "height": 128,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "all_fleet_normal_stroke",
+      "source": "ps2:shell",
+      "width": 128,
+      "height": 128,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "all_icon",
+      "source": "ps2:common",
+      "width": 32,
+      "height": 32,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "bf2_buttons_botleft",
+      "source": "ps2:common",
+      "width": 64,
+      "height": 64,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "bf2_buttons_botright",
+      "source": "ps2:common",
+      "width": 64,
+      "height": 64,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "bf2_buttons_items_center",
+      "source": "ps2:common",
+      "width": 64,
+      "height": 64,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "bf2_buttons_midleft",
+      "source": "ps2:common",
+      "width": 64,
+      "height": 64,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "bf2_buttons_midright",
+      "source": "ps2:common",
+      "width": 64,
+      "height": 64,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "bf2_buttons_title_center",
+      "source": "ps2:common",
+      "width": 64,
+      "height": 64,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "bf2_buttons_topleft",
+      "source": "ps2:common",
+      "width": 64,
+      "height": 64,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "bf2_buttons_topright",
+      "source": "ps2:common",
+      "width": 64,
+      "height": 64,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "bootesrb",
+      "source": "ps2:shell",
+      "width": 512,
+      "height": 512,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "border_3_pieces",
+      "source": "ps2:common",
+      "width": 64,
+      "height": 64,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "btn_analog_l",
+      "source": "ps2:common",
+      "width": 32,
+      "height": 32,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "btn_analog_l_down",
+      "source": "ps2:common",
+      "width": 32,
+      "height": 32,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "btn_analog_r",
+      "source": "ps2:common",
+      "width": 32,
+      "height": 32,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "btn_analog_r_down",
+      "source": "ps2:common",
+      "width": 32,
+      "height": 32,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "btn_circle",
+      "source": "ps2:common",
+      "width": 32,
+      "height": 32,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "btn_directional_pad",
+      "source": "ps2:common",
+      "width": 32,
+      "height": 32,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "btn_directional_pad_d",
+      "source": "ps2:common",
+      "width": 32,
+      "height": 32,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "btn_directional_pad_l",
+      "source": "ps2:common",
+      "width": 32,
+      "height": 32,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "btn_directional_pad_lr",
+      "source": "ps2:common",
+      "width": 32,
+      "height": 32,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "btn_directional_pad_r",
+      "source": "ps2:common",
+      "width": 32,
+      "height": 32,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "btn_directional_pad_u",
+      "source": "ps2:common",
+      "width": 32,
+      "height": 32,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "btn_l3r3",
+      "source": "ps2:common",
+      "width": 32,
+      "height": 32,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "btn_pad",
+      "source": "ps2:common",
+      "width": 32,
+      "height": 32,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "btn_r1",
+      "source": "ps2:common",
+      "width": 32,
+      "height": 32,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "btn_r2",
+      "source": "ps2:common",
+      "width": 32,
+      "height": 32,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "btn_rectangle",
+      "source": "ps2:common",
+      "width": 32,
+      "height": 32,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "btn_select",
+      "source": "ps2:common",
+      "width": 32,
+      "height": 32,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "btn_start",
+      "source": "ps2:common",
+      "width": 32,
+      "height": 32,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "btn_stick",
+      "source": "ps2:common",
+      "width": 32,
+      "height": 32,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "btn_triangle",
+      "source": "ps2:common",
+      "width": 32,
+      "height": 32,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "btna",
+      "source": "ps2:common",
+      "width": 32,
+      "height": 32,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "btnb",
+      "source": "ps2:common",
+      "width": 32,
+      "height": 32,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "btnl1",
+      "source": "ps2:common",
+      "width": 32,
+      "height": 32,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "btnl2",
+      "source": "ps2:common",
+      "width": 32,
+      "height": 32,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "btnmisc",
+      "source": "ps2:common",
+      "width": 32,
+      "height": 32,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "btnmisc2",
+      "source": "ps2:common",
+      "width": 32,
+      "height": 32,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "btnr1",
+      "source": "ps2:common",
+      "width": 32,
+      "height": 32,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "btnr2",
+      "source": "ps2:common",
+      "width": 32,
+      "height": 32,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "buttonleft",
+      "source": "ps2:common",
+      "width": 64,
+      "height": 64,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "buttonmid",
+      "source": "ps2:common",
+      "width": 64,
+      "height": 64,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "buttonright",
+      "source": "ps2:common",
+      "width": 64,
+      "height": 64,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "check_no",
+      "source": "ps2:shell",
+      "width": 16,
+      "height": 16,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "check_yes",
+      "source": "ps2:shell",
+      "width": 16,
+      "height": 16,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "cis_fleet_normal_icon",
+      "source": "ps2:shell",
+      "width": 128,
+      "height": 128,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "cis_fleet_normal_stroke",
+      "source": "ps2:shell",
+      "width": 128,
+      "height": 128,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "cis_icon",
+      "source": "ps2:common",
+      "width": 32,
+      "height": 32,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "com_starport_icon",
+      "source": "ps2:shell",
+      "width": 128,
+      "height": 128,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "com_starport_stroke",
+      "source": "ps2:shell",
+      "width": 128,
+      "height": 128,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "com_weap_lightsaber",
+      "source": "ps2:shell",
+      "width": 64,
+      "height": 128,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "conquest_icon",
+      "source": "ps2:shell",
+      "width": 64,
+      "height": 64,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "controller",
+      "source": "ps2:common",
+      "width": 256,
+      "height": 256,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "cursor",
+      "source": "ps2:common",
+      "width": 64,
+      "height": 64,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "dnas_logo",
+      "source": "ps2:shell",
+      "width": 128,
+      "height": 128,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "dnas_logo2",
+      "source": "ps2:shell",
+      "width": 128,
+      "height": 128,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "dolby_logo",
+      "source": "ps2:shell",
+      "width": 512,
+      "height": 512,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "dpad_down",
+      "source": "ps2:common",
+      "width": 32,
+      "height": 32,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "dpad_up",
+      "source": "ps2:common",
+      "width": 32,
+      "height": 32,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "gamespy_logo_128x32l",
+      "source": "ps2:shell",
+      "width": 64,
+      "height": 32,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "gamespy_logo_128x32r",
+      "source": "ps2:shell",
+      "width": 64,
+      "height": 32,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "gamespy_logo_256x64",
+      "source": "ps2:shell",
+      "width": 256,
+      "height": 64,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "gray_rect",
+      "source": "ps2:common",
+      "width": 16,
+      "height": 16,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "headerbuttonleft",
+      "source": "ps2:common",
+      "width": 64,
+      "height": 64,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "headerbuttonmid",
+      "source": "ps2:common",
+      "width": 64,
+      "height": 64,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "headerbuttonright",
+      "source": "ps2:common",
+      "width": 64,
+      "height": 64,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "hero_points",
+      "source": "ps2:common",
+      "width": 64,
+      "height": 64,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "hud_icon_flash",
+      "source": "ps2:common",
+      "width": 64,
+      "height": 64,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "iface_bgmeta_space",
+      "source": "ps2:shell",
+      "width": 512,
+      "height": 512,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "iface_instant_action",
+      "source": "ps2:shell",
+      "width": 512,
+      "height": 512,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "imp_fleet_normal_icon",
+      "source": "ps2:shell",
+      "width": 128,
+      "height": 128,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "imp_fleet_normal_stroke",
+      "source": "ps2:shell",
+      "width": 128,
+      "height": 128,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "imp_icon",
+      "source": "ps2:common",
+      "width": 32,
+      "height": 32,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "lane_selected",
+      "source": "ps2:shell",
+      "width": 32,
+      "height": 32,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "lane_unselected",
+      "source": "ps2:shell",
+      "width": 32,
+      "height": 32,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "listbox_cursor",
+      "source": "ps2:common",
+      "width": 64,
+      "height": 64,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "listbox_topbot_more",
+      "source": "ps2:common",
+      "width": 32,
+      "height": 32,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "lobby_icons",
+      "source": "ps2:common",
+      "width": 128,
+      "height": 128,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "lock_icon",
+      "source": "ps2:shell",
+      "width": 16,
+      "height": 16,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "logo",
+      "source": "ps2:shell",
+      "width": 512,
+      "height": 256,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "lucasarts_logo",
+      "source": "ps2:shell",
+      "width": 512,
+      "height": 512,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "mapselect_icon_launch",
+      "source": "ps2:shell",
+      "width": 64,
+      "height": 64,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "mapselect_icon_playinorder",
+      "source": "ps2:shell",
+      "width": 64,
+      "height": 64,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "mapselect_icon_random",
+      "source": "ps2:shell",
+      "width": 64,
+      "height": 64,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "mapselect_icon_sessionoptions",
+      "source": "ps2:shell",
+      "width": 64,
+      "height": 64,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "mode_icon_2ctf",
+      "source": "ps2:shell",
+      "width": 64,
+      "height": 64,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "mode_icon_ass",
+      "source": "ps2:shell",
+      "width": 64,
+      "height": 64,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "mode_icon_con",
+      "source": "ps2:shell",
+      "width": 64,
+      "height": 64,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "mode_icon_ctf",
+      "source": "ps2:shell",
+      "width": 64,
+      "height": 64,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "mode_icon_eli",
+      "source": "ps2:shell",
+      "width": 64,
+      "height": 64,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "mode_icon_hunt",
+      "source": "ps2:shell",
+      "width": 64,
+      "height": 64,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "non",
+      "source": "ps2:shell",
+      "width": 128,
+      "height": 128,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "opaque_black",
+      "source": "ps2:common",
+      "width": 16,
+      "height": 16,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "opaque_rect",
+      "source": "ps2:common",
+      "width": 64,
+      "height": 64,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "optionl",
+      "source": "ps2:common",
+      "width": 32,
+      "height": 32,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "optionr",
+      "source": "ps2:common",
+      "width": 32,
+      "height": 32,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "pandemic_logo",
+      "source": "ps2:shell",
+      "width": 512,
+      "height": 512,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "ping_icon",
+      "source": "ps2:common",
+      "width": 128,
+      "height": 64,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "planetgraphic_cursor",
+      "source": "ps2:shell",
+      "width": 128,
+      "height": 128,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "planetgraphic_halo",
+      "source": "ps2:shell",
+      "width": 128,
+      "height": 128,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "points",
+      "source": "ps2:common",
+      "width": 64,
+      "height": 64,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "rep_fleet_normal_icon",
+      "source": "ps2:shell",
+      "width": 128,
+      "height": 128,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "rep_fleet_normal_stroke",
+      "source": "ps2:shell",
+      "width": 128,
+      "height": 128,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "rep_icon",
+      "source": "ps2:common",
+      "width": 32,
+      "height": 32,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "rote_icon",
+      "source": "ps2:shell",
+      "width": 32,
+      "height": 32,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "seal_all",
+      "source": "ps2:shell",
+      "width": 64,
+      "height": 64,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "seal_cis",
+      "source": "ps2:shell",
+      "width": 64,
+      "height": 64,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "seal_imp",
+      "source": "ps2:shell",
+      "width": 64,
+      "height": 64,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "seal_rep",
+      "source": "ps2:shell",
+      "width": 64,
+      "height": 64,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "shell_tab",
+      "source": "ps2:shell",
+      "width": 128,
+      "height": 32,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "slider_bg",
+      "source": "ps2:common",
+      "width": 16,
+      "height": 16,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "slider_fg",
+      "source": "ps2:common",
+      "width": 16,
+      "height": 16,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "slider_sound",
+      "source": "ps2:common",
+      "width": 16,
+      "height": 16,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "star_flare",
+      "source": "ps2:shell",
+      "width": 64,
+      "height": 64,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "stats_cpp",
+      "source": "ps2:common",
+      "width": 64,
+      "height": 64,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "stats_deaths",
+      "source": "ps2:common",
+      "width": 64,
+      "height": 64,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "stats_flags",
+      "source": "ps2:common",
+      "width": 64,
+      "height": 64,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "stats_kills",
+      "source": "ps2:common",
+      "width": 64,
+      "height": 64,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "titlebar_l",
+      "source": "ps2:common",
+      "width": 64,
+      "height": 32,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "titlebar_r",
+      "source": "ps2:common",
+      "width": 64,
+      "height": 32,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "tooltip_bg",
+      "source": "ps2:common",
+      "width": 16,
+      "height": 16,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "version_icon",
+      "source": "ps2:shell",
+      "width": 16,
+      "height": 16,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "white_rect",
+      "source": "ps2:common",
+      "width": 16,
+      "height": 16,
+      "format": "A8R8G8B8"
+    },
+    {
+      "name": "xbox_btn_analog_l",
+      "source": "xbox:common",
+      "width": 32,
+      "height": 32,
+      "format": "DXT3",
+      "xbox_format": "0x0E"
+    },
+    {
+      "name": "xbox_btn_analog_l_down",
+      "source": "xbox:common",
+      "width": 32,
+      "height": 32,
+      "format": "DXT3",
+      "xbox_format": "0x0E"
+    },
+    {
+      "name": "xbox_btn_analog_r",
+      "source": "xbox:common",
+      "width": 32,
+      "height": 32,
+      "format": "DXT3",
+      "xbox_format": "0x0E"
+    },
+    {
+      "name": "xbox_btn_analog_r_down",
+      "source": "xbox:common",
+      "width": 32,
+      "height": 32,
+      "format": "DXT3",
+      "xbox_format": "0x0E"
+    },
+    {
+      "name": "xbox_btn_circle",
+      "source": "xbox:common",
+      "width": 32,
+      "height": 32,
+      "format": "DXT3",
+      "xbox_format": "0x0E"
+    },
+    {
+      "name": "xbox_btn_directional_pad",
+      "source": "xbox:common",
+      "width": 32,
+      "height": 32,
+      "format": "A8R8G8B8",
+      "xbox_format": "0x1A"
+    },
+    {
+      "name": "xbox_btn_directional_pad_lr",
+      "source": "xbox:common",
+      "width": 32,
+      "height": 32,
+      "format": "DXT3",
+      "xbox_format": "0x0E"
+    },
+    {
+      "name": "xbox_btn_l3r3",
+      "source": "xbox:common",
+      "width": 32,
+      "height": 32,
+      "format": "DXT3",
+      "xbox_format": "0x0E"
+    },
+    {
+      "name": "xbox_btn_pad",
+      "source": "xbox:common",
+      "width": 32,
+      "height": 32,
+      "format": "DXT3",
+      "xbox_format": "0x0E"
+    },
+    {
+      "name": "xbox_btn_r1",
+      "source": "xbox:common",
+      "width": 32,
+      "height": 32,
+      "format": "DXT3",
+      "xbox_format": "0x0E"
+    },
+    {
+      "name": "xbox_btn_r2",
+      "source": "xbox:common",
+      "width": 32,
+      "height": 32,
+      "format": "DXT3",
+      "xbox_format": "0x0E"
+    },
+    {
+      "name": "xbox_btn_rectangle",
+      "source": "xbox:common",
+      "width": 32,
+      "height": 32,
+      "format": "DXT3",
+      "xbox_format": "0x0E"
+    },
+    {
+      "name": "xbox_btn_select",
+      "source": "xbox:common",
+      "width": 32,
+      "height": 32,
+      "format": "A8R8G8B8",
+      "xbox_format": "0x1A"
+    },
+    {
+      "name": "xbox_btn_start",
+      "source": "xbox:common",
+      "width": 32,
+      "height": 32,
+      "format": "DXT3",
+      "xbox_format": "0x0E"
+    },
+    {
+      "name": "xbox_btn_stick",
+      "source": "xbox:common",
+      "width": 32,
+      "height": 32,
+      "format": "DXT3",
+      "xbox_format": "0x0E"
+    },
+    {
+      "name": "xbox_btn_triangle",
+      "source": "xbox:common",
+      "width": 32,
+      "height": 32,
+      "format": "DXT3",
+      "xbox_format": "0x0E"
+    },
+    {
+      "name": "xbox_btna",
+      "source": "xbox:common",
+      "width": 32,
+      "height": 32,
+      "format": "DXT3",
+      "xbox_format": "0x0E"
+    },
+    {
+      "name": "xbox_btnb",
+      "source": "xbox:common",
+      "width": 32,
+      "height": 32,
+      "format": "DXT3",
+      "xbox_format": "0x0E"
+    },
+    {
+      "name": "xbox_btnl1",
+      "source": "xbox:common",
+      "width": 32,
+      "height": 32,
+      "format": "DXT3",
+      "xbox_format": "0x0E"
+    },
+    {
+      "name": "xbox_btnl2",
+      "source": "xbox:common",
+      "width": 32,
+      "height": 32,
+      "format": "A8R8G8B8",
+      "xbox_format": "0x1A"
+    },
+    {
+      "name": "xbox_btnmisc",
+      "source": "xbox:common",
+      "width": 32,
+      "height": 32,
+      "format": "DXT3",
+      "xbox_format": "0x0E"
+    },
+    {
+      "name": "xbox_btnmisc2",
+      "source": "xbox:common",
+      "width": 32,
+      "height": 32,
+      "format": "DXT3",
+      "xbox_format": "0x0E"
+    },
+    {
+      "name": "xbox_btnr1",
+      "source": "xbox:common",
+      "width": 32,
+      "height": 32,
+      "format": "DXT3",
+      "xbox_format": "0x0E"
+    },
+    {
+      "name": "xbox_btnr2",
+      "source": "xbox:common",
+      "width": 32,
+      "height": 32,
+      "format": "A8R8G8B8",
+      "xbox_format": "0x1A"
+    }
+  ],
+  "fonts": [
+    {
+      "name": "gamefont_large",
+      "numGlyphs": 226,
+      "numTextures": 1,
+      "height": 22,
+      "ascent": 0,
+      "descent": 0,
+      "pages": [
+        {
+          "name": "gamefont_large_tex0",
+          "width": 256,
+          "height": 256
+        }
+      ]
+    },
+    {
+      "name": "gamefont_medium",
+      "numGlyphs": 226,
+      "numTextures": 3,
+      "height": 18,
+      "ascent": 0,
+      "descent": 0,
+      "pages": [
+        {
+          "name": "gamefont_medium_tex0",
+          "width": 128,
+          "height": 128
+        },
+        {
+          "name": "gamefont_medium_tex1",
+          "width": 128,
+          "height": 128
+        },
+        {
+          "name": "gamefont_medium_tex2",
+          "width": 128,
+          "height": 128
+        }
+      ]
+    },
+    {
+      "name": "gamefont_small",
+      "numGlyphs": 226,
+      "numTextures": 3,
+      "height": 18,
+      "ascent": 0,
+      "descent": 0,
+      "pages": [
+        {
+          "name": "gamefont_small_tex0",
+          "width": 128,
+          "height": 128
+        },
+        {
+          "name": "gamefont_small_tex1",
+          "width": 128,
+          "height": 128
+        },
+        {
+          "name": "gamefont_small_tex2",
+          "width": 128,
+          "height": 128
+        }
+      ]
+    },
+    {
+      "name": "gamefont_tiny",
+      "numGlyphs": 226,
+      "numTextures": 2,
+      "height": 15,
+      "ascent": 0,
+      "descent": 0,
+      "pages": [
+        {
+          "name": "gamefont_tiny_tex0",
+          "width": 128,
+          "height": 128
+        },
+        {
+          "name": "gamefont_tiny_tex1",
+          "width": 128,
+          "height": 128
+        }
+      ]
+    }
+  ]
+}

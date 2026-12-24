@@ -11,6 +11,8 @@ class Queue;
 class GameMovie
 {
 public:
+    static const int kFullNameChars = 128;
+
     static bool IsOpen();
 
     // FUNCTION: SWBF2 0x005343f0

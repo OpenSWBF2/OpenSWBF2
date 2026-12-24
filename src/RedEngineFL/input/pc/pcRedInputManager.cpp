@@ -78,7 +78,22 @@ HRESULT FakeInputDevice::GetCapabilities(LPDIDEVCAPS) { return DI_OK; }
 // FUNCTION: SWBF2 0x006dbda0
 HRESULT FakeInputDevice::EnumObjects(LPDIENUMDEVICEOBJECTSCALLBACKA, LPVOID, DWORD) { return DI_OK; }
 // FUNCTION: SWBF2 0x006dbf30
-HRESULT FakeInputDevice::GetProperty(REFGUID, LPDIPROPHEADER) { return DI_OK; }
+HRESULT FakeInputDevice::GetProperty(REFGUID rguidProp, LPDIPROPHEADER pdiph)
+{
+    if (&rguidProp == &DIPROP_KEYNAME && pdiph && pdiph->dwSize == sizeof(DIPROPSTRING) &&
+        pdiph->dwHow == DIPH_BYOFFSET)
+    {
+        DIPROPSTRING* pString = (DIPROPSTRING*)pdiph;
+        const DWORD dwKey = pdiph->dwObj;
+        const LONG lScan = (LONG)(((dwKey & 0x7F) << 16) | ((dwKey & 0x80) ? (1 << 24) : 0));
+        if (dwKey > 0xFF || GetKeyNameTextW(lScan, pString->wsz, MAX_PATH) <= 0)
+        {
+            pString->wsz[0] = 0;
+            return DIERR_OBJECTNOTFOUND;
+        }
+    }
+    return DI_OK;
+}
 // FUNCTION: SWBF2 0x006dc1a0
 HRESULT FakeInputDevice::SetProperty(REFGUID, LPCDIPROPHEADER) { return DI_OK; }
 // FUNCTION: SWBF2 0x006dbbf0

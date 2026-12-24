@@ -1,7 +1,14 @@
 #pragma once
 
+enum MovieContainer
+{
+    MOVIE_CONTAINER_BINK,
+    MOVIE_CONTAINER_MPEGPS
+};
+
 struct MovieHeaderInfo
 {
+    MovieContainer eContainer;
     char cRevision;
     unsigned int uWidth;
     unsigned int uHeight;
@@ -33,6 +40,8 @@ const unsigned int kMovieMaxRate = 48000;
 const unsigned int kMovieAudioFlagMask = 0x7000;
 const unsigned int kMovieMinFps = 1;
 const unsigned int kMovieMaxFps = 120;
+const unsigned int kMovieMpegPsPeek = 0x8000;
+const unsigned int kMovieMpegPsFrames = 0xFFFFFFFFu;
 
 int CheckMovieHeader(const unsigned char* pBytes, unsigned int uSize, unsigned int uSegmentLength,
                      MovieHeaderInfo* pInfo, const char** ppcReason);

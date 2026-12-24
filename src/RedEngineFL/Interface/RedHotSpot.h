@@ -1,6 +1,7 @@
 #pragma once
 
 #include <stddef.h>
+#include <string.h>
 
 class PblMatrix;
 
@@ -23,6 +24,9 @@ protected:
     void SetContext(const PblMatrix& mContext);
 
 public:
+
+    void SetScreenBox(const float* pfBox);
+    void ClearContext() { memset(m_mWorld, 0, sizeof(m_mWorld)); }
 
     bool IsPointInside(float fX, float fY) const;
 

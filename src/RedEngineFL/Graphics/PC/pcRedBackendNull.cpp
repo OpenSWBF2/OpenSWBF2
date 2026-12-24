@@ -854,6 +854,11 @@ long RedBackendNull::Unlock(RedGpuVertexBuffer* pBuffer)
     return UnlockBuffer(Null(pBuffer));
 }
 
+long RedBackendNull::ReadBuffer(RedGpuVertexBuffer*, unsigned int, unsigned int, void*)
+{
+    return RED_ERR_INVALIDCALL;
+}
+
 long RedBackendNull::Lock(RedGpuIndexBuffer* pBuffer, unsigned int, unsigned int, void** ppData, unsigned long)
 {
     return LockBuffer(Null(pBuffer), ppData);

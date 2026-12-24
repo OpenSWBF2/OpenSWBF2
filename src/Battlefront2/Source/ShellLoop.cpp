@@ -8,6 +8,10 @@
 #include "GameMovie.h"
 #include "GameState.h"
 #include "LoadUtil.h"
+#include "Mods.h"
+#include "RedEngineFL/Interface/RedFont.h"
+#include "PebbleFL/Common/PblChunk.h"
+#include "PebbleFL/Common/PblFile.h"
 #include "LuaHelper.h"
 #include "LuaScript.h"
 #include "MissionPlayList.h"
@@ -134,6 +138,22 @@ int ShellLoop::Init()
     ObjectiveManager::Init();
     PAManager::Create();
     LoadUtil::ReadRequiredDataFile("shell.lvl");
+    const char* pcShellLvl = Mods::ShellLvlPath();
+    if (pcShellLvl)
+    {
+        static const unsigned int kaShellTexIds[1] = { CHUNK_ID('t', 'e', 'x', '_') };
+        PblFile file;
+        if (file.Open(pcShellLvl, false, false, true))
+        {
+            LoadUtil::ReadDataFile(file, kaShellTexIds, 1, 0, 0, 0);
+            file.Close();
+            RedFont::PostCommonInit();
+        }
+        else
+        {
+            LOG(LogLoad, Warning, "Shell mod lvl %s could not be opened", pcShellLvl);
+        }
+    }
 
     LuaHelper::InitState();
     lua_setgcthreshold(LuaHelper::mState, 0x400);
@@ -180,6 +200,10 @@ int ShellLoop::Init()
     LuaHelper::SetGlobal("gMovieAttractMode");
 
     ifScript = new LuaScript;
+    if (pcShellLvl)
+    {
+        ifScript->LoadScript("console_pc");
+    }
     ifScript->LoadScript("shell_interface");
 
     if (sLegalShowtype == eLEGALSCREENS_SHOWFAST)

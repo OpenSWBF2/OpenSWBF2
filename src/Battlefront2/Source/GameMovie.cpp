@@ -187,6 +187,8 @@ void GameMovie::Open()
     }
 }
 
+static bool sOpenFailureLogged;
+
 // FUNCTION: SWBF2 0x00534590
 void GameMovie::Open(const char* const pszFile, const char* const pszName, const int iHeap1,
                      const int iHeap2, const bool, const unsigned int uiReadBufferSize,
@@ -214,7 +216,7 @@ void GameMovie::Open(const char* const pszFile, const char* const pszName, const
         }
 
         char szFullName[260];
-        LoadUtil::MakeFullName(pszPath, LoadUtil::FILE_TYPE_NONE, szFullName, 128, bDiscPrefix);
+        LoadUtil::MakeFullName(pszPath, LoadUtil::FILE_TYPE_NONE, szFullName, kFullNameChars, bDiscPrefix);
 
         if (sFilename)
         {
@@ -236,6 +238,15 @@ void GameMovie::Open(const char* const pszFile, const char* const pszName, const
                              uiReadSize, 3))
         {
             ++gMovieOpenFailures;
+            if (!sOpenFailureLogged)
+            {
+                sOpenFailureLogged = true;
+                LOG(LogCore, Warning, "Movie file rejected: %s", sFilename);
+            }
+        }
+        else
+        {
+            sOpenFailureLogged = false;
         }
     }
 }

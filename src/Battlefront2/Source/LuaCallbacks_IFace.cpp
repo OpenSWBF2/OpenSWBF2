@@ -32,6 +32,7 @@
 #include "NetGame.h"
 #include "PebbleFL/Common/PblFile.h"
 #include "GameState.h"
+#include "Mods.h"
 #include "GameLoop.h"
 #include "IFaceSoldierAnimator.h"
 #include "PlayerProfile.h"
@@ -64,6 +65,7 @@
 #include "Weapon.h"
 
 #include <ctype.h>
+#include <io.h>
 #include <math.h>
 #include <stdio.h>
 #include <time.h>
@@ -2366,12 +2368,61 @@ int ScriptCB_IsPopupOpen(lua_State* L)
     return 1;
 }
 
+static const unsigned int SHELL_STATE = 0x11e1fc01;
+
+static bool sShellMovieMissingLogged;
+
+static const char* ShellModMovie(const char* pcFile, char* pcOut, size_t uOut)
+{
+    const wchar_t* pcFolder = Mods::ShellFolder();
+    const char* pcLvl = Mods::ShellLvlPath();
+    if (GameState::GetState() != SHELL_STATE || !pcFolder || !pcLvl)
+    {
+        return 0;
+    }
+    const char* pcName = pcFile;
+    for (const char* p = pcFile; *p; ++p)
+    {
+        if (*p == '\\' || *p == '/' || *p == ':')
+        {
+            pcName = p + 1;
+        }
+    }
+    const char* pcLvlName = strrchr(pcLvl, '\\');
+    if (!*pcName || *pcName == '.' || !pcLvlName)
+    {
+        return 0;
+    }
+    wchar_t acWide[MAX_PATH];
+    if (_snwprintf_s(acWide, MAX_PATH, _TRUNCATE, L"%ls\\movies\\%hs", pcFolder, pcName) < 0)
+    {
+        return 0;
+    }
+    if (_waccess(acWide, 0) != 0)
+    {
+        if (!sShellMovieMissingLogged)
+        {
+            sShellMovieMissingLogged = true;
+            LOG(LogLoad, Warning, "Shell mod movie missing: %ls", acWide);
+        }
+        return 0;
+    }
+    if (_snprintf_s(pcOut, uOut, _TRUNCATE, "..\\..\\%.*s\\movies\\%s", (int)(pcLvlName - pcLvl), pcLvl, pcName) < 0 ||
+        strlen("data\\_lvl_pc\\") + strlen(pcOut) >= (size_t)GameMovie::kFullNameChars)
+    {
+        return 0;
+    }
+    return pcOut;
+}
+
 // FUNCTION: SWBF2 0x00585560
 int ScriptCB_OpenMovie(lua_State* L)
 {
     const char* pcSecond = luaL_checklstring(LuaHelper::mState, 2, 0);
     const char* pcFirst = luaL_checklstring(LuaHelper::mState, 1, 0);
-    GameMovie::Open(pcFirst, pcSecond, GameMemory::RunTimeHeap, GameMemory::RunTimeHeap);
+    char acModMovie[MAX_PATH];
+    const char* pcModMovie = ShellModMovie(pcFirst, acModMovie, sizeof(acModMovie));
+    GameMovie::Open(pcModMovie ? pcModMovie : pcFirst, pcSecond, GameMemory::RunTimeHeap, GameMemory::RunTimeHeap);
     return 0;
 }
 

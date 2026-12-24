@@ -3,6 +3,8 @@
 
 #include "RedEngineFL/Graphics/RedColor.h"
 
+#include <string.h>
+
 struct RedGpuBaseTexture
 {
 };
@@ -494,6 +496,7 @@ public:
     virtual long Unlock(RedGpuIndexBuffer* pBuffer) = 0;
     virtual unsigned long Release(RedGpuVertexBuffer* pBuffer) = 0;
     virtual unsigned long Release(RedGpuIndexBuffer* pBuffer) = 0;
+    virtual long ReadBuffer(RedGpuVertexBuffer* pBuffer, unsigned int uiOffset, unsigned int uiSize, void* pOut) = 0;
     virtual long CreateVertexDeclaration(const RedGpuVertexElement* pElements, RedGpuDecl** ppDecl) = 0;
     virtual unsigned long Release(RedGpuDecl* pDecl) = 0;
     virtual long CreateVertexShader(const unsigned long* pulFunction, RedGpuVertexShader** ppShader) = 0;

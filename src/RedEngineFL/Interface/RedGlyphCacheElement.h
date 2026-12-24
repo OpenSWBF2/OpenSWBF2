@@ -94,7 +94,8 @@ public:
         unsigned char texnum;
     };
 
-    static Quad s_aQuads[512];
+    static Quad* s_aQuads;
+    static unsigned int s_uiMaxQuads;
 
     const RedFont* m_pFont;
     BlendModeT m_eBlendMode;

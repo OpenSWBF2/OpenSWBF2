@@ -55,7 +55,7 @@ AVCodecContext* OpenCodec(const AVStream* pStream)
 
 MovieDecoder::MovieDecoder()
     : mpFormat(0), mpIo(0), mpVideo(0), mpAudio(0), mpPacket(0), mpVideoFrame(0), mpAudioFrame(0), mpAudioChunk(0),
-      miAudioStream(-1), miAudioChannels(0), miEndState(kMovieSourceMore), miHeap(-1)
+      miVideoStream(0), miAudioStream(-1), miAudioChannels(0), miEndState(kMovieSourceMore), miHeap(-1)
 {
     memset(&mSource, 0, sizeof(mSource));
     memset(&mSink, 0, sizeof(mSink));
@@ -128,19 +128,104 @@ int MovieDecoder::Open(const MovieByteSource& kSource, unsigned int uSegmentLeng
         return Fail(uFailures, ppcReason);
     }
     pFormat->pb = pIo;
-    if (avformat_open_input(&pFormat, "", av_find_input_format("bink"), 0) < 0)
+    const bool bMpegPs = pInfo->eContainer == MOVIE_CONTAINER_MPEGPS;
+    if (avformat_open_input(&pFormat, "", av_find_input_format(bMpegPs ? "mpeg" : "bink"), 0) < 0)
     {
         Close();
         return Fail(uFailures, ppcReason);
     }
     mpFormat = pFormat;
 
+    if (bMpegPs)
+    {
+        if (avformat_find_stream_info(pFormat, 0) < 0 || OpenMpegPsCodecs(pInfo) != kMovieOpenOk)
+        {
+            Close();
+            return Fail(uFailures, ppcReason);
+        }
+        return kMovieOpenOk;
+    }
     if (OpenCodecs() != kMovieOpenOk)
     {
         Close();
         return Fail(uFailures, ppcReason);
     }
     return kMovieOpenOk;
+}
+
+int MovieDecoder::OpenAudio(int iStream)
+{
+    AVFormatContext* pFormat = (AVFormatContext*)mpFormat;
+    AVCodecContext* pAudio = OpenCodec(pFormat->streams[iStream]);
+    if (!pAudio)
+    {
+        return kMovieOpenReject;
+    }
+    mpAudio = pAudio;
+    miAudioStream = iStream;
+    miAudioChannels = pAudio->ch_layout.nb_channels;
+    if (miAudioChannels < 1 || miAudioChannels > 2)
+    {
+        return kMovieOpenReject;
+    }
+    mpAudioChunk = (short*)av_malloc((size_t)kMovieAudioChunkFrames * miAudioChannels * sizeof(short));
+    if (!mpAudioChunk)
+    {
+        return kMovieOpenReject;
+    }
+    return kMovieOpenOk;
+}
+
+int MovieDecoder::AllocFrames()
+{
+    mpPacket = av_packet_alloc();
+    mpVideoFrame = av_frame_alloc();
+    mpAudioFrame = av_frame_alloc();
+    if (!mpPacket || !mpVideoFrame || !mpAudioFrame)
+    {
+        return kMovieOpenReject;
+    }
+    return kMovieOpenOk;
+}
+
+int MovieDecoder::OpenMpegPsCodecs(MovieHeaderInfo* pInfo)
+{
+    AVFormatContext* pFormat = (AVFormatContext*)mpFormat;
+    int iVideo = -1;
+    int iAudio = -1;
+    for (unsigned int i = 0; i < pFormat->nb_streams; ++i)
+    {
+        const int iType = pFormat->streams[i]->codecpar->codec_type;
+        if (iType == AVMEDIA_TYPE_VIDEO && iVideo < 0)
+        {
+            iVideo = (int)i;
+        }
+        else if (iType == AVMEDIA_TYPE_AUDIO && iAudio < 0)
+        {
+            iAudio = (int)i;
+        }
+    }
+    if (iVideo < 0)
+    {
+        return kMovieOpenReject;
+    }
+    mpVideo = OpenCodec(pFormat->streams[iVideo]);
+    if (!mpVideo)
+    {
+        return kMovieOpenReject;
+    }
+    miVideoStream = iVideo;
+    if (iAudio >= 0)
+    {
+        const unsigned int uRate = (unsigned int)pFormat->streams[iAudio]->codecpar->sample_rate;
+        if (uRate < kMovieMinRate || uRate > kMovieMaxRate || OpenAudio(iAudio) != kMovieOpenOk)
+        {
+            return kMovieOpenReject;
+        }
+        pInfo->uTracks = 1;
+        pInfo->uRate = uRate;
+    }
+    return AllocFrames();
 }
 
 int MovieDecoder::OpenCodecs()
@@ -159,34 +244,14 @@ int MovieDecoder::OpenCodecs()
     {
         if (pFormat->streams[i]->codecpar->codec_type == AVMEDIA_TYPE_AUDIO)
         {
-            AVCodecContext* pAudio = OpenCodec(pFormat->streams[i]);
-            if (!pAudio)
-            {
-                return kMovieOpenReject;
-            }
-            mpAudio = pAudio;
-            miAudioStream = (int)i;
-            miAudioChannels = pAudio->ch_layout.nb_channels;
-            if (miAudioChannels < 1 || miAudioChannels > 2)
-            {
-                return kMovieOpenReject;
-            }
-            mpAudioChunk = (short*)av_malloc((size_t)kMovieAudioChunkFrames * miAudioChannels * sizeof(short));
-            if (!mpAudioChunk)
+            if (OpenAudio((int)i) != kMovieOpenOk)
             {
                 return kMovieOpenReject;
             }
             break;
         }
     }
-    mpPacket = av_packet_alloc();
-    mpVideoFrame = av_frame_alloc();
-    mpAudioFrame = av_frame_alloc();
-    if (!mpPacket || !mpVideoFrame || !mpAudioFrame)
-    {
-        return kMovieOpenReject;
-    }
-    return kMovieOpenOk;
+    return AllocFrames();
 }
 
 int __cdecl MovieDecoder::ReadCb(void* pOpaque, unsigned char* pBuf, int iSize)
@@ -233,6 +298,16 @@ int MovieDecoder::DecodeAudioPacket()
         {
             return iResult;
         }
+        if (pFrame->format == AV_SAMPLE_FMT_S16P)
+        {
+            const int iResult16 = FeedS16Planar(pFrame);
+            av_frame_unref(pFrame);
+            if (iResult16 < 0)
+            {
+                return iResult16;
+            }
+            continue;
+        }
         const int iPlanar = pFrame->format == AV_SAMPLE_FMT_FLTP ? 1 : 0;
         if ((!iPlanar && pFrame->format != AV_SAMPLE_FMT_FLT) || pFrame->ch_layout.nb_channels != miAudioChannels ||
             pFrame->nb_samples < 0)
@@ -260,6 +335,34 @@ int MovieDecoder::DecodeAudioPacket()
         }
         av_frame_unref(pFrame);
     }
+}
+
+int MovieDecoder::FeedS16Planar(void* pAvFrame)
+{
+    const AVFrame* pFrame = (const AVFrame*)pAvFrame;
+    if (pFrame->ch_layout.nb_channels != miAudioChannels || pFrame->nb_samples < 0)
+    {
+        return AVERROR_INVALIDDATA;
+    }
+    const unsigned int uSamples = (unsigned int)pFrame->nb_samples;
+    for (unsigned int uDone = 0; uDone < uSamples;)
+    {
+        const unsigned int uChunk = uSamples - uDone < kMovieAudioChunkFrames ? uSamples - uDone : kMovieAudioChunkFrames;
+        for (int c = 0; c < miAudioChannels; ++c)
+        {
+            const short* pPlane = (const short*)pFrame->extended_data[c] + uDone;
+            for (unsigned int s = 0; s < uChunk; ++s)
+            {
+                mpAudioChunk[(size_t)s * miAudioChannels + c] = pPlane[s];
+            }
+        }
+        if (mSink.Feed)
+        {
+            mSink.Feed(mSink.pContext, mpAudioChunk, uChunk);
+        }
+        uDone += uChunk;
+    }
+    return 0;
 }
 
 int MovieDecoder::DecodeVideoFrame(MovieFrame* pOut)
@@ -301,7 +404,7 @@ int MovieDecoder::DecodeFrame(MovieFrame* pOut)
             }
             continue;
         }
-        if (pPacket->stream_index != 0)
+        if (pPacket->stream_index != miVideoStream)
         {
             av_packet_unref(pPacket);
             continue;
@@ -345,6 +448,11 @@ void MovieDecoder::SetAudioSink(const MovieAudioSink& kSink)
 int MovieDecoder::AudioChannels() const
 {
     return miAudioChannels;
+}
+
+const char* MovieDecoder::AudioCodecName() const
+{
+    return mpAudio ? ((const AVCodecContext*)mpAudio)->codec->name : "none";
 }
 
 int MovieDecoder::ProbeScore() const
@@ -408,6 +516,7 @@ void MovieDecoder::Close()
     mpAudioFrame = 0;
     mpAudioChunk = 0;
     memset(&mSink, 0, sizeof(mSink));
+    miVideoStream = 0;
     miAudioStream = -1;
     miAudioChannels = 0;
 }

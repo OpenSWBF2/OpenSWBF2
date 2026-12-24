@@ -35,6 +35,50 @@ int NeedMore(unsigned long long u64Needed, MovieHeaderInfo* pInfo)
     return kMovieHeaderNeedMore;
 }
 
+int CheckMpegPsHeader(const unsigned char* pBytes, unsigned int uSize, unsigned int uSegmentLength,
+                      MovieHeaderInfo* pInfo, const char** ppcReason)
+{
+    static const unsigned int kauFpsNum[9] = {0, 24000, 24, 25, 30000, 30, 50, 60000, 60};
+    static const unsigned int kauFpsDen[9] = {0, 1001, 1, 1, 1001, 1, 1, 1001, 1};
+    const unsigned int uPeek = uSegmentLength < kMovieMpegPsPeek ? uSegmentLength : kMovieMpegPsPeek;
+    const unsigned int uScan = uSize < uPeek ? uSize : uPeek;
+    for (unsigned int i = 4; i + 8 <= uScan; ++i)
+    {
+        if (pBytes[i] != 0 || pBytes[i + 1] != 0 || pBytes[i + 2] != 1 || pBytes[i + 3] != 0xB3)
+        {
+            continue;
+        }
+        const unsigned int uWidth = ((unsigned int)pBytes[i + 4] << 4) | ((unsigned int)pBytes[i + 5] >> 4);
+        const unsigned int uHeight = (((unsigned int)pBytes[i + 5] & 0x0F) << 8) | (unsigned int)pBytes[i + 6];
+        const unsigned int uRateCode = (unsigned int)pBytes[i + 7] & 0x0F;
+        if (uWidth < 1 || uWidth > kMovieMaxWidth)
+        {
+            return Reject("width", ppcReason);
+        }
+        if (uHeight < 1 || uHeight > kMovieMaxHeight)
+        {
+            return Reject("height", ppcReason);
+        }
+        if (uRateCode < 1 || uRateCode > 8)
+        {
+            return Reject("fps", ppcReason);
+        }
+        pInfo->eContainer = MOVIE_CONTAINER_MPEGPS;
+        pInfo->uWidth = uWidth;
+        pInfo->uHeight = uHeight;
+        pInfo->uFpsNum = kauFpsNum[uRateCode];
+        pInfo->uFpsDen = kauFpsDen[uRateCode];
+        pInfo->uFrames = kMovieMpegPsFrames;
+        pInfo->uFileSize = uSegmentLength;
+        return kMovieHeaderOk;
+    }
+    if (uSize < uPeek)
+    {
+        return NeedMore(uPeek, pInfo);
+    }
+    return Reject("sequence", ppcReason);
+}
+
 }
 
 int CheckMovieHeader(const unsigned char* pBytes, unsigned int uSize, unsigned int uSegmentLength,
@@ -46,6 +90,10 @@ int CheckMovieHeader(const unsigned char* pBytes, unsigned int uSize, unsigned i
     if (uSize < 4)
     {
         return NeedMore(4, pInfo);
+    }
+    if (pBytes[0] == 0 && pBytes[1] == 0 && pBytes[2] == 1 && pBytes[3] == 0xBA)
+    {
+        return CheckMpegPsHeader(pBytes, uSize, uSegmentLength, pInfo, ppcReason);
     }
     if (pBytes[0] != 'B' || pBytes[1] != 'I' || pBytes[2] != 'K')
     {

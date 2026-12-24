@@ -106,6 +106,8 @@ public:
                                 float fBottom, float* pfBox, float* pfShadow);
     static void ProjectPoint(const PblMatrix& mContext, float fLocalX, float fLocalY, float& rfX,
                              float& rfY, float& rfShadowX, float& rfShadowY);
+    static bool ProjectWorldPoint(const PblMatrix& mViewProj, const PblVector3& vWorld, float fShift, float& rfX,
+                                  float& rfY);
     static bool ProjectModelBox(Red3DModelElementLite& rModel, const PblMatrix& mContext,
                                 float* pfBox);
     static bool ProjectModelBox(Red3DModelElementLite& rModel, const PblMatrix& mContext,

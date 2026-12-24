@@ -1,0 +1,137 @@
+Subject: [PATCH] avformat/mpeg: demux PS2 PSS SShd audio from private stream 1
+
+Sony PS2 PSS program streams carry PCM audio in private stream 1 packets
+with substream id 0xff, a sub id 0xa0 or 0xa1 and a two-byte track id,
+followed in the first packet by an SShd header (size 0x18, format,
+sample rate, channels, per-channel interleave) and an SSbd chunk header.
+The interleaved data runs across packets, so it is buffered and returned
+in packets of one interleave block per channel, as the ads demuxer does
+for the same header in a raw file. Each sub id and track id is a track
+of its own, so only the first one with a valid header is demuxed and
+packets of any other track are skipped. Only format 1 (PCM16LE) with one or
+two channels is accepted; anything else is skipped as before.
+---
+diff --git a/libavformat/mpeg.c b/libavformat/mpeg.c
+--- a/libavformat/mpeg.c
++++ b/libavformat/mpeg.c
+@@ -22,6 +22,7 @@
+ #include "config_components.h"
+ 
+ #include "libavutil/channel_layout.h"
++#include "libavutil/intreadwrite.h"
+ #include "libavutil/mem.h"
+ #include "avformat.h"
+ #include "avio_internal.h"
+@@ -129,6 +130,10 @@
+     int dvd;
+     int imkh_cctv;
+     int raw_ac3;
++    AVStream *sshd_st;
++    uint8_t *sshd_buf;
++    int sshd_len;
++    int sshd_key;
+ } MpegDemuxContext;
+ 
+ static int mpegps_read_header(AVFormatContext *s)
+@@ -494,10 +499,78 @@
+     int64_t pts, dts, dummy_pos; // dummy_pos is needed for the index building to work
+ 
+ redo:
++    if (m->sshd_st && m->sshd_len >= m->sshd_st->codecpar->block_align) {
++        int block = m->sshd_st->codecpar->block_align;
++
++        if ((ret = av_new_packet(pkt, block)) < 0)
++            return ret;
++        memcpy(pkt->data, m->sshd_buf, block);
++        m->sshd_len -= block;
++        memmove(m->sshd_buf, m->sshd_buf + block, m->sshd_len);
++        pkt->stream_index = m->sshd_st->index;
++        return 0;
++    }
++
+     len = mpegps_read_pes_header(s, &dummy_pos, &startcode, &pts, &dts);
+     if (len < 0)
+         return len;
+ 
++    if (startcode == 0xff) {
++        uint8_t hdr[0x28];
++        int key;
++
++        if (len < 3)
++            goto skip;
++        ret = ffio_read_size(s->pb, hdr, 3);
++        if (ret < 0)
++            return ret;
++        len -= 3;
++        if ((hdr[0] & 0xfe) != 0xa0)
++            goto skip;
++        key = AV_RB24(hdr);
++        if (m->sshd_st && key != m->sshd_key)
++            goto skip;
++        if (!m->sshd_st) {
++            unsigned rate, channels, interleave;
++
++            if (len < 0x28)
++                goto skip;
++            ret = ffio_read_size(s->pb, hdr, 0x28);
++            if (ret < 0)
++                return ret;
++            len -= 0x28;
++            rate       = AV_RL32(hdr + 0x0c);
++            channels   = AV_RL32(hdr + 0x10);
++            interleave = AV_RL32(hdr + 0x14);
++            if (memcmp(hdr, "SShd", 4) || AV_RL32(hdr + 0x04) != 0x18 ||
++                AV_RL32(hdr + 0x08) != 1 || memcmp(hdr + 0x20, "SSbd", 4) ||
++                rate < 1 || rate > 192000 || channels < 1 || channels > 2 ||
++                interleave < 2 || interleave > 0x10000 || (interleave & 1))
++                goto skip;
++            st = avformat_new_stream(s, NULL);
++            if (!st)
++                return AVERROR(ENOMEM);
++            m->sshd_buf = av_malloc(channels * interleave + 0x10000);
++            if (!m->sshd_buf)
++                return AVERROR(ENOMEM);
++            st->id                              = startcode;
++            st->codecpar->codec_type            = AVMEDIA_TYPE_AUDIO;
++            st->codecpar->codec_id              = AV_CODEC_ID_PCM_S16LE_PLANAR;
++            st->codecpar->sample_rate           = rate;
++            st->codecpar->ch_layout.nb_channels = channels;
++            st->codecpar->block_align           = channels * interleave;
++            m->sshd_st = st;
++            m->sshd_key = key;
++        }
++        if (m->sshd_st->discard >= AVDISCARD_ALL)
++            goto skip;
++        ret = ffio_read_size(s->pb, m->sshd_buf + m->sshd_len, len);
++        if (ret < 0)
++            return ret;
++        m->sshd_len += len;
++        goto redo;
++    }
++
+     if (startcode >= 0x80 && startcode <= 0xcf) {
+         if (len < 4)
+             goto skip;
+@@ -701,6 +774,14 @@
+     return dts;
+ }
+ 
++static int mpegps_read_close(AVFormatContext *s)
++{
++    MpegDemuxContext *m = s->priv_data;
++
++    av_freep(&m->sshd_buf);
++    return 0;
++}
++
+ const FFInputFormat ff_mpegps_demuxer = {
+     .p.name         = "mpeg",
+     .p.long_name    = NULL_IF_CONFIG_SMALL("MPEG-PS (MPEG-2 Program Stream)"),
+@@ -709,6 +790,7 @@
+     .read_probe     = mpegps_probe,
+     .read_header    = mpegps_read_header,
+     .read_packet    = mpegps_read_packet,
++    .read_close     = mpegps_read_close,
+     .read_timestamp = mpegps_read_dts,
+ };
+ 

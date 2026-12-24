@@ -390,6 +390,86 @@ int build_lvls(int argc, char** argv)
     }
 }
 
+static void chunk(std::string& out, const char* tag, const std::string& payload)
+{
+    if (payload.size() > UINT32_MAX) fail("chunk exceeds 32-bit size");
+    out.append(tag, 4);
+    put_word(out, static_cast<uint32_t>(payload.size()));
+    out += payload;
+    out.append((4 - out.size() % 4) % 4, '\0');
+}
+
+static void list_lua(const std::string& dir, std::map<std::string, std::string>& scripts)
+{
+    WIN32_FIND_DATAA found;
+    HANDLE h = FindFirstFileA((dir + "\\*.lua").c_str(), &found);
+    if (h == INVALID_HANDLE_VALUE) {
+        if (GetLastError() == ERROR_FILE_NOT_FOUND || GetLastError() == ERROR_PATH_NOT_FOUND) return;
+        fail("cannot list " + dir);
+    }
+    do {
+        if (found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
+        std::string name = found.cFileName;
+        if (lower(name.substr(name.size() - 4)) != ".lua") continue;
+        std::string stem = name.substr(0, name.size() - 4);
+        if (stem.empty() || !scripts.insert(std::make_pair(stem, dir + "\\" + name)).second)
+            fail("duplicate script name " + stem);
+    } while (FindNextFileA(h, &found));
+    DWORD error = GetLastError();
+    FindClose(h);
+    if (error != ERROR_NO_MORE_FILES) fail("cannot finish listing " + dir);
+}
+
+int build_modlvl(int argc, char** argv)
+{
+    try {
+        std::string scripts_dir, assets, out;
+        for (int i = 0; i < argc; ++i) {
+            std::string arg = argv[i];
+            if (arg == "--scripts" && i + 1 < argc) scripts_dir = argv[++i];
+            else if (arg == "--assets" && i + 1 < argc) assets = argv[++i];
+            else if (arg == "--out" && i + 1 < argc) out = argv[++i];
+            else fail("usage: LuaCompiler modlvl --scripts dir --assets file --out file");
+        }
+        if (scripts_dir.empty() || assets.empty() || out.empty()) fail("scripts, assets and out are required");
+        std::map<std::string, std::string> scripts;
+        list_lua(scripts_dir + "\\shell", scripts);
+        list_lua(scripts_dir + "\\common", scripts);
+        if (scripts.empty()) fail("no scripts under " + scripts_dir);
+        std::string payload;
+        for (std::map<std::string, std::string>::const_iterator it = scripts.begin(); it != scripts.end(); ++it) {
+            std::string compiled;
+            if (compile_lua_bytes(it->second, compiled)) fail("compile failed for " + it->second);
+            if (compiled.empty()) fail("compiler returned empty bytecode");
+            compiled += '\0';
+            std::string body;
+            chunk(body, "NAME", it->first + '\0');
+            chunk(body, "INFO", std::string(1, '\1'));
+            chunk(body, "BODY", compiled);
+            chunk(payload, "scr_", body);
+        }
+        std::string asset_bytes = read_file(assets);
+        Node asset_root = parse(asset_bytes, 0, asset_bytes.size());
+        if (asset_root.tag != "ucfb" || asset_root.next != asset_bytes.size()) fail("invalid assets root ucfb");
+        payload += asset_bytes.substr(asset_root.payload, asset_root.finish - asset_root.payload);
+        std::string output;
+        chunk(output, "ucfb", payload);
+        Node check = parse(output, 0, output.size());
+        if (check.tag != "ucfb" || check.next != output.size() ||
+            check.children.size() != scripts.size() + asset_root.children.size())
+            fail("rebuilt mod lvl invalid");
+        size_t slash = out.find_last_of("/\\");
+        if (slash != std::string::npos) ensure_dir(out.substr(0, slash));
+        atomic_write(out, output);
+        printf("modlvl: wrote %s (%u scripts, %u asset chunks)\n", out.c_str(),
+               static_cast<unsigned>(scripts.size()), static_cast<unsigned>(asset_root.children.size()));
+        return 0;
+    } catch (const std::exception& e) {
+        fprintf(stderr, "modlvl: %s\n", e.what());
+        return 1;
+    }
+}
+
 // The exported build stages only into its own output tree. Directory links are
 // checked against their resolved retail target before they are reused or removed.
 static std::string final_directory(const std::string& path)
