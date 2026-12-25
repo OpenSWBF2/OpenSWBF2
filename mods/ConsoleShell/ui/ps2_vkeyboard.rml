@@ -1,0 +1,45 @@
+<rml>
+<head>
+<link type="text/rcss" href="console.rcss"/>
+</head>
+<body data-model="ps2_vkeyboard" data-attr-class="v.lay">
+<div id="title" class="kt text gamefont_large" data-if="v.st_show" data-style---ink="v.st_show ? v.st_ink : '#FFFFFF'">{{v.st_text}}</div>
+<div id="buttons" class="kb" data-if="v.kb_show" data-style-opacity="v.kb_show ? v.kb_a : 1">
+<div class="kb-box" data-style-left="v.kb_show ? v.kb_x : '0dp'" data-style-top="v.kb_show ? v.kb_y : '0dp'" data-style-width="v.kb_show ? v.kb_w : '0dp'" data-style-height="v.kb_show ? v.kb_h : '0dp'">
+<div class="sk sk-tl"></div><div class="sk sk-t"></div><div class="sk sk-tr"></div>
+<div class="sk sk-l"></div><div class="sk sk-c"></div><div class="sk sk-r"></div>
+<div class="sk sk-bl"></div><div class="sk sk-b"></div><div class="sk sk-br"></div>
+</div>
+<div id="DisplayStringBG" class="kb-box" data-if="v.dbg_show" data-style-left="v.dbg_show ? v.dbg_x : '0dp'" data-style-top="v.dbg_show ? v.dbg_y : '0dp'" data-style-width="v.dbg_show ? v.dbg_w : '0dp'" data-style-height="v.dbg_show ? v.dbg_h : '0dp'">
+<div class="sk sk-tl"></div><div class="sk sk-t"></div><div class="sk sk-tr"></div>
+<div class="sk sk-l"></div><div class="sk sk-c"></div><div class="sk sk-r"></div>
+<div class="sk sk-bl"></div><div class="sk sk-b"></div><div class="sk sk-br"></div>
+</div>
+<div id="Cursor" class="kb-box kcur" data-if="v.kc_show" data-style-left="v.kc_show ? v.kc_x : '0dp'" data-style-top="v.kc_show ? v.kc_y : '0dp'" data-style-width="v.kc_show ? v.kc_w : '0dp'" data-style-height="v.kc_show ? v.kc_h : '0dp'" data-style---ink="v.kc_show ? v.kc_ink : '#FFFFFF'">
+<div class="sk sk-tl"></div><div class="sk sk-t"></div><div class="sk sk-tr"></div>
+<div class="sk sk-l"></div><div class="sk sk-c"></div><div class="sk sk-r"></div>
+<div class="sk sk-bl"></div><div class="sk sk-b"></div><div class="sk sk-br"></div>
+</div>
+<div class="kh" data-for="k : v.keys" data-attr-id="'k_' + k.id" data-style-left="k.hx" data-style-top="k.hy" data-style-width="k.hw" data-style-height="k.hh"></div>
+<div class="vkey text gamefont_medium" data-for="k : v.keys" data-style-left="k.x" data-style-top="k.y" data-style-width="k.w" data-style-opacity="k.a" data-style---ink="k.ink">{{k.text}}</div>
+<div id="DisplayString" class="kb-ds" data-if="v.ds_show" data-style-left="v.ds_show ? v.ds_x : '0dp'" data-style-top="v.ds_show ? v.ds_y : '0dp'" data-style-width="v.ds_show ? v.ds_w : '0dp'" data-style-height="v.ds_show ? v.ds_h : '0dp'"><div class="kb-dt text" data-class-gamefont_large="v.ds_f == 1" data-class-gamefont_medium="v.ds_f == 2" data-class-gamefont_small="v.ds_f == 3" data-class-gamefont_tiny="v.ds_f == 4" data-style-transform="v.ds_show ? v.ds_sx : 'none'" data-style---ink="v.ds_show ? v.ds_ink : '#FFFFFF'">{{v.ds_text}}</div></div>
+<div class="hb text gamefont_medium" data-for="b : v.hbuttons" data-style-visibility="b.show ? 'visible' : 'hidden'" data-attr-id="'vb_' + b.id" data-style-left="b.x" data-style-top="b.y" data-style-width="b.w" data-style-height="b.h" data-style-opacity="b.a" data-style---ink="b.ink">{{b.text}}</div>
+</div>
+<div id="deletegroup" data-if="v.pd_show">
+<div class="prompt picon pback plow" data-if="v.pd_ic" data-style-decorator="v.pd_ic ? ('image(lvl:' + v.pd_tex + ' fill)') : 'none'"></div>
+<div class="prompt pback plow text gamefont_small" data-class-key="!v.pd_ic">{{v.pd_text}}</div>
+</div>
+<div id="modegroup" data-if="v.pm_show">
+<div class="prompt picon paccept plow" data-if="v.pm_ic" data-style-decorator="v.pm_ic ? ('image(lvl:' + v.pm_tex + ' fill)') : 'none'"></div>
+<div class="prompt paccept plow text gamefont_small" data-class-key="!v.pm_ic">{{v.pm_text}}</div>
+</div>
+<div id="Helptext_Back" data-if="v.pb_show">
+<div class="prompt picon pback" data-if="v.pb_ic" data-style-decorator="v.pb_ic ? ('image(lvl:' + v.pb_tex + ' fill)') : 'none'"></div>
+<div class="prompt pback text gamefont_small" data-class-key="!v.pb_ic">{{v.pb_text}}</div>
+</div>
+<div id="Helptext_Accept" data-if="v.pa_show">
+<div class="prompt picon paccept" data-if="v.pa_ic" data-style-decorator="v.pa_ic ? ('image(lvl:' + v.pa_tex + ' fill)') : 'none'"></div>
+<div class="prompt paccept text gamefont_small" data-class-key="!v.pa_ic">{{v.pa_text}}</div>
+</div>
+</body>
+</rml>

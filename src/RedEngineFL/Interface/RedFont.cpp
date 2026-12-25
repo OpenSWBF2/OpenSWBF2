@@ -17,9 +17,8 @@ void __cdecl PblTraceP(const char* Format, ...);
 RedVariableWidthFont* s_SpecialFont;
 
 static const unsigned int kGlyphTextSlots = 32;
-static const unsigned int kGlyphTextChars = 32;
 static const unsigned short kGlyphTextBase = 0xE000;
-static unsigned short s_aausGlyphText[kGlyphTextSlots][kGlyphTextChars];
+static unsigned short s_aausGlyphText[kGlyphTextSlots][RedFont::kGlyphTextChars];
 static bool s_bGlyphText;
 
 void RedFont::ClearGlyphText()

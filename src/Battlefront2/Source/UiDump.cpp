@@ -164,6 +164,8 @@ bool sbPrepPause;
 bool sbStateRan;
 bool sbReady;
 unsigned int suReadyCount;
+bool sbRebase;
+unsigned int suRebaseCount;
 bool sbPopupOpened;
 char sacStateError[256];
 unsigned int suSpawnTurn;
@@ -273,6 +275,17 @@ void F6Array(FILE* pFile, const float* pfValues, int iCount)
     {
         Comma(pFile, i);
         F6(pFile, pfValues[i]);
+    }
+    fputc(']', pFile);
+}
+
+void G9Array(FILE* pFile, const float* pfValues, int iCount)
+{
+    fputc('[', pFile);
+    for (int i = 0; i < iCount; ++i)
+    {
+        Comma(pFile, i);
+        Float(pFile, pfValues[i], "%.9g");
     }
     fputc(']', pFile);
 }
@@ -1957,7 +1970,14 @@ const void* ResolveMirror(lua_State* L, const char* pcTable, const char* pcId, c
     }
     else if (strcmp(acKind, "sl") == 0)
     {
+        const int iTop = lua_gettop(L);
         bFound = FormItem(L, pcTable, "sliders", pcRest, pcPath, uiCap);
+        if (!bFound)
+        {
+            lua_settop(L, iTop);
+            bFound = Global(L, pcTable) && Field(L, "sliders") && Field(L, pcRest) && Field(L, "sliderbg");
+            snprintf(pcPath, uiCap, "%s.sliders.%s.sliderbg", pcTable, pcRest);
+        }
     }
     else if (strcmp(acKind, "rb") == 0)
     {
@@ -1972,9 +1992,17 @@ const void* ResolveMirror(lua_State* L, const char* pcTable, const char* pcId, c
                      Append(pcPath, uiCap, ".radiobutton", 0, 0);
         }
     }
-    else if (strcmp(acKind, "li") == 0 && Digits(pcRest))
+    else if ((strcmp(acKind, "li") == 0 || strcmp(acKind, "lh") == 0) && Digits(pcRest))
     {
-        if (OpenList(L, pcTable, pcPath, uiCap))
+        const int iTop = lua_gettop(L);
+        bool bList = OpenList(L, pcTable, pcPath, uiCap);
+        if (!bList)
+        {
+            lua_settop(L, iTop);
+            bList = Global(L, pcTable) && Field(L, "listbox");
+            snprintf(pcPath, uiCap, "%s.listbox", pcTable);
+        }
+        if (bList)
         {
             const int iList = lua_gettop(L);
             int iFirst = 1;
@@ -1990,6 +2018,10 @@ const void* ResolveMirror(lua_State* L, const char* pcTable, const char* pcId, c
             lua_settop(L, iList);
             const int iRow = atoi(pcRest) - iFirst + 1;
             bFound = iRow >= 1 && Index(L, iRow) && Append(pcPath, uiCap, "[%d]", 0, iRow);
+            if (bFound && acKind[1] == 'h')
+            {
+                bFound = Field(L, "slider") && Field(L, "sliderbg") && Append(pcPath, uiCap, ".slider.sliderbg", 0, 0);
+            }
         }
     }
     else if (strcmp(acKind, "ls") == 0 && strcmp(pcRest, "bar") == 0)
@@ -2271,7 +2303,7 @@ struct RmlVisitor : UiSystem::UiDocVisitor
             }
         }
         fputs(",\"transform\":", pFile);
-        F6Array(pFile, afMatrix, 16);
+        G9Array(pFile, afMatrix, 16);
     }
 
     void Walk(Rml::Element* pElement, int iParent, const char* pcTable, bool bDocVisible)
@@ -2331,10 +2363,17 @@ struct RmlVisitor : UiSystem::UiDocVisitor
         Bool(pFile, bDocVisible && pElement->IsVisible(true));
         fputs(",\"opacity\":", pFile);
         F6(pFile, pElement->GetComputedValues().opacity());
+        const Rml::Colourb kBackground = pElement->GetComputedValues().background_color();
+        fprintf(pFile, ",\"background\":[%d,%d,%d,%d]", kBackground.red, kBackground.green, kBackground.blue,
+                kBackground.alpha);
+        fputs(",\"pointer_events\":", pFile);
+        Str(pFile, pElement->GetComputedValues().pointer_events() == Rml::Style::PointerEvents::None ? "none" : "auto");
         if (Rml::ElementText* pText = dynamic_cast<Rml::ElementText*>(pElement))
         {
             fputs(",\"text\":", pFile);
             Str(pFile, pText->GetText().c_str());
+            fputs(",\"face\":", pFile);
+            Str(pFile, UiSystem::FaceName(pText));
             fputs(",\"lines\":[", pFile);
             const Rml::ElementText::LineList& kLines = pText->GetLines();
             for (size_t i = 0; i < kLines.size(); ++i)
@@ -3044,11 +3083,6 @@ void ExpandAll()
             SetStatus(*pItem, "skipped", 0);
             pItem->pcReason = "duplicate name";
         }
-        else if (SkipReason(pItem->acName))
-        {
-            SetStatus(*pItem, "skipped", 0);
-            pItem->pcReason = SkipReason(pItem->acName);
-        }
     }
 }
 
@@ -3109,6 +3143,27 @@ bool HookDefined(const char* pcName)
     const bool bFunction = lua_isfunction(L, -1) != 0;
     lua_pop(L, 1);
     return bFunction;
+}
+
+bool StateUnskips(const char* pcScreen)
+{
+    lua_State* L = LuaHelper::mState;
+    if (!L)
+    {
+        return false;
+    }
+    lua_pushstring(L, "gUiDumpUnskip");
+    lua_rawget(L, LUA_GLOBALSINDEX);
+    bool bUnskip = false;
+    if (lua_istable(L, -1))
+    {
+        lua_pushstring(L, pcScreen);
+        lua_rawget(L, -2);
+        bUnskip = lua_toboolean(L, -1) != 0;
+        lua_pop(L, 1);
+    }
+    lua_pop(L, 1);
+    return bUnskip;
 }
 
 int CallHook(const char* pcName, const char* pcScreen, const char* pcPopup, bool* pbResult)
@@ -3336,7 +3391,7 @@ void StartItem()
         ++suCur;
         return;
     }
-    if (SkipReason(kItem.acScreen))
+    if (SkipReason(kItem.acScreen) && !StateUnskips(kItem.acScreen))
     {
         SetStatus(kItem, "skipped", 0);
         kItem.pcReason = SkipReason(kItem.acScreen);
@@ -3876,6 +3931,44 @@ bool RunStep()
     return StepFailed(kItem, acVerb, "unknown step, use hover, click, press, release, wheel, key, text, leave, wait or shot");
 }
 
+bool NeedsRebase()
+{
+    return !sbMission && suCur < suItems && SkipReason(sacBase) &&
+           !(Same(saItems[suCur].acScreen, sacBase) && StateUnskips(sacBase));
+}
+
+void WaitRebase(const char* pcCur)
+{
+    if (++suRebaseCount >= kReadyCap)
+    {
+        LOG(LogCore, Error, "UiDump base %s did not leave after %u updates", sacBase, kReadyCap);
+        for (unsigned int i = suCur; i < suItems; ++i)
+        {
+            if (!saItems[i].acStatus[0])
+            {
+                SetStatus(saItems[i], "skipped", "base_lost");
+            }
+        }
+        siExitCode = kExitFailed;
+        sbRebase = false;
+        Finish();
+        return;
+    }
+    if (!Quiet() || SkipReason(pcCur) || strcmp(pcCur, sacLast) != 0)
+    {
+        strlcpy(sacLast, pcCur, sizeof(sacLast));
+        suCount = 0;
+        return;
+    }
+    if (++suCount >= kBaseStable)
+    {
+        strlcpy(sacBase, pcCur, sizeof(sacBase));
+        LOG(LogCore, Inform, "UiDump base %s", sacBase);
+        sbRebase = false;
+        seStep = STEP_NEXT;
+    }
+}
+
 }
 
 void Tick(bool bMission)
@@ -3906,6 +3999,11 @@ void Tick(bool bMission)
     switch (seStep)
     {
     case STEP_WAIT_BASE:
+        if (sbRebase)
+        {
+            WaitRebase(pcCur);
+            return;
+        }
         if (!Quiet() || strcmp(pcCur, sacLast) != 0)
         {
             strlcpy(sacLast, pcCur, sizeof(sacLast));
@@ -3938,6 +4036,16 @@ void Tick(bool bMission)
     case STEP_NEXT:
         while (seStep == STEP_NEXT && suCur < suItems)
         {
+            if (NeedsRebase())
+            {
+                LOG(LogCore, Inform, "UiDump base %s is a startup screen, waiting for the next base", sacBase);
+                sbRebase = true;
+                suRebaseCount = 0;
+                suCount = 0;
+                sacLast[0] = 0;
+                seStep = STEP_WAIT_BASE;
+                return;
+            }
             const unsigned int uiBefore = suCur;
             StartItem();
             if (suCur != uiBefore)

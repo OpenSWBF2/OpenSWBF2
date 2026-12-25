@@ -2,10 +2,11 @@
 
 #include <string>
 
-class RedFont;
+#include "RedEngineFL/Interface/RedFont.h"
 
 namespace Rml
 {
+class Element;
 class ElementDocument;
 }
 
@@ -116,9 +117,11 @@ bool SetText(int iHandle, const char* pcKey, const unsigned short* pusText);
 bool SetList(int iHandle, const char* pcKey, const UiRecord* pkRecords, int iRecordCount);
 void BeginFrame();
 void Update(float fDeltaTime);
+
 struct UiMagicGlyph
 {
     unsigned short uChar;
+    unsigned short ausText[RedFont::kGlyphTextChars];
     bool bGlyph;
     unsigned int uiTexture;
     float fU0;
@@ -134,6 +137,7 @@ struct UiMagicGlyph
 
 float FrameScale();
 int FontBaseline(const RedFont* pFont);
+const char* FaceName(Rml::Element* pElement);
 bool MagicGlyph(const RedFont* pFont, const char* pcName, UiMagicGlyph& kOut);
 void TextToUtf8(const unsigned short* pusText, int iMaxUnits, std::string& kOut);
 bool FaceMetrics(int iSize, float& rfAscent, float& rfDescent);

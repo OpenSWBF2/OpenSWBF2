@@ -69,6 +69,7 @@ local function ConsolePC_ApplyPrompt(Container)
 		if(PromptDevice == "xbox") then
 			Texture = "xbox_" .. Texture
 		end
+		Container.promptTexture = Texture
 		IFImage_fnSetTexture(Container.icon, Texture)
 		IFObj_fnSetVis(Container.icon, 1)
 		IFObj_fnSetPos(helpstr, Container.bPromptRight and (-PromptTextW - 20) or 20, -8)
@@ -108,11 +109,218 @@ function ConsolePC_UpdatePrompts()
 end
 
 Patches.interface_util = function()
+	local fnSetVis = IFObj_fnSetVis
+	IFObj_fnSetVis = function(this, v)
+		if(this.bUiHide) then
+			this.bUiWant = v
+			ScriptCB_UiHold(this.cp, v and true or false)
+			return
+		end
+		if(not this.cp) then
+			this.uiVis = v and true or false
+		end
+		fnSetVis(this, v)
+	end
+	local fnSetTexture = IFImage_fnSetTexture
+	IFImage_fnSetTexture = function(this, tex, a)
+		if(gUi_bCapable) then
+			this.uiTexture = tex
+		end
+		fnSetTexture(this, tex, a)
+	end
+	local fnSetFont = IFText_fnSetFont
+	IFText_fnSetFont = function(this, fontname)
+		if(gUi_bCapable) then
+			this.uiFont = fontname
+		end
+		fnSetFont(this, fontname)
+	end
+	local fnSetScale = IFText_fnSetScale
+	IFText_fnSetScale = function(this, HScale, VScale)
+		if(gUi_bCapable) then
+			this.uiHScale = HScale or 1
+		end
+		fnSetScale(this, HScale, VScale)
+	end
+	local fnSetTextColor = IFFlashyText_fnSetTextColor
+	IFFlashyText_fnSetTextColor = function(this, r, g, b)
+		fnSetTextColor(this, r, g, b)
+		if(this.cp) then
+			if(gUi_bCapable and this.flashy and this.flashy ~= 0) then
+				this.uiInk = { r, g, b }
+			end
+		end
+	end
 	local fnAddIFObjectBase = AddIFObjectBase
 	AddIFObjectBase = function(obj)
 		local ZPos = obj.ZPos
+		if(gUi_bCapable) then
+			obj.uiSRX = obj.ScreenRelativeX
+			obj.uiSRY = obj.ScreenRelativeY
+			obj.uiSafe = obj.UseSafezone
+		end
+		if(obj.bInertPos) then
+			if(gUi_bCapable) then
+				obj.uiX = obj.x
+				obj.uiY = obj.y
+			end
+		end
 		fnAddIFObjectBase(obj)
 		obj.ZPos = ZPos
+	end
+	AddIFText = function(obj, name)
+		if(obj.flashy and (not (obj.flashy == 0))) then
+			ScriptCB_AddIFFlashyText(name)
+			ScriptCB_IFFlashyText_Setup(obj.startdelay,obj.bg_flipped,obj.bg_width,obj.bg_xflipped,obj.bg_tail)
+			if(not obj.nocreatebackground) then
+				ScriptCB_IFFlashyText_SetBackground(obj.bgleft,obj.bgmid,obj.bgright)
+				if(gUi_bCapable) then
+					obj.uiBg = { w = obj.bg_width, ox = obj.bgoffsetx, ex = obj.bgexpandx, ey = obj.bgexpandy }
+				end
+			end
+			obj.nocreatebackground = nil
+			obj.bgleft = nil
+			obj.bgmid = nil
+			obj.bgright = nil
+			ScriptCB_IFFlashyText_SetBackgroundSize(obj.bgoffsetx,obj.bgoffsety,obj.bgexpandx,obj.bgexpandy)
+			obj.bgoffsetx = nil
+			obj.bgoffsety = nil
+			obj.bgexpandx = nil
+			obj.bgexpandy = nil
+			ScriptCB_IFFlashyText_SetBackgroundRightJustify(obj.rightjustifybackground)
+			obj.rightjustifybackground = nil
+			if(obj.textcolorr) then
+				ScriptCB_IFFlashyText_SetTextColor(obj.textcolorr,obj.textcolorg,obj.textcolorb)
+				if(gUi_bCapable) then
+					obj.uiInk = { obj.textcolorr or 255, obj.textcolorg or 255, obj.textcolorb or 255 }
+				end
+			end
+			obj.textcolorr = nil
+			obj.textcolorg = nil
+			obj.textcolorb = nil
+		else
+			ScriptCB_AddIFText(name)
+		end
+
+		ScriptCB_IFText_SetFont(obj.font)
+		if(gUi_bCapable) then
+			obj.uiFont = obj.font
+			obj.uiHScale = obj.HScale
+			obj.uiHAlign = obj.halign
+			obj.uiVAlign = obj.valign
+		end
+		AddIFObjectBase(obj)
+		ScriptCB_IFText_SetJustify(obj.halign,obj.valign)
+		ScriptCB_IFText_SetTextBox(obj.textw,obj.texth)
+
+		if(obj.leading) then
+			ScriptCB_IFText_SetLeading(obj.leading)
+			obj.leading = nil
+		end
+
+		if(obj.HScale) then
+			ScriptCB_IFText_SetTextScale(obj.HScale,obj.VScale)
+			obj.HScale = nil
+			obj.VScale = nil
+		end
+
+		if(gUi_bCapable and not obj.uiString and not obj.uiUString) then
+			obj.uiString = obj.string
+			obj.uiUString = obj.ustring
+		end
+
+		if(obj.ustring) then
+			ScriptCB_IFText_SetUString(obj.ustring)
+			obj.ustring = nil
+			obj.case = nil
+		elseif (obj.string) then
+			ScriptCB_IFText_SetString(obj.string, obj.case)
+			obj.string = nil
+			obj.case = nil
+		end
+
+		if(obj.style) then
+			ScriptCB_IFText_SetTextStyle(obj.style)
+		end
+
+		if(not obj.ColorR) then
+			ScriptCB_IFObj_SetColor(255,255,255)
+		end
+
+		if(gUi_bCapable) then
+			obj.uiTextW = obj.textw
+			obj.uiTextH = obj.texth
+		end
+		obj.string = nil
+		obj.ustring = nil
+		obj.font = nil
+		obj.textw = nil
+		obj.texth = nil
+		obj.inert_all = nil
+		obj.bg_flipped = nil
+		obj.bg_xflipped = nil
+		obj.bg_width = nil
+		obj.bg_tail = nil
+		obj.ColorR = nil
+		obj.ColorG = nil
+		obj.ColorB = nil
+		obj.textw = nil
+		obj.texth = nil
+		obj.valign = nil
+		obj.halign = nil
+		obj.ZPos = nil
+		obj.height = nil
+
+		if(gPlatformStr ~= "PC") then
+			obj.x = nil
+			obj.y = nil
+		end
+
+		ScriptCB_EndIFObj(name)
+	end
+	AddIFImage = function(obj, name)
+		if(obj.type == "image") then
+			ScriptCB_AddIFImage(name)
+		else
+			ScriptCB_AddIFMaskImage(name)
+		end
+		AddIFObjectBase(obj)
+		if(obj.texture) then
+			ScriptCB_IFImage_SetTexture(obj.texture)
+		end
+		ScriptCB_IFImage_SetRect(obj.localpos_l,obj.localpos_t,obj.localpos_r,obj.localpos_b)
+		ScriptCB_IFImage_SetTexCoords(obj.uvs_l,obj.uvs_t,obj.uvs_r,obj.uvs_b,obj.uvs_diag)
+
+		if(gUi_bCapable) then
+			obj.uiX = obj.x
+			obj.uiY = obj.y
+			obj.uiL = obj.localpos_l
+			obj.uiT = obj.localpos_t
+			obj.uiR = obj.localpos_r
+			obj.uiB = obj.localpos_b
+			obj.uiTexture = obj.uiTexture or obj.texture
+		end
+		obj.uvs_l = nil
+		obj.uvs_t = nil
+		obj.uvs_r = nil
+		obj.uvs_b = nil
+		obj.inertUVs = nil
+		obj.texture = nil
+		obj.inert_all = nil
+		obj.x = nil
+		obj.y = nil
+		obj.localpos_l = nil
+		obj.localpos_t = nil
+		obj.localpos_r = nil
+		obj.localpos_b = nil
+
+		if(obj.type == "maskimage") then
+			if(obj.masktexture) then
+				ScriptCB_IFMaskImage_SetMaskTexture(obj.masktexture)
+			end
+		end
+
+		ScriptCB_EndIFObj(name)
 	end
 	DoPostDelete = function(c)
 		local NewC = {}
@@ -130,8 +338,22 @@ Patches.interface_util = function()
 		end
 		return NewC
 	end
-	fnSetString = IFText_fnSetString
-	fnSetUString = IFText_fnSetUString
+	local fnPs2SetString = IFText_fnSetString
+	local fnPs2SetUString = IFText_fnSetUString
+	fnSetString = function(this, str, case)
+		if(gUi_bCapable) then
+			this.uiString = str
+			this.uiUString = nil
+		end
+		fnPs2SetString(this, str, case)
+	end
+	fnSetUString = function(this, str)
+		if(gUi_bCapable) then
+			this.uiString = nil
+			this.uiUString = str
+		end
+		fnPs2SetUString(this, str)
+	end
 	IFText_fnSetString = function(this, str, case)
 		if(this.bPrompt) then
 			this.promptStr = str
@@ -152,6 +374,16 @@ Patches.interface_util = function()
 		end
 		fnSetUString(this, str)
 	end
+	fnDoFile("console_ui")
+	local fnAddIFScreen = AddIFScreen
+	AddIFScreen = function(t, name, ...)
+		fnAddIFScreen(t, name, unpack(arg))
+		local d = ConsoleUi_Screens[name]
+		if(d) then
+			t.OnUiEvent = gUi_fnOnEvent
+			ConsoleUi_fnAttach(t, name, d)
+		end
+	end
 end
 
 Patches.ifelem_helptext = function()
@@ -164,6 +396,59 @@ Patches.ifelem_helptext = function()
 		ret.helpstr.promptTag = PromptTags[Template.buttonicon]
 		ret.helpstr.promptStr = Template.string
 		return ret
+	end
+end
+
+Patches.ifelem_popup = function()
+	local fnActivate = gPopup_fnActivate
+	gPopup_fnActivate = function(this, v)
+		if(not v) then
+			ConsoleUi_fnPopupMirror(this, nil)
+		end
+		fnActivate(this, v)
+		if(v) then
+			ConsoleUi_fnPopupAttach(this)
+		else
+			ConsoleUi_fnPopupSync()
+		end
+	end
+	local fnNewPopup = NewPopup
+	NewPopup = function(Template)
+		local temp = fnNewPopup(Template)
+		if(temp.Update) then
+			temp.uiUpdate = temp.Update
+			temp.Update = ConsoleUi_fnPopupUpdate
+		end
+		return temp
+	end
+end
+
+Patches.popups_common = function()
+	local fnSetTitle = gPopup_fnSetTitle_Internal
+	gPopup_fnSetTitle_Internal = function(this, MsgStr, MsgUStr)
+		fnSetTitle(this, MsgStr, MsgUStr)
+		if(this.bUiMirror) then
+			ConsoleUi_fnPopupSync()
+		end
+	end
+end
+
+Patches.popup_loadsave2 = function()
+	local fnActivate = gPopup_LoadSave2_fnActivate
+	gPopup_LoadSave2_fnActivate = function(this, vis)
+		fnActivate(this, vis)
+		ConsoleUi_fnPopupSync()
+	end
+	Popup_LoadSave2.fnActivate = gPopup_LoadSave2_fnActivate
+end
+
+Patches.error_popup = function()
+	local fnActivate = gPopup_Error_fnActivate
+	gPopup_Error_fnActivate = function(this, vis)
+		fnActivate(this, vis)
+		if(vis) then
+			ConsoleUi_fnPopupAttach(this)
+		end
 	end
 end
 

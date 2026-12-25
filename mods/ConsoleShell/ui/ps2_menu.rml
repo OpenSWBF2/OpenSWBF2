@@ -1,0 +1,26 @@
+<rml>
+<head>
+<link type="text/rcss" href="console.rcss"/>
+</head>
+<body data-model="ps2_menu" data-attr-class="v.lay">
+<div class="vmenu" data-if="v.vb_show" data-class-snap="v.snap" data-style---vbt="v.vb_show ? v.vb_t : '0dp'">
+<div class="vmcol gamefont_large" data-style-width="v.vb_show ? v.vb_w : 'auto'" data-style-margin-left="v.vb_show ? v.vb_ml : '0dp'">
+<div class="wtitle" data-if="v.t_show" data-style---vbh="v.t_show ? v.t_h : '0dp'" data-style---vbp="v.t_show ? v.t_pt : '0dp'" data-style---vtg="v.t_show ? v.t_gap : '0dp'"><div class="caption text" data-class-gamefont_small="v.t_small">{{v.t_text}}</div></div>
+<div class="vb" data-for="b : v.vbuttons" data-style---vbh="b.h" data-style---vbp="b.pt" data-attr-id="'vb_' + b.id" data-class-pb-top="b.art == 1" data-class-pb-mid="b.art == 2" data-class-pb-bot="b.art == 3" data-class-dim="b.dim" data-style-margin-top="(b.gap * 1) + 'dp'" data-event-click="call('vb', b.id)"><div class="caption text" data-class-gamefont_small="b.small" data-class-gamefont_medium="b.f == 2" data-class-gamefont_tiny="b.f == 4" data-style---ink="b.ink">{{b.text}}</div></div>
+</div>
+</div>
+<div class="lgl" data-if="v.lg_show" data-style-width="v.lg_show ? v.lg_w : '0dp'">
+<div class="lgr" data-for="l : v.lglabels"><div class="text" data-class-gamefont_medium="l.f == 2" data-class-gamefont_small="l.f == 3" data-class-gamefont_tiny="l.f == 4" data-style---ink="l.ink">{{l.text}}</div></div>
+</div>
+<div id="Helptext_Gamespy" class="lgh" data-if="v.gh_show"><div class="text" data-class-gamefont_medium="v.gh_f == 2" data-class-gamefont_small="v.gh_f == 3" data-class-gamefont_tiny="v.gh_f == 4" data-style---ink="v.gh_show ? v.gh_ink : '#FFFFFF'">{{v.gh_text}}</div></div>
+<div id="Gamespy_IconL" class="gsl" data-if="v.gsl_show"></div><div id="Gamespy_IconR" class="gsr" data-if="v.gsr_show"></div>
+<div id="Helptext_Back" data-if="v.pb_show">
+<div class="prompt picon pback" data-if="v.pb_ic" data-style-decorator="v.pb_ic ? ('image(lvl:' + v.pb_tex + ' fill)') : 'none'"></div>
+<div class="prompt pback text gamefont_small" data-class-key="!v.pb_ic">{{v.pb_text}}</div>
+</div>
+<div id="Helptext_Accept" data-if="v.pa_show">
+<div class="prompt picon paccept" data-if="v.pa_ic" data-style-decorator="v.pa_ic ? ('image(lvl:' + v.pa_tex + ' fill)') : 'none'"></div>
+<div class="prompt paccept text gamefont_small" data-class-key="!v.pa_ic">{{v.pa_text}}</div>
+</div>
+</body>
+</rml>

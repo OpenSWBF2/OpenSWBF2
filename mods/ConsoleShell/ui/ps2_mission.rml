@@ -1,0 +1,134 @@
+<rml>
+<head>
+<link type="text/rcss" href="console.rcss"/>
+</head>
+<body data-model="ps2_mission" data-attr-class="v.lay">
+<div id="title" class="stitle text gamefont_large" data-if="v.st_show" data-style---ink="v.st_show ? v.st_ink : '#FFFFFF'">{{v.st_text}}</div>
+<div id="listbox" class="lw lv" data-if="v.lw_show" data-style---tt="v.lg_on ? v.lg_tt : '0dp'" data-style---tp="v.lg_on ? v.lg_tp : '0dp'" data-style---tl="v.lg_on ? v.lg_tl : '0dp'" data-style---tc="v.lg_on ? v.lg_tc : '0dp'" data-style---tpl="v.lg_on ? v.lg_tpl : '0dp'" data-style---tpr="v.lg_on ? v.lg_tpr : '0dp'" data-style---th="v.lg_on ? v.lg_th : '0dp'" data-style---bl="v.lg_on ? v.lg_bl : '0dp'" data-style---bw="v.lg_on ? v.lg_bw : '0dp'" data-style---cl="v.lg_on ? v.lg_cl : '0dp'" data-style---cw="v.lg_on ? v.lg_cw : '0dp'" data-style---bt="v.lg_on ? v.lg_bt : '0dp'" data-style---bh="v.lg_on ? v.lg_bh : '0dp'" data-style---ct="v.lg_on ? v.lg_ct : '0dp'" data-style---p="v.lg_on ? v.lg_p : '0dp'" data-style---ch="v.lg_on ? v.lg_ch : '0dp'" data-style---cc="v.lg_on ? v.lg_cc : '0dp'" data-style---lt="v.lg_on ? v.lg_lt : '0dp'" data-style---lh="v.lg_on ? v.lg_h : '0dp'" data-style---ll="v.lg_on ? v.lg_ll : '0dp'" data-style---xa="v.lg_on ? v.lg_xa : 'flex-start'" data-style---xf="v.lg_on ? v.lg_xf : 'gamefont_small'" data-style---xz="v.lg_on ? v.lg_xz : 'var(--gamefont_small)'" data-style---xl="v.lg_on ? v.lg_xl : '0dp'" data-style---xt="v.lg_on ? v.lg_xt : '0dp'" data-style---xw="v.lg_on ? v.lg_xw : '0dp'" data-style---xh="v.lg_on ? v.lg_xh : '0dp'" data-style---i1l="v.lg_on ? v.lg_i1l : '0dp'" data-style---i1t="v.lg_on ? v.lg_i1t : '0dp'" data-style---i1w="v.lg_on ? v.lg_i1w : '0dp'" data-style---i1h="v.lg_on ? v.lg_i1h : '0dp'" data-style---i2l="v.lg_on ? v.lg_i2l : '0dp'" data-style---i2t="v.lg_on ? v.lg_i2t : '0dp'" data-style---i2w="v.lg_on ? v.lg_i2w : '0dp'" data-style---i2h="v.lg_on ? v.lg_i2h : '0dp'" data-style---m1l="v.lg_on ? v.lg_m1l : '0dp'" data-style---m1t="v.lg_on ? v.lg_m1t : '0dp'" data-style---m1w="v.lg_on ? v.lg_m1w : '0dp'" data-style---m1h="v.lg_on ? v.lg_m1h : '0dp'" data-style---m2l="v.lg_on ? v.lg_m2l : '0dp'" data-style---m2t="v.lg_on ? v.lg_m2t : '0dp'" data-style---m2w="v.lg_on ? v.lg_m2w : '0dp'" data-style---m2h="v.lg_on ? v.lg_m2h : '0dp'" data-style---m3l="v.lg_on ? v.lg_m3l : '0dp'" data-style---m3t="v.lg_on ? v.lg_m3t : '0dp'" data-style---m3w="v.lg_on ? v.lg_m3w : '0dp'" data-style---m3h="v.lg_on ? v.lg_m3h : '0dp'" data-style---m4l="v.lg_on ? v.lg_m4l : '0dp'" data-style---m4t="v.lg_on ? v.lg_m4t : '0dp'" data-style---m4w="v.lg_on ? v.lg_m4w : '0dp'" data-style---m4h="v.lg_on ? v.lg_m4h : '0dp'">
+<div class="lw-title" data-if="v.lt_show"><div class="caption text gamefont_large" data-style---ink="v.lt_show ? v.lt_ink : '#FFFFFF'">{{v.lt_text}}</div></div>
+<div class="lw-box">
+<div class="sk sk-tl"></div><div class="sk sk-t"></div><div class="sk sk-tr"></div>
+<div class="sk sk-l"></div><div class="sk sk-c"></div><div class="sk sk-r"></div>
+<div class="sk sk-bl"></div><div class="sk sk-b"></div><div class="sk sk-br"></div>
+</div>
+<div class="lw-cur">
+<div class="cslot" data-for="c : v.slots"><div class="lcur" data-if="c.on">
+<div class="lc lc-tl"></div><div class="lc lc-t"></div><div class="lc lc-tr"></div>
+<div class="lc lc-l"></div><div class="lc lc-c"></div><div class="lc lc-r"></div>
+<div class="lc lc-bl"></div><div class="lc lc-b"></div><div class="lc lc-br"></div>
+</div></div>
+</div>
+<div id="lw_list" class="lw-list">
+<div class="lrow" data-for="r : v.rows" data-attr-id="'li_' + r.n"><div class="lcell"><div class="ltext text" data-style-opacity="r.a" data-style---ink="r.ink">{{r.text}}</div></div></div>
+</div>
+<div class="more more-tl" data-if="v.m_top"></div><div class="more more-tr" data-if="v.m_top"></div>
+<div class="more more-bl" data-if="v.m_bot"></div><div class="more more-br" data-if="v.m_bot"></div>
+</div>
+<div id="MapListbox" class="lw lv pn pn-m" data-if="v.pm_show" data-style---tt="v.pm_on ? v.pm_tt : '0dp'" data-style---tp="v.pm_on ? v.pm_tp : '0dp'" data-style---tl="v.pm_on ? v.pm_tl : '0dp'" data-style---tc="v.pm_on ? v.pm_tc : '0dp'" data-style---tpl="v.pm_on ? v.pm_tpl : '0dp'" data-style---tpr="v.pm_on ? v.pm_tpr : '0dp'" data-style---th="v.pm_on ? v.pm_th : '0dp'" data-style---bl="v.pm_on ? v.pm_bl : '0dp'" data-style---bw="v.pm_on ? v.pm_bw : '0dp'" data-style---cl="v.pm_on ? v.pm_cl : '0dp'" data-style---cw="v.pm_on ? v.pm_cw : '0dp'" data-style---bt="v.pm_on ? v.pm_bt : '0dp'" data-style---bh="v.pm_on ? v.pm_bh : '0dp'" data-style---ct="v.pm_on ? v.pm_ct : '0dp'" data-style---p="v.pm_on ? v.pm_p : '0dp'" data-style---ch="v.pm_on ? v.pm_ch : '0dp'" data-style---cc="v.pm_on ? v.pm_cc : '0dp'" data-style---lt="v.pm_on ? v.pm_lt : '0dp'" data-style---lh="v.pm_on ? v.pm_h : '0dp'" data-style---ll="v.pm_on ? v.pm_ll : '0dp'" data-style---xa="v.pm_on ? v.pm_xa : 'flex-start'" data-style---xf="v.pm_on ? v.pm_xf : 'gamefont_small'" data-style---xz="v.pm_on ? v.pm_xz : 'var(--gamefont_small)'" data-style---xl="v.pm_on ? v.pm_xl : '0dp'" data-style---xt="v.pm_on ? v.pm_xt : '0dp'" data-style---xw="v.pm_on ? v.pm_xw : '0dp'" data-style---xh="v.pm_on ? v.pm_xh : '0dp'" data-style---i1l="v.pm_on ? v.pm_i1l : '0dp'" data-style---i1t="v.pm_on ? v.pm_i1t : '0dp'" data-style---i1w="v.pm_on ? v.pm_i1w : '0dp'" data-style---i1h="v.pm_on ? v.pm_i1h : '0dp'" data-style---i2l="v.pm_on ? v.pm_i2l : '0dp'" data-style---i2t="v.pm_on ? v.pm_i2t : '0dp'" data-style---i2w="v.pm_on ? v.pm_i2w : '0dp'" data-style---i2h="v.pm_on ? v.pm_i2h : '0dp'" data-style---m1l="v.pm_on ? v.pm_m1l : '0dp'" data-style---m1t="v.pm_on ? v.pm_m1t : '0dp'" data-style---m1w="v.pm_on ? v.pm_m1w : '0dp'" data-style---m1h="v.pm_on ? v.pm_m1h : '0dp'" data-style---m2l="v.pm_on ? v.pm_m2l : '0dp'" data-style---m2t="v.pm_on ? v.pm_m2t : '0dp'" data-style---m2w="v.pm_on ? v.pm_m2w : '0dp'" data-style---m2h="v.pm_on ? v.pm_m2h : '0dp'" data-style---m3l="v.pm_on ? v.pm_m3l : '0dp'" data-style---m3t="v.pm_on ? v.pm_m3t : '0dp'" data-style---m3w="v.pm_on ? v.pm_m3w : '0dp'" data-style---m3h="v.pm_on ? v.pm_m3h : '0dp'" data-style---m4l="v.pm_on ? v.pm_m4l : '0dp'" data-style---m4t="v.pm_on ? v.pm_m4t : '0dp'" data-style---m4w="v.pm_on ? v.pm_m4w : '0dp'" data-style---m4h="v.pm_on ? v.pm_m4h : '0dp'">
+<div class="lw-title" data-if="v.pm_t_show"><div class="caption text gamefont_large" data-style---ink="v.pm_t_show ? v.pm_t_ink : '#FFFFFF'">{{v.pm_t_text}}</div></div>
+<div class="lw-box">
+<div class="sk sk-tl"></div><div class="sk sk-t"></div><div class="sk sk-tr"></div>
+<div class="sk sk-l"></div><div class="sk sk-c"></div><div class="sk sk-r"></div>
+<div class="sk sk-bl"></div><div class="sk sk-b"></div><div class="sk sk-br"></div>
+</div>
+<div class="lw-cur">
+<div class="cslot" data-for="c : v.pm_slots"><div class="lcur" data-if="c.on">
+<div class="lc lc-tl"></div><div class="lc lc-t"></div><div class="lc lc-tr"></div>
+<div class="lc lc-l"></div><div class="lc lc-c"></div><div class="lc lc-r"></div>
+<div class="lc lc-bl"></div><div class="lc lc-b"></div><div class="lc lc-br"></div>
+</div></div>
+</div>
+<div id="pl_m" class="lw-list">
+<div class="lrow" data-for="r : v.pm_rows" data-attr-id="'li_m_' + r.n"><div class="lcell"><div class="ltext text" data-style-opacity="r.a" data-style---ink="r.ink">{{r.text}}</div></div></div>
+</div>
+<div class="more more-tl" data-if="v.pm_mt"></div><div class="more more-tr" data-if="v.pm_mt"></div>
+<div class="more more-bl" data-if="v.pm_mb"></div><div class="more more-br" data-if="v.pm_mb"></div>
+</div>
+<div id="ModeListbox" class="lw lv pn pn-o" data-if="v.po_show" data-style---tt="v.po_on ? v.po_tt : '0dp'" data-style---tp="v.po_on ? v.po_tp : '0dp'" data-style---tl="v.po_on ? v.po_tl : '0dp'" data-style---tc="v.po_on ? v.po_tc : '0dp'" data-style---tpl="v.po_on ? v.po_tpl : '0dp'" data-style---tpr="v.po_on ? v.po_tpr : '0dp'" data-style---th="v.po_on ? v.po_th : '0dp'" data-style---bl="v.po_on ? v.po_bl : '0dp'" data-style---bw="v.po_on ? v.po_bw : '0dp'" data-style---cl="v.po_on ? v.po_cl : '0dp'" data-style---cw="v.po_on ? v.po_cw : '0dp'" data-style---bt="v.po_on ? v.po_bt : '0dp'" data-style---bh="v.po_on ? v.po_bh : '0dp'" data-style---ct="v.po_on ? v.po_ct : '0dp'" data-style---p="v.po_on ? v.po_p : '0dp'" data-style---ch="v.po_on ? v.po_ch : '0dp'" data-style---cc="v.po_on ? v.po_cc : '0dp'" data-style---lt="v.po_on ? v.po_lt : '0dp'" data-style---lh="v.po_on ? v.po_h : '0dp'" data-style---ll="v.po_on ? v.po_ll : '0dp'" data-style---xa="v.po_on ? v.po_xa : 'flex-start'" data-style---xf="v.po_on ? v.po_xf : 'gamefont_small'" data-style---xz="v.po_on ? v.po_xz : 'var(--gamefont_small)'" data-style---xl="v.po_on ? v.po_xl : '0dp'" data-style---xt="v.po_on ? v.po_xt : '0dp'" data-style---xw="v.po_on ? v.po_xw : '0dp'" data-style---xh="v.po_on ? v.po_xh : '0dp'" data-style---i1l="v.po_on ? v.po_i1l : '0dp'" data-style---i1t="v.po_on ? v.po_i1t : '0dp'" data-style---i1w="v.po_on ? v.po_i1w : '0dp'" data-style---i1h="v.po_on ? v.po_i1h : '0dp'" data-style---i2l="v.po_on ? v.po_i2l : '0dp'" data-style---i2t="v.po_on ? v.po_i2t : '0dp'" data-style---i2w="v.po_on ? v.po_i2w : '0dp'" data-style---i2h="v.po_on ? v.po_i2h : '0dp'" data-style---m1l="v.po_on ? v.po_m1l : '0dp'" data-style---m1t="v.po_on ? v.po_m1t : '0dp'" data-style---m1w="v.po_on ? v.po_m1w : '0dp'" data-style---m1h="v.po_on ? v.po_m1h : '0dp'" data-style---m2l="v.po_on ? v.po_m2l : '0dp'" data-style---m2t="v.po_on ? v.po_m2t : '0dp'" data-style---m2w="v.po_on ? v.po_m2w : '0dp'" data-style---m2h="v.po_on ? v.po_m2h : '0dp'" data-style---m3l="v.po_on ? v.po_m3l : '0dp'" data-style---m3t="v.po_on ? v.po_m3t : '0dp'" data-style---m3w="v.po_on ? v.po_m3w : '0dp'" data-style---m3h="v.po_on ? v.po_m3h : '0dp'" data-style---m4l="v.po_on ? v.po_m4l : '0dp'" data-style---m4t="v.po_on ? v.po_m4t : '0dp'" data-style---m4w="v.po_on ? v.po_m4w : '0dp'" data-style---m4h="v.po_on ? v.po_m4h : '0dp'">
+<div class="lw-title" data-if="v.po_t_show"><div class="caption text gamefont_large" data-style---ink="v.po_t_show ? v.po_t_ink : '#FFFFFF'">{{v.po_t_text}}</div></div>
+<div class="lw-box">
+<div class="sk sk-tl"></div><div class="sk sk-t"></div><div class="sk sk-tr"></div>
+<div class="sk sk-l"></div><div class="sk sk-c"></div><div class="sk sk-r"></div>
+<div class="sk sk-bl"></div><div class="sk sk-b"></div><div class="sk sk-br"></div>
+</div>
+<div class="lw-cur">
+<div class="cslot" data-for="c : v.po_slots"><div class="lcur" data-if="c.on">
+<div class="lc lc-tl"></div><div class="lc lc-t"></div><div class="lc lc-tr"></div>
+<div class="lc lc-l"></div><div class="lc lc-c"></div><div class="lc lc-r"></div>
+<div class="lc lc-bl"></div><div class="lc lc-b"></div><div class="lc lc-br"></div>
+</div></div>
+</div>
+<div id="pl_o" class="lw-list">
+<div class="lrow" data-for="r : v.po_rows" data-attr-id="'li_o_' + r.n"><div class="lcell"><div class="ltext text" data-style-opacity="r.a" data-style---ink="r.ink">{{r.text}}</div></div><div class="lic lic1" data-if="r.s1" data-style-decorator="r.s1 ? ('image(lvl:' + r.t1 + ' fill)') : 'none'" data-style-image-color="r.s1 ? r.k1 : '#FFFFFF'" data-style-opacity="r.s1 ? r.o1 : 1"></div></div>
+</div>
+<div class="more more-tl" data-if="v.po_mt"></div><div class="more more-tr" data-if="v.po_mt"></div>
+<div class="more more-bl" data-if="v.po_mb"></div><div class="more more-br" data-if="v.po_mb"></div>
+</div>
+<div id="EraListbox" class="lw lv pn pn-e" data-if="v.pe_show" data-style---tt="v.pe_on ? v.pe_tt : '0dp'" data-style---tp="v.pe_on ? v.pe_tp : '0dp'" data-style---tl="v.pe_on ? v.pe_tl : '0dp'" data-style---tc="v.pe_on ? v.pe_tc : '0dp'" data-style---tpl="v.pe_on ? v.pe_tpl : '0dp'" data-style---tpr="v.pe_on ? v.pe_tpr : '0dp'" data-style---th="v.pe_on ? v.pe_th : '0dp'" data-style---bl="v.pe_on ? v.pe_bl : '0dp'" data-style---bw="v.pe_on ? v.pe_bw : '0dp'" data-style---cl="v.pe_on ? v.pe_cl : '0dp'" data-style---cw="v.pe_on ? v.pe_cw : '0dp'" data-style---bt="v.pe_on ? v.pe_bt : '0dp'" data-style---bh="v.pe_on ? v.pe_bh : '0dp'" data-style---ct="v.pe_on ? v.pe_ct : '0dp'" data-style---p="v.pe_on ? v.pe_p : '0dp'" data-style---ch="v.pe_on ? v.pe_ch : '0dp'" data-style---cc="v.pe_on ? v.pe_cc : '0dp'" data-style---lt="v.pe_on ? v.pe_lt : '0dp'" data-style---lh="v.pe_on ? v.pe_h : '0dp'" data-style---ll="v.pe_on ? v.pe_ll : '0dp'" data-style---xa="v.pe_on ? v.pe_xa : 'flex-start'" data-style---xf="v.pe_on ? v.pe_xf : 'gamefont_small'" data-style---xz="v.pe_on ? v.pe_xz : 'var(--gamefont_small)'" data-style---xl="v.pe_on ? v.pe_xl : '0dp'" data-style---xt="v.pe_on ? v.pe_xt : '0dp'" data-style---xw="v.pe_on ? v.pe_xw : '0dp'" data-style---xh="v.pe_on ? v.pe_xh : '0dp'" data-style---i1l="v.pe_on ? v.pe_i1l : '0dp'" data-style---i1t="v.pe_on ? v.pe_i1t : '0dp'" data-style---i1w="v.pe_on ? v.pe_i1w : '0dp'" data-style---i1h="v.pe_on ? v.pe_i1h : '0dp'" data-style---i2l="v.pe_on ? v.pe_i2l : '0dp'" data-style---i2t="v.pe_on ? v.pe_i2t : '0dp'" data-style---i2w="v.pe_on ? v.pe_i2w : '0dp'" data-style---i2h="v.pe_on ? v.pe_i2h : '0dp'" data-style---m1l="v.pe_on ? v.pe_m1l : '0dp'" data-style---m1t="v.pe_on ? v.pe_m1t : '0dp'" data-style---m1w="v.pe_on ? v.pe_m1w : '0dp'" data-style---m1h="v.pe_on ? v.pe_m1h : '0dp'" data-style---m2l="v.pe_on ? v.pe_m2l : '0dp'" data-style---m2t="v.pe_on ? v.pe_m2t : '0dp'" data-style---m2w="v.pe_on ? v.pe_m2w : '0dp'" data-style---m2h="v.pe_on ? v.pe_m2h : '0dp'" data-style---m3l="v.pe_on ? v.pe_m3l : '0dp'" data-style---m3t="v.pe_on ? v.pe_m3t : '0dp'" data-style---m3w="v.pe_on ? v.pe_m3w : '0dp'" data-style---m3h="v.pe_on ? v.pe_m3h : '0dp'" data-style---m4l="v.pe_on ? v.pe_m4l : '0dp'" data-style---m4t="v.pe_on ? v.pe_m4t : '0dp'" data-style---m4w="v.pe_on ? v.pe_m4w : '0dp'" data-style---m4h="v.pe_on ? v.pe_m4h : '0dp'">
+<div class="lw-title" data-if="v.pe_t_show"><div class="caption text gamefont_large" data-style---ink="v.pe_t_show ? v.pe_t_ink : '#FFFFFF'">{{v.pe_t_text}}</div></div>
+<div class="lw-box">
+<div class="sk sk-tl"></div><div class="sk sk-t"></div><div class="sk sk-tr"></div>
+<div class="sk sk-l"></div><div class="sk sk-c"></div><div class="sk sk-r"></div>
+<div class="sk sk-bl"></div><div class="sk sk-b"></div><div class="sk sk-br"></div>
+</div>
+<div class="lw-cur">
+<div class="cslot" data-for="c : v.pe_slots"><div class="lcur" data-if="c.on">
+<div class="lc lc-tl"></div><div class="lc lc-t"></div><div class="lc lc-tr"></div>
+<div class="lc lc-l"></div><div class="lc lc-c"></div><div class="lc lc-r"></div>
+<div class="lc lc-bl"></div><div class="lc lc-b"></div><div class="lc lc-br"></div>
+</div></div>
+</div>
+<div id="pl_e" class="lw-list">
+<div class="lrow" data-for="r : v.pe_rows" data-attr-id="'li_e_' + r.n"><div class="lcell"><div class="ltext text" data-style-opacity="r.a" data-style---ink="r.ink">{{r.text}}</div></div><div class="lic lic1" data-if="r.s1" data-style-decorator="r.s1 ? ('image(lvl:' + r.t1 + ' fill)') : 'none'" data-style-image-color="r.s1 ? r.k1 : '#FFFFFF'" data-style-opacity="r.s1 ? r.o1 : 1"></div></div>
+</div>
+<div class="more more-tl" data-if="v.pe_mt"></div><div class="more more-tr" data-if="v.pe_mt"></div>
+<div class="more more-bl" data-if="v.pe_mb"></div><div class="more more-br" data-if="v.pe_mb"></div>
+</div>
+<div id="PlayListbox" class="lw lv pn pn-p" data-if="v.pp_show" data-style---tt="v.pp_on ? v.pp_tt : '0dp'" data-style---tp="v.pp_on ? v.pp_tp : '0dp'" data-style---tl="v.pp_on ? v.pp_tl : '0dp'" data-style---tc="v.pp_on ? v.pp_tc : '0dp'" data-style---tpl="v.pp_on ? v.pp_tpl : '0dp'" data-style---tpr="v.pp_on ? v.pp_tpr : '0dp'" data-style---th="v.pp_on ? v.pp_th : '0dp'" data-style---bl="v.pp_on ? v.pp_bl : '0dp'" data-style---bw="v.pp_on ? v.pp_bw : '0dp'" data-style---cl="v.pp_on ? v.pp_cl : '0dp'" data-style---cw="v.pp_on ? v.pp_cw : '0dp'" data-style---bt="v.pp_on ? v.pp_bt : '0dp'" data-style---bh="v.pp_on ? v.pp_bh : '0dp'" data-style---ct="v.pp_on ? v.pp_ct : '0dp'" data-style---p="v.pp_on ? v.pp_p : '0dp'" data-style---ch="v.pp_on ? v.pp_ch : '0dp'" data-style---cc="v.pp_on ? v.pp_cc : '0dp'" data-style---lt="v.pp_on ? v.pp_lt : '0dp'" data-style---lh="v.pp_on ? v.pp_h : '0dp'" data-style---ll="v.pp_on ? v.pp_ll : '0dp'" data-style---xa="v.pp_on ? v.pp_xa : 'flex-start'" data-style---xf="v.pp_on ? v.pp_xf : 'gamefont_small'" data-style---xz="v.pp_on ? v.pp_xz : 'var(--gamefont_small)'" data-style---xl="v.pp_on ? v.pp_xl : '0dp'" data-style---xt="v.pp_on ? v.pp_xt : '0dp'" data-style---xw="v.pp_on ? v.pp_xw : '0dp'" data-style---xh="v.pp_on ? v.pp_xh : '0dp'" data-style---i1l="v.pp_on ? v.pp_i1l : '0dp'" data-style---i1t="v.pp_on ? v.pp_i1t : '0dp'" data-style---i1w="v.pp_on ? v.pp_i1w : '0dp'" data-style---i1h="v.pp_on ? v.pp_i1h : '0dp'" data-style---i2l="v.pp_on ? v.pp_i2l : '0dp'" data-style---i2t="v.pp_on ? v.pp_i2t : '0dp'" data-style---i2w="v.pp_on ? v.pp_i2w : '0dp'" data-style---i2h="v.pp_on ? v.pp_i2h : '0dp'" data-style---m1l="v.pp_on ? v.pp_m1l : '0dp'" data-style---m1t="v.pp_on ? v.pp_m1t : '0dp'" data-style---m1w="v.pp_on ? v.pp_m1w : '0dp'" data-style---m1h="v.pp_on ? v.pp_m1h : '0dp'" data-style---m2l="v.pp_on ? v.pp_m2l : '0dp'" data-style---m2t="v.pp_on ? v.pp_m2t : '0dp'" data-style---m2w="v.pp_on ? v.pp_m2w : '0dp'" data-style---m2h="v.pp_on ? v.pp_m2h : '0dp'" data-style---m3l="v.pp_on ? v.pp_m3l : '0dp'" data-style---m3t="v.pp_on ? v.pp_m3t : '0dp'" data-style---m3w="v.pp_on ? v.pp_m3w : '0dp'" data-style---m3h="v.pp_on ? v.pp_m3h : '0dp'" data-style---m4l="v.pp_on ? v.pp_m4l : '0dp'" data-style---m4t="v.pp_on ? v.pp_m4t : '0dp'" data-style---m4w="v.pp_on ? v.pp_m4w : '0dp'" data-style---m4h="v.pp_on ? v.pp_m4h : '0dp'">
+<div class="lw-title" data-if="v.pp_t_show"><div class="caption text gamefont_large" data-style---ink="v.pp_t_show ? v.pp_t_ink : '#FFFFFF'">{{v.pp_t_text}}</div></div>
+<div class="lw-box">
+<div class="sk sk-tl"></div><div class="sk sk-t"></div><div class="sk sk-tr"></div>
+<div class="sk sk-l"></div><div class="sk sk-c"></div><div class="sk sk-r"></div>
+<div class="sk sk-bl"></div><div class="sk sk-b"></div><div class="sk sk-br"></div>
+</div>
+<div class="lw-cur">
+<div class="cslot" data-for="c : v.pp_slots"><div class="lcur" data-if="c.on">
+<div class="lc lc-tl"></div><div class="lc lc-t"></div><div class="lc lc-tr"></div>
+<div class="lc lc-l"></div><div class="lc lc-c"></div><div class="lc lc-r"></div>
+<div class="lc lc-bl"></div><div class="lc lc-b"></div><div class="lc lc-br"></div>
+</div></div>
+</div>
+<div id="pl_p" class="lw-list">
+<div class="lrow" data-for="r : v.pp_rows" data-attr-id="'li_p_' + r.n"><div class="lcell"><div class="ltext text" data-style-opacity="r.a" data-style---ink="r.ink">{{r.text}}</div></div><div class="lic lic1" data-if="r.s1" data-style-decorator="r.s1 ? ('image(lvl:' + r.t1 + ' fill)') : 'none'" data-style-image-color="r.s1 ? r.k1 : '#FFFFFF'" data-style-opacity="r.s1 ? r.o1 : 1"></div><div class="lic lic2" data-if="r.s2" data-style-decorator="r.s2 ? ('image(lvl:' + r.t2 + ' fill)') : 'none'" data-style-image-color="r.s2 ? r.k2 : '#FFFFFF'" data-style-opacity="r.s2 ? r.o2 : 1"></div></div>
+</div>
+<div class="more more-tl" data-if="v.pp_mt"></div><div class="more more-tr" data-if="v.pp_mt"></div>
+<div class="more more-bl" data-if="v.pp_mb"></div><div class="more more-br" data-if="v.pp_mb"></div>
+</div>
+<div id="InfoboxBot" class="ib iv" data-if="v.ib_show" data-style---bl="v.ib_on ? v.ib_bl : '0dp'" data-style---bt="v.ib_on ? v.ib_bt : '0dp'" data-style---bw="v.ib_on ? v.ib_bw : '0dp'" data-style---bh="v.ib_on ? v.ib_bh : '0dp'" data-style---gl="v.ib_on ? v.ib_gl : '0dp'" data-style---gt="v.ib_on ? v.ib_gt : '0dp'" data-style---gw="v.ib_on ? v.ib_gw : '0dp'" data-style---gh="v.ib_on ? v.ib_gh : '0dp'" data-style---xl="v.ib_on ? v.ib_xl : '0dp'" data-style---xt="v.ib_on ? v.ib_xt : '0dp'" data-style---xw="v.ib_on ? v.ib_xw : '0dp'" data-style---xh="v.ib_on ? v.ib_xh : '0dp'" data-style---xf="v.ib_on ? v.ib_xf : 'gamefont_small'" data-style---xz="v.ib_on ? v.ib_xz : 'var(--gamefont_small)'">
+<div class="lw-box" data-if="v.ib_sk">
+<div class="sk sk-tl"></div><div class="sk sk-t"></div><div class="sk sk-tr"></div>
+<div class="sk sk-l"></div><div class="sk sk-c"></div><div class="sk sk-r"></div>
+<div class="sk sk-bl"></div><div class="sk sk-b"></div><div class="sk sk-br"></div>
+</div>
+<div class="ib-bg" data-if="v.ib_bg" data-style-image-color="v.ib_bg ? v.ib_bg_ink : '#FFFFFF'" data-style-opacity="v.ib_bg ? v.ib_bg_a : 1"></div>
+<div class="ib-text" data-if="v.it_show"><div class="text" data-for="l : v.it_lines" data-style---ink="v.it_show ? v.it_ink : '#FFFFFF'">{{l.t}}</div></div>
+</div>
+<div class="vmenu" data-if="v.vb_show" data-class-snap="v.snap" data-style---vbt="v.vb_show ? v.vb_t : '0dp'">
+<div class="vmcol gamefont_large">
+<div class="vb" data-for="b : v.vbuttons" data-style---vbh="b.h" data-style---vbp="b.pt" data-attr-id="'vb_' + b.id" data-class-pb-top="b.art == 1" data-class-pb-mid="b.art == 2" data-class-pb-bot="b.art == 3" data-class-dim="b.dim" data-style-margin-top="(b.gap * 1) + 'dp'"><div class="caption text" data-class-gamefont_small="b.small" data-style---ink="b.ink">{{b.text}}</div></div>
+</div>
+</div>
+<div id="Helptext_Password" data-if="v.pw_show">
+<div class="prompt picon pback plow" data-if="v.pw_ic" data-style-decorator="v.pw_ic ? ('image(lvl:' + v.pw_tex + ' fill)') : 'none'"></div>
+<div class="prompt pback plow text gamefont_small" data-class-key="!v.pw_ic">{{v.pw_text}}</div>
+</div>
+<div id="Helptext_Back" data-if="v.pb_show">
+<div class="prompt picon pback" data-if="v.pb_ic" data-style-decorator="v.pb_ic ? ('image(lvl:' + v.pb_tex + ' fill)') : 'none'"></div>
+<div class="prompt pback text gamefont_small" data-class-key="!v.pb_ic">{{v.pb_text}}</div>
+</div>
+<div id="Helptext_Accept" data-if="v.pa_show">
+<div class="prompt picon paccept" data-if="v.pa_ic" data-style-decorator="v.pa_ic ? ('image(lvl:' + v.pa_tex + ' fill)') : 'none'"></div>
+<div class="prompt paccept text gamefont_small" data-class-key="!v.pa_ic">{{v.pa_text}}</div>
+</div>
+</body>
+</rml>

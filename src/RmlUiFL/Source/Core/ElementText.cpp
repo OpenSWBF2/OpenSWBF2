@@ -257,28 +257,23 @@ bool ElementText::GenerateLine(String& line, int& line_length, float& line_width
 	{
 		String token;
 		const char* next_token_begin = token_begin;
-		Character previous_codepoint = Character::Null;
-		if (!line.empty())
-			previous_codepoint =
-				StringUtilities::ToCharacter(StringUtilities::SeekBackwardUTF8(&line.back(), line.data()), line.data() + line.size());
 
 		// Generate the next token and determine its pixel-length.
 		bool break_line = BuildToken(token, next_token_begin, string_end, line.empty() && trim_whitespace_prefix, collapse_white_space,
 			break_at_endline, text_transform_property, decode_escape_characters);
-		int token_width = font_engine_interface->GetStringWidth(font_face_handle, token, text_shaping_context, previous_codepoint);
 
 		// If we're breaking to fit a line box, check if the token can fit on the line before we add it.
 		if (break_at_line)
 		{
 			const bool is_last_token = LastToken(next_token_begin, string_end, collapse_white_space, break_at_endline);
-			int max_token_width = RoundDownToIntegerClamped(maximum_line_width - (is_last_token ? line_width + right_spacing_width : line_width));
+			int max_token_width = RoundDownToIntegerClamped(maximum_line_width - (is_last_token ? right_spacing_width : 0.f));
 
-			if (token_width > max_token_width)
+			if (font_engine_interface->GetStringWidth(font_face_handle, line + token, text_shaping_context) > max_token_width)
 			{
 				if (word_break == WordBreak::BreakAll || (word_break == WordBreak::BreakWord && line.empty()))
 				{
 					// Try to break up the word
-					max_token_width = RoundDownToIntegerClamped(maximum_line_width - line_width);
+					max_token_width = RoundDownToIntegerClamped(maximum_line_width);
 					const int token_max_size = int(next_token_begin - token_begin);
 					const char* partial_string_end = token_begin + token_max_size;
 
@@ -303,9 +298,8 @@ bool ElementText::GenerateLine(String& line, int& line_length, float& line_width
 						next_token_begin = token_begin;
 						BuildToken(token, next_token_begin, partial_string_end, line.empty() && trim_whitespace_prefix, collapse_white_space,
 							break_at_endline, text_transform_property, decode_escape_characters);
-						token_width = font_engine_interface->GetStringWidth(font_face_handle, token, text_shaping_context, previous_codepoint);
-
-						if (force_loop_break_at_end || token_width <= max_token_width)
+						if (force_loop_break_at_end ||
+							font_engine_interface->GetStringWidth(font_face_handle, line + token, text_shaping_context) <= max_token_width)
 							break;
 					}
 
@@ -322,7 +316,7 @@ bool ElementText::GenerateLine(String& line, int& line_length, float& line_width
 		// The token can fit on the end of the line, so add it onto the end and increment our width and length counters.
 		line += token;
 		line_length += (int)(next_token_begin - token_begin);
-		line_width += token_width;
+		line_width = (float)font_engine_interface->GetStringWidth(font_face_handle, line, text_shaping_context);
 
 		// Break out of the loop if an endline was forced.
 		if (break_line && (allow_empty || !line.empty()))

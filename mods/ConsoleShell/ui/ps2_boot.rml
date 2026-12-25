@@ -1,0 +1,11 @@
+<rml>
+<head>
+<link type="text/rcss" href="console.rcss"/>
+</head>
+<body data-model="ps2_boot" data-attr-class="v.lay">
+<div id="lg_a" class="bt-page" data-class-in="v.a_in" data-style-decorator="'image(lvl:' + v.a_tex + ' fill)'"></div>
+<div id="lg_b" class="bt-page" data-class-in="v.b_in" data-style-decorator="'image(lvl:' + v.b_tex + ' fill)'"></div>
+<div id="logo_temp" class="bt-logo" data-if="v.lo_show"></div>
+<div class="bt-tbox" data-if="v.t_show"><div id="title" class="bt-title text gamefont_large" data-style---ink="v.t_show ? v.t_ink : '#FFFFFF'" data-style-opacity="v.t_show ? v.t_a : 1">{{v.t_text}}</div></div>
+</body>
+</rml>

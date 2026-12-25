@@ -197,6 +197,24 @@ void ScanVisit(const ModFolder& kFolder, void*)
     kMod.iOrder = (int)GetPrivateProfileIntW(L"Mod", L"Order", 0, kFolder.pcIni);
 }
 
+bool ReadShellKeys(const wchar_t* pcIni, wchar_t* pcPlatform, size_t uPlatform, wchar_t* pcLvl, size_t uLvl,
+                   DWORD& uLvlLength)
+{
+    GetPrivateProfileStringW(L"Shell", L"Platform", L"", pcPlatform, (DWORD)uPlatform, pcIni);
+    uLvlLength = GetPrivateProfileStringW(L"Shell", L"Lvl", L"", pcLvl, (DWORD)uLvl, pcIni);
+    return pcPlatform[0] || pcLvl[0];
+}
+
+bool DeclaresShell(const wchar_t* pcFolder)
+{
+    wchar_t acIni[MAX_PATH];
+    swprintf(acIni, MAX_PATH, L"%ls\\mod.ini", pcFolder);
+    wchar_t acPlatform[16];
+    wchar_t acLvl[kNameChars];
+    DWORD uLvl = 0;
+    return ReadShellKeys(acIni, acPlatform, _countof(acPlatform), acLvl, _countof(acLvl), uLvl);
+}
+
 void ScanFolder()
 {
     ForEachModFolder(true, ScanVisit, 0);
@@ -208,7 +226,7 @@ void ScanFolder()
         LOG(LogLoad, Inform, "Mod %ls enabled, order %d", sakMods[i].acName, sakMods[i].iOrder);
         wchar_t acUi[MAX_PATH];
         swprintf(acUi, MAX_PATH, L"%ls\\ui", sakMods[i].acFolder);
-        if (IsFolder(acUi))
+        if (IsFolder(acUi) && !DeclaresShell(sakMods[i].acFolder))
         {
             wcscpy_s(sacUi, acUi);
             pcUiMod = sakMods[i].acName;
@@ -247,9 +265,8 @@ void ShellVisit(const ModFolder& kFolder, void*)
     }
     wchar_t acPlatform[16];
     wchar_t acLvl[kNameChars];
-    GetPrivateProfileStringW(L"Shell", L"Platform", L"", acPlatform, 16, kFolder.pcIni);
-    const DWORD uLvl = GetPrivateProfileStringW(L"Shell", L"Lvl", L"", acLvl, kNameChars, kFolder.pcIni);
-    if (!acPlatform[0] && !acLvl[0])
+    DWORD uLvl = 0;
+    if (!ReadShellKeys(kFolder.pcIni, acPlatform, _countof(acPlatform), acLvl, _countof(acLvl), uLvl))
     {
         return;
     }

@@ -1,0 +1,32 @@
+<rml>
+<head>
+<link type="text/rcss" href="console.rcss"/>
+</head>
+<body data-model="ps2_unlock" data-attr-class="v.lay">
+<div id="dnasImg" class="ul-img" data-if="v.di_show"></div>
+<div id="dnasTM" class="ul-tm text gamefont_tiny" data-if="v.tm_show" data-style---ink="v.tm_show ? v.tm_ink : '#FFFFFF'">{{v.tm_text}}</div>
+<div id="errorText" class="ul-err text gamefont_medium" data-if="v.er_show" data-style---ink="v.er_show ? v.er_ink : '#FFFFFF'">{{v.er_text}}</div>
+<div id="box" class="ul-box" data-if="v.bx_show" data-style-left="v.ub_on ? v.ub_bl : '0dp'" data-style-top="v.ub_on ? v.ub_bt : '0dp'" data-style-width="v.ub_on ? v.ub_bw : '0dp'" data-style-height="v.ub_on ? v.ub_bh : '0dp'">
+<div class="sk sk-tl"></div><div class="sk sk-t"></div><div class="sk sk-tr"></div>
+<div class="sk sk-l"></div><div class="sk sk-c"></div><div class="sk sk-r"></div>
+<div class="sk sk-bl"></div><div class="sk sk-b"></div><div class="sk sk-br"></div>
+<div class="ul-bart" data-if="v.bt_show" data-style-left="v.ub_on ? v.ub_rl : '0dp'" data-style-top="v.ub_on ? v.ub_rt : '0dp'" data-style-width="v.ub_on ? v.ub_tc : '0dp'" data-style-height="v.ub_on ? v.ub_th : '0dp'" data-style-padding-left="v.ub_on ? v.ub_tpl : '0dp'" data-style-padding-right="v.ub_on ? v.ub_tpr : '0dp'"><div id="titleBarElement" class="ul-btitle text gamefont_large" data-style-padding-top="v.ub_on ? v.ub_tp : '0dp'">{{v.bt_text}}</div></div>
+<div id="subtitle" class="ul-sub text gamefont_large" data-if="v.st_show" data-style---ink="v.st_show ? v.st_ink : '#FFFFFF'">{{v.st_text}}</div>
+<div id="body" class="ul-body text gamefont_small" data-if="v.bd_show" data-style---ink="v.bd_show ? v.bd_ink : '#FFFFFF'">{{v.bd_text}}</div>
+</div>
+<div class="vmenu" data-if="v.vb_show" data-class-snap="v.snap" data-style---vbt="v.vb_show ? v.vb_t : '0dp'">
+<div class="vmcol gamefont_large">
+<div class="wtitle" data-if="v.t_show" data-style---vbh="v.t_show ? v.t_h : '0dp'" data-style---vbp="v.t_show ? v.t_pt : '0dp'" data-style---vtg="v.t_show ? v.t_gap : '0dp'"><div class="caption text" data-class-gamefont_small="v.t_small">{{v.t_text}}</div></div>
+<div class="vb" data-for="b : v.vbuttons" data-style---vbh="b.h" data-style---vbp="b.pt" data-attr-id="'vb_' + b.id" data-class-pb-top="b.art == 1" data-class-pb-mid="b.art == 2" data-class-pb-bot="b.art == 3" data-class-dim="b.dim" data-style-margin-top="(b.gap * 1) + 'dp'" data-event-click="call('vb', b.id)"><div class="caption text" data-class-gamefont_small="b.small" data-style---ink="b.ink">{{b.text}}</div></div>
+</div>
+</div>
+<div id="Helptext_Back" data-if="v.pb_show">
+<div class="prompt picon pback" data-if="v.pb_ic" data-style-decorator="v.pb_ic ? ('image(lvl:' + v.pb_tex + ' fill)') : 'none'"></div>
+<div class="prompt pback text gamefont_small" data-class-key="!v.pb_ic">{{v.pb_text}}</div>
+</div>
+<div id="Helptext_Accept" data-if="v.pa_show">
+<div class="prompt picon paccept" data-if="v.pa_ic" data-style-decorator="v.pa_ic ? ('image(lvl:' + v.pa_tex + ' fill)') : 'none'"></div>
+<div class="prompt paccept text gamefont_small" data-class-key="!v.pa_ic">{{v.pa_text}}</div>
+</div>
+</body>
+</rml>
