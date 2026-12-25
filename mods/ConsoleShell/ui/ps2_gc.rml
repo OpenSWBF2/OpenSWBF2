@@ -1,0 +1,101 @@
+<rml>
+<head>
+<link type="text/rcss" href="console.rcss"/>
+</head>
+<body data-model="ps2_gc" data-attr-class="v.lay">
+<div id="window" class="gc-win" data-if="v.w_show">
+<div class="sk sk-tl"></div><div class="sk sk-t"></div><div class="sk sk-tr"></div>
+<div class="sk sk-l"></div><div class="sk sk-c"></div><div class="sk sk-r"></div>
+<div class="sk sk-bl"></div><div class="sk sk-b"></div><div class="sk sk-br"></div>
+</div>
+<div id="player_result" class="gc-rwin gc-r1" data-if="v.r1_show">
+<div class="sk sk-tl"></div><div class="sk sk-t"></div><div class="sk sk-tr"></div>
+<div class="sk sk-l"></div><div class="sk sk-c"></div><div class="sk sk-r"></div>
+<div class="sk sk-bl"></div><div class="sk sk-b"></div><div class="sk sk-br"></div>
+<div id="name" class="gc-rn text gamefont_medium" data-if="v.r1n_show" data-style---ink="v.r1n_show ? v.r1n_ink : '#FFFFFF'" data-style-opacity="v.r1n_show ? v.r1n_a : 1">{{v.r1n_text}}</div>
+<div id="battle" class="gc-row gc-row1">
+<div id="description" class="gc-rd text" data-if="v.r1bd_show" data-style---ink="v.r1bd_show ? v.r1bd_ink : '#FFFFFF'" data-style-opacity="v.r1bd_show ? v.r1bd_a : 1">{{v.r1bd_text}}</div>
+<div id="resources" class="gc-rr text" data-if="v.r1br_show" data-style---ink="v.r1br_show ? v.r1br_ink : '#FFFFFF'" data-style-opacity="v.r1br_show ? v.r1br_a : 1">{{v.r1br_text}}</div>
+</div>
+<div id="planet" class="gc-row gc-row2">
+<div id="description" class="gc-rd text" data-if="v.r1pd_show" data-style---ink="v.r1pd_show ? v.r1pd_ink : '#FFFFFF'" data-style-opacity="v.r1pd_show ? v.r1pd_a : 1">{{v.r1pd_text}}</div>
+<div id="resources" class="gc-rr text" data-if="v.r1pr_show" data-style---ink="v.r1pr_show ? v.r1pr_ink : '#FFFFFF'" data-style-opacity="v.r1pr_show ? v.r1pr_a : 1">{{v.r1pr_text}}</div>
+</div>
+<div id="total" class="gc-row gc-row3">
+<div id="description" class="gc-rd text" data-if="v.r1td_show" data-style---ink="v.r1td_show ? v.r1td_ink : '#FFFFFF'" data-style-opacity="v.r1td_show ? v.r1td_a : 1">{{v.r1td_text}}</div>
+<div id="resources" class="gc-rr text" data-if="v.r1tr_show" data-style---ink="v.r1tr_show ? v.r1tr_ink : '#FFFFFF'" data-style-opacity="v.r1tr_show ? v.r1tr_a : 1">{{v.r1tr_text}}</div>
+</div>
+</div>
+<div id="enemy_result" class="gc-rwin gc-r2" data-if="v.r2_show">
+<div class="sk sk-tl"></div><div class="sk sk-t"></div><div class="sk sk-tr"></div>
+<div class="sk sk-l"></div><div class="sk sk-c"></div><div class="sk sk-r"></div>
+<div class="sk sk-bl"></div><div class="sk sk-b"></div><div class="sk sk-br"></div>
+<div id="name" class="gc-rn text gamefont_medium" data-if="v.r2n_show" data-style---ink="v.r2n_show ? v.r2n_ink : '#FFFFFF'" data-style-opacity="v.r2n_show ? v.r2n_a : 1">{{v.r2n_text}}</div>
+<div id="battle" class="gc-row gc-row1">
+<div id="description" class="gc-rd text" data-if="v.r2bd_show" data-style---ink="v.r2bd_show ? v.r2bd_ink : '#FFFFFF'" data-style-opacity="v.r2bd_show ? v.r2bd_a : 1">{{v.r2bd_text}}</div>
+<div id="resources" class="gc-rr text" data-if="v.r2br_show" data-style---ink="v.r2br_show ? v.r2br_ink : '#FFFFFF'" data-style-opacity="v.r2br_show ? v.r2br_a : 1">{{v.r2br_text}}</div>
+</div>
+<div id="planet" class="gc-row gc-row2">
+<div id="description" class="gc-rd text" data-if="v.r2pd_show" data-style---ink="v.r2pd_show ? v.r2pd_ink : '#FFFFFF'" data-style-opacity="v.r2pd_show ? v.r2pd_a : 1">{{v.r2pd_text}}</div>
+<div id="resources" class="gc-rr text" data-if="v.r2pr_show" data-style---ink="v.r2pr_show ? v.r2pr_ink : '#FFFFFF'" data-style-opacity="v.r2pr_show ? v.r2pr_a : 1">{{v.r2pr_text}}</div>
+</div>
+<div id="total" class="gc-row gc-row3">
+<div id="description" class="gc-rd text" data-if="v.r2td_show" data-style---ink="v.r2td_show ? v.r2td_ink : '#FFFFFF'" data-style-opacity="v.r2td_show ? v.r2td_a : 1">{{v.r2td_text}}</div>
+<div id="resources" class="gc-rr text" data-if="v.r2tr_show" data-style---ink="v.r2tr_show ? v.r2tr_ink : '#FFFFFF'" data-style-opacity="v.r2tr_show ? v.r2tr_a : 1">{{v.r2tr_text}}</div>
+</div>
+</div>
+<div id="title" class="gc-tart" data-if="v.t_show" data-style-left="v.t_show ? v.gal : '0dp'" data-style-top="v.t_show ? v.gat : '0dp'" data-style-width="v.t_show ? v.gac : '0dp'" data-style-height="v.t_show ? v.gah : '0dp'" data-style-padding-left="v.t_show ? v.gapl : '0dp'" data-style-padding-right="v.t_show ? v.gapr : '0dp'" data-style-opacity="v.t_show ? v.t_a : 1"><div id="text" class="caption text" data-style-padding-top="v.t_show ? v.gap : '0dp'" data-style---ink="v.t_show ? v.t_ink : '#FFFFFF'">{{v.t_text}}</div></div>
+<div id="tableft">
+<div id="button" class="gc-tbtn gc-tbl" data-if="v.lb_show" data-style-decorator="v.lb_show ? ('image(lvl:' + v.lb_tex + ' fill)') : 'none'" data-style-image-color="v.lb_show ? v.lb_ink : '#FFFFFF'" data-style-opacity="v.lb_show ? v.lb_a : 1"></div>
+<div id="text" class="gc-tab gc-tbl" data-if="v.lt_show" data-style-left="v.lt_show ? v.gll : '0dp'" data-style-top="v.lt_show ? v.glt : '0dp'" data-style-width="v.lt_show ? v.glc : '0dp'" data-style-height="v.lt_show ? v.glh : '0dp'" data-style-padding-left="v.lt_show ? v.glpl : '0dp'" data-style-padding-right="v.lt_show ? v.glpr : '0dp'" data-style-opacity="v.lt_show ? v.lt_a : 1"><div class="caption text" data-style-padding-top="v.lt_show ? v.glp : '0dp'" data-style---ink="v.lt_show ? v.lt_ink : '#FFFFFF'">{{v.lt_text}}</div></div>
+</div>
+<div id="tabright">
+<div id="button" class="gc-tbtn gc-tbr" data-if="v.rb_show" data-style-decorator="v.rb_show ? ('image(lvl:' + v.rb_tex + ' fill)') : 'none'" data-style-image-color="v.rb_show ? v.rb_ink : '#FFFFFF'" data-style-opacity="v.rb_show ? v.rb_a : 1"></div>
+<div id="text" class="gc-tab gc-tbr" data-if="v.rt_show" data-style-left="v.rt_show ? v.grl : '0dp'" data-style-top="v.rt_show ? v.grt : '0dp'" data-style-width="v.rt_show ? v.grc : '0dp'" data-style-height="v.rt_show ? v.grh : '0dp'" data-style-padding-left="v.rt_show ? v.grpl : '0dp'" data-style-padding-right="v.rt_show ? v.grpr : '0dp'" data-style-opacity="v.rt_show ? v.rt_a : 1"><div class="caption text" data-style-padding-top="v.rt_show ? v.grp : '0dp'" data-style---ink="v.rt_show ? v.rt_ink : '#FFFFFF'">{{v.rt_text}}</div></div>
+</div>
+<div id="player">
+<div id="icon" class="gc-pic" data-if="v.pi_show" data-style-decorator="v.pi_show ? ('image(lvl:' + v.pi_tex + ' fill)') : 'none'" data-style-image-color="v.pi_show ? v.pi_ink : '#FFFFFF'" data-style-opacity="v.pi_show ? v.pi_a : 1"></div>
+<div id="name" class="gc-pname text gamefont_medium" data-if="v.pn_show" data-style---ink="v.pn_show ? v.pn_ink : '#FFFFFF'" data-style-opacity="v.pn_show ? v.pn_a : 1">{{v.pn_text}}</div>
+<div id="resources" class="gc-pres text gamefont_medium" data-if="v.pr_show" data-style---ink="v.pr_show ? v.pr_ink : '#FFFFFF'" data-style-opacity="v.pr_show ? v.pr_a : 1">{{v.pr_text}}</div>
+</div>
+<div id="description">
+<div id="caption" class="gc-cap text" data-if="v.dc_show" data-style---ink="v.dc_show ? v.dc_ink : '#FFFFFF'" data-style-opacity="v.dc_show ? v.dc_a : 1">{{v.dc_text}}</div>
+<div id="subcaption" class="gc-sub text" data-if="v.ds_show" data-style---ink="v.ds_show ? v.ds_ink : '#FFFFFF'" data-style-opacity="v.ds_show ? v.ds_a : 1">{{v.ds_text}}</div>
+</div>
+<div id="info">
+<div id="text" class="gc-info gamefont_tiny" data-if="v.it_show" data-style-opacity="v.it_show ? v.it_a : 1"><div class="text" data-for="l : v.it_lines" data-style---ink="v.it_show ? v.it_ink : '#FFFFFF'">{{l.t}}</div></div>
+</div>
+<div id="team1">
+<div id="icon" class="gc-sic gc-s1" data-if="v.s1i_show" data-style-decorator="v.s1i_show ? ('image(lvl:' + v.s1i_tex + ' fill)') : 'none'" data-style-image-color="v.s1i_show ? v.s1i_ink : '#FFFFFF'" data-style-opacity="v.s1i_show ? v.s1i_a : 1"></div>
+<div id="text" class="gc-stx gc-s1 text gamefont_large" data-if="v.s1_show" data-style---ink="v.s1_show ? v.s1_ink : '#FFFFFF'" data-style-opacity="v.s1_show ? v.s1_a : 1">{{v.s1_text}}</div>
+</div>
+<div id="team2">
+<div id="icon" class="gc-sic gc-s2" data-if="v.s2i_show" data-style-decorator="v.s2i_show ? ('image(lvl:' + v.s2i_tex + ' fill)') : 'none'" data-style-image-color="v.s2i_show ? v.s2i_ink : '#FFFFFF'" data-style-opacity="v.s2i_show ? v.s2i_a : 1"></div>
+<div id="text" class="gc-stx gc-s2 text gamefont_large" data-if="v.s2_show" data-style---ink="v.s2_show ? v.s2_ink : '#FFFFFF'" data-style-opacity="v.s2_show ? v.s2_a : 1">{{v.s2_text}}</div>
+</div>
+<div id="players">
+<div class="gc-spl text gamefont_medium" data-for="p : v.splayers" data-class-gc-s2="p.side == 2" data-class-gc-sp1="p.i == 1" data-class-gc-sp2="p.i == 2" data-class-gc-sp3="p.i == 3" data-style---ink="p.ink" data-style-opacity="p.a">{{p.text}}</div>
+</div>
+<div id="stitle" class="gc-stitle text gamefont_large" data-if="v.st_show" data-style---ink="v.st_show ? v.st_ink : '#FFFFFF'" data-style-opacity="v.st_show ? v.st_a : 1">{{v.st_text}}</div>
+<div id="message" data-if="v.em_show">
+<div class="gc-eclip"><div id="image" class="gc-eimg" data-if="v.ei_show" data-class-gc-edef="v.ei_def" data-style-decorator="v.ei_show ? ('image(lvl:' + v.ei_tex + ' fill)') : 'none'" data-style-image-color="v.ei_show ? v.ei_ink : '#FFFFFF'" data-style-opacity="v.ei_show ? v.ei_a : 1"></div></div>
+<div id="text" class="gc-etext gamefont_large" data-if="v.et_show" data-style-opacity="v.et_show ? v.et_a : 1"><div class="text" data-for="l : v.et_lines" data-style---ink="v.et_show ? v.et_ink : '#FFFFFF'">{{l.t}}</div></div>
+</div>
+<div id="help" data-if="v.ph_show">
+<div class="prompt picon pback pgc" data-if="v.ph_ic" data-style-decorator="v.ph_ic ? ('image(lvl:' + v.ph_tex + ' fill)') : 'none'"></div>
+<div class="prompt pback pgc text gamefont_small" data-class-key="!v.ph_ic">{{v.ph_text}}</div>
+</div>
+<div id="misc" data-if="v.pm_show">
+<div class="prompt picon paccept pgc" data-if="v.pm_ic" data-style-decorator="v.pm_ic ? ('image(lvl:' + v.pm_tex + ' fill)') : 'none'"></div>
+<div class="prompt paccept pgc text gamefont_small" data-class-key="!v.pm_ic">{{v.pm_text}}</div>
+</div>
+<div id="back" data-if="v.pb_show">
+<div class="prompt picon pback" data-if="v.pb_ic" data-style-decorator="v.pb_ic ? ('image(lvl:' + v.pb_tex + ' fill)') : 'none'"></div>
+<div class="prompt pback text gamefont_small" data-class-key="!v.pb_ic">{{v.pb_text}}</div>
+</div>
+<div id="accept" data-if="v.pa_show">
+<div class="prompt picon paccept" data-if="v.pa_ic" data-style-decorator="v.pa_ic ? ('image(lvl:' + v.pa_tex + ' fill)') : 'none'"></div>
+<div class="prompt paccept text gamefont_small" data-class-key="!v.pa_ic">{{v.pa_text}}</div>
+</div>
+</body>
+</rml>

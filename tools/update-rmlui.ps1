@@ -367,6 +367,18 @@ foreach ($e in $sizeEdits) {
     $sizeText = $sizeText.Remove($at, $e[0].Length).Insert($at, $e[1])
 }
 Write-Bytes $sizePath $utf8.GetBytes($sizeText)
+$lineRel = 'Source\Core\ElementText.cpp'
+$lineMeasure = 'font_engine_interface->GetStringWidth(font_face_handle, line + token, text_shaping_context)'
+$lineEdits = @(
+    @("`t`tCharacter previous_codepoint = Character::Null;`n`t`tif (!line.empty())`n`t`t`tprevious_codepoint =`n`t`t`t`tStringUtilities::ToCharacter(StringUtilities::SeekBackwardUTF8(&line.back(), line.data()), line.data() + line.size());`n", ''),
+    @("`t`tint token_width = font_engine_interface->GetStringWidth(font_face_handle, token, text_shaping_context, previous_codepoint);`n", ''),
+    @('(is_last_token ? line_width + right_spacing_width : line_width));', '(is_last_token ? right_spacing_width : 0.f));'),
+    @('if (token_width > max_token_width)', "if ($lineMeasure > max_token_width)"),
+    @('max_token_width = RoundDownToIntegerClamped(maximum_line_width - line_width);', 'max_token_width = RoundDownToIntegerClamped(maximum_line_width);'),
+    @("`t`t`t`t`t`ttoken_width = font_engine_interface->GetStringWidth(font_face_handle, token, text_shaping_context, previous_codepoint);`n`n`t`t`t`t`t`tif (force_loop_break_at_end || token_width <= max_token_width)", "`t`t`t`t`t`tif (force_loop_break_at_end ||`n`t`t`t`t`t`t`t$lineMeasure <= max_token_width)"),
+    @("`t`tline_width += token_width;`n", "`t`tline_width = (float)font_engine_interface->GetStringWidth(font_face_handle, line, text_shaping_context);`n")
+)
+Set-SourceEdits $lineRel $lineEdits
 $rmlCpp = @($rmlVendored | Where-Object { $_.StartsWith('Source/Core/') -and $_.EndsWith('.cpp') })
 $rmlHdr = @($rmlVendored | Where-Object { ($_.StartsWith('Include/') -or $_.StartsWith('Source/Core/')) -and ($_.EndsWith('.h') -or $_.EndsWith('.inl') -or $_.EndsWith('.hpp')) })
 $rmlOther = @($rmlVendored | Where-Object { ($_.StartsWith('Include/') -or $_.StartsWith('Source/')) -and $rmlCpp -notcontains $_ -and $rmlHdr -notcontains $_ })
@@ -448,6 +460,7 @@ Write-CrlfText (Join-Path $rmlStage 'UPSTREAM.md') @(
     "- Changed: $($forRel -replace '\\', '/') gives DataViewFor the sort offset SortOffset_DataFor = -1 instead of 0, so a data-for view updates before the views on its iteration elements, which share its depth; see DATAVIEW-COPY.md",
     "- Changed: $($sizeRel -replace '\\', '/') asks the font engine for the face at the computed font-size rounded to the nearest px, (int)(values.font_size() + 0.5f), instead of truncated, (int)values.font_size(). Reason: screen and HUD text sizes are arbitrary products of the font cell, the text scale and the frame scale (12.6 dp is 12.6 px at 1920x1080), and truncation drew the text up to a whole px smaller, which put its ink up to 1.4 dp low against the engine text it replaces. The computed font-size itself is not changed, so line-height, em and ex lengths stay the same",
     "- Changed: $($suspendRel -replace '\\', '/') skips a document that has the attribute suspended, and everything under it, in Element::Update. Reason: UiSystem keeps the documents of left screens for reuse, and a kept document is hidden, so walking its elements every frame is wasted",
+    "- Changed: $($lineRel -replace '\\', '/') measures the whole line with GetStringWidth after each token is added in GenerateLine, instead of adding up the token widths, and its fit tests (the token and the broken-word part) compare the width of the line with the token added against the line box, so the token width alone and previous_codepoint are no longer measured. Reason: GetStringWidth returns whole px, and the game's bitmap faces (gamefont_*) have advances that are not whole px at most frame scales, so a sum of rounded token widths put centred and right-aligned text up to half a px per word off. A fit test on the token alone could pass a token that took the measured line past the box, or refuse one that fit. The default engine's advances and kerning are whole px, so its line widths and breaks do not change",
     "- Sources: $($rmlCpp.Count) .cpp files, all of Source/Core/** (Core, Elements, Layout, FontEngineDefault); upstream's CMake build compiles every one of them",
     "- Headers: $($rmlHdr.Count) files from Include/RmlUi/Core.h, Include/RmlUi/Config/** and Include/RmlUi/Core/** and the private headers under Source/Core/**",
     "- Reference only, not compiled: Backends/RmlUi_Renderer_DX11.h and Backends/RmlUi_Renderer_DX11.cpp, kept unchanged so the engine's copy of the renderer can be compared with them",

@@ -1,0 +1,156 @@
+<rml>
+<head>
+<link type="text/rcss" href="console.rcss"/>
+</head>
+<body data-model="ps2_list" data-attr-class="v.lay">
+<div id="listbox" class="lw" data-if="v.lw_show" data-style-opacity="v.lw_show ? v.lw_a : 1">
+<div class="lw-title" data-if="v.lt_show" data-style-left="v.lg_on ? v.lg_tl : '0dp'" data-style-width="v.lg_on ? v.lg_tc : '0dp'" data-style-padding-left="v.lg_on ? v.lg_tpl : '0dp'" data-style-padding-right="v.lg_on ? v.lg_tpr : '0dp'" data-style-top="v.lg_on ? v.lg_tt : '0dp'" data-style-height="v.lg_on ? v.lg_th : '0dp'"><div class="caption text gamefont_large" data-style-padding-top="v.lg_on ? v.lg_tp : '0dp'" data-style-font-family="v.lt_show ? v.lt_f : 'gamefont_large'" data-style-font-size="v.lt_show ? v.lt_z : 'var(--gamefont_large)'" data-style-line-height="v.lt_show ? v.lt_z : 'var(--gamefont_large)'" data-style---ink="v.lt_show ? v.lt_ink : '#FFFFFF'">{{v.lt_text}}</div></div>
+<div class="lw-box" data-style-left="v.lg_on ? v.lg_bl : '0dp'" data-style-width="v.lg_on ? v.lg_bw : '0dp'" data-style-top="v.lg_on ? v.lg_bt : '0dp'" data-style-height="v.lg_on ? v.lg_bh : '0dp'">
+<div class="sk sk-tl"></div><div class="sk sk-t"></div><div class="sk sk-tr"></div>
+<div class="sk sk-l"></div><div class="sk sk-c"></div><div class="sk sk-r"></div>
+<div class="sk sk-bl"></div><div class="sk sk-b"></div><div class="sk sk-br"></div>
+</div>
+<div class="lw-cur" data-style-left="v.lg_on ? v.lg_cl : '0dp'" data-style-width="v.lg_on ? v.lg_cw : '0dp'" data-style-top="v.lg_on ? v.lg_ct : '0dp'">
+<div class="cslot" data-for="c : v.slots" data-style-height="v.lg_p"><div class="lcur lcv" data-if="c.on" data-style-height="v.lg_ch" data-style---cc="v.lg_on ? v.lg_cc : '16dp'">
+<div class="lc lc-tl"></div><div class="lc lc-t"></div><div class="lc lc-tr"></div>
+<div class="lc lc-l"></div><div class="lc lc-c"></div><div class="lc lc-r"></div>
+<div class="lc lc-bl"></div><div class="lc lc-b"></div><div class="lc lc-br"></div>
+</div></div>
+</div>
+<div id="lw_list" class="lw-list lg" data-style-left="v.lg_on ? v.lg_cl : '0dp'" data-style-width="v.lg_on ? v.lg_cw : '0dp'" data-style-top="v.lg_on ? v.lg_lt : '0dp'" data-style-height="v.lg_on ? v.lg_h : '0dp'">
+<div class="lrow" data-for="r : v.rows" data-style-height="v.lg_p" data-attr-id="'li_' + r.n"><div class="lcell" data-style-left="v.lg_on ? v.lg_xl : '0dp'" data-style-width="v.lg_on ? v.lg_xw : '0dp'" data-style-top="v.lg_on ? v.lg_xt : '0dp'" data-style-height="v.lg_on ? v.lg_xh : 'auto'" data-style-align-items="v.lg_on ? v.lg_xa : 'center'" data-style-margin-top="v.lg_on ? v.lg_ro : '0dp'"><div class="ltext text" data-style-opacity="r.a" data-style---ink="r.ink">{{r.text}}</div></div><div class="lsl" data-style-margin-top="v.lg_on ? v.lg_ro : '0dp'" data-if="r.sl" data-attr-id="'lh_' + r.n" data-style-opacity="r.so"><input type="range" class="range" min="0" max="1" step="0.0001" data-attr-value="r.sv"/></div></div>
+</div>
+<div id="lw_clist" class="lw-list lg" data-style-left="v.lg_on ? v.lg_cl : '0dp'" data-style-width="v.lg_on ? v.lg_cw : '0dp'" data-style-top="v.lg_on ? v.lg_lt : '0dp'" data-style-height="v.lg_on ? v.lg_h : '0dp'" data-if="v.col_show">
+<div class="lrow" data-for="r : v.crows" data-style-height="v.lg_p" data-attr-id="'li_' + r.n"><div class="lcell" data-style-left="v.lg_on ? v.lg_xl : '0dp'" data-style-width="v.lg_on ? v.lg_xw : '0dp'" data-style-top="v.lg_on ? v.lg_xt : '0dp'" data-style-height="v.lg_on ? v.lg_xh : 'auto'" data-style-align-items="v.lg_on ? v.lg_xa : 'center'" data-style-margin-top="v.lg_on ? v.lg_ro : '0dp'"><div class="ltext text" data-style-opacity="r.a" data-style---ink="r.ink">{{r.text}}</div></div><div class="ccell cc1" data-style-top="v.col_show ? v.cc1_t : '0dp'" data-style-height="v.col_show ? v.cc1_h : 'auto'" data-style-align-items="v.col_show ? v.cc1_a : 'center'" data-style-margin-top="v.lg_on ? v.lg_ro : '0dp'"><div class="ltext text" data-style-opacity="r.a" data-style-font-family="v.col_show ? v.cc1_f : 'gamefont_tiny'" data-style-font-size="v.col_show ? v.cc1_z : 'var(--gamefont_tiny)'" data-style-line-height="v.col_show ? v.cc1_z : 'var(--gamefont_tiny)'" data-style---ink="r.i1">{{r.x1}}</div></div><div class="ccell cc2" data-style-top="v.col_show ? v.cc2_t : '0dp'" data-style-height="v.col_show ? v.cc2_h : 'auto'" data-style-align-items="v.col_show ? v.cc2_a : 'center'" data-style-margin-top="v.lg_on ? v.lg_ro : '0dp'"><div class="ltext text" data-style-opacity="r.a" data-style-font-family="v.col_show ? v.cc2_f : 'gamefont_tiny'" data-style-font-size="v.col_show ? v.cc2_z : 'var(--gamefont_tiny)'" data-style-line-height="v.col_show ? v.cc2_z : 'var(--gamefont_tiny)'" data-style---ink="r.i2">{{r.x2}}</div></div><div class="ccell cc3" data-style-top="v.col_show ? v.cc3_t : '0dp'" data-style-height="v.col_show ? v.cc3_h : 'auto'" data-style-align-items="v.col_show ? v.cc3_a : 'center'" data-style-margin-top="v.lg_on ? v.lg_ro : '0dp'"><div class="ltext text" data-style-opacity="r.a" data-style-font-family="v.col_show ? v.cc3_f : 'gamefont_tiny'" data-style-font-size="v.col_show ? v.cc3_z : 'var(--gamefont_tiny)'" data-style-line-height="v.col_show ? v.cc3_z : 'var(--gamefont_tiny)'" data-style---ink="r.i3">{{r.x3}}</div></div></div>
+</div>
+<div id="lw_cicons" class="lw-list lg" data-style-left="v.lg_on ? v.lg_cl : '0dp'" data-style-width="v.lg_on ? v.lg_cw : '0dp'" data-style-top="v.lg_on ? v.lg_lt : '0dp'" data-style-height="v.lg_on ? v.lg_h : '0dp'" data-if="v.col_show">
+<div class="irow" data-for="c : v.cicons" data-style-height="v.lg_p" data-attr-id="'ic_' + c.n"><div class="cic ci1" data-style-margin-top="v.lg_on ? v.lg_ro : '0dp'" data-if="c.s1" data-style-opacity="c.s1 ? c.o1 : 1"><div class="cici" data-style-decorator="c.s1 ? ('image(lvl:' + c.t1 + ' fill)') : 'none'" data-style-left="c.s1 ? c.ul1 : '0%'" data-style-top="c.s1 ? c.ut1 : '0%'" data-style-width="c.s1 ? c.uw1 : '100%'" data-style-height="c.s1 ? c.uh1 : '100%'"></div></div><div class="cic ci2" data-style-margin-top="v.lg_on ? v.lg_ro : '0dp'" data-if="c.s2" data-style-opacity="c.s2 ? c.o2 : 1"><div class="cici" data-style-decorator="c.s2 ? ('image(lvl:' + c.t2 + ' fill)') : 'none'" data-style-left="c.s2 ? c.ul2 : '0%'" data-style-top="c.s2 ? c.ut2 : '0%'" data-style-width="c.s2 ? c.uw2 : '100%'" data-style-height="c.s2 ? c.uh2 : '100%'"></div></div></div>
+</div>
+<div class="more more-tl" data-style-left="v.lg_on ? v.lg_m1l : '0dp'" data-style-top="v.lg_on ? v.lg_m1t : '0dp'" data-style-width="v.lg_on ? v.lg_m1w : '0dp'" data-style-height="v.lg_on ? v.lg_m1h : '0dp'" data-if="v.m_top"></div><div class="more more-tr" data-style-left="v.lg_on ? v.lg_m2l : '0dp'" data-style-top="v.lg_on ? v.lg_m2t : '0dp'" data-style-width="v.lg_on ? v.lg_m2w : '0dp'" data-style-height="v.lg_on ? v.lg_m2h : '0dp'" data-if="v.m_top"></div>
+<div class="more more-bl" data-style-left="v.lg_on ? v.lg_m3l : '0dp'" data-style-top="v.lg_on ? v.lg_m3t : '0dp'" data-style-width="v.lg_on ? v.lg_m3w : '0dp'" data-style-height="v.lg_on ? v.lg_m3h : '0dp'" data-if="v.m_bot"></div><div class="more more-br" data-style-left="v.lg_on ? v.lg_m4l : '0dp'" data-style-top="v.lg_on ? v.lg_m4t : '0dp'" data-style-width="v.lg_on ? v.lg_m4w : '0dp'" data-style-height="v.lg_on ? v.lg_m4h : '0dp'" data-if="v.m_bot"></div>
+</div>
+<div class="snd gamefont_medium" data-if="v.snd_show">
+<div id="title" class="stitle text gamefont_large" data-if="v.st_show" data-style---ink="v.st_show ? v.st_ink : '#FFFFFF'">{{v.st_text}}</div>
+<div class="srow sr1" data-if="v.r_master">
+<div class="slbl text" data-style-opacity="v.r_master ? v.a_master : 1">{{v.l_master}}</div>
+<input type="range" class="range srange" id="sl_master" min="0" data-attr-max="v.snd_show ? v.vmax : 10" step="1" data-value="v.vol_master" data-style-opacity="v.r_master ? v.o_master : 1"/>
+<div id="vb_master" class="sval text" data-class-cur="v.c_master" data-style---ink="v.r_master ? v.i_master : '#FFFFFF'">{{v.v_master}}</div>
+</div>
+<div class="srow sr2" data-if="v.r_music">
+<div class="slbl text" data-style-opacity="v.r_music ? v.a_music : 1">{{v.l_music}}</div>
+<input type="range" class="range srange" id="sl_music" min="0" data-attr-max="v.snd_show ? v.vmax : 10" step="1" data-value="v.vol_music" data-style-opacity="v.r_music ? v.o_music : 1"/>
+<div id="vb_music" class="sval text" data-class-cur="v.c_music" data-style---ink="v.r_music ? v.i_music : '#FFFFFF'">{{v.v_music}}</div>
+</div>
+<div class="srow sr3" data-if="v.r_sfx">
+<div class="slbl text" data-style-opacity="v.r_sfx ? v.a_sfx : 1">{{v.l_sfx}}</div>
+<input type="range" class="range srange" id="sl_sfx" min="0" data-attr-max="v.snd_show ? v.vmax : 10" step="1" data-value="v.vol_sfx" data-style-opacity="v.r_sfx ? v.o_sfx : 1"/>
+<div id="vb_sfx" class="sval text" data-class-cur="v.c_sfx" data-style---ink="v.r_sfx ? v.i_sfx : '#FFFFFF'">{{v.v_sfx}}</div>
+</div>
+<div class="srow sr4" data-if="v.r_voice">
+<div class="slbl text" data-style-opacity="v.r_voice ? v.a_voice : 1">{{v.l_voice}}</div>
+<input type="range" class="range srange" id="sl_voice" min="0" data-attr-max="v.snd_show ? v.vmax : 10" step="1" data-value="v.vol_voice" data-style-opacity="v.r_voice ? v.o_voice : 1"/>
+<div id="vb_voice" class="sval text" data-class-cur="v.c_voice" data-style---ink="v.r_voice ? v.i_voice : '#FFFFFF'">{{v.v_voice}}</div>
+</div>
+<div class="srow sr5" data-if="v.r_battlevoice">
+<div class="slbl text" data-style-opacity="v.r_battlevoice ? v.a_battlevoice : 1">{{v.l_battlevoice}}</div>
+<input type="range" class="range srange" id="sl_battlevoice" min="0" data-attr-max="v.snd_show ? v.vmax : 10" step="1" data-value="v.vol_battlevoice" data-style-opacity="v.r_battlevoice ? v.o_battlevoice : 1"/>
+<div id="vb_battlevoice" class="sval text" data-class-cur="v.c_battlevoice" data-style---ink="v.r_battlevoice ? v.i_battlevoice : '#FFFFFF'">{{v.v_battlevoice}}</div>
+</div>
+<div class="srow sr6" data-if="v.r_output">
+<div class="slbl text" data-style-opacity="v.r_output ? v.a_output : 1">{{v.l_output}}</div>
+<div id="vb_output" class="sopt text" data-class-cur="v.c_output" data-style---ink="v.r_output ? v.i_output : '#FFFFFF'">{{v.v_output}}</div>
+</div>
+</div>
+<div class="ctl" data-if="v.ctl_show">
+<div id="controller" class="ctlimg" data-style-opacity="v.ctl_show ? v.ctl_a : 1"></div>
+<div class="ccur" data-if="v.cc_on" data-style-left="v.cc_on ? v.cc_l : '0dp'" data-style-top="v.cc_on ? v.cc_t : '0dp'" data-style-width="v.cc_on ? v.cc_w : '0dp'" data-style-height="v.cc_on ? v.cc_h : '0dp'">
+<div class="lc lc-tl"></div><div class="lc lc-t"></div><div class="lc lc-tr"></div>
+<div class="lc lc-l"></div><div class="lc lc-c"></div><div class="lc lc-r"></div>
+<div class="lc lc-bl"></div><div class="lc lc-b"></div><div class="lc lc-br"></div>
+</div>
+<div class="ct text" data-for="c : v.ctl" data-attr-id="c.id" data-style-visibility="c.show ? 'visible' : 'hidden'" data-style---ink="c.ink">
+{{c.text}}</div>
+</div>
+<div id="ResortButtons" class="chead gamefont_tiny" data-style---hdt="v.col_show ? v.hd_t : '0dp'"><div class="hd hd1 text" data-if="v.hd1_show" data-style---ink="v.hd1_show ? v.hd1_ink : '#FFFFFF'">{{v.hd1_text}}</div><div class="hd hd2 text" data-if="v.hd2_show" data-style---ink="v.hd2_show ? v.hd2_ink : '#FFFFFF'">{{v.hd2_text}}</div><div class="hd hd3 text" data-if="v.hd3_show" data-style---ink="v.hd3_show ? v.hd3_ink : '#FFFFFF'">{{v.hd3_text}}</div><div class="hd hd4 text" data-if="v.hd4_show" data-style---ink="v.hd4_show ? v.hd4_ink : '#FFFFFF'">{{v.hd4_text}}</div><div class="hd hd5 text" data-if="v.hd5_show" data-style---ink="v.hd5_show ? v.hd5_ink : '#FFFFFF'">{{v.hd5_text}}</div></div>
+<div id="info" class="iw" data-if="v.iw_show" data-style-opacity="v.iw_show ? v.iw_a : 1">
+<div class="lw-title" data-if="v.it_show" data-style-left="v.iw_on ? v.iw_tl : '0dp'" data-style-width="v.iw_on ? v.iw_tc : '0dp'" data-style-padding-left="v.iw_on ? v.iw_tpl : '0dp'" data-style-padding-right="v.iw_on ? v.iw_tpr : '0dp'" data-style-top="v.iw_on ? v.iw_tt : '0dp'" data-style-height="v.iw_on ? v.iw_th : '0dp'"><div class="caption text gamefont_tiny" data-style-padding-top="v.iw_on ? v.iw_tp : '0dp'" data-style-font-family="v.it_show ? v.it_f : 'gamefont_tiny'" data-style-font-size="v.it_show ? v.it_z : 'var(--gamefont_tiny)'" data-style-line-height="v.it_show ? v.it_z : 'var(--gamefont_tiny)'" data-style---ink="v.it_show ? v.it_ink : '#FFFFFF'">{{v.it_text}}</div></div>
+<div class="lw-box" data-style-left="v.iw_on ? v.iw_bl : '0dp'" data-style-top="v.iw_on ? v.iw_bt : '0dp'" data-style-width="v.iw_on ? v.iw_bw : '0dp'" data-style-height="v.iw_on ? v.iw_bh : '0dp'">
+<div class="sk sk-tl"></div><div class="sk sk-t"></div><div class="sk sk-tr"></div>
+<div class="sk sk-l"></div><div class="sk sk-c"></div><div class="sk sk-r"></div>
+<div class="sk sk-bl"></div><div class="sk sk-b"></div><div class="sk sk-br"></div>
+</div>
+<div class="gamefont_tiny"><div class="ifx ifx1 text" data-if="v.if1_show" data-style-left="v.if1_show ? v.if1_gl : '0dp'" data-style-top="v.if1_show ? v.if1_gt : '0dp'" data-style-width="v.if1_show ? v.if1_gw : '0dp'" data-style-font-family="v.if1_show ? v.if1_f : 'gamefont_tiny'" data-style-font-size="v.if1_show ? v.if1_z : 'var(--gamefont_tiny)'" data-style-line-height="v.if1_show ? v.if1_z : 'var(--gamefont_tiny)'" data-style---ink="v.if1_show ? v.if1_ink : '#FFFFFF'">{{v.if1_text}}</div><div class="ifx ifx2 text" data-if="v.if2_show" data-style-left="v.if2_show ? v.if2_gl : '0dp'" data-style-top="v.if2_show ? v.if2_gt : '0dp'" data-style-width="v.if2_show ? v.if2_gw : '0dp'" data-style-font-family="v.if2_show ? v.if2_f : 'gamefont_tiny'" data-style-font-size="v.if2_show ? v.if2_z : 'var(--gamefont_tiny)'" data-style-line-height="v.if2_show ? v.if2_z : 'var(--gamefont_tiny)'" data-style---ink="v.if2_show ? v.if2_ink : '#FFFFFF'">{{v.if2_text}}</div><div class="ifx ifx3 text" data-if="v.if3_show" data-style-left="v.if3_show ? v.if3_gl : '0dp'" data-style-top="v.if3_show ? v.if3_gt : '0dp'" data-style-width="v.if3_show ? v.if3_gw : '0dp'" data-style-font-family="v.if3_show ? v.if3_f : 'gamefont_tiny'" data-style-font-size="v.if3_show ? v.if3_z : 'var(--gamefont_tiny)'" data-style-line-height="v.if3_show ? v.if3_z : 'var(--gamefont_tiny)'" data-style---ink="v.if3_show ? v.if3_ink : '#FFFFFF'">{{v.if3_text}}</div><div class="ifx ifx4 text" data-if="v.if4_show" data-style-left="v.if4_show ? v.if4_gl : '0dp'" data-style-top="v.if4_show ? v.if4_gt : '0dp'" data-style-width="v.if4_show ? v.if4_gw : '0dp'" data-style-font-family="v.if4_show ? v.if4_f : 'gamefont_tiny'" data-style-font-size="v.if4_show ? v.if4_z : 'var(--gamefont_tiny)'" data-style-line-height="v.if4_show ? v.if4_z : 'var(--gamefont_tiny)'" data-style---ink="v.if4_show ? v.if4_ink : '#FFFFFF'">{{v.if4_text}}</div><div class="ifx ifx5 text" data-if="v.if5_show" data-style-left="v.if5_show ? v.if5_gl : '0dp'" data-style-top="v.if5_show ? v.if5_gt : '0dp'" data-style-width="v.if5_show ? v.if5_gw : '0dp'" data-style-font-family="v.if5_show ? v.if5_f : 'gamefont_tiny'" data-style-font-size="v.if5_show ? v.if5_z : 'var(--gamefont_tiny)'" data-style-line-height="v.if5_show ? v.if5_z : 'var(--gamefont_tiny)'" data-style---ink="v.if5_show ? v.if5_ink : '#FFFFFF'">{{v.if5_text}}</div><div class="ifx ifx6 text" data-if="v.if6_show" data-style-left="v.if6_show ? v.if6_gl : '0dp'" data-style-top="v.if6_show ? v.if6_gt : '0dp'" data-style-width="v.if6_show ? v.if6_gw : '0dp'" data-style-font-family="v.if6_show ? v.if6_f : 'gamefont_tiny'" data-style-font-size="v.if6_show ? v.if6_z : 'var(--gamefont_tiny)'" data-style-line-height="v.if6_show ? v.if6_z : 'var(--gamefont_tiny)'" data-style---ink="v.if6_show ? v.if6_ink : '#FFFFFF'">{{v.if6_text}}</div><div class="ifx ifx7 text" data-if="v.if7_show" data-style-left="v.if7_show ? v.if7_gl : '0dp'" data-style-top="v.if7_show ? v.if7_gt : '0dp'" data-style-width="v.if7_show ? v.if7_gw : '0dp'" data-style-font-family="v.if7_show ? v.if7_f : 'gamefont_tiny'" data-style-font-size="v.if7_show ? v.if7_z : 'var(--gamefont_tiny)'" data-style-line-height="v.if7_show ? v.if7_z : 'var(--gamefont_tiny)'" data-style---ink="v.if7_show ? v.if7_ink : '#FFFFFF'">{{v.if7_text}}</div><div class="ifx ifx8 text" data-if="v.if8_show" data-style-left="v.if8_show ? v.if8_gl : '0dp'" data-style-top="v.if8_show ? v.if8_gt : '0dp'" data-style-width="v.if8_show ? v.if8_gw : '0dp'" data-style-font-family="v.if8_show ? v.if8_f : 'gamefont_tiny'" data-style-font-size="v.if8_show ? v.if8_z : 'var(--gamefont_tiny)'" data-style-line-height="v.if8_show ? v.if8_z : 'var(--gamefont_tiny)'" data-style---ink="v.if8_show ? v.if8_ink : '#FFFFFF'">{{v.if8_text}}</div><div class="ifx ifx9 text" data-if="v.if9_show" data-style-left="v.if9_show ? v.if9_gl : '0dp'" data-style-top="v.if9_show ? v.if9_gt : '0dp'" data-style-width="v.if9_show ? v.if9_gw : '0dp'" data-style-font-family="v.if9_show ? v.if9_f : 'gamefont_tiny'" data-style-font-size="v.if9_show ? v.if9_z : 'var(--gamefont_tiny)'" data-style-line-height="v.if9_show ? v.if9_z : 'var(--gamefont_tiny)'" data-style---ink="v.if9_show ? v.if9_ink : '#FFFFFF'">{{v.if9_text}}</div><div class="ifx ifx10 text" data-if="v.if10_show" data-style-left="v.if10_show ? v.if10_gl : '0dp'" data-style-top="v.if10_show ? v.if10_gt : '0dp'" data-style-width="v.if10_show ? v.if10_gw : '0dp'" data-style-font-family="v.if10_show ? v.if10_f : 'gamefont_tiny'" data-style-font-size="v.if10_show ? v.if10_z : 'var(--gamefont_tiny)'" data-style-line-height="v.if10_show ? v.if10_z : 'var(--gamefont_tiny)'" data-style---ink="v.if10_show ? v.if10_ink : '#FFFFFF'">{{v.if10_text}}</div><div class="ifx ifx11 text" data-if="v.if11_show" data-style-left="v.if11_show ? v.if11_gl : '0dp'" data-style-top="v.if11_show ? v.if11_gt : '0dp'" data-style-width="v.if11_show ? v.if11_gw : '0dp'" data-style-font-family="v.if11_show ? v.if11_f : 'gamefont_tiny'" data-style-font-size="v.if11_show ? v.if11_z : 'var(--gamefont_tiny)'" data-style-line-height="v.if11_show ? v.if11_z : 'var(--gamefont_tiny)'" data-style---ink="v.if11_show ? v.if11_ink : '#FFFFFF'">{{v.if11_text}}</div><div class="ifx ifx12 text" data-if="v.if12_show" data-style-left="v.if12_show ? v.if12_gl : '0dp'" data-style-top="v.if12_show ? v.if12_gt : '0dp'" data-style-width="v.if12_show ? v.if12_gw : '0dp'" data-style-font-family="v.if12_show ? v.if12_f : 'gamefont_tiny'" data-style-font-size="v.if12_show ? v.if12_z : 'var(--gamefont_tiny)'" data-style-line-height="v.if12_show ? v.if12_z : 'var(--gamefont_tiny)'" data-style---ink="v.if12_show ? v.if12_ink : '#FFFFFF'">{{v.if12_text}}</div></div>
+</div>
+<div class="ctitle text" data-if="v.tt_show" data-style-font-family="v.tt_show ? v.tt_f : 'gamefont_medium'" data-style-font-size="v.tt_show ? v.tt_z : 'var(--gamefont_medium)'" data-style-line-height="v.tt_show ? v.tt_z : 'var(--gamefont_medium)'" data-style---ink="v.tt_show ? v.tt_ink : '#FFFFFF'">{{v.tt_text}}</div>
+<div class="csn gamefont_small text" data-if="v.sn_show" data-style---ink="v.sn_show ? v.sn_ink : '#FFFFFF'" id="ServerName">{{v.sn_text}}</div>
+<div class="cip gamefont_small text" data-if="v.ip_show" data-style---ink="v.ip_show ? v.ip_ink : '#FFFFFF'" id="IPAddr">{{v.ip_text}}</div>
+<div class="clq gamefont_large text" data-if="v.lq_show" data-style---ink="v.lq_show ? v.lq_ink : '#FFFFFF'" id="launching">{{v.lq_text}}</div>
+<div id="Gamespy_IconL" class="gsl" data-if="v.gsl_show"></div><div id="Gamespy_IconR" class="gsr" data-if="v.gsr_show"></div>
+<div class="cibw" data-if="v.ib_show"><div class="cib text" data-style---ink="v.ib_show ? v.ib_ink : '#FFFFFF'">{{v.ib_text}}</div></div>
+<div class="cnc text gamefont_tiny" data-if="v.nc_show" data-style---ink="v.nc_show ? v.nc_ink : '#FFFFFF'">{{v.nc_text}}</div>
+<div class="cgt text" data-if="v.gt_show" data-style-left="v.gt_show ? v.gt_x : '0dp'" data-style---ink="v.gt_show ? v.gt_ink : '#FFFFFF'">{{v.gt_text}}</div>
+<div class="cgn text" data-if="v.gn_show" data-style-left="v.gn_show ? v.gn_x : '0dp'" data-style---ink="v.gn_show ? v.gn_ink : '#FFFFFF'">{{v.gn_text}}</div>
+<div class="cst gamefont_tiny" data-if="v.cs_show">
+<div class="cbar" data-if="v.cb_show"></div>
+<div class="csw csw1" data-if="v.w1_show"><div class="sk sk-tl"></div><div class="sk sk-t"></div><div class="sk sk-tr"></div><div class="sk sk-l"></div><div class="sk sk-c"></div><div class="sk sk-r"></div><div class="sk sk-bl"></div><div class="sk sk-b"></div><div class="sk sk-br"></div></div>
+<div class="csw csw2" data-if="v.w2_show"><div class="sk sk-tl"></div><div class="sk sk-t"></div><div class="sk sk-tr"></div><div class="sk sk-l"></div><div class="sk sk-c"></div><div class="sk sk-r"></div><div class="sk sk-bl"></div><div class="sk sk-b"></div><div class="sk sk-br"></div></div>
+<div class="csw csw3" data-if="v.w3_show"><div class="sk sk-tl"></div><div class="sk sk-t"></div><div class="sk sk-tr"></div><div class="sk sk-l"></div><div class="sk sk-c"></div><div class="sk sk-r"></div><div class="sk sk-bl"></div><div class="sk sk-b"></div><div class="sk sk-br"></div></div>
+<div class="csc csc1"><div class="csr" data-for="s : v.cs1" data-style-visibility="s.show ? 'visible' : 'hidden'"><div class="csl text" data-style-font-family="s.ls" data-style---ink="s.li">{{s.label}}</div><div class="csv text" data-style-font-family="s.vs" data-style---ink="s.vi">{{s.value}}</div></div></div>
+<div class="csc csc2"><div class="csr" data-for="s : v.cs2" data-style-visibility="s.show ? 'visible' : 'hidden'"><div class="csl text" data-style-font-family="s.ls" data-style---ink="s.li">{{s.label}}</div><div class="csv text" data-style-font-family="s.vs" data-style---ink="s.vi">{{s.value}}</div></div></div>
+<div class="csm csm1"><div class="csr" data-for="m : v.cm1" data-attr-id="'cm1_' + m.n" data-style-visibility="m.show ? 'visible' : 'hidden'"><div class="lcur cmc" data-if="m.cur">
+<div class="lc lc-tl"></div><div class="lc lc-t"></div><div class="lc lc-tr"></div>
+<div class="lc lc-l"></div><div class="lc lc-c"></div><div class="lc lc-r"></div>
+<div class="lc lc-bl"></div><div class="lc lc-b"></div><div class="lc lc-br"></div>
+</div><div class="csl text" data-style-font-family="m.ls" data-style---ink="m.li">{{m.label}}</div><div class="csv csv1 text" data-style---ink="m.i1">{{m.v1}}</div><div class="csv csv2 text" data-style-font-family="m.vs" data-style---ink="m.i2">{{m.v2}}</div></div></div>
+<div class="csm csm2"><div class="csr" data-for="m : v.cm2" data-attr-id="'cm2_' + m.n" data-style-visibility="m.show ? 'visible' : 'hidden'"><div class="lcur cmc" data-if="m.cur">
+<div class="lc lc-tl"></div><div class="lc lc-t"></div><div class="lc lc-tr"></div>
+<div class="lc lc-l"></div><div class="lc lc-c"></div><div class="lc lc-r"></div>
+<div class="lc lc-bl"></div><div class="lc lc-b"></div><div class="lc lc-br"></div>
+</div><div class="csl text" data-style-font-family="m.ls" data-style---ink="m.li">{{m.label}}</div><div class="csv csv1 text" data-style---ink="m.i1">{{m.v1}}</div><div class="csv csv2 text" data-style-font-family="m.vs" data-style---ink="m.i2">{{m.v2}}</div></div></div>
+<div class="cml text" data-if="v.cml_show" data-style---ink="v.cml_show ? v.cml_ink : '#FFFFFF'">{{v.cml_text}}</div>
+<div class="cinf text" data-if="v.ci_show" data-style---ink="v.ci_show ? v.ci_ink : '#FFFFFF'">{{v.ci_text}}</div>
+</div>
+<div class="vmenu" data-if="v.vb_show" data-class-snap="v.snap" data-style---vbt="v.vb_show ? v.vb_t : '0dp'">
+<div class="vmcol gamefont_large">
+<div class="wtitle" data-if="v.t_show" data-style---vbh="v.t_show ? v.t_h : '0dp'" data-style---vbp="v.t_show ? v.t_pt : '0dp'" data-style---vtg="v.t_show ? v.t_gap : '0dp'"><div class="caption text" data-class-gamefont_small="v.t_small">{{v.t_text}}</div></div>
+<div class="vb" data-for="b : v.vbuttons" data-style---vbh="b.h" data-style---vbp="b.pt" data-attr-id="'vb_' + b.id" data-class-pb-top="b.art == 1" data-class-pb-mid="b.art == 2" data-class-pb-bot="b.art == 3" data-class-dim="b.dim" data-style-margin-top="(b.gap * 1) + 'dp'"><div class="caption text" data-class-gamefont_small="b.small" data-class-gamefont_medium="b.f == 2" data-class-gamefont_tiny="b.f == 4" data-style---ink="b.ink">{{b.text}}</div></div>
+</div>
+</div>
+<div id="Helptext_Gamename" data-if="v.pg_show">
+<div class="prompt picon pgame" data-if="v.pg_ic" data-style-top="v.pg_show ? v.pg_iy : '0dp'" data-style-decorator="v.pg_ic ? ('image(lvl:' + v.pg_tex + ' fill)') : 'none'"></div>
+<div class="prompt pgame text gamefont_small" data-class-key="!v.pg_ic" data-style-top="v.pg_show ? v.pg_ty : '0dp'" data-style-font-family="v.pg_show ? v.pg_f : 'gamefont_small'" data-style-font-size="v.pg_show ? v.pg_z : 'var(--gamefont_small)'" data-style-line-height="v.pg_show ? v.pg_z : 'var(--gamefont_small)'">{{v.pg_text}}</div>
+</div>
+<div id="Helptext_AddEdit" data-if="v.pd_show">
+<div class="prompt picon padd" data-if="v.pd_ic" data-style-top="v.pd_show ? v.pd_iy : '0dp'" data-style-decorator="v.pd_ic ? ('image(lvl:' + v.pd_tex + ' fill)') : 'none'"></div>
+<div class="prompt padd text gamefont_small" data-class-key="!v.pd_ic" data-style-top="v.pd_show ? v.pd_ty : '0dp'" data-style-font-family="v.pd_show ? v.pd_f : 'gamefont_small'" data-style-font-size="v.pd_show ? v.pd_z : 'var(--gamefont_small)'" data-style-line-height="v.pd_show ? v.pd_z : 'var(--gamefont_small)'">{{v.pd_text}}</div>
+</div>
+<div id="Helptext_R2" data-if="v.p2_show">
+<div class="prompt picon pr2" data-if="v.p2_ic" data-style-top="v.p2_show ? v.p2_iy : '0dp'" data-style-decorator="v.p2_ic ? ('image(lvl:' + v.p2_tex + ' fill)') : 'none'"></div>
+<div class="prompt pr2 text gamefont_small" data-class-key="!v.p2_ic" data-style-top="v.p2_show ? v.p2_ty : '0dp'" data-style-font-family="v.p2_show ? v.p2_f : 'gamefont_small'" data-style-font-size="v.p2_show ? v.p2_z : 'var(--gamefont_small)'" data-style-line-height="v.p2_show ? v.p2_z : 'var(--gamefont_small)'">{{v.p2_text}}</div>
+</div>
+<div id="Helptext_Refresh" data-if="v.pf_show">
+<div class="prompt picon preset" data-if="v.pf_ic" data-style-top="v.pf_show ? v.pf_iy : '0dp'" data-style-decorator="v.pf_ic ? ('image(lvl:' + v.pf_tex + ' fill)') : 'none'"></div>
+<div class="prompt preset text gamefont_small" data-class-key="!v.pf_ic" data-style-top="v.pf_show ? v.pf_ty : '0dp'" data-style-font-family="v.pf_show ? v.pf_f : 'gamefont_small'" data-style-font-size="v.pf_show ? v.pf_z : 'var(--gamefont_small)'" data-style-line-height="v.pf_show ? v.pf_z : 'var(--gamefont_small)'">{{v.pf_text}}</div>
+</div>
+<div id="Helptext_Misc" data-if="v.pm_show">
+<div class="prompt picon preset" data-if="v.pm_ic" data-style-top="v.pm_show ? v.pm_iy : '0dp'" data-style-decorator="v.pm_ic ? ('image(lvl:' + v.pm_tex + ' fill)') : 'none'"></div>
+<div class="prompt preset text gamefont_small" data-class-key="!v.pm_ic" data-style-top="v.pm_show ? v.pm_ty : '0dp'" data-style-font-family="v.pm_show ? v.pm_f : 'gamefont_small'" data-style-font-size="v.pm_show ? v.pm_z : 'var(--gamefont_small)'" data-style-line-height="v.pm_show ? v.pm_z : 'var(--gamefont_small)'">{{v.pm_text}}</div>
+</div>
+<div id="Helptext_SortMode" data-if="v.ps_show">
+<div class="prompt picon paccept plow" data-if="v.ps_ic" data-style-top="v.ps_show ? v.ps_iy : '0dp'" data-style-decorator="v.ps_ic ? ('image(lvl:' + v.ps_tex + ' fill)') : 'none'"></div>
+<div class="prompt paccept plow text gamefont_small" data-class-key="!v.ps_ic" data-style-top="v.ps_show ? v.ps_ty : '0dp'" data-style-font-family="v.ps_show ? v.ps_f : 'gamefont_small'" data-style-font-size="v.ps_show ? v.ps_z : 'var(--gamefont_small)'" data-style-line-height="v.ps_show ? v.ps_z : 'var(--gamefont_small)'">{{v.ps_text}}</div>
+</div>
+<div id="Helptext_Back" data-if="v.pb_show">
+<div class="prompt picon pback" data-if="v.pb_ic" data-style-top="v.pb_show ? v.pb_iy : '0dp'" data-style-decorator="v.pb_ic ? ('image(lvl:' + v.pb_tex + ' fill)') : 'none'"></div>
+<div class="prompt pback text gamefont_small" data-class-key="!v.pb_ic" data-style-top="v.pb_show ? v.pb_ty : '0dp'" data-style-font-family="v.pb_show ? v.pb_f : 'gamefont_small'" data-style-font-size="v.pb_show ? v.pb_z : 'var(--gamefont_small)'" data-style-line-height="v.pb_show ? v.pb_z : 'var(--gamefont_small)'">{{v.pb_text}}</div>
+</div>
+<div id="Helptext_Accept" data-if="v.pa_show">
+<div class="prompt picon paccept" data-if="v.pa_ic" data-style-top="v.pa_show ? v.pa_iy : '0dp'" data-style-decorator="v.pa_ic ? ('image(lvl:' + v.pa_tex + ' fill)') : 'none'"></div>
+<div class="prompt paccept text gamefont_small" data-class-key="!v.pa_ic" data-style-top="v.pa_show ? v.pa_ty : '0dp'" data-style-font-family="v.pa_show ? v.pa_f : 'gamefont_small'" data-style-font-size="v.pa_show ? v.pa_z : 'var(--gamefont_small)'" data-style-line-height="v.pa_show ? v.pa_z : 'var(--gamefont_small)'">{{v.pa_text}}</div>
+</div>
+<div id="Helptext_Reset" data-if="v.pr_show">
+<div class="prompt picon preset" data-if="v.pr_ic" data-style-top="v.pr_show ? v.pr_iy : '0dp'" data-style-decorator="v.pr_ic ? ('image(lvl:' + v.pr_tex + ' fill)') : 'none'"></div>
+<div class="prompt preset text gamefont_small" data-class-key="!v.pr_ic" data-style-top="v.pr_show ? v.pr_ty : '0dp'" data-style-font-family="v.pr_show ? v.pr_f : 'gamefont_small'" data-style-font-size="v.pr_show ? v.pr_z : 'var(--gamefont_small)'" data-style-line-height="v.pr_show ? v.pr_z : 'var(--gamefont_small)'">{{v.pr_text}}</div>
+</div>
+</body>
+</rml>

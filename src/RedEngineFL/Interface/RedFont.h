@@ -19,6 +19,8 @@ class RedFont
 {
 public:
 
+    static const unsigned int kGlyphTextChars = 32;
+
     unsigned char GetHeight() const { return m_uiHeight; }
 
     static void Read(PblFileChunk& chunk);

@@ -365,6 +365,19 @@ function ifs_opt_modsettings_fnNewList(Template)
 	return this
 end
 
+function ifs_opt_modsettings_fnUiList()
+	return {
+		rml = "ps2_list.rml",
+		parts = function(this)
+			return { this.listbox, this.Helptext_Back, this.Helptext_Accept }
+		end,
+		open = ConsoleUi_fnListOpen,
+		mouse = ConsoleUi_fnListMouse,
+		move = ConsoleUi_fnListMove,
+		sync = ConsoleUi_fnListSync,
+	}
+end
+
 function ifs_opt_modsettings_fnOwners()
 	local Owners = {}
 	local Seen = {}
@@ -436,6 +449,7 @@ ifs_opt_modsettings_page = ifs_opt_modsettings_fnNewList {
 	end,
 }
 
+ConsoleUi_Screens.ifs_opt_modsettings_page = ifs_opt_modsettings_fnUiList()
 AddIFScreen(ifs_opt_modsettings_page, "ifs_opt_modsettings_page")
 ifs_opt_modsettings_page = DoPostDelete(ifs_opt_modsettings_page)
 
@@ -515,5 +529,19 @@ end
 ifs_opt_modsettings_fnBuildScreen(ifs_opt_modsettings)
 ifs_opt_modsettings_fnBuildScreen = nil
 
+ConsoleUi_Screens.ifs_opt_modsettings = {
+	rml = "ps2_menu.rml",
+	layout = function(this)
+		return ifs_opt_modsettings_vbutton_layout
+	end,
+	parts = function(this)
+		return { this.buttons, this.Helptext_Back, this.Helptext_Accept }
+	end,
+	calls = gUi_tMenuCalls,
+	mouse = gUi_fnMenuMouse,
+	ownsInput = 1,
+	open = ConsoleUi_fnMenuOpen,
+	sync = ConsoleUi_fnMenuSync,
+}
 AddIFScreen(ifs_opt_modsettings, "ifs_opt_modsettings")
 ifs_opt_modsettings = DoPostDelete(ifs_opt_modsettings)

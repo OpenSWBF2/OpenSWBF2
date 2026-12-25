@@ -9,7 +9,10 @@ namespace UiFiles
 extern const wchar_t kSystemFontName[];
 
 bool ResolveRoot();
-bool RootPath(const char* pcName, wchar_t* pcOut, size_t uiChars);
+bool RefreshOverlay();
+int RootCount();
+bool RootPath(int iRoot, const char* pcName, wchar_t* pcOut, size_t uiChars);
+int FindPath(const char* pcName, wchar_t* pcOut, size_t uiChars);
 const char* ReadSystemFont(Rml::Vector<Rml::byte>& kOut);
 
 class FileInterface : public Rml::FileInterface

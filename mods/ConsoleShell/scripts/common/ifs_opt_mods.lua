@@ -64,5 +64,6 @@ ifs_opt_mods = ifs_opt_modsettings_fnNewList {
 	end,
 }
 
+ConsoleUi_Screens.ifs_opt_mods = ifs_opt_modsettings_fnUiList()
 AddIFScreen(ifs_opt_mods, "ifs_opt_mods")
 ifs_opt_mods = DoPostDelete(ifs_opt_mods)

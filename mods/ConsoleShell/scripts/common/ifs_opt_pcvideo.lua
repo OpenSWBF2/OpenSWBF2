@@ -217,5 +217,6 @@ ifs_opt_pcvideo = ifs_opt_modsettings_fnNewList {
 	end,
 }
 
+ConsoleUi_Screens.ifs_opt_pcvideo = ifs_opt_modsettings_fnUiList()
 AddIFScreen(ifs_opt_pcvideo, "ifs_opt_pcvideo")
 ifs_opt_pcvideo = DoPostDelete(ifs_opt_pcvideo)

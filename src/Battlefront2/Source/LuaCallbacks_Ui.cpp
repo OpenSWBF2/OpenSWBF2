@@ -9,6 +9,7 @@
 #include "LuaWideString.h"
 #include "Mods.h"
 #include "UiSystem.h"
+#include "FlashyTextElement.h"
 #include "Battlefront2/Platform/Pc/pcSpawnDisplay.h"
 #include "LuaFL/include/lauxlib.h"
 #include "RedEngineFL/Interface/RedInterfaceElement.h"
@@ -173,7 +174,8 @@ int ScriptCB_UiFrame(lua_State* L)
     LuaHelper::PushFloat(RedInterfaceScreen::ScreenToLayout(fWidth * RedInterfaceScreen::GetScreenSafeAreaWidth()));
     LuaHelper::PushFloat(RedInterfaceScreen::ScreenToLayout(fHeight * RedInterfaceScreen::GetScreenSafeAreaHeight()));
     LuaHelper::PushFloat(UiSystem::FrameScale());
-    return 5;
+    lua_pushnumber(L, (lua_Number)UiSystem::kMaxRecords);
+    return 6;
 }
 
 int ScriptCB_UiFontBaseline(lua_State* L)
@@ -518,6 +520,40 @@ int ScriptCB_UiWrapText(lua_State* L)
     return 1;
 }
 
+int ScriptCB_UiFlashyBg(lua_State* L)
+{
+    RedInterfaceElement* pElement = 0;
+    int iArg = 0;
+    if (lua_gettop(L) != 1 || lua_type(L, 1) != LUA_TLIGHTUSERDATA ||
+        !Util_GetRedInterfaceElement(0, pElement, iArg, true) || !pElement->IsFlashyText())
+    {
+        lua_pushnil(L);
+        return 1;
+    }
+    FlashyTextElement* pText = (FlashyTextElement*)pElement;
+    float fLeft, fTop, fRight, fBottom;
+    pText->GetRect(fLeft, fTop, fRight, fBottom);
+    RedTextElement::TextHAlignT eHAlign;
+    RedTextElement::TextVAlignT eVAlign;
+    pText->GetTextAlign(eHAlign, eVAlign);
+    const float fTextWidth = fRight - fLeft;
+    const float fBgWidth = pText->mWidth ? (float)pText->mWidth : fTextWidth;
+    if (eHAlign != RedTextElement::TEXT_HALIGN_LEFT)
+    {
+        fLeft -= pText->mRightJustifyBG ? fBgWidth - fTextWidth : (fBgWidth - fTextWidth) * 0.5f;
+    }
+    const float fX = (float)pText->mBGOffsetX + fLeft - (float)pText->mBGExpandX;
+    const float fY = (float)pText->mBGOffsetY + fTop - (float)pText->mBGExpandY;
+    const float fWidth = (float)(pText->mBGExpandX * 2) + fBgWidth + (float)pText->mTail;
+    const float fHeight = (float)(pText->mBGExpandY * 2) + (fBottom - fTop);
+    lua_pushnumber(L, fX);
+    lua_pushnumber(L, fY);
+    lua_pushnumber(L, fX + fWidth + fHeight);
+    lua_pushnumber(L, fY + fHeight);
+    lua_pushnumber(L, fTop);
+    return 5;
+}
+
 bool MagicName(const char* pcName)
 {
     if (!pcName)
@@ -568,7 +604,12 @@ int ScriptCB_UiMagic(lua_State* L)
     {
         const unsigned short ausChar[2] = { kGlyph.uChar, 0 };
         LuaHelper::PushString(ausChar);
-        return 1;
+        if (!kGlyph.ausText[0])
+        {
+            return 1;
+        }
+        LuaHelper::PushString(kGlyph.ausText);
+        return 2;
     }
     const float fFit = (float)pText->GetTextHeight() / (float)(kGlyph.iBottom - kGlyph.iTop) * 1.2f;
     const float fScale = fFit < 1.0f ? fFit : 1.0f;
@@ -582,7 +623,9 @@ int ScriptCB_UiMagic(lua_State* L)
     char acTexture[16];
     _snprintf_s(acTexture, sizeof(acTexture), _TRUNCATE, "#%08x", kGlyph.uiTexture);
     lua_pushstring(L, acTexture);
-    return 6;
+    const unsigned short ausChar[2] = { kGlyph.uChar, 0 };
+    LuaHelper::PushString(ausChar);
+    return 7;
 }
 
 int ScriptCB_UiLive(lua_State* L)
@@ -900,6 +943,7 @@ const CallbackEntryT sUiCallbacks[] =
     { "ScriptCB_UiSelectOpen", ScriptCB_UiSelectOpen },
     { "ScriptCB_UiSelectIsOpen", ScriptCB_UiSelectIsOpen },
     { "ScriptCB_UiWrapText", ScriptCB_UiWrapText },
+    { "ScriptCB_UiFlashyBg", ScriptCB_UiFlashyBg },
     { "ScriptCB_UiMagic", ScriptCB_UiMagic },
     { "ScriptCB_UiLive", ScriptCB_UiLive },
     { "ScriptCB_UiHold", ScriptCB_UiHold },

@@ -433,6 +433,22 @@ const char* CheckMarkup(const char* pcData, size_t uiSize)
 wchar_t sacRoot[kPathChars];
 size_t suRootLength = 0;
 int siRootState = 0;
+wchar_t sacOverlay[kPathChars];
+size_t suOverlayLength = 0;
+wchar_t sacOverlayFolder[MAX_PATH];
+bool sbOverlayRead = false;
+
+bool RootAt(int iRoot, const wchar_t*& rpcRoot, size_t& ruiLength)
+{
+    if (siRootState <= 0 || iRoot < 0 || iRoot >= (suOverlayLength ? 2 : 1))
+    {
+        return false;
+    }
+    const bool bOverlay = suOverlayLength && iRoot == 0;
+    rpcRoot = bOverlay ? sacOverlay : sacRoot;
+    ruiLength = bOverlay ? suOverlayLength : suRootLength;
+    return true;
+}
 
 bool FinalPath(HANDLE hFile, wchar_t* pcOut, size_t& uiLength)
 {
@@ -602,20 +618,72 @@ bool ResolveRoot()
     return siRootState > 0;
 }
 
-bool RootPath(const char* pcName, wchar_t* pcOut, size_t uiChars)
+bool RefreshOverlay()
 {
-    const size_t uiName = strlen(pcName);
-    if (!ResolveRoot() || suRootLength + uiName >= uiChars)
+    if (!ResolveRoot())
     {
         return false;
     }
-    wmemcpy(pcOut, sacRoot, suRootLength);
+    const wchar_t* pcShell = Mods::ShellFolder();
+    const wchar_t* pcFolder = pcShell ? pcShell : L"";
+    if (sbOverlayRead && wcscmp(pcFolder, sacOverlayFolder) == 0)
+    {
+        return false;
+    }
+    sbOverlayRead = true;
+    wcsncpy_s(sacOverlayFolder, pcFolder, _TRUNCATE);
+    suOverlayLength = 0;
+    wchar_t acUi[MAX_PATH];
+    if (pcShell && swprintf(acUi, MAX_PATH, L"%ls\\ui", pcShell) > 0 &&
+        FolderPath(acUi, sacOverlay, suOverlayLength))
+    {
+        LOG(LogLoad, Inform, "Ui overlay from %ls", sacOverlay);
+    }
+    else
+    {
+        suOverlayLength = 0;
+        LOG(LogLoad, Inform, "Ui overlay none");
+    }
+    return true;
+}
+
+int RootCount()
+{
+    return siRootState > 0 ? (suOverlayLength ? 2 : 1) : 0;
+}
+
+bool RootPath(int iRoot, const char* pcName, wchar_t* pcOut, size_t uiChars)
+{
+    const wchar_t* pcRoot = 0;
+    size_t uiRoot = 0;
+    const size_t uiName = strlen(pcName);
+    if (!ResolveRoot() || !RootAt(iRoot, pcRoot, uiRoot) || uiRoot + uiName >= uiChars)
+    {
+        return false;
+    }
+    wmemcpy(pcOut, pcRoot, uiRoot);
     for (size_t i = 0; i < uiName; ++i)
     {
-        pcOut[suRootLength + i] = pcName[i] == '/' ? L'\\' : (wchar_t)(unsigned char)pcName[i];
+        pcOut[uiRoot + i] = pcName[i] == '/' ? L'\\' : (wchar_t)(unsigned char)pcName[i];
     }
-    pcOut[suRootLength + uiName] = 0;
+    pcOut[uiRoot + uiName] = 0;
     return true;
+}
+
+int FindPath(const char* pcName, wchar_t* pcOut, size_t uiChars)
+{
+    for (int i = 0; i < RootCount(); ++i)
+    {
+        if (!RootPath(i, pcName, pcOut, uiChars))
+        {
+            continue;
+        }
+        if (GetFileAttributesW(pcOut) != INVALID_FILE_ATTRIBUTES)
+        {
+            return i;
+        }
+    }
+    return -1;
 }
 
 const char* ReadSystemFont(Rml::Vector<Rml::byte>& kOut)
@@ -686,20 +754,35 @@ Rml::FileHandle FileInterface::Open(const Rml::String& kPath)
     {
         return Reject(kPath, "no ui folder");
     }
-    wchar_t acPath[kPathChars];
-    if (!RootPath(kPath.c_str(), acPath, kPathChars))
+    HANDLE hFile = INVALID_HANDLE_VALUE;
+    const wchar_t* pcRoot = 0;
+    size_t uiRoot = 0;
+    bool bNamed = false;
+    for (int i = 0; i < RootCount() && hFile == INVALID_HANDLE_VALUE; ++i)
     {
-        return Reject(kPath, "name too long");
+        wchar_t acPath[kPathChars];
+        if (!RootPath(i, kPath.c_str(), acPath, kPathChars) || !RootAt(i, pcRoot, uiRoot))
+        {
+            continue;
+        }
+        bNamed = true;
+        hFile = CreateFileW(acPath, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
+        if (hFile == INVALID_HANDLE_VALUE)
+        {
+            const DWORD uError = GetLastError();
+            if (uError != ERROR_FILE_NOT_FOUND && uError != ERROR_PATH_NOT_FOUND)
+            {
+                return Reject(kPath, "open failed");
+            }
+        }
     }
-
-    HANDLE hFile = CreateFileW(acPath, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
     if (hFile == INVALID_HANDLE_VALUE)
     {
-        return Reject(kPath, "not found");
+        return Reject(kPath, bNamed ? "not found" : "name too long");
     }
     HandleCloser kCloser = { hFile };
     unsigned long long ullSize = 0;
-    pcReason = CheckOpened(hFile, sacRoot, suRootLength, ullCap, ullSize);
+    pcReason = CheckOpened(hFile, pcRoot, uiRoot, ullCap, ullSize);
     if (pcReason)
     {
         return Reject(kPath, pcReason);

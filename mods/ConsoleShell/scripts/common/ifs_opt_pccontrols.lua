@@ -92,6 +92,7 @@ ifs_opt_pccontrols_Popup_KeyPress = NewPopup {
 	end
 }
 CreatePopupInC(ifs_opt_pccontrols_Popup_KeyPress,"ifs_opt_pccontrols_Popup_KeyPress")
+ConsoleUi_tPopups.ifs_opt_pccontrols_Popup_KeyPress = 1
 
 function ifs_opt_pccontrols_fnSetJoySens(this, e, v)
 	if((v ~= e.value) and Settings.Set({ ["Core.JoySensitivityX"] = v, ["Core.JoySensitivityY"] = v })) then
@@ -158,5 +159,6 @@ ifs_opt_pccontrols = ifs_opt_modsettings_fnNewList {
 	end,
 }
 
+ConsoleUi_Screens.ifs_opt_pccontrols = ifs_opt_modsettings_fnUiList()
 AddIFScreen(ifs_opt_pccontrols, "ifs_opt_pccontrols")
 ifs_opt_pccontrols = DoPostDelete(ifs_opt_pccontrols)

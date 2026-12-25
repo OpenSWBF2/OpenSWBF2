@@ -1,0 +1,28 @@
+<rml>
+<head>
+<link type="text/rcss" href="console.rcss"/>
+</head>
+<body data-model="ps2_popup" data-attr-class="v.name">
+<div class="pp-modal">
+<div class="pp-anchor">
+<div class="pp-box" data-style-width="v.sk_on ? v.sk_w : 'auto'">
+<div class="pp-sk" data-style-left="v.sk_on ? v.sk_l : '0dp'" data-style-right="v.sk_on ? v.sk_r : '0dp'">
+<div class="sk sk-tl"></div><div class="sk sk-t"></div><div class="sk sk-tr"></div>
+<div class="sk sk-l"></div><div class="sk sk-c"></div><div class="sk sk-r"></div>
+<div class="sk sk-bl"></div><div class="sk sk-b"></div><div class="sk sk-br"></div>
+</div>
+<div id="title" class="pp-title text"><span data-for="s : v.segs">{{s.x}}<span class="mg" data-if="s.ic" data-style-width="(s.aw * 1) + 'dp'"><span class="mgi" data-style-decorator="s.ic ? ('image(lvl:' + s.nm + ' fill)') : 'none'" data-style-left="(s.il * 1) + 'dp'" data-style-top="(s.it * 1) + 'dp'" data-style-width="(s.iw * 1) + 'dp'" data-style-height="(s.ih * 1) + 'dp'"></span></span></span></div>
+<div id="BusyTimeStr" class="pp-line text" data-if="v.line_show">{{v.line}}</div>
+<div class="pp-minw" data-if="v.minw"><div class="pp-mw" data-for="b : v.buttons" data-style-display="b.on ? 'block' : 'none'">{{b.text}}</div></div>
+<div class="pp-foot">
+<div class="pp-row">
+<div class="pp-col">
+<div class="pbutton" data-for="b : v.buttons" data-style---vbh="b.h" data-style---vbp="b.pt" data-style-display="b.on ? 'block' : 'none'" data-attr-id="'vb_' + b.tag" data-class-pb-top="b.art == 1" data-class-pb-mid="b.art == 2" data-class-pb-bot="b.art == 3" data-event-click="call('pb', b.tag)"><div class="caption text" data-style---ink="b.ink">{{b.text}}</div></div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</body>
+</rml>

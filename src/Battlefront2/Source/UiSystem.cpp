@@ -21,6 +21,9 @@
 #include <RmlUi/Core/Factory.h>
 #include <RmlUi/Core/FontEffectInstancer.h>
 #include <RmlUi/Core/FontMetrics.h>
+#include <RmlUi/Core/Mesh.h>
+#include <RmlUi/Core/MeshUtilities.h>
+#include <RmlUi/Core/RenderManager.h>
 #include <RmlUi/Core/StringUtilities.h>
 #include "RmlUiFL/Source/Core/DataModel.h"
 #include "RmlUiFL/Source/Core/FontEngineDefault/FontEngineInterfaceDefault.h"
@@ -62,6 +65,8 @@ extern float (*font_thinning)(const String& family);
 namespace UiSystem
 {
 
+float DpRatio();
+
 namespace
 {
 
@@ -74,7 +79,7 @@ const int kSlotBits = 6;
 const int kSlotMask = (1 << kSlotBits) - 1;
 const int kGenerationMask = kMaxHandle >> kSlotBits;
 static_assert(kMaxDocuments <= kSlotMask, "a handle's slot bits must hold every document slot");
-const char kPopupDocument[] = "popup.rml";
+const char* const kapcPopupDocuments[] = { "popup.rml", "ps2_popup.rml" };
 const size_t kNameBytes = 64;
 const size_t kMaxDocStem = 40;
 const size_t kMaxKey = 40;
@@ -118,15 +123,128 @@ const int kMaxFontPixels = 160;
 
 int siHeap = -1;
 
+const char* const kapcRedFamilies[] = { "gamefont_large", "gamefont_medium", "gamefont_small", "gamefont_tiny" };
+const int kMaxRedFaces = 128;
+const float kMaxRedScaleX = 4.0f;
+const unsigned int kMaxRedPages = 256;
+
+struct RedFace
+{
+    const char* pcName;
+    const RedFont* pFont;
+    int iSize;
+    int iDp;
+    float fDpRatio;
+    float fScale;
+    float fScaleX;
+    int iBase;
+    int iVersion;
+    Rml::FontMetrics kMetrics;
+};
+
 class UiFontEngine : public Rml::FontEngineInterfaceDefault
 {
 public:
-    UiFontEngine() : mbWarned(false)
+    UiFontEngine() : mbWarned(false), mbFontWarned(false), mbFacesWarned(false), miFaces(0)
     {
     }
 
     Rml::FontFaceHandle GetFontFaceHandle(const Rml::String& kFamily, Rml::Style::FontStyle eStyle,
                                           Rml::Style::FontWeight eWeight, int iSize) override
+    {
+        const size_t uMark = kFamily.find("-x");
+        const Rml::String kBase = uMark == Rml::String::npos ? kFamily : kFamily.substr(0, uMark);
+        float fScaleX = 1.0f;
+        if (uMark != Rml::String::npos)
+        {
+            const char* pcScale = kFamily.c_str() + uMark + 2;
+            char* pcEnd = 0;
+            fScaleX = strtof(pcScale, &pcEnd);
+            if (pcEnd == pcScale || *pcEnd || !(fScaleX > 0.0f) || fScaleX > kMaxRedScaleX)
+            {
+                return DefaultHandle(kFamily, eStyle, eWeight, iSize);
+            }
+        }
+        for (const char* pcName : kapcRedFamilies)
+        {
+            if (kBase == pcName)
+            {
+                const Rml::FontFaceHandle hFace = RedFaceHandle(pcName, iSize, fScaleX);
+                return hFace ? hFace : DefaultHandle(kFontFamily, eStyle, eWeight, iSize);
+            }
+        }
+        return DefaultHandle(kFamily, eStyle, eWeight, iSize);
+    }
+
+    Rml::FontEffectsHandle PrepareFontEffects(Rml::FontFaceHandle hFace, const Rml::FontEffectList& kEffects) override
+    {
+        if (Face(hFace))
+        {
+            return 0;
+        }
+        return Rml::FontEngineInterfaceDefault::PrepareFontEffects(hFace, kEffects);
+    }
+
+    const Rml::FontMetrics& GetFontMetrics(Rml::FontFaceHandle hFace) override
+    {
+        if (RedFace* pFace = Face(hFace))
+        {
+            Refresh(*pFace);
+            return pFace->kMetrics;
+        }
+        return Rml::FontEngineInterfaceDefault::GetFontMetrics(hFace);
+    }
+
+    int GetStringWidth(Rml::FontFaceHandle hFace, Rml::StringView kString, const Rml::TextShapingContext& kShaping,
+                       Rml::Character ePrior) override
+    {
+        if (RedFace* pFace = Face(hFace))
+        {
+            Refresh(*pFace);
+            return Layout(*pFace, kString, kShaping.letter_spacing, 0, Rml::Vector2f(0.0f, 0.0f),
+                          Rml::ColourbPremultiplied(), 0);
+        }
+        return Rml::FontEngineInterfaceDefault::GetStringWidth(hFace, kString, kShaping, ePrior);
+    }
+
+    int GenerateString(Rml::RenderManager& kRender, Rml::FontFaceHandle hFace, Rml::FontEffectsHandle hEffects,
+                       Rml::StringView kString, Rml::Vector2f kPosition, Rml::ColourbPremultiplied kColour, float fOpacity,
+                       const Rml::TextShapingContext& kShaping, Rml::TexturedMeshList& kMeshes) override
+    {
+        if (RedFace* pFace = Face(hFace))
+        {
+            Refresh(*pFace);
+            return Layout(*pFace, kString, kShaping.letter_spacing, &kRender, kPosition, kColour, &kMeshes);
+        }
+        return Rml::FontEngineInterfaceDefault::GenerateString(kRender, hFace, hEffects, kString, kPosition, kColour,
+                                                               fOpacity, kShaping, kMeshes);
+    }
+
+    int GetVersion(Rml::FontFaceHandle hFace) override
+    {
+        if (RedFace* pFace = Face(hFace))
+        {
+            Refresh(*pFace);
+            return pFace->iVersion;
+        }
+        return Rml::FontEngineInterfaceDefault::GetVersion(hFace);
+    }
+
+    void ReleaseFontResources() override
+    {
+        miFaces = 0;
+        Rml::FontEngineInterfaceDefault::ReleaseFontResources();
+    }
+
+    const char* FaceName(Rml::FontFaceHandle hFace)
+    {
+        const RedFace* pFace = Face(hFace);
+        return pFace ? pFace->pcName : 0;
+    }
+
+private:
+    Rml::FontFaceHandle DefaultHandle(const Rml::String& kFamily, Rml::Style::FontStyle eStyle,
+                                      Rml::Style::FontWeight eWeight, int iSize)
     {
         if (iSize > kMaxFontPixels)
         {
@@ -140,8 +258,267 @@ public:
         return Rml::FontEngineInterfaceDefault::GetFontFaceHandle(kFamily, eStyle, eWeight, iSize);
     }
 
-private:
+    RedFace* Face(Rml::FontFaceHandle hFace)
+    {
+        const uintptr_t uFirst = (uintptr_t)&maFaces[0];
+        const uintptr_t uEnd = (uintptr_t)&maFaces[kMaxRedFaces];
+        if (hFace < uFirst || hFace >= uEnd || (hFace - uFirst) % sizeof(RedFace) != 0)
+        {
+            return 0;
+        }
+        return (RedFace*)hFace;
+    }
+
+    Rml::FontFaceHandle RedFaceHandle(const char* pcName, int iSize, float fScaleX)
+    {
+        const RedFont* pFont = RedFont::Find(pcName);
+        const float fDpRatio = DpRatio();
+        if (!pFont || !pFont->GetHeight() || !(fDpRatio > 0.0f) || iSize < 1)
+        {
+            if (!mbFontWarned)
+            {
+                mbFontWarned = true;
+                LOG(LogRender, Warning, "Ui font %s is not loaded, drawing it with %s", pcName, kFontFamily);
+            }
+            return 0;
+        }
+        for (int i = 0; i < miFaces; ++i)
+        {
+            const RedFace& kFace = maFaces[i];
+            if (kFace.pcName == pcName && kFace.iSize == iSize && kFace.fDpRatio == fDpRatio &&
+                kFace.fScaleX == fScaleX)
+            {
+                return (Rml::FontFaceHandle)&maFaces[i];
+            }
+        }
+        const int iSlot = FreeSlot();
+        if (iSlot < 0)
+        {
+            if (!mbFacesWarned)
+            {
+                mbFacesWarned = true;
+                LOG(LogRender, Warning, "Ui font faces over %d in use, %s drawn with %s", kMaxRedFaces, pcName,
+                    kFontFamily);
+            }
+            return 0;
+        }
+        RedFace& kFace = maFaces[iSlot];
+        kFace.iVersion = iSlot < miFaces ? kFace.iVersion + 1 : 0;
+        miFaces = iSlot < miFaces ? miFaces : iSlot + 1;
+        kFace.pcName = pcName;
+        kFace.pFont = 0;
+        kFace.iSize = iSize;
+        kFace.iDp = (int)((float)iSize / fDpRatio + 0.5f);
+        kFace.iDp = kFace.iDp < 1 ? 1 : kFace.iDp;
+        kFace.fDpRatio = fDpRatio;
+        kFace.fScaleX = fScaleX;
+        Bind(kFace, pFont);
+        return (Rml::FontFaceHandle)&kFace;
+    }
+
+    int FreeSlot()
+    {
+        if (miFaces < kMaxRedFaces)
+        {
+            return miFaces;
+        }
+        bool abUsed[kMaxRedFaces] = {};
+        for (int i = 0; i < Rml::GetNumContexts(); ++i)
+        {
+            if (Rml::Context* pContext = Rml::GetContext(i))
+            {
+                MarkFaces(pContext->GetRootElement(), abUsed);
+            }
+        }
+        for (int i = 0; i < kMaxRedFaces; ++i)
+        {
+            if (!abUsed[i])
+            {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    void MarkFaces(Rml::Element* pElement, bool* pbUsed)
+    {
+        if (!pElement)
+        {
+            return;
+        }
+        if (const RedFace* pFace = Face(pElement->GetFontFaceHandle()))
+        {
+            pbUsed[pFace - maFaces] = true;
+        }
+        const int iChildren = pElement->GetNumChildren(true);
+        for (int i = 0; i < iChildren; ++i)
+        {
+            MarkFaces(pElement->GetChild(i), pbUsed);
+        }
+    }
+
+    void Bind(RedFace& kFace, const RedFont* pFont)
+    {
+        kFace.pFont = pFont;
+        memset(&kFace.kMetrics, 0, sizeof(kFace.kMetrics));
+        kFace.kMetrics.size = kFace.iSize;
+        if (!pFont || !pFont->GetHeight())
+        {
+            kFace.pFont = 0;
+            kFace.fScale = 0.0f;
+            kFace.iBase = 0;
+            return;
+        }
+        const int iHeight = pFont->GetHeight();
+        const float fScale = kFace.fDpRatio * (float)kFace.iDp / (float)iHeight;
+        kFace.fScale = fScale;
+        kFace.iBase = FontBaseline(pFont);
+        kFace.kMetrics.ascent = (float)kFace.iBase * fScale;
+        kFace.kMetrics.descent = (float)(iHeight - kFace.iBase) * fScale;
+        kFace.kMetrics.line_spacing = (float)iHeight * fScale;
+        const RedFont::Glyph* pX = pFont->FindGlyph('x');
+        kFace.kMetrics.x_height = pX && pX->top < kFace.iBase ? (float)(kFace.iBase - pX->top) * fScale
+                                                              : kFace.kMetrics.ascent * 0.5f;
+        kFace.kMetrics.underline_position = kFace.kMetrics.descent * 0.5f;
+        kFace.kMetrics.underline_thickness = fScale;
+        kFace.kMetrics.has_ellipsis = pFont->FindGlyph(0x2026) != 0;
+    }
+
+    void Refresh(RedFace& kFace)
+    {
+        const RedFont* pFont = RedFont::Find(kFace.pcName);
+        if (pFont != kFace.pFont)
+        {
+            Bind(kFace, pFont);
+            ++kFace.iVersion;
+        }
+    }
+
+    void Emit(const RedFace& kFace, const RedFont::Glyph& kGlyph, int iX, float fFitX, float fFit, float fSpacing,
+              Rml::RenderManager& kRender, Rml::Vector2f kPosition, Rml::ColourbPremultiplied kColour,
+              Rml::TexturedMeshList& kMeshes, int* piMesh)
+    {
+        const RedFont* pFont = kFace.pFont;
+        unsigned int uiPage = kGlyph.texnum;
+        if (kGlyph.value >= 0x7fff)
+        {
+            uiPage = uiPage - 128 + pFont->GetBaseNumTextures();
+        }
+        if (uiPage >= pFont->GetNumTextures() || uiPage >= kMaxRedPages)
+        {
+            return;
+        }
+        if (piMesh[uiPage] < 0)
+        {
+            const RedTexture* pTexture = pFont->GetTexture((unsigned char)uiPage);
+            if (!pTexture)
+            {
+                return;
+            }
+            char acSource[16];
+            _snprintf_s(acSource, sizeof(acSource), _TRUNCATE, "lvl:#%08x", pTexture->GetName());
+            const Rml::Texture kTexture = kRender.LoadTexture(acSource);
+            size_t i = 0;
+            while (i < kMeshes.size() && !(kMeshes[i].texture == kTexture))
+            {
+                ++i;
+            }
+            if (i == kMeshes.size())
+            {
+                kMeshes.emplace_back();
+                kMeshes.back().texture = kTexture;
+            }
+            piMesh[uiPage] = (int)i;
+        }
+        const float fScale = kFace.fScale;
+        const float fX0 = floorf(kGlyph.left * fFitX + (float)iX + 0.5f);
+        const float fX1 = floorf(kGlyph.right * fFitX + (float)iX + 0.5f);
+        const float fY0 = floorf(kGlyph.top * fFit + 0.5f) - (float)kFace.iBase;
+        const float fY1 = floorf(kGlyph.bottom * fFit + 0.5f) - (float)kFace.iBase;
+        const Rml::Vector2f kMin(floorf(kPosition.x + fX0 * fScale + fSpacing + 0.5f),
+                                 floorf(kPosition.y + fY0 * fScale + 0.5f));
+        const Rml::Vector2f kMax(floorf(kPosition.x + fX1 * fScale + fSpacing + 0.5f),
+                                 floorf(kPosition.y + fY1 * fScale + 0.5f));
+        if (!(kMax.x > kMin.x) || !(kMax.y > kMin.y))
+        {
+            return;
+        }
+        Rml::MeshUtilities::GenerateQuad(kMeshes[(size_t)piMesh[uiPage]].mesh, kMin, kMax - kMin, kColour,
+                                         Rml::Vector2f(kGlyph.uLeft, kGlyph.vTop),
+                                         Rml::Vector2f(kGlyph.uRight, kGlyph.vBottom));
+    }
+
+    int Layout(const RedFace& kFace, Rml::StringView kString, float fLetterSpacing, Rml::RenderManager* pRender,
+               Rml::Vector2f kPosition, Rml::ColourbPremultiplied kColour, Rml::TexturedMeshList* pMeshes)
+    {
+        const RedFont* pFont = kFace.pFont;
+        if (!pFont)
+        {
+            return 0;
+        }
+        int aiMesh[kMaxRedPages];
+        if (pRender)
+        {
+            for (unsigned int i = 0; i < kMaxRedPages; ++i)
+            {
+                aiMesh[i] = -1;
+            }
+        }
+        int iX = 0;
+        float fSpacing = 0.0f;
+        for (Rml::StringIteratorU8 it(kString); it; ++it)
+        {
+            const unsigned int uiChar = (unsigned int)*it;
+            if (uiChar > 0xffffu)
+            {
+                continue;
+            }
+            const unsigned short usChar = (unsigned short)uiChar;
+            if (const unsigned short* pusText = RedFont::GetGlyphText(usChar))
+            {
+                for (; *pusText; ++pusText)
+                {
+                    const RedFont::Glyph* pGlyph = pFont->FindGlyph(*pusText);
+                    if (!pGlyph)
+                    {
+                        continue;
+                    }
+                    if (pRender && pFont->IsPrintingChar(*pusText))
+                    {
+                        Emit(kFace, *pGlyph, iX, kFace.fScaleX, 1.0f, fSpacing, *pRender, kPosition, kColour, *pMeshes,
+                             aiMesh);
+                    }
+                    iX += (int)(pGlyph->width * kFace.fScaleX + 0.5f);
+                    fSpacing += fLetterSpacing;
+                }
+                continue;
+            }
+            const RedFont::Glyph* pGlyph = pFont->FindGlyph(usChar);
+            if (!pGlyph)
+            {
+                continue;
+            }
+            const float fRatio = pGlyph->bottom > pGlyph->top
+                                     ? (float)kFace.iDp / (float)(pGlyph->bottom - pGlyph->top) * 1.2f
+                                     : 1.0f;
+            const float fFit = fRatio < 1.0f ? fRatio : 1.0f;
+            const float fFitX = fFit * kFace.fScaleX;
+            if (pRender && pFont->IsPrintingChar(usChar))
+            {
+                Emit(kFace, *pGlyph, iX, fFitX, fFit, fSpacing, *pRender, kPosition, kColour, *pMeshes, aiMesh);
+            }
+            iX += (int)(pGlyph->width * fFitX + 0.5f);
+            fSpacing += fLetterSpacing;
+        }
+        const int iWidth = (int)floorf((float)iX * kFace.fScale + fSpacing + 0.5f);
+        return iWidth > 0 ? iWidth : 0;
+    }
+
     bool mbWarned;
+    bool mbFontWarned;
+    bool mbFacesWarned;
+    int miFaces;
+    RedFace maFaces[kMaxRedFaces];
 };
 
 class RefusedFontEffect : public Rml::FontEffectInstancer
@@ -760,6 +1137,25 @@ void DocListener::ProcessEvent(Rml::Event& kEvent)
 Document saDocuments[kMaxDocuments];
 int siGeneration = 0;
 UiFiles::FileInterface* spFiles = 0;
+
+class FontHeightBody : public Rml::ElementInstancerGeneric<Rml::ElementDocument>
+{
+public:
+    Rml::ElementPtr InstanceElement(Rml::Element* pParent, const Rml::String& kTag,
+                                    const Rml::XMLAttributes& kAttributes) override
+    {
+        Rml::ElementPtr pBody = Rml::ElementInstancerGeneric<Rml::ElementDocument>::InstanceElement(pParent, kTag, kAttributes);
+        for (const char* pcName : kapcRedFamilies)
+        {
+            const RedFont* pFont = RedFont::Find(pcName);
+            char acHeight[16];
+            snprintf(acHeight, sizeof(acHeight), "%udp", pFont ? (unsigned int)pFont->GetHeight() : 16u);
+            pBody->SetProperty(Rml::String("--") + pcName, acHeight);
+        }
+        return pBody;
+    }
+};
+
 UiFiles::SystemInterface* spSystem = 0;
 UiFontEngine* spFonts = 0;
 float safFaceAscent[kMaxFontPixels + 1];
@@ -770,6 +1166,7 @@ bool sabFaceInk[kMaxFontPixels + 1];
 RefusedFontEffect* spEffects = 0;
 UiBlurEffectInstancer* spBlur = 0;
 Rml::ElementInstancer* spHudQuads = 0;
+FontHeightBody* spBody = 0;
 RedUiRenderer* spRenderer = 0;
 Rml::Vector<Rml::byte>* spFont = 0;
 Rml::Context* spContext = 0;
@@ -979,6 +1376,7 @@ void DropAll()
     spEffects = 0;
     spBlur = 0;
     spHudQuads = 0;
+    spBody = 0;
     spFonts = 0;
     memset(sabFaceMetrics, 0, sizeof(sabFaceMetrics));
     memset(sabFaceInk, 0, sizeof(sabFaceInk));
@@ -1245,6 +1643,7 @@ void TearDown()
         delete spEffects;
         delete spBlur;
         delete spHudQuads;
+        delete spBody;
         delete spFonts;
         memset(sabFaceMetrics, 0, sizeof(sabFaceMetrics));
     memset(sabFaceInk, 0, sizeof(sabFaceInk));
@@ -1293,6 +1692,8 @@ const char* Initialise(ID3D11Device* pDevice, char* pcWhat, size_t uiWhat)
     Rml::Factory::RegisterFontEffectInstancer("blur", spBlur);
     spHudQuads = UiHud::NewQuadInstancer();
     Rml::Factory::RegisterElementInstancer("hudquad", spHudQuads);
+    spBody = new FontHeightBody;
+    Rml::Factory::RegisterElementInstancer("body", spBody);
     spFont = new Rml::Vector<Rml::byte>;
     const char* pcFont = UiFiles::ReadSystemFont(*spFont);
     if (!pcFont)
@@ -2346,7 +2747,7 @@ unsigned long long DocTime(const Rml::String& kModel)
     const Rml::String kName = kModel + ".rml";
     wchar_t acPath[kWatchPathChars];
     WIN32_FILE_ATTRIBUTE_DATA kData;
-    return UiFiles::RootPath(kName.c_str(), acPath, kWatchPathChars) &&
+    return UiFiles::FindPath(kName.c_str(), acPath, kWatchPathChars) >= 0 &&
                    GetFileAttributesExW(acPath, GetFileExInfoStandard, &kData)
                ? WriteTime(kData.ftLastWriteTime)
                : 0;
@@ -2355,33 +2756,39 @@ unsigned long long DocTime(const Rml::String& kModel)
 unsigned long long StyleTime(Rml::Vector<Rml::String>& kNames)
 {
     kNames.clear();
-    wchar_t acPattern[kWatchPathChars];
-    if (!UiFiles::RootPath("*.rcss", acPattern, kWatchPathChars))
-    {
-        return 0;
-    }
-    WIN32_FIND_DATAW kFind;
-    HANDLE hFind = FindFirstFileW(acPattern, &kFind);
-    if (hFind == INVALID_HANDLE_VALUE)
-    {
-        return 0;
-    }
     unsigned long long ullNewest = 0;
-    do
+    for (int iRoot = 0; iRoot < UiFiles::RootCount(); ++iRoot)
     {
-        Rml::String kName;
-        for (const wchar_t* pc = kFind.cFileName; *pc && *pc < 0x80; ++pc)
+        wchar_t acPattern[kWatchPathChars];
+        if (!UiFiles::RootPath(iRoot, "*.rcss", acPattern, kWatchPathChars))
         {
-            kName += (char)*pc;
+            continue;
         }
-        if ((kFind.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0 && kName.size() == wcslen(kFind.cFileName))
+        WIN32_FIND_DATAW kFind;
+        HANDLE hFind = FindFirstFileW(acPattern, &kFind);
+        if (hFind == INVALID_HANDLE_VALUE)
         {
-            const unsigned long long ullTime = WriteTime(kFind.ftLastWriteTime);
-            ullNewest = ullTime > ullNewest ? ullTime : ullNewest;
-            kNames.push_back(kName);
+            continue;
         }
-    } while (FindNextFileW(hFind, &kFind));
-    FindClose(hFind);
+        do
+        {
+            Rml::String kName;
+            for (const wchar_t* pc = kFind.cFileName; *pc && *pc < 0x80; ++pc)
+            {
+                kName += (char)*pc;
+            }
+            if ((kFind.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0 && kName.size() == wcslen(kFind.cFileName))
+            {
+                const unsigned long long ullTime = WriteTime(kFind.ftLastWriteTime);
+                ullNewest = ullTime > ullNewest ? ullTime : ullNewest;
+                if (std::find(kNames.begin(), kNames.end(), kName) == kNames.end())
+                {
+                    kNames.push_back(kName);
+                }
+            }
+        } while (FindNextFileW(hFind, &kFind));
+        FindClose(hFind);
+    }
     return ullNewest;
 }
 
@@ -2573,7 +2980,16 @@ bool Available()
     {
         return false;
     }
-    return UiFiles::ResolveRoot() && EnsureInitialised();
+    if (!UiFiles::ResolveRoot() || !EnsureInitialised())
+    {
+        return false;
+    }
+    if (UiFiles::RefreshOverlay())
+    {
+        HeapScope kScope;
+        Rml::Factory::ClearStyleSheetCache();
+    }
+    return true;
 }
 
 int DocumentTables(const char** apcTables, int iMax)
@@ -2817,7 +3233,10 @@ int Open(const char* pcDoc, const char* pcTable)
     kDoc.pDocument = pDocument;
     kDoc.pData = pData;
     kDoc.uiSerial = ++suiSerial;
-    kDoc.bPopup = strcmp(pcDoc, kPopupDocument) == 0;
+    for (size_t i = 0; i < sizeof(kapcPopupDocuments) / sizeof(kapcPopupDocuments[0]); ++i)
+    {
+        kDoc.bPopup = kDoc.bPopup || strcmp(pcDoc, kapcPopupDocuments[i]) == 0;
+    }
     return AssignHandle(iSlot, pcTable);
 }
 
@@ -3363,6 +3782,16 @@ int FontBaseline(const RedFont* pFont)
     return iBottom;
 }
 
+const char* FaceName(Rml::Element* pElement)
+{
+    if (!spFonts || !pElement)
+    {
+        return 0;
+    }
+    const Rml::FontFaceHandle hFace = pElement->GetFontFaceHandle();
+    return hFace ? spFonts->FaceName(hFace) : 0;
+}
+
 void TextToUtf8(const unsigned short* pusText, int iMaxUnits, std::string& kOut)
 {
     WideToUtf8(pusText, iMaxUnits, kOut);
@@ -3572,6 +4001,17 @@ bool MagicGlyph(const RedFont* pFont, const char* pcName, UiMagicGlyph& kOut)
     if (!pFont || !kOut.uChar)
     {
         return false;
+    }
+    if (const unsigned short* pusText = RedFont::GetGlyphText(kOut.uChar))
+    {
+        size_t i = 0;
+        for (; pusText[i] && i < RedFont::kGlyphTextChars - 1; ++i)
+        {
+            kOut.ausText[i] = pusText[i];
+        }
+        kOut.ausText[i] = 0;
+        kOut.bGlyph = true;
+        return true;
     }
     const RedFont::Glyph* pGlyph = pFont->FindGlyph(kOut.uChar);
     if (!pGlyph)

@@ -1,0 +1,107 @@
+<rml>
+<head>
+<link type="text/rcss" href="console.rcss"/>
+</head>
+<body data-model="ps2_login" data-attr-class="v.lay">
+<div id="horizline" class="hline" data-if="v.hl_show"></div>
+<div id="title" class="sp-t text gamefont_large" data-if="v.st_show" data-style---ink="v.st_show ? v.st_ink : '#FFFFFF'">{{v.st_text}}</div>
+<div id="ProfileName_1" class="sp-n sp-1 text gamefont_medium" data-if="v.n1_show" data-style---ink="v.n1_show ? v.n1_ink : '#FFFFFF'">{{v.n1_text}}</div>
+<div id="Message_1" class="sp-m sp-1 text gamefont_medium" data-if="v.m1_show" data-style---ink="v.m1_show ? v.m1_ink : '#FFFFFF'">{{v.m1_text}}</div>
+<div id="pressstart_1" class="sp-s sp-1 text gamefont_medium" data-if="v.s1_show" data-style---ink="v.s1_show ? v.s1_ink : '#FFFFFF'">{{v.s1_text}}</div>
+<div id="ProfileName_2" class="sp-n sp-2 text gamefont_medium" data-if="v.n2_show" data-style---ink="v.n2_show ? v.n2_ink : '#FFFFFF'">{{v.n2_text}}</div>
+<div id="Message_2" class="sp-m sp-2 text gamefont_medium" data-if="v.m2_show" data-style---ink="v.m2_show ? v.m2_ink : '#FFFFFF'">{{v.m2_text}}</div>
+<div id="pressstart_2" class="sp-s sp-2 text gamefont_medium" data-if="v.s2_show" data-style---ink="v.s2_show ? v.s2_ink : '#FFFFFF'">{{v.s2_text}}</div>
+<div id="Profile_1" class="pw pw-1" data-if="v.p1_show">
+<div class="lw-box">
+<div class="sk sk-tl"></div><div class="sk sk-t"></div><div class="sk sk-tr"></div>
+<div class="sk sk-l"></div><div class="sk sk-c"></div><div class="sk sk-r"></div>
+<div class="sk sk-bl"></div><div class="sk sk-b"></div><div class="sk sk-br"></div>
+</div>
+<div class="lw-cur">
+<div class="cslot" data-for="c : v.p1_slots"><div class="lcur" data-if="c.on">
+<div class="lc lc-tl"></div><div class="lc lc-t"></div><div class="lc lc-tr"></div>
+<div class="lc lc-l"></div><div class="lc lc-c"></div><div class="lc lc-r"></div>
+<div class="lc lc-bl"></div><div class="lc lc-b"></div><div class="lc lc-br"></div>
+</div></div>
+</div>
+<div id="pl_1" class="lw-list">
+<div class="lrow" data-for="r : v.p1_rows" data-attr-id="'p1_' + r.n"><div class="lcell"><div class="ltext text" data-style-opacity="r.a" data-style---ink="r.ink">{{r.text}}</div></div></div>
+</div>
+<div class="more more-tl" data-if="v.p1_mt"></div><div class="more more-tr" data-if="v.p1_mt"></div>
+<div class="more more-bl" data-if="v.p1_mb"></div><div class="more more-br" data-if="v.p1_mb"></div>
+</div>
+<div id="Profile_2" class="pw pw-2" data-if="v.p2_show">
+<div class="lw-box">
+<div class="sk sk-tl"></div><div class="sk sk-t"></div><div class="sk sk-tr"></div>
+<div class="sk sk-l"></div><div class="sk sk-c"></div><div class="sk sk-r"></div>
+<div class="sk sk-bl"></div><div class="sk sk-b"></div><div class="sk sk-br"></div>
+</div>
+<div class="lw-cur">
+<div class="cslot" data-for="c : v.p2_slots"><div class="lcur" data-if="c.on">
+<div class="lc lc-tl"></div><div class="lc lc-t"></div><div class="lc lc-tr"></div>
+<div class="lc lc-l"></div><div class="lc lc-c"></div><div class="lc lc-r"></div>
+<div class="lc lc-bl"></div><div class="lc lc-b"></div><div class="lc lc-br"></div>
+</div></div>
+</div>
+<div id="pl_2" class="lw-list">
+<div class="lrow" data-for="r : v.p2_rows" data-attr-id="'p2_' + r.n"><div class="lcell"><div class="ltext text" data-style-opacity="r.a" data-style---ink="r.ink">{{r.text}}</div></div></div>
+</div>
+<div class="more more-tl" data-if="v.p2_mt"></div><div class="more more-tr" data-if="v.p2_mt"></div>
+<div class="more more-bl" data-if="v.p2_mb"></div><div class="more more-br" data-if="v.p2_mb"></div>
+</div>
+<div id="listbox" class="lw" data-if="v.lw_show">
+<div class="lw-title" data-if="v.lt_show" data-style-left="v.lg_on ? v.lg_tl : '0dp'" data-style-width="v.lg_on ? v.lg_tc : '0dp'" data-style-padding-left="v.lg_on ? v.lg_tpl : '0dp'" data-style-padding-right="v.lg_on ? v.lg_tpr : '0dp'" data-style-top="v.lg_on ? v.lg_tt : '0dp'" data-style-height="v.lg_on ? v.lg_th : '0dp'"><div class="caption text gamefont_large" data-style-padding-top="v.lg_on ? v.lg_tp : '0dp'" data-style-font-family="v.lt_show ? v.lt_f : 'gamefont_large'" data-style-font-size="v.lt_show ? v.lt_z : 'var(--gamefont_large)'" data-style-line-height="v.lt_show ? v.lt_z : 'var(--gamefont_large)'" data-style---ink="v.lt_show ? v.lt_ink : '#FFFFFF'">{{v.lt_text}}</div></div>
+<div class="lw-box" data-style-left="v.lg_on ? v.lg_bl : '0dp'" data-style-width="v.lg_on ? v.lg_bw : '0dp'" data-style-top="v.lg_on ? v.lg_bt : '0dp'" data-style-height="v.lg_on ? v.lg_bh : '0dp'">
+<div class="sk sk-tl"></div><div class="sk sk-t"></div><div class="sk sk-tr"></div>
+<div class="sk sk-l"></div><div class="sk sk-c"></div><div class="sk sk-r"></div>
+<div class="sk sk-bl"></div><div class="sk sk-b"></div><div class="sk sk-br"></div>
+</div>
+<div class="lw-cur" data-style-left="v.lg_on ? v.lg_cl : '0dp'" data-style-width="v.lg_on ? v.lg_cw : '0dp'" data-style-top="v.lg_on ? v.lg_ct : '0dp'">
+<div class="cslot" data-for="c : v.slots" data-style-height="v.lg_p"><div class="lcur lcv" data-if="c.on" data-style-height="v.lg_ch" data-style---cc="v.lg_on ? v.lg_cc : '16dp'">
+<div class="lc lc-tl"></div><div class="lc lc-t"></div><div class="lc lc-tr"></div>
+<div class="lc lc-l"></div><div class="lc lc-c"></div><div class="lc lc-r"></div>
+<div class="lc lc-bl"></div><div class="lc lc-b"></div><div class="lc lc-br"></div>
+</div></div>
+</div>
+<div id="lw_list" class="lw-list lg" data-style-left="v.lg_on ? v.lg_cl : '0dp'" data-style-width="v.lg_on ? v.lg_cw : '0dp'" data-style-top="v.lg_on ? v.lg_lt : '0dp'" data-style-height="v.lg_on ? v.lg_h : '0dp'">
+<div class="lrow" data-for="r : v.rows" data-style-height="v.lg_p" data-attr-id="'li_' + r.n"><div class="lcell" data-style-left="v.lg_on ? v.lg_xl : '0dp'" data-style-width="v.lg_on ? v.lg_xw : '0dp'" data-style-top="v.lg_on ? v.lg_xt : '0dp'" data-style-height="v.lg_on ? v.lg_xh : 'auto'" data-style-align-items="v.lg_on ? v.lg_xa : 'center'" data-style-margin-top="v.lg_on ? v.lg_ro : '0dp'"><div class="ltext text" data-style-opacity="r.a" data-style---ink="r.ink">{{r.text}}</div></div></div>
+</div>
+<div class="more more-tl" data-style-left="v.lg_on ? v.lg_m1l : '0dp'" data-style-top="v.lg_on ? v.lg_m1t : '0dp'" data-style-width="v.lg_on ? v.lg_m1w : '0dp'" data-style-height="v.lg_on ? v.lg_m1h : '0dp'" data-if="v.m_top"></div><div class="more more-tr" data-style-left="v.lg_on ? v.lg_m2l : '0dp'" data-style-top="v.lg_on ? v.lg_m2t : '0dp'" data-style-width="v.lg_on ? v.lg_m2w : '0dp'" data-style-height="v.lg_on ? v.lg_m2h : '0dp'" data-if="v.m_top"></div>
+<div class="more more-bl" data-style-left="v.lg_on ? v.lg_m3l : '0dp'" data-style-top="v.lg_on ? v.lg_m3t : '0dp'" data-style-width="v.lg_on ? v.lg_m3w : '0dp'" data-style-height="v.lg_on ? v.lg_m3h : '0dp'" data-if="v.m_bot"></div><div class="more more-br" data-style-left="v.lg_on ? v.lg_m4l : '0dp'" data-style-top="v.lg_on ? v.lg_m4t : '0dp'" data-style-width="v.lg_on ? v.lg_m4w : '0dp'" data-style-height="v.lg_on ? v.lg_m4h : '0dp'" data-if="v.m_bot"></div>
+</div>
+<div class="vmenu" data-if="v.vb_show" data-class-snap="v.snap" data-style---vbt="v.vb_show ? v.vb_t : '0dp'">
+<div class="vmcol gamefont_large">
+<div class="wtitle" data-if="v.t_show" data-style---vbh="v.t_show ? v.t_h : '0dp'" data-style---vbp="v.t_show ? v.t_pt : '0dp'" data-style---vtg="v.t_show ? v.t_gap : '0dp'"><div class="caption text" data-class-gamefont_small="v.t_small">{{v.t_text}}</div></div>
+<div class="vb" data-for="b : v.vbuttons" data-style---vbh="b.h" data-style---vbp="b.pt" data-attr-id="'vb_' + b.id" data-class-pb-top="b.art == 1" data-class-pb-mid="b.art == 2" data-class-pb-bot="b.art == 3" data-class-dim="b.dim" data-style-margin-top="(b.gap * 1) + 'dp'"><div class="caption text" data-class-gamefont_small="b.small" data-style---ink="b.ink">{{b.text}}</div></div>
+</div>
+</div>
+<div id="BackGroup_1" data-if="v.b1_show">
+<div class="prompt picon pback ps-1" data-if="v.b1_ic" data-style-decorator="v.b1_ic ? ('image(lvl:' + v.b1_tex + ' fill)') : 'none'"></div>
+<div class="prompt pback ps-1 text gamefont_small" data-class-key="!v.b1_ic">{{v.b1_text}}</div>
+</div>
+<div id="AcceptGroup_1" data-if="v.a1_show">
+<div class="prompt picon paccept ps-1" data-if="v.a1_ic" data-style-decorator="v.a1_ic ? ('image(lvl:' + v.a1_tex + ' fill)') : 'none'"></div>
+<div class="prompt paccept ps-1 text gamefont_small" data-class-key="!v.a1_ic">{{v.a1_text}}</div>
+</div>
+<div id="BackGroup_2" data-if="v.b2_show">
+<div class="prompt picon pback ps-2" data-if="v.b2_ic" data-style-decorator="v.b2_ic ? ('image(lvl:' + v.b2_tex + ' fill)') : 'none'"></div>
+<div class="prompt pback ps-2 text gamefont_small" data-class-key="!v.b2_ic">{{v.b2_text}}</div>
+</div>
+<div id="AcceptGroup_2" data-if="v.a2_show">
+<div class="prompt picon paccept ps-2" data-if="v.a2_ic" data-style-decorator="v.a2_ic ? ('image(lvl:' + v.a2_tex + ' fill)') : 'none'"></div>
+<div class="prompt paccept ps-2 text gamefont_small" data-class-key="!v.a2_ic">{{v.a2_text}}</div>
+</div>
+<div id="Helptext_Delete" data-if="v.pd_show">
+<div class="prompt picon paccept plow" data-if="v.pd_ic" data-style-decorator="v.pd_ic ? ('image(lvl:' + v.pd_tex + ' fill)') : 'none'"></div>
+<div class="prompt paccept plow text gamefont_small" data-class-key="!v.pd_ic">{{v.pd_text}}</div>
+</div>
+<div id="Helptext_Back" data-if="v.pb_show">
+<div class="prompt picon pback" data-if="v.pb_ic" data-style-decorator="v.pb_ic ? ('image(lvl:' + v.pb_tex + ' fill)') : 'none'"></div>
+<div class="prompt pback text gamefont_small" data-class-key="!v.pb_ic">{{v.pb_text}}</div>
+</div>
+<div id="Helptext_Accept" data-if="v.pa_show">
+<div class="prompt picon paccept" data-if="v.pa_ic" data-style-decorator="v.pa_ic ? ('image(lvl:' + v.pa_tex + ' fill)') : 'none'"></div>
+<div class="prompt paccept text gamefont_small" data-class-key="!v.pa_ic">{{v.pa_text}}</div>
+</div>
+</body>
+</rml>

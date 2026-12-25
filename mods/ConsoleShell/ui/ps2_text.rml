@@ -1,0 +1,42 @@
+<rml>
+<head>
+<link type="text/rcss" href="console.rcss"/>
+</head>
+<body data-model="ps2_text" data-attr-class="v.lay">
+<div id="eulaText" class="tx-eula" data-if="v.e1_show" data-style-top="v.e1_show ? v.e1_y : '0dp'"><div class="text gamefont_small" data-for="l : v.e1_lines" data-style---ink="v.e1_show ? v.e1_ink : '#FFFFFF'">{{l.t}}</div></div>
+<div id="eulaText2" class="tx-eula" data-if="v.e2_show" data-style-top="v.e2_show ? v.e2_y : '0dp'"><div class="text gamefont_small" data-for="l : v.e2_lines" data-style---ink="v.e2_show ? v.e2_ink : '#FFFFFF'">{{l.t}}</div></div>
+<div class="crview" data-if="v.cr_show">
+<div class="crplane">
+<div class="crclip">
+<div id="cr_lines" class="crlines" data-style-animation="v.anim == '' ? 'none' : v.anim">
+<div class="crl" data-for="l : v.cl1" data-style-margin-bottom="(l.g * 1) + 'dp'"><div class="text" data-class-gamefont_large="l.f == 1" data-class-gamefont_medium="l.f == 2" data-class-gamefont_small="l.f == 3" data-class-gamefont_tiny="l.f == 4" data-class-cryellow="l.y">{{l.t}}</div></div>
+<div class="crl" data-for="l : v.cl2" data-style-margin-bottom="(l.g * 1) + 'dp'"><div class="text" data-class-gamefont_large="l.f == 1" data-class-gamefont_medium="l.f == 2" data-class-gamefont_small="l.f == 3" data-class-gamefont_tiny="l.f == 4" data-class-cryellow="l.y">{{l.t}}</div></div>
+<div class="crl" data-for="l : v.cl3" data-style-margin-bottom="(l.g * 1) + 'dp'"><div class="text" data-class-gamefont_large="l.f == 1" data-class-gamefont_medium="l.f == 2" data-class-gamefont_small="l.f == 3" data-class-gamefont_tiny="l.f == 4" data-class-cryellow="l.y">{{l.t}}</div></div>
+<div class="crl" data-for="l : v.cl4" data-style-margin-bottom="(l.g * 1) + 'dp'"><div class="text" data-class-gamefont_large="l.f == 1" data-class-gamefont_medium="l.f == 2" data-class-gamefont_small="l.f == 3" data-class-gamefont_tiny="l.f == 4" data-class-cryellow="l.y">{{l.t}}</div></div>
+</div>
+</div>
+</div>
+</div>
+<div class="ft-rows">
+<div class="ft-row" data-for="r : v.ft" data-attr-id="r.id"><div class="text" data-visible="r.show" data-class-gamefont_large="r.f == 1" data-class-gamefont_medium="r.f == 2" data-class-gamefont_small="r.f == 3" data-class-gamefont_tiny="r.f == 4" data-style---ink="r.ink">{{r.t}}</div></div>
+</div>
+<div id="CurFont" class="ft-cur text gamefont_large" data-if="v.fc_show" data-style---ink="v.fc_show ? v.fc_ink : '#FFFFFF'">{{v.fc_text}}</div>
+<div id="Help" class="ft-help text gamefont_medium" data-if="v.fh_show" data-style---ink="v.fh_show ? v.fh_ink : '#FFFFFF'">{{v.fh_text}}</div>
+<div id="Helptext_Misc" data-if="v.pm_show">
+<div class="prompt picon pback pmisc" data-if="v.pm_ic" data-style-decorator="v.pm_ic ? ('image(lvl:' + v.pm_tex + ' fill)') : 'none'"></div>
+<div class="prompt pback pmisc text gamefont_small" data-class-key="!v.pm_ic">{{v.pm_text}}</div>
+</div>
+<div id="Helptext_Misc2" data-if="v.pn_show">
+<div class="prompt picon paccept pmisc" data-if="v.pn_ic" data-style-decorator="v.pn_ic ? ('image(lvl:' + v.pn_tex + ' fill)') : 'none'"></div>
+<div class="prompt paccept pmisc text gamefont_small" data-class-key="!v.pn_ic">{{v.pn_text}}</div>
+</div>
+<div id="Helptext_Back" data-if="v.pb_show">
+<div class="prompt picon pback" data-if="v.pb_ic" data-style-decorator="v.pb_ic ? ('image(lvl:' + v.pb_tex + ' fill)') : 'none'"></div>
+<div class="prompt pback text gamefont_small" data-class-key="!v.pb_ic">{{v.pb_text}}</div>
+</div>
+<div id="Helptext_Accept" data-if="v.pa_show">
+<div class="prompt picon paccept" data-if="v.pa_ic" data-style-decorator="v.pa_ic ? ('image(lvl:' + v.pa_tex + ' fill)') : 'none'"></div>
+<div class="prompt paccept text gamefont_small" data-class-key="!v.pa_ic">{{v.pa_text}}</div>
+</div>
+</body>
+</rml>
