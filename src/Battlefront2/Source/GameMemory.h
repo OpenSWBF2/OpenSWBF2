@@ -19,6 +19,8 @@ void InitApplicationMemory(char* pStart, char* pEnd);
 
 void BuildHeaps(bool bMission);
 
+void BuildGalacticHeaps();
+
 void ReleaseTempHeap();
 
 extern int ApplicationHeap;
@@ -28,4 +30,5 @@ extern int TempLoadHeap;
 extern int LuaHeap;
 extern int ArtistHeap;
 extern int TEMP_GamespyHeap;
+extern int EawDataHeap;
 }

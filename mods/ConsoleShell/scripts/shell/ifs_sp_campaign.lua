@@ -21,6 +21,7 @@ ifs_sp_campaign_vbutton_layout = {
 		{ tag = "2", string = "ifs.meta.Configs.2", },
 		{ tag = "3", string = "ifs.meta.Configs.3", },
 		{ tag = "4", string = "ifs.meta.Configs.4", },
+		{ tag = "eawgc", string = "Forces of Corruption", },
 		{ tag = "custom", string = "ifs.meta.Configs.custom", },
 		{ tag = "campaign", string = "ifs.sp.campaign1.title", },
 		{ tag = "load", string = "ifs.meta.load.btnload", },
@@ -136,6 +137,7 @@ function ifs_sp_campaign_fnUpdateButtonVis(this)
 	this.buttons["3"].bDimmed = (not bCompletedRise) and (not bIsSplit)
 	this.buttons["4"].bDimmed = (not bCompletedRise) and (not bIsSplit)
 	this.buttons.load.bDimmed = (not bCompletedTraining) and (not bIsSplit)
+	this.buttons.eawgc.hidden = not ScriptCB_IsEawGalacticAvailable()
 	return ShowHideVerticalButtons(this.buttons,ifs_sp_campaign_vbutton_layout)
 end
 
@@ -304,6 +306,8 @@ ifs_sp_campaign = NewIFShellScreen {
 			ifs_freeform_load.Mode = "Load"
 			ifs_freeform_load.SkipPromptSave = 1
 			ScreenToPush = ifs_freeform_load
+		elseif (this.CurButton == "eawgc") then
+			ScriptCB_EnterEawGalactic()
 		else
 			-- always clear the quit player here
 			ScriptCB_SetQuitPlayer(1)
@@ -384,4 +388,5 @@ CreatePopupInC(Popup_Ask_Historical,"Popup_Ask_Historical")
 Popup_Ask_Historical.buttons.x2 = Popup_Ask_Historical.buttons.x
 
 ifs_sp_campaign.CurButton = AddVerticalButtons(ifs_sp_campaign.buttons,ifs_sp_campaign_vbutton_layout)
+RoundIFButtonLabel_fnSetUString(ifs_sp_campaign.buttons.eawgc, ScriptCB_getlocalizestr("Forces of Corruption", 1) or ScriptCB_tounicode("Forces of Corruption"))
 AddIFScreen(ifs_sp_campaign,"ifs_sp_campaign")

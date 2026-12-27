@@ -1738,7 +1738,7 @@ bool EnsureInitialised()
     {
         return Fail("no Direct3D 11 device");
     }
-    siHeap = RedCreateHeap((void*)0x10, (char*)0x10 + kUiHeapSize, 0x10, "Ui");
+    siHeap = RedCreateSizedHeap(kUiHeapSize, 0x10, "Ui");
     if (siHeap < 0)
     {
         return Fail("no heap slot for the Ui heap");

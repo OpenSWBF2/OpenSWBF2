@@ -102,6 +102,20 @@
     <ShaderNamed Include="clear_ps_texture_constant" Kind="ps" Source="clear.hlsl" Entry="ps_clear_texture_constant" />
     <ShaderNamed Include="clear_ps_mask" Kind="ps" Source="clear.hlsl" Entry="ps_clear_mask" />
     <ShaderNamed Include="clear_ps_texture_mask" Kind="ps" Source="clear.hlsl" Entry="ps_clear_texture_mask" />
+    <ShaderNamed Include="foc_planet_vs" Kind="vs" Source="foc_planet.hlsl" Entry="vs_planet" />
+    <ShaderNamed Include="foc_planet_ps" Kind="ps" Source="foc_planet.hlsl" Entry="ps_planet" />
+    <ShaderNamed Include="foc_meshalpha_vs" Kind="vs" Source="foc_mesh.hlsl" Entry="vs_meshalpha" Defines="FOC_MESHALPHA=1" />
+    <ShaderNamed Include="foc_meshalpha_ps" Kind="ps" Source="foc_mesh.hlsl" Entry="ps_meshalpha" Defines="FOC_MESHALPHA=1" />
+    <ShaderNamed Include="foc_meshadditive_vs" Kind="vs" Source="foc_mesh.hlsl" Entry="vs_meshadditive" Defines="FOC_MESHADDITIVE=1" />
+    <ShaderNamed Include="foc_meshadditive_ps" Kind="ps" Source="foc_mesh.hlsl" Entry="ps_meshadditive" Defines="FOC_MESHADDITIVE=1" />
+    <ShaderNamed Include="foc_meshadditivevcolor_vs" Kind="vs" Source="foc_mesh.hlsl" Entry="vs_meshadditivevcolor" Defines="FOC_MESHADDITIVEVCOLOR=1" />
+    <ShaderNamed Include="foc_meshgloss_vs" Kind="vs" Source="foc_mesh.hlsl" Entry="vs_meshgloss" Defines="FOC_MESHGLOSS=1" />
+    <ShaderNamed Include="foc_meshgloss_ps" Kind="ps" Source="foc_mesh.hlsl" Entry="ps_meshgloss" Defines="FOC_MESHGLOSS=1" />
+    <ShaderNamed Include="foc_meshbumpcolorize_vs" Kind="vs" Source="foc_mesh.hlsl" Entry="vs_meshbumpcolorize" Defines="FOC_MESHBUMPCOLORIZE=1" />
+    <ShaderNamed Include="foc_meshbumpcolorize_ps" Kind="ps" Source="foc_mesh.hlsl" Entry="ps_meshbumpcolorize" Defines="FOC_MESHBUMPCOLORIZE=1" />
+    <ShaderNamed Include="foc_prim_vs" Kind="vs" Source="foc_prim.hlsl" Entry="vs_prim" />
+    <ShaderNamed Include="foc_primadditive_ps" Kind="ps" Source="foc_prim.hlsl" Entry="ps_primadditive" />
+    <ShaderNamed Include="foc_primalpha_ps" Kind="ps" Source="foc_prim.hlsl" Entry="ps_primalpha" />
     <ShaderNamed Include="fill_vs" Kind="vs" Source="d3d11internal.hlsl" Entry="fill_vs" Profile5Only="true" />
     <ShaderNamed Include="fill_ps" Kind="ps" Source="d3d11internal.hlsl" Entry="fill_ps" Profile5Only="true" />
     <ShaderNamed Include="blit_ps" Kind="ps" Source="d3d11internal.hlsl" Entry="blit_ps" Profile5Only="true" />

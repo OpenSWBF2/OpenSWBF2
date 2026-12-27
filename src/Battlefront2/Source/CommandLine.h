@@ -69,6 +69,8 @@ const int kMovieFaultTexture = 1;
 const int kMovieFaultSurface = 2;
 const int kMovieFaultHold = 3;
 extern int gSoakTurns;
+extern char gEawCampaign[128];
+extern char gEawFaction[64];
 extern bool gMissionOnCommandLine;
 extern bool gFactoryLog;
 extern bool gNoFocusPause;

@@ -793,6 +793,8 @@ void pcRedShaderDef::Reset()
     m_pixelShaderPool = 0;
     delete[] m_vertexShaderPool;
     m_vertexShaderPool = 0;
+    m_uiPixelShaderPoolSize = 0;
+    m_uiVertexShaderPoolSize = 0;
     m_uiNumStates = 0;
     m_uiVertexFormatSupport = 0;
     m_supportedPipeline = PIPELINE_FIXED;

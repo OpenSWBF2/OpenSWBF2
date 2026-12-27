@@ -21,6 +21,7 @@ enum Category
     LogAudio,
     LogCore,
     LogTemp,
+    LogEaw,
     CategoryCount
 };
 

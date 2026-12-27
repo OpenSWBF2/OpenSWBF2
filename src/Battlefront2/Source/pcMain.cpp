@@ -30,6 +30,8 @@
 #include "Steam/galaxy_api.h"
 #include "Steam/gfVendor.h"
 #include "CommandLine.h"
+#include "GalacticCensus.h"
+#include "GalacticState.h"
 #include "pcCrash.h"
 #include "Battlefront2/Platform/Pc/pcProgress.h"
 #include "RiderLink.h"
@@ -296,9 +298,15 @@ LRESULT CALLBACK WindowProc(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM lParam)
             Snd::Engine::SetSpeakerConfig(GameSoundEngine::gDefaultSpeakerConfig);
         }
         CloseJournal();
-        GameLoop::Cleanup();
-
-        GameState::PostStateCleanup(GameState::GetState() != 0x11E1FC01 /* "shell" */);
+        if (GameState::GetState() == GameState::kGalacticStateHash)
+        {
+            GameState::GalacticCleanup();
+        }
+        else
+        {
+            GameLoop::Cleanup();
+            GameState::PostStateCleanup(GameState::GetState() != 0x11E1FC01 /* "shell" */);
+        }
         GameState::OneTimeCleanup();
         {
 
@@ -316,13 +324,25 @@ LRESULT CALLBACK WindowProc(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM lParam)
         pcCrash::Exit(GameLoop::EndRun());
 
     case WM_ACTIVATE:
+        if (LOWORD(wParam) == WA_INACTIVE)
+        {
+            HwCursor::ReleaseFocus();
+        }
         return 0;
+
+    case WM_KILLFOCUS:
+        HwCursor::ReleaseFocus();
+        return DefWindowProcA(hWnd, Msg, wParam, lParam);
 
     case WM_ERASEBKGND:
         return 1;
 
     case WM_ACTIVATEAPP:
         gAppActive = wParam != 0;
+        if (!gAppActive)
+        {
+            HwCursor::ReleaseFocus();
+        }
 #ifdef OPENSWBF2_TEST
         if (wParam != 0)
         {
@@ -666,6 +686,12 @@ int __stdcall GameWinMain(HINSTANCE hInstance, HINSTANCE, char* lpCmdLine, int)
 #endif
     }
 
+    GalacticCensus::Init();
+    if (gEawCampaign[0])
+    {
+        GalacticCensus::Run(g_bNoRender);
+    }
+
     if (gUiDumpDir[0])
     {
         LOG(LogCore, Inform, "UiDump mode dir=%s list=%s window=%s fixedrate=%g seed=%u displayini=%s saves=%ls",
@@ -702,7 +728,11 @@ int __stdcall GameWinMain(HINSTANCE hInstance, HINSTANCE, char* lpCmdLine, int)
         LOG(LogCore, Warning, "-riderlink is not in this build");
     }
 #endif
-    if (GameLoop::mMissionScript[0])
+    if (gEawCampaign[0])
+    {
+        GameState::SetState(GameState::kGalacticStateHash);
+    }
+    else if (GameLoop::mMissionScript[0])
     {
         GameState::SetState(0x8FF60339 /* "mission" */);
     }

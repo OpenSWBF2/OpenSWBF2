@@ -1095,6 +1095,7 @@ static const HeapCapKnob skaHeapCapKnobs[] = {
     { "Temp", "Temp" },
     { "Debug", "Debug" },
     { "HUDEdit", "HUDEditHeap" },
+    { "EawData", "EawData" },
 };
 static const int kHeapCapKnobs = sizeof(skaHeapCapKnobs) / sizeof(skaHeapCapKnobs[0]);
 static unsigned int suHeapCapNotes[kHeapCapKnobs];
@@ -1350,34 +1351,50 @@ bool RedHeapCapWindowOpen()
     return sbHeapCapWindow;
 }
 
-// FUNCTION: SWBF2 0x006c3900
-int RedCreateHeap(void* start, void* end, unsigned int align, char const* name)
+static int FreeHeapSlot()
 {
     for (int i = 0; i < maxheaps; ++i)
     {
         if (!gRedHeapSlots[i].bLive)
         {
-            const size_t uRange = RedMiCreate(i, start, end, align);
-            if (uRange == 0 || uRange > 0xFFFFFFFFu)
-            {
-                RedMiDestroy(i);
-                return -1;
-            }
-            const unsigned int size = (unsigned int)uRange;
-            RedHeapSlot& rSlot = gRedHeapSlots[i];
-            rSlot.name = name;
-            rSlot.size = size;
-            rSlot.align = align;
-            rSlot.cap = size;
-            rSlot.defaultCap = size;
-            rSlot.bLive = size != 0;
-            TrimHeapCaps();
-            HeapStatsReset(rSlot);
-            ApplyHeapCapNote(i);
             return i;
         }
     }
     return -1;
+}
+
+static int FillHeapSlot(int i, size_t uRange, unsigned int align, char const* name)
+{
+    if (uRange == 0 || uRange > 0xFFFFFFFFu)
+    {
+        RedMiDestroy(i);
+        return -1;
+    }
+    const unsigned int size = (unsigned int)uRange;
+    RedHeapSlot& rSlot = gRedHeapSlots[i];
+    rSlot.name = name;
+    rSlot.size = size;
+    rSlot.align = align;
+    rSlot.cap = size;
+    rSlot.defaultCap = size;
+    rSlot.bLive = size != 0;
+    TrimHeapCaps();
+    HeapStatsReset(rSlot);
+    ApplyHeapCapNote(i);
+    return i;
+}
+
+// FUNCTION: SWBF2 0x006c3900
+int RedCreateHeap(void* start, void* end, unsigned int align, char const* name)
+{
+    const int i = FreeHeapSlot();
+    return i < 0 ? -1 : FillHeapSlot(i, RedMiCreate(i, start, end, align), align, name);
+}
+
+int RedCreateSizedHeap(size_t size, unsigned int align, char const* name)
+{
+    const int i = FreeHeapSlot();
+    return i < 0 ? -1 : FillHeapSlot(i, RedMiCreateSized(i, size, align), align, name);
 }
 
 // FUNCTION: SWBF2 0x006c39b0

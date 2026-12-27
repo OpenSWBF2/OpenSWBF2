@@ -403,7 +403,7 @@ static unsigned int BlockBytes(unsigned int uiFormat)
     {
         return 8;
     }
-    return uiFormat == D3DFMT_DXT3 ? 16 : 0;
+    return uiFormat == D3DFMT_DXT3 || uiFormat == D3DFMT_DXT5 ? 16 : 0;
 }
 
 static bool LevelLayout(const RedD3D11Texture* pTexture, unsigned int uiLevel, unsigned int& ruiPitch,
@@ -654,6 +654,9 @@ bool RedBackendD3D11::MapFormat(RedFormat eFormat, unsigned int uiNeed, int& riD
         return true;
     case D3DFMT_DXT3:
         riDxgi = DXGI_FORMAT_BC2_UNORM;
+        return true;
+    case D3DFMT_DXT5:
+        riDxgi = DXGI_FORMAT_BC3_UNORM;
         return true;
     case D3DFMT_A8R8G8B8:
         riDxgi = DXGI_FORMAT_B8G8R8A8_UNORM;

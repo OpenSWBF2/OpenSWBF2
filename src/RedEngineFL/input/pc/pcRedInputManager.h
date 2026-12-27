@@ -19,6 +19,10 @@ RedMouse* GetMouse(unsigned char ucPort);
 
 void Cleanup();
 void Update(float fDeltaTime);
+void SetSyntheticKey(unsigned char ucKey, bool bDown);
+void SetSyntheticButton(unsigned int uiButton, bool bDown);
+void AddSyntheticWheel(int iDelta);
+void ClearSynthetic();
 RedJoystick* GetJoystick(unsigned char ucPort);
 RedKeyboard* GetKeyboard(unsigned char ucPort);
 unsigned int GetNumJoystickPorts();
@@ -47,6 +51,11 @@ HCURSOR Current();
 bool Shown();
 bool Software();
 void ReleaseClip();
+void ReleaseFocus();
+unsigned int SetFrames(const unsigned int* puiBgra, unsigned int uiW, unsigned int uiH, unsigned int uiFrames,
+                       unsigned int uiHotX, unsigned int uiHotY);
+void ShowFrame(unsigned int uiFrame);
+void ClearFrames();
 #ifdef OPENSWBF2_TEST
 const char* BuiltImage();
 #endif

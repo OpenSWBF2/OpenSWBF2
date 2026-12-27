@@ -1086,7 +1086,10 @@ long RedBackendD3D9::Reset(RedGpuPresentParams* pParams)
     if (pAsked->Windowed || m_uiExclusiveW == 0 || m_uiExclusiveH == 0 ||
         (pAsked->BackBufferWidth == m_uiExclusiveW && pAsked->BackBufferHeight == m_uiExclusiveH))
     {
-        return m_pDevice->Reset(pAsked);
+        const HRESULT hrReset = m_pDevice->Reset(pAsked);
+        LOG(LogRender, Inform, "Renderer d3d9 reset %ux%u windowed=%d hr=0x%08X", pAsked->BackBufferWidth,
+            pAsked->BackBufferHeight, pAsked->Windowed ? 1 : 0, (unsigned int)hrReset);
+        return hrReset;
     }
     D3DPRESENT_PARAMETERS kDevice = *pAsked;
     kDevice.BackBufferWidth = m_uiExclusiveW;
@@ -1094,6 +1097,8 @@ long RedBackendD3D9::Reset(RedGpuPresentParams* pParams)
     HRESULT hr = m_pDevice->Reset(&kDevice);
     if (FAILED(hr))
     {
+        LOG(LogRender, Inform, "Renderer d3d9 reset exclusive mode=%ux%u hr=0x%08X", kDevice.BackBufferWidth,
+            kDevice.BackBufferHeight, (unsigned int)hr);
         return hr;
     }
     hr = m_pDevice->CreateRenderTarget(pAsked->BackBufferWidth, pAsked->BackBufferHeight, kDevice.BackBufferFormat,
@@ -1115,13 +1120,16 @@ long RedBackendD3D9::Reset(RedGpuPresentParams* pParams)
     }
     if (FAILED(hr))
     {
+        LOG(LogRender, Inform, "Renderer d3d9 reset %ux%u exclusive mode=%ux%u scaled target hr=0x%08X",
+            pAsked->BackBufferWidth, pAsked->BackBufferHeight, kDevice.BackBufferWidth, kDevice.BackBufferHeight,
+            (unsigned int)hr);
         ReleaseScaledTarget();
         return hr;
     }
     pAsked->BackBufferFormat = kDevice.BackBufferFormat;
     pAsked->BackBufferCount = kDevice.BackBufferCount;
-    LOG(LogRender, Inform, "Renderer d3d9 reset %ux%u exclusive mode=%ux%u", pAsked->BackBufferWidth,
-        pAsked->BackBufferHeight, kDevice.BackBufferWidth, kDevice.BackBufferHeight);
+    LOG(LogRender, Inform, "Renderer d3d9 reset %ux%u exclusive mode=%ux%u hr=0x%08X", pAsked->BackBufferWidth,
+        pAsked->BackBufferHeight, kDevice.BackBufferWidth, kDevice.BackBufferHeight, (unsigned int)hr);
     return hr;
 }
 

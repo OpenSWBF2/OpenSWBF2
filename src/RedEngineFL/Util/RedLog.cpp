@@ -26,14 +26,14 @@ struct Site
 
 CRITICAL_SECTION sLock;
 volatile LONG sLockState = 0;
-int sVerbosity[CategoryCount] = { Inform, Inform, Inform, Inform, Inform, Inform, Inform, Inform, Inform };
+int sVerbosity[CategoryCount] = { Inform, Inform, Inform, Inform, Inform, Inform, Inform, Inform, Inform, Inform };
 char sDeferred[256];
 Site sSites[64];
 unsigned int sSiteCount = 0;
 unsigned int sFailures = 0;
 bool sTableFullLogged = false;
 
-char const* const sCategoryNames[CategoryCount] = { "LogNet", "LogLua", "LogLoad", "LogMemory", "LogSim", "LogRender", "LogAudio", "LogCore", "LogTemp" };
+char const* const sCategoryNames[CategoryCount] = { "LogNet", "LogLua", "LogLoad", "LogMemory", "LogSim", "LogRender", "LogAudio", "LogCore", "LogTemp", "LogEaw" };
 char const* const sSeverityNames[] = { "Verbose", "Inform", "Warning", "Error", "Bug", "Fatal" };
 
 void Lock()
