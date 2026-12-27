@@ -79,6 +79,8 @@ unsigned int gUiDumpUpdates;
 char* gUiDumpStateBuf;
 unsigned int gUiDumpStateSize;
 int gSoakTurns;
+char gEawCampaign[128];
+char gEawFaction[64];
 bool gMissionOnCommandLine;
 bool gFactoryLog;
 bool gNoFocusPause;
@@ -841,6 +843,27 @@ static void RedirectUiDumpMods(const char* pcDir)
     }
 }
 
+static bool EawValueArg(int i, int iArgc, char** const apcArgv)
+{
+    return i + 1 < iArgc && apcArgv[i + 1][0] && apcArgv[i + 1][0] != '-' && apcArgv[i + 1][0] != '/' &&
+           apcArgv[i + 1][0] != '+';
+}
+
+static void ApplyEaw(const char* pcCampaign, const char* pcFaction)
+{
+    if (!pcCampaign)
+    {
+        return;
+    }
+    if (!pcCampaign[0] || strlen(pcCampaign) >= sizeof(gEawCampaign) || strlen(pcFaction) >= sizeof(gEawFaction))
+    {
+        ExitUiDump(2, "-eawgc needs <campaign> [faction], campaign under %u and faction under %u characters",
+                   (unsigned int)sizeof(gEawCampaign), (unsigned int)sizeof(gEawFaction));
+    }
+    strcpy(gEawCampaign, pcCampaign);
+    strcpy(gEawFaction, pcFaction);
+}
+
 static void ApplyUiDump(const char* pcDir, const char* pcList, const char* pcState, bool bShowGiven,
                         bool bFrameGiven)
 {
@@ -873,7 +896,16 @@ static void ApplyUiDump(const char* pcDir, const char* pcList, const char* pcSta
     {
         RefuseUiDump("-uidump needs -displayini <run dir file>");
     }
-    if (g_bNoRender || RenderTier::GetRenderer() != RenderTier::PC_RENDERER_D3D11)
+    const bool bGalactic = strcmp(pcList, "galactic") == 0;
+    if (bGalactic != (gEawCampaign[0] != 0))
+    {
+        RefuseUiDump("-uidump galactic and -eawgc need each other");
+    }
+    if (bGalactic && (bFrameGiven || !pcState))
+    {
+        RefuseUiDump("-uidump galactic needs -uistate <step file> and writes no frames");
+    }
+    if (g_bNoRender || (!bGalactic && RenderTier::GetRenderer() != RenderTier::PC_RENDERER_D3D11))
     {
         RefuseUiDump("-uidump needs the D3D11 renderer");
     }
@@ -955,6 +987,10 @@ void ParseCommandLine(int iArgc, char** const apcArgv)
     bool bUiDumpShow = false;
     bool bUiDumpFrame = false;
     bool bNamed = false;
+    gEawCampaign[0] = 0;
+    gEawFaction[0] = 0;
+    const char* pcEawCampaign = 0;
+    const char* pcEawFaction = "";
 
     for (int i = 1; i < iArgc; ++i)
     {
@@ -1159,6 +1195,13 @@ void ParseCommandLine(int iArgc, char** const apcArgv)
             pcUiDumpDir = bArgs ? apcArgv[i + 1] : "";
             pcUiDumpList = bArgs ? apcArgv[i + 2] : "";
             i += bArgs ? 2 : 0;
+            continue;
+        }
+
+        if (_stricmp(apcArgv[i] + 1, "eawgc") == 0)
+        {
+            pcEawCampaign = EawValueArg(i, iArgc, apcArgv) ? apcArgv[++i] : "";
+            pcEawFaction = pcEawCampaign[0] && EawValueArg(i, iArgc, apcArgv) ? apcArgv[++i] : "";
             continue;
         }
 
@@ -2108,6 +2151,7 @@ void ParseCommandLine(int iArgc, char** const apcArgv)
                                         ? ShellLoop::eLEGALSCREENS_SKIP
                                         : ShellLoop::eLEGALSCREENS_SHOWFAST);
     }
+    ApplyEaw(pcEawCampaign, pcEawFaction);
     ApplyUiDump(pcUiDumpDir, pcUiDumpList, pcUiDumpState, bUiDumpShow, bUiDumpFrame);
 }
 

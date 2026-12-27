@@ -21,6 +21,8 @@
 #include "UiDump.h"
 #include "Character.h"
 #include "CommandLine.h"
+#include "GalacticCamera.h"
+#include "GalacticScene.h"
 #include "FLGuiManager.h"
 #include "FlashyTextElement.h"
 #include "GameLoop.h"
@@ -50,6 +52,7 @@
 #include "RedEngineFL/Graphics/RedPose.h"
 #include "RedEngineFL/Graphics/RedSkeleton.h"
 #include "RedEngineFL/Graphics/PC/Shaders/pcInterfaceShader.h"
+#include "RedEngineFL/input/pc/pcRedInputManager.h"
 #include "RedEngineFL/Interface/Red3DModelElementLite.h"
 #include "RedEngineFL/Interface/RedBitmapElement.h"
 #include "RedEngineFL/Interface/RedBorderElement.h"
@@ -1071,7 +1074,8 @@ void RunHeader(Json& j)
     const int aiRes[2] = { pcWidth, pcHeight };
     IntArray(j.pFile, aiRes, 2);
     Key(j, "state");
-    Str(j.pFile, sbMission ? "mission" : "shell");
+    const bool bGalactic = strcmp(gUiDumpList, "galactic") == 0;
+    Str(j.pFile, bGalactic ? "galactic" : (sbMission ? "mission" : "shell"));
     Key(j, "mission");
     Str(j.pFile, sbMission && GameLoop::mMissionScript[0] ? GameLoop::mMissionScript : 0);
     Key(j, "uistate");
@@ -3969,12 +3973,306 @@ void WaitRebase(const char* pcCur)
     }
 }
 
+const unsigned int kMaxGalacticSteps = 256;
+
+struct GalacticStep
+{
+    char acVerb[16];
+    char acArg[64];
+};
+
+GalacticStep sakGalacticSteps[kMaxGalacticSteps];
+unsigned int suGalacticSteps;
+unsigned int suGalacticFrame;
+int siGalacticKey = -1;
+bool sbGalacticFocusBack;
+bool sbGalacticHandoff;
+
+bool GalacticRun()
+{
+    return strcmp(gUiDumpList, "galactic") == 0;
+}
+
+bool Blank(char c)
+{
+    return c == ' ' || c == '\t' || c == '\r';
+}
+
+bool ParseGalacticLines(const char* pcBuf, unsigned int uSize)
+{
+    suGalacticSteps = 0;
+    bool bOk = pcBuf != 0 && uSize <= kStateCap;
+    unsigned int uLine = 0;
+    const char* pc = pcBuf;
+    const char* const pcEnd = bOk ? pcBuf + uSize : pcBuf;
+    while (bOk && pc < pcEnd)
+    {
+        ++uLine;
+        const char* pcFrom = pc;
+        while (pc < pcEnd && *pc != '\n')
+        {
+            ++pc;
+        }
+        const char* pcTo = pc;
+        if (pc < pcEnd)
+        {
+            ++pc;
+        }
+        while (pcFrom < pcTo && Blank(*pcFrom))
+        {
+            ++pcFrom;
+        }
+        while (pcTo > pcFrom && Blank(pcTo[-1]))
+        {
+            --pcTo;
+        }
+        if (pcFrom == pcTo || (pcTo - pcFrom >= 2 && pcFrom[0] == '-' && pcFrom[1] == '-'))
+        {
+            continue;
+        }
+        const char* pcVerbEnd = pcFrom;
+        while (pcVerbEnd < pcTo && !Blank(*pcVerbEnd))
+        {
+            ++pcVerbEnd;
+        }
+        const char* pcArg = pcVerbEnd;
+        while (pcArg < pcTo && Blank(*pcArg))
+        {
+            ++pcArg;
+        }
+        const size_t uVerb = (size_t)(pcVerbEnd - pcFrom);
+        const size_t uArg = (size_t)(pcTo - pcArg);
+        bOk = suGalacticSteps < kMaxGalacticSteps && uVerb < sizeof(sakGalacticSteps[0].acVerb) &&
+              uArg < sizeof(sakGalacticSteps[0].acArg) && memchr(pcFrom, 0, (size_t)(pcTo - pcFrom)) == 0;
+        if (bOk)
+        {
+            GalacticStep& kStep = sakGalacticSteps[suGalacticSteps];
+            memcpy(kStep.acVerb, pcFrom, uVerb);
+            kStep.acVerb[uVerb] = 0;
+            memcpy(kStep.acArg, pcArg, uArg);
+            kStep.acArg[uArg] = 0;
+            ++suGalacticSteps;
+        }
+    }
+    if (!bOk)
+    {
+        snprintf(sacStateError, sizeof(sacStateError),
+                 "line %u: a galactic step is <verb> [argument] under 16 and 64 bytes, at most %u steps", uLine,
+                 kMaxGalacticSteps);
+        LOG(LogCore, Error, "UiDump galactic steps refused: %s", sacStateError);
+    }
+    return bOk;
+}
+
+bool ParseGalacticSteps()
+{
+    char* const pcBuf = gUiDumpStateBuf;
+    const unsigned int uSize = gUiDumpStateSize;
+    gUiDumpStateBuf = 0;
+    gUiDumpStateSize = 0;
+    const bool bOk = ParseGalacticLines(pcBuf, uSize);
+    if (pcBuf)
+    {
+        VirtualFree(pcBuf, 0, MEM_RELEASE);
+    }
+    return bOk;
+}
+
+int GalacticKey(const char* pcName)
+{
+    static const struct
+    {
+        const char* pcName;
+        int iKey;
+    } kakKeys[] = {
+        { "escape", DIK_ESCAPE }, { "enter", DIK_RETURN }, { "space", DIK_SPACE }, { "tab", DIK_TAB },
+        { "left", DIK_LEFT },     { "right", DIK_RIGHT },  { "up", DIK_UP },       { "down", DIK_DOWN },
+        { "home", DIK_HOME },     { "end", DIK_END },      { "pageup", DIK_PRIOR }, { "pagedown", DIK_NEXT },
+    };
+    for (size_t k = 0; k < sizeof(kakKeys) / sizeof(kakKeys[0]); ++k)
+    {
+        if (!strcmp(kakKeys[k].pcName, pcName))
+        {
+            return kakKeys[k].iKey;
+        }
+    }
+    static const struct
+    {
+        const char* pcRow;
+        int iFirst;
+    } kakRows[] = {
+        { "1234567890", DIK_1 }, { "qwertyuiop", DIK_Q }, { "asdfghjkl", DIK_A }, { "zxcvbnm", DIK_Z },
+    };
+    const char* const pcAt = pcName[0] && !pcName[1] ? pcName : 0;
+    for (size_t r = 0; pcAt && r < sizeof(kakRows) / sizeof(kakRows[0]); ++r)
+    {
+        const char* const pcFound = strchr(kakRows[r].pcRow, *pcAt);
+        if (pcFound)
+        {
+            return kakRows[r].iFirst + (int)(pcFound - kakRows[r].pcRow);
+        }
+    }
+    return -1;
+}
+
+bool ParsePoint(const char* pcArg, int& riX, int& riY)
+{
+    char cExtra = 0;
+    return sscanf(pcArg, "%d %d %c", &riX, &riY, &cExtra) == 2 && riX >= 0 && riY >= 0 && riX <= 16384 &&
+           riY <= 16384;
+}
+
+void GalacticFailed(const char* pcVerb, const char* pcWhy)
+{
+    Item& kItem = saItems[suCur];
+    snprintf(kItem.acStepError, sizeof(kItem.acStepError), "%u %s: %s", suStepIndex, pcVerb, pcWhy);
+    LOG(LogCore, Error, "UiDump galactic step %s", kItem.acStepError);
+    SetStatus(kItem, "step_error", kItem.acStepError);
+    siExitCode = kExitFailed;
+    RedInputManager::ClearSynthetic();
+    Finish();
+}
+
+bool GalacticNext(const char* pcVerb)
+{
+    float afTarget[3];
+    float fPitch;
+    float fPullback;
+    GalacticCamera::GetPose(afTarget, &fPitch, &fPullback);
+    LOG(LogCore, Inform,
+        "galactic step %u %s: frame %u state %08x camera %.1f %.1f %.1f pitch %.1f pullback %.1f selected %d",
+        suStepIndex, pcVerb, suGalacticFrame, GameState::GetState(), afTarget[0], afTarget[1], afTarget[2], fPitch,
+        fPullback, GalacticScene::GetSelected());
+    return NextStep();
+}
+
+bool RunGalacticStep()
+{
+    if (siGalacticKey >= 0)
+    {
+        RedInputManager::SetSyntheticKey((unsigned char)siGalacticKey, false);
+        siGalacticKey = -1;
+    }
+    if (sbGalacticFocusBack)
+    {
+        sbGalacticFocusBack = false;
+        SendMessageA(hGlobalWnd, WM_ACTIVATEAPP, TRUE, 0);
+    }
+    if (suStepWait)
+    {
+        --suStepWait;
+        return false;
+    }
+    if (suStepIndex > suGalacticSteps)
+    {
+        return true;
+    }
+    const GalacticStep& kStep = sakGalacticSteps[suStepIndex - 1];
+    const char* const pcVerb = kStep.acVerb;
+    const char* const pcArg = kStep.acArg;
+    char cExtra = 0;
+    int iValue = 0;
+    int iX = 0;
+    int iY = 0;
+    if (strcmp(pcVerb, "wait") == 0)
+    {
+        if (sscanf(pcArg, "%d %c", &iValue, &cExtra) != 1 || iValue < 1 || iValue > (int)kReadyCap)
+        {
+            GalacticFailed(pcVerb, "needs a frame count from 1 to 9000");
+            return false;
+        }
+        suStepWait = (unsigned int)iValue - 1;
+        return GalacticNext(pcVerb);
+    }
+    if (strcmp(pcVerb, "key") == 0)
+    {
+        const int iKey = GalacticKey(pcArg);
+        if (iKey < 0)
+        {
+            GalacticFailed(pcVerb,
+                           "needs escape, enter, space, tab, an arrow, home, end, pageup, pagedown, a-z or 0-9");
+            return false;
+        }
+        RedInputManager::SetSyntheticKey((unsigned char)iKey, true);
+        siGalacticKey = iKey;
+        return GalacticNext(pcVerb);
+    }
+    if (strcmp(pcVerb, "wheel") == 0)
+    {
+        if (sscanf(pcArg, "%d %c", &iValue, &cExtra) != 1 || iValue < -100 || iValue > 100 || iValue == 0)
+        {
+            GalacticFailed(pcVerb, "needs a notch count from -100 to 100, positive scrolls down");
+            return false;
+        }
+        RedInputManager::AddSyntheticWheel(-iValue * WHEEL_DELTA);
+        return GalacticNext(pcVerb);
+    }
+    if (strcmp(pcVerb, "point") == 0 || strcmp(pcVerb, "click") == 0)
+    {
+        if (!ParsePoint(pcArg, iX, iY))
+        {
+            GalacticFailed(pcVerb, "needs <x> <y> back buffer pixels from 0 to 16384");
+            return false;
+        }
+        const bool bClick = pcVerb[0] == 'c';
+        RedMouse* const pMouse = RedInputManager::GetMouse(0);
+        if (!pMouse)
+        {
+            GalacticFailed(pcVerb, "no mouse device");
+            return false;
+        }
+        if (suStepPhase == 0)
+        {
+            pMouse->SetCursorPos(iX, iY);
+            RedInputManager::SetSyntheticButton(0, bClick);
+            if (bClick)
+            {
+                ++suStepPhase;
+                return false;
+            }
+        }
+        RedInputManager::SetSyntheticButton(0, false);
+        return GalacticNext(pcVerb);
+    }
+    if (strcmp(pcVerb, "focuslost") == 0)
+    {
+        RedInputManager::ClearSynthetic();
+        siGalacticKey = -1;
+        SendMessageA(hGlobalWnd, WM_ACTIVATEAPP, FALSE, 0);
+        sbGalacticFocusBack = true;
+        return GalacticNext(pcVerb);
+    }
+    if (strcmp(pcVerb, "reset") == 0)
+    {
+        RedRenderer::pcRequestReset();
+        return GalacticNext(pcVerb);
+    }
+    GalacticFailed(pcVerb, "unknown step, use key, wheel, point, click, focuslost, reset or wait");
+    return false;
+}
+
 }
 
 void Tick(bool bMission)
 {
     if (seStep == STEP_DONE)
     {
+        return;
+    }
+    if (sbGalacticHandoff && !bMission && GameState::GetState() == suStartState && suGalacticFrame == 0)
+    {
+        return;
+    }
+    if (GalacticRun() || sbGalacticHandoff)
+    {
+        if (seStep == STEP_STEPS && suStepIndex > suGalacticSteps && !bMission)
+        {
+            LOG(LogCore, Inform, "UiDump galactic returned to state %08x", GameState::GetState());
+            SetStatus(saItems[suCur], "ok", 0);
+            Finish();
+            return;
+        }
+        StateChanged(GameState::GetState());
         return;
     }
     if (seStep == STEP_START)
@@ -4150,6 +4448,72 @@ void Tick(bool bMission)
     default:
         return;
     }
+}
+
+void TickGalactic()
+{
+    if (seStep == STEP_DONE)
+    {
+        return;
+    }
+    ++suGalacticFrame;
+    if (seStep == STEP_START)
+    {
+        suStartState = GameState::GetState();
+        sbMission = false;
+        ParseList();
+        LOG(LogCore, Inform, "UiDump start state=galactic items=%u", suItems);
+        suStepIndex = 1;
+        suStepPhase = 0;
+        suStepWait = 0;
+        seStep = STEP_STEPS;
+        if (!ParseGalacticSteps())
+        {
+            SetStatus(saItems[suCur], "uistate_error", 0);
+            siExitCode = kExitFailed;
+            Finish();
+        }
+        return;
+    }
+    if (RunGalacticStep())
+    {
+        LOG(LogCore, Inform, "UiDump galactic steps done in state %08x", GameState::GetState());
+        SetStatus(saItems[suCur], "ok", 0);
+        Finish();
+    }
+}
+
+void HandOffGalactic()
+{
+    lua_State* L = LuaHelper::mState;
+    if (!gUiDumpDir[0] || GalacticRun() || seStep != STEP_STEPS || !L)
+    {
+        return;
+    }
+    const int iTop = lua_gettop(L);
+    lua_pushstring(L, "gUiDumpGalacticSteps");
+    lua_rawget(L, LUA_GLOBALSINDEX);
+    const bool bSteps = lua_type(L, -1) == LUA_TSTRING;
+    const bool bParsed = bSteps && ParseGalacticLines(lua_tostring(L, -1), (unsigned int)lua_strlen(L, -1));
+    lua_settop(L, iTop);
+    if (!bSteps)
+    {
+        return;
+    }
+    if (!bParsed || suGalacticSteps == 0)
+    {
+        SetStatus(saItems[suCur], "uistate_error", "gUiDumpGalacticSteps");
+        siExitCode = kExitFailed;
+        Finish();
+        return;
+    }
+    LOG(LogCore, Inform, "UiDump %s hands off to the galactic state with %u steps", saItems[suCur].acName,
+        suGalacticSteps);
+    sbGalacticHandoff = true;
+    suGalacticFrame = 0;
+    suStepIndex = 1;
+    suStepPhase = 0;
+    suStepWait = 0;
 }
 
 }

@@ -12,6 +12,7 @@
   </PropertyGroup>
   <Import Project="OpenSWBF2.Game.props" />
   <Import Project="OpenSWBF2.RmlUi.props" />
+  <Import Project="OpenSWBF2.PugiXml.props" />
   <Import Project="lib\vendor-pins.props" />
   <PropertyGroup>
     <TargetName>BattlefrontII</TargetName>
@@ -23,6 +24,10 @@
     <DebuggerFlavor>WindowsLocalDebugger</DebuggerFlavor>
   </PropertyGroup>
   <ItemDefinitionGroup>
+    <ClCompile>
+      <PreprocessorDefinitions>$(OpenSWBF2PugiXmlDefines);%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(OpenSWBF2PugiXmlIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
@@ -270,6 +275,21 @@
     <ClCompile Include="src\Battlefront2\Source\GameSoundEngine.cpp" />
     <ClCompile Include="src\Battlefront2\Source\GameSoundParameterized.cpp" />
     <ClCompile Include="src\Battlefront2\Source\GameSoundStream.cpp" />
+    <ClCompile Include="src\Battlefront2\Source\GalacticCensus.cpp">
+      <AdditionalIncludeDirectories>src;src\FreeTypeFL\include;src\FreeTypeFL;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>FT_CONFIG_MODULES_H=&lt;openswbf2/ftmodule.h&gt;;FT_CONFIG_OPTIONS_H=&lt;openswbf2/ftoption.h&gt;;FT_CONFIG_STANDARD_LIBRARY_H=&lt;openswbf2/ftstdlib.h&gt;;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="src\Battlefront2\Source\GalacticCamera.cpp" />
+    <ClCompile Include="src\Battlefront2\Source\GalacticCursor.cpp" />
+    <ClCompile Include="src\Battlefront2\Source\GalacticMarkers.cpp" />
+    <ClCompile Include="src\Battlefront2\Source\GalacticMaterial.cpp" />
+    <ClCompile Include="src\Battlefront2\Source\GalacticRoutes.cpp" />
+    <ClCompile Include="src\Battlefront2\Source\GalacticScene.cpp" />
+    <ClCompile Include="src\Battlefront2\Source\GalacticState.cpp" />
+    <ClCompile Include="src\Battlefront2\Source\GalacticText.cpp">
+      <AdditionalIncludeDirectories>src;src\FreeTypeFL\include;src\FreeTypeFL;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>FT_CONFIG_MODULES_H=&lt;openswbf2/ftmodule.h&gt;;FT_CONFIG_OPTIONS_H=&lt;openswbf2/ftoption.h&gt;;FT_CONFIG_STANDARD_LIBRARY_H=&lt;openswbf2/ftstdlib.h&gt;;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
     <ClCompile Include="src\Battlefront2\Source\GameState.cpp" />
     <ClCompile Include="src\Battlefront2\Source\GameVoiceChat.cpp" />
     <ClCompile Include="src\Battlefront2\Source\GameVoiceChatCodec.cpp" />
@@ -818,6 +838,15 @@
     <ClInclude Include="src\Battlefront2\Source\GameSoundEngine.h" />
     <ClInclude Include="src\Battlefront2\Source\GameSoundParameterized.h" />
     <ClInclude Include="src\Battlefront2\Source\GameSoundStream.h" />
+    <ClInclude Include="src\Battlefront2\Source\GalacticCensus.h" />
+    <ClInclude Include="src\Battlefront2\Source\GalacticCamera.h" />
+    <ClInclude Include="src\Battlefront2\Source\GalacticCursor.h" />
+    <ClInclude Include="src\Battlefront2\Source\GalacticMarkers.h" />
+    <ClInclude Include="src\Battlefront2\Source\GalacticMaterial.h" />
+    <ClInclude Include="src\Battlefront2\Source\GalacticRoutes.h" />
+    <ClInclude Include="src\Battlefront2\Source\GalacticScene.h" />
+    <ClInclude Include="src\Battlefront2\Source\GalacticState.h" />
+    <ClInclude Include="src\Battlefront2\Source\GalacticText.h" />
     <ClInclude Include="src\Battlefront2\Source\GameState.h" />
     <ClInclude Include="src\Battlefront2\Source\GameVoiceChat.h" />
     <ClInclude Include="src\Battlefront2\Source\GameVoiceChatDecoder.h" />
@@ -1308,6 +1337,11 @@
       <Project>{8E0BC5D7-03D1-5947-AEC7-5EAA5F25A967}</Project>
       <LinkLibraryDependencies>false</LinkLibraryDependencies>
     </ProjectReference>
+    <ProjectReference Include="src\EawFL\EawFL.vcxproj">
+      <Project>{7D1D4A5D-3885-464D-B143-CD156E3E0EE8}</Project>
+      <LinkLibraryDependencies>true</LinkLibraryDependencies>
+      <UseLibraryDependencyInputs>true</UseLibraryDependencyInputs>
+    </ProjectReference>
     <ProjectReference Include="src\FFmpegFL\FFmpegFL.vcxproj">
       <Project>{FB9761BA-C926-4F38-9FFF-05A352FD4310}</Project>
       <LinkLibraryDependencies>false</LinkLibraryDependencies>
@@ -1319,6 +1353,11 @@
     </ProjectReference>
     <ProjectReference Include="src\LuaFL\LuaFL.vcxproj">
       <Project>{DD72C068-B8B9-5F2D-9E36-3960F2129E79}</Project>
+      <LinkLibraryDependencies>true</LinkLibraryDependencies>
+      <UseLibraryDependencyInputs>true</UseLibraryDependencyInputs>
+    </ProjectReference>
+    <ProjectReference Include="src\PugiXmlFL\PugiXmlFL.vcxproj">
+      <Project>{E045B1C1-7946-4104-B42E-412FFBAD3948}</Project>
       <LinkLibraryDependencies>true</LinkLibraryDependencies>
       <UseLibraryDependencyInputs>true</UseLibraryDependencyInputs>
     </ProjectReference>

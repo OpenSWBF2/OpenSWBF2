@@ -11,6 +11,7 @@
 #include "RedEngineFL/Memory/RedAlign.h"
 #include "RedEngineFL/Memory/RedMemory.h"
 #include "RedEngineFL/Memory/RedMemoryMi.h"
+#include "RedEngineFL/Memory/RedScriptLimits.h"
 #include "RedEngineFL/Util/RedLog.h"
 
 namespace GameMemory
@@ -34,6 +35,8 @@ int ArtistHeap;
 
 // GLOBAL: SWBF2 0x01e56138
 int TEMP_GamespyHeap;
+
+int EawDataHeap;
 }
 
 // GLOBAL: SWBF2 0x01e56154
@@ -90,9 +93,9 @@ void GameMemory::InitApplicationMemory(char* pStart, char* pEnd)
     OnFailure = MemFail::OnAllocFailure;
 }
 
-// FUNCTION: SWBF2 0x00533bc0
-void GameMemory::BuildHeaps(bool bMission)
+static void EndStateHeaps(const char* pcState)
 {
+    using namespace GameMemory;
     const bool bStateEnded = RunTimeHeap != 0;
     LuaMemoryArgs::ForgetTempHeap();
     if (TempLoadHeap)
@@ -113,7 +116,7 @@ void GameMemory::BuildHeaps(bool bMission)
             TEMP_GamespyHeap = 0;
             GameMemory::gTempGamespyBlock = 0;
         }
-        RedPurgeHeapHandles(RunTimeHeap, "Runtime");
+        RedPurgeHeapHandles(RunTimeHeap, RedGetHeapName(RunTimeHeap));
         RedDestroyHeap(RunTimeHeap);
         RunTimeHeap = 0;
     }
@@ -132,6 +135,13 @@ void GameMemory::BuildHeaps(bool bMission)
         RedPurgeHeapHandles(ArtistHeap, "Artist");
         RedDestroyHeap(ArtistHeap);
         ArtistHeap = 0;
+    }
+
+    if (EawDataHeap)
+    {
+        RedPurgeHeapHandles(EawDataHeap, "EawData");
+        RedDestroyHeap(EawDataHeap);
+        EawDataHeap = 0;
     }
 
     RedTrimHeaps();
@@ -156,7 +166,7 @@ void GameMemory::BuildHeaps(bool bMission)
         const bool bParts = RedCommitParts(&uPrivate, &uHeapsCommitted, &uThreadsCommitted, &uThreads, 0, 0);
         const unsigned int uGameCrt = PblCrtLiveBytes();
 #endif
-        LOG(LogMemory, Inform, "Commit state=%s bytes=%Iu", bMission ? "mission" : "shell",
+        LOG(LogMemory, Inform, "Commit state=%s bytes=%Iu", pcState,
             kCounters.PagefileUsage);
 #ifdef OPENSWBF2_TEST
         unsigned int uGameVm = 0;
@@ -166,13 +176,13 @@ void GameMemory::BuildHeaps(bool bMission)
             LOG(LogMemory, Inform,
                 "Commit parts state=%s private=%u gamecrt=%u heaps=%u threads=%u threadcount=%u arena=%u "
                 "crtbusy=%u crtcommitted=%u crtlarge=%u gamevm=%u",
-                bMission ? "mission" : "shell", uPrivate, uGameCrt, uHeapsCommitted, uThreadsCommitted, uThreads,
+                pcState, uPrivate, uGameCrt, uHeapsCommitted, uThreadsCommitted, uThreads,
                 uArenaCommitted, uCrtBusy, uCrtCommitted, uCrtLarge, uGameVm);
         }
         else
         {
             LOG(LogMemory, Error, "Commit parts state=%s crt=%d arena=%d parts=%d failed gamevm=%d",
-                bMission ? "mission" : "shell", bCrt ? 1 : 0, bArena ? 1 : 0, bParts ? 1 : 0, bGameVm ? 1 : 0);
+                pcState, bCrt ? 1 : 0, bArena ? 1 : 0, bParts ? 1 : 0, bGameVm ? 1 : 0);
         }
 #endif
     }
@@ -185,7 +195,34 @@ void GameMemory::BuildHeaps(bool bMission)
         check(uStaleLeft == 0);
     }
 #endif
+}
 
+static void LogHeapCap(int iHeap)
+{
+    RedHeapStats kStats;
+    if (RedGetHeapStats(iHeap, &kStats))
+    {
+        LOG(LogMemory, Inform, "Heap %s cap=%u", RedGetHeapName(iHeap), kStats.uCap);
+    }
+}
+
+static void CreateTempLoadHeap()
+{
+    using namespace GameMemory;
+    gTempHeapBlock = RedAllocFromHeap(RunTimeHeap, kTempLoadBlockSize, 1);
+    TempLoadHeap = RedCreateHeap(gTempHeapBlock, (char*)gTempHeapBlock + kTempLoadHeapSize,
+                                 kHeapAlignment, "Temp");
+    if (TempLoadHeap < 0)
+    {
+        pcCrash::FatalInit("Temp heap", kTempLoadHeapSize);
+    }
+    RedSetTempHeap(TempLoadHeap);
+}
+
+// FUNCTION: SWBF2 0x00533bc0
+void GameMemory::BuildHeaps(bool bMission)
+{
+    EndStateHeaps(bMission ? "mission" : "shell");
     RedHeapCapOpenWindow();
     char* pLuaStart = AlignHeapStart(g_Heap3Start);
     char* pLuaEnd = pLuaStart + kLuaHeapSize;
@@ -214,15 +251,33 @@ void GameMemory::BuildHeaps(bool bMission)
     RedSetCurrentHeap(RunTimeHeap);
 
     LuaMemory::CreatePools(bMission);
+    CreateTempLoadHeap();
+}
 
-    gTempHeapBlock = RedAllocFromHeap(RunTimeHeap, kTempLoadBlockSize, 1);
-    TempLoadHeap = RedCreateHeap(gTempHeapBlock, (char*)gTempHeapBlock + kTempLoadHeapSize,
-                                 kHeapAlignment, "Temp");
-    if (TempLoadHeap < 0)
+void GameMemory::BuildGalacticHeaps()
+{
+    EndStateHeaps("galactic");
+    RedHeapCapOpenWindow();
+    char* pGalacticStart = AlignHeapStart(g_Heap3Start);
+    RunTimeHeap = RedCreateHeap(pGalacticStart, gArenaEnd, kHeapAlignment, "Galactic");
+    if (RunTimeHeap < 0)
     {
-        pcCrash::FatalInit("Temp heap", kTempLoadHeapSize);
+        pcCrash::FatalInit("Galactic heap", (unsigned int)(gArenaEnd - pGalacticStart));
     }
-    RedSetTempHeap(TempLoadHeap);
+    EawDataHeap = RedCreateSizedHeap(RedScriptLimits::kHeapCapMax, kHeapAlignment, "EawData");
+    if (EawDataHeap < 0)
+    {
+        pcCrash::FatalInit("EawData heap", RedScriptLimits::kHeapCapMax);
+    }
+    RedSetCurrentHeap(RunTimeHeap);
+    CreateTempLoadHeap();
+    LogHeapCap(RunTimeHeap);
+    LogHeapCap(TempLoadHeap);
+    RedHeapStats kStats;
+    if (RedGetHeapStats(EawDataHeap, &kStats))
+    {
+        LOG(LogMemory, Inform, "heap EawData cap %u KB (the per-heap ceiling)", kStats.uCap / 1024);
+    }
 }
 
 // FUNCTION: SWBF2 0x00533d50

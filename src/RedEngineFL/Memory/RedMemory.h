@@ -40,6 +40,7 @@ extern "C"
 {
     void* RedInitHeap(void* start, void* end, int maxheaps);
     int RedCreateHeap(void* start, void* end, unsigned int align, char const* name);
+    int RedCreateSizedHeap(size_t size, unsigned int align, char const* name);
     void RedDestroyHeap(int heap);
     int RedSetCurrentHeap(int heap);
     void RedSetDebugHeap(int heap);

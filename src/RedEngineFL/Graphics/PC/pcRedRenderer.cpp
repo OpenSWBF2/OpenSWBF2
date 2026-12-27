@@ -2380,6 +2380,11 @@ bool RedRenderer::pcResolveDraggedSize(bool bKeep, unsigned int& uiW, unsigned i
     return false;
 }
 
+void RedRenderer::pcRequestReset()
+{
+    sForceReset = true;
+}
+
 void RedRenderer::pcResizeWindowClient(unsigned int uiW, unsigned int uiH)
 {
     if (m_displayMode != DisplayLogic::kModeWindowed || !DisplayLogic::SizeInBounds(uiW, uiH) ||
@@ -4391,6 +4396,12 @@ void RedRenderer::FlushOcclusionQueries()
         return;
     }
 
+    const unsigned int uiBase = sOcclusionQuerySubmitIndex >= 700 ? 700 : 0;
+    if (uiBase + RedRenderer::m_occlusionQueryFlushOffset >= sOcclusionQuerySubmitIndex)
+    {
+        return;
+    }
+
     const bool bOcclusionFlushPoolHasRoom = PoolMath::RenderItemHasRoom(RedRenderer::m_curRenderItemOffset, RedRenderer::kRenderItemPoolSize);
     if (!bOcclusionFlushPoolHasRoom)
     {
@@ -4425,11 +4436,6 @@ void RedRenderer::FlushOcclusionQueries()
     sortId.o_tnl = internalGetTransformAndLightingID(0x1002, 0, uiCaps);
     sortId.o_customID = GetShaderID_(m_systemShaders[SYSTEM_SHADER_ZPREPASS], pItem, 0);
 
-    unsigned int uiBase = 0;
-    if (sOcclusionQuerySubmitIndex >= 700)
-    {
-        uiBase = 700;
-    }
     for (unsigned int i = uiBase + RedRenderer::m_occlusionQueryFlushOffset; i < sOcclusionQuerySubmitIndex; ++i)
     {
         OcclusionQueryT& rQuery = m_occlusionQueries[i];

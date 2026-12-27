@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="Source Files"><UniqueIdentifier>{B76D3500-2CC9-434C-94BC-69770A52AEFC}</UniqueIdentifier></Filter>
+    <Filter Include="Header Files"><UniqueIdentifier>{71AAEEA2-F29D-43AC-BD41-68A094777F30}</UniqueIdentifier></Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="*.cpp"><Filter>Source Files</Filter></ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="*.h"><Filter>Header Files</Filter></ClInclude>
+  </ItemGroup>
+</Project>

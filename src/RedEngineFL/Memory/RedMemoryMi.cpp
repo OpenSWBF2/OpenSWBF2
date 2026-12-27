@@ -246,13 +246,18 @@ void RedMiDestroy(int i)
 
 size_t RedMiCreate(int heap, void* start, void* end, unsigned int align)
 {
+    const uintptr_t uMask = ~(uintptr_t)(align - 1);
+    const uintptr_t uStart = ((uintptr_t)start + align - 1) & uMask;
+    const uintptr_t uEnd = (uintptr_t)end & uMask;
+    return RedMiCreateSized(heap, uEnd - uStart, align);
+}
+
+size_t RedMiCreateSized(int heap, size_t size, unsigned int align)
+{
     if (heap < 0 || heap >= kRedHeapSlots)
     {
         return 0;
     }
-    const uintptr_t uMask = ~(uintptr_t)(align - 1);
-    const uintptr_t uStart = ((uintptr_t)start + align - 1) & uMask;
-    const uintptr_t uEnd = (uintptr_t)end & uMask;
     RedMiDestroy(heap);
     sMiGen[heap] = (sMiGen[heap] + 1) & 0xFFFFFFu;
     sMiHeap[heap] = sbMiCreateFails ? 0 : mi_heap_new();
@@ -260,7 +265,7 @@ size_t RedMiCreate(int heap, void* start, void* end, unsigned int align)
     {
         return 0;
     }
-    return uEnd - uStart;
+    return size & ~(size_t)(align - 1);
 }
 
 void RedMiFailHeapCreate(bool bFail)

@@ -668,6 +668,8 @@ public:
 
     static bool pcRequestAdapter(unsigned int uiIndex);
 
+    static void pcRequestReset();
+
     static unsigned int pcGetAdapterCount();
 
     static bool pcGetAdapterLabel(unsigned int uiIndex, char* pcOut, unsigned int uiSize);

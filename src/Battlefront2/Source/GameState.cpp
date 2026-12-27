@@ -11,6 +11,7 @@
 #include <time.h>
 
 #include "GameState.h"
+#include "GalacticState.h"
 #include "pcCrash.h"
 #include "RiderLink.h"
 #include "RedEngineFL/Application/pc/pcFrameLimiter.h"
@@ -446,6 +447,8 @@ GameState::ShellState _ShellState;
 // _MissionState
 GameState::MissionState _MissionState;
 
+GameState::GalacticState _GalacticState;
+
 // GLOBAL: SWBF2 0x01f9c2c0
 // _pCurrentState
 GameState::State* _pCurrentState;
@@ -697,6 +700,10 @@ void GameState::SetState(unsigned int uiState)
         _pNextState = &_ShellState;
         mNextStateHash = 0x11E1FC01 /* "shell" */;
         break;
+    case GameState::kGalacticStateHash:
+        _pNextState = &_GalacticState;
+        mNextStateHash = GameState::kGalacticStateHash;
+        break;
     case 0:
         _pNextState = 0;
         mNextStateHash = 0;
@@ -733,7 +740,14 @@ bool GameState::Update()
 #ifdef OPENSWBF2_RIDERLINK
         RiderLink::Service();
 #endif
-        FrameUpdate::Update();
+        if (mCurrentStateHash == kGalacticStateHash)
+        {
+            pcCrash::Tick();
+        }
+        else
+        {
+            FrameUpdate::Update();
+        }
         UpdateTime();
         _pCurrentState->Update(sDeltaTime, sSystemDeltaTime);
         PblProfile::EndFrame();
@@ -1503,6 +1517,12 @@ void GameState::MissionState::Exit()
         netEnabledNext = false;
         gDisableNetworkOnCleanup = false;
     }
+}
+
+void GameState::MarkStateStart()
+{
+    AppTimeStamp.Mark(&_TimeBase);
+    SystemTimeStamp.Mark(GetSystemTimeBase());
 }
 
 // FUNCTION: SWBF2 0x0053be00

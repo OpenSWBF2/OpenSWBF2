@@ -132,6 +132,8 @@ void OneTimeInit();
 
 void JournalStartTimes();
 
+void MarkStateStart();
+
 void SetIgnoreNextUpdate(bool bIgnore);
 
 bool GetKioskMode();

@@ -1,5 +1,7 @@
 #include "pcRedInputManager.h"
 
+#include <string.h>
+
 #include "PebbleFL/Common/PblJournal.h"
 #include "PebbleFL/Common/PblMath.h"
 #include "PebbleFL/Common/PblValues.h"
@@ -100,8 +102,25 @@ HRESULT FakeInputDevice::SetProperty(REFGUID, LPCDIPROPHEADER) { return DI_OK; }
 HRESULT FakeInputDevice::Acquire() { return DI_OK; }
 // FUNCTION: SWBF2 0x006dc1b0
 HRESULT FakeInputDevice::Unacquire() { return DI_OK; }
+static unsigned char saucSyntheticKeys[256];
+static DIMOUSESTATE2 skSyntheticMouse;
+
 // FUNCTION: SWBF2 0x006dbe00
-HRESULT FakeInputDevice::GetDeviceState(DWORD, LPVOID) { return DI_OK; }
+HRESULT FakeInputDevice::GetDeviceState(DWORD cbData, LPVOID lpvData)
+{
+    if (cbData == sizeof(saucSyntheticKeys))
+    {
+        memcpy(lpvData, saucSyntheticKeys, sizeof(saucSyntheticKeys));
+    }
+    else if (cbData == sizeof(skSyntheticMouse))
+    {
+        memcpy(lpvData, &skSyntheticMouse, sizeof(skSyntheticMouse));
+        skSyntheticMouse.lX = 0;
+        skSyntheticMouse.lY = 0;
+        skSyntheticMouse.lZ = 0;
+    }
+    return DI_OK;
+}
 // FUNCTION: SWBF2 0x006dbde0
 HRESULT FakeInputDevice::GetDeviceData(DWORD, LPDIDEVICEOBJECTDATA, LPDWORD, DWORD) { return DI_OK; }
 // FUNCTION: SWBF2 0x006dc180
@@ -375,6 +394,30 @@ unsigned int GetNumMousePorts()
 // GLOBAL: SWBF2 0x0099cd00
 
 bool gDisableLCD;
+
+void RedInputManager::SetSyntheticKey(unsigned char ucKey, bool bDown)
+{
+    saucSyntheticKeys[ucKey] = bDown ? 0x80 : 0;
+}
+
+void RedInputManager::SetSyntheticButton(unsigned int uiButton, bool bDown)
+{
+    if (uiButton < sizeof(skSyntheticMouse.rgbButtons))
+    {
+        skSyntheticMouse.rgbButtons[uiButton] = bDown ? 0x80 : 0;
+    }
+}
+
+void RedInputManager::AddSyntheticWheel(int iDelta)
+{
+    skSyntheticMouse.lZ += iDelta;
+}
+
+void RedInputManager::ClearSynthetic()
+{
+    memset(saucSyntheticKeys, 0, sizeof(saucSyntheticKeys));
+    memset(&skSyntheticMouse, 0, sizeof(skSyntheticMouse));
+}
 
 // FUNCTION: SWBF2 0x006dc1c0
 void RedInputManager::Update(float fDeltaTime)

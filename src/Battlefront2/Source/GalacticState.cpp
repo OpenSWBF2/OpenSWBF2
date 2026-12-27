@@ -1,0 +1,403 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <windows.h>
+
+#include "GalacticState.h"
+
+#include "CommandLine.h"
+#include "GalacticCamera.h"
+#include "GalacticCensus.h"
+#include "GalacticCursor.h"
+#include "GalacticMaterial.h"
+#include "GalacticScene.h"
+#include "GameMemory.h"
+#include "PlayerProfile.h"
+#include "UiDump.h"
+#include "pcCrash.h"
+#include "EawFL/EawCore.h"
+#include "EawFL/FocCampaign.h"
+#include "EawFL/FocDatabase.h"
+#include "EawFL/FocFont.h"
+#include "EawFL/FocInstall.h"
+#include "EawFL/FocText.h"
+#include "EawFL/FocVfs.h"
+#include "RedEngineFL/Graphics/PC/pcRedRenderer.h"
+#include "RedEngineFL/Graphics/PC/pcRedTexture.h"
+#include "RedEngineFL/Graphics/RedColor.h"
+#include "RedEngineFL/Interface/RedInterfaceScreen.h"
+#include "RedEngineFL/input/RedMouse.h"
+#include "RedEngineFL/input/pc/pcRedInputManager.h"
+#include "RedEngineFL/Memory/RedMemory.h"
+#include "RedEngineFL/Memory/RedMemoryPool.h"
+#include "RedEngineFL/Memory/RedMemoryReport.h"
+#include "RedEngineFL/Util/RedLocalizeDB.h"
+#include "RedEngineFL/Util/RedLog.h"
+
+extern bool gAppActive;
+extern HWND hGlobalWnd;
+
+namespace
+{
+
+const unsigned int kShellStateHash = 0x11E1FC01;
+
+FocCampaign::Start* spStart;
+bool sbEscapeDown;
+bool sbFromShell;
+bool sbFailed;
+unsigned int suEawFailures;
+char sacCampaign[128];
+const char* spcLanguage = "";
+
+void* EawDataAlloc(size_t uSize)
+{
+    void* const p = RedTryAllocFromHeap(GameMemory::EawDataHeap, uSize);
+    if (!p)
+    {
+        ++suEawFailures;
+        LOG(LogMemory, Error, "heap EawData: allocation of %Iu bytes failed", uSize);
+    }
+    return p;
+}
+
+void EawDataFree(void* p)
+{
+    RedFreeToHeap(GameMemory::EawDataHeap, p, 0);
+}
+
+bool Fail(int iCode)
+{
+    if (!sbFromShell)
+    {
+        _exit(iCode);
+    }
+    sbFailed = true;
+    return false;
+}
+
+bool LoadData()
+{
+    const char* const pcRoot = FocInstall::Root();
+    if (!pcRoot)
+    {
+        LOG(LogEaw, Error, "eawgc: no FoC install found");
+        return Fail(3);
+    }
+    spStart = (FocCampaign::Start*)EawAlloc(sizeof(FocCampaign::Start));
+    if (!spStart)
+    {
+        LOG(LogEaw, Error, "eawgc: out of memory for campaign %s", sbFromShell ? "first conquest" : gEawCampaign);
+        return Fail(5);
+    }
+    if (!FocVfs::MountUnder(pcRoot, "GameData") || !FocVfs::MountUnder(pcRoot, "corruption") ||
+        !FocDatabase::Load() ||
+        !(sbFromShell ? FocCampaign::FirstConquest(spStart) : FocCampaign::Find(gEawCampaign, gEawFaction, spStart)))
+    {
+        return Fail(5);
+    }
+    LOG(LogEaw, Inform, "galactic enter campaign %s faction %s from %s: planets %u routes %u players %u",
+        FocDatabase::Name(spStart->uCampaign), FocDatabase::Name(spStart->uFaction),
+        sbFromShell ? "the shell" : "the command line", spStart->uPlanets, spStart->uRoutes, spStart->uPlayers);
+    strncpy(sacCampaign, FocDatabase::Name(spStart->uCampaign), sizeof(sacCampaign) - 1);
+    const unsigned int uLanguage = FocText::FromGameLanguage(RedLocalizeDB::GetLanguageID());
+    if (!FocText::Load(uLanguage))
+    {
+        LOG(LogEaw, Error, "galactic text: the MasterTextFile for %s did not load", FocText::LanguageName(uLanguage));
+    }
+    spcLanguage = FocText::LanguageName(FocText::Language());
+    if (!FocFont::Load(pcRoot))
+    {
+        LOG(LogEaw, Error, "galactic text: the EaW fonts were not found");
+    }
+    LOG(LogEaw, Inform, "galactic text: %u strings in %s, %u fonts", FocText::Count(),
+        FocText::LanguageName(FocText::Language()), FocFont::Count());
+    return true;
+}
+
+void BuildScene()
+{
+    if (!GalacticMaterial::Init())
+    {
+        LOG(LogEaw, Error, "galactic material: the galaxy programs were not all created");
+    }
+    GalacticScene::Build(*spStart);
+    if (!GalacticCamera::Start(*spStart, RedRenderer::m_d3dpp.BackBufferWidth, RedRenderer::m_d3dpp.BackBufferHeight))
+    {
+        Fail(5);
+        return;
+    }
+    float afMin[2];
+    float afMax[2];
+    if (GalacticScene::PlanetBounds(afMin, afMax))
+    {
+        GalacticCamera::SetBounds(afMin, afMax);
+    }
+    else
+    {
+        LOG(LogEaw, Warning, "galactic camera: no planet bounds, the scroll is not clamped");
+    }
+    GalacticCursor::Load();
+}
+
+bool InputLive()
+{
+    if (gUiDumpDir[0])
+    {
+        return true;
+    }
+#ifdef OPENSWBF2_TEST
+    if (pcCrash::HandsOffRequested())
+    {
+        return false;
+    }
+#endif
+    return gAppActive;
+}
+
+const char* PlanetName(int iPlanet)
+{
+    return iPlanet >= 0 ? FocDatabase::Name(spStart->akPlanets[iPlanet].uType) : "none";
+}
+
+void Select(int iPlanet, const char* pcWhy)
+{
+    if (iPlanet == GalacticScene::GetSelected())
+    {
+        return;
+    }
+    GalacticScene::SetSelected(iPlanet);
+    LOG(LogEaw, Inform, "galactic select %s (%s)", PlanetName(iPlanet), pcWhy);
+}
+
+void Click(int iPicked)
+{
+    const GalacticCamera::State eState = GalacticCamera::GetState();
+    if (iPicked < 0)
+    {
+        if (eState == GalacticCamera::StateOverview)
+        {
+            Select(-1, "click on empty space");
+        }
+        return;
+    }
+    Select(iPicked, "click");
+    if (GalacticCamera::Refocus(iPicked, spStart->akPlanets[iPicked].afPos, GalacticScene::FocusRadius(iPicked)))
+    {
+        LOG(LogEaw, Inform, "galactic camera refocus %s", PlanetName(iPicked));
+    }
+}
+
+void Wheel(int iNotches, int iPicked)
+{
+    if (iNotches > 0)
+    {
+        if (GalacticCamera::GetState() != GalacticCamera::StateOverview)
+        {
+            return;
+        }
+        if (iPicked >= 0)
+        {
+            Select(iPicked, "wheel");
+        }
+        const int iSelected = GalacticScene::GetSelected();
+        const float fRadius = iSelected >= 0 ? GalacticScene::FocusRadius(iSelected) : 0.0f;
+        if (iSelected >= 0 && GalacticCamera::ZoomIn(iSelected, spStart->akPlanets[iSelected].afPos, fRadius))
+        {
+            LOG(LogEaw, Inform, "galactic camera zoom in %s radius %.2f", PlanetName(iSelected), fRadius);
+        }
+        return;
+    }
+    if (GalacticCamera::GetState() == GalacticCamera::StateFocused && GalacticCamera::ZoomOut())
+    {
+        LOG(LogEaw, Inform, "galactic camera zoom out");
+    }
+}
+
+void UpdateInput(float fSeconds)
+{
+    RedMouse* const pMouse = RedInputManager::GetMouse(0);
+    const unsigned int uBackW = RedRenderer::m_d3dpp.BackBufferWidth;
+    const unsigned int uBackH = RedRenderer::m_d3dpp.BackBufferHeight;
+    const unsigned int uScreenW = RedInterfaceScreen::GetScreenWidth() ? RedInterfaceScreen::GetScreenWidth() : uBackW;
+    const unsigned int uScreenH =
+        RedInterfaceScreen::GetScreenHeight() ? RedInterfaceScreen::GetScreenHeight() : uBackH;
+    GalacticCamera::Scroll kScroll;
+    memset(&kScroll, 0, sizeof(kScroll));
+    kScroll.fWidth = (float)uBackW;
+    kScroll.fHeight = (float)uBackH;
+    kScroll.bFullscreen = RedRenderer::GetDisplayMode() == DisplayLogic::kModeFullscreen;
+    kScroll.bFeeds = pMouse && InputLive();
+    float fX = 0.0f;
+    float fY = 0.0f;
+    if (pMouse)
+    {
+        pMouse->Update(fSeconds);
+        fX = (float)pMouse->m_X * (float)uBackW / (float)uScreenW;
+        fY = (float)pMouse->m_Y * (float)uBackH / (float)uScreenH;
+    }
+    kScroll.fX = fX;
+    kScroll.fY = fY;
+    POINT kPt;
+    RECT kRc;
+    if (kScroll.bFeeds && !gUiDumpDir[0] && hGlobalWnd && GetCursorPos(&kPt) && ScreenToClient(hGlobalWnd, &kPt) &&
+        GetClientRect(hGlobalWnd, &kRc) && kRc.right > 0 && kRc.bottom > 0)
+    {
+        kScroll.fX = (float)kPt.x * (float)uBackW / (float)kRc.right;
+        kScroll.fY = (float)kPt.y * (float)uBackH / (float)kRc.bottom;
+    }
+    GalacticCamera::Update(fSeconds, kScroll);
+    if (kScroll.bFeeds)
+    {
+        const bool bClick = (pMouse->m_uiPressedButtons & 1) != 0;
+        const int iWheel = pMouse->m_dZ > 0 ? 1 : pMouse->m_dZ < 0 ? -1 : 0;
+        if (bClick || iWheel)
+        {
+            const int iPicked = GalacticScene::Pick(fX, fY, uBackW, uBackH);
+            if (bClick)
+            {
+                Click(iPicked);
+            }
+            if (iWheel)
+            {
+                Wheel(iWheel, iPicked);
+            }
+        }
+    }
+    GalacticScene::SetZoom(GalacticCamera::Blend(), GalacticCamera::LightBlend());
+    GalacticCursor::Update(fSeconds);
+}
+
+void FreeData()
+{
+    if (spStart)
+    {
+        EawFree(spStart);
+        spStart = 0;
+    }
+    FocFont::Unload();
+    FocText::Unload();
+    FocDatabase::Unload();
+    FocVfs::Unmount();
+}
+
+}
+
+void GameState::GalacticState::Enter()
+{
+    GameMemory::BuildGalacticHeaps();
+    EawSetAllocator(EawDataAlloc, EawDataFree);
+    sbFailed = false;
+    suEawFailures = 0;
+    memset(sacCampaign, 0, sizeof(sacCampaign));
+    spcLanguage = "";
+    RedSetCurrentHeap(GameMemory::ApplicationHeap);
+    OneTimeInit();
+    RedSetCurrentHeap(GameMemory::RunTimeHeap);
+    SetIgnoreNextUpdate(true);
+
+    PlayerProfile::tProfile* pProfile = PlayerProfile::GetCurProfile();
+    if (pProfile)
+    {
+        pProfile->mPCOptions.ApplyPreLoadSettings();
+    }
+
+    RedTexture::Init();
+    RedRenderer::Init();
+    if (LoadData())
+    {
+        BuildScene();
+    }
+    GameMemory::ReleaseTempHeap();
+    RedHeapCapCloseWindow();
+    if (gUiDumpDir[0] && RedInputManager::GetMouse(0))
+    {
+        RedInputManager::GetMouse(0)->SetCursorPos((int)RedInterfaceScreen::GetScreenWidth() / 2,
+                                                   (int)RedInterfaceScreen::GetScreenHeight() / 2);
+    }
+    sbEscapeDown = true;
+    MarkStateStart();
+    LOG(LogEaw, Inform, "galactic enter: %ux%u", RedRenderer::m_d3dpp.BackBufferWidth,
+        RedRenderer::m_d3dpp.BackBufferHeight);
+}
+
+void GameState::GalacticState::Update(float, float fSystemDeltaTime)
+{
+    if (gUiDumpDir[0])
+    {
+        UiDump::TickGalactic();
+    }
+
+    RedKeyboard* const pKeyboard = RedInputManager::GetKeyboard(0);
+    pKeyboard->Update(fSystemDeltaTime);
+    if (sbFailed || suEawFailures)
+    {
+        LOG(LogEaw, Error, "galactic: leaving after a load or allocation failure");
+        Fail(5);
+        SetState(kShellStateHash);
+        return;
+    }
+    const bool bEscape = pKeyboard->IsKeyDown(DIK_ESCAPE);
+    if (bEscape && !sbEscapeDown)
+    {
+        LOG(LogEaw, Inform, "galactic escape: returning to the shell (entered from %s)",
+            sbFromShell ? "the shell" : "the command line");
+        SetState(kShellStateHash);
+    }
+    sbEscapeDown = bEscape;
+    UpdateInput(fSystemDeltaTime);
+    GalacticScene::Update(fSystemDeltaTime);
+
+    if (!RedRenderer::BeginFrame())
+    {
+        return;
+    }
+    RedRenderer::pcClear(7, RedColor::BLACK, 1.0f, 0);
+    RedGetBackend().BeginScene();
+    GalacticScene::Draw(RedRenderer::m_d3dpp.BackBufferWidth, RedRenderer::m_d3dpp.BackBufferHeight);
+    RedGetBackend().EndScene();
+    RedRenderer::EndFrame();
+}
+
+void GameState::GalacticState::Exit()
+{
+    GalacticCleanup();
+}
+
+void GameState::GalacticCleanup()
+{
+    RedInputManager::ClearSynthetic();
+    GalacticCursor::Release();
+    GalacticScene::Release();
+    GalacticMaterial::Shutdown();
+    FreeData();
+    RedHeapStats kStats;
+    if (GameMemory::EawDataHeap && RedGetHeapStats(GameMemory::EawDataHeap, &kStats))
+    {
+        LOG(LogMemory, Inform,
+            "heap EawData exit used %u bytes peak %u KB cap %u KB failed %u campaign %s language %s", kStats.uUsed,
+            kStats.uPeak / 1024, kStats.uCap / 1024, kStats.uFailed, sacCampaign[0] ? sacCampaign : "none",
+            spcLanguage[0] ? spcLanguage : "none");
+        if (kStats.uUsed)
+        {
+            LOG(LogMemory, Error, "heap EawData: %u bytes still allocated after the galactic data was freed",
+                kStats.uUsed);
+        }
+    }
+    GalacticCensus::Init();
+    RedTexture::Cleanup();
+    RedRenderer::Cleanup();
+    RedMemoryReport::LogMemReport("galactic exit");
+    MemoryPool::DestroyAll();
+    LOG(LogEaw, Inform, "galactic exit");
+}
+
+bool GameState::EnterGalacticFromShell()
+{
+    if (GetState() != kShellStateHash || !FocInstall::Root())
+    {
+        return false;
+    }
+    sbFromShell = true;
+    SetState(kGalacticStateHash);
+    return true;
+}

@@ -21,6 +21,9 @@
 #include "RedEngineFL/Util/RedLog.h"
 #include "pcCrash.h"
 #include "GameState.h"
+#include "GalacticState.h"
+#include "UiDump.h"
+#include "EawFL/FocInstall.h"
 #include "RedEngineFL/Interface/RedInterfaceScreen.h"
 
 #include "RedEngineFL/input/RedKeyboard.h"
@@ -427,8 +430,10 @@ static int ScriptCB_EndDisplayConfirm(lua_State* L);
 static int ScriptCB_MarkDisplayOptions(lua_State* L);
 static int ScriptCB_RestoreDisplayOptions(lua_State* L);
 static int ScriptCB_SaveDisplayOptions(lua_State* L);
+static int ScriptCB_IsEawGalacticAvailable(lua_State* L);
+static int ScriptCB_EnterEawGalactic(lua_State* L);
 
-static const CallbackEntryT sPCCallbacks[44] =
+static const CallbackEntryT sPCCallbacks[46] =
 {
     { "ScriptCB_GetMouseSensitivity", ScriptCB_GetMouseSensitivity },
     { "ScriptCB_GetJoySensitivity", ScriptCB_GetJoySensitivity },
@@ -474,6 +479,8 @@ static const CallbackEntryT sPCCallbacks[44] =
     { "ScriptCB_MarkDisplayOptions", ScriptCB_MarkDisplayOptions },
     { "ScriptCB_RestoreDisplayOptions", ScriptCB_RestoreDisplayOptions },
     { "ScriptCB_SaveDisplayOptions", ScriptCB_SaveDisplayOptions },
+    { "ScriptCB_IsEawGalacticAvailable", ScriptCB_IsEawGalacticAvailable },
+    { "ScriptCB_EnterEawGalactic", ScriptCB_EnterEawGalactic },
 };
 
 // FUNCTION: SWBF2 0x00599170
@@ -734,7 +741,7 @@ int ScriptCB_IsPCVideoFixedFunction(lua_State* L)
 // FUNCTION: SWBF2 0x0059b170
 void InitPC()
 {
-    for (unsigned int i = 0; i < 44; ++i)
+    for (unsigned int i = 0; i < sizeof(sPCCallbacks) / sizeof(sPCCallbacks[0]); ++i)
     {
         LuaHelper::Register(sPCCallbacks[i].pcName, sPCCallbacks[i].pfnCallback, 0);
     }
@@ -1046,5 +1053,22 @@ int Lua_Callbacks::ScriptCB_RestoreDisplayOptions(lua_State* L)
 int Lua_Callbacks::ScriptCB_SaveDisplayOptions(lua_State* L)
 {
     lua_pushnumber(LuaHelper::mState, (float)PlayerProfile::SaveDisplay());
+    return 1;
+}
+
+int Lua_Callbacks::ScriptCB_IsEawGalacticAvailable(lua_State* L)
+{
+    lua_pushboolean(L, FocInstall::Root() != 0);
+    return 1;
+}
+
+int Lua_Callbacks::ScriptCB_EnterEawGalactic(lua_State* L)
+{
+    const bool bEntered = GameState::EnterGalacticFromShell();
+    if (bEntered)
+    {
+        UiDump::HandOffGalactic();
+    }
+    lua_pushboolean(L, bEntered);
     return 1;
 }

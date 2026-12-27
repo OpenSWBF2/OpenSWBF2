@@ -46,6 +46,7 @@ enum RedMiBlockKind
 
 void* RedMiInit(void* start, int maxheaps);
 size_t RedMiCreate(int heap, void* start, void* end, unsigned int align);
+size_t RedMiCreateSized(int heap, size_t size, unsigned int align);
 void RedMiDestroy(int heap);
 void RedMiFailHeapCreate(bool bFail);
 void* RedMiAlloc(int heap, size_t size, size_t* pReserved);

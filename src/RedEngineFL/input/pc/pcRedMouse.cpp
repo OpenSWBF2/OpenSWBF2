@@ -39,6 +39,12 @@ static RECT sClipRect;
 static bool sbClipped;
 static unsigned int suiRawPrevDown;
 static unsigned int suiLatched;
+static bool sbClipWanted;
+static const unsigned int kFrameMax = 100;
+static const unsigned int kFrameEdgeMax = 256;
+static HCURSOR sahFrames[kFrameMax];
+static unsigned int suiFrames;
+static unsigned int suiFrame;
 #ifdef OPENSWBF2_TEST
 static const char* spcBuiltImage = "";
 #endif
@@ -67,7 +73,8 @@ static void BackBufferToClient(int x, int y, unsigned int bbW, unsigned int bbH,
     DisplayLogic::MapBackBufferToClient(x, y, bbW, bbH, cW, cH, ox, oy);
 }
 
-static HCURSOR MakeCursorFromCache(unsigned int uiW, unsigned int uiH)
+static HCURSOR MakeCursor(const unsigned int* puiSrc, unsigned int uiSrcW, unsigned int uiSrcH, unsigned int uiW,
+                          unsigned int uiH, unsigned int uiHotX, unsigned int uiHotY)
 {
     BITMAPV5HEADER kV5;
     memset(&kV5, 0, sizeof(kV5));
@@ -107,14 +114,14 @@ static HCURSOR MakeCursorFromCache(unsigned int uiW, unsigned int uiH)
     HCURSOR hCursor = 0;
     if (hColor && hMask && pvColor && pvMask)
     {
-        DisplayLogic::CursorScaleBgra(sauiSrc, suiSrcW, suiSrcH, (unsigned int*)pvColor, uiW, uiH);
+        DisplayLogic::CursorScaleBgra(puiSrc, uiSrcW, uiSrcH, (unsigned int*)pvColor, uiW, uiH);
         DisplayLogic::CursorMaskFromBgra((const unsigned int*)pvColor, uiW, uiH,
                                          (unsigned char*)pvMask);
         GdiFlush();
         ICONINFO kInfo;
         kInfo.fIcon = FALSE;
-        kInfo.xHotspot = 0;
-        kInfo.yHotspot = 0;
+        kInfo.xHotspot = uiHotX;
+        kInfo.yHotspot = uiHotY;
         kInfo.hbmMask = hMask;
         kInfo.hbmColor = hColor;
         hCursor = (HCURSOR)CreateIconIndirect(&kInfo);
@@ -134,7 +141,7 @@ static void SetBuiltCursor(unsigned int uiW, unsigned int uiH)
 {
     suiBuiltW = uiW;
     suiBuiltH = uiH;
-    HCURSOR hNew = MakeCursorFromCache(uiW, uiH);
+    HCURSOR hNew = MakeCursor(sauiSrc, suiSrcW, suiSrcH, uiW, uiH, 0, 0);
     if (hNew)
     {
         if (shCursor && GetCursor() == shCursor)
@@ -214,7 +221,7 @@ static const char* ReadCursorTexture(unsigned int uiTextureHash)
 
 bool HwCursor::Software()
 {
-    return DisplayCfg::gDisplay.bSoftwareCursor;
+    return DisplayCfg::gDisplay.bSoftwareCursor && !suiFrames;
 }
 
 bool HwCursor::Shown()
@@ -227,6 +234,10 @@ HCURSOR HwCursor::Current()
     if (!sPlan.bHcursor)
     {
         return 0;
+    }
+    if (suiFrames)
+    {
+        return sahFrames[suiFrame];
     }
     if (shCursor)
     {
@@ -245,9 +256,87 @@ void HwCursor::ReleaseClip()
     sbClipped = false;
 }
 
+void HwCursor::ReleaseFocus()
+{
+    if (sbClipWanted && suiFrames)
+    {
+        LOG(LogCore, Inform, "cursor clip released (focus)");
+    }
+    sbClipWanted = false;
+    ReleaseClip();
+}
+
+unsigned int HwCursor::SetFrames(const unsigned int* puiBgra, unsigned int uiW, unsigned int uiH,
+                                 unsigned int uiFrames, unsigned int uiHotX, unsigned int uiHotY)
+{
+    ClearFrames();
+    if (!puiBgra || uiW == 0 || uiH == 0 || uiW > kFrameEdgeMax || uiH > kFrameEdgeMax || g_bNoRender)
+    {
+        return 0;
+    }
+    const unsigned int uiHx = uiHotX < uiW ? uiHotX : uiW - 1;
+    const unsigned int uiHy = uiHotY < uiH ? uiHotY : uiH - 1;
+    for (unsigned int i = 0; i < uiFrames && i < kFrameMax; ++i)
+    {
+        const HCURSOR hFrame = MakeCursor(puiBgra + (size_t)i * uiW * uiH, uiW, uiH, uiW, uiH, uiHx, uiHy);
+        if (!hFrame)
+        {
+            break;
+        }
+        sahFrames[suiFrames++] = hFrame;
+    }
+    if (suiFrames)
+    {
+        FLRenderer::mCursorImage.Enable(false);
+    }
+    return suiFrames;
+}
+
+void HwCursor::ShowFrame(unsigned int uiFrame)
+{
+    if (!suiFrames || uiFrame >= suiFrames || uiFrame == suiFrame)
+    {
+        return;
+    }
+    const HCURSOR hOld = sahFrames[suiFrame];
+    suiFrame = uiFrame;
+    if (sPlan.bHcursor && GetCursor() == hOld)
+    {
+        ::SetCursor(sahFrames[suiFrame]);
+    }
+}
+
+void HwCursor::ClearFrames()
+{
+    if (!suiFrames)
+    {
+        return;
+    }
+    if (sbClipWanted)
+    {
+        LOG(LogCore, Inform, "cursor clip released (exit)");
+    }
+    sbClipWanted = false;
+    ReleaseClip();
+    const bool bWasShown = GetCursor() == sahFrames[suiFrame];
+    const unsigned int uiFrames = suiFrames;
+    suiFrames = 0;
+    suiFrame = 0;
+    if (bWasShown)
+    {
+        ::SetCursor(HwCursor::Current());
+    }
+    for (unsigned int i = 0; i < uiFrames; ++i)
+    {
+        DestroyIcon((HICON)sahFrames[i]);
+        sahFrames[i] = 0;
+    }
+}
+
 void HwCursor::Destroy()
 {
     sbAttached = false;
+    ClearFrames();
     ReleaseClip();
     if (sPlan.bHcursor)
     {
@@ -490,7 +579,7 @@ void RedMouse::Cleanup()
 
 static void ReconcileCursor(RedMouse& kMouse)
 {
-    const bool bShown = sbAttached && FLRenderer::mCursorGroup.IsEnabled();
+    const bool bShown = (sbAttached && FLRenderer::mCursorGroup.IsEnabled()) || suiFrames != 0;
     const bool bActive = gAppActive && hGlobalWnd && !IsIconic(hGlobalWnd);
     const DisplayLogic::CursorPlan kPlan = DisplayLogic::CursorPlanFor(
         bShown, RedRenderer::GetDisplayMode(), bActive, HwCursor::Software(), g_bNoRender);
@@ -556,6 +645,15 @@ static void ReconcileCursor(RedMouse& kMouse)
         bClip = false;
     }
 #endif
+    if (bClip != sbClipWanted)
+    {
+        sbClipWanted = bClip;
+        if (suiFrames)
+        {
+            LOG(LogCore, Inform, "cursor clip %s%s", bClip ? "on" : "off",
+                bClip && gUiDumpDir[0] ? " (uidump: not applied)" : "");
+        }
+    }
     if (bClip && !gUiDumpDir[0])
     {
         RECT kClient;

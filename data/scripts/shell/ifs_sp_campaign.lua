@@ -51,6 +51,7 @@ ifs_sp_gc_vbutton_layout = {
 		{ tag = "2", string = "ifs.meta.Configs.2", },
 		{ tag = "3", string = "ifs.meta.Configs.3", },
 		{ tag = "4", string = "ifs.meta.Configs.4", },
+		{ tag = "eawgc", string = "Forces of Corruption", },
 		-- no splitscreen on PC
 		--{ tag = "custom", string = "ifs.meta.Configs.custom", },
 		{ tag = "load", string = "ifs.meta.load.btnload", },
@@ -201,6 +202,9 @@ function ifs_sp_gc_fnUpdateButtonVis(this)
 	end
 	if(this.buttons.load) then
 		this.buttons.load.bDimmed = (not bCompletedTraining) and (not bIsSplit)
+	end
+	if(this.buttons.eawgc) then
+		this.buttons.eawgc.hidden = not ScriptCB_IsEawGalacticAvailable()
 	end
 	return ShowHideVerticalButtons(this.buttons,ifs_sp_gc_vbutton_layout)
 end
@@ -671,6 +675,9 @@ ifs_sp_gc_main = NewIFShellScreen {
 		elseif (this.CurButton == "load") then
 			ifs_freeform_load.Mode = "Load"
 			ScreenToPush = ifs_freeform_load
+		elseif (this.CurButton == "eawgc") then
+			ifelm_shellscreen_fnPlaySound(this.acceptSound)
+			ScriptCB_EnterEawGalactic()
 		else
 			-- always clear the quit player here
 			ScriptCB_SetQuitPlayer(1)
@@ -760,6 +767,7 @@ Popup_Ask_Historical.buttons.x2 = Popup_Ask_Historical.buttons.x
 
 ifs_sp_campaign.CurButton = AddVerticalButtons(ifs_sp_campaign.buttons,ifs_sp_campaign_vbutton_layout)
 ifs_sp_gc_main.CurButton = AddVerticalButtons(ifs_sp_gc_main.buttons,ifs_sp_gc_vbutton_layout)
+RoundIFButtonLabel_fnSetUString(ifs_sp_gc_main.buttons.eawgc, ScriptCB_getlocalizestr("Forces of Corruption", 1) or ScriptCB_tounicode("Forces of Corruption"))
 
 AddIFScreen(ifs_sp_campaign,"ifs_sp_campaign")
 AddIFScreen(ifs_sp_gc_main,"ifs_sp_gc_main")
