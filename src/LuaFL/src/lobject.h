@@ -11,7 +11,11 @@
 
 typedef union GCObject GCObject;
 
+#if LUAFL_FOC
+#define CommonHeader	GCObject *next; lu_byte tt; lu_byte marked; lu_hash serial
+#else
 #define CommonHeader	GCObject *next; lu_byte tt; lu_byte marked
+#endif
 
 typedef struct GCheader {
   CommonHeader;
@@ -202,8 +206,10 @@ typedef struct Node {
   TObject i_key;
   TObject i_val;
   struct Node *next;
+#if !LUAFL_FOC
   struct Node *nextadded;
   struct Node *prevadded;
+#endif
 } Node;
 
 typedef struct Table {
@@ -216,8 +222,10 @@ typedef struct Table {
   Node *firstfree;
   GCObject *gclist;
   int sizearray;
+#if !LUAFL_FOC
   Node *firstadded;
   Node *lastadded;
+#endif
 } Table;
 
 #define lmod(s,size) \

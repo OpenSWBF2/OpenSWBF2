@@ -15,7 +15,9 @@
 #include "ltable.h"
 #include "ltm.h"
 
+#if !LUAFL_FOC
 #include "Battlefront2/Source/LuaMemory.h"
+#endif
 
 #ifndef LUA_USERSTATE
 #define EXTRASPACE	0
@@ -27,7 +29,12 @@ union UEXTRASPACE {L_Umaxalign a; LUA_USERSTATE b;};
 // LIBRARY: SWBF2 0x0069f620
 // default_panic
 static int default_panic (lua_State *L) {
+#if LUAFL_FOC
+  const char *pcMsg = lua_tostring(L, -1);
+  gpFocLuaHost->pfnLog(pcMsg ? pcMsg : "unprotected error");
+#else
   LuaScript_CallWARNINGF(lua_tostring(L, -1));
+#endif
   return 0;
 }
 
@@ -82,6 +89,16 @@ static void f_luaopen (lua_State *L, void *ud) {
   if (g == NULL) luaD_throw(L, LUA_ERRMEM);
   L->l_G = g;
   g->mainthread = L;
+#if LUAFL_FOC
+  g->serial = 0;
+  g->ncoroutines = 0;
+  g->budget = 0;
+  g->budgetlimit = 0;
+  g->budgeton = 0;
+  g->budgetstop = 0;
+  g->nmarked = 0;
+  L->serial = g->serial++;
+#endif
   g->GCthreshold = 0;
   g->GClimit = 0;
   g->strt.size = 0;
@@ -97,8 +114,10 @@ static void f_luaopen (lua_State *L, void *ud) {
   setnilvalue(gkey(g->dummynode));
   setnilvalue(gval(g->dummynode));
   g->dummynode->next = NULL;
+#if !LUAFL_FOC
   g->dummynode->nextadded = NULL;
   g->dummynode->prevadded = NULL;
+#endif
   g->nblocks = sizeof(lua_State) + sizeof(global_State);
   stack_init(L, L);
 
@@ -128,6 +147,9 @@ static void preinit_state (lua_State *L) {
   L->openupval = NULL;
   L->size_ci = 0;
   L->nCcalls = 0;
+#if LUAFL_FOC
+  L->baseCcalls = 0;
+#endif
   L->base_ci = L->ci = NULL;
   L->errfunc = 0;
   setnilvalue(gt(L));
@@ -156,6 +178,9 @@ static void close_state (lua_State *L) {
 lua_State *luaE_newthread (lua_State *L) {
   lua_State *L1 = mallocstate(L);
   luaC_link(L, valtogco(L1), LUA_TTHREAD);
+#if LUAFL_FOC
+  G(L)->ncoroutines++;
+#endif
   preinit_state(L1);
   L1->l_G = L->l_G;
   stack_init(L1, L);
@@ -169,6 +194,9 @@ void luaE_freethread (lua_State *L, lua_State *L1) {
   lua_assert(L1->openupval == NULL);
   freestack(L, L1);
   freestate(L, L1);
+#if LUAFL_FOC
+  G(L)->ncoroutines--;
+#endif
 }
 
 // LIBRARY: SWBF2 0x0069f860

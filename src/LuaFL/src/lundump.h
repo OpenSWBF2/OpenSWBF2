@@ -17,6 +17,10 @@ void luaU_print (const Proto* Main);
 #define	VERSION		0x50
 #define	VERSION0	0x50
 
+#if LUAFL_FOC
+#define	TEST_NUMBER	((lua_Number)3.14159265358979323846E7)
+#else
 #define	TEST_NUMBER	((lua_Number)3.14159265358979323846E7f)
+#endif
 
 #endif

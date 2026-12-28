@@ -13,6 +13,7 @@
 namespace
 {
 const unsigned int kMaxRoots = 8;
+const unsigned int kAllRoots = ~0u;
 const unsigned int kMaxArchives = 128;
 const size_t kKeySize = MAX_PATH;
 
@@ -166,6 +167,45 @@ bool Resolve(const char* pcKey, Hit* pHit)
         }
     }
     return false;
+}
+
+bool FindArchiveInRoot(unsigned int uRoot, const char* pcKey, Hit* pHit)
+{
+    for (unsigned int a = suArchives; a-- > 0;)
+    {
+        const FocMegEntry* pEntry = suArchiveRoot[a] == uRoot ? sArchives[a].Find(pcKey) : 0;
+        if (pEntry)
+        {
+            pHit->pMeg = &sArchives[a];
+            pHit->pEntry = pEntry;
+            pHit->pRoot = &sRoots[uRoot];
+            return true;
+        }
+    }
+    return false;
+}
+
+bool ResolveInRoot(unsigned int uRoot, const char* pcKey, Hit* pHit)
+{
+    memset(pHit, 0, sizeof(*pHit));
+    const bool bLooseFirst = uRoot > 0 || suRoots == 1;
+    if (!bLooseFirst && FindArchiveInRoot(uRoot, pcKey, pHit))
+    {
+        return true;
+    }
+    const Loose* pLoose = FindLoose(sRoots[uRoot], pcKey);
+    if (pLoose)
+    {
+        pHit->pRoot = &sRoots[uRoot];
+        pHit->pLoose = pLoose;
+        return pLoose->uSize > 0;
+    }
+    return bLooseFirst && FindArchiveInRoot(uRoot, pcKey, pHit);
+}
+
+bool ResolveIn(unsigned int uRoot, const char* pcKey, Hit* pHit)
+{
+    return uRoot == kAllRoots ? Resolve(pcKey, pHit) : uRoot < suRoots && ResolveInRoot(uRoot, pcKey, pHit);
 }
 
 bool Lookup(const char* pcKey, Hit* pHit)
@@ -333,15 +373,15 @@ unsigned int CountKeys(unsigned int uRoot)
     return uKeys;
 }
 
-void Visit(const char* pcKey, const char* pcPrefix, size_t uPrefix, const char* pcExt, const void* pSource,
-           FocVfs::Visitor pfnVisit, void* pUser)
+void Visit(unsigned int uRoot, const char* pcKey, const char* pcPrefix, size_t uPrefix, const char* pcExt,
+           const void* pSource, FocVfs::Visitor pfnVisit, void* pUser)
 {
     if (strncmp(pcKey, pcPrefix, uPrefix) != 0 || (pcExt && !EndsWithNoCase(pcKey, pcExt)))
     {
         return;
     }
     Hit kHit;
-    if (Resolve(pcKey, &kHit) && (kHit.pEntry ? (const void*)kHit.pEntry : (const void*)kHit.pLoose) == pSource)
+    if (ResolveIn(uRoot, pcKey, &kHit) && (kHit.pEntry ? (const void*)kHit.pEntry : (const void*)kHit.pLoose) == pSource)
     {
         pfnVisit(pcKey, HitSize(kHit), pUser);
     }
@@ -453,6 +493,12 @@ const FocVfs::RootCounts* FocVfs::Counts(unsigned int uRoot)
     return uRoot < suRoots ? &sRoots[uRoot].kCounts : 0;
 }
 
+bool FocVfs::ValidKey(const char* pcKey)
+{
+    char acKey[kKeySize];
+    return Normalise(pcKey, acKey, sizeof(acKey));
+}
+
 bool FocVfs::Exists(const char* pcKey)
 {
     Hit kHit;
@@ -465,17 +511,10 @@ size_t FocVfs::Size(const char* pcKey)
     return Lookup(pcKey, &kHit) ? HitSize(kHit) : 0;
 }
 
-void* FocVfs::Read(const char* pcKey, size_t* puSize)
+namespace
 {
-    if (puSize)
-    {
-        *puSize = 0;
-    }
-    Hit kHit;
-    if (!Lookup(pcKey, &kHit))
-    {
-        return 0;
-    }
+void* ReadHit(const Hit& kHit, const char* pcKey, size_t* puSize)
+{
     if (kHit.pEntry)
     {
         const size_t uSize = kHit.pEntry->uSize;
@@ -538,6 +577,17 @@ void* FocVfs::Read(const char* pcKey, size_t* puSize)
     }
     return pcData;
 }
+}
+
+void* FocVfs::Read(const char* pcKey, size_t* puSize)
+{
+    if (puSize)
+    {
+        *puSize = 0;
+    }
+    Hit kHit;
+    return Lookup(pcKey, &kHit) ? ReadHit(kHit, pcKey, puSize) : 0;
+}
 
 void FocVfs::Free(void* p)
 {
@@ -579,7 +629,7 @@ void FocVfs::ForEach(const char* pcPrefix, const char* pcExt, Visitor pfnVisit, 
         for (unsigned int i = 0; i < sRoots[r].uLoose; ++i)
         {
             const Loose& kLoose = sRoots[r].pLoose[i];
-            Visit(kLoose.pcKey, acPrefix, uPrefix, pcExt, &kLoose, pfnVisit, pUser);
+            Visit(kAllRoots, kLoose.pcKey, acPrefix, uPrefix, pcExt, &kLoose, pfnVisit, pUser);
         }
     }
     for (unsigned int a = 0; a < suArchives; ++a)
@@ -587,7 +637,57 @@ void FocVfs::ForEach(const char* pcPrefix, const char* pcExt, Visitor pfnVisit, 
         for (unsigned int i = 0; i < sArchives[a].Count(); ++i)
         {
             const FocMegEntry& kEntry = sArchives[a].Entry(i);
-            Visit(kEntry.pcKey, acPrefix, uPrefix, pcExt, &kEntry, pfnVisit, pUser);
+            Visit(kAllRoots, kEntry.pcKey, acPrefix, uPrefix, pcExt, &kEntry, pfnVisit, pUser);
+        }
+    }
+}
+
+const char* FocVfs::RootPath(unsigned int uRoot)
+{
+    return uRoot < suRoots ? sRoots[uRoot].acPath : 0;
+}
+
+void* FocVfs::ReadInRoot(unsigned int uRoot, const char* pcKey, size_t* puSize)
+{
+    if (puSize)
+    {
+        *puSize = 0;
+    }
+    char acKey[kKeySize];
+    if (uRoot >= suRoots || !Normalise(pcKey, acKey, sizeof(acKey)))
+    {
+        EawLog("vfs refused key %s in root %u", pcKey ? pcKey : "(null)", uRoot);
+        return 0;
+    }
+    Hit kHit;
+    return ResolveInRoot(uRoot, acKey, &kHit) ? ReadHit(kHit, pcKey, puSize) : 0;
+}
+
+void FocVfs::ForEachInRoot(unsigned int uRoot, const char* pcPrefix, const char* pcExt, Visitor pfnVisit, void* pUser)
+{
+    char acPrefix[kKeySize];
+    acPrefix[0] = 0;
+    if (uRoot >= suRoots || (pcPrefix && pcPrefix[0] && !Normalise(pcPrefix, acPrefix, sizeof(acPrefix))))
+    {
+        EawLog("vfs refused prefix %s in root %u", pcPrefix ? pcPrefix : "(null)", uRoot);
+        return;
+    }
+    const size_t uPrefix = strlen(acPrefix);
+    for (unsigned int i = 0; i < sRoots[uRoot].uLoose; ++i)
+    {
+        const Loose& kLoose = sRoots[uRoot].pLoose[i];
+        Visit(uRoot, kLoose.pcKey, acPrefix, uPrefix, pcExt, &kLoose, pfnVisit, pUser);
+    }
+    for (unsigned int a = 0; a < suArchives; ++a)
+    {
+        if (suArchiveRoot[a] != uRoot)
+        {
+            continue;
+        }
+        for (unsigned int i = 0; i < sArchives[a].Count(); ++i)
+        {
+            const FocMegEntry& kEntry = sArchives[a].Entry(i);
+            Visit(uRoot, kEntry.pcKey, acPrefix, uPrefix, pcExt, &kEntry, pfnVisit, pUser);
         }
     }
 }

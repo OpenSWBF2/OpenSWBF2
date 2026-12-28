@@ -1016,12 +1016,12 @@ void* RedTryAllocFromHeap(int heap, size_t size)
     return AllocFromHeap(heap, size);
 }
 
-void* RedReallocInHeap(int heap, void* block, size_t oldSize, size_t size)
+static void* ReallocInHeap(int heap, void* block, size_t oldSize, size_t size, bool bReport)
 {
     const int iOwner = RedHeapOwner(block);
     if (iOwner < 0)
     {
-        void* pNew = RedAllocFromHeap(heap, size, false);
+        void* pNew = bReport ? RedAllocFromHeap(heap, size, false) : AllocFromHeap(heap, size);
         if (pNew)
         {
             memcpy(pNew, block, oldSize < size ? oldSize : size);
@@ -1046,7 +1046,7 @@ void* RedReallocInHeap(int heap, void* block, size_t oldSize, size_t size)
     const unsigned int uNeed = ReserveNeed(iOwner, rSlot, uRequest);
     if (uNeed == 0)
     {
-        if (OnFailure)
+        if (bReport && OnFailure)
         {
             OnFailure(iOwner, (unsigned int)size);
         }
@@ -1058,7 +1058,7 @@ void* RedReallocInHeap(int heap, void* block, size_t oldSize, size_t size)
     if (!p)
     {
         RollbackNeed(rSlot, uNeed);
-        if (OnFailure)
+        if (bReport && OnFailure)
         {
             OnFailure(iOwner, (unsigned int)size);
         }
@@ -1080,22 +1080,34 @@ void* RedReallocInHeap(int heap, void* block, size_t oldSize, size_t size)
     return p;
 }
 
+void* RedReallocInHeap(int heap, void* block, size_t oldSize, size_t size)
+{
+    return ReallocInHeap(heap, block, oldSize, size, true);
+}
+
+void* RedTryReallocInHeap(int heap, void* block, size_t oldSize, size_t size)
+{
+    return ReallocInHeap(heap, block, oldSize, size, false);
+}
+
 struct HeapCapKnob
 {
     const char* pcKnob;
     const char* pcSlot;
+    bool bLowerable;
 };
 
 static const HeapCapKnob skaHeapCapKnobs[] = {
-    { "Application", "Application" },
-    { "Gamespy", "Gamespy" },
-    { "Lua", "Lua" },
-    { "Artist", "Artist" },
-    { "Runtime", "Runtime" },
-    { "Temp", "Temp" },
-    { "Debug", "Debug" },
-    { "HUDEdit", "HUDEditHeap" },
-    { "EawData", "EawData" },
+    { "Application", "Application", false },
+    { "Gamespy", "Gamespy", false },
+    { "Lua", "Lua", false },
+    { "Artist", "Artist", false },
+    { "Runtime", "Runtime", false },
+    { "Temp", "Temp", false },
+    { "Debug", "Debug", false },
+    { "HUDEdit", "HUDEditHeap", false },
+    { "EawData", "EawData", true },
+    { "FocLua", "FocLua", true },
 };
 static const int kHeapCapKnobs = sizeof(skaHeapCapKnobs) / sizeof(skaHeapCapKnobs[0]);
 static unsigned int suHeapCapNotes[kHeapCapKnobs];
@@ -1130,6 +1142,12 @@ static unsigned int HeapCapNote(const RedHeapSlot& rSlot)
 {
     const int iKnob = HeapCapSlotKnob(rSlot);
     return iKnob >= 0 ? suHeapCapNotes[iKnob] : 0;
+}
+
+static bool HeapCapLowerable(const RedHeapSlot& rSlot)
+{
+    const int iKnob = HeapCapSlotKnob(rSlot);
+    return iKnob >= 0 && skaHeapCapKnobs[iKnob].bLowerable;
 }
 
 static bool TakeHeapCapWarning(const RedHeapSlot& rSlot, bool bScript)
@@ -1183,6 +1201,17 @@ static void RaiseHeapCap(int heap, unsigned int uBytes, bool bScript)
     const unsigned int uAvail =
         ullOthers < RedScriptLimits::kHeapCapTotalMax ? RedScriptLimits::kHeapCapTotalMax - (unsigned int)ullOthers : 0;
     const unsigned int uFit = uBytes < uAvail ? uBytes : uAvail;
+    if (!bScript && uBytes < rSlot.cap && HeapCapLowerable(rSlot))
+    {
+        const unsigned int uUsed = (unsigned int)rSlot.used;
+        const unsigned int uLow = uFit > uUsed ? uFit : uUsed + 1;
+        if (uLow < rSlot.cap)
+        {
+            rSlot.cap = uLow;
+            LOG(LogMemory, Inform, "heap cap for %s lowered to %u by -heapcap", rSlot.name, uLow);
+        }
+        return;
+    }
     if (uFit < rSlot.defaultCap)
     {
         if (TakeHeapCapWarning(rSlot, bScript))

@@ -84,6 +84,10 @@ static int str_rep (lua_State *L) {
   const char *s = luaL_checklstring(L, 1, &l);
   int n = luaL_checkint(L, 2);
   luaL_buffinit(L, &b);
+#if LUAFL_FOC
+  if (l == 0)
+    n = 0;
+#endif
   while (n-- > 0)
     luaL_addlstring(&b, s, l);
   luaL_pushresult(&b);
@@ -149,6 +153,9 @@ typedef struct MatchState {
   const char *src_end;
   lua_State *L;
   int level;
+#if LUAFL_FOC
+  int depth;
+#endif
   struct {
     const char *init;
     sint32 len;
@@ -267,12 +274,25 @@ static const char *matchbalance (MatchState *ms, const char *s,
     int b = *p;
     int e = *(p+1);
     int cont = 1;
+#if LUAFL_FOC
+    const char *start = s;
+#endif
     while (++s < ms->src_end) {
       if (*s == e) {
+#if LUAFL_FOC
+        if (--cont == 0) {
+          lua_foccharge(ms->L, (size_t)(s + 1 - start));
+          return s+1;
+        }
+#else
         if (--cont == 0) return s+1;
+#endif
       }
       else if (*s == b) cont++;
     }
+#if LUAFL_FOC
+    lua_foccharge(ms->L, (size_t)(s - start));
+#endif
   }
   return NULL;
 }
@@ -284,6 +304,9 @@ static const char *max_expand (MatchState *ms, const char *s,
   sint32 i = 0;
   while ((s+i)<ms->src_end && luaI_singlematch(uchar(*(s+i)), p, ep))
     i++;
+#if LUAFL_FOC
+  lua_foccharge(ms->L, (size_t)(i + 1) * (size_t)(ep - p));
+#endif
 
   while (i>=0) {
     const char *res = match(ms, (s+i), ep+1);
@@ -298,7 +321,13 @@ static const char *min_expand (MatchState *ms, const char *s,
 const char *p, const char *ep)
 {
   for (;;) {
+#if LUAFL_FOC
+    const char *res;
+    lua_foccharge(ms->L, (size_t)(ep - p));
+    res = match(ms, s, ep+1);
+#else
     const char *res = match(ms, s, ep+1);
+#endif
     if (res != NULL)
       return res;
     else if (s<ms->src_end && luaI_singlematch(uchar(*s), p, ep))
@@ -339,6 +368,9 @@ static const char *match_capture (MatchState *ms, const char *s, int l) {
   size_t len;
   l = check_capture(ms, l);
   len = ms->capture[l].len;
+#if LUAFL_FOC
+  lua_foccharge(ms->L, len);
+#endif
   if ((size_t)(ms->src_end-s) >= len &&
       memcmp(ms->capture[l].init, s, len) == 0)
     return s+len;
@@ -347,8 +379,15 @@ static const char *match_capture (MatchState *ms, const char *s, int l) {
 
 // LIBRARY: SWBF2 0x0069ed00
 // match
+#if LUAFL_FOC
+static const char *match_level (MatchState *ms, const char *s, const char *p) {
+#else
 static const char *match (MatchState *ms, const char *s, const char *p) {
+#endif
   init:
+#if LUAFL_FOC
+  lua_foccharge(ms->L, 1);
+#endif
   switch (*p) {
     case '(': {
       if (*(p+1) == ')')
@@ -372,6 +411,9 @@ static const char *match (MatchState *ms, const char *s, const char *p) {
           if (*p != '[')
             luaL_error(ms->L, "missing `[' after `%%f' in pattern");
           ep = luaI_classend(ms, p);
+#if LUAFL_FOC
+          lua_foccharge(ms->L, 2 * (size_t)(ep - p));
+#endif
           previous = (s == ms->src_init) ? '\0' : *(s-1);
           if (matchbracketclass(uchar(previous), p, ep-1) ||
              !matchbracketclass(uchar(*s), p, ep-1)) return NULL;
@@ -397,7 +439,13 @@ static const char *match (MatchState *ms, const char *s, const char *p) {
     }
     default: dflt: {
       const char *ep = luaI_classend(ms, p);
+#if LUAFL_FOC
+      int m;
+      lua_foccharge(ms->L, (size_t)(ep - p));
+      m = s<ms->src_end && luaI_singlematch(uchar(*s), p, ep);
+#else
       int m = s<ms->src_end && luaI_singlematch(uchar(*s), p, ep);
+#endif
       switch (*ep) {
         case '?': {
           const char *res;
@@ -424,8 +472,13 @@ static const char *match (MatchState *ms, const char *s, const char *p) {
 }
 
 // FUNCTION: SWBF2 0x0069ea20
+#if LUAFL_FOC
+static const char *lmemfind (lua_State *L, const char *s1, size_t l1,
+const char *s2, size_t l2)
+#else
 static const char *lmemfind (const char *s1, size_t l1,
 const char *s2, size_t l2)
+#endif
 {
   if (l2 == 0) return s1;
   else if (l2 > l1) return NULL;
@@ -435,6 +488,9 @@ const char *s2, size_t l2)
     l1 = l1-l2;
     while (l1 > 0 && (init = (const char *)memchr(s1, *s2, l1)) != NULL) {
       init++;
+#if LUAFL_FOC
+      lua_foccharge(L, (size_t)(init - s1) + l2);
+#endif
       if (memcmp(init, s2+1, l2) == 0)
         return init-1;
       else {
@@ -442,9 +498,26 @@ const char *s2, size_t l2)
         s1 = init;
       }
     }
+#if LUAFL_FOC
+    lua_foccharge(L, l1);
+#endif
     return NULL;
   }
 }
+
+#if LUAFL_FOC
+static const int kFocLuaMaxMatchDepth = 200;
+
+static const char *match (MatchState *ms, const char *s, const char *p) {
+  const char *res;
+  if (ms->depth >= kFocLuaMaxMatchDepth)
+    luaL_error(ms->L, "pattern too complex");
+  ms->depth++;
+  res = match_level(ms, s, p);
+  ms->depth--;
+  return res;
+}
+#endif
 
 // LIBRARY: SWBF2 0x0069f3d0
 // push_onecapture
@@ -481,10 +554,17 @@ static int str_find (lua_State *L) {
   sint32 init = posrelat(luaL_optlong(L, 3, 1), l1) - 1;
   if (init < 0) init = 0;
   else if ((size_t)(init) > l1) init = (sint32)l1;
+#if LUAFL_FOC
+  lua_foccharge(L, l2);
+#endif
   if (lua_toboolean(L, 4) ||
       strpbrk(p, SPECIALS) == NULL) {
 
+#if LUAFL_FOC
+    const char *s2 = lmemfind(L, s+init, l1-init, p, l2);
+#else
     const char *s2 = lmemfind(s+init, l1-init, p, l2);
+#endif
     if (s2) {
       lua_pushnumber(L, (lua_Number)(s2-s+1));
       lua_pushnumber(L, (lua_Number)(s2-s+l2));
@@ -501,6 +581,9 @@ static int str_find (lua_State *L) {
     do {
       const char *res;
       ms.level = 0;
+#if LUAFL_FOC
+      ms.depth = 0;
+#endif
       if ((res=match(&ms, s1, p)) != NULL) {
         lua_pushnumber(L, (lua_Number)(s1-s+1));
         lua_pushnumber(L, (lua_Number)(res-s));
@@ -527,6 +610,9 @@ static int gfind_aux (lua_State *L) {
        src++) {
     const char *e;
     ms.level = 0;
+#if LUAFL_FOC
+    ms.depth = 0;
+#endif
     if ((e = match(&ms, src, p)) != NULL) {
       int newstart = e-s;
       if (e == src) newstart++;
@@ -558,6 +644,9 @@ const char *s, const char *e)
     const char *news = lua_tostring(L, 3);
     size_t l = lua_strlen(L, 3);
     size_t i;
+#if LUAFL_FOC
+    lua_foccharge(L, l);
+#endif
     for (i=0; i<l; i++) {
       if (news[i] != ESC)
         luaL_putchar(b, news[i]);
@@ -606,6 +695,9 @@ static int str_gsub (lua_State *L) {
   while (n < max_s) {
     const char *e;
     ms.level = 0;
+#if LUAFL_FOC
+    ms.depth = 0;
+#endif
     e = match(&ms, src, p);
     if (e) {
       n++;
@@ -754,7 +846,9 @@ static const luaL_reg strlib[] = {
   {"rep", str_rep},
   {"byte", str_byte},
   {"format", str_format},
+#if !LUAFL_FOC
   {"dump", str_dump},
+#endif
   {"find", str_find},
   {"gfind", gfind},
   {"gsub", str_gsub},

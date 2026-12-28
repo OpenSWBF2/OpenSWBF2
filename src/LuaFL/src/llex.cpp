@@ -133,9 +133,17 @@ void luaX_setinput (lua_State *L, LexState *LS, ZIO *z, TString *source) {
 
 #define MAXNOCHECK	5
 
+#if LUAFL_FOC
+#define checkbuffer(LS, len)	\
+    if ((len) > kFocLuaMaxString + 4) \
+      luaX_error((LS), "string too large", ""); \
+    else if (((len)+MAXNOCHECK)*sizeof(char) > luaZ_sizebuffer((LS)->buff)) \
+      luaZ_openspace((LS)->L, (LS)->buff, (len)+EXTRABUFF)
+#else
 #define checkbuffer(LS, len)	\
     if (((len)+MAXNOCHECK)*sizeof(char) > luaZ_sizebuffer((LS)->buff)) \
       luaZ_openspace((LS)->L, (LS)->buff, (len)+EXTRABUFF)
+#endif
 
 #define save(LS, c, l) \
 	(luaZ_buffer((LS)->buff)[l++] = cast(char, c))

@@ -10,6 +10,7 @@
 #include "GalacticText.h"
 
 #include "CommandLine.h"
+#include "FocLua.h"
 #include "EawFL/EawCore.h"
 #include "EawFL/FocAla.h"
 #include "EawFL/FocAlo.h"
@@ -585,6 +586,81 @@ unsigned int CensusScripts(const char* pcRoot)
     return kCounts.uFiles;
 }
 
+struct LoadCounts
+{
+    unsigned int uRoot;
+    unsigned int uFiles;
+    unsigned int uCompiled;
+    unsigned int uRefused;
+    unsigned int uRun;
+    unsigned int uErrors;
+    unsigned int uBudget;
+    unsigned int uDefs;
+    unsigned int uDefsErrors;
+    unsigned int uDefsBudget;
+};
+
+void VisitLoad(const char* pcKey, size_t, void* pUser)
+{
+    LoadCounts& kCounts = *(LoadCounts*)pUser;
+    ++kCounts.uFiles;
+    size_t uSize = 0;
+    void* const pData = FocVfs::ReadInRoot(kCounts.uRoot, pcKey, &uSize);
+    if (!pData)
+    {
+        ++kCounts.uErrors;
+        return;
+    }
+    const int iInstance = FocLua::NewInstance(pcKey);
+    if (!iInstance)
+    {
+        ++kCounts.uErrors;
+        FocVfs::Free(pData);
+        return;
+    }
+    const FocLua::Result kRun = FocLua::RunChunk(iInstance, pcKey, pData, uSize);
+    FocVfs::Free(pData);
+    kCounts.uRefused += kRun.bRefused ? 1 : 0;
+    kCounts.uCompiled += kRun.bCompiled ? 1 : 0;
+    kCounts.uRun += kRun.bCompiled && kRun.iStatus == 0 ? 1 : 0;
+    kCounts.uBudget += kRun.bBudget ? 1 : 0;
+    kCounts.uErrors += !kRun.bRefused && kRun.iStatus != 0 && !kRun.bBudget ? 1 : 0;
+    if (kRun.bCompiled)
+    {
+        const FocLua::Result kDefs = FocLua::CallGlobal(iInstance, "Base_Definitions");
+        if (!kDefs.bMissing)
+        {
+            ++kCounts.uDefs;
+            kCounts.uDefsBudget += kDefs.bBudget ? 1 : 0;
+            kCounts.uDefsErrors += kDefs.iStatus != 0 && !kDefs.bBudget ? 1 : 0;
+        }
+    }
+    FocLua::CloseInstance(iInstance);
+}
+
+void CensusLoad()
+{
+    if (!FocLua::Open())
+    {
+        LOG(LogEaw, Error, "census foclua: FoC Lua unavailable: %s", FocLua::Cause());
+        _exit(5);
+    }
+    for (unsigned int r = 0; r < FocVfs::RootCount(); ++r)
+    {
+        LoadCounts kCounts = {};
+        kCounts.uRoot = r;
+        FocVfs::ForEachInRoot(r, "Data\\Scripts\\", ".LUA", VisitLoad, &kCounts);
+        const char* const pcPath = FocVfs::RootPath(r);
+        const char* const pcSlash = strrchr(pcPath, '\\');
+        LOG(LogEaw, Inform,
+            "census foclua %s: files %u compiled %u refused %u run %u errors %u budget %u defs %u defs errors %u "
+            "defs budget %u",
+            pcSlash ? pcSlash + 1 : pcPath, kCounts.uFiles, kCounts.uCompiled, kCounts.uRefused, kCounts.uRun,
+            kCounts.uErrors, kCounts.uBudget, kCounts.uDefs, kCounts.uDefsErrors, kCounts.uDefsBudget);
+    }
+    FocLua::Close();
+}
+
 const unsigned int kMaxShaders = 64;
 const unsigned int kMaxScanModels = 256;
 
@@ -920,6 +996,7 @@ void GalacticCensus::Run(bool bHeadless)
     const unsigned int uModels = CensusModels();
     CensusStep("model");
     const unsigned int uScripts = CensusScripts(pcRoot);
+    CensusLoad();
     CensusStep("script");
     CensusShaders();
     CensusStep("shaders");

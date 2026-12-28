@@ -37,6 +37,7 @@ int ArtistHeap;
 int TEMP_GamespyHeap;
 
 int EawDataHeap;
+int FocLuaHeap;
 }
 
 // GLOBAL: SWBF2 0x01e56154
@@ -142,6 +143,11 @@ static void EndStateHeaps(const char* pcState)
         RedPurgeHeapHandles(EawDataHeap, "EawData");
         RedDestroyHeap(EawDataHeap);
         EawDataHeap = 0;
+    }
+
+    if (FocLuaHeap)
+    {
+        LOG(LogMemory, Error, "heap FocLua still live at the end of state %s; FocLua::Close was not called", pcState);
     }
 
     RedTrimHeaps();
@@ -276,8 +282,45 @@ void GameMemory::BuildGalacticHeaps()
     RedHeapStats kStats;
     if (RedGetHeapStats(EawDataHeap, &kStats))
     {
-        LOG(LogMemory, Inform, "heap EawData cap %u KB (the per-heap ceiling)", kStats.uCap / 1024);
+        LOG(LogMemory, Inform, "heap EawData cap %u KB", kStats.uCap / 1024);
     }
+}
+
+bool GameMemory::CreateFocLuaHeap()
+{
+    if (FocLuaHeap)
+    {
+        return true;
+    }
+    const int iHeap = RedCreateSizedHeap(RedScriptLimits::kHeapCapMax, kHeapAlignment, "FocLua");
+    if (iHeap < 0)
+    {
+        return false;
+    }
+    FocLuaHeap = iHeap;
+    return true;
+}
+
+void GameMemory::DestroyFocLuaHeap(bool bReport)
+{
+    if (!FocLuaHeap)
+    {
+        return;
+    }
+    RedHeapStats kStats;
+    if (bReport && RedGetHeapStats(FocLuaHeap, &kStats))
+    {
+        LOG(LogMemory, Inform, "heap FocLua exit used %u bytes peak %u KB cap %u KB failed %u", kStats.uUsed,
+            kStats.uPeak / 1024, kStats.uCap / 1024, kStats.uFailed);
+        if (kStats.uUsed)
+        {
+            LOG(LogMemory, Error, "heap FocLua: %u bytes still allocated after every FoC Lua state was closed",
+                kStats.uUsed);
+        }
+    }
+    RedPurgeHeapHandles(FocLuaHeap, "FocLua");
+    RedDestroyHeap(FocLuaHeap);
+    FocLuaHeap = 0;
 }
 
 // FUNCTION: SWBF2 0x00533d50

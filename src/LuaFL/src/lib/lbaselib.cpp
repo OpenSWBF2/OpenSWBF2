@@ -11,13 +11,38 @@
 #include "lualib.h"
 #include "lundump.h"
 
+#if LUAFL_FOC
+#include "lmem.h"
+#include "lstate.h"
+#else
 #include "Battlefront2/Source/LuaMemory.h"
 
 #include "RedEngineFL/Util/RedWarning.h"
+#endif
 
 // LIBRARY: SWBF2 0x0069f9d0
 // luaB_print
 static int luaB_print (lua_State *L) {
+#if LUAFL_FOC
+  luaL_Buffer b;
+  int n = lua_gettop(L);
+  int i;
+  lua_getglobal(L, "tostring");
+  luaL_buffinit(L, &b);
+  for (i=1; i<=n; i++) {
+    lua_pushvalue(L, n+1);
+    lua_pushvalue(L, i);
+    lua_call(L, 1, 1);
+    if (lua_tostring(L, -1) == NULL)
+      return luaL_error(L, "`tostring' must return a string to `print'");
+    luaL_addvalue(&b);
+    if (i < n)
+      luaL_putchar(&b, '\t');
+  }
+  luaL_pushresult(&b);
+  gpFocLuaHost->pfnLog(lua_tostring(L, -1));
+  return 0;
+#else
   int n = lua_gettop(L);
   int i;
   lua_getglobal(L, "tostring");
@@ -40,6 +65,7 @@ static int luaB_print (lua_State *L) {
   RedWarning::SetLogData(RedWarning::RED_SEVERITY_INFORM);
   RedWarning::LogMessage("\n");
   return 0;
+#endif
 }
 
 // LIBRARY: SWBF2 0x0069faa0
@@ -57,6 +83,9 @@ static int luaB_tonumber (lua_State *L) {
     const char *s1 = luaL_checkstring(L, 1);
     char *s2;
     unsigned long n;
+#if LUAFL_FOC
+    lua_foccharge(L, lua_strlen(L, 1));
+#endif
     luaL_argcheck(L, 2 <= base && base <= 36, 2, "base out of range");
     n = strtoul(s1, &s2, base);
     if (s1 != s2) {
@@ -71,10 +100,21 @@ static int luaB_tonumber (lua_State *L) {
   return 1;
 }
 
+#if LUAFL_FOC
+static void chargelevel (lua_State *L, int level) {
+  int depth = cast(int, L->ci - L->base_ci);
+  if (level > 0)
+    lua_foccharge(L, cast(size_t, level < depth ? level : depth));
+}
+#endif
+
 // LIBRARY: SWBF2 0x0069fbc0
 // luaB_error
 static int luaB_error (lua_State *L) {
   int level = luaL_optint(L, 2, 1);
+#if LUAFL_FOC
+  chargelevel(L, level);
+#endif
   luaL_checkany(L, 1);
   if (!lua_isstring(L, 1) || level == 0)
     lua_pushvalue(L, 1);
@@ -120,6 +160,9 @@ static void getfunc (lua_State *L) {
     lua_Debug ar;
     int level = luaL_optint(L, 1, 1);
     luaL_argcheck(L, level >= 0, 1, "level must be non-negative");
+#if LUAFL_FOC
+    chargelevel(L, level);
+#endif
     if (lua_getstack(L, level, &ar) == 0)
       luaL_argerror(L, 1, "invalid level");
     lua_getinfo(L, "f", &ar);
@@ -203,7 +246,14 @@ static int luaB_gcinfo (lua_State *L) {
 // LIBRARY: SWBF2 0x0069fef0
 // luaB_collectgarbage
 static int luaB_collectgarbage (lua_State *L) {
+#if LUAFL_FOC
+  int limit = luaL_optint(L, 1, 0);
+  lua_foccollect(L);
+  if (limit < 0 || limit > lua_getgccount(L))
+    lua_setgcthreshold(L, limit);
+#else
   lua_setgcthreshold(L, luaL_optint(L, 1, 0));
+#endif
   return 0;
 }
 
@@ -318,6 +368,9 @@ static int luaB_unpack (lua_State *L) {
   int n, i;
   luaL_checktype(L, 1, LUA_TTABLE);
   n = luaL_getn(L, 1);
+#if LUAFL_FOC
+  lua_foccharge(L, cast(size_t, n));
+#endif
   luaL_checkstack(L, n, "table too big to unpack");
   for (i=1; i<=n; i++)
     lua_rawgeti(L, 1, i);
@@ -386,6 +439,7 @@ static int luaB_tostring (lua_State *L) {
   return 1;
 }
 
+#if !LUAFL_FOC
 // LIBRARY: SWBF2 0x006a0b20
 // luaB_newproxy
 static int luaB_newproxy (lua_State *L) {
@@ -412,6 +466,7 @@ static int luaB_newproxy (lua_State *L) {
   lua_setmetatable(L, 2);
   return 1;
 }
+#endif
 
 #define REQTAB		"_LOADED"
 
@@ -529,15 +584,19 @@ static int luaB_require (lua_State *L) {
   }
 }
 
+#if !LUAFL_FOC
 // FUNCTION: SWBF2 0x006a0620
 static int luaB__ALERT (lua_State *L) {
   LuaScript_CallWARNINGF(luaL_checkstring(L, 1));
   return 0;
 }
+#endif
 
 // GLOBAL: SWBF2 0x770998
 static const luaL_reg base_funcs[] = {
+#if !LUAFL_FOC
   {"_ALERT", luaB__ALERT},
+#endif
   {"error", luaB_error},
   {"getmetatable", luaB_getmetatable},
   {"setmetatable", luaB_setmetatable},
@@ -570,9 +629,18 @@ static const luaL_reg base_funcs[] = {
 // auxresume
 static int auxresume (lua_State *L, lua_State *co, int narg) {
   int status;
+#if LUAFL_FOC
+  if (L->nCcalls >= LUA_MAXCCALLS) {
+    lua_pushliteral(L, "C stack overflow");
+    return -1;
+  }
+#endif
   if (!lua_checkstack(co, narg))
     luaL_error(L, "too many arguments to resume");
   lua_xmove(L, co, narg);
+#if LUAFL_FOC
+  co->nCcalls = L->nCcalls;
+#endif
   status = lua_resume(co, narg);
   if (status == 0) {
     int nres = lua_gettop(co);
@@ -624,9 +692,16 @@ static int luaB_auxwrap (lua_State *L) {
 // LIBRARY: SWBF2 0x006a06c0
 // luaB_cocreate
 static int luaB_cocreate (lua_State *L) {
+#if LUAFL_FOC
+  lua_State *NL;
+  luaL_argcheck(L, lua_isfunction(L, 1) && !lua_iscfunction(L, 1), 1,
+    "Lua function expected");
+  NL = lua_newthread(L);
+#else
   lua_State *NL = lua_newthread(L);
   luaL_argcheck(L, lua_isfunction(L, 1) && !lua_iscfunction(L, 1), 1,
     "Lua function expected");
+#endif
   lua_pushvalue(L, 1);
   lua_xmove(L, NL, 1);
   return 1;
@@ -682,6 +757,7 @@ static void base_open (lua_State *L) {
   lua_pushliteral(L, LUA_VERSION);
   lua_rawset(L, -3);
 
+#if !LUAFL_FOC
   lua_pushliteral(L, "newproxy");
   lua_newtable(L);
   lua_pushvalue(L, -1);
@@ -691,6 +767,7 @@ static void base_open (lua_State *L) {
   lua_rawset(L, -3);
   lua_pushcclosure(L, luaB_newproxy, 1);
   lua_rawset(L, -3);
+#endif
   lua_rawset(L, -1);
 }
 

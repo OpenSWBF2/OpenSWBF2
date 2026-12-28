@@ -41,4 +41,10 @@ void luaD_growstack (lua_State *L, int n);
 void luaD_throw (lua_State *L, int errcode);
 int luaD_rawrunprotected (lua_State *L, Pfunc f, void *ud);
 
+#if LUAFL_FOC
+void luaD_budgetstop (lua_State *L);
+void luaD_charge (lua_State *L, size_t units);
+void luaD_chargequiet (lua_State *L, size_t units);
+#endif
+
 #endif
