@@ -21,6 +21,7 @@
 #include "UiDump.h"
 #include "Character.h"
 #include "CommandLine.h"
+#include "FocUi.h"
 #include "GalacticCamera.h"
 #include "GalacticScene.h"
 #include "FLGuiManager.h"
@@ -38,6 +39,13 @@
 #include "UiHud.h"
 #include "UiSystem.h"
 #include "Battlefront2/Platform/Pc/pcSpawnDisplay.h"
+#include "EawFL/GalacticClock.h"
+#include "EawFL/GalacticEconomy.h"
+#include "EawFL/GalacticPolitics.h"
+#include "EawFL/GalacticProduction.h"
+#include "EawFL/GalacticRandom.h"
+#include "EawFL/GalacticSim.h"
+#include "EawFL/GalacticTech.h"
 #include "PebbleFL/Common/PblHashTable.h"
 #include "RedEngineFL/Graphics/PC/pcDisplayLogic.h"
 #include "RedEngineFL/Graphics/PC/pcDisplaySettings.h"
@@ -3323,8 +3331,228 @@ void EndItem()
     seStep = STEP_NEXT;
 }
 
+FILE* spGalacticJson;
+unsigned int suPressHits;
+
+void Num(FILE* pFile, const char* pcKey, float fValue)
+{
+    fprintf(pFile, ",\"%s\":", pcKey);
+    Float(pFile, fValue, "%.9g");
+}
+Json skGalacticJson;
+FILE* spGalacticWidgets;
+unsigned int suGalacticDumps;
+unsigned int suWidgetSnapshots;
+bool sbWidgetsEnded;
+
+void GalacticWidgets(const char* pcWhy, int iDump)
+{
+    FILE* const pFile = spGalacticWidgets;
+    if (!pFile)
+    {
+        return;
+    }
+    Comma(pFile, (int)suWidgetSnapshots++);
+    fputs("{\"why\":", pFile);
+    Str(pFile, pcWhy);
+    fprintf(pFile, ",\"sync\":%u,\"dump\":%d,\"width\":%u,\"height\":%u,\"widgets\":[", GalacticClock::SyncFrame(),
+            iDump, RedRenderer::m_d3dpp.BackBufferWidth, RedRenderer::m_d3dpp.BackBufferHeight);
+    for (unsigned int i = 0; i < FocUi::Count(); ++i)
+    {
+        const FocUi::Widget& k = FocUi::At(i);
+        Comma(pFile, (int)i);
+        fputs("{\"name\":", pFile);
+        Str(pFile, k.acName);
+        fputs(",\"kind\":", pFile);
+        Str(pFile, FocUi::KindName(k.uKind));
+        fputs(",\"rect\":", pFile);
+        IntArray(pFile, k.aiRect, 4);
+        fputs(",\"visible\":", pFile);
+        Bool(pFile, k.bVisible);
+        fputs(",\"enabled\":", pFile);
+        Bool(pFile, k.bEnabled);
+        fputs(",\"selected\":", pFile);
+        Bool(pFile, k.bSelected);
+        fputs(",\"text\":", pFile);
+        Str16(pFile, (const unsigned short*)k.acText);
+        if (k.uKind == FocUi::kSlot)
+        {
+            fputs(",\"type\":", pFile);
+            Str(pFile, k.uType != FocDatabase::kNone ? FocDatabase::Name(k.uType) : "");
+            Num(pFile, "price", k.fPrice);
+            fputs(",\"reason\":", pFile);
+            Str(pFile, k.pcReason ? k.pcReason : "");
+        }
+        if (k.uKind == FocUi::kQueue)
+        {
+            fprintf(pFile, ",\"entries\":%u", k.uEntries);
+            Num(pFile, "progress", k.fProgress);
+        }
+        fputc('}', pFile);
+    }
+    fputs("]}", pFile);
+}
+
+void GalacticQueue(FILE* pFile, unsigned int uPlanet, GalacticProduction::Domain eDomain)
+{
+    unsigned int uCount = 0;
+    const GalacticProduction::Entry* const pQueue = GalacticProduction::Queue(uPlanet, eDomain, &uCount);
+    fprintf(pFile, ",\"%s\":[", GalacticProduction::DomainName(eDomain));
+    for (unsigned int i = 0; i < uCount; ++i)
+    {
+        Comma(pFile, (int)i);
+        fputs("{\"type\":", pFile);
+        Str(pFile, FocDatabase::Name(pQueue[i].uType));
+        Num(pFile, "price", pQueue[i].fPrice);
+        fprintf(pFile, ",\"full\":%d,\"remaining\":%d}", pQueue[i].iFull, pQueue[i].iRemaining);
+    }
+    fputc(']', pFile);
+}
+
+void GalacticRecord(const char* pcWhy)
+{
+    FILE* const pFile = spGalacticJson;
+    if (!pFile)
+    {
+        return;
+    }
+    Sep(skGalacticJson);
+    fputs("{\"why\":", pFile);
+    Str(pFile, pcWhy);
+    fprintf(pFile, ",\"sync\":%u,\"mode\":%u,\"speed\":%u,\"ff\":", GalacticClock::SyncFrame(),
+            GalacticClock::ModeFrame(), GalacticClock::Speed());
+    Bool(pFile, GalacticClock::FastForward());
+    fprintf(pFile, ",\"pause\":%u,\"paused\":", GalacticClock::PauseCount());
+    Bool(pFile, GalacticClock::Paused());
+    fprintf(pFile, ",\"seed\":%u,\"draws\":%u,\"state\":%u,\"fedUs\":%llu", gSeed, GalacticRandom::Draws(),
+            GalacticRandom::State(), GalacticClock::FedMicroseconds());
+    if (!GalacticSim::Running())
+    {
+        fputc('}', pFile);
+        return;
+    }
+    fprintf(pFile, ",\"cycle\":%u,\"pip\":%u,\"players\":[", GalacticEconomy::Cycle(), GalacticEconomy::PipLevel());
+    for (unsigned int i = 0; i < GalacticSim::Players(); ++i)
+    {
+        const GalacticSim::SimPlayer& kPlayer = GalacticSim::Player(i);
+        Comma(pFile, (int)i);
+        fputs("{\"faction\":", pFile);
+        Str(pFile, FocDatabase::Name(kPlayer.uFaction));
+        fputs(",\"human\":", pFile);
+        Bool(pFile, kPlayer.bHuman);
+        Num(pFile, "credits", kPlayer.fCredits);
+        fprintf(pFile, ",\"tech\":%d,\"max\":%d", kPlayer.iTech, kPlayer.iMaxTech);
+        Num(pFile, "income", GalacticEconomy::PlayerIncome((int)i));
+        Num(pFile, "cap", GalacticEconomy::Cap((int)i));
+        fprintf(pFile, ",\"pop\":%d,\"popCap\":%d,\"displayedTech\":%d,\"unlocked\":%u,\"captured\":%u}",
+                GalacticProduction::PopulationUsed((int)i), GalacticProduction::PopulationCap((int)i),
+                GalacticTech::Displayed((int)i), GalacticTech::UnlockedCount((int)i), GalacticPolitics::Captured((int)i));
+    }
+    fputs("],\"planets\":[", pFile);
+    for (unsigned int i = 0; i < GalacticSim::Planets(); ++i)
+    {
+        const GalacticSim::SimPlanet& kPlanet = GalacticSim::Planet(i);
+        Comma(pFile, (int)i);
+        fputs("{\"name\":", pFile);
+        Str(pFile, FocDatabase::Name(kPlanet.uType));
+        fputs(",\"owner\":", pFile);
+        Str(pFile, kPlanet.iOwner >= 0 ? FocDatabase::Name(GalacticSim::Player(kPlanet.iOwner).uFaction) : "");
+        fputs(",\"controlPlayer\":", pFile);
+        Str(pFile, kPlanet.iControlPlayer >= 0 ? FocDatabase::Name(GalacticSim::Player(kPlanet.iControlPlayer).uFaction)
+                                               : "");
+        Num(pFile, "control", kPlanet.fControl);
+        Num(pFile, "goal", kPlanet.fGoal);
+        Num(pFile, "rate", kPlanet.fRate);
+        Num(pFile, "blackMarket", kPlanet.fBlackMarket);
+        Num(pFile, "political", kPlanet.fPolitical);
+        Num(pFile, "income", GalacticEconomy::PlanetIncome(i));
+        GalacticQueue(pFile, i, GalacticProduction::kSpace);
+        GalacticQueue(pFile, i, GalacticProduction::kGround);
+        fputc('}', pFile);
+    }
+    fputs("]}", pFile);
+}
+
+void OpenGalacticRecords()
+{
+    char acPath[512];
+    OutPath(acPath, sizeof(acPath), "galactic.json");
+    spGalacticJson = fopen(acPath, "wb");
+    if (!spGalacticJson)
+    {
+        LOG(LogCore, Error, "UiDump cannot write %s", acPath);
+        return;
+    }
+    Json& j = skGalacticJson;
+    j.pFile = spGalacticJson;
+    j.iDepth = 0;
+    Begin(j, '{');
+    RunHeader(j);
+    Key(j, "sim");
+    Begin(j, '[');
+    OutPath(acPath, sizeof(acPath), "galactic.widgets.tmp");
+    spGalacticWidgets = fopen(acPath, "w+b");
+    suGalacticDumps = 0;
+    suWidgetSnapshots = 0;
+    sbWidgetsEnded = false;
+    if (!spGalacticWidgets)
+    {
+        LOG(LogCore, Error, "UiDump cannot write %s", acPath);
+        siExitCode = kExitFailed;
+    }
+    GalacticSim::SetObserver(GalacticRecord);
+    GalacticRecord("start");
+}
+
+void CloseGalacticRecords()
+{
+    if (!spGalacticJson)
+    {
+        return;
+    }
+    GalacticSim::SetObserver(0);
+    End(skGalacticJson, ']');
+    if (spGalacticWidgets)
+    {
+        if (!sbWidgetsEnded)
+        {
+            GalacticWidgets("end", -1);
+        }
+        Key(skGalacticJson, "widgets");
+        fputc('[', spGalacticJson);
+        char acBuffer[4096];
+        size_t uRead;
+        fflush(spGalacticWidgets);
+        rewind(spGalacticWidgets);
+        while ((uRead = fread(acBuffer, 1, sizeof(acBuffer), spGalacticWidgets)) > 0)
+        {
+            fwrite(acBuffer, 1, uRead, spGalacticJson);
+        }
+        fputc(']', spGalacticJson);
+        if (ferror(spGalacticWidgets) || ferror(spGalacticJson))
+        {
+            LOG(LogCore, Error, "UiDump could not copy the widget snapshots into galactic.json");
+            siExitCode = kExitFailed;
+        }
+        fclose(spGalacticWidgets);
+        spGalacticWidgets = 0;
+        char acPath[512];
+        OutPath(acPath, sizeof(acPath), "galactic.widgets.tmp");
+        remove(acPath);
+    }
+    End(skGalacticJson, '}');
+    fputc('\n', spGalacticJson);
+    if (fclose(spGalacticJson) != 0)
+    {
+        LOG(LogCore, Error, "UiDump could not finish galactic.json");
+        siExitCode = kExitFailed;
+    }
+    spGalacticJson = 0;
+}
+
 void Finish()
 {
+    CloseGalacticRecords();
     if (sbMission && PauseMenu::GetPaused(0))
     {
         PauseMenu::SetPaused(0, false);
@@ -3505,6 +3733,7 @@ void StateChanged(unsigned int uiState)
         }
     }
     LOG(LogCore, Error, "UiDump game state changed to %s", acState);
+    CloseGalacticRecords();
     WriteIndex();
     seStep = STEP_DONE;
     GameLoop::SetRunExitCode(kExitFailed);
@@ -3984,6 +4213,7 @@ struct GalacticStep
 GalacticStep sakGalacticSteps[kMaxGalacticSteps];
 unsigned int suGalacticSteps;
 unsigned int suGalacticFrame;
+unsigned int suGalacticTarget;
 int siGalacticKey = -1;
 bool sbGalacticFocusBack;
 bool sbGalacticHandoff;
@@ -4165,6 +4395,7 @@ bool RunGalacticStep()
     }
     if (suStepIndex > suGalacticSteps)
     {
+        GalacticClock::SetDriverHold(true);
         return true;
     }
     const GalacticStep& kStep = sakGalacticSteps[suStepIndex - 1];
@@ -4174,6 +4405,54 @@ bool RunGalacticStep()
     int iValue = 0;
     int iX = 0;
     int iY = 0;
+    if (strcmp(pcVerb, "frames") == 0)
+    {
+        if (!GalacticSim::Running())
+        {
+            GalacticClock::SetDriverHold(true);
+            GalacticFailed(pcVerb, "the galactic sim is not running");
+            return false;
+        }
+        if (suStepPhase == 0)
+        {
+            if (sscanf(pcArg, "%d %c", &iValue, &cExtra) != 1 || iValue < 1 || iValue > 1000000)
+            {
+                GalacticFailed(pcVerb, "needs a sync frame count from 1 to 1000000");
+                return false;
+            }
+            suGalacticTarget = GalacticClock::SyncFrame() + (unsigned int)iValue;
+            ++suStepPhase;
+            GalacticClock::SetDriverHold(false);
+            return false;
+        }
+        if (GalacticClock::SyncFrame() < suGalacticTarget)
+        {
+            return false;
+        }
+        GalacticClock::SetDriverHold(true);
+        return GalacticNext(pcVerb);
+    }
+    GalacticClock::SetDriverHold(true);
+    if (strcmp(pcVerb, "dump") == 0)
+    {
+        if (pcArg[0])
+        {
+            GalacticFailed(pcVerb, "takes no argument");
+            return false;
+        }
+        if (!spGalacticJson)
+        {
+            GalacticFailed(pcVerb, "galactic.json is not open");
+            return false;
+        }
+        GalacticRecord("dump");
+        char acFrame[16];
+        snprintf(acFrame, sizeof(acFrame), "dump%u", suGalacticDumps);
+        GalacticWidgets("dump", (int)suGalacticDumps);
+        ++suGalacticDumps;
+        WriteFrame(acFrame, false);
+        return GalacticNext(pcVerb);
+    }
     if (strcmp(pcVerb, "wait") == 0)
     {
         if (sscanf(pcArg, "%d %c", &iValue, &cExtra) != 1 || iValue < 1 || iValue > (int)kReadyCap)
@@ -4182,6 +4461,7 @@ bool RunGalacticStep()
             return false;
         }
         suStepWait = (unsigned int)iValue - 1;
+        GalacticClock::SetDriverHold(false);
         return GalacticNext(pcVerb);
     }
     if (strcmp(pcVerb, "key") == 0)
@@ -4207,14 +4487,65 @@ bool RunGalacticStep()
         RedInputManager::AddSyntheticWheel(-iValue * WHEEL_DELTA);
         return GalacticNext(pcVerb);
     }
-    if (strcmp(pcVerb, "point") == 0 || strcmp(pcVerb, "click") == 0)
+    if (strcmp(pcVerb, "point") == 0 || strcmp(pcVerb, "click") == 0 || strcmp(pcVerb, "press") == 0 ||
+        strcmp(pcVerb, "cancel") == 0)
     {
-        if (!ParsePoint(pcArg, iX, iY))
+        const bool bCancel = pcVerb[1] == 'a';
+        const unsigned int uButton = bCancel ? 1 : 0;
+        if (suStepPhase == 0 && (pcVerb[1] == 'r' || bCancel))
+        {
+            const int iWidget = FocUi::Find(pcArg);
+            if (iWidget < 0 || (bCancel && _strnicmp(pcArg, "queue", 5) != 0))
+            {
+                GalacticFailed(pcVerb, bCancel ? "needs the name of a queue strip, queue00 to queue09"
+                                               : "needs the name of a command bar widget");
+                return false;
+            }
+            if (!FocUi::At((unsigned int)iWidget).bVisible)
+            {
+                GalacticFailed(pcVerb, "the widget is hidden");
+                return false;
+            }
+            const int* const aiRect = FocUi::At((unsigned int)iWidget).aiRect;
+            if (aiRect[2] <= 0 || aiRect[3] <= 0)
+            {
+                GalacticFailed(pcVerb, "the widget has no area to click");
+                return false;
+            }
+            iX = aiRect[0] + aiRect[2] / 2;
+            iY = aiRect[1] + aiRect[3] / 2;
+            suPressHits = FocUi::Hits();
+        }
+        else if (suStepPhase == 0 && !ParsePoint(pcArg, iX, iY))
         {
             GalacticFailed(pcVerb, "needs <x> <y> back buffer pixels from 0 to 16384");
             return false;
         }
-        const bool bClick = pcVerb[0] == 'c';
+        if (suStepPhase == 1 && (pcVerb[1] == 'r' || bCancel))
+        {
+            bool bHandled = false;
+            const int iHit = FocUi::LastHit(&bHandled);
+            const int iWant = FocUi::Find(pcArg);
+            char acWhy[128];
+            if (FocUi::Hits() == suPressHits)
+            {
+                GalacticFailed(pcVerb, "the click did not reach the command bar");
+                return false;
+            }
+            if (iHit != iWant)
+            {
+                snprintf(acWhy, sizeof(acWhy), "the click landed on %s",
+                         iHit >= 0 ? FocUi::At((unsigned int)iHit).acName : "the map");
+                GalacticFailed(pcVerb, acWhy);
+                return false;
+            }
+            if (!bHandled)
+            {
+                GalacticFailed(pcVerb, "the widget is disabled or has no handler");
+                return false;
+            }
+        }
+        const bool bClick = pcVerb[0] != 'p' || pcVerb[1] == 'r';
         RedMouse* const pMouse = RedInputManager::GetMouse(0);
         if (!pMouse)
         {
@@ -4224,14 +4555,14 @@ bool RunGalacticStep()
         if (suStepPhase == 0)
         {
             pMouse->SetCursorPos(iX, iY);
-            RedInputManager::SetSyntheticButton(0, bClick);
+            RedInputManager::SetSyntheticButton(uButton, bClick);
             if (bClick)
             {
                 ++suStepPhase;
                 return false;
             }
         }
-        RedInputManager::SetSyntheticButton(0, false);
+        RedInputManager::SetSyntheticButton(uButton, false);
         return GalacticNext(pcVerb);
     }
     if (strcmp(pcVerb, "focuslost") == 0)
@@ -4247,7 +4578,92 @@ bool RunGalacticStep()
         RedRenderer::pcRequestReset();
         return GalacticNext(pcVerb);
     }
-    GalacticFailed(pcVerb, "unknown step, use key, wheel, point, click, focuslost, reset or wait");
+    if (strcmp(pcVerb, "select") == 0)
+    {
+        for (unsigned int i = 0; i < GalacticSim::Planets(); ++i)
+        {
+            if (_stricmp(FocDatabase::Name(GalacticSim::Planet(i).uType), pcArg) == 0)
+            {
+                GalacticScene::SetSelected((int)i);
+                return GalacticNext(pcVerb);
+            }
+        }
+        GalacticFailed(pcVerb, "needs the XML name of a campaign planet");
+        return false;
+    }
+    if (strcmp(pcVerb, "slice") == 0)
+    {
+        char acHero[64];
+        char acPlanet[64];
+        if (sscanf(pcArg, "%63s %63s %c", acHero, acPlanet, &cExtra) != 2)
+        {
+            GalacticFailed(pcVerb, "needs the XML names of a slicing hero type and a campaign planet");
+            return false;
+        }
+        if (!GalacticSim::Running() || !FocUiSlice::OpenType(acHero, acPlanet))
+        {
+            GalacticFailed(pcVerb, "the slice panel did not open for that hero and planet");
+            return false;
+        }
+        return GalacticNext(pcVerb);
+    }
+    if (strcmp(pcVerb, "build") == 0 || strcmp(pcVerb, "unbuild") == 0)
+    {
+        const int iPlanet = GalacticScene::GetSelected();
+        if (!GalacticSim::Running() || iPlanet < 0 || (unsigned int)iPlanet >= GalacticSim::Planets())
+        {
+            GalacticFailed(pcVerb, "needs a running sim and a selected planet");
+            return false;
+        }
+        GalacticSim::Command kCommand = {};
+        kCommand.aiArg[0] = iPlanet;
+        kCommand.aiArg[3] = GalacticSim::Local();
+        if (pcVerb[0] == 'b')
+        {
+            const FocDatabase::Object uType = FocDatabase::Find(FocDatabase::GameObjects, pcArg);
+            GalacticProduction::Domain eDomain = GalacticProduction::kSpace;
+            if (uType == FocDatabase::kNone || !GalacticProduction::TypeDomain(uType, &eDomain))
+            {
+                GalacticFailed(pcVerb, "needs the XML name of a type built in space or on the ground");
+                return false;
+            }
+            kCommand.uKind = GalacticSim::kCmdBuy;
+            kCommand.aiArg[1] = (int)eDomain;
+            snprintf(kCommand.acName, sizeof(kCommand.acName), "%s", FocDatabase::Name(uType));
+        }
+        else
+        {
+            char acDomain[16];
+            if (sscanf(pcArg, "%15s %d %c", acDomain, &iValue, &cExtra) != 2 || iValue < 0 ||
+                iValue >= GalacticProduction::kMaxQueueCap ||
+                (strcmp(acDomain, "space") != 0 && strcmp(acDomain, "ground") != 0))
+            {
+                char acWhy[80];
+                snprintf(acWhy, sizeof(acWhy), "needs space or ground and an entry index from 0 to %d",
+                         GalacticProduction::kMaxQueueCap - 1);
+                GalacticFailed(pcVerb, acWhy);
+                return false;
+            }
+            const GalacticProduction::Domain eDomain =
+                acDomain[0] == 's' ? GalacticProduction::kSpace : GalacticProduction::kGround;
+            unsigned int uCount = 0;
+            const GalacticProduction::Entry* const pQueue =
+                GalacticProduction::Queue((unsigned int)iPlanet, eDomain, &uCount);
+            kCommand.uKind = GalacticSim::kCmdCancel;
+            kCommand.aiArg[1] = (int)eDomain;
+            kCommand.aiArg[2] = iValue;
+            snprintf(kCommand.acName, sizeof(kCommand.acName), "%s",
+                     (unsigned int)iValue < uCount ? FocDatabase::Name(pQueue[iValue].uType) : "");
+        }
+        if (!GalacticSim::Push(kCommand))
+        {
+            GalacticFailed(pcVerb, "the command queue refused it");
+            return false;
+        }
+        return GalacticNext(pcVerb);
+    }
+    GalacticFailed(pcVerb, "unknown step, use frames, dump, select, build, unbuild, slice, key, wheel, point, "
+                           "click, press, cancel, focuslost, reset or wait");
     return false;
 }
 
@@ -4457,6 +4873,10 @@ void TickGalactic()
         return;
     }
     ++suGalacticFrame;
+    if (suGalacticFrame == 1)
+    {
+        OpenGalacticRecords();
+    }
     if (seStep == STEP_START)
     {
         suStartState = GameState::GetState();
@@ -4480,6 +4900,15 @@ void TickGalactic()
         LOG(LogCore, Inform, "UiDump galactic steps done in state %08x", GameState::GetState());
         SetStatus(saItems[suCur], "ok", 0);
         Finish();
+    }
+}
+
+void EndGalacticWidgets()
+{
+    if (spGalacticWidgets && !sbWidgetsEnded)
+    {
+        GalacticWidgets("end", -1);
+        sbWidgetsEnded = true;
     }
 }
 
@@ -4514,6 +4943,11 @@ void HandOffGalactic()
     suStepIndex = 1;
     suStepPhase = 0;
     suStepWait = 0;
+}
+
+bool GalacticDriving()
+{
+    return gUiDumpDir[0] && seStep != STEP_DONE && (GalacticRun() || sbGalacticHandoff);
 }
 
 }

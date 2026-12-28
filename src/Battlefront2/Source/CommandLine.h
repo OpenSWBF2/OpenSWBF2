@@ -71,6 +71,7 @@ const int kMovieFaultHold = 3;
 extern int gSoakTurns;
 extern char gEawCampaign[128];
 extern char gEawFaction[64];
+extern int gEawSpeed;
 extern bool gMissionOnCommandLine;
 extern bool gFactoryLog;
 extern bool gNoFocusPause;

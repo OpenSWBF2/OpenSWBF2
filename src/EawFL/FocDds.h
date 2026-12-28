@@ -50,5 +50,6 @@ bool Resolve(const char* pcName, char* acKey, size_t uSize);
 bool Load(const char* pcName, Image* pImage, char* acKey, size_t uKeySize);
 bool Decode(void* pFile, size_t uSize, const char* pcName, Image* pImage);
 const Level& At(const Image& kImage, unsigned int uFace, unsigned int uLevel);
+unsigned int Alpha(const Image& kImage, unsigned int uX, unsigned int uY);
 void Free(Image* pImage);
 }

@@ -1,15 +1,22 @@
 #include <windows.h>
+#include <charconv>
+#include <float.h>
 #include <math.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "GalacticMarkers.h"
 
 #include "GalacticText.h"
+#include "FocUi.h"
 
 #include "EawFL/FocDatabase.h"
 #include "EawFL/FocMtd.h"
 #include "EawFL/FocNumbers.h"
 #include "EawFL/FocText.h"
+#include "EawFL/GalacticEconomy.h"
+#include "EawFL/GalacticSim.h"
+#include "EawFL/JsMath.h"
 #include "RedEngineFL/Graphics/PC/pcRedRenderer.h"
 #include "RedEngineFL/Graphics/PC/pcRedTexture.h"
 #include "RedEngineFL/Util/RedLog.h"
@@ -20,7 +27,7 @@ namespace
 using GalacticMaterial::PrimVertex;
 
 const unsigned int kMaxFonts = 4;
-const unsigned int kMaxName = 128;
+const unsigned int kMaxName = GalacticMarkers::kMaxPlanetName;
 const char kComponentFiles[] = "DATA\\XML\\COMMANDBARCOMPONENTFILES.XML";
 const char kComponentFallback[] = "CommandBarComponents.xml";
 const char kAtlasKey[] = "Data\\Art\\Textures\\MT_COMMANDBAR.MTD";
@@ -45,6 +52,25 @@ struct RingStyle
     float fAlpha;
 };
 
+struct ValueStyle
+{
+    char acFont[64];
+    float fPoint;
+    float afOffset[2];
+    bool bOutline;
+    float fScale;
+};
+
+struct PipStyle
+{
+    char aacTextures[2][64];
+    bool abHave[2];
+    float aafUv[2][4];
+    float aafSize[2][2];
+    float afOffset[2];
+    float fScale;
+};
+
 struct Mark
 {
     float afPos[3];
@@ -52,11 +78,20 @@ struct Mark
     bool bLabel;
     GalacticText::Label kLabel;
     unsigned int uRingColor;
+    bool bWeather;
+    float afWeatherUv[4];
+    float afWeatherSize[2];
+    GalacticText::Label kValue;
+    bool bValue;
+    double dValue;
+    bool bIncome;
+    unsigned int uLevel;
 };
 
 Mark* spMarks;
 unsigned int suMarks;
 RedTexture* spIcons;
+RedTexture* spLabels;
 float safRingUv[4];
 float safRingSize[2];
 bool sbRing;
@@ -66,6 +101,14 @@ GalacticMarkers::Stats skStats;
 bool sbLogged;
 const FocCampaign::Start* spStart;
 unsigned int suPixels;
+float safWeatherOffset[2];
+float sfWeatherScale;
+unsigned int suWeatherLogged = ~0u;
+ValueStyle skValue;
+PipStyle skPips[2];
+unsigned int suValuePixels;
+unsigned int suValueLogged = ~0u;
+unsigned int suPipsLogged = ~0u;
 
 FocDatabase::Node FindIn(const char* pcFile, const char* pcName, FocDatabase::Node uFound)
 {
@@ -92,7 +135,9 @@ FocDatabase::Node FindIn(const char* pcFile, const char* pcName, FocDatabase::No
     return uFound;
 }
 
-FocDatabase::Node Component(const char* pcName)
+}
+
+FocDatabase::Node GalacticMarkers::Component(const char* pcName)
 {
     FocDatabase::Node uFound = FocDatabase::kNone;
     bool bListed = false;
@@ -118,6 +163,9 @@ FocDatabase::Node Component(const char* pcName)
     return bListed ? uFound : FindIn(kComponentFallback, pcName, uFound);
 }
 
+namespace
+{
+
 const char* Value(FocDatabase::Node uComponent, const char* pcTag)
 {
     if (uComponent == FocDatabase::kNone)
@@ -132,7 +180,13 @@ void Pair(FocDatabase::Node uComponent, const char* pcTag, float fX, float fY, f
 {
     float af[8];
     const char* const pcValue = Value(uComponent, pcTag);
-    if (pcValue && FocNumbers::ParseFloatList(pcValue, af, 8) >= 2)
+    const unsigned int uCount = pcValue ? FocNumbers::ParseFloatList(pcValue, af, 8) : 0;
+    bool bFinite = uCount >= 2;
+    for (unsigned int i = 0; i < uCount; ++i)
+    {
+        bFinite = bFinite && _finite(af[i]);
+    }
+    if (bFinite)
     {
         afOut[0] = af[0];
         afOut[1] = af[1];
@@ -146,7 +200,7 @@ float Number(FocDatabase::Node uComponent, const char* pcTag, float fDefault)
 {
     float f = 0.0f;
     const char* const pcValue = Value(uComponent, pcTag);
-    return pcValue && FocNumbers::ParseFloat(pcValue, &f) ? f : fDefault;
+    return pcValue && FocNumbers::ParseFloat(pcValue, &f) && _finite(f) ? f : fDefault;
 }
 
 bool IsNo(const char* pcValue)
@@ -158,7 +212,7 @@ bool IsNo(const char* pcValue)
 
 void ReadStyles()
 {
-    const FocDatabase::Node uName = Component("g_planet_name");
+    const FocDatabase::Node uName = GalacticMarkers::Component("g_planet_name");
     memset(&skName, 0, sizeof(skName));
     FocNumbers::Trim(Value(uName, "Font_Name"), skName.acFont, sizeof(skName.acFont));
     if (!skName.acFont[0])
@@ -185,7 +239,7 @@ void ReadStyles()
     const char* const pcOutline = Value(uName, "Text_Outline");
     skName.bOutline = !(pcOutline && IsNo(pcOutline));
 
-    const FocDatabase::Node uRing = Component("g_planet_ring");
+    const FocDatabase::Node uRing = GalacticMarkers::Component("g_planet_ring");
     memset(&skRing, 0, sizeof(skRing));
     if (uRing != FocDatabase::kNone)
     {
@@ -198,13 +252,234 @@ void ReadStyles()
     skRing.fScale = Number(uRing, "Scale", 1.0f);
     float afColor[4];
     const char* const pcColor = Value(uRing, "Color");
-    skRing.fAlpha = pcColor && FocNumbers::ParseFloatList(pcColor, afColor, 4) >= 4 ? afColor[3] / 255.0f : 1.0f;
+    const float fRingAlpha =
+        pcColor && FocNumbers::ParseFloatList(pcColor, afColor, 4) >= 4 ? afColor[3] / 255.0f : 1.0f;
+    skRing.fAlpha = fRingAlpha >= 0.0f && fRingAlpha <= 1.0f ? fRingAlpha : 1.0f;
+
+    const FocDatabase::Node uValue = GalacticMarkers::Component("g_planet_value");
+    memset(&skValue, 0, sizeof(skValue));
+    FocNumbers::Trim(Value(uValue, "Font_Name"), skValue.acFont, sizeof(skValue.acFont));
+    if (!skValue.acFont[0])
+    {
+        strcpy(skValue.acFont, "EmpireAtWar-Medium");
+    }
+    skValue.fPoint = Number(uValue, "Font_Point_Size", 6.0f);
+    Pair(uValue, "Offset", 30.0f, -11.0f, skValue.afOffset);
+    const char* const pcValueOutline = Value(uValue, "Text_Outline");
+    skValue.bOutline = !(pcValueOutline && IsNo(pcValueOutline));
+    skValue.fScale = Number(uValue, "Scale", 1.0f);
+    LOG(LogEaw, Inform, "galactic markers: value font %s %.1f pt offset %g %g outline %s scale %g", skValue.acFont,
+        skValue.fPoint, skValue.afOffset[0], skValue.afOffset[1], skValue.bOutline ? "on" : "off", skValue.fScale);
+
+    static const char* const kPipNames[2] = { "g_space_level_pips", "g_ground_level_pips" };
+    for (unsigned int r = 0; r < 2; ++r)
+    {
+        PipStyle& k = skPips[r];
+        memset(&k, 0, sizeof(k));
+        const FocDatabase::Node uPip = GalacticMarkers::Component(kPipNames[r]);
+        const char* pcList = Value(uPip, "Icon_Alternate_Texture_Name");
+        for (unsigned int t = 0; t < 2 && pcList;)
+        {
+            pcList = FocNumbers::NextToken(pcList, " \t\r\n", k.aacTextures[t], sizeof(k.aacTextures[t]));
+            t += pcList && k.aacTextures[t][0] ? 1 : 0;
+        }
+        Pair(uPip, "Default_Offset", 34.0f, r == 0 ? -13.0f : -26.0f, k.afOffset);
+        k.fScale = Number(uPip, "Scale", 1.0f);
+        LOG(LogEaw, Inform, "galactic markers: %s textures %s %s offset %g %g scale %g", kPipNames[r],
+            k.aacTextures[0][0] ? k.aacTextures[0] : "-", k.aacTextures[1][0] ? k.aacTextures[1] : "-", k.afOffset[0],
+            k.afOffset[1], k.fScale);
+    }
     LOG(LogEaw, Inform,
         "galactic markers: name font %s (%u alternates, first %s) %.1f pt offset %.1f text %.1f %.1f %s outline %s "
         "scale %.2f; ring %s scale %.2f alpha %.3f",
         skName.acFont, skName.uFonts, skName.uFonts ? skName.aacFonts[0] : "-", skName.fPoint, skName.fOffsetX,
         skName.afText[0], skName.afText[1], skName.bCenter ? "centred" : "left", skName.bOutline ? "on" : "off",
         skName.fScale, skRing.acTexture[0] ? skRing.acTexture : "-", skRing.fScale, skRing.fAlpha);
+}
+
+void LoadWeather(const FocCampaign::Start& kStart)
+{
+    const FocDatabase::Node uWeather = GalacticMarkers::Component("g_weather");
+    Pair(uWeather, "Offset", -20.0f, -31.0f, safWeatherOffset);
+    sfWeatherScale = Number(uWeather, "Scale", 1.0f);
+    FocMtd::Atlas kAtlas;
+    if (!spIcons || !FocMtd::Load(kAtlasKey, &kAtlas))
+    {
+        LOG(LogEaw, Error, "galactic markers: no icon atlas for the weather icons");
+        return;
+    }
+    unsigned int uMissing = 0;
+    for (unsigned int i = 0; i < suMarks; ++i)
+    {
+        Mark& kMark = spMarks[i];
+        if (!kMark.bShow)
+        {
+            continue;
+        }
+        char acIcon[64];
+        FocNumbers::Trim(FocDatabase::Get(kStart.akPlanets[i].uType, "Encyclopedia_Weather_Icon"), acIcon,
+                         sizeof(acIcon));
+        if (!acIcon[0])
+        {
+            continue;
+        }
+        const FocMtd::Entry* const pEntry = FocMtd::Find(kAtlas, acIcon);
+        if (!pEntry)
+        {
+            ++uMissing;
+            LOG(LogEaw, Warning, "galactic markers: weather icon %s of %s is not in %s", acIcon,
+                FocDatabase::Name(kStart.akPlanets[i].uType), kAtlasKey);
+            continue;
+        }
+        FocMtd::Uv(*pEntry, spIcons->GetWidth(), spIcons->GetHeight(), kMark.afWeatherUv);
+        kMark.afWeatherSize[0] = (float)pEntry->uWidth;
+        kMark.afWeatherSize[1] = (float)pEntry->uHeight;
+        kMark.bWeather = true;
+        ++skStats.uWeather;
+    }
+    FocMtd::Free(&kAtlas);
+    LOG(LogEaw, Inform, "galactic markers: weather icons %u (missing %u) at offset %g %g scale %g",
+        skStats.uWeather, uMissing, safWeatherOffset[0], safWeatherOffset[1], sfWeatherScale);
+}
+
+void LoadPips()
+{
+    FocMtd::Atlas kAtlas;
+    if (!spIcons || !FocMtd::Load(kAtlasKey, &kAtlas))
+    {
+        LOG(LogEaw, Error, "galactic markers: no icon atlas for the level pips");
+        return;
+    }
+    for (unsigned int r = 0; r < 2; ++r)
+    {
+        PipStyle& k = skPips[r];
+        for (unsigned int t = 0; t < 2; ++t)
+        {
+            const FocMtd::Entry* const pEntry = k.aacTextures[t][0] ? FocMtd::Find(kAtlas, k.aacTextures[t]) : 0;
+            k.abHave[t] = pEntry != 0;
+            if (!pEntry)
+            {
+                LOG(LogEaw, Warning, "galactic markers: level pip %s is not in %s",
+                    k.aacTextures[t][0] ? k.aacTextures[t] : "-", kAtlasKey);
+                continue;
+            }
+            FocMtd::Uv(*pEntry, spIcons->GetWidth(), spIcons->GetHeight(), k.aafUv[t]);
+            k.aafSize[t][0] = (float)pEntry->uWidth;
+            k.aafSize[t][1] = (float)pEntry->uHeight;
+        }
+    }
+    FocMtd::Free(&kAtlas);
+}
+
+bool Corrupted(const FocCampaign::Start& kStart, unsigned int uPlanet)
+{
+    const FocDatabase::Object uViewer =
+        kStart.uLocal < kStart.uPlayers ? kStart.akPlayers[kStart.uLocal].uFaction : FocDatabase::kNone;
+    return kStart.akPlanets[uPlanet].iCorruption != -1 && uViewer != FocDatabase::kNone &&
+           FocDatabase::GetBool(uViewer, "Benefits_From_Corruption", false);
+}
+
+int Controller(const GalacticSim::SimPlanet& kPlanet)
+{
+    return kPlanet.iControlPlayer >= 0 ? kPlanet.iControlPlayer : kPlanet.iOwner;
+}
+
+double RoundAway(float f)
+{
+    const double d = JsMath::Trunc(f >= 0.0f ? (double)f + 0.5 : (double)f - 0.5);
+    return d == 0.0 ? 0.0 : d;
+}
+
+void SignedText(double dValue, char* acOut, size_t uSize)
+{
+    acOut[0] = dValue < 0.0 ? 0 : '+';
+    char* const pc = acOut + (dValue < 0.0 ? 0 : 1);
+    char* const pcEnd = acOut + uSize - 1;
+    if (fabs(dValue) < 1e21)
+    {
+        snprintf(pc, (size_t)(pcEnd - pc) + 1, "%.0f", dValue);
+        return;
+    }
+    const std::to_chars_result kResult = std::to_chars(pc, pcEnd, dValue, std::chars_format::scientific);
+    *(kResult.ec == std::errc() ? kResult.ptr : pc) = 0;
+}
+
+double CreditValue(const FocCampaign::Start& kStart, unsigned int uPlanet, bool* pbIncome)
+{
+    *pbIncome = false;
+    if (!GalacticSim::Running() || uPlanet >= GalacticSim::Planets())
+    {
+        return RoundAway(FocDatabase::GetFloat(kStart.akPlanets[uPlanet].uType, "Planet_Credit_Value", 0.0f));
+    }
+    const GalacticSim::SimPlanet& kPlanet = GalacticSim::Planet(uPlanet);
+    const int iLocal = GalacticSim::Local();
+    *pbIncome = (iLocal >= 0 && Controller(kPlanet) == iLocal) || Corrupted(kStart, uPlanet);
+    if (*pbIncome)
+    {
+        return RoundAway(GalacticEconomy::PlanetIncome(uPlanet));
+    }
+    return RoundAway(FocDatabase::GetFloat(
+        kPlanet.uType, kPlanet.bDestroyed ? "Planet_Destroyed_Credit_Value" : "Planet_Credit_Value", 0.0f));
+}
+
+int PipCap(float fAuthored, float fMax)
+{
+    const float fCap = fAuthored < fMax ? fAuthored : fMax;
+    return fCap > 0.0f ? (int)ceilf(fCap) : 0;
+}
+
+void PipCounts(const FocCampaign::Start& kStart, unsigned int uPlanet, int aiCounts[2], int aiCaps[2])
+{
+    const FocDatabase::Object uType = kStart.akPlanets[uPlanet].uType;
+    aiCaps[0] = PipCap(FocDatabase::GetFloat(uType, "Max_Space_Base", 5.0f), 5.0f);
+    aiCaps[1] = PipCap(FocDatabase::GetFloat(uType, "Special_Structures_Land", 3.0f), 9.0f);
+    aiCounts[0] = aiCounts[1] = 0;
+    if (!GalacticSim::Running() || uPlanet >= GalacticSim::Planets())
+    {
+        return;
+    }
+    const GalacticSim::SimPlanet& kPlanet = GalacticSim::Planet(uPlanet);
+    const int iLocal = GalacticSim::Local();
+    const bool bCorrupted = Corrupted(kStart, uPlanet);
+    const bool bAll = (iLocal >= 0 && Controller(kPlanet) == iLocal) || bCorrupted;
+    const FocDatabase::Object uViewer = iLocal >= 0 ? GalacticSim::Player((unsigned int)iLocal).uFaction : FocDatabase::kNone;
+    const float fMinLevel =
+        uViewer != FocDatabase::kNone ? FocDatabase::GetFloat(uViewer, "Minimum_Visible_Base_Level", 1.0f) : 1.0f;
+    int iGroundOwner = -1;
+    int iGroundCount = 0;
+    int iGroundLevel = 0;
+    bool bCounting = true;
+    const unsigned int uObjects = GalacticSim::Objects();
+    for (unsigned int o = 0; o < uObjects; ++o)
+    {
+        const GalacticSim::SimObject& kObject = GalacticSim::ObjectAt(o);
+        if (!kObject.bAlive || kObject.uPlanet != uPlanet || kObject.uKind != FocCampaign::kForceGroundStructure)
+        {
+            continue;
+        }
+        if (!iGroundCount)
+        {
+            iGroundOwner = kObject.iOwner;
+        }
+        ++iGroundCount;
+        if (bCounting && kObject.iOwner == iGroundOwner && ++iGroundLevel == 5)
+        {
+            bCounting = false;
+        }
+    }
+    const int iSpaceOwner =
+        kPlanet.uStation != FocDatabase::kNone ? (kPlanet.iStationOwner >= 0 ? kPlanet.iStationOwner : kPlanet.iOwner) : -1;
+    const bool bGroundBlocked = FocDatabase::GetBool(uType, "Planet_Groundbase_Stealth", false) && iGroundOwner >= 0 &&
+                                iGroundOwner != iLocal && !bCorrupted;
+    const bool bSpaceBlocked = FocDatabase::GetBool(uType, "Planet_Starbase_Stealth", false) && iSpaceOwner >= 0 &&
+                               iSpaceOwner != iLocal && !bCorrupted;
+    const int iSpaceLevel = kPlanet.iStationLevel;
+    const bool bGround =
+        !bGroundBlocked && (bAll || (iGroundOwner >= 0 && iGroundOwner == iLocal) || (float)iGroundLevel >= fMinLevel);
+    const bool bSpace =
+        !bSpaceBlocked && (bAll || (iSpaceOwner >= 0 && iSpaceOwner == iLocal) || (float)iSpaceLevel >= fMinLevel);
+    aiCounts[0] = bSpace ? iSpaceLevel : 0;
+    aiCounts[1] = bGround ? iGroundCount : 0;
 }
 
 void LoadRing()
@@ -245,19 +520,20 @@ unsigned int Name(const FocCampaign::Planet& kPlanet, wchar_t* acOut)
     const wchar_t* const pcText = acId[0] ? FocText::Find(acId, &uLength) : 0;
     if (pcText && uLength)
     {
-        uLength = uLength < kMaxName ? uLength : kMaxName;
+        uLength = uLength < kMaxName - 1 ? uLength : kMaxName - 1;
         memcpy(acOut, pcText, uLength * sizeof(wchar_t));
     }
     else
     {
         const char* const pcName = FocDatabase::Name(kPlanet.uType);
         uLength = 0;
-        while (pcName && pcName[uLength] && uLength < kMaxName)
+        while (pcName && pcName[uLength] && uLength < kMaxName - 1)
         {
             acOut[uLength] = (wchar_t)(unsigned char)pcName[uLength];
             ++uLength;
         }
     }
+    acOut[uLength] = 0;
     CharUpperBuffW(acOut, uLength);
     return uLength;
 }
@@ -306,16 +582,29 @@ void Quad(float fX, float fY, float fW, float fH, const float afUv[4], unsigned 
     }
 }
 
-const char* LabelFace()
+unsigned int LabelLevel(unsigned int uPlanet)
 {
-    return skName.uFonts ? skName.aacFonts[0] : skName.acFont;
+    int aiCounts[2];
+    int aiCaps[2];
+    PipCounts(*spStart, uPlanet, aiCounts, aiCaps);
+    const FocDatabase::Object uConstants = FocDatabase::TheConstants();
+    const float fCount = (float)aiCounts[1];
+    return fCount < FocDatabase::GetFloat(uConstants, "Num_Structures_For_Medium_Planet_Name", 3.0f)  ? 0
+           : fCount < FocDatabase::GetFloat(uConstants, "Num_Structures_For_Large_Planet_Name", 5.0f) ? 1
+                                                                                                      : 2;
 }
 
-void BuildLabels(unsigned int uPixels)
+const char* LabelFace(unsigned int uLevel)
+{
+    return uLevel < skName.uFonts && skName.aacFonts[uLevel][0] ? skName.aacFonts[uLevel] : skName.acFont;
+}
+
+void BuildLabels(unsigned int uPixels, unsigned int uValuePixels)
 {
     suPixels = uPixels;
+    suValuePixels = uValuePixels;
     skStats.uLabels = 0;
-    const char* const pcFace = LabelFace();
+    skStats.uValues = 0;
     const bool bText = GalacticText::Begin();
     for (unsigned int i = 0; i < suMarks; ++i)
     {
@@ -329,12 +618,27 @@ void BuildLabels(unsigned int uPixels)
         GalacticMarkers::OwnerColor(*spStart, i, afRgb);
         wchar_t acName[kMaxName];
         const unsigned int uLength = Name(spStart->akPlanets[i], acName);
-        kMark.bLabel = bText && GalacticText::Add(acName, uLength, pcFace, uPixels, skName.bOutline, afRgb, &kMark.kLabel);
+        kMark.uLevel = LabelLevel(i);
+        kMark.bLabel = bText && GalacticText::Add(acName, uLength, LabelFace(kMark.uLevel), uPixels, skName.bOutline,
+                                                  afRgb, &kMark.kLabel);
         skStats.uLabels += kMark.bLabel ? 1 : 0;
+        kMark.dValue = CreditValue(*spStart, i, &kMark.bIncome);
+        char acValue[48];
+        SignedText(kMark.dValue, acValue, sizeof(acValue));
+        wchar_t acWide[48];
+        unsigned int uValue = 0;
+        for (; acValue[uValue]; ++uValue)
+        {
+            acWide[uValue] = (wchar_t)acValue[uValue];
+        }
+        kMark.bValue = bText && GalacticText::Add(acWide, uValue, skValue.acFont, uValuePixels, skValue.bOutline, afRgb,
+                                                  &kMark.kValue);
+        skStats.uValues += kMark.bValue ? 1 : 0;
     }
     if (bText)
     {
-        GalacticText::End();
+        delete spLabels;
+        spLabels = GalacticText::End();
     }
 }
 
@@ -343,7 +647,7 @@ void BuildLabels(unsigned int uPixels)
 bool GalacticMarkers::OwnerColor(const FocCampaign::Start& kStart, unsigned int uPlanet, float afRgb[3])
 {
     afRgb[0] = afRgb[1] = afRgb[2] = 1.0f;
-    const char* const pcOwner = FocCampaign::DisplayOwner(kStart, uPlanet);
+    const char* const pcOwner = FocCampaign::DisplayOwner(kStart, uPlanet, Owner(kStart, uPlanet));
     const FocDatabase::Object uFaction =
         pcOwner ? FocDatabase::Find(FocDatabase::Factions, pcOwner) : FocDatabase::kNone;
     float af[4];
@@ -356,6 +660,44 @@ bool GalacticMarkers::OwnerColor(const FocCampaign::Start& kStart, unsigned int 
         afRgb[i] = af[i] / 255.0f;
     }
     return true;
+}
+
+unsigned int GalacticMarkers::PlanetName(const FocCampaign::Planet& kPlanet, wchar_t acOut[kMaxPlanetName])
+{
+    return Name(kPlanet, acOut);
+}
+
+void GalacticMarkers::ScreenQuad(float fX, float fY, float fW, float fH, const float afUv[4], unsigned int uColor,
+                                 PrimVertex* pOut)
+{
+    Quad(fX, fY, fW, fH, afUv, uColor, pOut);
+}
+
+const char* GalacticMarkers::Owner(const FocCampaign::Start& kStart, unsigned int uPlanet)
+{
+    return GalacticSim::Running() ? GalacticSim::OwnerName(uPlanet) : kStart.akPlanets[uPlanet].pcOwner;
+}
+
+void GalacticMarkers::Refresh()
+{
+    if (!spMarks || !spStart)
+    {
+        return;
+    }
+    for (unsigned int i = 0; i < suMarks; ++i)
+    {
+        Mark& kMark = spMarks[i];
+        if (!kMark.bShow)
+        {
+            continue;
+        }
+        float afRgb[3];
+        OwnerColor(*spStart, i, afRgb);
+        kMark.uRingColor = GalacticMaterial::Color(afRgb[0], afRgb[1], afRgb[2], skRing.fAlpha);
+    }
+    BuildLabels(suPixels, suValuePixels);
+    LOG(LogEaw, Inform, "galactic markers: owner colours refreshed, rings %u labels %u", skStats.uPlanets,
+        skStats.uLabels);
 }
 
 bool GalacticMarkers::Build(const FocCampaign::Start& kStart, unsigned int uWidth, unsigned int uHeight)
@@ -386,19 +728,26 @@ bool GalacticMarkers::Build(const FocCampaign::Start& kStart, unsigned int uWidt
         kMark.uRingColor = GalacticMaterial::Color(afRgb[0], afRgb[1], afRgb[2], skRing.fAlpha);
         skStats.uRings += sbRing ? 1 : 0;
     }
-    BuildLabels(uPixels);
+    BuildLabels(uPixels, GalacticText::FontPixels(uWidth, uHeight, skValue.fPoint));
+    LoadWeather(kStart);
+    LoadPips();
+    suWeatherLogged = ~0u;
+    suValueLogged = ~0u;
+    suPipsLogged = ~0u;
     if (uNoColor)
     {
         LOG(LogEaw, Warning, "galactic markers: %u planets have an owner without a faction Color, drawn white", uNoColor);
     }
     LOG(LogEaw, Inform, "galactic markers: planets %u labels %u rings %u font %s %u px", skStats.uPlanets,
-        skStats.uLabels, skStats.uRings, LabelFace(), uPixels);
+        skStats.uLabels, skStats.uRings, LabelFace(0), uPixels);
     return true;
 }
 
 void GalacticMarkers::Release()
 {
     GalacticText::Release();
+    delete spLabels;
+    spLabels = 0;
     delete[] spMarks;
     spMarks = 0;
     suMarks = 0;
@@ -406,6 +755,7 @@ void GalacticMarkers::Release()
     sbRing = false;
     spStart = 0;
     suPixels = 0;
+    suValuePixels = 0;
 }
 
 void GalacticMarkers::Draw(const GalacticMath::Matrix& kViewProjection, unsigned int uWidth, unsigned int uHeight,
@@ -416,18 +766,34 @@ void GalacticMarkers::Draw(const GalacticMath::Matrix& kViewProjection, unsigned
         return;
     }
     const unsigned int uPixels = GalacticText::FontPixels(uWidth, uHeight, skName.fPoint);
-    if (spStart && uPixels != suPixels)
+    const unsigned int uValuePixels = GalacticText::FontPixels(uWidth, uHeight, skValue.fPoint);
+    const unsigned int uFilters = FocUi::Filters();
+    const bool bCredits = (uFilters & FocUi::kFilterCredits) != 0;
+    const bool bLevels = (uFilters & FocUi::kFilterLevels) != 0;
+    const bool bWeather = (uFilters & FocUi::kFilterStatus) != 0;
+    bool bStale = false;
+    for (unsigned int i = 0; spStart && !bStale && i < suMarks; ++i)
     {
-        BuildLabels(uPixels);
-        LOG(LogEaw, Inform, "galactic markers: labels %u rebuilt at %u px for %ux%u", skStats.uLabels, uPixels, uWidth,
-            uHeight);
+        bool bIncome = false;
+        bStale = spMarks[i].bShow && ((bCredits && CreditValue(*spStart, i, &bIncome) != spMarks[i].dValue) ||
+                                      LabelLevel(i) != spMarks[i].uLevel);
+    }
+    if (spStart && (uPixels != suPixels || uValuePixels != suValuePixels || bStale))
+    {
+        BuildLabels(uPixels, uValuePixels);
+        LOG(LogEaw, Inform, "galactic markers: labels %u values %u rebuilt at %u/%u px for %ux%u", skStats.uLabels,
+            skStats.uValues, uPixels, uValuePixels, uWidth, uHeight);
     }
     skStats.uLabelsDrawn = 0;
     skStats.uRingsDrawn = 0;
+    skStats.uWeatherDrawn = 0;
+    skStats.uValuesDrawn = 0;
+    skStats.uPipPlanetsDrawn = 0;
+    skStats.uPipsDrawn = 0;
     GalacticMath::Matrix kScreen;
     GalacticMaterial::ScreenProjection(uWidth, uHeight, &kScreen);
     const float fUi = fminf((float)uWidth / 1024.0f, (float)uHeight / 768.0f);
-    RedTexture* const pText = GalacticText::Atlas();
+    RedTexture* const pText = spLabels;
     const float fAtlas = (float)GalacticText::kAtlasSize;
     for (unsigned int i = 0; i < suMarks; ++i)
     {
@@ -465,6 +831,116 @@ void GalacticMarkers::Draw(const GalacticMath::Matrix& kViewProjection, unsigned
             Quad(fX, fY, fW, fH, afUv, 0xFFFFFFFFu, akQuad);
             GalacticMaterial::DrawPrims(false, false, GalacticMaterial::PrimLinear, kScreen, pText, akQuad, 2);
             ++skStats.uLabelsDrawn;
+        }
+        if (bCredits && kMark.bValue && pText)
+        {
+            const GalacticText::Label& k = kMark.kValue;
+            const float fW = (float)k.uWidth * skValue.fScale;
+            const float fH = (float)k.uHeight * skValue.fScale;
+            const float px = afPoint[0] + skValue.afOffset[0] * fUi;
+            const float py = afPoint[1] - skValue.afOffset[1] * fUi;
+            const float fX = floorf(px + 0.5f) + (float)(uWidth % 2) * 0.5f;
+            const float fY = floorf(py - fH * 0.5f + 0.5f) + (float)(uHeight % 2) * 0.5f;
+            const float afUv[4] = { k.uX / fAtlas, k.uY / fAtlas, (k.uX + k.uWidth) / fAtlas,
+                                    (k.uY + k.uHeight) / fAtlas };
+            Quad(fX, fY, fW, fH, afUv, 0xFFFFFFFFu, akQuad);
+            GalacticMaterial::DrawPrims(false, false, GalacticMaterial::PrimLinear, kScreen, pText, akQuad, 2);
+            ++skStats.uValuesDrawn;
+        }
+        if (bLevels && spIcons && FocCampaign::Discovered(*spStart, i))
+        {
+            int aiCounts[2];
+            int aiCaps[2];
+            PipCounts(*spStart, i, aiCounts, aiCaps);
+            float afRgb[3];
+            GalacticMarkers::OwnerColor(*spStart, i, afRgb);
+            float afDim[3];
+            for (unsigned int c = 0; c < 3; ++c)
+            {
+                afDim[c] = (float)((int)floorf(afRgb[c] * 255.0f) >> 1) / 255.0f;
+            }
+            const unsigned int auTint[2] = { GalacticMaterial::Color(afRgb[0], afRgb[1], afRgb[2], 1.0f),
+                                             GalacticMaterial::Color(afDim[0], afDim[1], afDim[2], 1.0f) };
+            unsigned int uDrawn = 0;
+            for (unsigned int r = 0; r < 2; ++r)
+            {
+                const PipStyle& s = skPips[r];
+                const float z = fUi * s.fScale;
+                float dx = 0.0f;
+                for (int p = 0; p < aiCaps[r]; ++p)
+                {
+                    const unsigned int t = p < aiCounts[r] ? 0 : 1;
+                    if (!s.abHave[t])
+                    {
+                        continue;
+                    }
+                    const float fW = s.aafSize[t][0] * z;
+                    const float fH = s.aafSize[t][1] * z;
+                    const float px = afPoint[0] + s.afOffset[0] * fUi + dx;
+                    const float py = afPoint[1] - (s.afOffset[1] - (bCredits ? 11.0f : 0.0f)) * fUi;
+                    Quad(px - fW * 0.5f, py - fH * 0.5f, fW, fH, s.aafUv[t], auTint[t], akQuad);
+                    GalacticMaterial::DrawPrims(false, false, GalacticMaterial::PrimLinear, kScreen, spIcons, akQuad, 2);
+                    dx += fW;
+                    ++uDrawn;
+                }
+            }
+            skStats.uPipsDrawn += uDrawn;
+            skStats.uPipPlanetsDrawn += uDrawn ? 1 : 0;
+        }
+        if (bWeather && kMark.bWeather && spIcons && FocCampaign::Discovered(*spStart, i))
+        {
+            const float z = fUi * sfWeatherScale;
+            const float fW = kMark.afWeatherSize[0] * z;
+            const float fH = kMark.afWeatherSize[1] * z;
+            const float cx = afPoint[0] + safWeatherOffset[0] * fUi;
+            const float cy = afPoint[1] - safWeatherOffset[1] * fUi;
+            Quad(cx - fW * 0.5f, cy - fH * 0.5f, fW, fH, kMark.afWeatherUv, 0xFFFFFFFFu, akQuad);
+            GalacticMaterial::DrawPrims(false, false, GalacticMaterial::PrimLinear, kScreen, spIcons, akQuad, 2);
+            ++skStats.uWeatherDrawn;
+        }
+    }
+    if (skStats.uWeatherDrawn != suWeatherLogged)
+    {
+        suWeatherLogged = skStats.uWeatherDrawn;
+        LOG(LogEaw, Inform, "galactic markers: weather icons drawn %u of %u (filters %u)", skStats.uWeatherDrawn,
+            skStats.uWeather, uFilters);
+    }
+    if (skStats.uValuesDrawn != suValueLogged)
+    {
+        suValueLogged = skStats.uValuesDrawn;
+        LOG(LogEaw, Inform, "galactic markers: credit text drawn %u of %u (filters %u)", skStats.uValuesDrawn,
+            skStats.uValues, uFilters);
+        for (unsigned int i = 0; bCredits && i < suMarks; ++i)
+        {
+            float afPoint[2];
+            if (spMarks[i].bValue && Project(kViewProjection, spMarks[i].afPos, uWidth, uHeight, afPoint))
+            {
+                char acValue[48];
+                SignedText(spMarks[i].dValue, acValue, sizeof(acValue));
+                LOG(LogEaw, Inform, "galactic markers: credit text %s %s (%s, income %.9g)",
+                    FocDatabase::Name(spStart->akPlanets[i].uType), acValue,
+                    spMarks[i].bIncome ? "income" : "credit value",
+                    GalacticSim::Running() ? GalacticEconomy::PlanetIncome(i) : 0.0f);
+            }
+        }
+    }
+    if (skStats.uPipsDrawn != suPipsLogged)
+    {
+        suPipsLogged = skStats.uPipsDrawn;
+        LOG(LogEaw, Inform, "galactic markers: level pips drawn %u on %u of %u planets (filters %u)",
+            skStats.uPipsDrawn, skStats.uPipPlanetsDrawn, skStats.uPlanets, uFilters);
+        for (unsigned int i = 0; bLevels && i < suMarks; ++i)
+        {
+            float afPoint[2];
+            if (spMarks[i].bShow && FocCampaign::Discovered(*spStart, i) &&
+                Project(kViewProjection, spMarks[i].afPos, uWidth, uHeight, afPoint))
+            {
+                int aiCounts[2];
+                int aiCaps[2];
+                PipCounts(*spStart, i, aiCounts, aiCaps);
+                LOG(LogEaw, Inform, "galactic markers: level pips %s space %d of %d ground %d of %d",
+                    FocDatabase::Name(spStart->akPlanets[i].uType), aiCounts[0], aiCaps[0], aiCounts[1], aiCaps[1]);
+            }
         }
     }
     if (!sbLogged)

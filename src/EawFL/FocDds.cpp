@@ -541,6 +541,69 @@ const FocDds::Level& FocDds::At(const Image& kImage, unsigned int uFace, unsigne
     return kImage.akLevels[uFaceUse * kImage.uLevels + uLevelUse];
 }
 
+unsigned int FocDds::Alpha(const Image& kImage, unsigned int uX, unsigned int uY)
+{
+    if (!kImage.uLevels)
+    {
+        return 0;
+    }
+    const Level& k = At(kImage, 0, 0);
+    if (!k.pData || uX >= k.uWidth || uY >= k.uHeight)
+    {
+        return 0;
+    }
+    if (kImage.uFormat == kFormatA8R8G8B8)
+    {
+        const size_t uAt = (size_t)uY * k.uPitch + (size_t)uX * 4 + 3;
+        return uAt < k.uSize ? k.pData[uAt] : 0;
+    }
+    const unsigned int uBlock = kImage.uFormat == kFormatDxt1 ? 8 : 16;
+    const size_t uAt = (size_t)(uY >> 2) * k.uPitch + (size_t)(uX >> 2) * uBlock;
+    if (uAt + uBlock > k.uSize)
+    {
+        return 0;
+    }
+    const unsigned char* const b = k.pData + uAt;
+    const unsigned int uTexel = (uY & 3) * 4 + (uX & 3);
+    if (kImage.uFormat == kFormatDxt1)
+    {
+        const unsigned int c0 = b[0] | (b[1] << 8);
+        const unsigned int c1 = b[2] | (b[3] << 8);
+        const unsigned int uIndex = (b[4 + (uTexel >> 2)] >> ((uTexel & 3) * 2)) & 3;
+        return c0 <= c1 && uIndex == 3 ? 0 : 255;
+    }
+    if (kImage.uFormat == kFormatDxt3)
+    {
+        return ((b[uTexel >> 1] >> ((uTexel & 1) * 4)) & 15) * 17;
+    }
+    if (kImage.uFormat == kFormatDxt5)
+    {
+        const unsigned int a0 = b[0];
+        const unsigned int a1 = b[1];
+        const unsigned int uBit = uTexel * 3;
+        unsigned long long uBits = 0;
+        for (int i = 5; i >= 0; --i)
+        {
+            uBits = (uBits << 8) | b[2 + i];
+        }
+        const unsigned int uIndex = (unsigned int)(uBits >> uBit) & 7;
+        if (uIndex == 0)
+        {
+            return a0;
+        }
+        if (uIndex == 1)
+        {
+            return a1;
+        }
+        if (a0 > a1)
+        {
+            return ((8 - uIndex) * a0 + (uIndex - 1) * a1) / 7;
+        }
+        return uIndex == 6 ? 0 : uIndex == 7 ? 255 : ((6 - uIndex) * a0 + (uIndex - 1) * a1) / 5;
+    }
+    return 255;
+}
+
 void FocDds::Free(Image* pImage)
 {
     if (pImage)

@@ -1,3 +1,4 @@
+#include <windows.h>
 #include <math.h>
 #include <string.h>
 
@@ -20,11 +21,14 @@ namespace
 const unsigned int kMaxFaces = 8;
 const unsigned int kMaxText = 256;
 const unsigned int kPadding = 1;
+const DWORD kMaxSystemFontBytes = 32u * 1024u * 1024u;
+const DWORD kCollectionTag = 0x66637474;
 
 struct OpenFace
 {
     char acName[64];
     FT_Face pFace;
+    unsigned char* pSystemData;
 };
 
 FT_Library spLibrary;
@@ -34,7 +38,6 @@ unsigned int* spPixels;
 unsigned int suShelfX;
 unsigned int suShelfY;
 unsigned int suShelfHeight;
-RedTexture* spAtlas;
 
 void* FtAlloc(FT_Memory, long lSize)
 {
@@ -62,6 +65,144 @@ void* FtRealloc(FT_Memory, long lOld, long lNew, void* p)
 
 FT_MemoryRec_ skMemory = { 0, FtAlloc, FtFree, FtRealloc };
 
+FT_Face Remember(const char* pcName, FT_Face pFace, unsigned char* pSystemData)
+{
+    strcpy(sakFaces[suFaces].acName, pcName);
+    sakFaces[suFaces].pFace = pFace;
+    sakFaces[suFaces].pSystemData = pSystemData;
+    ++suFaces;
+    return pFace;
+}
+
+HFONT SystemHandle(const char* pcFace)
+{
+    return CreateFontA(0, 0, 0, 0, FW_BOLD, 0, 0, 0, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
+                       ANTIALIASED_QUALITY, VARIABLE_PITCH, pcFace);
+}
+
+unsigned char* FontBytes(HDC hDc, DWORD uTable, size_t* puSize)
+{
+    const DWORD uSize = GetFontData(hDc, uTable, 0, 0, 0);
+    if (uSize == GDI_ERROR || uSize == 0 || uSize > kMaxSystemFontBytes)
+    {
+        return 0;
+    }
+    unsigned char* pucData = (unsigned char*)EawAlloc(uSize);
+    if (pucData && GetFontData(hDc, uTable, 0, pucData, uSize) != uSize)
+    {
+        EawFree(pucData);
+        pucData = 0;
+    }
+    *puSize = uSize;
+    return pucData;
+}
+
+long CollectionIndex(const unsigned char* pucData, size_t uSize, const char* pcFamily, bool bBold)
+{
+    FT_Face pFace = 0;
+    if (FT_New_Memory_Face(spLibrary, pucData, (FT_Long)uSize, -1, &pFace) != 0)
+    {
+        return -1;
+    }
+    const FT_Long lFaces = pFace->num_faces;
+    FT_Done_Face(pFace);
+    long lFamily = -1;
+    for (FT_Long i = 0; i < lFaces; ++i)
+    {
+        if (FT_New_Memory_Face(spLibrary, pucData, (FT_Long)uSize, i, &pFace) != 0)
+        {
+            continue;
+        }
+        const bool bFamily = pFace->family_name && _stricmp(pFace->family_name, pcFamily) == 0;
+        const bool bStyle = ((pFace->style_flags & FT_STYLE_FLAG_BOLD) != 0) == bBold;
+        FT_Done_Face(pFace);
+        if (bFamily && bStyle)
+        {
+            return (long)i;
+        }
+        lFamily = bFamily && lFamily < 0 ? (long)i : lFamily;
+    }
+    return lFamily;
+}
+
+unsigned char* SystemFont(const char* pcName, size_t* puSize, long* plWeight, long* plIndex)
+{
+    const int iWeight = FW_BOLD;
+    *plIndex = 0;
+    HDC const hDc = CreateCompatibleDC(0);
+    if (!hDc)
+    {
+        LOG(LogEaw, Error, "galactic text: font %s is not available, CreateCompatibleDC failed (GDI)", pcName);
+        return 0;
+    }
+    HFONT hFont = SystemHandle(pcName);
+    if (!hFont)
+    {
+        LOG(LogEaw, Error, "galactic text: font %s is not available, CreateFontA failed (GDI)", pcName);
+        DeleteDC(hDc);
+        return 0;
+    }
+    HGDIOBJ const hOld = SelectObject(hDc, hFont);
+    char acFace[LF_FACESIZE] = "";
+    if (!GetTextFaceA(hDc, sizeof(acFace), acFace))
+    {
+        acFace[0] = 0;
+    }
+    if (_stricmp(acFace, pcName) != 0 && strcmp(pcName, "Arial") != 0)
+    {
+        HFONT const hArial = SystemHandle("Arial");
+        if (hArial)
+        {
+            SelectObject(hDc, hArial);
+            DeleteObject(hFont);
+            hFont = hArial;
+            LOG(LogEaw, Warning, "galactic text: GDI has no face %s (it offered %s), using Arial", pcName,
+                acFace[0] ? acFace : "none");
+            if (!GetTextFaceA(hDc, sizeof(acFace), acFace))
+            {
+                acFace[0] = 0;
+            }
+        }
+    }
+    TEXTMETRICA kMetrics = {};
+    if (!GetTextMetricsA(hDc, &kMetrics))
+    {
+        kMetrics.tmWeight = iWeight;
+    }
+    *plWeight = (long)kMetrics.tmWeight;
+    size_t uSize = 0;
+    unsigned char* pucData = FontBytes(hDc, kCollectionTag, &uSize);
+    if (pucData)
+    {
+        const long lIndex = CollectionIndex(pucData, uSize, acFace, kMetrics.tmWeight >= FW_SEMIBOLD);
+        if (lIndex >= 0)
+        {
+            *plIndex = lIndex;
+        }
+        else
+        {
+            EawFree(pucData);
+            pucData = 0;
+        }
+    }
+    if (!pucData)
+    {
+        pucData = FontBytes(hDc, 0, &uSize);
+    }
+    if (pucData)
+    {
+        *puSize = uSize;
+    }
+    else
+    {
+        LOG(LogEaw, Error, "galactic text: font %s is not available, GetFontData gave no data (GDI)", pcName);
+    }
+    SelectObject(hDc, hOld);
+    DeleteObject(hFont);
+    DeleteDC(hDc);
+    return pucData;
+}
+
 FT_Face Face(const char* pcName)
 {
     for (unsigned int i = 0; i < suFaces; ++i)
@@ -71,23 +212,46 @@ FT_Face Face(const char* pcName)
             return sakFaces[i].pFace;
         }
     }
-    const FocFont::Face* const pData = FocFont::Find(pcName);
-    if (!pData || suFaces == kMaxFaces || strlen(pcName) >= sizeof(sakFaces[0].acName))
+    if (suFaces == kMaxFaces || strlen(pcName) >= sizeof(sakFaces[0].acName))
     {
         LOG(LogEaw, Error, "galactic text: font %s is not available", pcName);
         return 0;
     }
+    const FocFont::Face* const pData = FocFont::Find(pcName);
+    unsigned char* pSystemData = 0;
+    const unsigned char* pucBytes = 0;
+    size_t uBytes = 0;
+    long lWeight = 0;
+    long lIndex = 0;
+    if (pData)
+    {
+        pucBytes = pData->pData;
+        uBytes = pData->uSize;
+    }
+    else
+    {
+        pSystemData = SystemFont(pcName, &uBytes, &lWeight, &lIndex);
+        if (!pSystemData)
+        {
+            return Remember(pcName, 0, 0);
+        }
+        pucBytes = pSystemData;
+    }
     FT_Face pFace = 0;
-    const FT_Error iError = FT_New_Memory_Face(spLibrary, pData->pData, (FT_Long)pData->uSize, 0, &pFace);
+    const FT_Error iError = FT_New_Memory_Face(spLibrary, pucBytes, (FT_Long)uBytes, lIndex, &pFace);
     if (iError != 0)
     {
         LOG(LogEaw, Error, "galactic text: font %s did not open, FT_New_Memory_Face error %d", pcName, iError);
-        return 0;
+        EawFree(pSystemData);
+        return Remember(pcName, 0, 0);
     }
-    strcpy(sakFaces[suFaces].acName, pcName);
-    sakFaces[suFaces].pFace = pFace;
-    ++suFaces;
-    return pFace;
+    if (pSystemData)
+    {
+        LOG(LogEaw, Inform, "galactic text: %s resolved to %s %s weight %ld face %ld (GDI)", pcName,
+            pFace->family_name ? pFace->family_name : "?", pFace->style_name ? pFace->style_name : "?", lWeight,
+            lIndex);
+    }
+    return Remember(pcName, pFace, pSystemData);
 }
 
 struct Metrics
@@ -189,7 +353,7 @@ void DrawGlyph(FT_Face pFace, const Metrics& kMetrics, wchar_t ch, unsigned int 
 
 unsigned char Byte(float f)
 {
-    return (unsigned char)(f <= 0.0f ? 0 : f >= 255.0f ? 255 : (int)(f + 0.5f));
+    return (unsigned char)(!(f > 0.0f) ? 0 : f >= 255.0f ? 255 : (int)(f + 0.5f));
 }
 
 void Close()
@@ -198,7 +362,12 @@ void Close()
     spPixels = 0;
     for (unsigned int i = 0; i < suFaces; ++i)
     {
-        FT_Done_Face(sakFaces[i].pFace);
+        if (sakFaces[i].pFace)
+        {
+            FT_Done_Face(sakFaces[i].pFace);
+        }
+        EawFree(sakFaces[i].pSystemData);
+        sakFaces[i].pSystemData = 0;
     }
     suFaces = 0;
     if (spLibrary)
@@ -233,13 +402,22 @@ bool Place(unsigned int uWidth, unsigned int uHeight, unsigned int* puX, unsigne
 
 }
 
-unsigned int GalacticText::FontPixels(unsigned int uScreenWidth, unsigned int uScreenHeight, float fPoint)
+unsigned int GalacticText::TextHeight(unsigned int uScreenWidth, unsigned int uScreenHeight)
 {
     const unsigned int uByWidth = (unsigned int)(((unsigned long long)uScreenWidth * 768) / 1024);
-    const unsigned int uHeight = uScreenHeight < uByWidth ? uScreenHeight : uByWidth;
-    const float fDpi = (float)((float)uHeight * 96.0f) * 0.0016666667f;
+    return uScreenHeight < uByWidth ? uScreenHeight : uByWidth;
+}
+
+unsigned int GalacticText::FontPixels(unsigned int uScreenWidth, unsigned int uScreenHeight, float fPoint)
+{
+    return FontPixelsAt(TextHeight(uScreenWidth, uScreenHeight), fPoint);
+}
+
+unsigned int GalacticText::FontPixelsAt(unsigned int uTextHeight, float fPoint)
+{
+    const float fDpi = (float)((float)uTextHeight * 96.0f) * 0.0016666667f;
     const double dPixels = floor((double)(int)fDpi * fPoint / 72.0);
-    return dPixels >= 1.0 ? (unsigned int)dPixels : 1;
+    return dPixels >= (double)kMaxFontPixels ? kMaxFontPixels : dPixels >= 1.0 ? (unsigned int)dPixels : 1;
 }
 
 bool GalacticText::Begin()
@@ -256,6 +434,26 @@ bool GalacticText::Begin()
     memset(spPixels, 0, sizeof(unsigned int) * kAtlasSize * kAtlasSize);
     suShelfX = suShelfY = suShelfHeight = 0;
     return true;
+}
+
+unsigned int GalacticText::Width(const wchar_t* pcText, unsigned int uLength, const char* pcFace, unsigned int uPixels)
+{
+    if (!spLibrary || !pcText || !pcFace)
+    {
+        return 0;
+    }
+    FT_Face const pFace = Face(pcFace);
+    Metrics kMetrics;
+    if (!pFace || !Measure(pFace, uPixels, &kMetrics))
+    {
+        return 0;
+    }
+    unsigned int uTotal = 0;
+    for (unsigned int i = 0; i < uLength; ++i)
+    {
+        uTotal += Advance(pFace, kMetrics, pcText[i]);
+    }
+    return uTotal;
 }
 
 bool GalacticText::Add(const wchar_t* pcText, unsigned int uLength, const char* pcFace, unsigned int uPixels,
@@ -390,15 +588,15 @@ bool GalacticText::Add(const wchar_t* pcText, unsigned int uLength, const char* 
     return true;
 }
 
-bool GalacticText::End()
+RedTexture* GalacticText::End()
 {
-    bool bOk = false;
+    RedTexture* pAtlas = 0;
     if (spPixels)
     {
-        spAtlas = new RedTexture(kAtlasSize, kAtlasSize, RED_FMT_A8R8G8B8, 1, 0, RED_POOL_MANAGED, 0);
+        pAtlas = new RedTexture(kAtlasSize, kAtlasSize, RED_FMT_A8R8G8B8, 1, 0, RED_POOL_MANAGED, 0);
         RedGpuLockedRect kRect;
-        if (spAtlas->m_pTexture &&
-            SUCCEEDED(RedGetBackend().LockRect((RedGpuTexture*)spAtlas->m_pTexture, 0, &kRect, 0)) && kRect.pBits &&
+        if (pAtlas->m_pTexture &&
+            SUCCEEDED(RedGetBackend().LockRect((RedGpuTexture*)pAtlas->m_pTexture, 0, &kRect, 0)) && kRect.pBits &&
             (unsigned int)kRect.Pitch >= kAtlasSize * 4)
         {
             for (unsigned int y = 0; y < kAtlasSize; ++y)
@@ -406,30 +604,22 @@ bool GalacticText::End()
                 memcpy((unsigned char*)kRect.pBits + (size_t)y * kRect.Pitch, spPixels + (size_t)y * kAtlasSize,
                        kAtlasSize * 4);
             }
-            RedGetBackend().UnlockRect((RedGpuTexture*)spAtlas->m_pTexture, 0);
-            bOk = true;
+            RedGetBackend().UnlockRect((RedGpuTexture*)pAtlas->m_pTexture, 0);
         }
         else
         {
             LOG(LogEaw, Error, "galactic text: the text atlas was not created");
-            delete spAtlas;
-            spAtlas = 0;
+            delete pAtlas;
+            pAtlas = 0;
         }
     }
     Close();
-    return bOk;
+    return pAtlas;
 }
 
 void GalacticText::Release()
 {
     Close();
-    delete spAtlas;
-    spAtlas = 0;
-}
-
-RedTexture* GalacticText::Atlas()
-{
-    return spAtlas;
 }
 
 FT_MemoryRec_* GalacticText::FreeTypeMemory()
