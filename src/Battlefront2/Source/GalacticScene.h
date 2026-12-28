@@ -21,6 +21,7 @@ void Draw(unsigned int uWidth, unsigned int uHeight);
 const Stats& GetStats();
 
 void SetSelected(int iPlanet);
+void RefreshOwners();
 int GetSelected();
 bool PlanetBounds(float afMin[2], float afMax[2]);
 float FocusRadius(int iPlanet);

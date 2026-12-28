@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "GalacticRoutes.h"
+#include "GalacticMarkers.h"
 
 #include "EawFL/FocDatabase.h"
 #include "EawFL/FocNumbers.h"
@@ -46,6 +47,7 @@ struct Route
     float afAcross[3];
     float afAlong[3];
     bool bVisible;
+    unsigned int uSource;
     unsigned int uGroup;
     unsigned int uSparkGroup;
     unsigned int uTicks;
@@ -63,6 +65,7 @@ Route* spRoutes;
 unsigned int suRoutes;
 Group sakGroups[kMaxGroups];
 unsigned int suGroups;
+bool sbGroupsFull;
 PrimVertex* spVertices;
 unsigned int suVertexCap;
 float sfZoom;
@@ -137,8 +140,8 @@ FocDatabase::Node Block(FocDatabase::Object uLine, const char* pcStyle)
 
 void MakeLook(const FocCampaign::Start& kStart, const FocCampaign::Route& kRoute, Look* pLook)
 {
-    const char* const pcA = FocCampaign::ConnectionOwner(kStart, kRoute.uA);
-    const char* const pcB = FocCampaign::ConnectionOwner(kStart, kRoute.uB);
+    const char* const pcA = FocCampaign::ConnectionOwner(kStart, kRoute.uA, GalacticMarkers::Owner(kStart, kRoute.uA));
+    const char* const pcB = FocCampaign::ConnectionOwner(kStart, kRoute.uB, GalacticMarkers::Owner(kStart, kRoute.uB));
     const char* const pcViewer =
         kStart.uLocal < kStart.uPlayers ? FocDatabase::Name(kStart.akPlayers[kStart.uLocal].uFaction) : 0;
     char acLine[64];
@@ -210,11 +213,32 @@ unsigned int GroupOf(RedTexture* pTexture, bool bAdditive, bool bSpark)
     }
     if (suGroups == kMaxGroups)
     {
+        if (!sbGroupsFull)
+        {
+            sbGroupsFull = true;
+            LOG(LogEaw, Warning, "galactic routes: more than %u texture and blend batches, the rest are not drawn",
+                kMaxGroups);
+        }
         return kMaxGroups;
     }
     const Group kGroup = { pTexture, bAdditive, bSpark };
     sakGroups[suGroups] = kGroup;
     return suGroups++;
+}
+
+void Regroup(const FocCampaign::Start& kStart, Route& kRoute)
+{
+    if (!kRoute.kLook.bDrawable)
+    {
+        LOG(LogEaw, Warning, "galactic routes: route %s has a render mode with no port, not drawn",
+            FocDatabase::Name(kStart.akRoutes[kRoute.uSource].uType));
+        kRoute.uGroup = kRoute.uSparkGroup = kMaxGroups;
+        return;
+    }
+    RedTexture* const pLane = Texture(kRoute.kLook.acTexture);
+    RedTexture* const pSpark = Texture(kRoute.kLook.acSpark);
+    kRoute.uGroup = pLane ? GroupOf(pLane, kRoute.kLook.bAdditive, false) : kMaxGroups;
+    kRoute.uSparkGroup = pSpark ? GroupOf(pSpark, true, true) : kMaxGroups;
 }
 
 void Axes(Route& kRoute)
@@ -331,13 +355,16 @@ bool GalacticRoutes::Build(const FocCampaign::Start& kStart)
     sbLogged = false;
     sfZoom = 0.0f;
     suGroups = 0;
-    suRoutes = 0;
+    sbGroupsFull = false;
+    suRoutes = kStart.uRoutes;
     spRoutes = new Route[kStart.uRoutes ? kStart.uRoutes : 1];
+    unsigned int uDrawable = 0;
     for (unsigned int r = 0; r < kStart.uRoutes; ++r)
     {
         const FocCampaign::Route& kSource = kStart.akRoutes[r];
-        Route& kRoute = spRoutes[suRoutes];
+        Route& kRoute = spRoutes[r];
         memset(&kRoute, 0, sizeof(kRoute));
+        kRoute.uSource = r;
         MakeLook(kStart, kSource, &kRoute.kLook);
         for (int k = 0; k < 3; ++k)
         {
@@ -349,24 +376,31 @@ bool GalacticRoutes::Build(const FocCampaign::Start& kStart)
         Axes(kRoute);
         kRoute.bVisible = FocCampaign::Discovered(kStart, kSource.uA) && FocCampaign::Discovered(kStart, kSource.uB);
         skStats.uGated += kRoute.bVisible ? 1 : 0;
-        if (!kRoute.kLook.bDrawable)
-        {
-            LOG(LogEaw, Warning, "galactic routes: route %s has a render mode with no port, not drawn",
-                FocDatabase::Name(kSource.uType));
-            continue;
-        }
-        RedTexture* const pLane = Texture(kRoute.kLook.acTexture);
-        RedTexture* const pSpark = Texture(kRoute.kLook.acSpark);
-        kRoute.uGroup = pLane ? GroupOf(pLane, kRoute.kLook.bAdditive, false) : kMaxGroups;
-        kRoute.uSparkGroup = pSpark ? GroupOf(pSpark, true, true) : kMaxGroups;
-        ++suRoutes;
+        Regroup(kStart, kRoute);
+        uDrawable += kRoute.kLook.bDrawable ? 1 : 0;
     }
     skStats.uRoutes = kStart.uRoutes;
     suVertexCap = (suRoutes ? suRoutes : 1) * kSparks * 6;
     spVertices = new PrimVertex[suVertexCap];
     LOG(LogEaw, Inform, "galactic routes: %u routes, %u with both ends discovered, %u drawable, %u batches",
-        kStart.uRoutes, skStats.uGated, suRoutes, suGroups);
+        kStart.uRoutes, skStats.uGated, uDrawable, suGroups);
     return true;
+}
+
+void GalacticRoutes::Refresh(const FocCampaign::Start& kStart)
+{
+    unsigned int uDrawable = 0;
+    suGroups = 0;
+    sbGroupsFull = false;
+    for (unsigned int i = 0; i < suRoutes; ++i)
+    {
+        Route& kRoute = spRoutes[i];
+        MakeLook(kStart, kStart.akRoutes[kRoute.uSource], &kRoute.kLook);
+        Regroup(kStart, kRoute);
+        uDrawable += kRoute.kLook.bDrawable ? 1 : 0;
+    }
+    LOG(LogEaw, Inform, "galactic routes: owner styles refreshed, %u routes, %u drawable, %u batches", suRoutes,
+        uDrawable, suGroups);
 }
 
 void GalacticRoutes::Release()

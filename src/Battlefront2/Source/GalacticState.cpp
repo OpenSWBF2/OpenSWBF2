@@ -1,11 +1,13 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include <time.h>
 #include <windows.h>
 
 #include "GalacticState.h"
 
 #include "CommandLine.h"
 #include "FocLua.h"
+#include "FocUi.h"
 #include "GalacticCamera.h"
 #include "GalacticCensus.h"
 #include "GalacticCursor.h"
@@ -22,6 +24,9 @@
 #include "EawFL/FocInstall.h"
 #include "EawFL/FocText.h"
 #include "EawFL/FocVfs.h"
+#include "EawFL/GalacticClock.h"
+#include "EawFL/GalacticRandom.h"
+#include "EawFL/GalacticSim.h"
 #include "RedEngineFL/Graphics/PC/pcRedRenderer.h"
 #include "RedEngineFL/Graphics/PC/pcRedTexture.h"
 #include "RedEngineFL/Graphics/RedColor.h"
@@ -47,6 +52,10 @@ bool sbEscapeDown;
 bool sbFromShell;
 bool sbFailed;
 unsigned int suEawFailures;
+unsigned long long suClockValue;
+unsigned long long suClockRemainder;
+bool sbClockMarked;
+unsigned int suOwnerSerial;
 char sacCampaign[128];
 const char* spcLanguage = "";
 
@@ -104,6 +113,7 @@ bool LoadData()
     LOG(LogEaw, Inform, "galactic enter campaign %s faction %s from %s: planets %u routes %u players %u",
         FocDatabase::Name(spStart->uCampaign), FocDatabase::Name(spStart->uFaction),
         sbFromShell ? "the shell" : "the command line", spStart->uPlanets, spStart->uRoutes, spStart->uPlayers);
+    FocCampaign::LogStart(*spStart);
     strncpy(sacCampaign, FocDatabase::Name(spStart->uCampaign), sizeof(sacCampaign) - 1);
     const unsigned int uLanguage = FocText::FromGameLanguage(RedLocalizeDB::GetLanguageID());
     if (!FocText::Load(uLanguage))
@@ -255,11 +265,16 @@ void UpdateInput(float fSeconds)
     if (kScroll.bFeeds)
     {
         const bool bClick = (pMouse->m_uiPressedButtons & 1) != 0;
-        const int iWheel = pMouse->m_dZ > 0 ? 1 : pMouse->m_dZ < 0 ? -1 : 0;
-        if (bClick || iWheel)
+        const int iWheel = FocUiSlice::IsOpen() ? 0 : pMouse->m_dZ > 0 ? 1 : pMouse->m_dZ < 0 ? -1 : 0;
+        const bool bUi = bClick && FocUi::HitTest((int)fX, (int)fY, 0);
+        if ((pMouse->m_uiPressedButtons & 2) != 0)
+        {
+            FocUi::HitTest((int)fX, (int)fY, 1);
+        }
+        if ((bClick && !bUi) || iWheel)
         {
             const int iPicked = GalacticScene::Pick(fX, fY, uBackW, uBackH);
-            if (bClick)
+            if (bClick && !bUi)
             {
                 Click(iPicked);
             }
@@ -273,8 +288,86 @@ void UpdateInput(float fSeconds)
     GalacticCursor::Update(fSeconds);
 }
 
+void LogReferenceDraws()
+{
+    const unsigned int uSaved = GalacticRandom::State();
+    const unsigned int uDraws = GalacticRandom::Draws();
+    char acLine[256] = {};
+    int iLen = 0;
+    for (unsigned int i = 0; i < 16; ++i)
+    {
+        const int iWrote = snprintf(acLine + iLen, sizeof(acLine) - iLen, " %u", GalacticRandom::Next());
+        if (iWrote < 0 || iWrote >= (int)sizeof(acLine) - iLen)
+        {
+            break;
+        }
+        iLen += iWrote;
+    }
+    LOG(LogEaw, Inform, "galactic random next%s", acLine);
+    GalacticRandom::Restore(uSaved, uDraws);
+    const unsigned int kauCounts[] = {1, 2, 3, 4, 5, 32767};
+    iLen = 0;
+    for (unsigned int i = 0; i < sizeof(kauCounts) / sizeof(kauCounts[0]); ++i)
+    {
+        const int iWrote = snprintf(acLine + iLen, sizeof(acLine) - iLen, " %u", GalacticRandom::Index(kauCounts[i]));
+        if (iWrote < 0 || iWrote >= (int)sizeof(acLine) - iLen)
+        {
+            break;
+        }
+        iLen += iWrote;
+    }
+    LOG(LogEaw, Inform, "galactic random index%s state %u", acLine, GalacticRandom::State());
+    GalacticRandom::Restore(uSaved, uDraws);
+}
+
+long long ClockMicroseconds()
+{
+    const unsigned long long uValue = GameState::GetSystemTimeBase()->_iValue;
+    if (!sbClockMarked)
+    {
+        sbClockMarked = true;
+        suClockValue = uValue;
+        suClockRemainder = 0;
+        return 0;
+    }
+    const unsigned long long uPerSecond = PblTimeBase::_iTicksPerSecond << PblTimeBase::TICK_SHIFT;
+    unsigned long long uDelta = uValue > suClockValue ? uValue - suClockValue : 0;
+    suClockValue = uValue;
+    if (uDelta > uPerSecond / 10)
+    {
+        uDelta = uPerSecond / 10;
+        suClockRemainder = 0;
+    }
+    const unsigned long long uScaled = uDelta * 1000000ull + suClockRemainder;
+    suClockRemainder = uScaled % uPerSecond;
+    return (long long)(uScaled / uPerSecond);
+}
+
+void BeginSim()
+{
+    sbClockMarked = false;
+    suOwnerSerial = 0;
+    const unsigned int uSeed = gSeedSet ? gSeed : (unsigned int)time(0);
+    const bool bVerbose = gUiDumpDir[0] != 0;
+    if (!GalacticSim::Begin(spStart, uSeed, (unsigned int)gEawSpeed, bVerbose))
+    {
+        Fail(5);
+        return;
+    }
+    if (UiDump::GalacticDriving())
+    {
+        GalacticClock::SetDriverHold(true);
+    }
+    LOG(LogEaw, Inform, "galactic seed %u (%s)", uSeed, gSeedSet ? "from -seed" : "from the time");
+    if (bVerbose)
+    {
+        LogReferenceDraws();
+    }
+}
+
 void FreeData()
 {
+    GalacticSim::End();
     if (spStart)
     {
         EawFree(spStart);
@@ -313,6 +406,18 @@ void GameState::GalacticState::Enter()
     if (LoadData())
     {
         BuildScene();
+        if (!sbFailed)
+        {
+            BeginSim();
+        }
+        if (!sbFailed)
+        {
+            FocUi::Build(RedRenderer::m_d3dpp.BackBufferWidth, RedRenderer::m_d3dpp.BackBufferHeight,
+                         GalacticSim::Local());
+            FocUiSlice::Build();
+            FocUiBar::Build();
+            FocUiTray::Build();
+        }
     }
     GameMemory::ReleaseTempHeap();
     RedHeapCapCloseWindow();
@@ -352,7 +457,16 @@ void GameState::GalacticState::Update(float, float fSystemDeltaTime)
     }
     sbEscapeDown = bEscape;
     UpdateInput(fSystemDeltaTime);
+    GalacticSim::Update(ClockMicroseconds());
+    if (GalacticSim::OwnerSerial() != suOwnerSerial)
+    {
+        suOwnerSerial = GalacticSim::OwnerSerial();
+        LOG(LogEaw, Inform, "galactic owners changed (serial %u), refreshing the map colours", suOwnerSerial);
+        GalacticScene::RefreshOwners();
+    }
     GalacticScene::Update(fSystemDeltaTime);
+    FocUiBar::Update(fSystemDeltaTime);
+    FocUiTray::Update();
 
     if (!RedRenderer::BeginFrame())
     {
@@ -361,6 +475,10 @@ void GameState::GalacticState::Update(float, float fSystemDeltaTime)
     RedRenderer::pcClear(7, RedColor::BLACK, 1.0f, 0);
     RedGetBackend().BeginScene();
     GalacticScene::Draw(RedRenderer::m_d3dpp.BackBufferWidth, RedRenderer::m_d3dpp.BackBufferHeight);
+    FocUi::Draw(RedRenderer::m_d3dpp.BackBufferWidth, RedRenderer::m_d3dpp.BackBufferHeight);
+    FocUiBar::Draw(RedRenderer::m_d3dpp.BackBufferWidth, RedRenderer::m_d3dpp.BackBufferHeight);
+    FocUiTray::Draw(RedRenderer::m_d3dpp.BackBufferWidth, RedRenderer::m_d3dpp.BackBufferHeight);
+    FocUiSlice::Draw(RedRenderer::m_d3dpp.BackBufferWidth, RedRenderer::m_d3dpp.BackBufferHeight);
     RedGetBackend().EndScene();
     RedRenderer::EndFrame();
 }
@@ -374,6 +492,10 @@ void GameState::GalacticCleanup()
 {
     RedInputManager::ClearSynthetic();
     GalacticCursor::Release();
+    UiDump::EndGalacticWidgets();
+    FocUiTray::Release();
+    FocUiBar::Release();
+    FocUi::Release();
     GalacticScene::Release();
     GalacticMaterial::Shutdown();
     FreeData();

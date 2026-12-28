@@ -2,21 +2,23 @@
 
 #include "EawFL/EawCore.h"
 #include "EawFL/FocNumbers.h"
+#include "EawFL/GalacticTypes.h"
 
+#include <float.h>
 #include <string.h>
 
 namespace
 {
 using FocDatabase::kNone;
 using FocDatabase::Object;
+using GalacticTypes::Allied;
 
-const unsigned int kMaxRecords = 8192;
 const unsigned int kMaxTupleFields = 8;
 const unsigned int kMaxEffectDepth = 8;
 const unsigned int kMaxForceDepth = 64;
 const size_t kTokenSize = 256;
 
-enum ForceKind
+enum TypeKind
 {
     kKindNone,
     kKindSkip,
@@ -28,39 +30,9 @@ enum ForceKind
     kKindStarship
 };
 
-enum Holder
-{
-    kHolderGround,
-    kHolderOrbital,
-    kHolderGarrison
-};
-
-struct Held
-{
-    unsigned int uPlanet;
-    unsigned int uHolder;
-    Object uType;
-    Object uOwner;
-};
-
-struct Fleet
-{
-    unsigned int uPlanet;
-    Object uOwner;
-    Object uType;
-    Object uCarries;
-};
-
 struct Work
 {
-    Held akHeld[kMaxRecords];
-    unsigned int uHeld;
-    Fleet akFleets[kMaxRecords];
-    unsigned int uFleets;
-    Object auStation[FocCampaign::kMaxPlanets];
-    Object auStationOwner[FocCampaign::kMaxPlanets];
     float afSpaceLevel[FocCampaign::kMaxPlanets];
-    bool bFull;
     unsigned char* pcStealth;
     unsigned int uStealth;
 };
@@ -85,6 +57,7 @@ struct Limits
     bool bManyFields;
     bool bManyRoutes;
     bool bManyPlayers;
+    bool bManySpecials;
 };
 
 Limits sLimits;
@@ -314,21 +287,12 @@ Object Neutral()
     return kNone;
 }
 
-bool Allied(Object uA, Object uB)
-{
-    if (uA == uB)
-    {
-        return true;
-    }
-    return uA != kNone && uB != kNone && ListHas(uA, "Allies", FocDatabase::Name(uB));
-}
-
-ForceKind KindOf(Object uType)
+TypeKind KindOf(Object uType)
 {
     static const struct
     {
         const char* pcFlag;
-        ForceKind eKind;
+        TypeKind eKind;
     } kKinds[] = {
         {"DUMMY_GROUND_BASE", kKindSkip},
         {"DUMMY_STAR_BASE", kKindStation},
@@ -411,61 +375,71 @@ bool SurfaceReachable(const FocCampaign::Planet& kPlanet)
     return FocDatabase::GetBool(kPlanet.uType, "Planet_Surface_Accessible", true);
 }
 
-bool AddHeld(Work& kWork, unsigned int uPlanet, unsigned int uHolder, Object uType, Object uOwner)
+int AddForce(FocCampaign::Start& kStart, unsigned int uPlanet, unsigned int uKind, Object uType, Object uCarries,
+             Object uOwner)
 {
-    if (kWork.uHeld == kMaxRecords)
+    if (kStart.uForces == FocCampaign::kMaxForces)
     {
-        kWork.bFull = true;
-        return false;
+        ++kStart.uForcesRefused;
+        return -1;
     }
-    const Held kHeld = {uPlanet, uHolder, uType, uOwner};
-    kWork.akHeld[kWork.uHeld++] = kHeld;
-    return true;
+    const FocCampaign::Force kForce = {uPlanet, uKind, uType, uCarries, uOwner, -1};
+    kStart.akForces[kStart.uForces] = kForce;
+    return (int)kStart.uForces++;
 }
 
-void AddFleet(Work& kWork, unsigned int uPlanet, Object uOwner, Object uType, Object uCarries)
+Object Shown(const FocCampaign::Force& kForce)
 {
-    if (kWork.uFleets == kMaxRecords)
-    {
-        kWork.bFull = true;
-        return;
-    }
-    const Fleet kFleet = {uPlanet, uOwner, uType, uCarries};
-    kWork.akFleets[kWork.uFleets++] = kFleet;
+    return kForce.uCarries != kNone ? kForce.uCarries : kForce.uType;
 }
 
-void PlaceForce(Work& kWork, const FocCampaign::Planet& kPlanet, unsigned int uPlanet, Object uOwner, Object uType,
-                Object* auSeen, unsigned int uDepth)
+int StationLevel(FocCampaign::Start& kStart, Object uType, float fLevel)
 {
-    const ForceKind eKind = KindOf(uType);
+    if (fLevel >= 0.0f && fLevel <= (float)FocCampaign::kMaxStationLevel)
+    {
+        return (int)fLevel;
+    }
+    const int iLevel = fLevel > (float)FocCampaign::kMaxStationLevel ? FocCampaign::kMaxStationLevel : 0;
+    EawLog("campaign %s: %s Base_Level %g outside 0..%d, %d kept", FocDatabase::Name(kStart.uCampaign),
+           FocDatabase::Name(uType), fLevel, FocCampaign::kMaxStationLevel, iLevel);
+    return iLevel;
+}
+
+int PlaceForce(FocCampaign::Start& kStart, Work& kWork, unsigned int uPlanet, Object uOwner, Object uType,
+               Object* auSeen, unsigned int uDepth)
+{
+    FocCampaign::Planet& kPlanet = kStart.akPlanets[uPlanet];
+    const TypeKind eKind = KindOf(uType);
     const bool bOpen = SurfaceReachable(kPlanet);
     for (unsigned int i = 0; i < uDepth; ++i)
     {
         if (auSeen[i] == uType)
         {
-            return;
+            return -1;
         }
     }
     if ((!bOpen && (eKind == kKindSkip || eKind == kKindGroundStructure)) || uDepth >= kMaxForceDepth)
     {
-        return;
+        return -1;
     }
     auSeen[uDepth] = uType;
+    int iRecord = -1;
     if (eKind == kKindStation)
     {
-        kWork.auStation[uPlanet] = uType;
-        kWork.auStationOwner[uPlanet] = uOwner;
+        kPlanet.uStation = uType;
+        kPlanet.uStationOwner = uOwner;
         kWork.afSpaceLevel[uPlanet] = FocDatabase::GetFloat(uType, "Base_Level", 0.0f);
+        kPlanet.iStationLevel = StationLevel(kStart, uType, kWork.afSpaceLevel[uPlanet]);
     }
     else if (eKind == kKindGroundStructure)
     {
-        AddHeld(kWork, uPlanet, kHolderGround, uType, uOwner);
+        iRecord = AddForce(kStart, uPlanet, FocCampaign::kForceGroundStructure, uType, kNone, uOwner);
     }
     else if (eKind == kKindOrbitalStructure)
     {
         if (!(kWork.afSpaceLevel[uPlanet] > 5.0f))
         {
-            AddHeld(kWork, uPlanet, kHolderOrbital, uType, uOwner);
+            iRecord = AddForce(kStart, uPlanet, FocCampaign::kForceOrbitalStructure, uType, kNone, uOwner);
         }
     }
     else if (eKind == kKindCompany)
@@ -485,81 +459,86 @@ void PlaceForce(Work& kWork, const FocCampaign::Planet& kPlanet, unsigned int uP
             return true;
         });
         bool bHostile = false;
-        for (unsigned int f = 0; f < kWork.uFleets; ++f)
+        unsigned int uSurface = 0;
+        for (unsigned int f = 0; f < kStart.uForces; ++f)
         {
-            const Fleet& kFleet = kWork.akFleets[f];
-            const Object uShown = kFleet.uCarries != kNone ? kFleet.uCarries : kFleet.uType;
-            if (kFleet.uPlanet == uPlanet && !Allied(kFleet.uOwner, uOwner) && !Stealth(kWork, uShown, 0))
+            const FocCampaign::Force& kForce = kStart.akForces[f];
+            if (kForce.uPlanet != uPlanet)
+            {
+                continue;
+            }
+            if (kForce.uKind == FocCampaign::kForceFleet && !Allied(kForce.uOwner, uOwner) &&
+                !Stealth(kWork, Shown(kForce), 0))
             {
                 bHostile = true;
             }
-        }
-        const bool bOrbit = bAlwaysOrbit && (Stealth(kWork, uType, 0) || !bHostile);
-        unsigned int uSurface = 0;
-        for (unsigned int h = 0; h < kWork.uHeld; ++h)
-        {
-            const Held& kHeld = kWork.akHeld[h];
-            if (kHeld.uPlanet == uPlanet && kHeld.uHolder == kHolderGarrison && !Stealth(kWork, kHeld.uType, 0))
+            if (kForce.uKind == FocCampaign::kForceGarrison && !Stealth(kWork, kForce.uType, 0))
             {
                 ++uSurface;
             }
         }
+        const bool bOrbit = bAlwaysOrbit && (Stealth(kWork, uType, 0) || !bHostile);
         const float fMax = FocDatabase::GetFloat(FocDatabase::TheConstants(), "Max_Ground_Forces_On_Planet", 10.0f);
         if (bOpen && !bOrbit && (float)uSurface < fMax)
         {
-            AddHeld(kWork, uPlanet, kHolderGarrison, uType, uOwner);
+            iRecord = AddForce(kStart, uPlanet, FocCampaign::kForceGarrison, uType, kNone, uOwner);
         }
         else
         {
-            AddFleet(kWork, uPlanet, uOwner, uTransport != kNone ? uTransport : uType, uType);
+            iRecord = AddForce(kStart, uPlanet, FocCampaign::kForceFleet, uTransport != kNone ? uTransport : uType,
+                               uType, uOwner);
         }
     }
     else if (eKind == kKindSquadron || eKind == kKindStarship)
     {
-        AddFleet(kWork, uPlanet, uOwner, uType, kNone);
+        iRecord = AddForce(kStart, uPlanet, FocCampaign::kForceFleet, uType, kNone, uOwner);
     }
     const Object uExtra = Type(Str(uType, "Create_Additional_Object"));
     if (uExtra != kNone)
     {
-        PlaceForce(kWork, kPlanet, uPlanet, uOwner, uExtra, auSeen, uDepth + 1);
+        PlaceForce(kStart, kWork, uPlanet, uOwner, uExtra, auSeen, uDepth + 1);
     }
+    return iRecord;
 }
 
-Object Controller(Work& kWork, const FocCampaign::Planet& kPlanet, unsigned int uPlanet, Object uNeutral)
+Object Controller(const FocCampaign::Start& kStart, Work& kWork, unsigned int uPlanet, Object uNeutral,
+                  unsigned int* puBy)
 {
-    for (unsigned int h = 0; h < kWork.uHeld; ++h)
+    const FocCampaign::Planet& kPlanet = kStart.akPlanets[uPlanet];
+    const unsigned int auHolders[] = {FocCampaign::kForceGroundStructure, FocCampaign::kForceGarrison};
+    for (unsigned int k = 0; k < 2; ++k)
     {
-        if (kWork.akHeld[h].uPlanet == uPlanet && kWork.akHeld[h].uHolder == kHolderGround)
+        for (unsigned int f = 0; f < kStart.uForces; ++f)
         {
-            return kWork.akHeld[h].uOwner;
-        }
-    }
-    for (unsigned int h = 0; h < kWork.uHeld; ++h)
-    {
-        if (kWork.akHeld[h].uPlanet == uPlanet && kWork.akHeld[h].uHolder == kHolderGarrison)
-        {
-            return kWork.akHeld[h].uOwner;
+            if (kStart.akForces[f].uPlanet == uPlanet && kStart.akForces[f].uKind == auHolders[k])
+            {
+                *puBy = k == 0 ? FocCampaign::kByBase : FocCampaign::kByTroops;
+                return kStart.akForces[f].uOwner;
+            }
         }
     }
     const Object uOwner = Faction(kPlanet.pcOwner);
-    if (kWork.auStation[uPlanet] != kNone && kWork.afSpaceLevel[uPlanet] > 0.0f)
+    if (kPlanet.uStation != kNone && kWork.afSpaceLevel[uPlanet] > 0.0f)
     {
-        return kWork.auStationOwner[uPlanet] != kNone ? kWork.auStationOwner[uPlanet] : uOwner;
+        *puBy = FocCampaign::kByStarbase;
+        return kPlanet.uStationOwner != kNone ? kPlanet.uStationOwner : uOwner;
     }
     if (!SurfaceReachable(kPlanet))
     {
-        for (unsigned int f = 0; f < kWork.uFleets; ++f)
+        for (unsigned int f = 0; f < kStart.uForces; ++f)
         {
-            const Fleet& kFleet = kWork.akFleets[f];
-            const Object uShown = kFleet.uCarries != kNone ? kFleet.uCarries : kFleet.uType;
-            if (kFleet.uPlanet == uPlanet && kFleet.uOwner != kNone && !Stealth(kWork, uShown, 0))
+            const FocCampaign::Force& kForce = kStart.akForces[f];
+            if (kForce.uPlanet == uPlanet && kForce.uKind == FocCampaign::kForceFleet && kForce.uOwner != kNone &&
+                !Stealth(kWork, Shown(kForce), 0))
             {
-                return kFleet.uOwner;
+                *puBy = FocCampaign::kByOrbit;
+                return kForce.uOwner;
             }
         }
     }
     if (FocDatabase::GetBool(kPlanet.uType, "Planet_Retains_Residual_Influence", true) && uOwner != kNone)
     {
+        *puBy = uOwner == uNeutral ? FocCampaign::kByNeutral : FocCampaign::kByResidual;
         return uOwner;
     }
     float fLeaning = FocDatabase::GetFloat(kPlanet.uType, "Political_Control", 0.0f);
@@ -567,8 +546,10 @@ Object Controller(Work& kWork, const FocCampaign::Planet& kPlanet, unsigned int 
     const Object uLeaning = Faction(Str(kPlanet.uType, "Political_Faction"));
     if (fLeaning > 0.0f && uLeaning != kNone)
     {
+        *puBy = FocCampaign::kByLeaning;
         return uLeaning;
     }
+    *puBy = FocCampaign::kByNeutral;
     return uNeutral;
 }
 
@@ -683,6 +664,143 @@ void Discover(FocCampaign::Start& kStart, FocCampaign::Player& kPlayer)
     }
 }
 
+bool FactionText(Object uCampaign, const char* pcTag, Object uFaction, char* acOut, size_t uSize)
+{
+    bool bFound = false;
+    acOut[0] = 0;
+    ForEachTuple(uCampaign, pcTag, [&](const Tuple& kTuple) {
+        if (!bFound && SameNoCase(kTuple.aacField[0], FocDatabase::Name(uFaction)))
+        {
+            bFound = true;
+            if (kTuple.uCount > 1)
+            {
+                strncpy(acOut, kTuple.aacField[1], uSize - 1);
+                acOut[uSize - 1] = 0;
+            }
+        }
+    });
+    return bFound;
+}
+
+double JsNumber(const char* pcText)
+{
+    double dValue = 0.0;
+    if (!StrictNumber(pcText, &dValue) || dValue != dValue)
+    {
+        return 0.0;
+    }
+    return dValue;
+}
+
+int ToInt(double dValue)
+{
+    if (dValue >= 2147483647.0)
+    {
+        return 2147483647;
+    }
+    if (dValue <= -2147483648.0)
+    {
+        return (-2147483647 - 1);
+    }
+    return (int)dValue;
+}
+
+double FactionNumber(Object uCampaign, const char* pcTag, Object uFaction, double dDefault)
+{
+    char acValue[kTokenSize];
+    return FactionText(uCampaign, pcTag, uFaction, acValue, sizeof(acValue)) ? JsNumber(acValue) : dDefault;
+}
+
+const char* const kDifficultyFile = "DATA\\XML\\DIFFICULTYADJUSTMENTS.XML";
+const char* const kNormalDifficulty = "Normal_Default";
+
+float NodeNumber(FocDatabase::Node uNode, const char* pcTag)
+{
+    const FocDatabase::Node uChild = FocDatabase::NodeChild(uNode, pcTag);
+    if (uChild == kNone)
+    {
+        return 1.0f;
+    }
+    double dValue = 0.0;
+    if (!StrictNumber(FocDatabase::NodeText(uChild), &dValue) || !(dValue >= 0.0) || dValue > FLT_MAX)
+    {
+        EawLog("difficulty %s: %s '%s' is not a number from 0 to %g, using 1", FocDatabase::NodeName(uNode), pcTag,
+               FocDatabase::NodeText(uChild), FLT_MAX);
+        return 1.0f;
+    }
+    return (float)dValue;
+}
+
+bool ReadDifficulty(const char* pcName, FocCampaign::Difficulty* pOut)
+{
+    pOut->fCreditMultiplier = 1.0f;
+    pOut->fBuildTimeMultiplier = 1.0f;
+    const FocDatabase::Node uRoot = FocDatabase::FileRoot(kDifficultyFile);
+    for (FocDatabase::Node n = FocDatabase::FirstChild(uRoot); uRoot != kNone && n != kNone;
+         n = FocDatabase::NextSibling(n))
+    {
+        if (SameNoCase(FocDatabase::NodeTag(n), "Difficulty_Adjustment") && SameNoCase(FocDatabase::NodeName(n), pcName))
+        {
+            pOut->fCreditMultiplier = NodeNumber(n, "Credit_Multiplier");
+            pOut->fBuildTimeMultiplier = NodeNumber(n, "Galactic_Build_Time_Multiplier");
+            return true;
+        }
+    }
+    return false;
+}
+
+void SetupPlayer(FocCampaign::Start& kStart, FocCampaign::Player& kPlayer)
+{
+    const Object uCampaign = kStart.uCampaign;
+    const Object uFaction = kPlayer.uFaction;
+    kPlayer.bHuman = uFaction == kStart.uFaction;
+    FactionText(uCampaign, "AI_Player_Control", uFaction, kPlayer.acAi, sizeof(kPlayer.acAi));
+    const double dCredits = FactionNumber(uCampaign, "Starting_Credits", uFaction, 0.0);
+    kPlayer.fCredits = dCredits < 0.0 ? 0.0f : (dCredits > FLT_MAX ? FLT_MAX : (float)dCredits);
+    if (dCredits < 0.0 || dCredits > FLT_MAX)
+    {
+        EawLog("campaign %s: %s Starting_Credits %g outside 0..%g", FocDatabase::Name(uCampaign),
+               FocDatabase::Name(uFaction), dCredits, FLT_MAX);
+    }
+    kPlayer.iTech = ToInt(FactionNumber(uCampaign, "Starting_Tech_Level", uFaction, 0.0));
+    kPlayer.iMaxTech = ToInt(FactionNumber(uCampaign, "Max_Tech_Level", uFaction, 5.0));
+    if (kPlayer.iTech < 0 || kPlayer.iTech > kPlayer.iMaxTech)
+    {
+        EawLog("campaign %s: %s Starting_Tech_Level %d outside 0..%d", FocDatabase::Name(uCampaign),
+               FocDatabase::Name(uFaction), kPlayer.iTech, kPlayer.iMaxTech);
+    }
+}
+
+void ReadSpecials(FocCampaign::Start& kStart)
+{
+    ForEachTuple(kStart.uCampaign, "Special_Case_Production", [&](const Tuple& kTuple) {
+        const Object uFaction = Faction(kTuple.aacField[0]);
+        const int iPlanet = kTuple.uCount > 1 ? PlanetAt(kStart, kTuple.aacField[1]) : -1;
+        const Object uType = kTuple.uCount > 2 ? Type(kTuple.aacField[2]) : kNone;
+        if (uFaction == kNone || iPlanet < 0 || uType == kNone ||
+            !FocDatabase::GetBool(uType, "Build_Requires_Initial_Placement", false))
+        {
+            ++kStart.uSpecialsSkipped;
+            return;
+        }
+        for (unsigned int i = 0; i < kStart.uSpecials; ++i)
+        {
+            if (kStart.akSpecials[i].uPlanet == (unsigned int)iPlanet && kStart.akSpecials[i].uType == uType)
+            {
+                return;
+            }
+        }
+        if (kStart.uSpecials == FocCampaign::kMaxSpecials)
+        {
+            sLimits.bManySpecials = true;
+            ++kStart.uSpecialsSkipped;
+            return;
+        }
+        const FocCampaign::Special kSpecial = {(unsigned int)iPlanet, uFaction, uType};
+        kStart.akSpecials[kStart.uSpecials++] = kSpecial;
+    });
+}
+
 Object Variant(const char* pcSet, Object uFaction)
 {
     Object uBest = kNone;
@@ -726,11 +844,6 @@ bool FocCampaign::Build(FocDatabase::Object uCampaign, Start* pStart)
         return false;
     }
     memset(pWork->pcStealth, kStealthUnknown, (size_t)pWork->uStealth + 1);
-    for (unsigned int i = 0; i < kMaxPlanets; ++i)
-    {
-        pWork->auStation[i] = kNone;
-        pWork->auStationOwner[i] = kNone;
-    }
     Start& kStart = *pStart;
     kStart.uCampaign = uCampaign;
     kStart.uFaction = Faction(Str(uCampaign, "Starting_Active_Player"));
@@ -758,6 +871,9 @@ bool FocCampaign::Build(FocDatabase::Object uCampaign, Start* pStart)
         kPlanet.bBackground = FocDatabase::GetBool(uType, "In_Background", false) || !ListHas(uType, "Behavior", "PLANET");
         kPlanet.bSelectable = ListHas(uType, "Behavior", "SELECTABLE");
         kPlanet.iCorruption = -1;
+        kPlanet.uStation = kNone;
+        kPlanet.uStationOwner = kNone;
+        kPlanet.uControlBy = kByNone;
         return true;
     });
     if (bTooMany)
@@ -795,6 +911,8 @@ bool FocCampaign::Build(FocDatabase::Object uCampaign, Start* pStart)
         return true;
     });
 
+    ReadSpecials(kStart);
+    ReadDifficulty(kNormalDifficulty, &kStart.kNormal);
     const Object uNeutral = Neutral();
     for (unsigned int i = 0; i < kStart.uPlanets; ++i)
     {
@@ -804,7 +922,9 @@ bool FocCampaign::Build(FocDatabase::Object uCampaign, Start* pStart)
     Object auSeen[kMaxForceDepth];
     for (unsigned int i = 0; i < kStart.uPlanets; ++i)
     {
+        int iOrder = -1;
         ForEachTuple(uCampaign, "Starting_Forces", [&](const Tuple& kTuple) {
+            ++iOrder;
             if (kTuple.uCount < 3 || PlanetAt(kStart, kTuple.aacField[1]) != (int)i)
             {
                 return;
@@ -815,26 +935,30 @@ bool FocCampaign::Build(FocDatabase::Object uCampaign, Start* pStart)
             {
                 return;
             }
-            const ForceKind eKind = KindOf(uType);
+            const TypeKind eKind = KindOf(uType);
             if (!abClaimed[i] && eKind != kKindStarship && eKind != kKindSquadron)
             {
                 abClaimed[i] = true;
                 kStart.akPlanets[i].pcOwner = FocDatabase::Name(uFaction);
             }
-            PlaceForce(*pWork, kStart.akPlanets[i], i, uFaction, uType, auSeen, 0);
+            const int iRecord = PlaceForce(kStart, *pWork, i, uFaction, uType, auSeen, 0);
+            if (iRecord >= 0)
+            {
+                kStart.akForces[iRecord].iBorn = iOrder;
+            }
         });
     }
-    if (pWork->bFull)
+    if (kStart.uForcesRefused)
     {
-        EawLog("campaign %s: more than %u starting records, the rest ignored", FocDatabase::Name(uCampaign),
-               kMaxRecords);
+        EawLog("campaign %s: more than %u starting records, %u ignored", FocDatabase::Name(uCampaign), kMaxForces,
+               kStart.uForcesRefused);
     }
     for (unsigned int i = 0; i < kStart.uPlanets; ++i)
     {
         Planet& kPlanet = kStart.akPlanets[i];
         if (!kPlanet.bBackground)
         {
-            const Object uOwner = Controller(*pWork, kPlanet, i, uNeutral);
+            const Object uOwner = Controller(kStart, *pWork, i, uNeutral, &kPlanet.uControlBy);
             kPlanet.pcOwner = uOwner != kNone ? FocDatabase::Name(uOwner) : 0;
         }
         if (kPlanet.iCorruption == -1 && FactionBool(Faction(kPlanet.pcOwner), "Benefits_From_Corruption"))
@@ -845,14 +969,11 @@ bool FocCampaign::Build(FocDatabase::Object uCampaign, Start* pStart)
     EawFree(pWork->pcStealth);
     EawFree(pWork);
 
-    const char* const apcKeys[] = {"Starting_Credits", "AI_Player_Control", "Home_Location"};
-    for (unsigned int k = 0; k < 3; ++k)
+    const unsigned int uFactions = FocDatabase::Count(FocDatabase::Factions);
+    for (unsigned int f = 0; f < uFactions; ++f)
     {
-        ForEachTuple(uCampaign, apcKeys[k], [&](const Tuple& kTuple) {
-            AddPlayer(kStart, Faction(kTuple.aacField[0]));
-        });
+        AddPlayer(kStart, FocDatabase::At(FocDatabase::Factions, f));
     }
-    AddPlayer(kStart, kStart.uFaction);
     for (unsigned int p = 0; p < kStart.uPlayers; ++p)
     {
         Player& kPlayer = kStart.akPlayers[p];
@@ -860,6 +981,7 @@ bool FocCampaign::Build(FocDatabase::Object uCampaign, Start* pStart)
         {
             kStart.uLocal = p;
         }
+        SetupPlayer(kStart, kPlayer);
         Discover(kStart, kPlayer);
         ForEachTuple(uCampaign, "Home_Location", [&](const Tuple& kTuple) {
             if (kPlayer.iHome < 0 && kTuple.uCount > 1 && Faction(kTuple.aacField[0]) == kPlayer.uFaction)
@@ -881,6 +1003,12 @@ bool FocCampaign::Build(FocDatabase::Object uCampaign, Start* pStart)
         }
     }
     const char* const pcName = FocDatabase::Name(uCampaign);
+    if (kStart.uFaction != kNone && kStart.uLocal == kNone)
+    {
+        EawLog("campaign %s: the active faction %s is past the %u-player limit", pcName,
+               FocDatabase::Name(kStart.uFaction), kMaxPlayers);
+        return false;
+    }
     if (sLimits.bManyRoutes)
     {
         EawLog("campaign %s: more than %u routes, the rest ignored", pcName, kMaxRoutes);
@@ -888,6 +1016,10 @@ bool FocCampaign::Build(FocDatabase::Object uCampaign, Start* pStart)
     if (sLimits.bManyPlayers)
     {
         EawLog("campaign %s: more than %u players, the rest ignored", pcName, kMaxPlayers);
+    }
+    if (sLimits.bManySpecials)
+    {
+        EawLog("campaign %s: more than %u special-case production entries, the rest ignored", pcName, kMaxSpecials);
     }
     if (sLimits.bManyFields)
     {
@@ -984,7 +1116,7 @@ bool FocCampaign::Discovered(const Start& kStart, unsigned int uPlanet)
            kStart.akPlayers[kStart.uLocal].abDiscovered[uPlanet];
 }
 
-bool FocCampaign::OwnerKnown(const Start& kStart, unsigned int uPlanet)
+bool FocCampaign::OwnerKnown(const Start& kStart, unsigned int uPlanet, const char* pcOwner)
 {
     if (uPlanet >= kStart.uPlanets || kStart.uLocal >= kStart.uPlayers)
     {
@@ -993,7 +1125,7 @@ bool FocCampaign::OwnerKnown(const Start& kStart, unsigned int uPlanet)
     const Planet& kPlanet = kStart.akPlanets[uPlanet];
     const Object uViewer = kStart.akPlayers[kStart.uLocal].uFaction;
     const char* const pcViewer = FocDatabase::Name(uViewer);
-    const Object uOwner = Faction(kPlanet.pcOwner);
+    const Object uOwner = Faction(pcOwner);
     const bool bCorrupted = kPlanet.iCorruption != -1 && FactionBool(uViewer, "Benefits_From_Corruption");
     if (bCorrupted || (uOwner != kNone && uOwner == uViewer))
     {
@@ -1004,17 +1136,92 @@ bool FocCampaign::OwnerKnown(const Start& kStart, unsigned int uPlanet)
            !FocDatabase::GetBool(kPlanet.uType, "Planet_Starbase_Stealth", false);
 }
 
-const char* FocCampaign::DisplayOwner(const Start& kStart, unsigned int uPlanet)
+const char* FocCampaign::DisplayOwner(const Start& kStart, unsigned int uPlanet, const char* pcOwner)
 {
-    if (Discovered(kStart, uPlanet) && OwnerKnown(kStart, uPlanet))
+    if (Discovered(kStart, uPlanet) && OwnerKnown(kStart, uPlanet, pcOwner))
     {
-        return kStart.akPlanets[uPlanet].pcOwner;
+        return pcOwner;
     }
     const Object uNeutral = Neutral();
     return uNeutral != kNone ? FocDatabase::Name(uNeutral) : 0;
 }
 
-const char* FocCampaign::ConnectionOwner(const Start& kStart, unsigned int uPlanet)
+const char* FocCampaign::ConnectionOwner(const Start& kStart, unsigned int uPlanet, const char* pcOwner)
 {
-    return OwnerKnown(kStart, uPlanet) ? kStart.akPlanets[uPlanet].pcOwner : 0;
+    return OwnerKnown(kStart, uPlanet, pcOwner) ? pcOwner : 0;
+}
+
+void FocCampaign::LogStart(const Start& kStart)
+{
+    static const char* const kKinds[kForceKinds] = {"ground", "orbital", "garrison", "fleet"};
+    const char* const pcCampaign = FocDatabase::Name(kStart.uCampaign);
+    EawLog("campaign start %s: active %s local %u players %u", pcCampaign,
+           kStart.uFaction != kNone ? FocDatabase::Name(kStart.uFaction) : "-", kStart.uLocal, kStart.uPlayers);
+    for (unsigned int p = 0; p < kStart.uPlayers; ++p)
+    {
+        const Player& kPlayer = kStart.akPlayers[p];
+        EawLog("campaign player %u %s %s ai %s credits %.9g tech %d max %d home %s", p,
+               FocDatabase::Name(kPlayer.uFaction), kPlayer.bHuman ? "human" : "AI",
+               kPlayer.acAi[0] ? kPlayer.acAi : "-", kPlayer.fCredits, kPlayer.iTech, kPlayer.iMaxTech,
+               kPlayer.iHome >= 0 ? FocDatabase::Name(kStart.akPlanets[kPlayer.iHome].uType) : "-");
+    }
+    static const char* const kRows[] = {"Easy_Default", "Normal_Default", "Hard_Default"};
+    for (unsigned int r = 0; r < sizeof(kRows) / sizeof(kRows[0]); ++r)
+    {
+        Difficulty kRow;
+        const bool bFound = ReadDifficulty(kRows[r], &kRow);
+        EawLog("campaign difficulty %s: credit %.9g build time %.9g%s", kRows[r], kRow.fCreditMultiplier,
+               kRow.fBuildTimeMultiplier, bFound ? "" : " (not in DifficultyAdjustments.xml)");
+    }
+    EawLog("campaign difficulty in use %s: credit %.9g build time %.9g for AI players, 1 for humans",
+           kNormalDifficulty, kStart.kNormal.fCreditMultiplier, kStart.kNormal.fBuildTimeMultiplier);
+    unsigned int auTotal[kForceKinds] = {};
+    for (unsigned int i = 0; i < kStart.uPlanets; ++i)
+    {
+        const Planet& kPlanet = kStart.akPlanets[i];
+        unsigned int auCount[kForceKinds] = {};
+        for (unsigned int f = 0; f < kStart.uForces; ++f)
+        {
+            if (kStart.akForces[f].uPlanet == i)
+            {
+                ++auCount[kStart.akForces[f].uKind];
+            }
+        }
+        if (kPlanet.uStation == kNone && !auCount[0] && !auCount[1] && !auCount[2] && !auCount[3])
+        {
+            continue;
+        }
+        for (unsigned int k = 0; k < kForceKinds; ++k)
+        {
+            auTotal[k] += auCount[k];
+        }
+        EawLog("campaign planet %s: owner %s station %s owner %s level %d ground %u orbital %u garrison %u fleet %u",
+               FocDatabase::Name(kPlanet.uType), kPlanet.pcOwner ? kPlanet.pcOwner : "-",
+               kPlanet.uStation != kNone ? FocDatabase::Name(kPlanet.uStation) : "-",
+               kPlanet.uStationOwner != kNone ? FocDatabase::Name(kPlanet.uStationOwner) : "-",
+               kPlanet.uStation != kNone ? kPlanet.iStationLevel : 0, auCount[0], auCount[1], auCount[2],
+               auCount[3]);
+    }
+    for (unsigned int f = 0; f < kStart.uForces; ++f)
+    {
+        const Force& kForce = kStart.akForces[f];
+        EawLog("campaign force %u %s %s %s%s%s owner %s born %d", f,
+               FocDatabase::Name(kStart.akPlanets[kForce.uPlanet].uType), kKinds[kForce.uKind],
+               FocDatabase::Name(kForce.uType), kForce.uCarries != kNone ? " carries " : "",
+               kForce.uCarries != kNone ? FocDatabase::Name(kForce.uCarries) : "", FocDatabase::Name(kForce.uOwner),
+               kForce.iBorn);
+    }
+    for (unsigned int s = 0; s < kStart.uSpecials; ++s)
+    {
+        const Special& kSpecial = kStart.akSpecials[s];
+        EawLog("campaign special %s %s %s", FocDatabase::Name(kSpecial.uFaction),
+               FocDatabase::Name(kStart.akPlanets[kSpecial.uPlanet].uType), FocDatabase::Name(kSpecial.uType));
+    }
+    EawLog("campaign forces ground %u orbital %u garrison %u fleet %u", auTotal[0], auTotal[1], auTotal[2],
+           auTotal[3]);
+    EawLog("campaign tables: planets %u/%u routes %u/%u players %u/%u forces %u/%u refused %u specials %u/%u "
+           "skipped %u, start %u bytes",
+           kStart.uPlanets, kMaxPlanets, kStart.uRoutes, kMaxRoutes, kStart.uPlayers, kMaxPlayers, kStart.uForces,
+           kMaxForces, kStart.uForcesRefused, kStart.uSpecials, kMaxSpecials, kStart.uSpecialsSkipped,
+           (unsigned int)sizeof(Start));
 }

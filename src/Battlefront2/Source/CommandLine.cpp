@@ -81,6 +81,7 @@ unsigned int gUiDumpStateSize;
 int gSoakTurns;
 char gEawCampaign[128];
 char gEawFaction[64];
+int gEawSpeed = 2;
 bool gMissionOnCommandLine;
 bool gFactoryLog;
 bool gNoFocusPause;
@@ -864,6 +865,19 @@ static void ApplyEaw(const char* pcCampaign, const char* pcFaction)
     strcpy(gEawFaction, pcFaction);
 }
 
+static void ApplyEawSpeed(const char* pcSpeed)
+{
+    if (!pcSpeed)
+    {
+        return;
+    }
+    if (pcSpeed[0] < '0' || pcSpeed[0] > '4' || pcSpeed[1])
+    {
+        ExitUiDump(2, "-eawspeed needs a speed index from 0 to 4");
+    }
+    gEawSpeed = pcSpeed[0] - '0';
+}
+
 static void ApplyUiDump(const char* pcDir, const char* pcList, const char* pcState, bool bShowGiven,
                         bool bFrameGiven)
 {
@@ -991,6 +1005,8 @@ void ParseCommandLine(int iArgc, char** const apcArgv)
     gEawFaction[0] = 0;
     const char* pcEawCampaign = 0;
     const char* pcEawFaction = "";
+    const char* pcEawSpeed = 0;
+    gEawSpeed = 2;
 
     for (int i = 1; i < iArgc; ++i)
     {
@@ -1202,6 +1218,12 @@ void ParseCommandLine(int iArgc, char** const apcArgv)
         {
             pcEawCampaign = EawValueArg(i, iArgc, apcArgv) ? apcArgv[++i] : "";
             pcEawFaction = pcEawCampaign[0] && EawValueArg(i, iArgc, apcArgv) ? apcArgv[++i] : "";
+            continue;
+        }
+
+        if (_stricmp(apcArgv[i] + 1, "eawspeed") == 0)
+        {
+            pcEawSpeed = i + 1 < iArgc ? apcArgv[++i] : "";
             continue;
         }
 
@@ -2152,6 +2174,7 @@ void ParseCommandLine(int iArgc, char** const apcArgv)
                                         : ShellLoop::eLEGALSCREENS_SHOWFAST);
     }
     ApplyEaw(pcEawCampaign, pcEawFaction);
+    ApplyEawSpeed(pcEawSpeed);
     ApplyUiDump(pcUiDumpDir, pcUiDumpList, pcUiDumpState, bUiDumpShow, bUiDumpFrame);
 }
 

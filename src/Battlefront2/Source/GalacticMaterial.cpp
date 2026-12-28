@@ -547,7 +547,7 @@ unsigned int GalacticMaterial::Color(float fR, float fG, float fB, float fA)
     unsigned int uColor = 0;
     for (int i = 0; i < 4; ++i)
     {
-        const float f = af[i] <= 0.0f ? 0.0f : af[i] >= 1.0f ? 255.0f : af[i] * 255.0f;
+        const float f = !(af[i] > 0.0f) ? 0.0f : af[i] >= 1.0f ? 255.0f : af[i] * 255.0f;
         uColor = (uColor << 8) | (unsigned int)(f + 0.5f);
     }
     return uColor;

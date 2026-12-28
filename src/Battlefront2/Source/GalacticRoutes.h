@@ -14,6 +14,7 @@ struct Stats
 };
 
 bool Build(const FocCampaign::Start& kStart);
+void Refresh(const FocCampaign::Start& kStart);
 void Release();
 void Update(float fDeltaSeconds);
 void SetZoom(float fZoom);

@@ -975,6 +975,17 @@ void GalacticScene::SetSelected(int iPlanet)
     TintSelection();
 }
 
+void GalacticScene::RefreshOwners()
+{
+    if (!spStart)
+    {
+        return;
+    }
+    GalacticMarkers::Refresh();
+    GalacticRoutes::Refresh(*spStart);
+    TintSelection();
+}
+
 int GalacticScene::GetSelected()
 {
     return siSelected;

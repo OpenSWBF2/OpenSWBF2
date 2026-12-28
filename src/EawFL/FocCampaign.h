@@ -7,6 +7,32 @@ namespace FocCampaign
 const unsigned int kMaxPlanets = 512;
 const unsigned int kMaxRoutes = 2048;
 const unsigned int kMaxPlayers = 16;
+const unsigned int kMaxForces = 8192;
+const unsigned int kMaxSpecials = 1024;
+const unsigned int kAiNameSize = 64;
+const int kMaxStationLevel = 5;
+
+enum ForceKind
+{
+    kForceGroundStructure,
+    kForceOrbitalStructure,
+    kForceGarrison,
+    kForceFleet,
+    kForceKinds
+};
+
+enum ControlBy
+{
+    kByNone,
+    kByBase,
+    kByTroops,
+    kByStarbase,
+    kByOrbit,
+    kByResidual,
+    kByLeaning,
+    kByNeutral,
+    kByProduction
+};
 
 struct Planet
 {
@@ -17,6 +43,33 @@ struct Planet
     bool bDestroyed;
     int iCorruption;
     const char* pcOwner;
+    FocDatabase::Object uStation;
+    FocDatabase::Object uStationOwner;
+    int iStationLevel;
+    unsigned int uControlBy;
+};
+
+struct Force
+{
+    unsigned int uPlanet;
+    unsigned int uKind;
+    FocDatabase::Object uType;
+    FocDatabase::Object uCarries;
+    FocDatabase::Object uOwner;
+    int iBorn;
+};
+
+struct Special
+{
+    unsigned int uPlanet;
+    FocDatabase::Object uFaction;
+    FocDatabase::Object uType;
+};
+
+struct Difficulty
+{
+    float fCreditMultiplier;
+    float fBuildTimeMultiplier;
 };
 
 struct Route
@@ -31,6 +84,11 @@ struct Player
     FocDatabase::Object uFaction;
     int iHome;
     bool abDiscovered[kMaxPlanets];
+    bool bHuman;
+    char acAi[kAiNameSize];
+    float fCredits;
+    int iTech;
+    int iMaxTech;
 };
 
 struct Start
@@ -41,17 +99,25 @@ struct Start
     unsigned int uRoutes;
     unsigned int uPlayers;
     unsigned int uLocal;
+    unsigned int uForces;
+    unsigned int uForcesRefused;
+    unsigned int uSpecials;
+    unsigned int uSpecialsSkipped;
+    Difficulty kNormal;
     Planet akPlanets[kMaxPlanets];
     Route akRoutes[kMaxRoutes];
     Player akPlayers[kMaxPlayers];
+    Force akForces[kMaxForces];
+    Special akSpecials[kMaxSpecials];
 };
 
 bool Find(const char* pcName, const char* pcFaction, Start* pStart);
 bool FirstConquest(Start* pStart);
 bool Build(FocDatabase::Object uCampaign, Start* pStart);
+void LogStart(const Start& kStart);
 
 bool Discovered(const Start& kStart, unsigned int uPlanet);
-bool OwnerKnown(const Start& kStart, unsigned int uPlanet);
-const char* DisplayOwner(const Start& kStart, unsigned int uPlanet);
-const char* ConnectionOwner(const Start& kStart, unsigned int uPlanet);
+bool OwnerKnown(const Start& kStart, unsigned int uPlanet, const char* pcOwner);
+const char* DisplayOwner(const Start& kStart, unsigned int uPlanet, const char* pcOwner);
+const char* ConnectionOwner(const Start& kStart, unsigned int uPlanet, const char* pcOwner);
 }
