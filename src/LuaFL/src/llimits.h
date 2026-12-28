@@ -69,6 +69,15 @@ typedef LUA_UACNUMBER l_uacNumber;
 
 typedef unsigned long Instruction;
 
+#if LUAFL_FOC
+#define LUA_MAXCALLS        4096
+#define LUA_MAXCSTACK        2048
+#define MAXVARS 200
+#define MAXPARAMS 100
+static const size_t kFocLuaMaxString = 16u * 1024u * 1024u;
+static const int kFocLuaMaxCoroutines = 4096;
+#endif
+
 #ifndef LUA_MAXCALLS
 #define LUA_MAXCALLS        256  /* the game's value; stock Lua 5.0 has 4096 */
 #endif
@@ -81,7 +90,11 @@ typedef unsigned long Instruction;
 #define LUA_MAXCSTACK        1024  /* the game's value; stock Lua 5.0 has 2048 */
 #endif
 
+#if LUAFL_FOC
+#define MAXSTACK	250
+#else
 #define MAXSTACK	128
+#endif
 
 #ifndef MAXVARS
 #define MAXVARS 100

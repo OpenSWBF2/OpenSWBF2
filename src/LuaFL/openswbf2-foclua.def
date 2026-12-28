@@ -1,0 +1,3 @@
+LIBRARY openswbf2-foclua
+EXPORTS
+    FocLuaGetApi

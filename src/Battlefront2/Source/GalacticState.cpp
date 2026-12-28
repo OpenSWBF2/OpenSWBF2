@@ -5,6 +5,7 @@
 #include "GalacticState.h"
 
 #include "CommandLine.h"
+#include "FocLua.h"
 #include "GalacticCamera.h"
 #include "GalacticCensus.h"
 #include "GalacticCursor.h"
@@ -93,6 +94,11 @@ bool LoadData()
         !FocDatabase::Load() ||
         !(sbFromShell ? FocCampaign::FirstConquest(spStart) : FocCampaign::Find(gEawCampaign, gEawFaction, spStart)))
     {
+        return Fail(5);
+    }
+    if (!FocLua::Open())
+    {
+        LOG(LogEaw, Error, "eawgc: FoC Lua unavailable: %s", FocLua::Cause());
         return Fail(5);
     }
     LOG(LogEaw, Inform, "galactic enter campaign %s faction %s from %s: planets %u routes %u players %u",
@@ -274,6 +280,7 @@ void FreeData()
         EawFree(spStart);
         spStart = 0;
     }
+    FocLua::Close();
     FocFont::Unload();
     FocText::Unload();
     FocDatabase::Unload();

@@ -47,6 +47,7 @@ static Node *hashnum (const Table *t, lua_Number n) {
   return hashmod(t, cast(lu_hash, a[0]));
 }
 
+#if !LUAFL_FOC
 static void disconnectnode (Table *t, Node *n) {
   if (n->prevadded)
     n->prevadded->nextadded = n->nextadded;
@@ -68,6 +69,7 @@ static void appendnode (Table *t, Node *n) {
   if (!t->firstadded) t->firstadded = n;
   t->lastadded = n;
 }
+#endif
 
 // LIBRARY: SWBF2 0x006a4b60
 // luaH_mainposition
@@ -82,7 +84,11 @@ Node *luaH_mainposition (const Table *t, const TObject *key) {
     case LUA_TLIGHTUSERDATA:
       return hashpointer(t, pvalue(key));
     default:
+#if LUAFL_FOC
+      return hashmod(t, gcvalue(key)->gch.serial);
+#else
       return hashpointer(t, gcvalue(key));
+#endif
   }
 }
 
@@ -121,6 +127,26 @@ static int luaH_index (lua_State *L, Table *t, StkId key) {
 // luaH_next
 int luaH_next (lua_State *L, Table *t, StkId key) {
   int i = luaH_index(L, t, key);
+#if LUAFL_FOC
+  int first = i;
+  for (i++; i < t->sizearray; i++) {
+    if (!ttisnil(&t->array[i])) {
+      luaD_charge(L, cast(size_t, i - first));
+      setnvalue(key, cast(lua_Number, i+1));
+      setobj2s(key+1, &t->array[i]);
+      return 1;
+    }
+  }
+  for (i -= t->sizearray; i < sizenode(t); i++) {
+    if (!ttisnil(gval(gnode(t, i)))) {
+      luaD_charge(L, cast(size_t, i + t->sizearray - first));
+      setobj2s(key, gkey(gnode(t, i)));
+      setobj2s(key+1, gval(gnode(t, i)));
+      return 1;
+    }
+  }
+  luaD_charge(L, cast(size_t, sizenode(t) + t->sizearray - first));
+#else
   for (i++; i < t->sizearray; i++) {
     if (!ttisnil(&t->array[i])) {
       setnvalue(key, cast(lua_Number, i+1));
@@ -137,6 +163,7 @@ int luaH_next (lua_State *L, Table *t, StkId key) {
       return 1;
     }
   }
+#endif
   return 0;
 }
 
@@ -223,15 +250,19 @@ static void setnodevector (lua_State *L, Table *t, int lsize) {
     lua_assert(ttisnil(gkey(t->node)));
     lua_assert(ttisnil(gval(t->node)));
     lua_assert(t->node->next == NULL);
+#if !LUAFL_FOC
     lua_assert(t->node->nextadded == NULL);
     lua_assert(t->node->prevadded == NULL);
+#endif
   }
   else {
     t->node = luaM_newvector(L, size, Node);
     for (i=0; i<size; i++) {
       t->node[i].next = NULL;
+#if !LUAFL_FOC
       t->node[i].nextadded = NULL;
       t->node[i].prevadded = NULL;
+#endif
       setnilvalue(gkey(gnode(t, i)));
       setnilvalue(gval(gnode(t, i)));
     }
@@ -248,27 +279,35 @@ static void resize (lua_State *L, Table *t, int nasize, int nhsize) {
   int oldhsize = t->lsizenode;
   Node *nold;
   Node temp[1];
+#if !LUAFL_FOC
   Node *first = t->firstadded;
+#endif
   if (oldhsize)
     nold = t->node;
   else {
     lua_assert(t->node == G(L)->dummynode);
     temp[0] = t->node[0];
+#if !LUAFL_FOC
     if (first == G(L)->dummynode)
       first = temp;
     t->firstadded = t->lastadded = NULL;
+#endif
     nold = temp;
     setnilvalue(gkey(G(L)->dummynode));
     setnilvalue(gval(G(L)->dummynode));
+#if !LUAFL_FOC
     G(L)->dummynode->nextadded = NULL;
     G(L)->dummynode->prevadded = NULL;
+#endif
     lua_assert(G(L)->dummynode->next == NULL);
   }
   if (nasize > oldasize)
     setarrayvector(L, t, nasize);
 
   setnodevector(L, t, nhsize);
+#if !LUAFL_FOC
   t->firstadded = t->lastadded = NULL;
+#endif
 
   if (nasize < oldasize) {
     t->sizearray = nasize;
@@ -281,11 +320,19 @@ static void resize (lua_State *L, Table *t, int nasize, int nhsize) {
     luaM_reallocvector(L, t->array, oldasize, nasize, TObject);
   }
 
+#if LUAFL_FOC
+  for (i = twoto(oldhsize) - 1; i >= 0; i--) {
+    Node *old = nold+i;
+    if (!ttisnil(gval(old)))
+      setobjt2t(luaH_set(L, t, gkey(old)), gval(old));
+  }
+#else
   Node *old;
   for (old = first; old != NULL; old = old->nextadded) {
     if (!ttisnil(gval(old)))
       setobjt2t(luaH_set(L, t, gkey(old)), gval(old));
   }
+#endif
   if (oldhsize)
     luaM_freearray(L, nold, twoto(oldhsize), Node);
 }
@@ -310,8 +357,10 @@ Table *luaH_new (lua_State *L, int narray, int lnhash) {
   t->sizearray = 0;
   t->lsizenode = 0;
   t->node = NULL;
+#if !LUAFL_FOC
   t->firstadded = NULL;
   t->lastadded = NULL;
+#endif
   setarrayvector(L, t, narray);
   setnodevector(L, t, lnhash);
   return t;
@@ -356,6 +405,7 @@ static TObject *newkey (lua_State *L, Table *t, const TObject *key) {
       while (othern->next != mp) othern = othern->next;
       othern->next = n;
       *n = *mp;
+#if !LUAFL_FOC
       if (mp->prevadded)
         mp->prevadded->nextadded = n;
       else if (t->firstadded == mp)
@@ -365,6 +415,7 @@ static TObject *newkey (lua_State *L, Table *t, const TObject *key) {
       else if (t->lastadded == mp)
         t->lastadded = n;
       mp->nextadded = mp->prevadded = NULL;
+#endif
       mp->next = NULL;
       setnilvalue(gval(mp));
     }
@@ -375,6 +426,7 @@ static TObject *newkey (lua_State *L, Table *t, const TObject *key) {
       mp = n;
     }
   }
+#if !LUAFL_FOC
   else if (!ttisnil(gkey(mp))) {
     Node *n = t->firstfree;
     n->next = mp->next;
@@ -384,6 +436,7 @@ static TObject *newkey (lua_State *L, Table *t, const TObject *key) {
   if (mp->nextadded || mp->prevadded || t->firstadded == mp)
     disconnectnode(t, mp);
   appendnode(t, mp);
+#endif
   setobj2t(gkey(mp), key);
   lua_assert(ttisnil(gval(mp)));
   for (;;) {

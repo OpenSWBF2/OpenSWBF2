@@ -144,6 +144,13 @@ LUA_API int   lua_next (lua_State *L, int idx);
 
 LUA_API void  lua_concat (lua_State *L, int n);
 
+#if LUAFL_FOC
+LUA_API void  lua_foccharge (lua_State *L, size_t units);
+LUA_API void  lua_focsetbudget (lua_State *L, size_t units);
+LUA_API size_t lua_focbudget (lua_State *L, int *stopped);
+LUA_API void  lua_foccollect (lua_State *L);
+#endif
+
 #define lua_boxpointer(L,u) \
 	(*(void **)(lua_newuserdata(L, sizeof(void *))) = (u))
 

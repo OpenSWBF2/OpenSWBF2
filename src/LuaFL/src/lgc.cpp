@@ -55,6 +55,9 @@ typedef struct GCState {
 static void reallymarkobject (GCState *st, GCObject *o) {
   lua_assert(!ismarked(o));
   setbit(o->gch.marked, 0);
+#if LUAFL_FOC
+  st->g->nmarked++;
+#endif
   switch (o->gch.tt) {
     case LUA_TUSERDATA: {
       markvalue(st, gcotou(o)->uv.metatable);
@@ -171,9 +174,11 @@ static void traversetable (GCState *st, Table *h) {
       condmarkobject(st, gkey(n), !weakkey);
       condmarkobject(st, gval(n), !weakvalue);
     }
+#if !LUAFL_FOC
     else if (ttype(gkey(n)) > LUA_TNIL &&
              ttype(gkey(n)) <= NUM_TAGS)
       condmarkobject(st, gkey(n), !weakkey);
+#endif
   }
 }
 
@@ -505,4 +510,7 @@ void luaC_link (lua_State *L, GCObject *o, lu_byte tt) {
   G(L)->rootgc = o;
   o->gch.marked = 0;
   o->gch.tt = tt;
+#if LUAFL_FOC
+  o->gch.serial = G(L)->serial++;
+#endif
 }

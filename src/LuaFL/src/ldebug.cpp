@@ -565,7 +565,11 @@ void luaG_concaterror (lua_State *L, StkId p1, StkId p2) {
 // luaG_aritherror
 void luaG_aritherror (lua_State *L, const TObject *p1, const TObject *p2) {
   TObject temp;
+#if LUAFL_FOC
+  if (luaV_tonumber(L, p1, &temp) == NULL)
+#else
   if (luaV_tonumber(p1, &temp) == NULL)
+#endif
     p2 = p1;
   luaG_typeerror(L, p2, "perform arithmetic on");
 }

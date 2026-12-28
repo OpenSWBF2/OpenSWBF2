@@ -22,7 +22,9 @@
 #include "lvm.h"
 #include "lzio.h"
 
+#if !LUAFL_FOC
 #include "RedEngineFL/Memory/RedMemory.h"
+#endif
 #include "PebbleFL/Common/PblAsan.h"
 
 struct lua_longjmp {
@@ -57,6 +59,9 @@ static void seterrorobj (lua_State *L, int errcode, StkId oldtop) {
 void luaD_throw (lua_State *L, int errcode) {
   if (L->errorJmp == NULL) {
     G(L)->panic(L);
+#if LUAFL_FOC
+    exit(EXIT_FAILURE);
+#endif
   }
   else {
     L->errorJmp->status = errcode;
@@ -65,18 +70,59 @@ void luaD_throw (lua_State *L, int errcode) {
   }
 }
 
+#if LUAFL_FOC
+static int chargeunits (global_State *g, size_t units) {
+  if (!g->budgeton)
+    return 0;
+  if (g->budgetstop)
+    return 1;
+  if (units > g->budget) {
+    g->budget = 0;
+    g->budgetstop = 1;
+    return 1;
+  }
+  g->budget -= units;
+  return 0;
+}
+
+static void budgeterror (lua_State *L) {
+  setsvalue2s(L->top, luaS_newliteral(L, "instruction budget exhausted"));
+  incr_top(L);
+  luaG_errormsg(L);
+}
+
+void luaD_budgetstop (lua_State *L) {
+  G(L)->budget = 0;
+  G(L)->budgetstop = 1;
+  budgeterror(L);
+}
+
+void luaD_charge (lua_State *L, size_t units) {
+  if (chargeunits(G(L), units))
+    budgeterror(L);
+}
+
+void luaD_chargequiet (lua_State *L, size_t units) {
+  chargeunits(G(L), units);
+}
+#endif
+
 // LIBRARY: SWBF2 0x006a32a0
 // luaD_rawrunprotected
 int luaD_rawrunprotected (lua_State *L, Pfunc f, void *ud) {
   struct lua_longjmp lj;
+#if !LUAFL_FOC
   volatile int iHeap = __RedCurrHeap;
+#endif
   lj.status = 0;
   lj.previous = L->errorJmp;
   L->errorJmp = &lj;
   if (setjmp(lj.b) == 0)
     (*f)(L, ud);
   L->errorJmp = lj.previous;
+#if !LUAFL_FOC
   if (lj.status) RedSetCurrentHeap(iHeap);
+#endif
   return lj.status;
 }
 
@@ -362,17 +408,28 @@ LUA_API int lua_resume (lua_State *L, int nargs) {
   else if (!(L->ci->state & CI_YIELD))
     return resume_error(L, "cannot resume non-suspended coroutine");
   old_allowhooks = L->allowhook;
+#if LUAFL_FOC
+  L->baseCcalls = ++L->nCcalls;
+#else
   lua_assert(L->errfunc == 0 && L->nCcalls == 0);
+#endif
   status = luaD_rawrunprotected(L, resume, &nargs);
   if (status != 0) {
     L->ci = L->base_ci;
     L->base = L->ci->base;
+#if LUAFL_FOC
+    L->nCcalls = L->baseCcalls;
+#else
     L->nCcalls = 0;
+#endif
     luaF_close(L, L->base);
     seterrorobj(L, status, L->base);
     L->allowhook = old_allowhooks;
     restore_stack_limit(L);
   }
+#if LUAFL_FOC
+  L->nCcalls--;
+#endif
   lua_unlock(L);
   return status;
 }
@@ -383,7 +440,11 @@ LUA_API int lua_yield (lua_State *L, int nresults) {
   CallInfo *ci;
   lua_lock(L);
   ci = L->ci;
+#if LUAFL_FOC
+  if (L->nCcalls > L->baseCcalls)
+#else
   if (L->nCcalls > 0)
+#endif
     luaG_runerror(L, "attempt to yield across metamethod/C-call boundary");
   if (ci->state & CI_C) {
     if ((ci-1)->state & CI_C)
@@ -439,6 +500,12 @@ static void f_parser (lua_State *L, void *ud) {
   Closure *cl;
   luaC_checkGC(L);
   p = cast(struct SParser *, ud);
+#if LUAFL_FOC
+  if (p->bin) {
+    luaO_pushfstring(L, "binary chunks are not accepted");
+    luaD_throw(L, LUA_ERRSYNTAX);
+  }
+#endif
   tf = p->bin ? luaU_undump(L, p->z, &p->buff) : luaY_parser(L, p->z, &p->buff);
   cl = luaF_newLclosure(L, 0, gt(L));
   cl->l.p = tf;

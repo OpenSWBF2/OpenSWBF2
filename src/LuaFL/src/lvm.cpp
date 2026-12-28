@@ -28,9 +28,17 @@
 
 // LIBRARY: SWBF2 0x006a6f60
 // luaV_tonumber
+#if LUAFL_FOC
+const TObject *luaV_tonumber (lua_State *L, const TObject *obj, TObject *n) {
+#else
 const TObject *luaV_tonumber (const TObject *obj, TObject *n) {
+#endif
   lua_Number num;
   if (ttisnumber(obj)) return obj;
+#if LUAFL_FOC
+  if (ttisstring(obj))
+    luaD_charge(L, tsvalue(obj)->tsv.len);
+#endif
   if (ttisstring(obj) && luaO_str2d(svalue(obj), &num)) {
     setnvalue(n, num);
     return n;
@@ -224,11 +232,18 @@ static int call_orderTM (lua_State *L, const TObject *p1, const TObject *p2,
 
 // LIBRARY: SWBF2 0x006a6ee0
 // luaV_strcmp
+#if LUAFL_FOC
+static int luaV_strcmp (lua_State *L, const TString *ls, const TString *rs) {
+#else
 static int luaV_strcmp (const TString *ls, const TString *rs) {
+#endif
   const char *l = getstr(ls);
   size_t ll = ls->tsv.len;
   const char *r = getstr(rs);
   size_t lr = rs->tsv.len;
+#if LUAFL_FOC
+  luaD_charge(L, ll < lr ? ll : lr);
+#endif
   for (;;) {
     int temp = strcoll(l, r);
     if (temp != 0) return temp;
@@ -254,7 +269,11 @@ int luaV_lessthan (lua_State *L, const TObject *l, const TObject *r) {
   else if (ttisnumber(l))
     return nvalue(l) < nvalue(r);
   else if (ttisstring(l))
+#if LUAFL_FOC
+    return luaV_strcmp(L, tsvalue(l), tsvalue(r)) < 0;
+#else
     return luaV_strcmp(tsvalue(l), tsvalue(r)) < 0;
+#endif
   else if ((res = call_orderTM(L, l, r, TM_LT)) != -1)
     return res;
   return luaG_ordererror(L, l, r);
@@ -269,7 +288,11 @@ static int luaV_lessequal (lua_State *L, const TObject *l, const TObject *r) {
   else if (ttisnumber(l))
     return nvalue(l) <= nvalue(r);
   else if (ttisstring(l))
+#if LUAFL_FOC
+    return luaV_strcmp(L, tsvalue(l), tsvalue(r)) <= 0;
+#else
     return luaV_strcmp(tsvalue(l), tsvalue(r)) <= 0;
+#endif
   else if ((res = call_orderTM(L, l, r, TM_LE)) != -1)
     return res;
   else if ((res = call_orderTM(L, r, l, TM_LT)) != -1)
@@ -320,11 +343,21 @@ void luaV_concat (lua_State *L, int total, int last) {
                   cast(lu_mem, tsvalue(top-2)->tsv.len);
       char *buffer;
       int i;
+#if LUAFL_FOC
+      if (tl > kFocLuaMaxString) luaG_runerror(L, "string too large");
+#endif
       while (n < total && tostring(L, top-n-1)) {
+#if LUAFL_FOC
+        if (tsvalue(top-n-1)->tsv.len > kFocLuaMaxString - tl)
+          luaG_runerror(L, "string too large");
+#endif
         tl += tsvalue(top-n-1)->tsv.len;
         n++;
       }
       if (tl > MAX_SIZET) luaG_runerror(L, "string size overflow");
+#if LUAFL_FOC
+      luaD_charge(L, tl);
+#endif
       buffer = luaZ_openspace(L, &G(L)->buff, tl);
       tl = 0;
       for (i=n; i>0; i--) {
@@ -345,8 +378,13 @@ static void Arith (lua_State *L, StkId ra,
                    const TObject *rb, const TObject *rc, TMS op) {
   TObject tempb, tempc;
   const TObject *b, *c;
+#if LUAFL_FOC
+  if ((b = luaV_tonumber(L, rb, &tempb)) != NULL &&
+      (c = luaV_tonumber(L, rc, &tempc)) != NULL) {
+#else
   if ((b = luaV_tonumber(rb, &tempb)) != NULL &&
       (c = luaV_tonumber(rc, &tempc)) != NULL) {
+#endif
     switch (op) {
       case TM_ADD: setnvalue(ra, nvalue(b) + nvalue(c)); break;
       case TM_SUB: setnvalue(ra, nvalue(b) - nvalue(c)); break;
@@ -405,6 +443,13 @@ StkId luaV_execute (lua_State *L) {
   for (;;) {
     const Instruction i = *pc++;
     StkId base, ra;
+#if LUAFL_FOC
+    if (G(L)->budgeton) {
+      if (G(L)->budgetstop || G(L)->budget == 0)
+        luaD_budgetstop(L);
+      G(L)->budget--;
+    }
+#endif
     if ((L->hookmask & (LUA_MASKLINE | LUA_MASKCOUNT)) &&
         (--L->hookcount == 0 || L->hookmask & LUA_MASKLINE)) {
       traceexec(L);

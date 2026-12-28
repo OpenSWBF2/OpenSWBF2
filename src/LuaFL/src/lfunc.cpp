@@ -50,6 +50,9 @@ UpVal *luaF_findupval (lua_State *L, StkId level) {
   v = luaM_new(L, UpVal);
   v->tt = LUA_TUPVAL;
   v->marked = 1;
+#if LUAFL_FOC
+  v->serial = 0;
+#endif
   v->v = level;
   v->next = *pp;
   *pp = valtogco(v);

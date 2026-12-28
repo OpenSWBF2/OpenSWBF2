@@ -74,6 +74,15 @@ typedef struct global_State {
   lu_mem GCthreshold;
   lu_mem nblocks;
   lu_mem GClimit;
+#if LUAFL_FOC
+  lu_hash serial;
+  int ncoroutines;
+  size_t budget;
+  size_t budgetlimit;
+  lu_byte budgeton;
+  lu_byte budgetstop;
+  lu_mem nmarked;
+#endif
   lua_CFunction panic;
   TObject _registry;
   TObject _defaultmeta;
@@ -95,6 +104,9 @@ struct lua_State {
   CallInfo *base_ci;
   unsigned short size_ci;
   unsigned short nCcalls;
+#if LUAFL_FOC
+  unsigned short baseCcalls;
+#endif
   lu_byte hookmask;
   lu_byte allowhook;
   lu_byte hookinit;

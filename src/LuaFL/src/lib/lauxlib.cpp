@@ -295,6 +295,9 @@ int luaL_getn (lua_State *L, int t) {
   lua_rawget(L, -2);
   if ((n = checkint(L, 2)) >= 0) return n;
   for (n = 1; ; n++) {
+#if LUAFL_FOC
+    lua_foccharge(L, 1);
+#endif
     lua_rawgeti(L, t, n);
     if (lua_isnil(L, -1)) break;
     lua_pop(L, 1);

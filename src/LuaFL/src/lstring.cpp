@@ -5,6 +5,9 @@
 #include "lua.h"
 
 #include "lmem.h"
+#if LUAFL_FOC
+#include "ldebug.h"
+#endif
 #include "lobject.h"
 #include "lstate.h"
 #include "lstring.h"
@@ -51,6 +54,9 @@ static TString *newlstr (lua_State *L, const char *str, size_t l, lu_hash h) {
   ts->tsv.marked = 0;
   ts->tsv.tt = LUA_TSTRING;
   ts->tsv.reserved = 0;
+#if LUAFL_FOC
+  ts->tsv.serial = 0;
+#endif
   memcpy(ts+1, str, l*sizeof(char));
   ((char *)(ts+1))[l] = '\0';
   tb = &G(L)->strt;
@@ -67,6 +73,10 @@ static TString *newlstr (lua_State *L, const char *str, size_t l, lu_hash h) {
 // luaS_newlstr
 TString *luaS_newlstr (lua_State *L, const char *str, size_t l) {
   GCObject *o;
+#if LUAFL_FOC
+  if (l > kFocLuaMaxString)
+    luaG_runerror(L, "string too large");
+#endif
   lu_hash h = (lu_hash)l;
   size_t step = (l>>5)+1;
   size_t l1;
@@ -90,6 +100,9 @@ Udata *luaS_newudata (lua_State *L, size_t s) {
   u->uv.marked = (1<<1);
   u->uv.tt = LUA_TUSERDATA;
   u->uv.len = s;
+#if LUAFL_FOC
+  u->uv.serial = G(L)->serial++;
+#endif
   u->uv.metatable = hvalue(defaultmeta(L));
 
   u->uv.next = G(L)->rootudata;

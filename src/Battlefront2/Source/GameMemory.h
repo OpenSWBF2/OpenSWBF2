@@ -23,6 +23,10 @@ void BuildGalacticHeaps();
 
 void ReleaseTempHeap();
 
+bool CreateFocLuaHeap();
+
+void DestroyFocLuaHeap(bool bReport);
+
 extern int ApplicationHeap;
 extern int GamespyHeap;
 extern int RunTimeHeap;
@@ -31,4 +35,5 @@ extern int LuaHeap;
 extern int ArtistHeap;
 extern int TEMP_GamespyHeap;
 extern int EawDataHeap;
+extern int FocLuaHeap;
 }

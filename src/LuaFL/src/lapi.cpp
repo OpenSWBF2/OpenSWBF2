@@ -132,6 +132,15 @@ LUA_API lua_State *lua_newthread (lua_State *L) {
   lua_State *L1;
   lua_lock(L);
   luaC_checkGC(L);
+#if LUAFL_FOC
+  if (G(L)->ncoroutines >= kFocLuaMaxCoroutines) {
+    G(L)->nmarked = 0;
+    luaC_collectgarbage(L);
+    luaD_charge(L, cast(size_t, G(L)->nmarked));
+  }
+  if (G(L)->ncoroutines >= kFocLuaMaxCoroutines)
+    luaG_runerror(L, "too many coroutines");
+#endif
   L1 = luaE_newthread(L);
   setthvalue(L->top, L1);
   api_incr_top(L);
@@ -402,6 +411,9 @@ LUA_API void lua_pushnumber (lua_State *L, lua_Number n) {
 // lua_pushlstring
 LUA_API void lua_pushlstring (lua_State *L, const char *s, size_t len) {
   lua_lock(L);
+#if LUAFL_FOC
+  luaD_charge(L, len);
+#endif
   luaC_checkGC(L);
   setsvalue2s(L->top, luaS_newlstr(L, s, len));
   api_incr_top(L);
@@ -712,6 +724,22 @@ LUA_API int lua_cpcall (lua_State *L, lua_CFunction func, void *ud) {
   return status;
 }
 
+#if LUAFL_FOC
+typedef struct FocLoad {
+  lua_Chunkreader reader;
+  void *data;
+  lua_State *L;
+} FocLoad;
+
+static const char *focload_reader (lua_State *L, void *ud, size_t *size) {
+  FocLoad *fl = cast(FocLoad *, ud);
+  const char *buff = fl->reader(L, fl->data, size);
+  if (buff != NULL)
+    luaD_chargequiet(fl->L, *size);
+  return buff;
+}
+#endif
+
 // LIBRARY: SWBF2 0x0069bd60
 // lua_load
 LUA_API int lua_load (lua_State *L, lua_Chunkreader reader, void *data,
@@ -719,9 +747,19 @@ LUA_API int lua_load (lua_State *L, lua_Chunkreader reader, void *data,
   ZIO z;
   int status;
   int c;
+#if LUAFL_FOC
+  FocLoad fl;
+#endif
   lua_lock(L);
   if (!chunkname) chunkname = "?";
+#if LUAFL_FOC
+  fl.reader = reader;
+  fl.data = data;
+  fl.L = L;
+  luaZ_init(&z, focload_reader, &fl, chunkname);
+#else
   luaZ_init(&z, reader, data, chunkname);
+#endif
   c = luaZ_lookahead(&z);
   status = luaD_protectedparser(L, &z, (c == LUA_SIGNATURE[0]));
   lua_unlock(L);
@@ -781,6 +819,43 @@ LUA_API void lua_setgcthreshold (lua_State *L, int newthreshold) {
   luaC_checkGC(L);
   lua_unlock(L);
 }
+
+#if LUAFL_FOC
+LUA_API void lua_foccharge (lua_State *L, size_t units) {
+  lua_lock(L);
+  luaD_charge(L, units);
+  lua_unlock(L);
+}
+
+LUA_API void lua_focsetbudget (lua_State *L, size_t units) {
+  global_State *g;
+  lua_lock(L);
+  g = G(L);
+  g->budget = units;
+  g->budgetlimit = units;
+  g->budgeton = cast(lu_byte, units > 0);
+  g->budgetstop = 0;
+  lua_unlock(L);
+}
+
+LUA_API size_t lua_focbudget (lua_State *L, int *stopped) {
+  size_t used;
+  lua_lock(L);
+  if (stopped)
+    *stopped = G(L)->budgetstop;
+  used = G(L)->budgetlimit - G(L)->budget;
+  lua_unlock(L);
+  return used;
+}
+
+LUA_API void lua_foccollect (lua_State *L) {
+  lua_lock(L);
+  G(L)->nmarked = 0;
+  luaC_collectgarbage(L);
+  luaD_charge(L, cast(size_t, G(L)->nmarked));
+  lua_unlock(L);
+}
+#endif
 
 LUA_API const char *lua_version (void) {
   return LUA_VERSION;

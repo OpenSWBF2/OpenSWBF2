@@ -16,6 +16,9 @@ static int luaB_foreachi (lua_State *L) {
   int n = aux_getn(L, 1);
   luaL_checktype(L, 2, LUA_TFUNCTION);
   for (i=1; i<=n; i++) {
+#if LUAFL_FOC
+    lua_foccharge(L, 1);
+#endif
     lua_pushvalue(L, 2);
     lua_pushnumber(L, (lua_Number)i);
     lua_rawgeti(L, 1, i);
@@ -36,6 +39,9 @@ static int luaB_foreach (lua_State *L) {
   for (;;) {
     if (lua_next(L, 1) == 0)
       return 0;
+#if LUAFL_FOC
+    lua_foccharge(L, 1);
+#endif
     lua_pushvalue(L, 2);
     lua_pushvalue(L, -3);
     lua_pushvalue(L, -3);
@@ -75,6 +81,10 @@ static int luaB_tinsert (lua_State *L) {
     v = 3;
   }
   luaL_setn(L, 1, n);
+#if LUAFL_FOC
+  if (n > pos)
+    lua_foccharge(L, (size_t)(n - pos));
+#endif
   while (--n >= pos) {
     lua_rawgeti(L, 1, n);
     lua_rawseti(L, 1, n+1);
@@ -91,6 +101,10 @@ static int luaB_tremove (lua_State *L) {
   int pos = luaL_optint(L, 2, n);
   if (n <= 0) return 0;
   luaL_setn(L, 1, n-1);
+#if LUAFL_FOC
+  if (n > pos)
+    lua_foccharge(L, (size_t)(n - pos));
+#endif
   lua_rawgeti(L, 1, pos);
   for ( ;pos<n; pos++) {
     lua_rawgeti(L, 1, pos+1);
@@ -113,6 +127,9 @@ static int str_concat (lua_State *L) {
   if (n == 0) n = luaL_getn(L, 1);
   luaL_buffinit(L, &b);
   for (; i <= n; i++) {
+#if LUAFL_FOC
+    lua_foccharge(L, 1);
+#endif
     lua_rawgeti(L, 1, i);
     luaL_argcheck(L, lua_isstring(L, -1), 1, "table contains non-strings");
     luaL_addvalue(&b);
@@ -133,6 +150,9 @@ static void set2 (lua_State *L, int i, int j) {
 // LIBRARY: SWBF2 0x006a1600
 // sort_comp
 static int sort_comp (lua_State *L, int a, int b) {
+#if LUAFL_FOC
+  lua_foccharge(L, 1);
+#endif
   if (!lua_isnil(L, 2)) {
     int res;
     lua_pushvalue(L, 2);

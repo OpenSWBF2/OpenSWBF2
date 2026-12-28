@@ -47,6 +47,7 @@ extern "C"
     void* RedAllocFromHeap(int heap, size_t size, bool bTop);
     void* RedTryAllocFromHeap(int heap, size_t size);
     void* RedReallocInHeap(int heap, void* block, size_t oldSize, size_t size);
+    void* RedTryReallocInHeap(int heap, void* block, size_t oldSize, size_t size);
     void RedFreeToHeap(int heap, void* block, unsigned int flags);
     void RedMarkHeapPermanent(int heap, bool permanent);
     void RedSetTempHeap(int heap);
