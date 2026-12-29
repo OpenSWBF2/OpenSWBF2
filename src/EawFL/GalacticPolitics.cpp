@@ -7,6 +7,7 @@
 #include "EawFL/EawCore.h"
 #include "EawFL/GalacticClock.h"
 #include "EawFL/GalacticEconomy.h"
+#include "EawFL/GalacticFleets.h"
 #include "EawFL/GalacticProduction.h"
 #include "EawFL/GalacticSim.h"
 #include "EawFL/GalacticTypes.h"
@@ -353,14 +354,19 @@ int GalacticPolitics::Controller(unsigned int uPlanet, unsigned int* puBy)
     }
     if (!FocDatabase::GetBool(kPlanet.uType, "Planet_Surface_Accessible", true))
     {
-        for (unsigned int i = 0; i < uObjects; ++i)
+        static unsigned int auFleets[GalacticFleets::kMaxFleets];
+        const unsigned int uFleets = GalacticFleets::OrbitOrder(uPlanet, auFleets, GalacticFleets::kMaxFleets);
+        for (unsigned int f = 0; f < uFleets; ++f)
         {
-            const GalacticSim::SimObject& kObject = GalacticSim::ObjectAt(i);
-            if (kObject.bAlive && kObject.uPlanet == uPlanet && kObject.uKind == FocCampaign::kForceFleet &&
-                kObject.iOwner >= 0 && !GalacticProduction::IsStealth(Shown(kObject)))
+            for (unsigned int u = GalacticFleets::First(auFleets[f]); u < uObjects; u = GalacticFleets::Next(u))
             {
-                *puBy = FocCampaign::kByOrbit;
-                return kObject.iOwner;
+                const GalacticSim::SimObject& kObject = GalacticSim::ObjectAt(u);
+                if (kObject.bAlive && kObject.uPlanet == uPlanet && kObject.iOwner >= 0 &&
+                    !GalacticProduction::IsStealth(Shown(kObject)))
+                {
+                    *puBy = FocCampaign::kByOrbit;
+                    return kObject.iOwner;
+                }
             }
         }
     }

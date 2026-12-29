@@ -255,6 +255,7 @@
     <ClCompile Include="src\Battlefront2\Source\FocUiBar.cpp" />
     <ClCompile Include="src\Battlefront2\Source\FocUiSlice.cpp" />
     <ClCompile Include="src\Battlefront2\Source\FocUiStyle.cpp" />
+    <ClCompile Include="src\Battlefront2\Source\FocUiFleet.cpp" />
     <ClCompile Include="src\Battlefront2\Source\FocUiTray.cpp" />
     <ClCompile Include="src\Battlefront2\Source\FoleyFX.cpp" />
     <ClCompile Include="src\Battlefront2\Source\FoleyFXCollidee.cpp" />
@@ -288,6 +289,7 @@
     </ClCompile>
     <ClCompile Include="src\Battlefront2\Source\GalacticCamera.cpp" />
     <ClCompile Include="src\Battlefront2\Source\GalacticCursor.cpp" />
+    <ClCompile Include="src\Battlefront2\Source\GalacticFleetView.cpp" />
     <ClCompile Include="src\Battlefront2\Source\GalacticMarkers.cpp" />
     <ClCompile Include="src\Battlefront2\Source\GalacticMaterial.cpp" />
     <ClCompile Include="src\Battlefront2\Source\GalacticRoutes.cpp" />
@@ -852,6 +854,7 @@
     <ClInclude Include="src\Battlefront2\Source\GalacticCensus.h" />
     <ClInclude Include="src\Battlefront2\Source\GalacticCamera.h" />
     <ClInclude Include="src\Battlefront2\Source\GalacticCursor.h" />
+    <ClInclude Include="src\Battlefront2\Source\GalacticFleetView.h" />
     <ClInclude Include="src\Battlefront2\Source\GalacticMarkers.h" />
     <ClInclude Include="src\Battlefront2\Source\GalacticMaterial.h" />
     <ClInclude Include="src\Battlefront2\Source\GalacticRoutes.h" />

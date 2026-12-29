@@ -32,6 +32,8 @@ const Stats& GetStats();
 FocDatabase::Node Component(const char* pcName);
 const unsigned int kMaxPlanetName = 128;
 unsigned int PlanetName(const FocCampaign::Planet& kPlanet, wchar_t acOut[kMaxPlanetName]);
+bool ScreenPoint(const GalacticMath::Matrix& kViewProjection, const float afPos[3], unsigned int uWidth,
+                 unsigned int uHeight, float afOut[2]);
 void ScreenQuad(float fX, float fY, float fW, float fH, const float afUv[4], unsigned int uColor,
                 GalacticMaterial::PrimVertex* pOut);
 }

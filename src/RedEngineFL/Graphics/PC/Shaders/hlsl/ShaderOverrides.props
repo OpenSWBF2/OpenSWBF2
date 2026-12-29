@@ -111,6 +111,7 @@
     <ShaderNamed Include="foc_meshadditivevcolor_vs" Kind="vs" Source="foc_mesh.hlsl" Entry="vs_meshadditivevcolor" Defines="FOC_MESHADDITIVEVCOLOR=1" />
     <ShaderNamed Include="foc_meshgloss_vs" Kind="vs" Source="foc_mesh.hlsl" Entry="vs_meshgloss" Defines="FOC_MESHGLOSS=1" />
     <ShaderNamed Include="foc_meshgloss_ps" Kind="ps" Source="foc_mesh.hlsl" Entry="ps_meshgloss" Defines="FOC_MESHGLOSS=1" />
+    <ShaderNamed Include="foc_meshglosscolorize_ps" Kind="ps" Source="foc_mesh.hlsl" Entry="ps_meshglosscolorize" Defines="FOC_MESHGLOSSCOLORIZE=1" />
     <ShaderNamed Include="foc_meshbumpcolorize_vs" Kind="vs" Source="foc_mesh.hlsl" Entry="vs_meshbumpcolorize" Defines="FOC_MESHBUMPCOLORIZE=1" />
     <ShaderNamed Include="foc_meshbumpcolorize_ps" Kind="ps" Source="foc_mesh.hlsl" Entry="ps_meshbumpcolorize" Defines="FOC_MESHBUMPCOLORIZE=1" />
     <ShaderNamed Include="foc_prim_vs" Kind="vs" Source="foc_prim.hlsl" Entry="vs_prim" />

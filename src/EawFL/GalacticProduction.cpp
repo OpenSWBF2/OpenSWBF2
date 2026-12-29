@@ -8,6 +8,7 @@
 #include "EawFL/EawCore.h"
 #include "EawFL/GalacticClock.h"
 #include "EawFL/GalacticEconomy.h"
+#include "EawFL/GalacticFleets.h"
 #include "EawFL/GalacticSim.h"
 #include "EawFL/GalacticTech.h"
 #include "EawFL/GalacticTypes.h"
@@ -655,12 +656,11 @@ int NextStarbaseLevel(unsigned int uPlanet, int iPlayer, bool bIgnoreQueue)
 
 bool StarbaseBlocked(unsigned int uPlanet, int iPlayer)
 {
-    const unsigned int uObjects = GalacticSim::Objects();
-    for (unsigned int i = 0; i < uObjects; ++i)
+    static unsigned int auFleets[GalacticFleets::kMaxFleets];
+    const unsigned int uFleets = GalacticFleets::OrbitOrder(uPlanet, auFleets, GalacticFleets::kMaxFleets);
+    for (unsigned int f = 0; f < uFleets; ++f)
     {
-        const GalacticSim::SimObject& kObject = GalacticSim::ObjectAt(i);
-        if (kObject.bAlive && kObject.uPlanet == uPlanet && kObject.uKind == FocCampaign::kForceFleet &&
-            kObject.iOwner != iPlayer)
+        if (GalacticFleets::At(auFleets[f]).iOwner != iPlayer && !GalacticFleets::SkipsSpaceCombat(auFleets[f]))
         {
             return true;
         }
@@ -1316,8 +1316,18 @@ bool GroundHeld(unsigned int uPlanet)
         {
             bBase = true;
         }
-        else if (kObject.uKind == FocCampaign::kForceFleet)
+    }
+    static unsigned int auFleets[GalacticFleets::kMaxFleets];
+    const unsigned int uFleets = GalacticFleets::OrbitOrder(uPlanet, auFleets, GalacticFleets::kMaxFleets);
+    for (unsigned int f = 0; f < uFleets && iOrbit < 0; ++f)
+    {
+        for (unsigned int u = GalacticFleets::First(auFleets[f]); u < uObjects; u = GalacticFleets::Next(u))
         {
+            const GalacticSim::SimObject& kObject = GalacticSim::ObjectAt(u);
+            if (!kObject.bAlive || kObject.uPlanet != uPlanet)
+            {
+                continue;
+            }
             if (!Stealth(Shown(kObject), 0))
             {
                 iOrbit = iOrbit < 0 ? kObject.iOwner : iOrbit;
@@ -1400,8 +1410,13 @@ int PlaceCompany(unsigned int uPlanet, int iOwner, Object uType, bool bOpen)
     {
         return GalacticSim::AddObject(uType, kNone, iOwner, uPlanet, FocCampaign::kForceGarrison);
     }
-    return GalacticSim::AddObject(uTransport != kNone ? uTransport : uType, uType, iOwner, uPlanet,
-                                  FocCampaign::kForceFleet);
+    const int iSerial = GalacticSim::AddObject(uTransport != kNone ? uTransport : uType, uType, iOwner, uPlanet,
+                                               FocCampaign::kForceFleet);
+    if (iSerial >= 0)
+    {
+        GalacticFleets::Created((unsigned int)iSerial);
+    }
+    return iSerial;
 }
 
 int Place(unsigned int uPlanet, int iOwner, Object uType, Object* auSeen, unsigned int uDepth)
@@ -1446,6 +1461,10 @@ int Place(unsigned int uPlanet, int iOwner, Object uType, Object* auSeen, unsign
     else if (HasBehavior(uType, "DUMMY_SPACE_FIGHTER_SQUADRON") || HasBehavior(uType, "DUMMY_STARSHIP"))
     {
         iRecord = GalacticSim::AddObject(uType, kNone, iOwner, uPlanet, FocCampaign::kForceFleet);
+        if (iRecord >= 0)
+        {
+            GalacticFleets::Created((unsigned int)iRecord);
+        }
     }
     const Object uExtra =
         FocDatabase::Find(FocDatabase::GameObjects, GalacticTypes::Text(uType, "Create_Additional_Object"));
@@ -1532,6 +1551,7 @@ void Complete(unsigned int uPlanet, Domain eDomain, const Entry& kEntry)
     }
     if (iRecord >= 0)
     {
+        GalacticSim::EditObject((unsigned int)iRecord).fPaid = kEntry.fPrice;
         const GalacticSim::SimObject& kObject = GalacticSim::ObjectAt((unsigned int)iRecord);
         snprintf(acDetail, sizeof(acDetail), " object %u %s %s%s%s", kObject.uSerial,
                  kapcForceKinds[kObject.uKind < 4 ? kObject.uKind : 3], FocDatabase::Name(kObject.uType),
@@ -2083,6 +2103,11 @@ void GalacticProduction::StopQueues(unsigned int uPlanet)
             Tell(kEventCancel, uPlanet, aeOrder[d], pQueue[i], " stopped");
         }
     }
+}
+
+bool GalacticProduction::PlanetRestricts(unsigned int uPlanet, FocDatabase::Object uType)
+{
+    return uPlanet < GalacticSim::Planets() && Restricted(uPlanet, uType);
 }
 
 bool GalacticProduction::IsAffiliated(FocDatabase::Object uType, int iPlayer)

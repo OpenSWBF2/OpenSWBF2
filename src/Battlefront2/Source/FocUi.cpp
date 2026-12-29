@@ -22,7 +22,7 @@ namespace
 using GalacticMaterial::PrimVertex;
 using FocUi::Widget;
 
-const unsigned int kMaxWidgets = 128;
+const unsigned int kMaxWidgets = 768;
 const unsigned int kMaxDraws = 32;
 const char kShellComponent[] = "i_main_commandbar";
 const unsigned int kMaskCell = 4;
@@ -47,6 +47,7 @@ struct Gui
     float afRect[4];
     float afOrigin[2];
     bool bCentred;
+    bool bScreen;
 };
 
 Widget saWidgets[kMaxWidgets];
@@ -83,6 +84,8 @@ Widget EmptyWidget()
 {
     Widget k = {};
     k.uType = FocDatabase::kNone;
+    k.iFleetSerial = -1;
+    k.iOwner = -1;
     return k;
 }
 
@@ -339,6 +342,7 @@ int AddWidget(const char* pcName, unsigned int uKind, const float afRect[4], con
     memcpy(saGui[u].afRect, afRect, sizeof(saGui[u].afRect));
     memcpy(saGui[u].afOrigin, afOrigin, sizeof(saGui[u].afOrigin));
     saGui[u].bCentred = bCentred;
+    saGui[u].bScreen = false;
     sapfnHandler[u] = 0;
     return (int)u;
 }
@@ -354,6 +358,10 @@ void PlaceWidgets(unsigned int uWidth, unsigned int uHeight)
     {
         const Gui& g = saGui[i];
         Widget& k = saWidgets[i];
+        if (g.bScreen)
+        {
+            continue;
+        }
         const float s = g.bCentred ? sfPanelScale : sfScale;
         const float fAtX = g.bCentred ? (float)uWidth * 0.5f + 0.5f * s : 0.0f;
         const float fAtY = g.bCentred ? (float)uHeight * 0.5f - 0.5f * s : fH;
@@ -838,6 +846,7 @@ void FocUi::SetGuiRect(int iWidget, const float afRect[4], const float afOrigin[
     {
         memcpy(saGui[iWidget].afRect, afRect, sizeof(saGui[iWidget].afRect));
         memcpy(saGui[iWidget].afOrigin, afOrigin, sizeof(saGui[iWidget].afOrigin));
+        saGui[iWidget].bScreen = false;
     }
 }
 
@@ -852,6 +861,48 @@ void FocUi::SetRecord(int iWidget, FocDatabase::Object uType, float fPrice, cons
         k.pcReason = pcReason;
         k.fProgress = fProgress;
         k.uEntries = uEntries;
+    }
+}
+
+void FocUi::SetRecord(int iWidget, int iFleetSerial, int iOwner, unsigned int uSlot, const char* pcFleets,
+                      const char* pcGroups)
+{
+    if (iWidget >= 0 && (unsigned int)iWidget < suWidgets)
+    {
+        Widget& k = saWidgets[iWidget];
+        k.bSpot = true;
+        k.iFleetSerial = iFleetSerial;
+        k.iOwner = iOwner;
+        k.uSlot = uSlot;
+        strncpy(k.acFleets, pcFleets ? pcFleets : "", sizeof(k.acFleets) - 1);
+        k.acFleets[sizeof(k.acFleets) - 1] = 0;
+        strncpy(k.acGroups, pcGroups ? pcGroups : "", sizeof(k.acGroups) - 1);
+        k.acGroups[sizeof(k.acGroups) - 1] = 0;
+    }
+}
+
+void FocUi::SetObjects(int iWidget, const char* pcObjects)
+{
+    if (iWidget >= 0 && (unsigned int)iWidget < suWidgets)
+    {
+        Widget& k = saWidgets[iWidget];
+        strncpy(k.acObjects, pcObjects ? pcObjects : "", sizeof(k.acObjects) - 1);
+        k.acObjects[sizeof(k.acObjects) - 1] = 0;
+    }
+}
+
+void FocUi::SetScreenRect(int iWidget, const float afRect[4])
+{
+    if (iWidget >= 0 && (unsigned int)iWidget < suWidgets)
+    {
+        Widget& k = saWidgets[iWidget];
+        saGui[iWidget].bScreen = true;
+        k.aiRect[0] = (int)floorf(afRect[0] + 0.5f);
+        k.aiRect[1] = (int)floorf(afRect[1] + 0.5f);
+        k.aiRect[2] = (int)floorf(afRect[0] + afRect[2] + 0.5f) - k.aiRect[0];
+        k.aiRect[3] = (int)floorf(afRect[1] + afRect[3] + 0.5f) - k.aiRect[1];
+        k.afOrigin[0] = afRect[0] + afRect[2] * 0.5f;
+        k.afOrigin[1] = afRect[1] + afRect[3] * 0.5f;
     }
 }
 

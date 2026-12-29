@@ -20,4 +20,6 @@ void Update(float fDeltaSeconds);
 void SetZoom(float fZoom);
 void Draw(const GalacticMath::Matrix& kViewProjection);
 const Stats& GetStats();
+void Segment(const float afA[3], const float afB[3], float fWidth, unsigned int uColor,
+             GalacticMaterial::PrimVertex* pOut);
 }

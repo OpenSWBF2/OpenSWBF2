@@ -7,6 +7,8 @@
 
 #include "EawFL/FocDatabase.h"
 #include "EawFL/FocNumbers.h"
+#include "EawFL/GalacticFleets.h"
+#include "EawFL/GalacticSim.h"
 #include "RedEngineFL/Graphics/PC/pcRedTexture.h"
 #include "RedEngineFL/Util/RedLog.h"
 
@@ -140,8 +142,12 @@ FocDatabase::Node Block(FocDatabase::Object uLine, const char* pcStyle)
 
 void MakeLook(const FocCampaign::Start& kStart, const FocCampaign::Route& kRoute, Look* pLook)
 {
-    const char* const pcA = FocCampaign::ConnectionOwner(kStart, kRoute.uA, GalacticMarkers::Owner(kStart, kRoute.uA));
-    const char* const pcB = FocCampaign::ConnectionOwner(kStart, kRoute.uB, GalacticMarkers::Owner(kStart, kRoute.uB));
+    const char* const pcTrueA = GalacticMarkers::Owner(kStart, kRoute.uA);
+    const char* const pcTrueB = GalacticMarkers::Owner(kStart, kRoute.uB);
+    const char* const pcA =
+        GalacticFleets::OwnerKnown(kStart, kRoute.uA, GalacticSim::Local(), pcTrueA) ? pcTrueA : 0;
+    const char* const pcB =
+        GalacticFleets::OwnerKnown(kStart, kRoute.uB, GalacticSim::Local(), pcTrueB) ? pcTrueB : 0;
     const char* const pcViewer =
         kStart.uLocal < kStart.uPlayers ? FocDatabase::Name(kStart.akPlayers[kStart.uLocal].uFaction) : 0;
     char acLine[64];
@@ -401,6 +407,25 @@ void GalacticRoutes::Refresh(const FocCampaign::Start& kStart)
     }
     LOG(LogEaw, Inform, "galactic routes: owner styles refreshed, %u routes, %u drawable, %u batches", suRoutes,
         uDrawable, suGroups);
+}
+
+void GalacticRoutes::Segment(const float afA[3], const float afB[3], float fWidth, unsigned int uColor,
+                             GalacticMaterial::PrimVertex* pOut)
+{
+    Route kRoute;
+    memcpy(kRoute.afA, afA, sizeof(kRoute.afA));
+    memcpy(kRoute.afB, afB, sizeof(kRoute.afB));
+    Axes(kRoute);
+    const float h = fWidth * 0.5f;
+    float aafCorner[4][3];
+    for (int k = 0; k < 3; ++k)
+    {
+        aafCorner[0][k] = afA[k] - kRoute.afAcross[k] * h;
+        aafCorner[1][k] = afA[k] + kRoute.afAcross[k] * h;
+        aafCorner[2][k] = afB[k] - kRoute.afAcross[k] * h;
+        aafCorner[3][k] = afB[k] + kRoute.afAcross[k] * h;
+    }
+    Put(pOut, aafCorner, uColor);
 }
 
 void GalacticRoutes::Release()

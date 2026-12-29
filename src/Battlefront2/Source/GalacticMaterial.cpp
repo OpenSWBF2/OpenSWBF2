@@ -102,6 +102,7 @@ struct EffectDef
 const EffectDef kakEffects[GalacticMaterial::EffectCount] = {
     { "PLANET", true, false },        { "MESHALPHA", false, false }, { "MESHADDITIVE", false, true },
     { "MESHADDITIVEVCOLOR", false, true }, { "MESHGLOSS", true, false }, { "MESHBUMPCOLORIZE", true, false },
+    { "MESHGLOSSCOLORIZE", true, false },
 };
 
 const char* const kapcSkip[] = { "COLLISION", "SHADOWVOLUME", "LIGHTVISUALIZE", "MESHHEAT" };
@@ -417,6 +418,8 @@ bool GalacticMaterial::Init()
     sapPixel[EffectMeshGloss] = MakePixel("foc_meshgloss_ps");
     sapVertex[EffectMeshBumpColorize] = MakeVertex("foc_meshbumpcolorize_vs");
     sapPixel[EffectMeshBumpColorize] = MakePixel("foc_meshbumpcolorize_ps");
+    sapVertex[EffectMeshGlossColorize] = MakeVertex("foc_meshgloss_vs");
+    sapPixel[EffectMeshGlossColorize] = MakePixel("foc_meshglosscolorize_ps");
 
     const RedGpuVertexElement akElements[] = {
         { 0, (unsigned short)FocAlo::kVertexPosition, D3DDECLTYPE_FLOAT3, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_POSITION, 0 },
@@ -698,7 +701,8 @@ bool GalacticMaterial::Upload(const FocAlo::Model& kModel, const FocAlo::SubMesh
     const Effect e = pOut->eEffect;
     RedTexture* const pBaseFallback = Additive(e) ? spBlack : spWhite;
     pOut->apTexture[0] = TextureParam(kModel, kSub, "BaseTexture", pBaseFallback);
-    pOut->apTexture[1] = TextureParam(kModel, kSub, "NormalTexture", spWhite);
+    pOut->apTexture[1] = e == EffectMeshGlossColorize ? TextureParam(kModel, kSub, "GlossTexture", spWhite)
+                                                      : TextureParam(kModel, kSub, "NormalTexture", spWhite);
     pOut->apTexture[2] = e == EffectPlanet ? TextureParam(kModel, kSub, "CloudTexture", spWhite) : spWhite;
     pOut->apTexture[3] = e == EffectPlanet ? TextureParam(kModel, kSub, "CloudNormalTexture", spWhite) : spWhite;
     Vector(kModel, kSub, "Emissive", 0.0f, 0.0f, 0.0f, 0.0f, pOut->afEmissive);
@@ -850,6 +854,7 @@ void GalacticMaterial::Draw(const Sub& kSub, const GalacticMath::Matrix& kWorld,
         uVs = 8;
         break;
     case EffectMeshGloss:
+    case EffectMeshGlossColorize:
         memcpy(aafVs[0], kFrame.aafSphAll, sizeof(kFrame.aafSphAll));
         Rows(kWvp, 4, &aafVs[12]);
         Rows(kWorld, 3, &aafVs[16]);
@@ -862,6 +867,11 @@ void GalacticMaterial::Draw(const Sub& kSub, const GalacticMath::Matrix& kWorld,
         memcpy(aafVs[25], kSub.afDiffuse, sizeof(kSub.afDiffuse));
         memcpy(aafVs[26], kSub.afSpecular, sizeof(kSub.afSpecular));
         uVs = 27;
+        if (e == EffectMeshGlossColorize)
+        {
+            memcpy(aafPs[0], kSub.afColorization, sizeof(kSub.afColorization));
+            uPs = 1;
+        }
         break;
     case EffectMeshBumpColorize:
         memcpy(aafVs[0], kFrame.aafSphFill, sizeof(kFrame.aafSphFill));

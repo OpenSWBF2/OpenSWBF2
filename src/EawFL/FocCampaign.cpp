@@ -1136,19 +1136,14 @@ bool FocCampaign::OwnerKnown(const Start& kStart, unsigned int uPlanet, const ch
            !FocDatabase::GetBool(kPlanet.uType, "Planet_Starbase_Stealth", false);
 }
 
-const char* FocCampaign::DisplayOwner(const Start& kStart, unsigned int uPlanet, const char* pcOwner)
+const char* FocCampaign::DisplayOwner(const Start& kStart, unsigned int uPlanet, const char* pcOwner, bool bKnown)
 {
-    if (Discovered(kStart, uPlanet) && OwnerKnown(kStart, uPlanet, pcOwner))
+    if (Discovered(kStart, uPlanet) && bKnown)
     {
         return pcOwner;
     }
     const Object uNeutral = Neutral();
     return uNeutral != kNone ? FocDatabase::Name(uNeutral) : 0;
-}
-
-const char* FocCampaign::ConnectionOwner(const Start& kStart, unsigned int uPlanet, const char* pcOwner)
-{
-    return OwnerKnown(kStart, uPlanet, pcOwner) ? pcOwner : 0;
 }
 
 void FocCampaign::LogStart(const Start& kStart)

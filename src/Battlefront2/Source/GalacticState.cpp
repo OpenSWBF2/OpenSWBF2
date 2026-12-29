@@ -11,6 +11,7 @@
 #include "GalacticCamera.h"
 #include "GalacticCensus.h"
 #include "GalacticCursor.h"
+#include "GalacticFleetView.h"
 #include "GalacticMaterial.h"
 #include "GalacticScene.h"
 #include "GameMemory.h"
@@ -25,6 +26,7 @@
 #include "EawFL/FocText.h"
 #include "EawFL/FocVfs.h"
 #include "EawFL/GalacticClock.h"
+#include "EawFL/GalacticFleets.h"
 #include "EawFL/GalacticRandom.h"
 #include "EawFL/GalacticSim.h"
 #include "RedEngineFL/Graphics/PC/pcRedRenderer.h"
@@ -56,6 +58,13 @@ unsigned long long suClockValue;
 unsigned long long suClockRemainder;
 bool sbClockMarked;
 unsigned int suOwnerSerial;
+unsigned int suOrbitSerial;
+int siDragFleet = -1;
+unsigned int suDragSerial;
+unsigned int suDragIcon;
+bool sbDragLive;
+float sfDragX;
+float sfDragY;
 char sacCampaign[128];
 const char* spcLanguage = "";
 
@@ -220,6 +229,14 @@ void Wheel(int iNotches, int iPicked)
         if (iSelected >= 0 && GalacticCamera::ZoomIn(iSelected, spStart->akPlanets[iSelected].afPos, fRadius))
         {
             LOG(LogEaw, Inform, "galactic camera zoom in %s radius %.2f", PlanetName(iSelected), fRadius);
+            GalacticSim::Command kCommand = {};
+            kCommand.uKind = GalacticSim::kCmdZoomMerge;
+            kCommand.aiArg[0] = iSelected;
+            kCommand.aiArg[3] = GalacticSim::Local();
+            if (!GalacticSim::Push(kCommand))
+            {
+                LOG(LogEaw, Warning, "galactic: the command queue refused the zoom merge");
+            }
         }
         return;
     }
@@ -227,6 +244,149 @@ void Wheel(int iNotches, int iPicked)
     {
         LOG(LogEaw, Inform, "galactic camera zoom out");
     }
+}
+
+void PushDrop(unsigned int uKind, int iArg0, int iArg1, int iArg2, const char* pcWhat)
+{
+    GalacticSim::Command kCommand = {};
+    kCommand.uKind = uKind;
+    kCommand.aiArg[0] = iArg0;
+    kCommand.aiArg[1] = iArg1;
+    kCommand.aiArg[2] = iArg2;
+    kCommand.aiArg[3] = GalacticSim::Local();
+    LOG(LogEaw, Inform, "galactic drag drop %s %d %d %d", pcWhat, iArg0, iArg1, iArg2);
+    if (!GalacticSim::Push(kCommand))
+    {
+        LOG(LogEaw, Warning, "galactic: the command queue refused the drag %s", pcWhat);
+    }
+}
+
+void CancelDrag(const char* pcWhy)
+{
+    if (sbDragLive)
+    {
+        LOG(LogEaw, Inform, "galactic drag cancel fleet %d (%s)", siDragFleet, pcWhy);
+    }
+    siDragFleet = -1;
+    sbDragLive = false;
+    GalacticFleetView::SetBand(-1, 0.0f, 0.0f, -1, 0, 0);
+}
+
+bool DragFleetValid()
+{
+    const unsigned int uFleet = (unsigned int)siDragFleet;
+    return siDragFleet >= 0 && uFleet < GalacticFleets::Count() && GalacticFleets::At(uFleet).bAlive &&
+           GalacticFleets::At(uFleet).uSerial == suDragSerial &&
+           GalacticFleets::At(uFleet).iOwner == GalacticSim::Local() && !GalacticFleets::At(uFleet).bOnLeg;
+}
+
+void Drop(float fX, float fY, int iPicked)
+{
+    const unsigned int uFleet = (unsigned int)siDragFleet;
+    const unsigned int uIcon = suDragIcon;
+    const bool bValid = DragFleetValid();
+    siDragFleet = -1;
+    sbDragLive = false;
+    GalacticFleetView::SetBand(-1, 0.0f, 0.0f, -1, 0, 0);
+    if (!bValid)
+    {
+        LOG(LogEaw, Inform, "galactic drag drop refused: the dragged fleet %d is gone", (int)uFleet);
+        return;
+    }
+    const GalacticFleets::Fleet& kFleet = GalacticFleets::At(uFleet);
+    GalacticFleetView::Spot kSpot;
+    const bool bSpot = GalacticFleetView::PickSpot(fX, fY, &kSpot);
+    const bool bSurface = bSpot && kSpot.eKind == GalacticFleetView::kSpotSurface;
+    const bool bOrbit = bSpot && (kSpot.eKind == GalacticFleetView::kSpotSlot ||
+                                  (kSpot.eKind == GalacticFleetView::kSpotStack && kSpot.iFleet >= 0));
+    const bool bCombine = true;
+    const bool bOwnSurface = bSurface && kSpot.uPlanet == kFleet.uPlanet &&
+                             GalacticSim::Planet(kSpot.uPlanet).iOwner == kFleet.iOwner;
+    const bool bSameOrbit = bOrbit && kSpot.uPlanet == kFleet.uPlanet && kSpot.iFleet >= 0 &&
+                            (unsigned int)kSpot.iFleet != uFleet;
+    if (!bCombine && (bOwnSurface || bSameOrbit))
+    {
+        LOG(LogEaw, Inform, "galactic drag refused: fleets cannot combine (GUI_Bad_Sound)");
+        return;
+    }
+    if (bSurface)
+    {
+        if (kSpot.uPlanet == kFleet.uPlanet)
+        {
+            PushDrop(GalacticSim::kCmdLand, (int)uFleet, (int)kSpot.uPlanet, -1, "land");
+        }
+        else
+        {
+            PushDrop(GalacticSim::kCmdMove, (int)uFleet, (int)kSpot.uPlanet, -1, "move");
+        }
+        return;
+    }
+    if (bOrbit)
+    {
+        if (kSpot.eKind == GalacticFleetView::kSpotStack && kSpot.uPlanet == kFleet.uPlanet && kSpot.uIndex == uIcon)
+        {
+            return;
+        }
+        if (kSpot.iFleet >= 0 && (!GalacticFleets::At((unsigned int)kSpot.iFleet).bAlive ||
+                                  GalacticFleets::At((unsigned int)kSpot.iFleet).iOwner != kFleet.iOwner))
+        {
+            return;
+        }
+        const int iSlot = kSpot.eKind == GalacticFleetView::kSpotSlot
+                              ? (int)kSpot.uIndex
+                              : (int)GalacticFleets::At((unsigned int)kSpot.iFleet).uSlot;
+        if (kSpot.uPlanet == kFleet.uPlanet)
+        {
+            PushDrop(GalacticSim::kCmdMerge, kSpot.iFleet, (int)uFleet, kSpot.iFleet >= 0 ? -1 : iSlot, "merge");
+        }
+        else
+        {
+            PushDrop(GalacticSim::kCmdMove, (int)uFleet, (int)kSpot.uPlanet, iSlot, "move");
+        }
+        return;
+    }
+    if (iPicked >= 0 && (unsigned int)iPicked != kFleet.uPlanet)
+    {
+        PushDrop(GalacticSim::kCmdMove, (int)uFleet, iPicked, -1, "move");
+    }
+}
+
+void UpdateDrag(RedMouse* pMouse, float fX, float fY, unsigned int uBackW, unsigned int uBackH)
+{
+    if (siDragFleet < 0)
+    {
+        return;
+    }
+    if ((pMouse->m_uiPressedButtons & 2) != 0)
+    {
+        CancelDrag("right button");
+        return;
+    }
+    if (!DragFleetValid())
+    {
+        CancelDrag("the fleet is gone");
+        return;
+    }
+    if (!sbDragLive && (fX - sfDragX) * (fX - sfDragX) + (fY - sfDragY) * (fY - sfDragY) > 12.0f * 12.0f)
+    {
+        sbDragLive = true;
+        LOG(LogEaw, Inform, "galactic drag start fleet %d", siDragFleet);
+    }
+    if ((pMouse->m_uiReleasedButtons & 1) == 0)
+    {
+        if (sbDragLive)
+        {
+            GalacticFleetView::SetBand(siDragFleet, fX, fY, GalacticScene::Pick(fX, fY, uBackW, uBackH), uBackW,
+                                       uBackH);
+        }
+        return;
+    }
+    if (!sbDragLive)
+    {
+        CancelDrag("click");
+        return;
+    }
+    Drop(fX, fY, GalacticScene::Pick(fX, fY, uBackW, uBackH));
 }
 
 void UpdateInput(float fSeconds)
@@ -266,23 +426,50 @@ void UpdateInput(float fSeconds)
     {
         const bool bClick = (pMouse->m_uiPressedButtons & 1) != 0;
         const int iWheel = FocUiSlice::IsOpen() ? 0 : pMouse->m_dZ > 0 ? 1 : pMouse->m_dZ < 0 ? -1 : 0;
-        const bool bUi = bClick && FocUi::HitTest((int)fX, (int)fY, 0);
-        if ((pMouse->m_uiPressedButtons & 2) != 0)
+        bool bUi = bClick && FocUi::HitTest((int)fX, (int)fY, 0);
+        if (bClick)
         {
+            bool bHandled = false;
+            RedKeyboard* const pKeyboard = RedInputManager::GetKeyboard(0);
+            const bool bCtrl = pKeyboard && (pKeyboard->IsKeyDown(DIK_LCONTROL) || pKeyboard->IsKeyDown(DIK_RCONTROL));
+            bUi = FocUiFleet::Press(bUi ? FocUi::LastHit(&bHandled) : -1, fX, fY, bCtrl) || bUi;
+        }
+        if ((pMouse->m_uiPressedButtons & 2) != 0 && siDragFleet < 0 && !FocUiFleet::Dragging())
+        {
+            bool bHandled = false;
             FocUi::HitTest((int)fX, (int)fY, 1);
+            FocUiFleet::RightClick(FocUi::LastHit(&bHandled), fX, fY);
         }
         if ((bClick && !bUi) || iWheel)
         {
             const int iPicked = GalacticScene::Pick(fX, fY, uBackW, uBackH);
             if (bClick && !bUi)
             {
-                Click(iPicked);
+                GalacticFleetView::Spot kSpot;
+                const bool bStack = GalacticFleetView::PickSpot(fX, fY, &kSpot) &&
+                                    kSpot.eKind == GalacticFleetView::kSpotStack && kSpot.iFleet >= 0;
+                GalacticFleetView::SelectFleet(bStack ? kSpot.iFleet : -1);
+                const unsigned int uSpotFleet = bStack ? (unsigned int)kSpot.iFleet : 0;
+                if (bStack && GalacticFleets::At(uSpotFleet).iOwner == GalacticSim::Local() &&
+                    !GalacticFleets::At(uSpotFleet).bOnLeg &&
+                    GalacticFleets::First(uSpotFleet) < GalacticSim::Objects())
+                {
+                    siDragFleet = kSpot.iFleet;
+                    suDragSerial = GalacticFleets::At(uSpotFleet).uSerial;
+                    suDragIcon = kSpot.uIndex;
+                    sbDragLive = false;
+                    sfDragX = fX;
+                    sfDragY = fY;
+                }
+                Click(bStack ? (int)kSpot.uPlanet : iPicked);
             }
             if (iWheel)
             {
                 Wheel(iWheel, iPicked);
             }
         }
+        UpdateDrag(pMouse, fX, fY, uBackW, uBackH);
+        FocUiFleet::Drag(fX, fY, (pMouse->m_uiReleasedButtons & 1) != 0, (pMouse->m_uiPressedButtons & 2) != 0);
     }
     GalacticScene::SetZoom(GalacticCamera::Blend(), GalacticCamera::LightBlend());
     GalacticCursor::Update(fSeconds);
@@ -347,6 +534,7 @@ void BeginSim()
 {
     sbClockMarked = false;
     suOwnerSerial = 0;
+    suOrbitSerial = 0;
     const unsigned int uSeed = gSeedSet ? gSeed : (unsigned int)time(0);
     const bool bVerbose = gUiDumpDir[0] != 0;
     if (!GalacticSim::Begin(spStart, uSeed, (unsigned int)gEawSpeed, bVerbose))
@@ -417,6 +605,8 @@ void GameState::GalacticState::Enter()
             FocUiSlice::Build();
             FocUiBar::Build();
             FocUiTray::Build();
+            FocUiFleet::Build();
+            GalacticFleetView::Build();
         }
     }
     GameMemory::ReleaseTempHeap();
@@ -449,7 +639,12 @@ void GameState::GalacticState::Update(float, float fSystemDeltaTime)
         return;
     }
     const bool bEscape = pKeyboard->IsKeyDown(DIK_ESCAPE);
-    if (bEscape && !sbEscapeDown)
+    if (bEscape && !sbEscapeDown && (sbDragLive || FocUiFleet::Dragging()))
+    {
+        CancelDrag("escape");
+        FocUiFleet::Drag(0.0f, 0.0f, false, true);
+    }
+    else if (bEscape && !sbEscapeDown)
     {
         LOG(LogEaw, Inform, "galactic escape: returning to the shell (entered from %s)",
             sbFromShell ? "the shell" : "the command line");
@@ -458,15 +653,21 @@ void GameState::GalacticState::Update(float, float fSystemDeltaTime)
     sbEscapeDown = bEscape;
     UpdateInput(fSystemDeltaTime);
     GalacticSim::Update(ClockMicroseconds());
-    if (GalacticSim::OwnerSerial() != suOwnerSerial)
+    const bool bOwners = GalacticSim::OwnerSerial() != suOwnerSerial;
+    const bool bOrbits = GalacticFleets::OrbitSerial() != suOrbitSerial;
+    if (bOwners || bOrbits)
     {
         suOwnerSerial = GalacticSim::OwnerSerial();
-        LOG(LogEaw, Inform, "galactic owners changed (serial %u), refreshing the map colours", suOwnerSerial);
+        suOrbitSerial = GalacticFleets::OrbitSerial();
+        LOG(LogEaw, Inform, "galactic %s changed (owner serial %u, orbit serial %u), refreshing the map colours",
+            bOwners && bOrbits ? "owners and orbits" : bOwners ? "owners" : "orbits", suOwnerSerial, suOrbitSerial);
         GalacticScene::RefreshOwners();
     }
     GalacticScene::Update(fSystemDeltaTime);
+    GalacticFleetView::Update();
     FocUiBar::Update(fSystemDeltaTime);
     FocUiTray::Update();
+    FocUiFleet::Update();
 
     if (!RedRenderer::BeginFrame())
     {
@@ -475,9 +676,12 @@ void GameState::GalacticState::Update(float, float fSystemDeltaTime)
     RedRenderer::pcClear(7, RedColor::BLACK, 1.0f, 0);
     RedGetBackend().BeginScene();
     GalacticScene::Draw(RedRenderer::m_d3dpp.BackBufferWidth, RedRenderer::m_d3dpp.BackBufferHeight);
+    GalacticFleetView::Draw(GalacticScene::ViewProjection(), RedRenderer::m_d3dpp.BackBufferWidth,
+                            RedRenderer::m_d3dpp.BackBufferHeight);
     FocUi::Draw(RedRenderer::m_d3dpp.BackBufferWidth, RedRenderer::m_d3dpp.BackBufferHeight);
     FocUiBar::Draw(RedRenderer::m_d3dpp.BackBufferWidth, RedRenderer::m_d3dpp.BackBufferHeight);
     FocUiTray::Draw(RedRenderer::m_d3dpp.BackBufferWidth, RedRenderer::m_d3dpp.BackBufferHeight);
+    FocUiFleet::Draw(RedRenderer::m_d3dpp.BackBufferWidth, RedRenderer::m_d3dpp.BackBufferHeight);
     FocUiSlice::Draw(RedRenderer::m_d3dpp.BackBufferWidth, RedRenderer::m_d3dpp.BackBufferHeight);
     RedGetBackend().EndScene();
     RedRenderer::EndFrame();
@@ -493,9 +697,11 @@ void GameState::GalacticCleanup()
     RedInputManager::ClearSynthetic();
     GalacticCursor::Release();
     UiDump::EndGalacticWidgets();
+    FocUiFleet::Release();
     FocUiTray::Release();
     FocUiBar::Release();
     FocUi::Release();
+    GalacticFleetView::Release();
     GalacticScene::Release();
     GalacticMaterial::Shutdown();
     FreeData();

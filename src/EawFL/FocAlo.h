@@ -184,4 +184,5 @@ bool Copy(const Text& kText, char* acOut, size_t uSize);
 int BoneByName(const Model& kModel, const Text& kName);
 int MeshAlt(const Model& kModel, unsigned int uMesh);
 bool LodKept(const Model& kModel, unsigned int uMesh);
+bool CollisionHalfZ(const Model& kModel, float* pfOut);
 }

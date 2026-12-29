@@ -8,6 +8,8 @@
 #include "EawFL/EawCore.h"
 #include "EawFL/GalacticClock.h"
 #include "EawFL/GalacticEconomy.h"
+#include "EawFL/GalacticFleets.h"
+#include "EawFL/GalacticPaths.h"
 #include "EawFL/GalacticPolitics.h"
 #include "EawFL/GalacticProduction.h"
 #include "EawFL/GalacticRandom.h"
@@ -26,7 +28,8 @@ enum ServiceKind
 };
 
 const char* const kapcCommandNames[GalacticSim::kCmdKinds] = {"user_pause", "fast_forward", "buy", "cancel",
-                                                                   "slice_open", "slice"};
+                                                                   "slice_open", "slice", "move", "merge",
+                                                                   "transfer", "zoommerge", "land", "embark", "sell"};
 const char* const kapcServiceNames[] = {"planet", "production"};
 
 struct Service
@@ -119,6 +122,31 @@ void Execute(const GalacticSim::Command& kCommand)
         GalacticTech::ExecuteSlice(kCommand.aiArg[3], (unsigned int)kCommand.aiArg[0],
                                    (unsigned int)kCommand.aiArg[1], (unsigned int)kCommand.aiArg[2]);
         break;
+    case GalacticSim::kCmdMove:
+        GalacticFleets::Move(kCommand.aiArg[3], (unsigned int)kCommand.aiArg[0], (unsigned int)kCommand.aiArg[1],
+                             kCommand.aiArg[2]);
+        break;
+    case GalacticSim::kCmdMerge:
+        GalacticFleets::MergeCmd(kCommand.aiArg[3], kCommand.aiArg[0], (unsigned int)kCommand.aiArg[1],
+                                 (unsigned int)kCommand.aiArg[2]);
+        break;
+    case GalacticSim::kCmdTransfer:
+        GalacticFleets::Transfer(kCommand.aiArg[3], (unsigned int)kCommand.aiArg[0], kCommand.aiArg[1],
+                                 (unsigned int)kCommand.aiArg[2]);
+        break;
+    case GalacticSim::kCmdZoomMerge:
+        GalacticFleets::ZoomMerge(kCommand.aiArg[3], (unsigned int)kCommand.aiArg[0]);
+        break;
+    case GalacticSim::kCmdLand:
+        GalacticFleets::Land(kCommand.aiArg[3], (unsigned int)kCommand.aiArg[0], (unsigned int)kCommand.aiArg[1]);
+        break;
+    case GalacticSim::kCmdEmbark:
+        GalacticFleets::Embark(kCommand.aiArg[3], (unsigned int)kCommand.aiArg[0], kCommand.aiArg[1],
+                               (unsigned int)kCommand.aiArg[2]);
+        break;
+    case GalacticSim::kCmdSell:
+        GalacticFleets::Sell(kCommand.aiArg[3], (unsigned int)kCommand.aiArg[0]);
+        break;
     default:
         break;
     }
@@ -187,6 +215,7 @@ void ServiceVictory()
 
 void ServiceObjects(unsigned int uMode)
 {
+    GalacticFleets::Service();
     for (unsigned int i = 0; i < spState->uServices; ++i)
     {
         Service& kService = spState->akServices[i];
@@ -220,6 +249,7 @@ void ServiceMode()
     ServiceCinematic();
     ServiceFiscal();
     ServiceLeader();
+    GalacticFleets::NoteOrbits();
 }
 
 struct CurvePoint
@@ -354,6 +384,11 @@ void BuildTables(const FocCampaign::Start& kStart)
         kObject.uPlanet = kFrom.uPlanet;
         kObject.uKind = kFrom.uKind;
         kObject.bAlive = true;
+        kObject.uFleet = GalacticFleets::kNoFleet;
+        kObject.uPrevMember = GalacticFleets::kNoFleet;
+        kObject.uNextMember = GalacticFleets::kNoFleet;
+        kObject.uHold = GalacticFleets::kNoFleet;
+        kObject.fPaid = 0.0f;
     }
     if (spState->uObjectsRefused)
     {
@@ -421,6 +456,20 @@ bool GalacticSim::Begin(const FocCampaign::Start* pStart, unsigned int uSeed, un
     sbVerbose = bVerbose;
     ReadConstants(spState->kConstants);
     BuildTables(*pStart);
+    if (!GalacticPaths::Build() || !GalacticFleets::Begin())
+    {
+        End();
+        return false;
+    }
+    for (unsigned int i = 0; i < spState->uObjects; ++i)
+    {
+        if (spState->akObjects[i].uKind == FocCampaign::kForceFleet)
+        {
+            GalacticFleets::Created(i);
+        }
+    }
+    GalacticFleets::LogPeak();
+    GalacticFleets::LogSpeeds();
     StartControl(*pStart);
     GalacticRandom::Seed(uSeed);
     GalacticClock::Reset(uSpeed);
@@ -463,6 +512,8 @@ void GalacticSim::End()
            GalacticClock::ModeFrame(), GalacticRandom::Draws(), GalacticClock::FedMicroseconds());
     GalacticTech::End();
     GalacticProduction::End();
+    GalacticFleets::End();
+    GalacticPaths::End();
     EawFree(spState);
     spState = 0;
     spfnObserver = 0;
@@ -489,6 +540,11 @@ bool GalacticSim::Push(const Command& kCommand)
     EawLog("galactic command %u %s %d %d %d %d %s", kQueued.uFrame, kapcCommandNames[kQueued.uKind],
            kQueued.aiArg[0], kQueued.aiArg[1], kQueued.aiArg[2], kQueued.aiArg[3], kQueued.acName);
     return true;
+}
+
+unsigned int GalacticSim::CommandRoom()
+{
+    return spState && spState->uCommands < kMaxCommands ? kMaxCommands - spState->uCommands : 0;
 }
 
 bool GalacticSim::Update(long long iMicroseconds)
@@ -646,5 +702,10 @@ int GalacticSim::AddObject(FocDatabase::Object uType, FocDatabase::Object uCarri
     kObject.uKind = uKind;
     kObject.bAlive = true;
     kObject.iReturnFrame = 0;
+    kObject.uFleet = GalacticFleets::kNoFleet;
+    kObject.uPrevMember = GalacticFleets::kNoFleet;
+    kObject.uNextMember = GalacticFleets::kNoFleet;
+    kObject.uHold = GalacticFleets::kNoFleet;
+    kObject.fPaid = 0.0f;
     return (int)spState->uObjects++;
 }
