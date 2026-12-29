@@ -630,6 +630,9 @@
     <ClCompile Include="src\Battlefront2\Source\FocUiStyle.cpp">
       <Filter>src\Battlefront2\Source</Filter>
     </ClCompile>
+    <ClCompile Include="src\Battlefront2\Source\FocUiFleet.cpp">
+      <Filter>src\Battlefront2\Source</Filter>
+    </ClCompile>
     <ClCompile Include="src\Battlefront2\Source\FocUiTray.cpp">
       <Filter>src\Battlefront2\Source</Filter>
     </ClCompile>
@@ -718,6 +721,9 @@
       <Filter>src\Battlefront2\Source</Filter>
     </ClCompile>
     <ClCompile Include="src\Battlefront2\Source\GalacticCursor.cpp">
+      <Filter>src\Battlefront2\Source</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Battlefront2\Source\GalacticFleetView.cpp">
       <Filter>src\Battlefront2\Source</Filter>
     </ClCompile>
     <ClCompile Include="src\Battlefront2\Source\GalacticMarkers.cpp">
@@ -2325,6 +2331,9 @@
       <Filter>src\Battlefront2\Source</Filter>
     </ClInclude>
     <ClInclude Include="src\Battlefront2\Source\GalacticCursor.h">
+      <Filter>src\Battlefront2\Source</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Battlefront2\Source\GalacticFleetView.h">
       <Filter>src\Battlefront2\Source</Filter>
     </ClInclude>
     <ClInclude Include="src\Battlefront2\Source\GalacticMarkers.h">

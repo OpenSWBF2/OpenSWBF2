@@ -1163,3 +1163,50 @@ bool FocAlo::LodKept(const Model& kModel, unsigned int uMesh)
     }
     return iBest == (int)uMesh;
 }
+
+bool FocAlo::CollisionHalfZ(const Model& kModel, float* pfOut)
+{
+    float fMin = -1.0f;
+    float fMax = 1.0f;
+    bool bAny = false;
+    for (unsigned int i = 0; i < kModel.uMeshes; ++i)
+    {
+        const Mesh& kMesh = kModel.pMeshes[i];
+        if (!kMesh.bCollision)
+        {
+            continue;
+        }
+        int aiChain[256];
+        unsigned int uChain = 0;
+        for (int b = kMesh.iBone; b >= 0 && (unsigned int)b < kModel.uBones && uChain < 256 && uChain <= kModel.uBones;
+             b = kModel.pBones[b].iParent)
+        {
+            aiChain[uChain++] = b;
+        }
+        float afWorld[12] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
+        while (uChain > 0)
+        {
+            const float* const m = kModel.pBones[aiChain[--uChain]].afMatrix;
+            float afOut[12];
+            for (int r = 0; r < 3; ++r)
+            {
+                for (int c = 0; c < 4; ++c)
+                {
+                    afOut[r * 4 + c] = afWorld[r * 4] * m[c] + afWorld[r * 4 + 1] * m[4 + c] + afWorld[r * 4 + 2] * m[8 + c] +
+                                       (c == 3 ? afWorld[r * 4 + 3] : 0.0f);
+                }
+            }
+            memcpy(afWorld, afOut, sizeof(afWorld));
+        }
+        for (int k = 0; k < 8; ++k)
+        {
+            const float fZ = afWorld[8] * kMesh.afBox[(k & 1) ? 3 : 0] + afWorld[9] * kMesh.afBox[(k & 2) ? 4 : 1] +
+                             afWorld[10] * kMesh.afBox[(k & 4) ? 5 : 2] + afWorld[11];
+            fMin = bAny && fMin < fZ ? fMin : fZ;
+            fMax = bAny && fMax > fZ ? fMax : fZ;
+            bAny = true;
+        }
+    }
+    *pfOut = (fMax - fMin) * 0.5f;
+    return bAny;
+}

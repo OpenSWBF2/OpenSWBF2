@@ -46,6 +46,13 @@ struct Widget
     const char* pcReason;
     float fProgress;
     unsigned int uEntries;
+    bool bSpot;
+    int iFleetSerial;
+    int iOwner;
+    unsigned int uSlot;
+    char acFleets[48];
+    char acGroups[160];
+    char acObjects[160];
 };
 
 typedef void (*Handler)(int iWidget, int iButton);
@@ -91,6 +98,9 @@ void Place(unsigned int uWidth, unsigned int uHeight);
 void SetGuiRect(int iWidget, const float afRect[4], const float afOrigin[2]);
 void SetRecord(int iWidget, FocDatabase::Object uType, float fPrice, const char* pcReason, float fProgress,
                unsigned int uEntries);
+void SetRecord(int iWidget, int iFleetSerial, int iOwner, unsigned int uSlot, const char* pcFleets, const char* pcGroups);
+void SetScreenRect(int iWidget, const float afRect[4]);
+void SetObjects(int iWidget, const char* pcObjects);
 }
 
 namespace FocUiTray
@@ -114,6 +124,21 @@ void Draw(unsigned int uWidth, unsigned int uHeight);
 bool HitTest(int iX, int iY, int iButton, int* piWidget, bool* pbHandled);
 unsigned int Rows();
 const GalacticTech::SliceOption& Row(unsigned int uRow);
+}
+
+namespace FocUiFleet
+{
+void Build();
+void Update();
+void Draw(unsigned int uWidth, unsigned int uHeight);
+void Release();
+bool Shown();
+int CellFleet(int iWidget);
+unsigned int CellObjects(int iWidget, unsigned int* puOut, unsigned int uMax);
+bool Press(int iWidget, float fX, float fY, bool bCtrl);
+void Drag(float fX, float fY, bool bReleased, bool bCancel);
+bool Dragging();
+void RightClick(int iWidget, float fX, float fY);
 }
 
 namespace FocUiBar

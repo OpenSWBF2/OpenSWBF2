@@ -27,6 +27,7 @@ const float kClockWrap = 28800.0f;
 const unsigned int kLayers = 4;
 const unsigned int kMainLayer = 3;
 const unsigned int kAltStates = 3;
+const unsigned int kExtraModels = 16;
 const char kSelectionModel[] = "w_planet_select_neutral.alo";
 const float kPlanetRadius = 4.92f;
 const float kOverviewLight = 0.5f;
@@ -99,6 +100,10 @@ struct Transparent
 
 Model* spModels;
 unsigned int suModels;
+unsigned int suModelCap;
+Instance* spExtra;
+unsigned int suExtra;
+unsigned int suScratch;
 Instance* spInstances;
 unsigned int suInstances;
 Transparent* spTransparent;
@@ -444,6 +449,11 @@ Model* FindModel(const char* pcName)
             return spModels[i].bLoaded ? &spModels[i] : 0;
         }
     }
+    if (suModels >= suModelCap)
+    {
+        LOG(LogEaw, Warning, "galactic scene: model %s not loaded, the model table is full", pcName);
+        return 0;
+    }
     Model& kModel = spModels[suModels++];
     memset(&kModel, 0, sizeof(kModel));
     strncpy(kModel.acName, pcName, sizeof(kModel.acName) - 1);
@@ -758,8 +768,11 @@ bool GalacticScene::Build(const FocCampaign::Start& kStart)
     siSelected = -1;
     siMarker = -1;
     spStart = &kStart;
-    spModels = new Model[kStart.uPlanets + 1];
+    suModelCap = kStart.uPlanets + 1 + kExtraModels;
+    spModels = new Model[suModelCap];
     suModels = 0;
+    spExtra = new Instance[kExtraModels];
+    suExtra = 0;
     spInstances = new Instance[kStart.uPlanets + 1];
     suInstances = 0;
     const FocCampaign::Player* const pLocal = kStart.uLocal < kStart.uPlayers ? &kStart.akPlayers[kStart.uLocal] : 0;
@@ -842,6 +855,7 @@ bool GalacticScene::Build(const FocCampaign::Start& kStart)
     suTransparentCap = uSubs ? uSubs : 1;
     spTransparent = new Transparent[suTransparentCap];
     spScratch = new Bone[uMaxBones];
+    suScratch = uMaxBones;
 
     const FocDatabase::Object uConstants = FocDatabase::TheConstants();
     float afAngle[3] = { 0.0f, 160.0f, 58.0f };
@@ -879,6 +893,15 @@ void GalacticScene::Release()
         delete[] spInstances[i].pbBoneVisible;
         delete[] spInstances[i].pucDone;
     }
+    for (unsigned int i = 0; i < suExtra; ++i)
+    {
+        delete[] spExtra[i].pBoneWorld;
+        delete[] spExtra[i].pbBoneVisible;
+        delete[] spExtra[i].pucDone;
+    }
+    delete[] spExtra;
+    spExtra = 0;
+    suExtra = suScratch = 0;
     for (unsigned int i = 0; i < suModels; ++i)
     {
         Model& kModel = spModels[i];
@@ -903,7 +926,7 @@ void GalacticScene::Release()
     spModels = 0;
     spInstances = 0;
     spTransparent = 0;
-    suModels = suInstances = suTransparentCap = 0;
+    suModels = suModelCap = suInstances = suTransparentCap = 0;
     siMarker = -1;
     spStart = 0;
     sbBuilt = false;
@@ -928,6 +951,11 @@ void GalacticScene::Update(float fDeltaSeconds)
         const float fEnd = (float)(a.uFrames > 2 ? a.uFrames - 1 : 1) / a.fFps;
         kInstance.fTime = fmodf(kInstance.fTime + fDeltaSeconds * kInstance.fRate, fEnd);
     }
+}
+
+const GalacticMath::Matrix& GalacticScene::ViewProjection()
+{
+    return skFrame.kViewProjection;
 }
 
 void GalacticScene::Draw(unsigned int uWidth, unsigned int uHeight)
@@ -1088,4 +1116,125 @@ void GalacticScene::SetZoom(float fBlend, float fLight)
     const float fElevation = (safLightOut[2] + (safLightIn[2] - safLightOut[2]) * q) * kPi / 180.0f;
     const float afSun[3] = { sinf(fHeading) * cosf(fElevation), -cosf(fHeading) * cosf(fElevation), sinf(fElevation) };
     GalacticMaterial::SetLight(&skFrame, afSun, kOverviewLight + (sfLightLevel - kOverviewLight) * q, 0.05f);
+}
+
+int GalacticScene::AddModel(const char* pcName)
+{
+    if (!sbBuilt || !pcName || !pcName[0])
+    {
+        return -1;
+    }
+    Model* const pModel = FindModel(pcName);
+    if (!pModel)
+    {
+        return -1;
+    }
+    for (unsigned int i = 0; i < suExtra; ++i)
+    {
+        if (spExtra[i].pModel == pModel)
+        {
+            return (int)i;
+        }
+    }
+    if (suExtra >= kExtraModels)
+    {
+        LOG(LogEaw, Warning, "galactic scene: model %s not added, %u extra models in use", pcName, suExtra);
+        return -1;
+    }
+    Instance& kInstance = spExtra[suExtra];
+    memset(&kInstance, 0, sizeof(kInstance));
+    kInstance.iPlanet = -1;
+    kInstance.pModel = pModel;
+    kInstance.uLayer = kMainLayer;
+    kInstance.bDiscovered = true;
+    kInstance.fRate = 1.0f;
+    GalacticMath::Identity(&kInstance.kRoot);
+    const unsigned int uBones = pModel->uBones ? pModel->uBones : 1;
+    kInstance.pBoneWorld = new Matrix[uBones];
+    kInstance.pbBoneVisible = new bool[uBones];
+    kInstance.pucDone = new unsigned char[uBones];
+    if (uBones > suScratch)
+    {
+        delete[] spScratch;
+        spScratch = new Bone[uBones];
+        suScratch = uBones;
+    }
+    char acEffects[64];
+    unsigned int uUsed = 0;
+    acEffects[0] = 0;
+    for (unsigned int s = 0; s < pModel->uSubs; ++s)
+    {
+        const int iWrote = _snprintf(acEffects + uUsed, sizeof(acEffects) - uUsed, s ? ",%d" : "%d",
+                                     (int)pModel->pSubs[s].eEffect);
+        if (iWrote < 0 || (unsigned int)iWrote >= sizeof(acEffects) - uUsed)
+        {
+            break;
+        }
+        uUsed += (unsigned int)iWrote;
+    }
+    acEffects[uUsed] = 0;
+    LOG(LogEaw, Inform, "galactic scene: extra model %u %s subs %u effects %s half %.2f %.2f %.2f", suExtra, pcName,
+        pModel->uSubs, acEffects, pModel->afHalf[0], pModel->afHalf[1], pModel->afHalf[2]);
+    return (int)suExtra++;
+}
+
+void GalacticScene::DrawModel(int iModel, const GalacticMath::Matrix& kRoot, const float afTeam[3])
+{
+    if (!sbBuilt || iModel < 0 || (unsigned int)iModel >= suExtra)
+    {
+        return;
+    }
+    Instance& kInstance = spExtra[iModel];
+    Model& kModel = *kInstance.pModel;
+    kInstance.kRoot = kRoot;
+    kInstance.fRadius = Radius(kRoot, kModel.afHalf);
+    Pose(kInstance);
+    const float fFade = DistanceFade(kInstance, skFrame.afEye);
+    for (unsigned int uPass = 0; uPass < 3; ++uPass)
+    {
+        for (unsigned int m = 0; m < kModel.uMeshes; ++m)
+        {
+            const Mesh& kMesh = kModel.pMeshes[m];
+            if (!kMesh.uCount || !MeshShown(kInstance, kMesh, 0))
+            {
+                continue;
+            }
+            const Matrix* const pWorld = kMesh.iBone >= 0 && (unsigned int)kMesh.iBone < kModel.uBones
+                                             ? &kInstance.pBoneWorld[kMesh.iBone]
+                                             : &kInstance.kRoot;
+            for (unsigned int s = 0; s < kMesh.uCount; ++s)
+            {
+                const GalacticMaterial::Sub& kSub = kModel.pSubs[kMesh.uFirst + s];
+                if (kSub.eEffect >= GalacticMaterial::EffectCount)
+                {
+                    continue;
+                }
+                const unsigned int uOrder = GalacticMaterial::Opaque(kSub.eEffect)     ? 0
+                                            : GalacticMaterial::Additive(kSub.eEffect) ? 2
+                                                                                       : 1;
+                if (uOrder == uPass)
+                {
+                    GalacticMaterial::Sub kTeamSub = kSub;
+                    kTeamSub.afColorization[0] = afTeam[0];
+                    kTeamSub.afColorization[1] = afTeam[1];
+                    kTeamSub.afColorization[2] = afTeam[2];
+                    kTeamSub.afColorization[3] = 1.0f;
+                    GalacticMaterial::Draw(kTeamSub, *pWorld, fFade, uPass != 0, skFrame);
+                }
+            }
+        }
+    }
+}
+
+float GalacticScene::PlanetExtentX(unsigned int uPlanet)
+{
+    for (unsigned int i = 0; sbBuilt && i < suInstances; ++i)
+    {
+        if (spInstances[i].iPlanet == (int)uPlanet)
+        {
+            return spInstances[i].pModel->afHalf[0] *
+                   FocDatabase::GetFloat(spStart->akPlanets[uPlanet].uType, "Scale_Factor", 1.0f);
+        }
+    }
+    return 0.0f;
 }

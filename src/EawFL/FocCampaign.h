@@ -118,6 +118,5 @@ void LogStart(const Start& kStart);
 
 bool Discovered(const Start& kStart, unsigned int uPlanet);
 bool OwnerKnown(const Start& kStart, unsigned int uPlanet, const char* pcOwner);
-const char* DisplayOwner(const Start& kStart, unsigned int uPlanet, const char* pcOwner);
-const char* ConnectionOwner(const Start& kStart, unsigned int uPlanet, const char* pcOwner);
+const char* DisplayOwner(const Start& kStart, unsigned int uPlanet, const char* pcOwner, bool bKnown);
 }

@@ -15,6 +15,7 @@
 #include "EawFL/FocNumbers.h"
 #include "EawFL/FocText.h"
 #include "EawFL/GalacticEconomy.h"
+#include "EawFL/GalacticFleets.h"
 #include "EawFL/GalacticSim.h"
 #include "EawFL/JsMath.h"
 #include "RedEngineFL/Graphics/PC/pcRedRenderer.h"
@@ -413,7 +414,8 @@ double CreditValue(const FocCampaign::Start& kStart, unsigned int uPlanet, bool*
     }
     const GalacticSim::SimPlanet& kPlanet = GalacticSim::Planet(uPlanet);
     const int iLocal = GalacticSim::Local();
-    *pbIncome = (iLocal >= 0 && Controller(kPlanet) == iLocal) || Corrupted(kStart, uPlanet);
+    *pbIncome = (iLocal >= 0 && Controller(kPlanet) == iLocal) || Corrupted(kStart, uPlanet) ||
+                (GalacticFleets::SpyMask(uPlanet, iLocal) & 0x8008u) != 0;
     if (*pbIncome)
     {
         return RoundAway(GalacticEconomy::PlanetIncome(uPlanet));
@@ -442,6 +444,7 @@ void PipCounts(const FocCampaign::Start& kStart, unsigned int uPlanet, int aiCou
     const int iLocal = GalacticSim::Local();
     const bool bCorrupted = Corrupted(kStart, uPlanet);
     const bool bAll = (iLocal >= 0 && Controller(kPlanet) == iLocal) || bCorrupted;
+    const unsigned int uSpy = GalacticFleets::SpyMask(uPlanet, iLocal);
     const FocDatabase::Object uViewer = iLocal >= 0 ? GalacticSim::Player((unsigned int)iLocal).uFaction : FocDatabase::kNone;
     const float fMinLevel =
         uViewer != FocDatabase::kNone ? FocDatabase::GetFloat(uViewer, "Minimum_Visible_Base_Level", 1.0f) : 1.0f;
@@ -475,9 +478,11 @@ void PipCounts(const FocCampaign::Start& kStart, unsigned int uPlanet, int aiCou
                                iSpaceOwner != iLocal && !bCorrupted;
     const int iSpaceLevel = kPlanet.iStationLevel;
     const bool bGround =
-        !bGroundBlocked && (bAll || (iGroundOwner >= 0 && iGroundOwner == iLocal) || (float)iGroundLevel >= fMinLevel);
+        !bGroundBlocked && (bAll || (uSpy & 0x4u) || (iGroundOwner >= 0 && iGroundOwner == iLocal) ||
+                            (float)iGroundLevel >= fMinLevel);
     const bool bSpace =
-        !bSpaceBlocked && (bAll || (iSpaceOwner >= 0 && iSpaceOwner == iLocal) || (float)iSpaceLevel >= fMinLevel);
+        !bSpaceBlocked && (bAll || (uSpy & 0x2u) || (iSpaceOwner >= 0 && iSpaceOwner == iLocal) ||
+                           (float)iSpaceLevel >= fMinLevel);
     aiCounts[0] = bSpace ? iSpaceLevel : 0;
     aiCounts[1] = bGround ? iGroundCount : 0;
 }
@@ -647,7 +652,9 @@ void BuildLabels(unsigned int uPixels, unsigned int uValuePixels)
 bool GalacticMarkers::OwnerColor(const FocCampaign::Start& kStart, unsigned int uPlanet, float afRgb[3])
 {
     afRgb[0] = afRgb[1] = afRgb[2] = 1.0f;
-    const char* const pcOwner = FocCampaign::DisplayOwner(kStart, uPlanet, Owner(kStart, uPlanet));
+    const char* const pcTrue = Owner(kStart, uPlanet);
+    const char* const pcOwner = FocCampaign::DisplayOwner(
+        kStart, uPlanet, pcTrue, GalacticFleets::OwnerKnown(kStart, uPlanet, GalacticSim::Local(), pcTrue));
     const FocDatabase::Object uFaction =
         pcOwner ? FocDatabase::Find(FocDatabase::Factions, pcOwner) : FocDatabase::kNone;
     float af[4];
@@ -665,6 +672,12 @@ bool GalacticMarkers::OwnerColor(const FocCampaign::Start& kStart, unsigned int 
 unsigned int GalacticMarkers::PlanetName(const FocCampaign::Planet& kPlanet, wchar_t acOut[kMaxPlanetName])
 {
     return Name(kPlanet, acOut);
+}
+
+bool GalacticMarkers::ScreenPoint(const GalacticMath::Matrix& kViewProjection, const float afPos[3], unsigned int uWidth,
+                                  unsigned int uHeight, float afOut[2])
+{
+    return Project(kViewProjection, afPos, uWidth, uHeight, afOut);
 }
 
 void GalacticMarkers::ScreenQuad(float fX, float fY, float fW, float fH, const float afUv[4], unsigned int uColor,

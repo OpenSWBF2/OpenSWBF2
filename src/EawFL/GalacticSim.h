@@ -17,6 +17,13 @@ enum CommandKind
     kCmdCancel,
     kCmdSliceOpen,
     kCmdSlice,
+    kCmdMove,
+    kCmdMerge,
+    kCmdTransfer,
+    kCmdZoomMerge,
+    kCmdLand,
+    kCmdEmbark,
+    kCmdSell,
     kCmdKinds
 };
 
@@ -68,6 +75,11 @@ struct SimObject
     unsigned int uKind;
     bool bAlive;
     int iReturnFrame;
+    unsigned int uFleet;
+    unsigned int uPrevMember;
+    unsigned int uNextMember;
+    unsigned int uHold;
+    float fPaid;
 };
 
 struct Constants
@@ -93,6 +105,7 @@ bool Begin(const FocCampaign::Start* pStart, unsigned int uSeed, unsigned int uS
 bool Verbose();
 void End();
 bool Push(const Command& kCommand);
+unsigned int CommandRoom();
 bool Update(long long iMicroseconds);
 void SetObserver(Observer pfnObserver);
 bool Running();

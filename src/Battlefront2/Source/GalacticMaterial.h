@@ -31,6 +31,7 @@ enum Effect
     EffectMeshAdditiveVColor,
     EffectMeshGloss,
     EffectMeshBumpColorize,
+    EffectMeshGlossColorize,
     EffectCount,
     EffectSkip,
     EffectUnknown

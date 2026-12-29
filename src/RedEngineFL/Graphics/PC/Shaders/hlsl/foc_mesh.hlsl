@@ -138,7 +138,7 @@ FocMeshVertexT vs_meshadditivevcolor(float4 vPosition : POSITION, float2 vTexCoo
 }
 #endif
 
-#if defined(FOC_MESHGLOSS)
+#if defined(FOC_MESHGLOSS) || defined(FOC_MESHGLOSSCOLORIZE)
 float4 g_avSphAll[12] : register(vs, c0);
 float4 g_avWorldViewProj[4] : register(vs, c12);
 float4 g_avWorld[3] : register(vs, c16);
@@ -178,6 +178,20 @@ float4 ps_meshgloss(FocMeshVertexT kIn) : COLOR
     float4 vTexel = tex2D(g_sBase, kIn.vTex0);
     float3 vColor = (vTexel.xyz * kIn.vDiffuse.xyz) * 2.0;
     vColor = vTexel.w * kIn.vSpecular.xyz + vColor;
+    return saturate(float4(vColor, kIn.vDiffuse.w));
+}
+#endif
+
+#if defined(FOC_MESHGLOSSCOLORIZE)
+float4 g_vColorization : register(ps, c0);
+
+float4 ps_meshglosscolorize(FocMeshVertexT kIn) : COLOR
+{
+    float4 vTexel = tex2D(g_sBase, kIn.vTex0);
+    float4 vGloss = tex2D(g_sNormal, kIn.vTex0);
+    float3 vColor = lerp(vTexel.xyz, vTexel.xyz * g_vColorization.xyz, vTexel.w);
+    vColor = (vColor * kIn.vDiffuse.xyz) * 2.0;
+    vColor = vGloss.x * kIn.vSpecular.xyz + vColor;
     return saturate(float4(vColor, kIn.vDiffuse.w));
 }
 #endif

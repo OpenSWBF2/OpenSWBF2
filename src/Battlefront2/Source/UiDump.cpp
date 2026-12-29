@@ -22,6 +22,8 @@
 #include "Character.h"
 #include "CommandLine.h"
 #include "FocUi.h"
+#include "GalacticFleetView.h"
+#include "GalacticMarkers.h"
 #include "GalacticCamera.h"
 #include "GalacticScene.h"
 #include "FLGuiManager.h"
@@ -41,6 +43,7 @@
 #include "Battlefront2/Platform/Pc/pcSpawnDisplay.h"
 #include "EawFL/GalacticClock.h"
 #include "EawFL/GalacticEconomy.h"
+#include "EawFL/GalacticFleets.h"
 #include "EawFL/GalacticPolitics.h"
 #include "EawFL/GalacticProduction.h"
 #include "EawFL/GalacticRandom.h"
@@ -183,6 +186,12 @@ unsigned int suSpawnTurn;
 int siExitCode;
 unsigned int suStepIndex;
 unsigned int suStepPhase;
+float safDrag[4];
+bool sbDragCtrl;
+bool sbDragHold;
+bool sbDragHeld;
+bool sbDragAbort;
+char sacDragTo[96];
 unsigned int suStepWait;
 int siStepX;
 int siStepY;
@@ -3388,6 +3397,15 @@ void GalacticWidgets(const char* pcWhy, int iDump)
             fprintf(pFile, ",\"entries\":%u", k.uEntries);
             Num(pFile, "progress", k.fProgress);
         }
+        if (k.bSpot)
+        {
+            fprintf(pFile, ",\"fleetSerial\":%d,\"owner\":%d,\"slots\":%u,\"fleets\":", k.iFleetSerial, k.iOwner, k.uSlot);
+            Str(pFile, k.acFleets);
+            fputs(",\"groups\":", pFile);
+            Str(pFile, k.acGroups);
+            fputs(",\"objects\":", pFile);
+            Str(pFile, k.acObjects);
+        }
         fputc('}', pFile);
     }
     fputs("]}", pFile);
@@ -3470,7 +3488,77 @@ void GalacticRecord(const char* pcWhy)
         GalacticQueue(pFile, i, GalacticProduction::kGround);
         fputc('}', pFile);
     }
-    fputs("]}", pFile);
+    fputs("],\"fleets\":[", pFile);
+    int iFleets = 0;
+    for (unsigned int k = 0; k < GalacticFleets::Alive(); ++k)
+    {
+        const unsigned int i = GalacticFleets::AliveAt(k);
+        const GalacticFleets::Fleet& kFleet = GalacticFleets::At(i);
+        Comma(pFile, iFleets++);
+        fprintf(pFile, "{\"serial\":%u,\"owner\":", kFleet.uSerial);
+        Str(pFile, kFleet.iOwner >= 0 ? FocDatabase::Name(GalacticSim::Player(kFleet.iOwner).uFaction) : "");
+        fputs(",\"planet\":", pFile);
+        Str(pFile, kFleet.bOnLeg ? "" : GalacticSim::PlanetName(kFleet.uPlanet));
+        fprintf(pFile, ",\"slot\":%u,\"orbit\":%u,\"members\":[", kFleet.uSlot, kFleet.uOrbitSeq);
+        int iMember = 0;
+        for (unsigned int u = GalacticFleets::First(i); u != GalacticFleets::kNoFleet; u = GalacticFleets::Next(u))
+        {
+            const GalacticSim::SimObject& kObject = GalacticSim::ObjectAt(u);
+            Comma(pFile, iMember++);
+            fprintf(pFile, "{\"serial\":%u,\"type\":", kObject.uSerial);
+            Str(pFile, FocDatabase::Name(kObject.uType));
+            fputs(",\"carries\":", pFile);
+            Str(pFile, kObject.uCarries != FocDatabase::kNone ? FocDatabase::Name(kObject.uCarries) : "");
+            fprintf(pFile, ",\"hold\":%u,\"planet\":", kObject.uHold);
+            Str(pFile, kObject.uPlanet < GalacticSim::Planets() ? GalacticSim::PlanetName(kObject.uPlanet) : "");
+            Num(pFile, "paid", kObject.fPaid);
+            fputc('}', pFile);
+        }
+        fputs("],\"leg\":", pFile);
+        if (kFleet.bOnLeg)
+        {
+            fputs("{\"from\":", pFile);
+            Str(pFile, GalacticSim::PlanetName(kFleet.uFrom));
+            fputs(",\"to\":", pFile);
+            Str(pFile, GalacticSim::PlanetName(kFleet.uTo));
+            fprintf(pFile, ",\"frame\":%u,\"pos\":[%.9g,%.9g,%.9g],\"end\":[%.9g,%.9g,%.9g]}", kFleet.uLegFrame,
+                    kFleet.afPos[0], kFleet.afPos[1], kFleet.afPos[2], kFleet.afDest[0], kFleet.afDest[1],
+                    kFleet.afDest[2]);
+        }
+        else
+        {
+            fputs("null", pFile);
+        }
+        fputs(",\"path\":[", pFile);
+        for (unsigned int h = 0; h < kFleet.uPath; ++h)
+        {
+            Comma(pFile, (int)h);
+            Str(pFile, GalacticSim::PlanetName(kFleet.auPath[h]));
+        }
+        fprintf(pFile, "],\"hop\":%u,\"dest\":", kFleet.uHop);
+        Str(pFile, kFleet.iDest >= 0 ? GalacticSim::PlanetName((unsigned int)kFleet.iDest) : "");
+        fprintf(pFile, ",\"speed\":%.9g,\"facing\":[%.9g,%.9g,%.9g]}", kFleet.fSpeed, kFleet.afFacing[0],
+                kFleet.afFacing[1], kFleet.afFacing[2]);
+    }
+    fputs("],\"arrivals\":[", pFile);
+    for (unsigned int a = 0; a < GalacticFleets::Arrivals(); ++a)
+    {
+        const GalacticFleets::Arrival& kArrival = GalacticFleets::ArrivalAt(a);
+        Comma(pFile, (int)a);
+        fprintf(pFile, "{\"fleet\":%u,\"planet\":", kArrival.uSerial);
+        Str(pFile, GalacticSim::PlanetName(kArrival.uPlanet));
+        fprintf(pFile, ",\"frame\":%u}", kArrival.uFrame);
+    }
+    fputs("],\"pending\":[", pFile);
+    for (unsigned int p = 0; p < GalacticFleets::Pendings(); ++p)
+    {
+        const GalacticFleets::Pending& kPending = GalacticFleets::PendingAt(p);
+        Comma(pFile, (int)p);
+        fputs("{\"planet\":", pFile);
+        Str(pFile, GalacticSim::PlanetName(kPending.uPlanet));
+        fprintf(pFile, ",\"fleet\":%u,\"frame\":%u}", kPending.uSerial, kPending.uFrame);
+    }
+    fprintf(pFile, "],\"fleetPeak\":%u}", GalacticFleets::Peak());
 }
 
 void OpenGalacticRecords()
@@ -4352,6 +4440,81 @@ bool ParsePoint(const char* pcArg, int& riX, int& riY)
            riY <= 16384;
 }
 
+bool DragPoint(const char* pcArg, bool bTo, float afOut[2])
+{
+    char acKind[16] = {};
+    char acName[64] = {};
+    unsigned int uIndex = 0;
+    char cExtra = 0;
+    const int iRead = sscanf(pcArg, "%15[a-z]:%63[^: ]:%u%c", acKind, acName, &uIndex, &cExtra);
+    if (strcmp(acKind, "pad") == 0 && iRead == 2)
+    {
+        char* pcEnd = 0;
+        const unsigned long uPad = strtoul(acName, &pcEnd, 10);
+        if (acName[0] < '0' || acName[0] > '9' || *pcEnd || uPad >= 100)
+        {
+            return false;
+        }
+        _snprintf(acName, sizeof(acName), "Pad_%02lu", uPad);
+        acName[sizeof(acName) - 1] = 0;
+        strcpy(acKind, "widget");
+    }
+    if ((strcmp(acKind, "widget") == 0 || strcmp(acKind, "cell") == 0) && iRead == 2)
+    {
+        const int iWidget = FocUi::Find(acName);
+        if (iWidget < 0 || !FocUi::At((unsigned int)iWidget).bVisible ||
+            (acKind[0] == 'c' && FocUiFleet::CellFleet(iWidget) < 0 && !bTo))
+        {
+            return false;
+        }
+        const int* const aiRect = FocUi::At((unsigned int)iWidget).aiRect;
+        if (aiRect[2] <= 0 || aiRect[3] <= 0)
+        {
+            return false;
+        }
+        afOut[0] = (float)(aiRect[0] + aiRect[2] / 2);
+        afOut[1] = (float)(aiRect[1] + aiRect[3] / 2);
+        return true;
+    }
+    unsigned int uPlanet = 0;
+    while (uPlanet < GalacticSim::Planets() &&
+           _stricmp(FocDatabase::Name(GalacticSim::Planet(uPlanet).uType), acName) != 0)
+    {
+        ++uPlanet;
+    }
+    if (uPlanet >= GalacticSim::Planets())
+    {
+        return false;
+    }
+    if (strcmp(acKind, "planet") == 0 && iRead == 2)
+    {
+        return GalacticMarkers::ScreenPoint(GalacticScene::ViewProjection(), GalacticSim::Start().akPlanets[uPlanet].afPos,
+                                            RedRenderer::m_d3dpp.BackBufferWidth,
+                                            RedRenderer::m_d3dpp.BackBufferHeight, afOut);
+    }
+    GalacticFleetView::SpotKind eKind = GalacticFleetView::kSpotNone;
+    if (strcmp(acKind, "stack") == 0 && iRead == 3)
+    {
+        eKind = GalacticFleetView::kSpotStack;
+    }
+    else if (bTo && strcmp(acKind, "slot") == 0 && iRead == 3)
+    {
+        eKind = GalacticFleetView::kSpotSlot;
+    }
+    else if (bTo && strcmp(acKind, "surface") == 0 && iRead == 2)
+    {
+        eKind = GalacticFleetView::kSpotSurface;
+    }
+    GalacticFleetView::Spot kSpot;
+    if (eKind == GalacticFleetView::kSpotNone || !GalacticFleetView::FindSpot(eKind, uPlanet, uIndex, &kSpot))
+    {
+        return false;
+    }
+    afOut[0] = kSpot.afRect[0] + kSpot.afRect[2] * 0.5f;
+    afOut[1] = kSpot.afRect[1] + kSpot.afRect[3] * 0.5f;
+    return true;
+}
+
 void GalacticFailed(const char* pcVerb, const char* pcWhy)
 {
     Item& kItem = saItems[suCur];
@@ -4360,6 +4523,10 @@ void GalacticFailed(const char* pcVerb, const char* pcWhy)
     SetStatus(kItem, "step_error", kItem.acStepError);
     siExitCode = kExitFailed;
     RedInputManager::ClearSynthetic();
+    sbDragAbort = false;
+    sbDragCtrl = false;
+    sbDragHold = false;
+    sbDragHeld = false;
     Finish();
 }
 
@@ -4487,18 +4654,65 @@ bool RunGalacticStep()
         RedInputManager::AddSyntheticWheel(-iValue * WHEEL_DELTA);
         return GalacticNext(pcVerb);
     }
-    if (strcmp(pcVerb, "point") == 0 || strcmp(pcVerb, "click") == 0 || strcmp(pcVerb, "press") == 0 ||
-        strcmp(pcVerb, "cancel") == 0)
+    if (strcmp(pcVerb, "stack") == 0)
     {
-        const bool bCancel = pcVerb[1] == 'a';
+        char acPlanet[40];
+        unsigned int uIcon = 0;
+        char acName[64];
+        if (sscanf(pcArg, "%39s %u %c", acPlanet, &uIcon, &cExtra) != 2 || uIcon > 2)
+        {
+            GalacticFailed(pcVerb, "needs <planet> <icon 0 to 2>");
+            return false;
+        }
+        snprintf(acName, sizeof(acName), "stack_%s_%u", acPlanet, uIcon);
+        const int iWidget = FocUi::Find(acName);
+        if (iWidget < 0)
+        {
+            GalacticFailed(pcVerb, "no such stack widget");
+            return false;
+        }
+        const FocUi::Widget& kWidget = FocUi::At((unsigned int)iWidget);
+        RedMouse* const pMouse = RedInputManager::GetMouse(0);
+        if (!pMouse)
+        {
+            GalacticFailed(pcVerb, "no mouse device");
+            return false;
+        }
+        if (suStepPhase == 0)
+        {
+            if (!kWidget.bVisible || kWidget.aiRect[2] <= 0 || kWidget.aiRect[3] <= 0)
+            {
+                GalacticFailed(pcVerb, "the stack is hidden");
+                return false;
+            }
+            pMouse->SetCursorPos(kWidget.aiRect[0] + kWidget.aiRect[2] / 2, kWidget.aiRect[1] + kWidget.aiRect[3] / 2);
+            RedInputManager::SetSyntheticButton(0, true);
+            ++suStepPhase;
+            return false;
+        }
+        RedInputManager::SetSyntheticButton(0, false);
+        if (!kWidget.bSelected)
+        {
+            GalacticFailed(pcVerb, "the click did not select the stack");
+            return false;
+        }
+        LOG(LogCore, Inform, "UiDump galactic stack %s selected fleetSerial %d (fleets %s)", acName, kWidget.iFleetSerial,
+            kWidget.acFleets);
+        return GalacticNext(pcVerb);
+    }
+    if (strcmp(pcVerb, "point") == 0 || strcmp(pcVerb, "click") == 0 || strcmp(pcVerb, "press") == 0 ||
+        strcmp(pcVerb, "cancel") == 0 || strcmp(pcVerb, "rclick") == 0)
+    {
+        const bool bRight = pcVerb[0] == 'r';
+        const bool bCancel = pcVerb[1] == 'a' || bRight;
         const unsigned int uButton = bCancel ? 1 : 0;
         if (suStepPhase == 0 && (pcVerb[1] == 'r' || bCancel))
         {
             const int iWidget = FocUi::Find(pcArg);
-            if (iWidget < 0 || (bCancel && _strnicmp(pcArg, "queue", 5) != 0))
+            if (iWidget < 0 || (bCancel && !bRight && _strnicmp(pcArg, "queue", 5) != 0))
             {
-                GalacticFailed(pcVerb, bCancel ? "needs the name of a queue strip, queue00 to queue09"
-                                               : "needs the name of a command bar widget");
+                GalacticFailed(pcVerb, bCancel && !bRight ? "needs the name of a queue strip, queue00 to queue09"
+                                                          : "needs the name of a command bar widget");
                 return false;
             }
             if (!FocUi::At((unsigned int)iWidget).bVisible)
@@ -4539,7 +4753,7 @@ bool RunGalacticStep()
                 GalacticFailed(pcVerb, acWhy);
                 return false;
             }
-            if (!bHandled)
+            if (!bHandled && !bRight)
             {
                 GalacticFailed(pcVerb, "the widget is disabled or has no handler");
                 return false;
@@ -4563,6 +4777,132 @@ bool RunGalacticStep()
             }
         }
         RedInputManager::SetSyntheticButton(uButton, false);
+        return GalacticNext(pcVerb);
+    }
+    if (strcmp(pcVerb, "drag") == 0)
+    {
+        RedMouse* const pMouse = RedInputManager::GetMouse(0);
+        if (!pMouse)
+        {
+            GalacticFailed(pcVerb, "no mouse device");
+            return false;
+        }
+        if (strcmp(pcArg, "release") == 0)
+        {
+            if (!sbDragHeld)
+            {
+                GalacticFailed(pcVerb, "release needs a held drag");
+                return false;
+            }
+            if (suStepPhase == 0)
+            {
+                RedInputManager::SetSyntheticButton(0, false);
+                ++suStepPhase;
+                return false;
+            }
+            sbDragHeld = false;
+            if (sbDragCtrl)
+            {
+                RedInputManager::SetSyntheticKey(DIK_LCONTROL, false);
+                sbDragCtrl = false;
+            }
+            return GalacticNext(pcVerb);
+        }
+        if (suStepPhase == 0)
+        {
+            char acFrom[96] = {};
+            char acTo[96] = {};
+            char acOpt[2][8] = {};
+            const int iRead = sscanf(pcArg, "%95s %95s %7s %7s %c", acFrom, acTo, acOpt[0], acOpt[1], &cExtra);
+            bool bCtrl = false;
+            bool bHold = false;
+            bool bBad = iRead < 2 || iRead > 4 || sbDragHeld;
+            for (int i = 0; !bBad && i < iRead - 2; ++i)
+            {
+                bool& bOpt = strcmp(acOpt[i], "ctrl") == 0 ? bCtrl : bHold;
+                bBad = bOpt || (strcmp(acOpt[i], "ctrl") != 0 && strcmp(acOpt[i], "hold") != 0);
+                bOpt = true;
+            }
+            if (bBad)
+            {
+                GalacticFailed(pcVerb, "needs <from> <to> [ctrl] [hold] or release: widget:<name>, "
+                                       "cell:<name>, stack:<planet>:<icon>, planet:<name>, and for <to> also slot:<planet>:<n> or "
+                                       "surface:<planet>; a held drag must be released first");
+                return false;
+            }
+            char acPlanet[96] = {};
+            char acName[64] = {};
+            const char* const pcAt = strncmp(acTo, "slot:", 5) == 0      ? acTo + 5
+                                     : strncmp(acTo, "surface:", 8) == 0 ? acTo + 8
+                                                                         : 0;
+            if (pcAt && sscanf(pcAt, "%63[^: ]", acName) == 1)
+            {
+                _snprintf(acPlanet, sizeof(acPlanet), "planet:%s", acName);
+            }
+            if (!DragPoint(acFrom, false, safDrag) ||
+                (!DragPoint(acTo, true, safDrag + 2) && !(acPlanet[0] && DragPoint(acPlanet, false, safDrag + 2))))
+            {
+                GalacticFailed(pcVerb, "an end is unknown or hidden");
+                return false;
+            }
+            strcpy(sacDragTo, acTo);
+            sbDragHold = bHold;
+            sbDragCtrl = bCtrl;
+            if (sbDragCtrl)
+            {
+                RedInputManager::SetSyntheticKey(DIK_LCONTROL, true);
+            }
+            pMouse->SetCursorPos((int)safDrag[0], (int)safDrag[1]);
+            RedInputManager::SetSyntheticButton(0, true);
+            ++suStepPhase;
+            return false;
+        }
+        float afTo[2];
+        const bool bTo = suStepPhase == 1 && DragPoint(sacDragTo, true, afTo);
+        if (bTo)
+        {
+            safDrag[2] = afTo[0];
+            safDrag[3] = afTo[1];
+        }
+        const float fDx = safDrag[2] - safDrag[0];
+        const float fDy = safDrag[3] - safDrag[1];
+        const float fLength = sqrtf(fDx * fDx + fDy * fDy);
+        if (fLength > 0.0f)
+        {
+            const float fStep = fLength < 16.0f ? 1.0f : 16.0f / fLength;
+            safDrag[0] += fDx * fStep;
+            safDrag[1] += fDy * fStep;
+            pMouse->SetCursorPos((int)safDrag[0], (int)safDrag[1]);
+            return false;
+        }
+        if (suStepPhase == 1 && !bTo)
+        {
+            RedInputManager::SetSyntheticButton(1, true);
+            sbDragAbort = true;
+            ++suStepPhase;
+            return false;
+        }
+        if (sbDragAbort)
+        {
+            GalacticFailed(pcVerb, "the target did not appear during the drag");
+            return false;
+        }
+        if (suStepPhase == 1 && sbDragHold)
+        {
+            sbDragHeld = true;
+            return GalacticNext(pcVerb);
+        }
+        if (suStepPhase == 1)
+        {
+            RedInputManager::SetSyntheticButton(0, false);
+            ++suStepPhase;
+            return false;
+        }
+        if (sbDragCtrl)
+        {
+            RedInputManager::SetSyntheticKey(DIK_LCONTROL, false);
+            sbDragCtrl = false;
+        }
         return GalacticNext(pcVerb);
     }
     if (strcmp(pcVerb, "focuslost") == 0)
@@ -4663,7 +5003,7 @@ bool RunGalacticStep()
         return GalacticNext(pcVerb);
     }
     GalacticFailed(pcVerb, "unknown step, use frames, dump, select, build, unbuild, slice, key, wheel, point, "
-                           "click, press, cancel, focuslost, reset or wait");
+                           "click, press, cancel, stack, drag, focuslost, reset or wait");
     return false;
 }
 

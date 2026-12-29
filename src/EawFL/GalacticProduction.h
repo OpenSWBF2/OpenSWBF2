@@ -96,6 +96,7 @@ void Service(unsigned int uPlanet);
 void StopQueues(unsigned int uPlanet);
 
 bool IsAffiliated(FocDatabase::Object uType, int iPlayer);
+bool PlanetRestricts(unsigned int uPlanet, FocDatabase::Object uType);
 bool IsStealth(FocDatabase::Object uType);
 bool IsBuiltOnGround(FocDatabase::Object uType);
 float TechPriceMultiplier(int iPlayer);
