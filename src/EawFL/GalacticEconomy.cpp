@@ -5,6 +5,7 @@
 #include "EawFL/GalacticRandom.h"
 #include "EawFL/GalacticSim.h"
 #include "EawFL/GalacticTypes.h"
+#include "EawFL/GalacticVictory.h"
 #include "EawFL/JsMath.h"
 
 namespace
@@ -68,19 +69,21 @@ float PiracyIncome(unsigned int, int, bool)
 
 float AlignmentIncome(Object uPlanetType, Object uFaction, float fBasic)
 {
-    const char* const pcAlignment = GalacticTypes::Text(uFaction, "Force_Alignment");
-    const float fStrength = FocDatabase::GetFloat(uPlanetType, "Force_Strength", 0.0f);
-    if (uFaction == kNone || !pcAlignment[0] || GalacticTypes::SameName(pcAlignment, "Neutral") ||
-        !(fStrength > 0.0f))
+    if (uFaction == kNone || Neutral(uFaction))
     {
         return 0.0f;
     }
+    const float fStrength = FocDatabase::GetFloat(uPlanetType, "Force_Strength", 0.0f);
+    const bool bLike = GalacticTypes::SameName(GalacticTypes::Text(uFaction, "Force_Alignment"),
+                                               GalacticTypes::Text(uPlanetType, "The_Force"));
     const GalacticSim::Constants& kConstants = GalacticSim::TheConstants();
-    if (GalacticTypes::SameName(pcAlignment, GalacticTypes::Text(uPlanetType, "The_Force")))
+    const float fBonus = Fround(Fround(fBasic * (bLike ? fStrength : 0.0f)) * kConstants.fAlignmentBonus);
+    if (fBonus > 0.0f)
     {
-        return Fround(Fround(fBasic * fStrength) * kConstants.fAlignmentBonus);
+        return fBonus;
     }
-    return -Fround(Fround(fBasic * fStrength) * kConstants.fAlignmentPenalty);
+    const float fPenalty = Fround(Fround(fBasic * (bLike ? 0.0f : fStrength)) * kConstants.fAlignmentPenalty);
+    return fPenalty > 0.0f ? -fPenalty : 0.0f;
 }
 
 float TradeIncome(unsigned int uPlanet, int iPolitical, float fBasic)
@@ -110,7 +113,7 @@ float TradeIncome(unsigned int uPlanet, int iPolitical, float fBasic)
     return Fround(fBasic * fFactor);
 }
 
-float StructureIncome(unsigned int uPlanet, int iOwner, Object uPlanetType, float fBasic)
+float StructureIncome(unsigned int uPlanet, Object uPlanetType, float fBasic)
 {
     const bool bMining = FocDatabase::GetBool(uPlanetType, "Planet_Is_Mining_Colony", false);
     float fTotal = 0.0f;
@@ -118,7 +121,7 @@ float StructureIncome(unsigned int uPlanet, int iOwner, Object uPlanetType, floa
     for (unsigned int i = 0; i < uObjects; ++i)
     {
         const GalacticSim::SimObject& kObject = GalacticSim::ObjectAt(i);
-        if (kObject.uPlanet != uPlanet || !kObject.bAlive || kObject.iOwner != iOwner)
+        if (kObject.uPlanet != uPlanet || !kObject.bAlive || kObject.bWithdrawn)
         {
             continue;
         }
@@ -169,7 +172,7 @@ float PlanetIncomeOf(unsigned int uPlanet, bool bCommit)
     }
     fTotal = Fround(fTotal + fPolitical);
     fTotal = Fround(fTotal + TradeIncome(uPlanet, iPolitical, fBasic));
-    fTotal = Fround(fTotal + StructureIncome(uPlanet, kPlanet.iOwner, uType, fBasic));
+    fTotal = Fround(fTotal + StructureIncome(uPlanet, uType, fBasic));
     return Fround(fTotal - SiphonedIncome(uPlanet, fTotal));
 }
 
@@ -229,7 +232,7 @@ void GalacticEconomy::Begin()
     skWindow.uEnd = skWindow.uFrames;
     skWindow.uNumber = 1;
     EawLog("galactic fiscal window: %u frames, start %u end %u cycle %u, AI credit multiplier %.9g", skWindow.uFrames,
-           skWindow.uStart, skWindow.uEnd, skWindow.uNumber, GalacticSim::Start().kNormal.fCreditMultiplier);
+           skWindow.uStart, skWindow.uEnd, skWindow.uNumber, GalacticSim::Start().kDifficulty.fCreditMultiplier);
 }
 
 void GalacticEconomy::Fiscal()
@@ -255,6 +258,7 @@ void GalacticEconomy::Fiscal()
     skWindow.uStart = skWindow.uEnd;
     skWindow.uEnd += skWindow.uFrames;
     ++skWindow.uNumber;
+    GalacticVictory::Fiscal();
     GalacticSim::Emit("fiscal");
 }
 
@@ -317,7 +321,7 @@ void GalacticEconomy::AdjustCredits(int iPlayer, float fAmount)
     GalacticSim::SimPlayer& kPlayer = GalacticSim::EditPlayer((unsigned int)iPlayer);
     if (fAmount > 0.0f && !kPlayer.bHuman)
     {
-        fAmount = Fround(fAmount * GalacticSim::Start().kNormal.fCreditMultiplier);
+        fAmount = Fround(fAmount * GalacticSim::Start().kDifficulty.fCreditMultiplier);
     }
     float fCredits = Fround(kPlayer.fCredits + fAmount);
     const float fCap = Cap(iPlayer);
@@ -326,6 +330,7 @@ void GalacticEconomy::AdjustCredits(int iPlayer, float fAmount)
         fCredits = fCap;
     }
     kPlayer.fCredits = fCredits > 0.0f ? fCredits : 0.0f;
+    GalacticVictory::Credits(iPlayer);
 }
 
 void GalacticEconomy::RefreshCaps()
@@ -339,6 +344,40 @@ void GalacticEconomy::RefreshCaps()
             EawLog("galactic cap %s %.9g -> %.9g", FocDatabase::Name(kPlayer.uFaction), kPlayer.fCredits, fCap);
             kPlayer.fCredits = fCap;
         }
+    }
+}
+
+void GalacticEconomy::Rebind(unsigned int uPlanet, int iOldOwner, int iNewOwner)
+{
+    if (iOldOwner == iNewOwner)
+    {
+        return;
+    }
+    unsigned int uWithdrawn = 0;
+    unsigned int uRestored = 0;
+    const unsigned int uObjects = GalacticSim::Objects();
+    for (unsigned int i = 0; i < uObjects; ++i)
+    {
+        GalacticSim::SimObject& kObject = GalacticSim::EditObject(i);
+        if (!kObject.bAlive || kObject.uPlanet != uPlanet)
+        {
+            continue;
+        }
+        if (kObject.iOwner == iNewOwner)
+        {
+            uRestored += kObject.bWithdrawn ? 1 : 0;
+            kObject.bWithdrawn = false;
+        }
+        else if (!kObject.bWithdrawn && (iOldOwner < 0 || kObject.iOwner == iOldOwner))
+        {
+            kObject.bWithdrawn = true;
+            ++uWithdrawn;
+        }
+    }
+    if (uWithdrawn || uRestored)
+    {
+        EawLog("galactic income sources %s withdrawn %u restored %u", GalacticSim::PlanetName(uPlanet), uWithdrawn,
+               uRestored);
     }
 }
 

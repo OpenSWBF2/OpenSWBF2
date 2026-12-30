@@ -26,27 +26,6 @@ bool IsSeparator(char ch, const char* pcSeparators)
     }
     return strchr(pcSeparators, ch) != 0;
 }
-
-char Lower(char ch)
-{
-    return (ch >= 'A' && ch <= 'Z') ? (char)(ch - 'A' + 'a') : ch;
-}
-
-bool EqualsNoCase(const char* pcText, size_t uLen, const char* pcWord)
-{
-    if (strlen(pcWord) != uLen)
-    {
-        return false;
-    }
-    for (size_t i = 0; i < uLen; ++i)
-    {
-        if (Lower(pcText[i]) != pcWord[i])
-        {
-            return false;
-        }
-    }
-    return true;
-}
 }
 
 bool FocNumbers::IsSpace(char ch)
@@ -147,14 +126,68 @@ unsigned int FocNumbers::ParseFloatList(const char* pcText, float* afOut, unsign
     return uCount;
 }
 
+bool FocNumbers::IsPlaceholder(const char* pcText)
+{
+    if (!pcText)
+    {
+        return true;
+    }
+    while (IsSpace(*pcText))
+    {
+        ++pcText;
+    }
+    size_t uLen = strlen(pcText);
+    while (uLen && IsSpace(pcText[uLen - 1]))
+    {
+        --uLen;
+    }
+    return uLen == 0 || (uLen == 3 && strncmp(pcText, "TBD", 3) == 0);
+}
+
 bool FocNumbers::ParseBool(const char* pcText, bool bDefault)
 {
-    if (!pcText || !pcText[0])
+    if (IsPlaceholder(pcText))
     {
         return bDefault;
     }
-    const size_t uLen = strlen(pcText);
-    return EqualsNoCase(pcText, uLen, "yes") || EqualsNoCase(pcText, uLen, "true") || EqualsNoCase(pcText, uLen, "1");
+    while (IsSpace(*pcText))
+    {
+        ++pcText;
+    }
+    const char ch = pcText[0];
+    return (ch == '1' && (pcText[1] == 0 || IsSpace(pcText[1]))) || ch == 'Y' || ch == 'y' || ch == 'T' || ch == 't';
+}
+
+bool FocNumbers::ParseInt(const char* pcText, int* piOut)
+{
+    if (IsPlaceholder(pcText))
+    {
+        return false;
+    }
+    const char* p = pcText;
+    while (IsSpace(*p))
+    {
+        ++p;
+    }
+    bool bNegative = false;
+    if (*p == '+' || *p == '-')
+    {
+        bNegative = *p == '-';
+        ++p;
+    }
+    long long llMagnitude = 0;
+    while (IsDigit(*p))
+    {
+        llMagnitude = llMagnitude * 10 + (*p++ - '0');
+        if (llMagnitude > (1LL << 31))
+        {
+            llMagnitude = 1LL << 31;
+        }
+    }
+    long long llValue = bNegative ? -llMagnitude : llMagnitude;
+    llValue = llValue < -2147483647LL - 1 ? -2147483647LL - 1 : (llValue > 2147483647LL ? 2147483647LL : llValue);
+    *piOut = (int)llValue;
+    return true;
 }
 
 void FocNumbers::Trim(const char* pcIn, char* acOut, size_t uSize)

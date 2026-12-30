@@ -76,6 +76,26 @@ bool InSlice(const char* pcName)
     return false;
 }
 
+bool TextBone(const FocAlo::Model& kModel, unsigned int uBone)
+{
+    char acName[48] = "";
+    FocAlo::Copy(kModel.pBones[uBone].kName, acName, sizeof(acName));
+    if (!acName[0] || SliceKind(acName, false) != FocUi::kText || InSlice(acName))
+    {
+        return false;
+    }
+    for (unsigned int b = 0; b < uBone; ++b)
+    {
+        char acEarlier[48] = "";
+        FocAlo::Copy(kModel.pBones[b].kName, acEarlier, sizeof(acEarlier));
+        if (_stricmp(acEarlier, acName) == 0)
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
 void AppendName(char* acList, size_t uSize, size_t* puUsed, const FocAlo::Text& kName)
 {
     char acName[48];
@@ -898,13 +918,21 @@ void FocUiSlice::Build()
     spcTitle = sbGrid ? "S_TITLE" : "H_TITLE";
     spcClose = sbGrid ? "S_CLOSE" : "H_CLOSE";
     spcDescription = sbGrid ? "TEXT_STEAL" : "TEXT_HERO";
+    unsigned int uNamed = 0;
+    for (unsigned int i = 0; i < kModel.uMeshes; ++i)
+    {
+        char acName[48] = "";
+        FocAlo::Copy(kModel.pMeshes[i].kName, acName, sizeof(acName));
+        uNamed += acName[0] ? 1 : 0;
+    }
+    FocUi::Reserve(1 + uNamed);
     siPanel = FocUi::AddWidget(kSliceComponent, FocUi::kPanel, afBounds, afCentre, false, true);
     unsigned int uDropped = siPanel < 0 ? 1 : 0;
     unsigned int uFramesDropped = 0;
     unsigned int uSlotsDropped = 0;
     for (unsigned int i = 0; i < kModel.uMeshes; ++i)
     {
-        char acName[48];
+        char acName[48] = "";
         FocAlo::Copy(kModel.pMeshes[i].kName, acName, sizeof(acName));
         if (!acName[0])
         {
@@ -966,9 +994,16 @@ void FocUiSlice::Build()
             memcpy(safHeroOrigin, pLayout[i].afOrigin, sizeof(safHeroOrigin));
         }
     }
+    const float* const pfClose = OriginOf(spcClose);
+    unsigned int uTexts = siClose < 0 && pfClose ? 1 : 0;
     for (unsigned int b = 0; b < kModel.uBones; ++b)
     {
-        char acName[48];
+        uTexts += TextBone(kModel, b) ? 1 : 0;
+    }
+    FocUi::Reserve(uTexts);
+    for (unsigned int b = 0; b < kModel.uBones; ++b)
+    {
+        char acName[48] = "";
         FocAlo::Copy(kModel.pBones[b].kName, acName, sizeof(acName));
         if (!acName[0] || SliceKind(acName, false) != FocUi::kText || InSlice(acName))
         {
@@ -983,7 +1018,6 @@ void FocUiSlice::Build()
         }
         saiSlice[suSlice++] = iWidget;
     }
-    const float* const pfClose = OriginOf(spcClose);
     if (siClose < 0 && pfClose)
     {
         const float afRect[4] = { pfClose[0], pfClose[1], 0.0f, 0.0f };

@@ -23,7 +23,8 @@ enum SpotKind
     kSpotNone,
     kSpotStack,
     kSpotSlot,
-    kSpotSurface
+    kSpotSurface,
+    kSpotSpecial
 };
 
 struct Spot
@@ -43,7 +44,9 @@ unsigned int Icons(const Icon** ppOut);
 int Representative(const unsigned int* puFleets, unsigned int uFleets, bool bHeroFirst);
 bool PickSpot(float fX, float fY, Spot* pOut);
 bool FindSpot(SpotKind eKind, unsigned int uPlanet, unsigned int uIndex, Spot* pOut);
+bool Special(unsigned int uCode, unsigned int* puCommand, const char** ppcName);
 int SelectedFleet();
 void SelectFleet(int iFleet);
 void SetBand(int iFleet, float fX, float fY, int iPicked, unsigned int uWidth, unsigned int uHeight);
+void SetGroundBand(int iPlanet);
 }

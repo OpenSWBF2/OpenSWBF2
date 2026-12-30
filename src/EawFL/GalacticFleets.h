@@ -10,7 +10,6 @@ const unsigned int kNoPlanet = 0xFFFFFFFFu;
 const unsigned int kNoFleet = 0xFFFFFFFFu;
 const unsigned int kSlots = 3;
 const unsigned int kMaxArrivals = 256;
-const unsigned int kMaxPending = 64;
 
 struct Fleet
 {
@@ -37,6 +36,9 @@ struct Fleet
     int iDest;
     int iDepartSlot;
     int iDestinationSlot;
+    int iRaid;
+    int iPendingAbility;
+    bool bLandOnArrival;
     unsigned int uHead;
     unsigned int uTail;
     unsigned int uMembers;
@@ -47,14 +49,6 @@ struct Arrival
     unsigned int uFleet;
     unsigned int uSerial;
     unsigned int uPlanet;
-    unsigned int uFrame;
-};
-
-struct Pending
-{
-    unsigned int uPlanet;
-    unsigned int uFleet;
-    unsigned int uSerial;
     unsigned int uFrame;
 };
 
@@ -70,11 +64,10 @@ bool Merge(unsigned int uInto, unsigned int uFrom);
 void Sweep();
 unsigned int Alive();
 unsigned int AliveAt(unsigned int uIndex);
-int Created(unsigned int uObject);
+int Created(unsigned int uObject, bool bGuard = false);
 int FleetOf(unsigned int uObject);
 unsigned int First(unsigned int uFleet);
 unsigned int Next(unsigned int uObject);
-int CreationSlot(int iOwner, unsigned int uPlanet);
 bool SlotTaken(int iOwner, unsigned int uPlanet, unsigned int uSlot);
 void LinkOrbit(unsigned int uFleet, unsigned int uPlanet, unsigned int uSlot);
 unsigned int Peak();
@@ -83,14 +76,28 @@ bool MergeCmd(int iSender, int iInto, unsigned int uFrom, unsigned int uSlot);
 bool Transfer(int iSender, unsigned int uObject, int iTarget, unsigned int uSlot);
 bool ZoomMerge(int iSender, unsigned int uPlanet);
 bool CanLand(unsigned int uFleet, unsigned int uPlanet);
+bool IsRaidForce(unsigned int uFleet);
+bool RaidCapable(unsigned int uFleet, unsigned int uPlanet);
+bool Raid(int iSender, unsigned int uFleet, unsigned int uPlanet);
+bool Raiding(unsigned int uFleet);
+bool RaidLanding(unsigned int uFleet, unsigned int uPlanet);
 bool Land(int iSender, unsigned int uFleet, unsigned int uPlanet);
+bool LandUnit(int iSender, unsigned int uObject, unsigned int uPlanet, int iLead);
+bool LandObject(unsigned int uFleet, unsigned int uObject, unsigned int uPlanet);
+bool LiftOff(unsigned int uObject, unsigned int uFleet);
+unsigned int GroundCapacity();
+unsigned int Landed(unsigned int uPlanet);
 bool Embark(int iSender, unsigned int uObject, int iTarget, unsigned int uSlot);
+bool Launch(int iSender, unsigned int uFrom, unsigned int uTo, int iSlot);
+bool LaunchHere(int iSender, unsigned int uPlanet, int iTarget, unsigned int uSlot);
 bool CanSell(int iPlayer, unsigned int uObject);
 float SaleRefund(unsigned int uObject);
 bool Sell(int iSender, unsigned int uObject);
 float BaseSpeed(unsigned int uFleet);
 float LegFactor(unsigned int uA, unsigned int uB, int iOwner);
 bool StartLeg(unsigned int uFleet, unsigned int uA, unsigned int uB);
+int RetreatDestination(unsigned int uFrom, int iOwner, bool bLand);
+bool Retreat(unsigned int uFleet, unsigned int uTo);
 bool CanMoveWithoutAbility(unsigned int uFleet);
 float LegOffset(unsigned int uPlanet);
 void Service();
@@ -98,8 +105,6 @@ bool Step(unsigned int uFleet);
 void Arrive(unsigned int uFleet);
 unsigned int Arrivals();
 const Arrival& ArrivalAt(unsigned int uIndex);
-unsigned int Pendings();
-const Pending& PendingAt(unsigned int uIndex);
 bool SkipsSpaceCombat(unsigned int uFleet);
 bool Enemies(int iA, int iB);
 bool PotentialConflict(unsigned int uFleet, unsigned int uPlanet);

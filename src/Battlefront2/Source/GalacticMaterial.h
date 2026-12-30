@@ -100,6 +100,7 @@ void Shutdown();
 const Counts& GetCounts();
 
 RedTexture* LoadTexture(const char* pcName);
+RedTexture* White();
 unsigned int Color(float fR, float fG, float fB, float fA);
 void ScreenProjection(unsigned int uWidth, unsigned int uHeight, GalacticMath::Matrix* pOut);
 void DrawPrims(bool bAdditive, bool bDepthTest, PrimFilter eFilter, const GalacticMath::Matrix& kWvp,

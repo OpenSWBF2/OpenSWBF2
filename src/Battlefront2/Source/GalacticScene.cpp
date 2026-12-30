@@ -13,6 +13,7 @@
 #include "EawFL/FocAlo.h"
 #include "EawFL/FocDatabase.h"
 #include "EawFL/FocVfs.h"
+#include "EawFL/GalacticSim.h"
 #include "RedEngineFL/Graphics/PC/pcRedRenderer.h"
 #include "RedEngineFL/Graphics/RedColor.h"
 #include "RedEngineFL/Util/RedLog.h"
@@ -81,6 +82,7 @@ struct Instance
     bool bBackground;
     bool bDiscovered;
     bool bMarker;
+    bool bDestroyed;
     bool bAnimate;
     float fRate;
     float fTime;
@@ -758,6 +760,52 @@ void DrawLayer(unsigned int uLayer, unsigned int uWidth, unsigned int uHeight)
     }
 }
 
+void RefreshDestroyed()
+{
+    for (unsigned int i = 0; GalacticSim::Running() && i < suInstances; ++i)
+    {
+        Instance& kInstance = spInstances[i];
+        if (kInstance.iPlanet < 0 || (unsigned int)kInstance.iPlanet >= GalacticSim::Planets() || kInstance.bDestroyed ||
+            !GalacticSim::Planet((unsigned int)kInstance.iPlanet).bDestroyed)
+        {
+            continue;
+        }
+        kInstance.bDestroyed = true;
+        const FocDatabase::Object uType = spStart->akPlanets[kInstance.iPlanet].uType;
+        const char* const pcModel = FocDatabase::Get(uType, "Destroyed_Galactic_Model_Name");
+        Model* const pModel = pcModel && pcModel[0] ? FindModel(pcModel) : 0;
+        if (!pModel)
+        {
+            LOG(LogEaw, Warning, "galactic scene: destroyed planet %s keeps its model, %s is not loaded",
+                FocDatabase::Name(uType), pcModel && pcModel[0] ? pcModel : "no Destroyed_Galactic_Model_Name");
+            continue;
+        }
+        const unsigned int uBones = pModel->uBones ? pModel->uBones : 1;
+        delete[] kInstance.pBoneWorld;
+        delete[] kInstance.pbBoneVisible;
+        delete[] kInstance.pucDone;
+        kInstance.pBoneWorld = new Matrix[uBones];
+        kInstance.pbBoneVisible = new bool[uBones];
+        kInstance.pucDone = new unsigned char[uBones];
+        if (uBones > suScratch)
+        {
+            delete[] spScratch;
+            spScratch = new Bone[uBones];
+            suScratch = uBones;
+        }
+        const unsigned int uCap = suTransparentCap + pModel->uSubs;
+        delete[] spTransparent;
+        spTransparent = new Transparent[uCap];
+        suTransparentCap = uCap;
+        kInstance.pModel = pModel;
+        kInstance.fTime = 0.0f;
+        kInstance.bAnimate = FocDatabase::GetBool(uType, "Loop_Idle_Anim_00", false) && pModel->bIdle;
+        kInstance.fRadius = Radius(kInstance.kRoot, pModel->afHalf);
+        LOG(LogEaw, Inform, "galactic scene: planet %s destroyed, model %s subs %u", FocDatabase::Name(uType), pcModel,
+            pModel->uSubs);
+    }
+}
+
 }
 
 bool GalacticScene::Build(const FocCampaign::Start& kStart)
@@ -808,7 +856,8 @@ bool GalacticScene::Build(const FocCampaign::Start& kStart)
         kInstance.iPlanet = (int)i;
         kInstance.pModel = pModel;
         kInstance.bBackground = kPlanet.bBackground;
-        kInstance.uLayer = kPlanet.bBackground                                         ? 0
+        kInstance.bDestroyed = kPlanet.bDestroyed;
+        kInstance.uLayer = kPlanet.bBackground || FocDatabase::GetBool(kPlanet.uType, "In_Background", false) ? 0
                            : FocDatabase::GetBool(kPlanet.uType, "In_Midground", false)     ? 1
                            : FocDatabase::GetBool(kPlanet.uType, "In_Midforeground", false) ? 2
                                                                                           : kMainLayer;
@@ -1009,6 +1058,7 @@ void GalacticScene::RefreshOwners()
     {
         return;
     }
+    RefreshDestroyed();
     GalacticMarkers::Refresh();
     GalacticRoutes::Refresh(*spStart);
     TintSelection();

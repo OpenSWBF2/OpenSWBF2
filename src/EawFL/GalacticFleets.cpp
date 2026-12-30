@@ -10,7 +10,10 @@
 #include "EawFL/EawCore.h"
 #include "EawFL/FocAlo.h"
 #include "EawFL/FocDatabase.h"
+#include "EawFL/GalacticAutoResolve.h"
 #include "EawFL/GalacticClock.h"
+#include "EawFL/GalacticConflicts.h"
+#include "EawFL/GalacticDestruction.h"
 #include "EawFL/GalacticEconomy.h"
 #include "EawFL/GalacticPaths.h"
 #include "EawFL/GalacticProduction.h"
@@ -47,8 +50,6 @@ struct State
     unsigned int auOrder[GalacticFleets::kMaxFleets];
     GalacticFleets::Arrival akArrivals[GalacticFleets::kMaxArrivals];
     unsigned int uArrivals;
-    GalacticFleets::Pending akPending[GalacticFleets::kMaxPending];
-    unsigned int uPending;
     unsigned int auOrbit[GalacticFleets::kMaxFleets];
     unsigned int auOrbitHash[FocCampaign::kMaxPlanets];
     unsigned int uOrbitSerial;
@@ -202,7 +203,7 @@ float Speed(const Fleet& kFleet)
     }
     const double d = (dLo == HUGE_VAL ? 0.0 : dLo) *
                      DataFactor(FactionOf(kFleet.iOwner), "Hyperspace_Speed_Factor", 0.07f) *
-                     DataFactor(FocDatabase::TheConstants(), "Object_Max_Speed_Multiplier_Galactic", 5.0f);
+                     DataFactor(FocDatabase::TheConstants(), "Object_Max_Speed_Multiplier_Galactic", 1.0f);
     return Finite(d) && d > 0.0 && d <= FLT_MAX ? (float)d : 0.0f;
 }
 
@@ -239,7 +240,9 @@ void SetMembersPlanet(const Fleet& kFleet, unsigned int uPlanet)
 {
     for (unsigned int u = kFleet.uHead; u != kNoFleet; u = GalacticSim::ObjectAt(u).uNextMember)
     {
-        GalacticSim::EditObject(u).uPlanet = uPlanet;
+        GalacticSim::SimObject& kObject = GalacticSim::EditObject(u);
+        kObject.bWithdrawn = kObject.bWithdrawn && kObject.uPlanet == uPlanet;
+        kObject.uPlanet = uPlanet;
     }
 }
 
@@ -441,23 +444,6 @@ bool CanWithoutAbility(FocDatabase::Object uType)
     return uType != FocDatabase::kNone && FocDatabase::GetBool(uType, "Can_Hyperspace_Without_Activating_Ability", true);
 }
 
-bool EnemyPlayers(int iA, int iB)
-{
-    const FocDatabase::Object uA = FactionOf(iA);
-    const FocDatabase::Object uB = FactionOf(iB);
-    if (uA == FocDatabase::kNone || uB == FocDatabase::kNone || uA == uB ||
-        FocDatabase::GetBool(uA, "Is_Neutral", false) || FocDatabase::GetBool(uB, "Is_Neutral", false))
-    {
-        return false;
-    }
-    bool bFound = false;
-    GalacticTypes::ForEachListItem(uA, "Enemies", [&](const char* pcItem) {
-        bFound = GalacticTypes::SameName(pcItem, FocDatabase::Name(uB));
-        return !bFound;
-    });
-    return bFound;
-}
-
 unsigned int ArrivalSlot(const Fleet& kFleet, unsigned int uPlanet)
 {
     const unsigned int auTry[4] = {kFleet.iDepartSlot >= 0 ? (unsigned int)kFleet.iDepartSlot : 0u, 1u, 2u, 0u};
@@ -478,10 +464,93 @@ void Stop(unsigned int uFleet, unsigned int uPlanet, unsigned int uSlot)
     kFleet.uHop = 0;
     kFleet.iDest = -1;
     kFleet.iDestinationSlot = -1;
+    kFleet.iRaid = -1;
+    kFleet.iPendingAbility = -1;
     GalacticFleets::LinkOrbit(uFleet, uPlanet, uSlot);
     SetMembersPlanet(kFleet, uPlanet);
     ClearMarks(kFleet);
     EawLog("galactic event movement_finished fleet %u", uFleet);
+}
+
+const char* Depart(unsigned int uFleet, const unsigned int* auPath, unsigned int uPath, unsigned int uTo, int iSlot,
+                   unsigned int& uPacked, int& iLeft)
+{
+    Fleet& kFleet = spState->akFleets[uFleet];
+    uPacked = PackPlan(kFleet);
+    if (Speed(kFleet) <= 0.0f)
+    {
+        ClearMarks(kFleet);
+        return "base speed 0";
+    }
+    float afStart[3];
+    float afEnd[3];
+    float afDir[3];
+    float fSpeed;
+    if (!PlanLeg(kFleet, auPath[0], auPath[1], afStart, afEnd, afDir, &fSpeed))
+    {
+        ClearMarks(kFleet);
+        EawLog("galactic leg refused fleet %u %u -> %u: non-finite endpoint, direction or speed", uFleet, auPath[0],
+               auPath[1]);
+        return "no finite leg";
+    }
+    iLeft = LeaveBehind(uFleet);
+    if (iLeft == -2)
+    {
+        ClearMarks(kFleet);
+        return "no room for the fleet left behind";
+    }
+    memcpy(kFleet.auPath, auPath, uPath * sizeof(auPath[0]));
+    kFleet.uPath = uPath;
+    kFleet.uHop = 0;
+    kFleet.iDest = (int)uTo;
+    kFleet.iDepartSlot = (int)kFleet.uSlot;
+    kFleet.iDestinationSlot = iSlot;
+    BeginLeg(kFleet, auPath[0], auPath[1], afStart, afEnd, afDir, fSpeed);
+    return 0;
+}
+
+bool SameOwner(int iPlayer, int iOwner)
+{
+    return iPlayer >= 0 && iPlayer == iOwner;
+}
+
+int SpaceOwner(unsigned int uPlanet)
+{
+    const GalacticSim::SimPlanet& kPlanet = GalacticSim::Planet(uPlanet);
+    if (kPlanet.iStationLevel > 0 && kPlanet.uStation != FocDatabase::kNone)
+    {
+        return kPlanet.iStationOwner >= 0 ? kPlanet.iStationOwner : kPlanet.iOwner;
+    }
+    const unsigned int uFleets = GalacticFleets::OrbitOrder(uPlanet, spState->auOrbit, GalacticFleets::kMaxFleets);
+    for (unsigned int f = 0; f < uFleets; ++f)
+    {
+        if (!GalacticPaths::AllStealth(spState->auOrbit[f]))
+        {
+            return spState->akFleets[spState->auOrbit[f]].iOwner;
+        }
+    }
+    return uFleets > 0 ? spState->akFleets[spState->auOrbit[0]].iOwner : -1;
+}
+
+bool RetreatTier(unsigned int uTier, unsigned int uPlanet, int iOwner)
+{
+    const GalacticSim::SimPlanet& kPlanet = GalacticSim::Planet(uPlanet);
+    if (uTier == 0)
+    {
+        return SameOwner(SpaceOwner(uPlanet), iOwner);
+    }
+    if (uTier == 1)
+    {
+        const int iStation = kPlanet.iStationOwner >= 0 ? kPlanet.iStationOwner : kPlanet.iOwner;
+        return GalacticProduction::GroundBaseLevel(uPlanet, iOwner) > 0 ||
+               (kPlanet.iStationLevel > 0 && SameOwner(iStation, iOwner));
+    }
+    if (uTier == 2)
+    {
+        const FocDatabase::Object uFaction = FactionOf(kPlanet.iOwner);
+        return kPlanet.iOwner < 0 || (uFaction != FocDatabase::kNone && FocDatabase::GetBool(uFaction, "Is_Neutral", false));
+    }
+    return true;
 }
 }
 
@@ -496,6 +565,21 @@ bool GalacticFleets::Begin()
     }
     memset(spState, 0, sizeof(State));
     ComputeOffsets();
+    for (unsigned int i = 0; i < GalacticSim::Players(); ++i)
+    {
+        const FocDatabase::Object uFaction = GalacticSim::Player(i).uFaction;
+        if (uFaction != FocDatabase::kNone && !FocDatabase::Has(uFaction, "Hyperspace_Speed_Factor"))
+        {
+            EawLog("galactic fleets: faction %s has no Hyperspace_Speed_Factor, using 0.07", FocDatabase::Name(uFaction));
+        }
+        if (uFaction != FocDatabase::kNone && FocDatabase::GetBool(uFaction, "Benefits_From_Corruption", false) &&
+            !FocDatabase::Has(FocDatabase::TheConstants(), "Corruption_Hyperspace_Bonus"))
+        {
+            EawLog("galactic fleets: faction %s benefits from corruption but GameConstants has no "
+                   "Corruption_Hyperspace_Bonus, using 1",
+                   FocDatabase::Name(uFaction));
+        }
+    }
     return true;
 }
 
@@ -584,6 +668,8 @@ int GalacticFleets::Create(int iOwner, unsigned int uPlanet, unsigned int uSlot)
     kFleet.iDest = -1;
     kFleet.iDepartSlot = -1;
     kFleet.iDestinationSlot = -1;
+    kFleet.iRaid = -1;
+    kFleet.iPendingAbility = -1;
     kFleet.uHead = kNoFleet;
     kFleet.uTail = kNoFleet;
     spState->auLive[spState->uAlive++] = uIndex;
@@ -689,14 +775,25 @@ unsigned int GalacticFleets::AliveAt(unsigned int uIndex)
     return spState && uIndex < spState->uAlive ? spState->auLive[uIndex] : kNoFleet;
 }
 
-int GalacticFleets::Created(unsigned int uObject)
+int GalacticFleets::Created(unsigned int uObject, bool bGuard)
 {
     if (!spState || uObject >= GalacticSim::Objects())
     {
         return -1;
     }
     const GalacticSim::SimObject& kObject = GalacticSim::ObjectAt(uObject);
-    const int iFleet = Create(kObject.iOwner, kObject.uPlanet, (unsigned int)CreationSlot(kObject.iOwner, kObject.uPlanet));
+    unsigned int uSlot = 0;
+    for (unsigned int uTry = 1; bGuard && uSlot == 0 && uTry < kSlots; ++uTry)
+    {
+        bool bHeld = false;
+        for (unsigned int k = 0; k < spState->uAlive && !bHeld; ++k)
+        {
+            const Fleet& kOther = spState->akFleets[spState->auLive[k]];
+            bHeld = !kOther.bOnLeg && kOther.uPlanet == kObject.uPlanet && kOther.uSlot == uTry;
+        }
+        uSlot = bHeld ? 0 : uTry;
+    }
+    const int iFleet = Create(kObject.iOwner, kObject.uPlanet, uSlot);
     if (iFleet < 0)
     {
         return -1;
@@ -741,19 +838,6 @@ bool GalacticFleets::SlotTaken(int iOwner, unsigned int uPlanet, unsigned int uS
         }
     }
     return false;
-}
-
-int GalacticFleets::CreationSlot(int iOwner, unsigned int uPlanet)
-{
-    if (!SlotTaken(iOwner, uPlanet, 1))
-    {
-        return 1;
-    }
-    if (!SlotTaken(iOwner, uPlanet, 2))
-    {
-        return 2;
-    }
-    return 0;
 }
 
 void GalacticFleets::LinkOrbit(unsigned int uFleet, unsigned int uPlanet, unsigned int uSlot)
@@ -832,12 +916,88 @@ bool GalacticFleets::StartLeg(unsigned int uFleet, unsigned int uA, unsigned int
         EawLog("galactic leg refused fleet %u %u -> %u: non-finite endpoint, direction or speed", uFleet, uA, uB);
         if (kFleet.bOnLeg && uA < GalacticSim::Planets())
         {
-            Stop(uFleet, uA, (unsigned int)CreationSlot(kFleet.iOwner, uA));
+            Stop(uFleet, uA, ArrivalSlot(kFleet, uA));
             GalacticSim::Emit("arrive");
         }
         return false;
     }
     BeginLeg(kFleet, uA, uB, afStart, afEnd, afDir, fSpeed);
+    return true;
+}
+
+int GalacticFleets::RetreatDestination(unsigned int uFrom, int iOwner, bool bLand)
+{
+    if (!spState || uFrom >= GalacticSim::Planets())
+    {
+        return -1;
+    }
+    const unsigned int auOrbital[4] = {0, 1, 2, 3};
+    const unsigned int auSurface[4] = {1, 0, 2, 3};
+    const unsigned int* const puOrder = bLand ? auSurface : auOrbital;
+    const float* const pfFrom = GalacticSim::Start().akPlanets[uFrom].afPos;
+    for (unsigned int t = 0; t < 4; ++t)
+    {
+        int iBest = -1;
+        double dBest = HUGE_VAL;
+        for (unsigned int i = GalacticSim::Planets(); i-- > 0;)
+        {
+            const GalacticSim::SimPlanet& kPlanet = GalacticSim::Planet(i);
+            if (i == uFrom || kPlanet.bDestroyed || kPlanet.bBackground || !RetreatTier(puOrder[t], i, iOwner))
+            {
+                continue;
+            }
+            const float* const pfAt = GalacticSim::Start().akPlanets[i].afPos;
+            double d = 0.0;
+            for (unsigned int k = 0; k < 3; ++k)
+            {
+                const double dAxis = (double)pfAt[k] - (double)pfFrom[k];
+                d += dAxis * dAxis;
+            }
+            if (d < dBest)
+            {
+                dBest = d;
+                iBest = (int)i;
+            }
+        }
+        if (iBest >= 0)
+        {
+            EawLog("galactic retreat destination %s owner %s tier %u %s distance2 %.17g", GalacticSim::PlanetName(uFrom),
+                   GalacticSim::PlayerName(iOwner), puOrder[t], GalacticSim::PlanetName((unsigned int)iBest), dBest);
+            return iBest;
+        }
+    }
+    return -1;
+}
+
+bool GalacticFleets::Retreat(unsigned int uFleet, unsigned int uTo)
+{
+    if (!Live(uFleet))
+    {
+        return false;
+    }
+    Fleet& kFleet = spState->akFleets[uFleet];
+    const unsigned int uFrom = kFleet.uPlanet;
+    if (kFleet.bOnLeg || uFrom >= GalacticSim::Planets() || uTo >= GalacticSim::Planets() || uTo == uFrom)
+    {
+        EawLog("galactic retreat fleet %u %s: no destination", uFleet, GalacticSim::PlanetName(uFrom));
+        EawLog("galactic event movement_canceled fleet %u", uFleet);
+        return false;
+    }
+    const unsigned int auPath[2] = {uFrom, uTo};
+    unsigned int uPacked = 0;
+    int iLeft = -1;
+    const char* const pcWhy = Depart(uFleet, auPath, 2, uTo, -1, uPacked, iLeft);
+    if (pcWhy)
+    {
+        EawLog("galactic retreat fleet %u %s -> %s refused: %s", uFleet, GalacticSim::PlanetName(uFrom),
+               GalacticSim::PlanetName(uTo), pcWhy);
+        EawLog("galactic event movement_canceled fleet %u", uFleet);
+        return false;
+    }
+    EawLog("galactic retreat fleet %u %s -> %s speed %.9g frame %u packed %u left %d", uFleet,
+           GalacticSim::PlanetName(uFrom), GalacticSim::PlanetName(uTo), kFleet.fSpeed, kFleet.uLegFrame, uPacked,
+           iLeft);
+    EawLog("galactic event start_hyperspace fleet %u", uFleet);
     return true;
 }
 
@@ -920,37 +1080,16 @@ bool GalacticFleets::Move(int iSender, unsigned int uFleet, unsigned int uTo, in
     {
         return Refuse(uFleet, "no path");
     }
-    const unsigned int uPacked = PackPlan(kFleet);
-    if (Speed(kFleet) <= 0.0f)
-    {
-        ClearMarks(kFleet);
-        return Refuse(uFleet, "base speed 0");
-    }
-    float afStart[3];
-    float afEnd[3];
-    float afDir[3];
-    float fSpeed;
-    if (!PlanLeg(kFleet, auPath[0], auPath[1], afStart, afEnd, afDir, &fSpeed))
-    {
-        ClearMarks(kFleet);
-        EawLog("galactic leg refused fleet %u %u -> %u: non-finite endpoint, direction or speed", uFleet, auPath[0],
-               auPath[1]);
-        return Refuse(uFleet, "no finite leg");
-    }
     const unsigned int uFrom = kFleet.uPlanet;
-    const int iLeft = LeaveBehind(uFleet);
-    if (iLeft == -2)
+    unsigned int uPacked = 0;
+    int iLeft = -1;
+    const char* const pcWhy = Depart(uFleet, auPath, uPath, uTo, iSlot, uPacked, iLeft);
+    if (pcWhy)
     {
-        ClearMarks(kFleet);
-        return Refuse(uFleet, "no room for the fleet left behind");
+        return Refuse(uFleet, pcWhy);
     }
-    memcpy(kFleet.auPath, auPath, uPath * sizeof(auPath[0]));
-    kFleet.uPath = uPath;
-    kFleet.uHop = 0;
-    kFleet.iDest = (int)uTo;
-    kFleet.iDepartSlot = (int)kFleet.uSlot;
-    kFleet.iDestinationSlot = iSlot;
-    BeginLeg(kFleet, auPath[0], auPath[1], afStart, afEnd, afDir, fSpeed);
+    kFleet.iRaid = -1;
+    kFleet.iPendingAbility = -1;
     char acPath[1024];
     acPath[0] = 0;
     size_t uUsed = 0;
@@ -1024,7 +1163,7 @@ void GalacticFleets::Arrive(unsigned int uFleet)
         kFleet.iDestinationSlot = -1;
         SetMembersPlanet(kFleet, kFleet.uTo);
         ClearMarks(kFleet);
-        LinkOrbit(uFleet, kFleet.uTo, (unsigned int)CreationSlot(kFleet.iOwner, kFleet.uTo));
+        LinkOrbit(uFleet, kFleet.uTo, ArrivalSlot(kFleet, kFleet.uTo));
         return;
     }
     const unsigned int uPlanet = kFleet.auPath[kFleet.uHop + 1];
@@ -1053,6 +1192,8 @@ void GalacticFleets::Arrive(unsigned int uFleet)
             kFleet.uHop = 0;
             kFleet.iDest = (int)uBack;
             kFleet.iDestinationSlot = -1;
+            kFleet.iRaid = -1;
+            kFleet.iPendingAbility = -1;
             EawLog("galactic bounce fleet %u %s -> %s frame %u", uFleet, GalacticSim::PlanetName(uPlanet),
                    GalacticSim::PlanetName(uBack), uFrame);
             EawLog("galactic event movement_bounced fleet %u", uFleet);
@@ -1065,28 +1206,47 @@ void GalacticFleets::Arrive(unsigned int uFleet)
         StartLeg(uFleet, kFleet.auPath[kFleet.uHop], kFleet.auPath[kFleet.uHop + 1]);
         return;
     }
+    if (bFinal && kFleet.iRaid == (int)uPlanet)
+    {
+        const int iRequested = kFleet.iDestinationSlot;
+        if (IsRaidForce(uFleet))
+        {
+            Stop(uFleet, uPlanet, iRequested >= 0 ? (unsigned int)iRequested : ArrivalSlot(kFleet, uPlanet));
+            kFleet.bLandOnArrival = false;
+            for (unsigned int u = kFleet.uHead; u != kNoFleet; u = GalacticSim::ObjectAt(u).uNextMember)
+            {
+                GalacticSim::EditObject(u).bRaiding = true;
+            }
+            EawLog("galactic raid arrive fleet %u %s frame %u", uFleet, GalacticSim::PlanetName(uPlanet), uFrame);
+            GalacticSim::Emit("raid");
+            if (!RaidLanding(uFleet, uPlanet) && PotentialConflict(uFleet, uPlanet) && !SkipsSpaceCombat(uFleet))
+            {
+                PullIn(uPlanet, uFleet);
+                GalacticConflicts::Admit(uPlanet, GalacticConflicts::kSpace, GalacticConflicts::kArrival, kFleet.iOwner,
+                                         uFleet);
+            }
+            GalacticSim::Emit("arrive");
+            return;
+        }
+        kFleet.iRaid = -1;
+        EawLog("galactic raid cleared fleet %u %s: no longer a raid force", uFleet, GalacticSim::PlanetName(uPlanet));
+    }
     const FocDatabase::Object uFaction = FactionOf(kFleet.iOwner);
     const bool bBenefits =
         uFaction != FocDatabase::kNone && FocDatabase::GetBool(uFaction, "Benefits_From_Corruption", false);
     const bool bSkip = SkipsSpaceCombat(uFleet);
+    const int iPending = bFinal ? kFleet.iPendingAbility : -1;
+    if (bFinal)
+    {
+        kFleet.iPendingAbility = -1;
+    }
     if (PotentialConflict(uFleet, uPlanet) && !bSkip && (bFinal || !bBenefits))
     {
+        kFleet.bLandOnArrival = false;
         Stop(uFleet, uPlanet, ArrivalSlot(kFleet, uPlanet));
         PullIn(uPlanet, uFleet);
-        if (spState->uPending >= kMaxPending)
-        {
-            EawLog("galactic pending conflict refused %s fleet %u frame %u: the pending table is full (%u)",
-                   GalacticSim::PlanetName(uPlanet), uFleet, uFrame, kMaxPending);
-        }
-        else
-        {
-            GalacticFleets::Pending& kPending = spState->akPending[spState->uPending++];
-            kPending.uPlanet = uPlanet;
-            kPending.uFleet = uFleet;
-            kPending.uSerial = kFleet.uSerial;
-            kPending.uFrame = uFrame;
-            EawLog("galactic pending conflict %s fleet %u frame %u", GalacticSim::PlanetName(uPlanet), uFleet, uFrame);
-        }
+        GalacticConflicts::Admit(uPlanet, GalacticConflicts::kSpace, GalacticConflicts::kArrival, kFleet.iOwner, uFleet);
+        GalacticDestruction::Arrived(uFleet, uPlanet, iPending);
         GalacticSim::Emit("arrive");
         return;
     }
@@ -1098,6 +1258,7 @@ void GalacticFleets::Arrive(unsigned int uFleet)
     }
     const int iRequested = kFleet.iDestinationSlot;
     Stop(uFleet, uPlanet, iRequested >= 0 ? (unsigned int)iRequested : ArrivalSlot(kFleet, uPlanet));
+    unsigned int uThere = uFleet;
     if (iRequested > 0)
     {
         unsigned int uTarget = kNoFleet;
@@ -1115,6 +1276,7 @@ void GalacticFleets::Arrive(unsigned int uFleet)
         if (uTarget != kNoFleet && spState->akFleets[uTarget].iOwner == kFleet.iOwner && Merge(uTarget, uFleet))
         {
             Kill(uFleet);
+            uThere = uTarget;
             EawLog("galactic slot merge fleet %u into %u slot %d", uFleet, uTarget, iRequested);
         }
         else
@@ -1127,6 +1289,13 @@ void GalacticFleets::Arrive(unsigned int uFleet)
     {
         EawLog("galactic slot merge none fleet %u slot 0: slot 0 never auto-merges", uFleet);
     }
+    GalacticDestruction::Arrived(uThere, uPlanet, iPending);
+    if (uThere == uFleet && Live(uFleet) && spState->akFleets[uFleet].bLandOnArrival)
+    {
+        spState->akFleets[uFleet].bLandOnArrival = false;
+        EawLog("galactic land on arrival fleet %u %s", uFleet, GalacticSim::PlanetName(uPlanet));
+        Land(spState->akFleets[uFleet].iOwner, uFleet, uPlanet);
+    }
     GalacticSim::Emit("arrive");
 }
 
@@ -1137,7 +1306,7 @@ bool GalacticFleets::SkipsSpaceCombat(unsigned int uFleet)
 
 bool GalacticFleets::Enemies(int iA, int iB)
 {
-    return EnemyPlayers(iA, iB);
+    return GalacticTypes::Enemies(FactionOf(iA), FactionOf(iB));
 }
 
 bool GalacticFleets::PotentialConflict(unsigned int uFleet, unsigned int uPlanet)
@@ -1149,7 +1318,7 @@ bool GalacticFleets::PotentialConflict(unsigned int uFleet, unsigned int uPlanet
     const int iOwner = spState->akFleets[uFleet].iOwner;
     const GalacticSim::SimPlanet& kPlanet = GalacticSim::Planet(uPlanet);
     if (kPlanet.iStationLevel > 0 &&
-        EnemyPlayers(kPlanet.iStationOwner >= 0 ? kPlanet.iStationOwner : kPlanet.iOwner, iOwner))
+        GalacticFleets::Enemies(kPlanet.iStationOwner >= 0 ? kPlanet.iStationOwner : kPlanet.iOwner, iOwner))
     {
         return true;
     }
@@ -1157,7 +1326,7 @@ bool GalacticFleets::PotentialConflict(unsigned int uFleet, unsigned int uPlanet
     {
         const Fleet& kOther = spState->akFleets[i];
         if (i != uFleet && kOther.bAlive && kOther.uMembers > 0 && !kOther.bOnLeg && kOther.uPlanet == uPlanet &&
-            !GalacticPaths::AllStealth(i) && EnemyPlayers(iOwner, kOther.iOwner))
+            !GalacticPaths::AllStealth(i) && GalacticFleets::Enemies(iOwner, kOther.iOwner))
         {
             return true;
         }
@@ -1178,7 +1347,8 @@ void GalacticFleets::PullIn(unsigned int uPlanet, unsigned int uArriving)
         const unsigned int i = spState->auLive[k];
         const Fleet& kOther = spState->akFleets[i];
         if (i == uArriving || !kOther.bAlive || !kOther.bOnLeg || kOther.uPath < 2 || kOther.uHop + 1 >= kOther.uPath ||
-            (kOther.iOwner != iAttacker && kOther.iOwner != iDefender) || kOther.auPath[kOther.uPath - 1] != uPlanet ||
+            kOther.iRaid == (int)uPlanet || (kOther.iOwner != iAttacker && kOther.iOwner != iDefender) ||
+            kOther.auPath[kOther.uPath - 1] != uPlanet ||
             kOther.auPath[kOther.uHop + 1] != uPlanet)
         {
             continue;
@@ -1189,15 +1359,6 @@ void GalacticFleets::PullIn(unsigned int uPlanet, unsigned int uArriving)
     }
 }
 
-unsigned int GalacticFleets::Pendings()
-{
-    return spState ? spState->uPending : 0;
-}
-
-const GalacticFleets::Pending& GalacticFleets::PendingAt(unsigned int uIndex)
-{
-    return spState->akPending[uIndex < kMaxPending ? uIndex : 0];
-}
 
 void GalacticFleets::Service()
 {
@@ -1214,7 +1375,7 @@ void GalacticFleets::Service()
         }
     }
     std::sort(spState->auOrder, spState->auOrder + uCount, [](unsigned int uA, unsigned int uB) {
-        return spState->akFleets[uA].uSerial > spState->akFleets[uB].uSerial;
+        return spState->akFleets[uA].uSerial < spState->akFleets[uB].uSerial;
     });
     for (unsigned int i = 0; i < uCount; ++i)
     {
@@ -1282,11 +1443,6 @@ bool AlliedPlayers(int iA, int iB)
     return iA == iB || GalacticTypes::Allied(FactionOf(iA), FactionOf(iB));
 }
 
-bool HostilePlayers(int iA, int iB)
-{
-    return iB >= 0 && !AlliedPlayers(iA, iB);
-}
-
 unsigned int Garrisons(unsigned int uPlanet)
 {
     unsigned int uCount = 0;
@@ -1299,6 +1455,27 @@ unsigned int Garrisons(unsigned int uPlanet)
         }
     }
     return uCount;
+}
+
+bool LandFriendly(unsigned int uFleet, unsigned int uPlanet)
+{
+    const unsigned int uLanded = Garrisons(uPlanet);
+    const unsigned int uMax = GalacticFleets::GroundCapacity();
+    unsigned int uRoom = uMax > uLanded ? uMax - uLanded : 0;
+    bool bLanded = false;
+    unsigned int u = spState->akFleets[uFleet].uHead;
+    while (u != GalacticFleets::kNoFleet && uRoom > 0)
+    {
+        const unsigned int uNext = GalacticSim::ObjectAt(u).uNextMember;
+        if (GalacticFleets::LandObject(uFleet, u, uPlanet))
+        {
+            --uRoom;
+            bLanded = true;
+        }
+        u = uNext;
+    }
+    GalacticFleets::Sweep();
+    return bLanded;
 }
 
 FocDatabase::Object CompanyTransport(FocDatabase::Object uCompany)
@@ -1352,7 +1529,11 @@ bool GalacticFleets::MergeCmd(int iSender, int iInto, unsigned int uFrom, unsign
             EawLog("galactic merge %u <- %u", (unsigned int)iSlotFleet, uFrom);
             return true;
         }
-        LinkOrbit(uFrom, kFrom.uPlanet, uSlot);
+        if (!CanMoveWithoutAbility(uFrom))
+        {
+            return Refused("merge", "no member can move without its ability");
+        }
+        kFrom.uSlot = uSlot;
         EawLog("galactic merge %u -> slot %u", uFrom, uSlot);
         return true;
     }
@@ -1501,7 +1682,7 @@ bool GalacticFleets::CanLand(unsigned int uFleet, unsigned int uPlanet)
     }
     const Fleet& kFleet = spState->akFleets[uFleet];
     const GalacticSim::SimPlanet& kPlanet = GalacticSim::Planet(uPlanet);
-    if (kPlanet.bBackground || !AlliedPlayers(kFleet.iOwner, kPlanet.iOwner) ||
+    if (kPlanet.bBackground || kPlanet.bDestroyed ||
         !FocDatabase::GetBool(kPlanet.uType, "Planet_Surface_Accessible", true) || !InOrbit(kFleet) ||
         kFleet.uPlanet != uPlanet)
     {
@@ -1513,29 +1694,60 @@ bool GalacticFleets::CanLand(unsigned int uFleet, unsigned int uPlanet)
         const GalacticSim::SimObject& kObject = GalacticSim::ObjectAt(u);
         bCompany = IsTransport(kObject) && !GalacticProduction::PlanetRestricts(uPlanet, kObject.uCarries);
     }
-    if (!bCompany)
+    return bCompany;
+}
+
+bool GalacticFleets::LandObject(unsigned int uFleet, unsigned int uObject, unsigned int uPlanet)
+{
+    if (!Live(uFleet) || uObject >= GalacticSim::Objects() || uPlanet >= GalacticSim::Planets() ||
+        FleetOf(uObject) != (int)uFleet || !GalacticSim::ObjectAt(uObject).bAlive ||
+        !IsTransport(GalacticSim::ObjectAt(uObject)) ||
+        GalacticProduction::PlanetRestricts(uPlanet, GalacticSim::ObjectAt(uObject).uCarries) || !Remove(uFleet, uObject))
     {
         return false;
     }
-    if (GalacticPaths::AllStealth(uFleet))
-    {
-        return true;
-    }
-    if (kPlanet.iStationLevel > 0 && kPlanet.uStation != FocDatabase::kNone &&
-        HostilePlayers(kFleet.iOwner, kPlanet.iStationOwner >= 0 ? kPlanet.iStationOwner : kPlanet.iOwner))
-    {
-        return false;
-    }
-    for (unsigned int i = 0; i < spState->uFleets; ++i)
-    {
-        const Fleet& kOther = spState->akFleets[i];
-        if (i != uFleet && kOther.bAlive && kOther.uMembers > 0 && InOrbit(kOther) && kOther.uPlanet == uPlanet &&
-            !GalacticPaths::AllStealth(i) && HostilePlayers(kFleet.iOwner, kOther.iOwner))
-        {
-            return false;
-        }
-    }
+    GalacticSim::SimObject& kLanded = GalacticSim::EditObject(uObject);
+    kLanded.uType = kLanded.uCarries;
+    kLanded.uCarries = FocDatabase::kNone;
+    kLanded.uKind = FocCampaign::kForceGarrison;
+    kLanded.uPlanet = uPlanet;
+    kLanded.uHold = kNoFleet;
+    EawLog("galactic land object %u %s fleet %u planet %u", uObject, FocDatabase::Name(kLanded.uType), uFleet, uPlanet);
     return true;
+}
+
+bool GalacticFleets::LiftOff(unsigned int uObject, unsigned int uFleet)
+{
+    if (!Live(uFleet) || uObject >= GalacticSim::Objects())
+    {
+        return false;
+    }
+    const GalacticSim::SimObject& kObject = GalacticSim::ObjectAt(uObject);
+    const FocDatabase::Object uTransport = CompanyTransport(kObject.uType);
+    if (!kObject.bAlive || kObject.uKind != FocCampaign::kForceGarrison || kObject.uFleet != kNoFleet ||
+        kObject.uPlanet != spState->akFleets[uFleet].uPlanet || uTransport == FocDatabase::kNone)
+    {
+        return false;
+    }
+    GalacticSim::SimObject& kLift = GalacticSim::EditObject(uObject);
+    kLift.uCarries = kLift.uType;
+    kLift.uType = uTransport;
+    kLift.uKind = FocCampaign::kForceFleet;
+    kLift.uHold = kNoFleet;
+    Add(uFleet, uObject);
+    EawLog("galactic embark object %u %s fleet %d planet %u", uObject, FocDatabase::Name(kLift.uCarries), (int)uFleet,
+           kLift.uPlanet);
+    return true;
+}
+
+unsigned int GalacticFleets::GroundCapacity()
+{
+    return FocCampaign::RuntimeGroundLimit();
+}
+
+unsigned int GalacticFleets::Landed(unsigned int uPlanet)
+{
+    return Garrisons(uPlanet);
 }
 
 bool GalacticFleets::Land(int iSender, unsigned int uFleet, unsigned int uPlanet)
@@ -1552,40 +1764,132 @@ bool GalacticFleets::Land(int iSender, unsigned int uFleet, unsigned int uPlanet
     {
         return Refused("land", "the sender does not own the fleet");
     }
-    if (!AlliedPlayers(iSender, GalacticSim::Planet(uPlanet).iOwner))
-    {
-        return Refused("land", "hostile landing is Phase 84");
-    }
     if (!CanLand(uFleet, uPlanet))
     {
         return Refused("land", "the fleet cannot land there");
     }
-    const float fMax = FocDatabase::GetFloat(FocDatabase::TheConstants(), "Max_Ground_Forces_On_Planet", 10.0f);
-    const unsigned int uMax = !(fMax > 0.0f) ? 0u : fMax >= 4294967040.0f ? 0xFFFFFFFFu : (unsigned int)fMax;
-    const unsigned int uLanded = Garrisons(uPlanet);
-    unsigned int uRoom = uMax > uLanded ? uMax - uLanded : 0;
-    unsigned int u = spState->akFleets[uFleet].uHead;
-    while (u != kNoFleet && uRoom > 0)
+    if (!AlliedPlayers(iSender, GalacticSim::Planet(uPlanet).iOwner) ||
+        GalacticConflicts::LandDefenderOf(uPlanet, iSender) >= 0)
     {
-        const unsigned int uNext = GalacticSim::ObjectAt(u).uNextMember;
-        const GalacticSim::SimObject& kObject = GalacticSim::ObjectAt(u);
-        if (IsTransport(kObject) && !GalacticProduction::PlanetRestricts(uPlanet, kObject.uCarries))
+        if (!GalacticConflicts::Admit(uPlanet, GalacticConflicts::kLand, GalacticConflicts::kLanding, iSender, uFleet))
         {
-            Remove(uFleet, u);
-            GalacticSim::SimObject& kLanded = GalacticSim::EditObject(u);
-            kLanded.uType = kLanded.uCarries;
-            kLanded.uCarries = FocDatabase::kNone;
-            kLanded.uKind = FocCampaign::kForceGarrison;
-            kLanded.uPlanet = uPlanet;
-            kLanded.uHold = kNoFleet;
-            --uRoom;
-            EawLog("galactic land object %u %s fleet %u planet %u", u, FocDatabase::Name(kLanded.uType), uFleet,
-                   uPlanet);
+            return Refused("land", "the invasion was not admitted");
         }
-        u = uNext;
+        return true;
     }
-    Sweep();
+    LandFriendly(uFleet, uPlanet);
     return true;
+}
+
+bool GalacticFleets::LandUnit(int iSender, unsigned int uObject, unsigned int uPlanet, int iLead)
+{
+    if (GalacticClock::Paused())
+    {
+        return Refused("land unit", "paused");
+    }
+    if (uObject >= GalacticSim::Objects() || !GalacticSim::ObjectAt(uObject).bAlive ||
+        GalacticSim::ObjectAt(uObject).iOwner != iSender || uPlanet >= GalacticSim::Planets())
+    {
+        return Refused("land unit", "no such live object of the sender or no such planet");
+    }
+    const int iSource = FleetOf(uObject);
+    if (iSource < 0 || !Live((unsigned int)iSource) || spState->akFleets[iSource].iOwner != iSender ||
+        !InOrbit(spState->akFleets[iSource]) || spState->akFleets[iSource].uPlanet != uPlanet)
+    {
+        return Refused("land unit", "the object is not in an orbit fleet of the sender at the planet");
+    }
+    const GalacticSim::SimObject& kObject = GalacticSim::ObjectAt(uObject);
+    if (!CanLand((unsigned int)iSource, uPlanet) || !IsTransport(kObject) ||
+        GalacticProduction::PlanetRestricts(uPlanet, kObject.uCarries))
+    {
+        return Refused("land unit", "the object cannot land there");
+    }
+    if (AlliedPlayers(iSender, GalacticSim::Planet(uPlanet).iOwner) &&
+        GalacticConflicts::LandDefenderOf(uPlanet, iSender) < 0)
+    {
+        if (Garrisons(uPlanet) >= GroundCapacity())
+        {
+            return Refused("land unit", "the surface is full");
+        }
+        LandObject((unsigned int)iSource, uObject, uPlanet);
+        Sweep();
+        return true;
+    }
+    const int iLeadFleet = iLead >= 0 && (unsigned int)iLead != uObject ? FleetOf((unsigned int)iLead) : -1;
+    int iInto = -1;
+    if (iLeadFleet >= 0 && iLeadFleet != iSource && Live((unsigned int)iLeadFleet) &&
+        spState->akFleets[iLeadFleet].iOwner == iSender && InOrbit(spState->akFleets[iLeadFleet]) &&
+        spState->akFleets[iLeadFleet].uPlanet == uPlanet)
+    {
+        iInto = iLeadFleet;
+    }
+    const bool bLead = iInto < 0;
+    if (bLead)
+    {
+        iInto = Create(iSender, uPlanet, spState->akFleets[iSource].uSlot);
+        if (iInto < 0)
+        {
+            return Refused("land unit", "no new fleet");
+        }
+    }
+    Remove((unsigned int)iSource, uObject);
+    Add((unsigned int)iInto, uObject);
+    Sweep();
+    EawLog("galactic land unit object %u fleet %d -> %d planet %u", uObject, iSource, iInto, uPlanet);
+    return !bLead || Land(iSender, (unsigned int)iInto, uPlanet);
+}
+
+bool GalacticFleets::Raiding(unsigned int uFleet)
+{
+    if (!Live(uFleet) || spState->akFleets[uFleet].uMembers == 0)
+    {
+        return false;
+    }
+    for (unsigned int u = spState->akFleets[uFleet].uHead; u != kNoFleet; u = GalacticSim::ObjectAt(u).uNextMember)
+    {
+        if (!GalacticSim::ObjectAt(u).bRaiding)
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool GalacticFleets::RaidLanding(unsigned int uFleet, unsigned int uPlanet)
+{
+    const char* pcWhy = 0;
+    if (!CanLand(uFleet, uPlanet))
+    {
+        pcWhy = "the fleet cannot land there";
+    }
+    else if (AlliedPlayers(spState->akFleets[uFleet].iOwner, GalacticSim::Planet(uPlanet).iOwner) &&
+             GalacticConflicts::LandDefenderOf(uPlanet, spState->akFleets[uFleet].iOwner) < 0)
+    {
+        if (LandFriendly(uFleet, uPlanet))
+        {
+            EawLog("galactic raid land %s friendly", GalacticSim::PlanetName(uPlanet));
+            return true;
+        }
+        pcWhy = "no company landed";
+    }
+    else if (GalacticConflicts::Admit(uPlanet, GalacticConflicts::kLand, GalacticConflicts::kRaid,
+                                      spState->akFleets[uFleet].iOwner, uFleet))
+    {
+        return true;
+    }
+    else
+    {
+        pcWhy = "the raid was not admitted";
+    }
+    EawLog("galactic raid land refused fleet %u %s: %s", uFleet, GalacticSim::PlanetName(uPlanet), pcWhy);
+    if (Live(uFleet))
+    {
+        for (unsigned int u = spState->akFleets[uFleet].uHead; u != kNoFleet; u = GalacticSim::ObjectAt(u).uNextMember)
+        {
+            GalacticSim::EditObject(u).bRaiding = false;
+        }
+    }
+    return false;
 }
 
 bool GalacticFleets::Embark(int iSender, unsigned int uObject, int iTarget, unsigned int uSlot)
@@ -1615,6 +1919,7 @@ bool GalacticFleets::Embark(int iSender, unsigned int uObject, int iTarget, unsi
     }
     const unsigned int uPlanet = kObject.uPlanet;
     int iInto = iTarget;
+    bool bCreated = false;
     if (iTarget >= 0)
     {
         if (!Live((unsigned int)iTarget))
@@ -1641,22 +1946,159 @@ bool GalacticFleets::Embark(int iSender, unsigned int uObject, int iTarget, unsi
         if (iInto < 0)
         {
             iInto = Create(iSender, uPlanet, uSlot);
+            bCreated = iInto >= 0;
         }
         if (iInto < 0)
         {
             return Refused("embark", "no new fleet");
         }
     }
-    GalacticSim::SimObject& kLift = GalacticSim::EditObject(uObject);
-    kLift.uCarries = kLift.uType;
-    kLift.uType = uTransport;
-    kLift.uKind = FocCampaign::kForceFleet;
-    kLift.uHold = kNoFleet;
-    Add((unsigned int)iInto, uObject);
+    LiftOff(uObject, (unsigned int)iInto);
     Sweep();
-    EawLog("galactic embark object %u %s fleet %d planet %u", uObject, FocDatabase::Name(kLift.uCarries), iInto,
-           uPlanet);
+    if (bCreated && PotentialConflict((unsigned int)iInto, uPlanet) && !SkipsSpaceCombat((unsigned int)iInto))
+    {
+        PullIn(uPlanet, (unsigned int)iInto);
+        GalacticConflicts::Admit(uPlanet, GalacticConflicts::kSpace, GalacticConflicts::kLiftOff, iSender,
+                                 (unsigned int)iInto);
+    }
     return true;
+}
+
+bool GalacticFleets::LaunchHere(int iSender, unsigned int uPlanet, int iTarget, unsigned int uSlot)
+{
+    if (GalacticClock::Paused())
+    {
+        return Refused("surface launch", "paused");
+    }
+    if (!spState || uPlanet >= GalacticSim::Planets() || (iTarget < 0 && (iTarget != -1 || uSlot >= kSlots)))
+    {
+        return Refused("surface launch", "no such planet, fleet or slot");
+    }
+    if (iTarget >= 0)
+    {
+        if (!Live((unsigned int)iTarget))
+        {
+            return Refused("surface launch", "no such live target fleet");
+        }
+        const Fleet& kTarget = spState->akFleets[iTarget];
+        if (kTarget.iOwner != iSender || !InOrbit(kTarget) || kTarget.uPlanet != uPlanet)
+        {
+            return Refused("surface launch", "the target fleet is not the sender's fleet in this orbit");
+        }
+    }
+    unsigned int uUnits = 0;
+    for (unsigned int i = 0; i < GalacticSim::Objects(); ++i)
+    {
+        const GalacticSim::SimObject& kObject = GalacticSim::ObjectAt(i);
+        if (kObject.bAlive && kObject.uKind == FocCampaign::kForceGarrison && kObject.uFleet == kNoFleet &&
+            kObject.uPlanet == uPlanet && kObject.iOwner == iSender)
+        {
+            if (CompanyTransport(kObject.uType) == FocDatabase::kNone)
+            {
+                return Refused("surface launch", "a landed company has no transport");
+            }
+            ++uUnits;
+        }
+    }
+    if (uUnits == 0)
+    {
+        return Refused("surface launch", "the sender has no landed company there");
+    }
+    const int iInto = iTarget >= 0 ? iTarget : Create(iSender, uPlanet, uSlot);
+    if (iInto < 0)
+    {
+        return Refused("surface launch", "no new fleet");
+    }
+    for (unsigned int i = 0; i < GalacticSim::Objects(); ++i)
+    {
+        const GalacticSim::SimObject& kObject = GalacticSim::ObjectAt(i);
+        if (kObject.bAlive && kObject.uKind == FocCampaign::kForceGarrison && kObject.uFleet == kNoFleet &&
+            kObject.uPlanet == uPlanet && kObject.iOwner == iSender)
+        {
+            LiftOff(i, (unsigned int)iInto);
+        }
+    }
+    Sweep();
+    EawLog("galactic surface launch fleet %d %s slot %u units %u%s", iInto, GalacticSim::PlanetName(uPlanet),
+           spState->akFleets[iInto].uSlot, uUnits, iTarget >= 0 ? " into the fleet" : "");
+    if (iTarget < 0 && PotentialConflict((unsigned int)iInto, uPlanet) && !SkipsSpaceCombat((unsigned int)iInto))
+    {
+        PullIn(uPlanet, (unsigned int)iInto);
+        GalacticConflicts::Admit(uPlanet, GalacticConflicts::kSpace, GalacticConflicts::kLiftOff, iSender,
+                                 (unsigned int)iInto);
+    }
+    return true;
+}
+
+bool GalacticFleets::Launch(int iSender, unsigned int uFrom, unsigned int uTo, int iSlot)
+{
+    if (GalacticClock::Paused())
+    {
+        return Refused("launch", "paused");
+    }
+    if (!spState || uFrom >= GalacticSim::Planets() || uTo >= GalacticSim::Planets() || uFrom == uTo ||
+        iSlot < -2 || iSlot >= (int)kSlots)
+    {
+        return Refused("launch", "no such source, destination or slot");
+    }
+    const bool bLand = iSlot == -2;
+    const GalacticSim::SimPlanet& kTo = GalacticSim::Planet(uTo);
+    if (bLand && (kTo.bBackground || kTo.bDestroyed || !FocDatabase::GetBool(kTo.uType, "Planet_Surface_Accessible", true)))
+    {
+        return Refused("launch", "the destination surface is not accessible");
+    }
+    unsigned int uUnits = 0;
+    for (unsigned int i = 0; i < GalacticSim::Objects(); ++i)
+    {
+        const GalacticSim::SimObject& kObject = GalacticSim::ObjectAt(i);
+        uUnits += kObject.bAlive && kObject.uKind == FocCampaign::kForceGarrison && kObject.uFleet == kNoFleet &&
+                          kObject.uPlanet == uFrom && kObject.iOwner == iSender &&
+                          CompanyTransport(kObject.uType) != FocDatabase::kNone
+                      ? 1
+                      : 0;
+    }
+    if (uUnits == 0)
+    {
+        return Refused("launch", "the sender has no landed company with a transport there");
+    }
+    const unsigned int uSlot = !SlotTaken(iSender, uFrom, 2) ? 2u : !SlotTaken(iSender, uFrom, 1) ? 1u : 0u;
+    const int iInto = Create(iSender, uFrom, uSlot);
+    if (iInto < 0)
+    {
+        return Refused("launch", "no new fleet");
+    }
+    for (unsigned int i = 0; i < GalacticSim::Objects(); ++i)
+    {
+        const GalacticSim::SimObject& kObject = GalacticSim::ObjectAt(i);
+        if (kObject.bAlive && kObject.uKind == FocCampaign::kForceGarrison && kObject.uFleet == kNoFleet &&
+            kObject.uPlanet == uFrom && kObject.iOwner == iSender)
+        {
+            LiftOff(i, (unsigned int)iInto);
+        }
+    }
+    EawLog("galactic launch fleet %d %s -> %s slot %u units %u%s", iInto, GalacticSim::PlanetName(uFrom),
+           GalacticSim::PlanetName(uTo), uSlot, spState->akFleets[iInto].uMembers, bLand ? " land" : "");
+    if (PotentialConflict((unsigned int)iInto, uFrom) && !SkipsSpaceCombat((unsigned int)iInto))
+    {
+        PullIn(uFrom, (unsigned int)iInto);
+        GalacticConflicts::Admit(uFrom, GalacticConflicts::kSpace, GalacticConflicts::kLiftOff, iSender,
+                                 (unsigned int)iInto);
+        return true;
+    }
+    spState->akFleets[iInto].bLandOnArrival = bLand;
+    if (GalacticPaths::Barred((unsigned int)iInto, uTo))
+    {
+        unsigned int u = spState->akFleets[iInto].uHead;
+        while (u != kNoFleet)
+        {
+            const unsigned int uNext = GalacticSim::ObjectAt(u).uNextMember;
+            LandObject((unsigned int)iInto, u, uFrom);
+            u = uNext;
+        }
+        Sweep();
+        return Refused("launch", "the destination is barred, the units land again");
+    }
+    return Move(iSender, (unsigned int)iInto, uTo, iSlot >= 0 ? iSlot : -1);
 }
 
 namespace
@@ -1801,6 +2243,10 @@ bool GalacticFleets::Sell(int iSender, unsigned int uObject)
     GalacticSim::SimObject& kSold = GalacticSim::EditObject(uObject);
     kSold.bAlive = false;
     kSold.uHold = kNoFleet;
+    if (kSold.uKind == FocCampaign::kForceGroundStructure)
+    {
+        GalacticSim::RefreshGroundBase(kSold.uPlanet);
+    }
     if (fRefund > 0.0f)
     {
         GalacticEconomy::AdjustCredits(iSender, fRefund);
@@ -2043,4 +2489,178 @@ unsigned int GalacticFleets::SpyMask(unsigned int uPlanet, int iViewer)
         }
     }
     return uMask;
+}
+
+namespace
+{
+GalacticAutoResolve::Mask ConstantMask(const char* pcTag)
+{
+    GalacticAutoResolve::Mask uMask = 0;
+    char acToken[256];
+    const char* p = FocDatabase::Get(FocDatabase::TheConstants(), pcTag);
+    while (p && (p = FocNumbers::NextToken(p, " \t\r\n,|", acToken, sizeof(acToken))) != 0)
+    {
+        uMask |= acToken[0] ? GalacticAutoResolve::CategoryMask(acToken) : 0;
+    }
+    return uMask;
+}
+
+bool OwnCategories(FocDatabase::Object uType, GalacticAutoResolve::Mask* puMask)
+{
+    bool bNamed = false;
+    GalacticTypes::ForEachListItem(uType, "CategoryMask", [&](const char* pcName) {
+        bNamed = true;
+        *puMask |= GalacticAutoResolve::CategoryMask(pcName);
+        return true;
+    });
+    return bNamed;
+}
+
+bool AnyHero(FocDatabase::Object uType)
+{
+    return FocDatabase::GetBool(uType, "Is_Named_Hero", false) || FocDatabase::GetBool(uType, "Is_Generic_Hero", false);
+}
+
+void Describe(FocDatabase::Object uCompany, GalacticAutoResolve::Mask* puMask, bool* pbHero)
+{
+    *puMask = 0;
+    const bool bNamed = OwnCategories(uCompany, puMask);
+    bool bFirst = true;
+    bool bHero = AnyHero(uCompany);
+    GalacticTypes::ForEachListItem(uCompany, "Company_Units", [&](const char* pcName) {
+        const FocDatabase::Object uMember = TypeNamed(pcName);
+        if (uMember == FocDatabase::kNone)
+        {
+            return true;
+        }
+        if (bFirst && !bNamed)
+        {
+            OwnCategories(uMember, puMask);
+        }
+        bFirst = false;
+        bHero = bHero || AnyHero(uMember);
+        return true;
+    });
+    *pbHero = bHero;
+}
+}
+
+bool GalacticFleets::IsRaidForce(unsigned int uFleet)
+{
+    if (!Live(uFleet))
+    {
+        return false;
+    }
+    const Fleet& kFleet = spState->akFleets[uFleet];
+    const FocDatabase::Object uConstants = FocDatabase::TheConstants();
+    char acRequired[64];
+    FocNumbers::Trim(FocDatabase::Get(uConstants, "Raid_Force_Required_Faction"), acRequired, sizeof(acRequired));
+    const FocDatabase::Object uFaction = FactionOf(kFleet.iOwner);
+    if (acRequired[0] && (uFaction == FocDatabase::kNone || !GalacticTypes::SameName(FocDatabase::Name(uFaction), acRequired)))
+    {
+        return false;
+    }
+    const GalacticAutoResolve::Mask uLimited = ConstantMask("Raid_Force_Limited_Object_Category_Mask");
+    const GalacticAutoResolve::Mask uFree = ConstantMask("Raid_Force_Free_Object_Category_Mask");
+    const float fMaxLimited = FocDatabase::GetFloat(uConstants, "Raid_Force_Max_Limited_Objects", 0.0f);
+    const float fMaxHeroes = FocDatabase::GetFloat(uConstants, "Raid_Force_Max_Heros", 0.0f);
+    unsigned int uUnits = 0;
+    unsigned int uHeroes = 0;
+    unsigned int uCount = 0;
+    for (unsigned int u = kFleet.uHead; u != kNoFleet; u = GalacticSim::ObjectAt(u).uNextMember)
+    {
+        const GalacticSim::SimObject& kObject = GalacticSim::ObjectAt(u);
+        if (!kObject.bAlive)
+        {
+            continue;
+        }
+        ++uUnits;
+        if (!IsTransport(kObject))
+        {
+            return false;
+        }
+        GalacticAutoResolve::Mask uMask = 0;
+        bool bHero = false;
+        Describe(kObject.uCarries, &uMask, &bHero);
+        if (bHero && (float)++uHeroes > fMaxHeroes)
+        {
+            return false;
+        }
+        if ((uMask & uFree) != 0)
+        {
+            continue;
+        }
+        if ((uMask & uLimited) == 0 || (float)++uCount > fMaxLimited)
+        {
+            return false;
+        }
+    }
+    return uUnits != 0 && uCount != 0;
+}
+
+bool GalacticFleets::RaidCapable(unsigned int uFleet, unsigned int uPlanet)
+{
+    if (!Live(uFleet) || uPlanet >= GalacticSim::Planets())
+    {
+        return false;
+    }
+    const Fleet& kFleet = spState->akFleets[uFleet];
+    const GalacticSim::SimPlanet& kPlanet = GalacticSim::Planet(uPlanet);
+    if (kPlanet.bBackground || kPlanet.bDestroyed ||
+        !FocDatabase::GetBool(kPlanet.uType, "Planet_Surface_Accessible", true) || kFleet.uPlanet == uPlanet ||
+        !IsRaidForce(uFleet))
+    {
+        return false;
+    }
+    if (kPlanet.iOwner >= 0 && AlliedPlayers(kFleet.iOwner, kPlanet.iOwner))
+    {
+        return false;
+    }
+    for (unsigned int u = kFleet.uHead; u != kNoFleet; u = GalacticSim::ObjectAt(u).uNextMember)
+    {
+        const GalacticSim::SimObject& kObject = GalacticSim::ObjectAt(u);
+        if (kObject.bAlive && IsTransport(kObject) && GalacticProduction::PlanetRestricts(uPlanet, kObject.uCarries))
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool GalacticFleets::Raid(int iSender, unsigned int uFleet, unsigned int uPlanet)
+{
+    const char* pcWhy = 0;
+    if (GalacticClock::Paused())
+    {
+        pcWhy = "paused";
+    }
+    else if (!Live(uFleet))
+    {
+        pcWhy = "no such live fleet";
+    }
+    else if (iSender != spState->akFleets[uFleet].iOwner)
+    {
+        pcWhy = "the sender does not own the fleet";
+    }
+    else if (!IsRaidForce(uFleet))
+    {
+        pcWhy = "not a raid force";
+    }
+    else if (!RaidCapable(uFleet, uPlanet))
+    {
+        pcWhy = "the planet cannot be raided";
+    }
+    if (pcWhy)
+    {
+        EawLog("galactic raid refused fleet %u: %s", uFleet, pcWhy);
+        return false;
+    }
+    if (!Move(iSender, uFleet, uPlanet, -1))
+    {
+        EawLog("galactic raid refused fleet %u: the move was refused", uFleet);
+        return false;
+    }
+    spState->akFleets[uFleet].iRaid = (int)uPlanet;
+    EawLog("galactic raid order fleet %u %s", uFleet, GalacticSim::PlanetName(uPlanet));
+    return true;
 }

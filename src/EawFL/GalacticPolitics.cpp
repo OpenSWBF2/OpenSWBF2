@@ -1,6 +1,7 @@
 #include "EawFL/GalacticPolitics.h"
 
 #include <stdlib.h>
+#include <string.h>
 
 #include <algorithm>
 
@@ -9,8 +10,10 @@
 #include "EawFL/GalacticEconomy.h"
 #include "EawFL/GalacticFleets.h"
 #include "EawFL/GalacticProduction.h"
+#include "EawFL/GalacticScoring.h"
 #include "EawFL/GalacticSim.h"
 #include "EawFL/GalacticTypes.h"
+#include "EawFL/GalacticVictory.h"
 #include "EawFL/JsMath.h"
 
 namespace
@@ -131,6 +134,33 @@ int FactionPlayer(const char* pcFaction)
 float Leaning(Object uPlanetType)
 {
     return Clamp(FocDatabase::GetFloat(uPlanetType, "Political_Control", 0.0f), 0.0f, 5.0f);
+}
+
+int OrbitOwner(unsigned int uPlanet, unsigned int uFleet)
+{
+    const unsigned int uObjects = GalacticSim::Objects();
+    for (unsigned int u = GalacticFleets::First(uFleet); u < uObjects; u = GalacticFleets::Next(u))
+    {
+        const GalacticSim::SimObject& kObject = GalacticSim::ObjectAt(u);
+        if (kObject.bAlive && kObject.uPlanet == uPlanet && kObject.iOwner >= 0 &&
+            !GalacticProduction::IsStealth(Shown(kObject)))
+        {
+            return kObject.iOwner;
+        }
+    }
+    return -1;
+}
+
+int ControllingFleet(unsigned int uPlanet, const unsigned int* auFleets, unsigned int uFleets)
+{
+    for (unsigned int f = 0; f < uFleets; ++f)
+    {
+        if (OrbitOwner(uPlanet, auFleets[f]) >= 0)
+        {
+            return (int)f;
+        }
+    }
+    return -1;
 }
 
 struct Category
@@ -265,8 +295,9 @@ void Step(unsigned int uPlanet)
     }
 }
 
-void VictoryTests(unsigned int)
+bool VictoryTests(unsigned int uPlanet)
 {
+    return GalacticVictory::OwnerChanged(uPlanet);
 }
 
 void CorruptionTransitions(unsigned int, int, int)
@@ -322,18 +353,19 @@ int GalacticPolitics::Controller(unsigned int uPlanet, unsigned int* puBy)
 {
     const GalacticSim::SimPlanet& kPlanet = GalacticSim::Planet(uPlanet);
     const unsigned int uObjects = GalacticSim::Objects();
-    const unsigned int auHolders[] = {FocCampaign::kForceGroundStructure, FocCampaign::kForceGarrison};
-    const unsigned int auBy[] = {FocCampaign::kByBase, FocCampaign::kByTroops};
-    for (unsigned int k = 0; k < 2; ++k)
+    if (kPlanet.iBaseOwner >= 0)
     {
-        for (unsigned int i = 0; i < uObjects; ++i)
+        *puBy = FocCampaign::kByBase;
+        return kPlanet.iBaseOwner;
+    }
+    for (unsigned int i = 0; i < uObjects; ++i)
+    {
+        const GalacticSim::SimObject& kObject = GalacticSim::ObjectAt(i);
+        if (kObject.bAlive && kObject.uPlanet == uPlanet && kObject.uKind == FocCampaign::kForceGarrison &&
+            kObject.iOwner >= 0)
         {
-            const GalacticSim::SimObject& kObject = GalacticSim::ObjectAt(i);
-            if (kObject.bAlive && kObject.uPlanet == uPlanet && kObject.uKind == auHolders[k] && kObject.iOwner >= 0)
-            {
-                *puBy = auBy[k];
-                return kObject.iOwner;
-            }
+            *puBy = FocCampaign::kByTroops;
+            return kObject.iOwner;
         }
     }
     if (kPlanet.uStation != kNone && kPlanet.iStationLevel > 0 && StationOwner(kPlanet) >= 0)
@@ -352,22 +384,15 @@ int GalacticPolitics::Controller(unsigned int uPlanet, unsigned int* puBy)
             return pQueue[0].iPlayer;
         }
     }
-    if (!FocDatabase::GetBool(kPlanet.uType, "Planet_Surface_Accessible", true))
+    if (kPlanet.bDestroyed || !FocDatabase::GetBool(kPlanet.uType, "Planet_Surface_Accessible", true))
     {
         static unsigned int auFleets[GalacticFleets::kMaxFleets];
         const unsigned int uFleets = GalacticFleets::OrbitOrder(uPlanet, auFleets, GalacticFleets::kMaxFleets);
-        for (unsigned int f = 0; f < uFleets; ++f)
+        const int iFirst = ControllingFleet(uPlanet, auFleets, uFleets);
+        if (iFirst >= 0)
         {
-            for (unsigned int u = GalacticFleets::First(auFleets[f]); u < uObjects; u = GalacticFleets::Next(u))
-            {
-                const GalacticSim::SimObject& kObject = GalacticSim::ObjectAt(u);
-                if (kObject.bAlive && kObject.uPlanet == uPlanet && kObject.iOwner >= 0 &&
-                    !GalacticProduction::IsStealth(Shown(kObject)))
-                {
-                    *puBy = FocCampaign::kByOrbit;
-                    return kObject.iOwner;
-                }
-            }
+            *puBy = FocCampaign::kByOrbit;
+            return OrbitOwner(uPlanet, auFleets[iFirst]);
         }
     }
     if (!kPlanet.bDestroyed && kPlanet.iOwner >= 0 &&
@@ -405,16 +430,36 @@ float GalacticPolitics::Goal(unsigned int uPlanet, int iController, unsigned int
     const bool bHeld = uBy != FocCampaign::kByLeaning && uBy != FocCampaign::kByNeutral && uBy != FocCampaign::kByNone;
     const float fTop = GalacticSim::TheConstants().fMaxControl;
     float fSum = 0.0f;
-    const float fTypePolitics = Clamp(FocDatabase::GetFloat(kPlanet.uType, "Political_Control", 0.0f), 0.0f, fTop);
-    char acLeaning[256];
-    FocNumbers::Trim(GalacticTypes::Text(kPlanet.uType, "Political_Faction"), acLeaning, sizeof(acLeaning));
-    fSum += (acLeaning[0] && !SameName(acLeaning, FocDatabase::Name(uOwner))) ? -fTypePolitics : fTypePolitics;
+    const float fLeaning = Leaning(kPlanet.uType);
+    if (fLeaning > 0.0f)
+    {
+        const int iLeaning = FactionPlayer(GalacticTypes::Text(kPlanet.uType, "Political_Faction"));
+        const bool bOpposed = iLeaning >= 0 && GalacticSim::Player((unsigned int)iLeaning).uFaction != uOwner;
+        fSum += iLeaning < 0 ? 0.0f : (bOpposed ? -fLeaning : fLeaning);
+    }
 
     float fShips = 0.0f;
     unsigned int uBases = 0;
     bool bTroops = false;
     Groups kGroups = {};
     const unsigned int uObjects = GalacticSim::Objects();
+    const bool bWalked = uBy == FocCampaign::kByBase || uBy == FocCampaign::kByTroops ||
+                         uBy == FocCampaign::kByStarbase || uBy == FocCampaign::kByProduction;
+    static unsigned int auOrbit[GalacticFleets::kMaxFleets];
+    static bool abCounted[GalacticFleets::kMaxFleets];
+    if (uBy == FocCampaign::kByOrbit)
+    {
+        memset(abCounted, 0, sizeof(abCounted));
+        const unsigned int uFleets = GalacticFleets::OrbitOrder(uPlanet, auOrbit, GalacticFleets::kMaxFleets);
+        const int iFirst = ControllingFleet(uPlanet, auOrbit, uFleets);
+        for (unsigned int f = iFirst < 0 ? uFleets : (unsigned int)iFirst; f < uFleets; ++f)
+        {
+            if (auOrbit[f] < GalacticFleets::kMaxFleets)
+            {
+                abCounted[auOrbit[f]] = true;
+            }
+        }
+    }
     for (unsigned int i = 0; i < uObjects; ++i)
     {
         const GalacticSim::SimObject& kObject = GalacticSim::ObjectAt(i);
@@ -429,7 +474,10 @@ float GalacticPolitics::Goal(unsigned int uPlanet, int iController, unsigned int
         {
             const float fValue =
                 (float)JsMath::ClampedInt(FocDatabase::GetFloat(Shown(kObject), "Political_Control", 0.0f));
-            fShips += bMine ? fValue : -fValue;
+            const bool bCounted =
+                bWalked || (uBy == FocCampaign::kByOrbit && kObject.uFleet < GalacticFleets::kMaxFleets &&
+                            abCounted[kObject.uFleet]);
+            fShips += bCounted && bMine ? fValue : -fValue;
             CollectChanges(Shown(kObject), bMine, kGroups);
             break;
         }
@@ -593,8 +641,14 @@ void GalacticPolitics::Service(unsigned int uPlanet)
     const bool bOwnerChanged = kPlanet.iOwner != iOldOwner;
     if (bOwnerChanged)
     {
-        VictoryTests(uPlanet);
+        if (!VictoryTests(uPlanet))
+        {
+            EawLog("galactic event story_political_control %s owner %s control %d", PlanetName(uPlanet),
+                   PlayerName(kPlanet.iOwner), (int)kPlanet.fControl);
+        }
+        GalacticEconomy::Rebind(uPlanet, iOldOwner, kPlanet.iOwner);
         GalacticEconomy::RefreshCaps();
+        EawLog("galactic event story_conquer %s owner %s", PlanetName(uPlanet), PlayerName(kPlanet.iOwner));
         GalacticSim::OwnerChanged();
         EawLog("galactic owner %s %s -> %s sync %u mode %u", PlanetName(uPlanet), PlayerName(iOldOwner),
                PlayerName(kPlanet.iOwner), GalacticClock::SyncFrame(), GalacticClock::ModeFrame());
@@ -608,6 +662,7 @@ void GalacticPolitics::Service(unsigned int uPlanet)
     if (bOwnerChanged)
     {
         CorruptionTransitions(uPlanet, iOldOwner, kPlanet.iOwner);
+        GalacticScoring::PlanetFactionChange(uPlanet, kPlanet.iOwner, iOldOwner);
         CaptureBonus(uPlanet, kPlanet.iOwner);
         GalacticSim::Emit("owner");
     }

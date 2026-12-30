@@ -6,14 +6,19 @@
 #include <algorithm>
 
 #include "EawFL/EawCore.h"
+#include "EawFL/GalacticAutoResolve.h"
 #include "EawFL/GalacticClock.h"
+#include "EawFL/GalacticConflicts.h"
+#include "EawFL/GalacticDestruction.h"
 #include "EawFL/GalacticEconomy.h"
 #include "EawFL/GalacticFleets.h"
 #include "EawFL/GalacticPaths.h"
 #include "EawFL/GalacticPolitics.h"
 #include "EawFL/GalacticProduction.h"
 #include "EawFL/GalacticRandom.h"
+#include "EawFL/GalacticScoring.h"
 #include "EawFL/GalacticTech.h"
+#include "EawFL/GalacticVictory.h"
 
 namespace
 {
@@ -29,7 +34,9 @@ enum ServiceKind
 
 const char* const kapcCommandNames[GalacticSim::kCmdKinds] = {"user_pause", "fast_forward", "buy", "cancel",
                                                                    "slice_open", "slice", "move", "merge",
-                                                                   "transfer", "zoommerge", "land", "embark", "sell"};
+                                                                   "transfer", "zoommerge", "land", "embark", "sell",
+                                                                   "summary_closed", "raid", "destroy_planet",
+                                                                   "land_unit", "launch", "launch_here"};
 const char* const kapcServiceNames[] = {"planet", "production"};
 
 struct Service
@@ -46,8 +53,6 @@ struct State
     unsigned int uCommands;
     unsigned int uSerial;
     unsigned int uServices;
-    unsigned int uLastMode;
-    bool bServiced;
     unsigned int uPlayers;
     unsigned int uPlanets;
     unsigned int uObjects;
@@ -147,6 +152,27 @@ void Execute(const GalacticSim::Command& kCommand)
     case GalacticSim::kCmdSell:
         GalacticFleets::Sell(kCommand.aiArg[3], (unsigned int)kCommand.aiArg[0]);
         break;
+    case GalacticSim::kCmdSummaryClosed:
+        GalacticConflicts::SummaryClosed((unsigned int)kCommand.aiArg[0]);
+        break;
+    case GalacticSim::kCmdRaid:
+        GalacticFleets::Raid(kCommand.aiArg[3], (unsigned int)kCommand.aiArg[0], (unsigned int)kCommand.aiArg[1]);
+        break;
+    case GalacticSim::kCmdDestroyPlanet:
+        GalacticDestruction::Activate(kCommand.aiArg[3], (unsigned int)kCommand.aiArg[0], (unsigned int)kCommand.aiArg[1]);
+        break;
+    case GalacticSim::kCmdLandUnit:
+        GalacticFleets::LandUnit(kCommand.aiArg[3], (unsigned int)kCommand.aiArg[0], (unsigned int)kCommand.aiArg[1],
+                                 kCommand.aiArg[2]);
+        break;
+    case GalacticSim::kCmdLaunch:
+        GalacticFleets::Launch(kCommand.aiArg[3], (unsigned int)kCommand.aiArg[0], (unsigned int)kCommand.aiArg[1],
+                               kCommand.aiArg[2]);
+        break;
+    case GalacticSim::kCmdLaunchHere:
+        GalacticFleets::LaunchHere(kCommand.aiArg[3], (unsigned int)kCommand.aiArg[0], kCommand.aiArg[1],
+                                   (unsigned int)kCommand.aiArg[2]);
+        break;
     default:
         break;
     }
@@ -172,6 +198,7 @@ void RunCommands()
 
 void ServiceScoring()
 {
+    GalacticScoring::Service();
 }
 
 void ServiceDiscovery()
@@ -197,8 +224,12 @@ void ServiceFiscal()
     GalacticEconomy::Fiscal();
 }
 
-void ServiceLeader()
+void ServiceLeader(unsigned int uMode)
 {
+    if (uMode % 30 == 0)
+    {
+        GalacticVictory::Leader();
+    }
 }
 
 void ServicePlayers()
@@ -211,6 +242,7 @@ void ServiceStory()
 
 void ServiceVictory()
 {
+    GalacticVictory::Service();
 }
 
 void ServiceObjects(unsigned int uMode)
@@ -237,18 +269,17 @@ void ServiceObjects(unsigned int uMode)
 
 void ServiceMode()
 {
-    const unsigned int uMode = GalacticClock::ModeFrame();
-    if (spState->bServiced && uMode <= spState->uLastMode)
+    if (GalacticClock::Paused())
     {
         return;
     }
-    spState->bServiced = true;
-    spState->uLastMode = uMode;
+    const unsigned int uMode = GalacticClock::ModeFrame();
     ServiceDiscovery();
     ServiceObjects(uMode);
+    GalacticConflicts::Service();
     ServiceCinematic();
     ServiceFiscal();
-    ServiceLeader();
+    ServiceLeader(uMode);
     GalacticFleets::NoteOrbits();
 }
 
@@ -297,8 +328,8 @@ void ReadCurve(FocDatabase::Object uConstants, GalacticSim::Constants& kConstant
 void ReadConstants(GalacticSim::Constants& kConstants)
 {
     const FocDatabase::Object uConstants = FocDatabase::TheConstants();
-    kConstants.fFiscalSeconds = FocDatabase::GetFloat(uConstants, "Fiscal_Cycle_Time_In_Secs", 45.0f);
-    kConstants.fCapPerPlanet = FocDatabase::GetFloat(uConstants, "Credit_Cap_Per_Planet", 40000.0f);
+    kConstants.fFiscalSeconds = FocDatabase::GetFloat(uConstants, "Fiscal_Cycle_Time_In_Secs", 60.0f);
+    kConstants.fCapPerPlanet = FocDatabase::GetFloat(uConstants, "Credit_Cap_Per_Planet", 5000.0f);
     kConstants.fAlignmentBonus = FocDatabase::GetFloat(uConstants, "MaxCreditIncomeAlignmentBonus", 0.0f);
     kConstants.fAlignmentPenalty = FocDatabase::GetFloat(uConstants, "MaxCreditIncomeAlignmentPenalty", 0.0f);
     kConstants.fMarketMin = FocDatabase::GetFloat(uConstants, "Black_Market_Income_Mult_Min", 1.0f);
@@ -367,6 +398,7 @@ void BuildTables(const FocCampaign::Start& kStart)
         kPlanet.uStation = kFrom.uStation;
         kPlanet.iStationOwner = FindPlayer(kFrom.uStationOwner);
         kPlanet.iStationLevel = kFrom.uStation != FocDatabase::kNone ? kFrom.iStationLevel : 0;
+        kPlanet.iBaseOwner = -1;
     }
     for (unsigned int i = 0; i < kStart.uForces; ++i)
     {
@@ -389,6 +421,11 @@ void BuildTables(const FocCampaign::Start& kStart)
         kObject.uNextMember = GalacticFleets::kNoFleet;
         kObject.uHold = GalacticFleets::kNoFleet;
         kObject.fPaid = 0.0f;
+        kObject.bWithdrawn = false;
+        if (kObject.uKind == FocCampaign::kForceGroundStructure && kObject.uPlanet < spState->uPlanets)
+        {
+            spState->akPlanets[kObject.uPlanet].iBaseOwner = kObject.iOwner;
+        }
     }
     if (spState->uObjectsRefused)
     {
@@ -456,7 +493,7 @@ bool GalacticSim::Begin(const FocCampaign::Start* pStart, unsigned int uSeed, un
     sbVerbose = bVerbose;
     ReadConstants(spState->kConstants);
     BuildTables(*pStart);
-    if (!GalacticPaths::Build() || !GalacticFleets::Begin())
+    if (!GalacticPaths::Build() || !GalacticFleets::Begin() || !GalacticConflicts::Begin())
     {
         End();
         return false;
@@ -465,7 +502,7 @@ bool GalacticSim::Begin(const FocCampaign::Start* pStart, unsigned int uSeed, un
     {
         if (spState->akObjects[i].uKind == FocCampaign::kForceFleet)
         {
-            GalacticFleets::Created(i);
+            GalacticFleets::Created(i, i < pStart->uForces && pStart->akForces[i].bGuard);
         }
     }
     GalacticFleets::LogPeak();
@@ -476,6 +513,11 @@ bool GalacticSim::Begin(const FocCampaign::Start* pStart, unsigned int uSeed, un
     GalacticEconomy::Begin();
     GalacticProduction::Begin();
     GalacticTech::Begin();
+    if (!GalacticVictory::Begin())
+    {
+        End();
+        return false;
+    }
     for (unsigned int i = 0; i < spState->uPlanets; ++i)
     {
         if (spState->akPlanets[i].bBackground)
@@ -492,6 +534,7 @@ bool GalacticSim::Begin(const FocCampaign::Start* pStart, unsigned int uSeed, un
     {
         GalacticProduction::LogOffers();
         GalacticTech::LogSlices();
+        GalacticAutoResolve::LogHeroBonuses();
     }
     Record("start");
     return true;
@@ -510,8 +553,10 @@ void GalacticSim::End()
     }
     EawLog("galactic sim end: sync %u mode %u draws %u fed %llu us", GalacticClock::SyncFrame(),
            GalacticClock::ModeFrame(), GalacticRandom::Draws(), GalacticClock::FedMicroseconds());
+    GalacticVictory::End();
     GalacticTech::End();
     GalacticProduction::End();
+    GalacticConflicts::End();
     GalacticFleets::End();
     GalacticPaths::End();
     EawFree(spState);
@@ -679,6 +724,29 @@ GalacticSim::SimObject& GalacticSim::EditObject(unsigned int uObject)
     return spState->akObjects[uObject];
 }
 
+void GalacticSim::RefreshGroundBase(unsigned int uPlanet)
+{
+    if (!spState || uPlanet >= spState->uPlanets)
+    {
+        return;
+    }
+    SimPlanet& kPlanet = spState->akPlanets[uPlanet];
+    bool bStanding = false;
+    for (unsigned int i = 0; i < spState->uObjects && !bStanding; ++i)
+    {
+        const SimObject& kObject = spState->akObjects[i];
+        bStanding = kObject.bAlive && kObject.uPlanet == uPlanet && kObject.uKind == FocCampaign::kForceGroundStructure;
+    }
+    const int iOwner = bStanding ? kPlanet.iControlPlayer : -1;
+    if (iOwner != kPlanet.iBaseOwner)
+    {
+        EawLog("galactic ground base %s owner %s -> %s sync %u mode %u", PlanetName(uPlanet),
+               PlayerName(kPlanet.iBaseOwner), PlayerName(iOwner), GalacticClock::SyncFrame(),
+               GalacticClock::ModeFrame());
+        kPlanet.iBaseOwner = iOwner;
+    }
+}
+
 int GalacticSim::AddObject(FocDatabase::Object uType, FocDatabase::Object uCarries, int iOwner, unsigned int uPlanet,
                            unsigned int uKind)
 {
@@ -707,5 +775,7 @@ int GalacticSim::AddObject(FocDatabase::Object uType, FocDatabase::Object uCarri
     kObject.uNextMember = GalacticFleets::kNoFleet;
     kObject.uHold = GalacticFleets::kNoFleet;
     kObject.fPaid = 0.0f;
+    kObject.bRaiding = false;
+    kObject.bWithdrawn = false;
     return (int)spState->uObjects++;
 }

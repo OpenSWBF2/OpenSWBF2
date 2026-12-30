@@ -6,18 +6,23 @@
 #include "GalacticFleetView.h"
 
 #include "FocUi.h"
+#include "FocUiStyle.h"
 #include "GalacticMarkers.h"
 #include "GalacticRoutes.h"
 #include "GalacticScene.h"
+#include "GalacticText.h"
 
 #include "EawFL/EawCore.h"
 #include "EawFL/FocCampaign.h"
 #include "EawFL/FocDatabase.h"
 #include "EawFL/FocMtd.h"
 #include "EawFL/FocNumbers.h"
+#include "EawFL/FocText.h"
+#include "EawFL/GalacticDestruction.h"
 #include "EawFL/GalacticClock.h"
 #include "EawFL/GalacticFleets.h"
 #include "EawFL/GalacticPaths.h"
+#include "EawFL/GalacticProduction.h"
 #include "EawFL/GalacticSim.h"
 #include "EawFL/GalacticTypes.h"
 #include "RedEngineFL/Graphics/PC/pcRedTexture.h"
@@ -36,6 +41,34 @@ const unsigned int kMaxStackTextures = 8;
 const unsigned int kShipsPerStack = 5;
 const char kAtlasKey[] = "Data\\Art\\Textures\\MT_COMMANDBAR.MTD";
 const char kStealthOverlay[] = "i_icon_stealth.tga";
+const char kRaidOverlay[] = "i_icon_raid.tga";
+const char kSpecialComponent[] = "g_special_ability";
+
+struct Special
+{
+    unsigned int uCode;
+    const char* pcText;
+    unsigned int uCommand;
+    const char* pcName;
+    bool (*pfnOffered)(unsigned int uFleet, unsigned int uPlanet);
+};
+
+bool RaidOffered(unsigned int uFleet, unsigned int uPlanet)
+{
+    return GalacticFleets::RaidCapable(uFleet, uPlanet);
+}
+
+bool DestroyOffered(unsigned int uFleet, unsigned int uPlanet)
+{
+    return GalacticDestruction::Allowed(uFleet, uPlanet);
+}
+
+const Special kaSpecials[] = {
+    {0, "TEXT_ABILITY_SLOT_RAID", GalacticSim::kCmdRaid, "raid", RaidOffered},
+    {6, "TEXT_TOOLTIP_ABILITY_DESTROY_PLANET_NAME", GalacticSim::kCmdDestroyPlanet, "destroy_planet", DestroyOffered},
+};
+const unsigned int kSpecials = sizeof(kaSpecials) / sizeof(kaSpecials[0]);
+const unsigned int kMaxSpots = kMaxIcons * 2 + FocCampaign::kMaxPlanets * 2;
 
 struct Sprite
 {
@@ -89,18 +122,31 @@ RedTexture* spAtlasTexture;
 Stack skFleet;
 Stack skLand;
 Sprite skStealth;
+Sprite skRaid;
+Sprite skSpecialFrame;
+Sprite skSpecialOver;
+float sfSpecialScale = 1.0f;
+float safSpecialOffset[2];
+FocUiStyle::Style skSpecialStyle;
+GalacticText::Label sakSpecialLabel[kSpecials];
+bool sabSpecialLabel[kSpecials];
+RedTexture* spSpecialText;
+unsigned int suSpecialTextHeight;
+unsigned int suSpecialLogged;
+float safMouse[2];
 char sacPrefix[64];
 unsigned int suLogged;
 Spot* spSpots;
 unsigned int suSpots;
 int siFleet = -1;
 unsigned int suFleetSerial;
-const unsigned int kWidgetsPerPlanet = 7;
+const unsigned int kWidgetsPerPlanet = 8;
 int* spWidgets;
 unsigned int suWidgetPlanets;
 const unsigned int kMaxBandHops = 64;
 const float kBandWidth = 2.0f;
 int siBandFleet = -1;
+int siBandGround = -1;
 bool sabBandReach[FocCampaign::kMaxPlanets];
 unsigned int sauBand[kMaxBandHops];
 unsigned int suBand;
@@ -694,6 +740,23 @@ bool AllStealth(const Icon& kIcon)
     return kIcon.uFleets > 0;
 }
 
+bool AllRaid(const Icon& kIcon)
+{
+    for (unsigned int i = 0; i < kIcon.uFleets; ++i)
+    {
+        if (!GalacticFleets::IsRaidForce(kIcon.auFleets[i]))
+        {
+            return false;
+        }
+    }
+    return kIcon.uFleets > 0;
+}
+
+const Sprite* Badge(const Icon& kIcon)
+{
+    return AllStealth(kIcon) ? &skStealth : AllRaid(kIcon) ? &skRaid : 0;
+}
+
 void Quad(const GalacticMath::Matrix& kScreen, const Sprite& kSprite, float fX, float fY, float fW, float fH,
           unsigned int uColor)
 {
@@ -709,7 +772,7 @@ unsigned int StackIndex(const Stack& kStack, unsigned int uCount)
 }
 
 bool DrawStack(const GalacticMath::Matrix& kScreen, const Stack& kStack, float fX, float fY, float fUi,
-               unsigned int uCount, int iOwner, int iRepresentative, bool bStealth, float afRect[4])
+               unsigned int uCount, int iOwner, int iRepresentative, const Sprite* pBadge, float afRect[4])
 {
     if (!kStack.uTextures || !uCount)
     {
@@ -737,11 +800,11 @@ bool DrawStack(const GalacticMath::Matrix& kScreen, const Stack& kStack, float f
         const float fPh = kShip.afSize[1] * kStack.afSize[0] * fUi;
         Quad(kScreen, kShip, fCx - fPw * 0.5f, fCy - fPh * 0.5f + (fH - fPh) * 0.5f - fLift, fPw, fPh, 0xFFFFFFFFu);
     }
-    if (bStealth && skStealth.bHave)
+    if (pBadge && pBadge->bHave)
     {
-        const float fBw = skStealth.afSize[0] * kStack.afSize[0] * fUi;
-        const float fBh = skStealth.afSize[1] * kStack.afSize[0] * fUi;
-        Quad(kScreen, skStealth, fCx - fBw * 0.5f, fCy - fBh * 0.5f + (fH - fBh) * 0.5f - fLift, fBw, fBh,
+        const float fBw = pBadge->afSize[0] * kStack.afSize[0] * fUi;
+        const float fBh = pBadge->afSize[1] * kStack.afSize[0] * fUi;
+        Quad(kScreen, *pBadge, fCx - fBw * 0.5f, fCy - fBh * 0.5f + (fH - fBh) * 0.5f - fLift, fBw, fBh,
              0xFFFFFFFFu);
     }
     afRect[0] = fLeft;
@@ -831,7 +894,7 @@ void HitRect(const Stack& kStack, float fX, float fY, float fUi, float afRect[4]
 void AddSpot(GalacticFleetView::SpotKind eKind, unsigned int uPlanet, unsigned int uIndex, int iFleet,
              const Stack& kStack, float fX, float fY, float fUi)
 {
-    if (suSpots >= kMaxIcons * 2 + FocCampaign::kMaxPlanets)
+    if (suSpots >= kMaxSpots)
     {
         return;
     }
@@ -864,7 +927,7 @@ bool PickIn(bool bSurface, float fX, float fY, Spot* pOut)
     for (unsigned int i = 0; i < suSpots; ++i)
     {
         const Spot& k = spSpots[i];
-        if ((k.eKind == GalacticFleetView::kSpotSurface) != bSurface)
+        if (k.eKind == GalacticFleetView::kSpotSpecial || (k.eKind == GalacticFleetView::kSpotSurface) != bSurface)
         {
             continue;
         }
@@ -882,6 +945,190 @@ bool PickIn(bool bSurface, float fX, float fY, Spot* pOut)
         *pOut = *pBest;
     }
     return pBest != 0;
+}
+
+bool PickSpecial(float fX, float fY, Spot* pOut)
+{
+    for (unsigned int i = 0; i < suSpots; ++i)
+    {
+        const Spot& k = spSpots[i];
+        if (k.eKind == GalacticFleetView::kSpotSpecial &&
+            fabsf(k.afRect[0] + k.afRect[2] * 0.5f - fX) <= k.afRect[2] * 0.5f &&
+            fabsf(k.afRect[1] + k.afRect[3] * 0.5f - fY) <= k.afRect[3] * 0.5f)
+        {
+            *pOut = k;
+            return true;
+        }
+    }
+    return false;
+}
+
+int SpecialRow(unsigned int uCode)
+{
+    for (unsigned int r = 0; r < kSpecials; ++r)
+    {
+        if (kaSpecials[r].uCode == uCode)
+        {
+            return (int)r;
+        }
+    }
+    return -1;
+}
+
+void BuildSpecialSpots(const GalacticMath::Matrix& kViewProjection, unsigned int uWidth, unsigned int uHeight,
+                       float fUi)
+{
+    if (siBandFleet < 0)
+    {
+        return;
+    }
+    const unsigned int uFleet = (unsigned int)siBandFleet;
+    const GalacticFleets::Fleet& kFleet = GalacticFleets::At(uFleet);
+    if (kFleet.iOwner != GalacticSim::Local())
+    {
+        return;
+    }
+    const FocCampaign::Start& kStart = GalacticSim::Start();
+    const float fW = (skSpecialFrame.bHave ? skSpecialFrame.afSize[0] : 36.0f) * sfSpecialScale * fUi;
+    const float fH = (skSpecialFrame.bHave ? skSpecialFrame.afSize[1] : 45.0f) * sfSpecialScale * fUi;
+    for (unsigned int p = 0; p < kStart.uPlanets && p < GalacticSim::Planets() && suSpots < kMaxSpots; ++p)
+    {
+        if (GalacticSim::Planet(p).bBackground || !(p == kFleet.uPlanet || sabBandReach[p]) ||
+            !FocCampaign::Discovered(kStart, p))
+        {
+            continue;
+        }
+        int iRow = -1;
+        for (unsigned int r = 0; r < kSpecials && iRow < 0; ++r)
+        {
+            iRow = kaSpecials[r].pfnOffered(uFleet, p) ? (int)r : -1;
+        }
+        float afPoint[2];
+        if (iRow < 0 ||
+            !GalacticMarkers::ScreenPoint(kViewProjection, kStart.akPlanets[p].afPos, uWidth, uHeight, afPoint))
+        {
+            continue;
+        }
+        Spot& k = spSpots[suSpots++];
+        k.eKind = GalacticFleetView::kSpotSpecial;
+        k.uPlanet = p;
+        k.uIndex = kaSpecials[iRow].uCode;
+        k.iFleet = siBandFleet;
+        const float fX = afPoint[0] + safSpecialOffset[0] * fUi;
+        k.afRect[0] = fX - fW * 0.5f;
+        k.afRect[1] = afPoint[1] - fH * 0.5f;
+        k.afRect[2] = fW;
+        k.afRect[3] = fH;
+    }
+}
+
+void LogSpecials(unsigned int uFirst)
+{
+    unsigned int uSignature = siBandFleet >= 0 ? (unsigned int)siBandFleet + 1u : 0u;
+    for (unsigned int i = uFirst; i < suSpots; ++i)
+    {
+        uSignature = uSignature * 31u + spSpots[i].uPlanet * 64u + spSpots[i].uIndex + 1u;
+    }
+    if (uSignature == suSpecialLogged)
+    {
+        return;
+    }
+    suSpecialLogged = uSignature;
+    char acList[512];
+    size_t uUsed = 0;
+    acList[0] = 0;
+    for (unsigned int i = uFirst; i < suSpots; ++i)
+    {
+        const Spot& k = spSpots[i];
+        const int iWrote = _snprintf(acList + uUsed, sizeof(acList) - uUsed, "%s%s:%u rect %.0f %.0f %.0f %.0f",
+                                     i > uFirst ? ", " : "", GalacticSim::PlanetName(k.uPlanet), k.uIndex,
+                                     k.afRect[0], k.afRect[1], k.afRect[2], k.afRect[3]);
+        if (iWrote < 0 || (size_t)iWrote >= sizeof(acList) - uUsed)
+        {
+            break;
+        }
+        uUsed += (size_t)iWrote;
+    }
+    acList[uUsed] = 0;
+    LOG(LogEaw, Inform, "galactic special spots fleet %d: %u%s%s", siBandFleet, suSpots - uFirst,
+        acList[0] ? " " : "", acList);
+}
+
+void BuildSpecials(const GalacticMath::Matrix& kViewProjection, unsigned int uWidth, unsigned int uHeight, float fUi)
+{
+    const unsigned int uFirst = suSpots;
+    BuildSpecialSpots(kViewProjection, uWidth, uHeight, fUi);
+    LogSpecials(uFirst);
+}
+
+void BuildSpecialText(unsigned int uWidth, unsigned int uHeight, float fUi)
+{
+    const unsigned int uText = GalacticText::TextHeight(uWidth, uHeight);
+    if (uText == suSpecialTextHeight)
+    {
+        return;
+    }
+    suSpecialTextHeight = uText;
+    delete spSpecialText;
+    spSpecialText = 0;
+    memset(sabSpecialLabel, 0, sizeof(sabSpecialLabel));
+    if (!GalacticText::Begin())
+    {
+        return;
+    }
+    const float afInk[3] = {skSpecialStyle.afColor[0], skSpecialStyle.afColor[1], skSpecialStyle.afColor[2]};
+    for (unsigned int r = 0; r < kSpecials; ++r)
+    {
+        unsigned int uLength = 0;
+        const wchar_t* const pc = FocText::Find(kaSpecials[r].pcText, &uLength);
+        if (!pc)
+        {
+            LOG(LogEaw, Warning, "galactic fleet view: %s is not in the text database", kaSpecials[r].pcText);
+            continue;
+        }
+        sabSpecialLabel[r] =
+            FocUiStyle::AddTextAt(pc, uLength, skSpecialStyle, afInk, fUi, uText, &sakSpecialLabel[r]);
+    }
+    spSpecialText = GalacticText::End();
+}
+
+void DrawSpecials(const GalacticMath::Matrix& kScreen, float fUi)
+{
+    Spot kHover;
+    const bool bHover = PickSpecial(safMouse[0], safMouse[1], &kHover);
+    const float fAtlas = (float)GalacticText::kAtlasSize;
+    for (unsigned int i = 0; i < suSpots; ++i)
+    {
+        const Spot& k = spSpots[i];
+        if (k.eKind != GalacticFleetView::kSpotSpecial)
+        {
+            continue;
+        }
+        const bool bOver = bHover && kHover.uPlanet == k.uPlanet && skSpecialOver.bHave;
+        const Sprite& kFrame = bOver ? skSpecialOver : skSpecialFrame;
+        const float fCx = k.afRect[0] + k.afRect[2] * 0.5f;
+        const float fCy = k.afRect[1] + k.afRect[3] * 0.5f;
+        if (kFrame.bHave)
+        {
+            const float fW = kFrame.afSize[0] * sfSpecialScale * fUi;
+            const float fH = kFrame.afSize[1] * sfSpecialScale * fUi;
+            Quad(kScreen, kFrame, fCx - fW * 0.5f, fCy - fH * 0.5f, fW, fH, 0xFFFFFFFFu);
+        }
+        const int iRow = SpecialRow(k.uIndex);
+        if (iRow < 0 || !sabSpecialLabel[iRow] || !spSpecialText)
+        {
+            continue;
+        }
+        const GalacticText::Label& l = sakSpecialLabel[iRow];
+        const float fW = (float)l.uWidth;
+        const float fH = (float)l.uHeight;
+        const float fX = fCx + skSpecialStyle.afOffset[0] * fUi - fW;
+        const float fY = fCy + skSpecialStyle.afOffset[1] * fUi - fH * 0.5f;
+        const float afUv[4] = {l.uX / fAtlas, l.uY / fAtlas, (l.uX + l.uWidth) / fAtlas, (l.uY + l.uHeight) / fAtlas};
+        GalacticMaterial::PrimVertex akQuad[6];
+        GalacticMarkers::ScreenQuad(floorf(fX + 0.5f), floorf(fY + 0.5f), fW, fH, afUv, 0xFFFFFFFFu, akQuad);
+        GalacticMaterial::DrawPrims(false, false, GalacticMaterial::PrimLinear, kScreen, spSpecialText, akQuad, 2);
+    }
 }
 
 void BuildSpots(const GalacticMath::Matrix& kViewProjection, unsigned int uWidth, unsigned int uHeight, float fUi,
@@ -916,8 +1163,10 @@ void BuildSpots(const GalacticMath::Matrix& kViewProjection, unsigned int uWidth
         {
             continue;
         }
-        if (siBandFleet < 0 ||
-            (!sabBandReach[p] && GalacticFleets::At((unsigned int)siBandFleet).uPlanet != p))
+        const bool bBand = siBandFleet >= 0
+                               ? sabBandReach[p] || GalacticFleets::At((unsigned int)siBandFleet).uPlanet == p
+                               : siBandGround >= 0 && ((unsigned int)siBandGround == p || sabBandReach[p]);
+        if (!bBand)
         {
             continue;
         }
@@ -933,14 +1182,31 @@ void BuildSpots(const GalacticMath::Matrix& kViewProjection, unsigned int uWidth
                     afPoint[1] - fDy * fUi, fUi);
         }
     }
+    static bool sabBadge[FocCampaign::kMaxPlanets];
+    memset(sabBadge, 0, sizeof(sabBadge));
     for (unsigned int i = 0; i < suGround; ++i)
     {
         const Ground& g = spGround[i];
         if (g.afRect[2] > 0.0f)
         {
+            sabBadge[g.uPlanet] = true;
             AddSpot(GalacticFleetView::kSpotSurface, g.uPlanet, 0, -1, skLand, g.afRect[0] + g.afRect[2] * 0.5f,
                     g.afRect[1] + g.afRect[3] * 0.5f, fUi);
         }
+    }
+    for (unsigned int p = 0; siBandGround >= 0 && p < kStart.uPlanets && p < GalacticSim::Planets(); ++p)
+    {
+        const GalacticSim::SimPlanet& kPlanet = GalacticSim::Planet(p);
+        float afPoint[2];
+        if ((unsigned int)siBandGround == p || !sabBandReach[p] || sabBadge[p] || kPlanet.bBackground ||
+            kPlanet.bDestroyed || !FocCampaign::Discovered(kStart, p) ||
+            !FocDatabase::GetBool(kPlanet.uType, "Planet_Surface_Accessible", true) ||
+            !GalacticMarkers::ScreenPoint(kViewProjection, kStart.akPlanets[p].afPos, uWidth, uHeight, afPoint))
+        {
+            continue;
+        }
+        AddSpot(GalacticFleetView::kSpotSurface, p, 0, -1, skLand, afPoint[0], afPoint[1] - skLand.afOffset[1] * fUi,
+                fUi);
     }
     if (siBandFleet < 0)
     {
@@ -1062,6 +1328,20 @@ void RefreshWidgets()
         const Spot& k = spSpots[i];
         if (k.eKind == GalacticFleetView::kSpotStack || k.uPlanet >= suWidgetPlanets)
         {
+            continue;
+        }
+        if (k.eKind == GalacticFleetView::kSpotSpecial)
+        {
+            const int iRow = SpecialRow(k.uIndex);
+            const int iSpecial = iRow >= 0 ? spWidgets[k.uPlanet * kWidgetsPerPlanet + 7] : -1;
+            if (iSpecial >= 0)
+            {
+                FocUi::SetScreenRect(iSpecial, k.afRect);
+                FocUi::SetRecord(iSpecial, (int)GalacticFleets::At((unsigned int)k.iFleet).uSerial,
+                                 GalacticFleets::At((unsigned int)k.iFleet).iOwner, 1u << k.uIndex, "",
+                                 kaSpecials[iRow].pcText);
+                FocUi::SetVisible(iSpecial, true);
+            }
             continue;
         }
         const bool bSurface = k.eKind == GalacticFleetView::kSpotSurface;
@@ -1270,7 +1550,7 @@ bool GalacticFleetView::Build()
     sbPrimed = false;
     sbWarned = false;
     spGround = new Ground[FocCampaign::kMaxPlanets];
-    spSpots = new Spot[kMaxIcons * 2 + FocCampaign::kMaxPlanets];
+    spSpots = new Spot[kMaxSpots];
     suSpots = 0;
     siFleet = -1;
     suIcons = 0;
@@ -1302,10 +1582,39 @@ bool GalacticFleetView::Build()
     {
         LOG(LogEaw, Warning, "galactic fleet view: %s is not in %s", kStealthOverlay, kAtlasKey);
     }
+    if (!Find(kRaidOverlay, &skRaid))
+    {
+        LOG(LogEaw, Warning, "galactic fleet view: %s is not in %s", kRaidOverlay, kAtlasKey);
+    }
+    char acFrame[96] = {};
+    char acOver[96] = {};
+    FocUiStyle::TextureName(kSpecialComponent, "Blank_Texture_Name", 0, acFrame, sizeof(acFrame));
+    FocUiStyle::TextureName(kSpecialComponent, "Mouse_Over_Texture_Name", 0, acOver, sizeof(acOver));
+    Find(acFrame, &skSpecialFrame);
+    Find(acOver, &skSpecialOver);
+    const FocDatabase::Node uSpecial = GalacticMarkers::Component(kSpecialComponent);
+    sfSpecialScale = uSpecial != kNone ? GalacticTypes::NodeFloat(uSpecial, "Scale", 1.0f) : 1.0f;
+    PairOr(uSpecial, "Offset", -48.0f, -20.0f, safSpecialOffset);
+    FocUiStyle::ReadStyle(kSpecialComponent, false, &skSpecialStyle);
+    suSpecialTextHeight = 0;
+    suSpecialLogged = 0;
+    LOG(LogEaw, Inform,
+        "galactic fleet view: %s frame %s (%s) over %s (%s) scale %g offset %g %g text %s %g pt offset %g %g, "
+        "%s %s",
+        kSpecialComponent, acFrame[0] ? acFrame : "-", skSpecialFrame.bHave ? "found" : "missing",
+        acOver[0] ? acOver : "-", skSpecialOver.bHave ? "found" : "missing", sfSpecialScale, safSpecialOffset[0],
+        safSpecialOffset[1], skSpecialStyle.acFace, skSpecialStyle.fPoint, skSpecialStyle.afOffset[0],
+        skSpecialStyle.afOffset[1], kRaidOverlay, skRaid.bHave ? "found" : "missing");
     const FocCampaign::Start& kStart = GalacticSim::Start();
     suWidgetPlanets = kStart.uPlanets;
     spWidgets = new int[suWidgetPlanets * kWidgetsPerPlanet];
     unsigned int uAdded = 0;
+    unsigned int uShown = 0;
+    for (unsigned int p = 0; p < suWidgetPlanets; ++p)
+    {
+        uShown += kStart.akPlanets[p].bBackground ? 0 : 1;
+    }
+    FocUi::Reserve(uShown * kWidgetsPerPlanet);
     const float afNone[4] = {};
     for (unsigned int p = 0; p < suWidgetPlanets; ++p)
     {
@@ -1326,9 +1635,13 @@ bool GalacticFleetView::Build()
             {
                 _snprintf(acName, sizeof(acName), "slot_%s_%u", pcPlanet, w - 3);
             }
-            else
+            else if (w == 6)
             {
                 _snprintf(acName, sizeof(acName), "surface_%s", pcPlanet);
+            }
+            else
+            {
+                _snprintf(acName, sizeof(acName), "spot_%s", pcPlanet);
             }
             acName[sizeof(acName) - 1] = 0;
             spWidgets[p * kWidgetsPerPlanet + w] = FocUi::AddWidget(acName, FocUi::kIcon, afNone, afNone, false);
@@ -1361,6 +1674,9 @@ void GalacticFleetView::Release()
     spSpots = 0;
     delete[] spWidgets;
     spWidgets = 0;
+    delete spSpecialText;
+    spSpecialText = 0;
+    suSpecialTextHeight = 0;
     suWidgetPlanets = 0;
     suSpots = 0;
     siFleet = -1;
@@ -1493,7 +1809,19 @@ int GalacticFleetView::Representative(const unsigned int* puFleets, unsigned int
 bool GalacticFleetView::PickSpot(float fX, float fY, Spot* pOut)
 {
     pOut->eKind = kSpotNone;
-    return sbBuilt && (PickIn(false, fX, fY, pOut) || PickIn(true, fX, fY, pOut));
+    return sbBuilt && (PickSpecial(fX, fY, pOut) || PickIn(false, fX, fY, pOut) || PickIn(true, fX, fY, pOut));
+}
+
+bool GalacticFleetView::Special(unsigned int uCode, unsigned int* puCommand, const char** ppcName)
+{
+    const int iRow = SpecialRow(uCode);
+    if (iRow < 0)
+    {
+        return false;
+    }
+    *puCommand = kaSpecials[iRow].uCommand;
+    *ppcName = kaSpecials[iRow].pcName;
+    return true;
 }
 
 bool GalacticFleetView::FindSpot(SpotKind eKind, unsigned int uPlanet, unsigned int uIndex, Spot* pOut)
@@ -1566,7 +1894,7 @@ void GalacticFleetView::Draw(const GalacticMath::Matrix& kViewProjection, unsign
         const float fDy = k.uIndex == 1 ? skFleet.afOffset[1] : afSide[1];
         const int iOwner = GalacticFleets::At(k.auFleets[0]).iOwner;
         uDrawn += DrawStack(kScreen, skFleet, afPoint[0] + fDx * fUi, afPoint[1] - fDy * fUi, fUi, k.uCount, iOwner,
-                            k.iRepresentative, AllStealth(k), k.afRect)
+                            k.iRepresentative, Badge(k), k.afRect)
                       ? 1
                       : 0;
         uSignature = uSignature * 31u + k.uPlanet * 7u + k.uIndex + k.uCount * 1009u + (unsigned int)k.iRepresentative;
@@ -1582,7 +1910,7 @@ void GalacticFleetView::Draw(const GalacticMath::Matrix& kViewProjection, unsign
             continue;
         }
         uGroundDrawn += DrawStack(kScreen, skLand, afPoint[0], afPoint[1] - skLand.afOffset[1] * fUi, fUi, g.uCount,
-                                  g.iOwner, g.iRepresentative, false, g.afRect)
+                                  g.iOwner, g.iRepresentative, 0, g.afRect)
                             ? 1
                             : 0;
         uSignature = uSignature * 31u + g.uPlanet * 7u + g.uCount * 1009u + (unsigned int)g.iRepresentative;
@@ -1592,7 +1920,10 @@ void GalacticFleetView::Draw(const GalacticMath::Matrix& kViewProjection, unsign
         SetBand(-1, 0.0f, 0.0f, -1, uWidth, uHeight);
     }
     BuildSpots(kViewProjection, uWidth, uHeight, fUi, afSide);
+    BuildSpecials(kViewProjection, uWidth, uHeight, fUi);
     DrawBand(kViewProjection);
+    BuildSpecialText(uWidth, uHeight, fUi);
+    DrawSpecials(kScreen, fUi);
     RefreshWidgets();
     if (uSignature == suLogged)
     {
@@ -1623,7 +1954,7 @@ void GalacticFleetView::Draw(const GalacticMath::Matrix& kViewProjection, unsign
             GalacticSim::PlanetName(k.uPlanet), k.uIndex, acFleets, Lead(k.auFleets[0]), k.uCount,
             StackIndex(skFleet, k.uCount),
             k.iRepresentative >= 0 ? FocDatabase::Name((FocDatabase::Object)k.iRepresentative) : "-", k.afRect[0],
-            k.afRect[1], k.afRect[2], k.afRect[3], AllStealth(k) ? " stealth" : "");
+            k.afRect[1], k.afRect[2], k.afRect[3], AllStealth(k) ? " stealth" : AllRaid(k) ? " raid" : "");
     }
     for (unsigned int i = 0; i < suGround; ++i)
     {
@@ -1650,6 +1981,9 @@ void GalacticFleetView::SetBand(int iFleet, float fX, float fY, int iPicked, uns
         return;
     }
     siBandFleet = iFleet;
+    siBandGround = -1;
+    safMouse[0] = fX;
+    safMouse[1] = fY;
     memset(sabBandReach, 0, sizeof(sabBandReach));
     GalacticPaths::HumanReach((unsigned int)iFleet, sabBandReach, FocCampaign::kMaxPlanets);
     const unsigned int uFrom = GalacticFleets::At((unsigned int)iFleet).uPlanet;
@@ -1673,8 +2007,7 @@ void GalacticFleetView::SetBand(int iFleet, float fX, float fY, int iPicked, uns
     {
         const float fDx = safGuide[0] - kStart.akPlanets[uFrom].afPos[0];
         const float fDy = safGuide[1] - kStart.akPlanets[uFrom].afPos[1];
-        const float fMax =
-            FocDatabase::GetFloat(FocDatabase::TheConstants(), "MaximumFleetMovementDistance", 100.0f);
+        const float fMax = FocCampaign::MoveRange();
         sbGuide = sqrtf(fDx * fDx + fDy * fDy) < fMax;
         iKey = sbGuide ? 1 : 0;
     }
@@ -1705,4 +2038,37 @@ void GalacticFleetView::SetBand(int iFleet, float fX, float fY, int iPicked, uns
     {
         LOG(LogEaw, Inform, "galactic event drag_band fleet %d %s", iFleet, sbGuide ? "guide" : "none");
     }
+}
+
+void GalacticFleetView::SetGroundBand(int iPlanet)
+{
+    if (iPlanet < 0 || (unsigned int)iPlanet >= GalacticSim::Planets())
+    {
+        if (siBandGround >= 0)
+        {
+            LOG(LogEaw, Inform, "galactic event drag_band ground %s cleared", GalacticSim::PlanetName((unsigned int)siBandGround));
+        }
+        siBandGround = -1;
+        return;
+    }
+    SetBand(-1, 0.0f, 0.0f, -1, 0, 0);
+    siBandGround = iPlanet;
+    const int iLocal = GalacticSim::Local();
+    bool bStealth = true;
+    unsigned int uUnits = 0;
+    for (unsigned int i = 0; i < GalacticSim::Objects(); ++i)
+    {
+        const GalacticSim::SimObject& k = GalacticSim::ObjectAt(i);
+        if (k.bAlive && k.uKind == FocCampaign::kForceGarrison && k.uFleet == GalacticFleets::kNoFleet &&
+            k.uPlanet == (unsigned int)iPlanet && k.iOwner == iLocal)
+        {
+            ++uUnits;
+            bStealth = bStealth && GalacticProduction::IsStealth(k.uType);
+        }
+    }
+    memset(sabBandReach, 0, sizeof(sabBandReach));
+    const unsigned int uReach = GalacticPaths::HumanReachFrom(iLocal, (unsigned int)iPlanet, uUnits > 0 && bStealth,
+                                                             sabBandReach, FocCampaign::kMaxPlanets);
+    LOG(LogEaw, Inform, "galactic event drag_band ground %s units %u reach %u", GalacticSim::PlanetName(iPlanet), uUnits,
+        uReach);
 }

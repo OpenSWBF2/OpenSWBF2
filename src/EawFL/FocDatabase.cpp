@@ -7,6 +7,8 @@
 
 #include "pugixml.hpp"
 
+#include <float.h>
+#include <math.h>
 #include <string.h>
 
 namespace
@@ -112,13 +114,12 @@ struct CatalogRec
 
 enum Rules
 {
-    kRuleSkipEmpty = 1,
-    kRuleWrapper = 2,
-    kRuleNonLeafText = 4
+    kRuleWrapper = 1,
+    kRuleNonLeafText = 2
 };
 
 const unsigned int kCatalogRules[FocDatabase::CatalogCount] = {
-    kRuleSkipEmpty | kRuleWrapper,
+    kRuleWrapper,
     kRuleWrapper,
     kRuleWrapper,
     kRuleWrapper,
@@ -143,6 +144,8 @@ CatalogRec sCatalogs[FocDatabase::CatalogCount];
 Array<char> sScratch;
 FocDatabase::Stats sStats;
 unsigned int suFileTag = FocDatabase::kNone;
+unsigned int suVariantTag = FocDatabase::kNone;
+unsigned int sauBehaviorTags[3] = {FocDatabase::kNone, FocDatabase::kNone, FocDatabase::kNone};
 unsigned int suLoggedParents;
 bool sbFailed;
 
@@ -352,7 +355,15 @@ FocDatabase::Node CopyElement(const char* pcKey, pugi::xml_node kElem, unsigned 
     }
     const unsigned int uTag = InternTag(kElem.name());
     NodeRec kRec = {"", 0, uTag, FocDatabase::kNone, FocDatabase::kNone, 1};
-    const pugi::xml_attribute kName = kElem.attribute("Name");
+    pugi::xml_attribute kName;
+    for (pugi::xml_attribute kAttribute = kElem.first_attribute(); kAttribute && !kName;
+         kAttribute = kAttribute.next_attribute())
+    {
+        if (_stricmp(kAttribute.name(), "Name") == 0)
+        {
+            kName = kAttribute;
+        }
+    }
     if (kName)
     {
         const char* const pcName = kName.value();
@@ -505,23 +516,37 @@ bool MakeKey(const char* pcName, char* acKey, size_t uSize)
     return true;
 }
 
-bool IsLeafValue(const NodeRec& kRec, unsigned int uRules)
+bool IsVariantRecord(const ObjRec& kObj)
 {
-    if (!kRec.uLeaf)
+    if (kObj.uCatalog != FocDatabase::GameObjects || suVariantTag == FocDatabase::kNone)
     {
         return false;
     }
-    if (uRules & kRuleSkipEmpty)
+    for (FocDatabase::Node n = sNodes.p[kObj.uNode].uChild; n != FocDatabase::kNone; n = sNodes.p[n].uNext)
     {
-        return kRec.pcText[0] && strcmp(kRec.pcText, "TBD") != 0;
+        if (sNodes.p[n].uTag == suVariantTag && sNodes.p[n].uLeaf && !FocNumbers::IsPlaceholder(sNodes.p[n].pcText))
+        {
+            return true;
+        }
     }
-    return true;
+    return false;
+}
+
+bool LastOccurrenceOnly(const ObjRec& kObj, unsigned int uTag)
+{
+    for (unsigned int i = 0; i < 3; ++i)
+    {
+        if (uTag == sauBehaviorTags[i])
+        {
+            return IsVariantRecord(kObj);
+        }
+    }
+    return false;
 }
 
 template <typename Fn>
-void VisitOwnValues(FocDatabase::Object uObject, unsigned int uTag, Fn fnVisit)
+void VisitAllOwnValues(const ObjRec& kObj, unsigned int uTag, Fn fnVisit)
 {
-    const ObjRec& kObj = sObjects.p[uObject];
     const unsigned int uRules = kCatalogRules[kObj.uCatalog];
     for (FocDatabase::Node n = sNodes.p[kObj.uNode].uChild; n != FocDatabase::kNone; n = sNodes.p[n].uNext)
     {
@@ -532,7 +557,7 @@ void VisitOwnValues(FocDatabase::Object uObject, unsigned int uTag, Fn fnVisit)
         }
         if (kRec.uLeaf)
         {
-            if (IsLeafValue(kRec, uRules))
+            if (!FocNumbers::IsPlaceholder(kRec.pcText))
             {
                 fnVisit(kRec.pcText);
             }
@@ -542,16 +567,35 @@ void VisitOwnValues(FocDatabase::Object uObject, unsigned int uTag, Fn fnVisit)
             for (FocDatabase::Node c = kRec.uChild; c != FocDatabase::kNone; c = sNodes.p[c].uNext)
             {
                 const NodeRec& kInner = sNodes.p[c];
-                if (kInner.uTag == uTag && kInner.uLeaf && kInner.pcText[0])
+                if (kInner.uTag == uTag && kInner.uLeaf && !FocNumbers::IsPlaceholder(kInner.pcText))
                 {
                     fnVisit(kInner.pcText);
                 }
             }
         }
-        else if (uRules & kRuleNonLeafText)
+        else if ((uRules & kRuleNonLeafText) && !FocNumbers::IsPlaceholder(kRec.pcText))
         {
             fnVisit(kRec.pcText);
         }
+    }
+}
+
+template <typename Fn>
+void VisitOwnValues(FocDatabase::Object uObject, unsigned int uTag, Fn fnVisit)
+{
+    const ObjRec& kObj = sObjects.p[uObject];
+    if (!LastOccurrenceOnly(kObj, uTag))
+    {
+        VisitAllOwnValues(kObj, uTag, fnVisit);
+        return;
+    }
+    const char* pcLast = 0;
+    VisitAllOwnValues(kObj, uTag, [&](const char* pcValue) {
+        pcLast = pcValue;
+    });
+    if (pcLast)
+    {
+        fnVisit(pcLast);
     }
 }
 
@@ -641,7 +685,10 @@ bool Register(FocDatabase::Catalog eCatalog, FocDatabase::Node uNode)
     Slot* const pSlot = FindName(kCatalog, pcName, uLen);
     if (pSlot->uValue != FocDatabase::kNone)
     {
-        kCatalog.kOrder.p[pSlot->uValue] = uObject;
+        if (eCatalog == FocDatabase::Hardpoints || eCatalog == FocDatabase::TradeRoutes)
+        {
+            kCatalog.kOrder.p[pSlot->uValue] = uObject;
+        }
         return true;
     }
     if (!kCatalog.kOrder.Push(uObject))
@@ -861,6 +908,10 @@ bool FocDatabase::Load()
 {
     Unload();
     suFileTag = InternTag("File");
+    suVariantTag = InternTag("Variant_Of_Existing_Type");
+    sauBehaviorTags[0] = InternTag("Behavior");
+    sauBehaviorTags[1] = InternTag("LandBehavior");
+    sauBehaviorTags[2] = InternTag("SpaceBehavior");
     FocVfs::ForEach("Data\\XML\\", ".XML", LoadFile, 0);
     if (sbFailed || !BuildCatalogs())
     {
@@ -909,6 +960,11 @@ void FocDatabase::Unload()
     sScratch.Release();
     memset(&sStats, 0, sizeof(sStats));
     suFileTag = kNone;
+    suVariantTag = kNone;
+    for (unsigned int i = 0; i < 3; ++i)
+    {
+        sauBehaviorTags[i] = kNone;
+    }
     suLoggedParents = 0;
     sbFailed = false;
 }
@@ -1027,12 +1083,45 @@ bool FocDatabase::Has(Object uObject, const char* pcTag)
 
 float FocDatabase::GetFloat(Object uObject, const char* pcTag, float fDefault)
 {
-    float fValue = 0.0f;
-    if (!FocNumbers::ParseFloat(Get(uObject, pcTag), &fValue) || fValue != fValue || fValue - fValue != 0.0f)
+    const char* const pcValue = Get(uObject, pcTag);
+    if (FocNumbers::IsPlaceholder(pcValue))
     {
         return fDefault;
     }
-    return fValue;
+    double dValue = 0.0;
+    if (!FocNumbers::ParseNumber(pcValue, &dValue))
+    {
+        const char* p = pcValue;
+        while (FocNumbers::IsSpace(*p))
+        {
+            ++p;
+        }
+        const bool bNegative = *p == '-';
+        if (*p == '+' || *p == '-')
+        {
+            ++p;
+        }
+        if (_strnicmp(p, "inf", 3) != 0)
+        {
+            return 0.0f;
+        }
+        dValue = bNegative ? -HUGE_VAL : HUGE_VAL;
+    }
+    if (dValue > FLT_MAX)
+    {
+        return FLT_MAX;
+    }
+    if (dValue < -FLT_MAX)
+    {
+        return -FLT_MAX;
+    }
+    return (float)dValue;
+}
+
+int FocDatabase::GetInt(Object uObject, const char* pcTag, int iDefault)
+{
+    int iValue = 0;
+    return FocNumbers::ParseInt(Get(uObject, pcTag), &iValue) ? iValue : iDefault;
 }
 
 bool FocDatabase::GetBool(Object uObject, const char* pcTag, bool bDefault)
