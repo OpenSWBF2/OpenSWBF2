@@ -22,7 +22,6 @@ namespace
 using GalacticMaterial::PrimVertex;
 using FocUi::Widget;
 
-const unsigned int kMaxWidgets = 768;
 const unsigned int kMaxDraws = 32;
 const char kShellComponent[] = "i_main_commandbar";
 const unsigned int kMaskCell = 4;
@@ -50,10 +49,11 @@ struct Gui
     bool bScreen;
 };
 
-Widget saWidgets[kMaxWidgets];
-Gui saGui[kMaxWidgets];
-FocUi::Handler sapfnHandler[kMaxWidgets];
+Widget* saWidgets;
+Gui* saGui;
+FocUi::Handler* sapfnHandler;
 unsigned int suWidgets;
+unsigned int suCap;
 unsigned int suDropped;
 unsigned int suDroppedDraws;
 DrawSub saDraws[kMaxDraws];
@@ -327,9 +327,10 @@ unsigned int KindOf(const char* pcName, FocDatabase::Node uComponent)
 int AddWidget(const char* pcName, unsigned int uKind, const float afRect[4], const float afOrigin[2], bool bVisible,
               bool bCentred)
 {
-    if (suWidgets >= kMaxWidgets)
+    if (suWidgets >= suCap)
     {
         ++suDropped;
+        LOG(LogEaw, Error, "focui: widget %s was not reserved (%u of %u in use)", pcName, suWidgets, suCap);
         return -1;
     }
     const unsigned int u = suWidgets++;
@@ -347,6 +348,27 @@ int AddWidget(const char* pcName, unsigned int uKind, const float afRect[4], con
     return (int)u;
 }
 
+void PlaceWidget(unsigned int i)
+{
+    const Gui& g = saGui[i];
+    Widget& k = saWidgets[i];
+    if (g.bScreen)
+    {
+        return;
+    }
+    const float s = g.bCentred ? sfPanelScale : sfScale;
+    const float fAtX = g.bCentred ? (float)suWidth * 0.5f + 0.5f * s : 0.0f;
+    const float fAtY = g.bCentred ? (float)suHeight * 0.5f - 0.5f * s : (float)suHeight;
+    const float fX0 = fAtX + g.afRect[0] * s;
+    const float fY0 = fAtY - (g.afRect[1] + g.afRect[3]) * s;
+    k.aiRect[0] = (int)floorf(fX0 + 0.5f);
+    k.aiRect[1] = (int)floorf(fY0 + 0.5f);
+    k.aiRect[2] = (int)floorf(fX0 + g.afRect[2] * s + 0.5f) - k.aiRect[0];
+    k.aiRect[3] = (int)floorf(fY0 + g.afRect[3] * s + 0.5f) - k.aiRect[1];
+    k.afOrigin[0] = fAtX + g.afOrigin[0] * s;
+    k.afOrigin[1] = fAtY - g.afOrigin[1] * s;
+}
+
 void PlaceWidgets(unsigned int uWidth, unsigned int uHeight)
 {
     suWidth = uWidth;
@@ -356,23 +378,7 @@ void PlaceWidgets(unsigned int uWidth, unsigned int uHeight)
     const float fH = (float)uHeight;
     for (unsigned int i = 0; i < suWidgets; ++i)
     {
-        const Gui& g = saGui[i];
-        Widget& k = saWidgets[i];
-        if (g.bScreen)
-        {
-            continue;
-        }
-        const float s = g.bCentred ? sfPanelScale : sfScale;
-        const float fAtX = g.bCentred ? (float)uWidth * 0.5f + 0.5f * s : 0.0f;
-        const float fAtY = g.bCentred ? (float)uHeight * 0.5f - 0.5f * s : fH;
-        const float fX0 = fAtX + g.afRect[0] * s;
-        const float fY0 = fAtY - (g.afRect[1] + g.afRect[3]) * s;
-        k.aiRect[0] = (int)floorf(fX0 + 0.5f);
-        k.aiRect[1] = (int)floorf(fY0 + 0.5f);
-        k.aiRect[2] = (int)floorf(fX0 + g.afRect[2] * s + 0.5f) - k.aiRect[0];
-        k.aiRect[3] = (int)floorf(fY0 + g.afRect[3] * s + 0.5f) - k.aiRect[1];
-        k.afOrigin[0] = fAtX + g.afOrigin[0] * s;
-        k.afOrigin[1] = fAtY - g.afOrigin[1] * s;
+        PlaceWidget(i);
     }
     const float fHalf = RedRenderer::pcHalfPixel();
     for (unsigned int i = 0; i < suVertices; ++i)
@@ -650,6 +656,40 @@ bool SolidAt(int iX, int iY)
     return uX < suMaskW && uY < suMaskH && spMask[uY * suMaskW + uX] != 0;
 }
 
+int PickWidget(int iX, int iY, unsigned int uFirst, unsigned int uEnd)
+{
+    for (unsigned int i = uEnd; i-- > uFirst;)
+    {
+        const Widget& k = saWidgets[i];
+        const bool bPassive = k.uKind == FocUi::kPanel || k.uKind == FocUi::kText || k.uKind == FocUi::kIcon ||
+                              k.uKind == FocUi::kPip;
+        if (k.bVisible && !(bPassive && !sapfnHandler[i]) && iX >= k.aiRect[0] && iY >= k.aiRect[1] &&
+            iX < k.aiRect[0] + k.aiRect[2] && iY < k.aiRect[1] + k.aiRect[3])
+        {
+            return (int)i;
+        }
+    }
+    return -1;
+}
+
+bool HitWidgets(int iX, int iY, int iButton, unsigned int uFirst, unsigned int uEnd)
+{
+    const int iHit = PickWidget(iX, iY, uFirst, uEnd);
+    if (iHit < 0)
+    {
+        return false;
+    }
+    const Widget& k = saWidgets[iHit];
+    LOG(LogEaw, Inform, "focui: button %d on %s (%s)", iButton, k.acName, FocUi::KindName(k.uKind));
+    siLastHit = iHit;
+    sbLastHandled = sapfnHandler[iHit] && k.bEnabled;
+    if (sbLastHandled)
+    {
+        sapfnHandler[iHit](iHit, iButton);
+    }
+    return true;
+}
+
 unsigned int CountArtVertices(const FocAlo::Model& kModel)
 {
     unsigned int uCount = 0;
@@ -707,6 +747,27 @@ bool FocUi::Build(unsigned int uWidth, unsigned int uHeight, int iLocalPlayer)
             iShown = AltOf(acName);
             strcpy(acShown, acName);
         }
+    }
+    unsigned int uReserve = 1;
+    bool bFightBar = false;
+    for (unsigned int i = 0; i < kModel.uMeshes; ++i)
+    {
+        char acName[48];
+        FocAlo::Copy(kModel.pMeshes[i].kName, acName, sizeof(acName));
+        const int iAlt = AltOf(acName);
+        if ((iAlt >= 0 && iAlt != iShown) ||
+            (IsArt(kModel, kModel.pMeshes[i]) && GalacticMarkers::Component(acName) == FocDatabase::kNone))
+        {
+            continue;
+        }
+        ++uReserve;
+        bFightBar = bFightBar || _stricmp(acName, "fight_bar_g") == 0;
+    }
+    if (!Reserve(uReserve + (bFightBar ? 1 : 0)))
+    {
+        FocAlo::Free(&kModel);
+        Release();
+        return false;
     }
     float afLike[2] = { 24.0f, 24.0f };
     for (unsigned int i = 0; i < kModel.uMeshes; ++i)
@@ -826,7 +887,14 @@ void FocUi::Release()
     spScreen = 0;
     suBones = 0;
     suVertices = 0;
+    EawFree(saWidgets);
+    EawFree(saGui);
+    EawFree(sapfnHandler);
+    saWidgets = 0;
+    saGui = 0;
+    sapfnHandler = 0;
     suWidgets = 0;
+    suCap = 0;
     suDropped = 0;
     suDroppedDraws = 0;
     suDraws = 0;
@@ -847,6 +915,7 @@ void FocUi::SetGuiRect(int iWidget, const float afRect[4], const float afOrigin[
         memcpy(saGui[iWidget].afRect, afRect, sizeof(saGui[iWidget].afRect));
         memcpy(saGui[iWidget].afOrigin, afOrigin, sizeof(saGui[iWidget].afOrigin));
         saGui[iWidget].bScreen = false;
+        PlaceWidget((unsigned int)iWidget);
     }
 }
 
@@ -904,6 +973,44 @@ void FocUi::SetScreenRect(int iWidget, const float afRect[4])
         k.afOrigin[0] = afRect[0] + afRect[2] * 0.5f;
         k.afOrigin[1] = afRect[1] + afRect[3] * 0.5f;
     }
+}
+
+bool FocUi::Reserve(unsigned int uMore)
+{
+    if (uMore > suCap || suWidgets > suCap - uMore)
+    {
+        const unsigned int uNeed = suWidgets + uMore;
+        Widget* const pWidgets = (Widget*)EawAlloc(sizeof(Widget) * uNeed);
+        Gui* const pGui = (Gui*)EawAlloc(sizeof(Gui) * uNeed);
+        Handler* const pHandlers = (Handler*)EawAlloc(sizeof(Handler) * uNeed);
+        if (!pWidgets || !pGui || !pHandlers)
+        {
+            EawFree(pWidgets);
+            EawFree(pGui);
+            EawFree(pHandlers);
+            LOG(LogEaw, Error, "focui: out of memory for %u widgets", uNeed);
+            return false;
+        }
+        if (suWidgets)
+        {
+            memcpy(pWidgets, saWidgets, sizeof(Widget) * suWidgets);
+            memcpy(pGui, saGui, sizeof(Gui) * suWidgets);
+            memcpy(pHandlers, sapfnHandler, sizeof(Handler) * suWidgets);
+        }
+        EawFree(saWidgets);
+        EawFree(saGui);
+        EawFree(sapfnHandler);
+        saWidgets = pWidgets;
+        saGui = pGui;
+        sapfnHandler = pHandlers;
+        suCap = uNeed;
+    }
+    return true;
+}
+
+int FocUi::Pick(int iX, int iY, unsigned int uFirst, unsigned int uEnd)
+{
+    return PickWidget(iX, iY, uFirst, uEnd < suWidgets ? uEnd : suWidgets);
 }
 
 int FocUi::AddWidget(const char* pcName, unsigned int uKind, const float afRect[4], const float afOrigin[2],
@@ -997,22 +1104,9 @@ bool FocUi::HitTest(int iX, int iY, int iButton)
         }
         return true;
     }
-    for (unsigned int i = suWidgets; i-- > 1;)
+    if (HitWidgets(iX, iY, iButton, 1, suWidgets))
     {
-        const Widget& k = saWidgets[i];
-        const bool bPassive = k.uKind == kPanel || k.uKind == kText || k.uKind == kIcon || k.uKind == kPip;
-        if (k.bVisible && !(bPassive && !sapfnHandler[i]) && iX >= k.aiRect[0] && iY >= k.aiRect[1] &&
-            iX < k.aiRect[0] + k.aiRect[2] && iY < k.aiRect[1] + k.aiRect[3])
-        {
-            LOG(LogEaw, Inform, "focui: button %d on %s (%s)", iButton, k.acName, KindName(k.uKind));
-            siLastHit = (int)i;
-            sbLastHandled = sapfnHandler[i] && k.bEnabled;
-            if (sbLastHandled)
-            {
-                sapfnHandler[i]((int)i, iButton);
-            }
-            return true;
-        }
+        return true;
     }
     if (SolidAt(iX, iY))
     {
@@ -1021,6 +1115,14 @@ bool FocUi::HitTest(int iX, int iY, int iButton)
         return true;
     }
     return false;
+}
+
+bool FocUi::HitTestRange(int iX, int iY, int iButton, unsigned int uFirst, unsigned int uEnd)
+{
+    ++suHits;
+    siLastHit = -1;
+    sbLastHandled = false;
+    return HitWidgets(iX, iY, iButton, uFirst, uEnd < suWidgets ? uEnd : suWidgets);
 }
 
 unsigned int FocUi::Count()
@@ -1035,8 +1137,8 @@ const Widget& FocUi::At(unsigned int uWidget)
 
 const char* FocUi::KindName(unsigned int uKind)
 {
-    static const char* const apc[] = { "shell", "text", "button", "toggle", "tab",
-                                       "slot",  "queue", "pip",   "icon",   "panel" };
+    static const char* const apc[] = { "shell", "text", "button", "toggle", "tab",  "slot",
+                                       "queue", "pip",  "icon",   "panel",  "list", "scroll" };
     return uKind < sizeof(apc) / sizeof(apc[0]) ? apc[uKind] : "unknown";
 }
 

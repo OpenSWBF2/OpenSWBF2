@@ -24,6 +24,7 @@ unsigned int FindPath(unsigned int uFrom, unsigned int uTo, CanEnter pfnEnter, P
 unsigned int HumanPath(unsigned int uFleet, unsigned int uTo, unsigned int* puOut, unsigned int uMax);
 bool HostilePresence(unsigned int uPlanet, int iOwner);
 unsigned int HumanReach(unsigned int uFleet, bool* pbOut, unsigned int uMax);
+unsigned int HumanReachFrom(int iOwner, unsigned int uFrom, bool bStealth, bool* pbOut, unsigned int uMax);
 bool Barred(unsigned int uFleet, unsigned int uTo);
 bool AllStealth(unsigned int uFleet);
 }

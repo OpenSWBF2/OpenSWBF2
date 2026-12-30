@@ -101,7 +101,9 @@ struct Panel
     Style kCaptionStyle;
     Text kCaption;
     Icon kStealth;
+    Icon kRaid;
     bool bStealth;
+    bool bRaid;
     Frame kFrame;
     Cell aCells[kMaxCells];
     unsigned int uCells;
@@ -595,11 +597,24 @@ void FillPanel(Panel& p, unsigned int uIndex, unsigned int uPlanet, int iLocal, 
     {
         p.bStealth = p.bStealth && GalacticPaths::AllStealth(p.auFleets[f]);
     }
-    FocUi::SetVisible(p.iIcon, p.bStealth && p.kStealth.bLoaded);
+    p.bRaid = !p.bStealth && p.uFleets > 0;
+    for (unsigned int f = 0; f < p.uFleets; ++f)
+    {
+        p.bRaid = p.bRaid && GalacticFleets::IsRaidForce(p.auFleets[f]);
+    }
+    const Icon* const pShown = p.bStealth && p.kStealth.bLoaded ? &p.kStealth : p.bRaid && p.kRaid.bLoaded ? &p.kRaid : 0;
+    if (pShown)
+    {
+        const float afRect[4] = { p.afIcon[0] - pShown->afSize[0] * 0.5f, p.afIcon[1] - pShown->afSize[1] * 0.5f,
+                                  pShown->afSize[0], pShown->afSize[1] };
+        FocUi::SetGuiRect(p.iIcon, afRect, p.afIcon);
+    }
+    FocUi::SetVisible(p.iIcon, pShown != 0);
     AppendText(acLog, uLogSize, puLog, " [panel %u", 0, uIndex + 1);
     AppendText(acLog, uLogSize, puLog, " fleets %s", acFleets[0] ? acFleets : "-", 0);
     AppendText(acLog, uLogSize, puLog, " owner %u", 0, (unsigned int)(p.iOwner + 1));
     AppendText(acLog, uLogSize, puLog, "%s", bCompact ? " compact" : "", 0);
+    AppendText(acLog, uLogSize, puLog, "%s", p.bStealth ? " stealth" : p.bRaid ? " raid" : "", 0);
     for (unsigned int i = 0; i < p.uCells; ++i)
     {
         Cell& c = p.aCells[i];
@@ -1174,6 +1189,37 @@ void PushFleet(unsigned int uKind, int iArg0, int iArg1, int iArg2, const char* 
     }
 }
 
+unsigned int CardMerges(const Panel& p, int iLead, int iLocal, bool bPush)
+{
+    unsigned int uCount = 0;
+    for (unsigned int f = 0; f < p.uFleets; ++f)
+    {
+        const unsigned int uFleet = p.auFleets[f];
+        const GalacticFleets::Fleet& kFleet = GalacticFleets::At(uFleet);
+        if ((int)uFleet == iLead || !kFleet.bAlive || kFleet.bOnLeg || kFleet.iOwner != iLocal || !kFleet.uMembers)
+        {
+            continue;
+        }
+        ++uCount;
+        if (bPush)
+        {
+            PushFleet(GalacticSim::kCmdMerge, iLead, (int)uFleet, -1, "merge");
+        }
+    }
+    return uCount;
+}
+
+bool CardRoom(unsigned int uCommands)
+{
+    if (uCommands <= GalacticSim::CommandRoom())
+    {
+        return true;
+    }
+    LOG(LogEaw, Warning, "focui fleet: drop refused, %u commands do not fit the %u free command entries", uCommands,
+        GalacticSim::CommandRoom());
+    return false;
+}
+
 void DropAt(float fX, float fY)
 {
     const int iLocal = GalacticSim::Local();
@@ -1184,6 +1230,25 @@ void DropAt(float fX, float fY)
     const int iPadTo = PadAt(fX, fY);
     if (skPress.iPad < 0 && iPadTo >= 0)
     {
+        if (skPress.iCell >= 0)
+        {
+            if (!CardRoom(skPress.uObjects))
+            {
+                return;
+            }
+            for (unsigned int m = 0; m < skPress.uObjects; ++m)
+            {
+                PushFleet(GalacticSim::kCmdLandUnit, (int)skPress.auObjects[m], siPlanet, (int)skPress.auObjects[0],
+                          "land unit");
+            }
+            return;
+        }
+        const Panel& kFrom = saPanels[skPress.iPanel];
+        if (!CardRoom(CardMerges(kFrom, skPress.iFleet, iLocal, false) + 1))
+        {
+            return;
+        }
+        CardMerges(kFrom, skPress.iFleet, iLocal, true);
         PushFleet(GalacticSim::kCmdLand, skPress.iFleet, siPlanet, 0, "land");
         return;
     }
@@ -1213,7 +1278,18 @@ void DropAt(float fX, float fY)
     }
     if (skPress.iCell < 0)
     {
-        PushFleet(GalacticSim::kCmdMerge, iInto, skPress.iFleet, iInto >= 0 ? -1 : iSlot, "merge");
+        const Panel& kFrom = saPanels[skPress.iPanel];
+        const int iLead = iInto >= 0 ? iInto : skPress.iFleet;
+        const unsigned int uMerges = CardMerges(kFrom, iLead, iLocal, false);
+        if (!CardRoom(uMerges + (iInto >= 0 ? 0 : 1)))
+        {
+            return;
+        }
+        CardMerges(kFrom, iLead, iLocal, true);
+        if (iInto < 0)
+        {
+            PushFleet(GalacticSim::kCmdMerge, -1, skPress.iFleet, iSlot, "merge");
+        }
         return;
     }
     if (skPress.uObjects > GalacticSim::CommandRoom())
@@ -1288,9 +1364,22 @@ void FocUiFleet::Build()
     float afMin[2] = { 1e30f, 1e30f };
     float afMax[2] = { -1e30f, -1e30f };
     unsigned int uDropped = 0;
+    unsigned int uMeshWidgets = 0;
     for (unsigned int i = 0; i < kModel.uMeshes; ++i)
     {
-        char acName[48];
+        char acName[48] = "";
+        FocAlo::Copy(kModel.pMeshes[i].kName, acName, sizeof(acName));
+        if (!IsPadName(acName) && PanelOf(acName) >= 0 && !IsCellName(acName) &&
+            ((_stricmp(acName + 3, "FRAME") == 0 && pLayout[i].bArt && pLayout[i].pArt && pLayout[i].pTexture) ||
+             _stricmp(acName + 3, "FLEET") == 0))
+        {
+            ++uMeshWidgets;
+        }
+    }
+    FocUi::Reserve(uMeshWidgets);
+    for (unsigned int i = 0; i < kModel.uMeshes; ++i)
+    {
+        char acName[48] = "";
         FocAlo::Copy(kModel.pMeshes[i].kName, acName, sizeof(acName));
         if (IsPadName(acName) && suPads < kMaxPads)
         {
@@ -1347,6 +1436,31 @@ void FocUiFleet::Build()
             p.iCard = FocUi::AddWidget(acName, FocUi::kButton, r, pLayout[i].afOrigin, false, true);
         }
     }
+    unsigned int uLater = suPads + 2;
+    for (unsigned int n = 0; n < kPanels; ++n)
+    {
+        uLater += saPanels[n].uCells;
+    }
+    bool abCaption[kPanels] = {};
+    bool abIcon[kPanels] = {};
+    for (unsigned int b = 0; b < kModel.uBones; ++b)
+    {
+        char acName[48] = "";
+        FocAlo::Copy(kModel.pBones[b].kName, acName, sizeof(acName));
+        if (_strnicmp(acName, "text_fleet", 10) == 0 && acName[10] >= '1' && acName[10] <= '3' && !acName[11] &&
+            !abCaption[acName[10] - '1'])
+        {
+            abCaption[acName[10] - '1'] = true;
+            ++uLater;
+        }
+        else if (_strnicmp(acName, "icon_fleet0", 11) == 0 && acName[11] >= '1' && acName[11] <= '3' && !acName[12] &&
+                 !abIcon[acName[11] - '1'])
+        {
+            abIcon[acName[11] - '1'] = true;
+            ++uLater;
+        }
+    }
+    FocUi::Reserve(uLater);
     for (unsigned int n = 0; n < kPanels; ++n)
     {
         Panel& p = saPanels[n];
@@ -1434,6 +1548,12 @@ void FocUiFleet::Build()
             if (FocUiStyle::ValueToken(acName, "Icon_Alternate_Texture_Name", 0, acStealth, sizeof(acStealth)))
             {
                 FocUiStyle::LoadArtIcon(skArt, acStealth, &p.kStealth);
+            }
+            char acRaid[96];
+            p.kRaid.bLoaded = false;
+            if (FocUiStyle::ValueToken(acName, "Icon_Alternate_Texture_Name", 1, acRaid, sizeof(acRaid)))
+            {
+                FocUiStyle::LoadArtIcon(skArt, acRaid, &p.kRaid);
             }
             const float afIconRect[4] = { pfBones[b * 2] - p.kStealth.afSize[0] * 0.5f,
                                           pfBones[b * 2 + 1] - p.kStealth.afSize[1] * 0.5f, p.kStealth.afSize[0],
@@ -1598,6 +1718,10 @@ void FocUiFleet::Draw(unsigned int uWidth, unsigned int uHeight)
         if (p.bStealth)
         {
             DrawIcon(kScreen, p.kStealth, p.afIcon, 1.0f);
+        }
+        else if (p.bRaid)
+        {
+            DrawIcon(kScreen, p.kRaid, p.afIcon, 1.0f);
         }
     }
     for (unsigned int i = 0; i < suPads; ++i)

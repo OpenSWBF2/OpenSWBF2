@@ -28,12 +28,14 @@ enum Kind
     kQueue,
     kPip,
     kIcon,
-    kPanel
+    kPanel,
+    kList,
+    kScroll
 };
 
 struct Widget
 {
-    char acName[48];
+    char acName[96];
     unsigned int uKind;
     int aiRect[4];
     float afOrigin[2];
@@ -72,6 +74,9 @@ bool Build(unsigned int uWidth, unsigned int uHeight, int iLocalPlayer);
 void Release();
 void Draw(unsigned int uWidth, unsigned int uHeight);
 bool HitTest(int iX, int iY, int iButton);
+bool HitTestRange(int iX, int iY, int iButton, unsigned int uFirst, unsigned int uEnd);
+int Pick(int iX, int iY, unsigned int uFirst, unsigned int uEnd);
+bool Reserve(unsigned int uMore);
 unsigned int Count();
 const Widget& At(unsigned int uWidget);
 const char* KindName(unsigned int uKind);

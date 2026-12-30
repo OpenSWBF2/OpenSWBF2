@@ -58,12 +58,33 @@ inline bool Allied(FocDatabase::Object uA, FocDatabase::Object uB)
     {
         return true;
     }
-    if (uA == FocDatabase::kNone || uB == FocDatabase::kNone)
+    if (uA == FocDatabase::kNone || uB == FocDatabase::kNone || FocDatabase::GetBool(uA, "Is_Neutral", false) ||
+        FocDatabase::GetBool(uB, "Is_Neutral", false))
+    {
+        return false;
+    }
+    bool bAlly = false;
+    ForEachListItem(uA, "Allies", [&](const char* pcItem) {
+        bAlly = SameName(pcItem, FocDatabase::Name(uB));
+        return !bAlly;
+    });
+    bool bEnemy = false;
+    ForEachListItem(uA, "Enemies", [&](const char* pcItem) {
+        bEnemy = SameName(pcItem, FocDatabase::Name(uB));
+        return !bEnemy;
+    });
+    return bAlly && !bEnemy;
+}
+
+inline bool Enemies(FocDatabase::Object uA, FocDatabase::Object uB)
+{
+    if (uA == uB || uA == FocDatabase::kNone || uB == FocDatabase::kNone ||
+        FocDatabase::GetBool(uA, "Is_Neutral", false) || FocDatabase::GetBool(uB, "Is_Neutral", false))
     {
         return false;
     }
     bool bFound = false;
-    ForEachListItem(uA, "Allies", [&](const char* pcItem) {
+    ForEachListItem(uA, "Enemies", [&](const char* pcItem) {
         bFound = SameName(pcItem, FocDatabase::Name(uB));
         return !bFound;
     });

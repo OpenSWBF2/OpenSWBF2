@@ -23,6 +23,7 @@ struct Entry
 {
     const char* pcKey;
     const wchar_t* pcValue;
+    unsigned int uCrc;
     unsigned int uKeyLength;
     unsigned int uLength;
     unsigned int uIndex;
@@ -41,35 +42,28 @@ unsigned int U32(const unsigned char* p)
     return p[0] | (p[1] << 8) | (p[2] << 16) | ((unsigned int)p[3] << 24);
 }
 
-char Upper(char ch)
+unsigned int Crc32(const char* pcKey, size_t uLength)
 {
-    return (ch >= 'a' && ch <= 'z') ? (char)(ch - 'a' + 'A') : ch;
-}
-
-int Compare(const char* pcA, unsigned int uA, const char* pcB, unsigned int uB)
-{
-    const unsigned int uMin = uA < uB ? uA : uB;
-    for (unsigned int i = 0; i < uMin; ++i)
+    unsigned int c = 0xFFFFFFFFu;
+    for (size_t i = 0; i < uLength; ++i)
     {
-        const unsigned char a = (unsigned char)Upper(pcA[i]);
-        const unsigned char b = (unsigned char)Upper(pcB[i]);
-        if (a != b)
+        c ^= (unsigned char)pcKey[i];
+        for (int k = 0; k < 8; ++k)
         {
-            return a < b ? -1 : 1;
+            c = (c & 1) ? (c >> 1) ^ 0xEDB88320u : c >> 1;
         }
     }
-    return uA == uB ? 0 : (uA < uB ? -1 : 1);
+    return c ^ 0xFFFFFFFFu;
 }
 
 bool EntryLess(const Entry& kA, const Entry& kB)
 {
-    const int iOrder = Compare(kA.pcKey, kA.uKeyLength, kB.pcKey, kB.uKeyLength);
-    return iOrder != 0 ? iOrder < 0 : kA.uIndex < kB.uIndex;
+    return kA.uCrc != kB.uCrc ? kA.uCrc < kB.uCrc : kA.uIndex < kB.uIndex;
 }
 
-bool IsSpace(char ch)
+bool SameKey(const Entry& kEntry, const char* pcKey, size_t uLength)
 {
-    return ch == ' ' || ch == '\t' || ch == '\r' || ch == '\n' || ch == '\v' || ch == '\f';
+    return kEntry.uKeyLength == uLength && memcmp(kEntry.pcKey, pcKey, uLength) == 0;
 }
 
 bool Parse(const unsigned char* pData, size_t uSize, const char* pcKey)
@@ -118,6 +112,7 @@ bool Parse(const unsigned char* pData, size_t uSize, const char* pcKey)
         memcpy(pcValues, pData + uAt, (size_t)uLength * 2);
         pcValues[uLength] = 0;
         pEntries[i].pcValue = pcValues;
+        pEntries[i].uCrc = U32(pData + 4 + (size_t)i * 12);
         pEntries[i].uLength = uLength;
         pEntries[i].uIndex = i;
         pcValues += uLength + 1;
@@ -135,21 +130,36 @@ bool Parse(const unsigned char* pData, size_t uSize, const char* pcKey)
         uAt += uKeyLength;
     }
     std::sort(pEntries, pEntries + uCount, EntryLess);
-    unsigned int uKept = 0;
+    unsigned int uDuplicates = 0;
+    unsigned int uMismatched = 0;
     for (unsigned int i = 0; i < uCount; ++i)
     {
-        const bool bLastOfKey = i + 1 == uCount || Compare(pEntries[i].pcKey, pEntries[i].uKeyLength,
-                                                           pEntries[i + 1].pcKey, pEntries[i + 1].uKeyLength) != 0;
-        if (bLastOfKey)
+        if (Crc32(pEntries[i].pcKey, pEntries[i].uKeyLength) != pEntries[i].uCrc)
         {
-            pEntries[uKept++] = pEntries[i];
+            ++uMismatched;
         }
+        for (unsigned int j = i; j-- > 0 && pEntries[j].uCrc == pEntries[i].uCrc;)
+        {
+            if (SameKey(pEntries[j], pEntries[i].pcKey, pEntries[i].uKeyLength))
+            {
+                ++uDuplicates;
+                break;
+            }
+        }
+    }
+    if (uMismatched)
+    {
+        EawLog("text %s: %u records whose key does not match the stored CRC answer to the CRC", pcKey, uMismatched);
+    }
+    if (uDuplicates)
+    {
+        EawLog("text %s: %u duplicate keys, the first record wins", pcKey, uDuplicates);
     }
     spBlock = pcBlock;
     spEntries = pEntries;
-    suCount = uKept;
+    suCount = uCount - uDuplicates;
     suRecords = uCount;
-    suDuplicates = uCount - uKept;
+    suDuplicates = uDuplicates;
     return true;
 }
 }
@@ -182,9 +192,10 @@ bool FocText::Load(unsigned int uLanguage)
     unsigned int uOrder = 0;
     auOrder[uOrder++] = uRequested;
     auOrder[uOrder++] = 0;
+    static const unsigned int kauAlphabetical[kLanguageCount] = {7, 0, 2, 1, 4, 5, 6, 9, 8, 3, 10};
     for (unsigned int i = 0; i < kLanguageCount; ++i)
     {
-        auOrder[uOrder++] = i;
+        auOrder[uOrder++] = kauAlphabetical[i];
     }
     bool abTried[kLanguageCount] = {};
     for (unsigned int i = 0; i < uOrder; ++i)
@@ -269,34 +280,14 @@ const wchar_t* FocText::Find(const char* pcKey, unsigned int* puLength)
     {
         return 0;
     }
-    while (IsSpace(*pcKey))
-    {
-        ++pcKey;
-    }
-    size_t uLength = strlen(pcKey);
-    while (uLength > 0 && IsSpace(pcKey[uLength - 1]))
-    {
-        --uLength;
-    }
-    if (uLength == 0)
-    {
-        return 0;
-    }
+    const size_t uLength = strlen(pcKey);
+    const unsigned int uCrc = Crc32(pcKey, uLength);
     unsigned int uLow = 0;
-    unsigned int uHigh = suCount;
+    unsigned int uHigh = suRecords;
     while (uLow < uHigh)
     {
         const unsigned int uMid = uLow + (uHigh - uLow) / 2;
-        const int iOrder = Compare(spEntries[uMid].pcKey, spEntries[uMid].uKeyLength, pcKey, (unsigned int)uLength);
-        if (iOrder == 0)
-        {
-            if (puLength)
-            {
-                *puLength = spEntries[uMid].uLength;
-            }
-            return spEntries[uMid].pcValue;
-        }
-        if (iOrder < 0)
+        if (spEntries[uMid].uCrc < uCrc)
         {
             uLow = uMid + 1;
         }
@@ -305,5 +296,18 @@ const wchar_t* FocText::Find(const char* pcKey, unsigned int* puLength)
             uHigh = uMid;
         }
     }
-    return 0;
+    const Entry* pFound = 0;
+    for (unsigned int i = uLow; i < suRecords && spEntries[i].uCrc == uCrc && !pFound; ++i)
+    {
+        pFound = SameKey(spEntries[i], pcKey, uLength) ? &spEntries[i] : 0;
+    }
+    for (unsigned int i = uLow; i < suRecords && spEntries[i].uCrc == uCrc && !pFound; ++i)
+    {
+        pFound = Crc32(spEntries[i].pcKey, spEntries[i].uKeyLength) != uCrc ? &spEntries[i] : 0;
+    }
+    if (pFound && puLength)
+    {
+        *puLength = pFound->uLength;
+    }
+    return pFound ? pFound->pcValue : 0;
 }

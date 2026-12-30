@@ -6,7 +6,6 @@ namespace GalacticProduction
 {
 const unsigned int kMaxRequiredGroups = 16;
 const unsigned int kMaxRequiredAlternatives = 8;
-const int kMaxQueueCap = 62;
 
 enum Domain
 {

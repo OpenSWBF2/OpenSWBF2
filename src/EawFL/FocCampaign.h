@@ -57,6 +57,7 @@ struct Force
     FocDatabase::Object uCarries;
     FocDatabase::Object uOwner;
     int iBorn;
+    bool bGuard;
 };
 
 struct Special
@@ -103,7 +104,8 @@ struct Start
     unsigned int uForcesRefused;
     unsigned int uSpecials;
     unsigned int uSpecialsSkipped;
-    Difficulty kNormal;
+    const char* pcDifficulty;
+    Difficulty kDifficulty;
     Planet akPlanets[kMaxPlanets];
     Route akRoutes[kMaxRoutes];
     Player akPlayers[kMaxPlayers];
@@ -114,7 +116,11 @@ struct Start
 bool Find(const char* pcName, const char* pcFaction, Start* pStart);
 bool FirstConquest(Start* pStart);
 bool Build(FocDatabase::Object uCampaign, Start* pStart);
+void SetDifficulty(int iLevel);
 void LogStart(const Start& kStart);
+unsigned int GroundLimit(int iMax);
+unsigned int RuntimeGroundLimit();
+float MoveRange();
 
 bool Discovered(const Start& kStart, unsigned int uPlanet);
 bool OwnerKnown(const Start& kStart, unsigned int uPlanet, const char* pcOwner);

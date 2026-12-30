@@ -24,6 +24,12 @@ enum CommandKind
     kCmdLand,
     kCmdEmbark,
     kCmdSell,
+    kCmdSummaryClosed,
+    kCmdRaid,
+    kCmdDestroyPlanet,
+    kCmdLandUnit,
+    kCmdLaunch,
+    kCmdLaunchHere,
     kCmdKinds
 };
 
@@ -63,6 +69,7 @@ struct SimPlanet
     FocDatabase::Object uStation;
     int iStationOwner;
     int iStationLevel;
+    int iBaseOwner;
 };
 
 struct SimObject
@@ -80,6 +87,8 @@ struct SimObject
     unsigned int uNextMember;
     unsigned int uHold;
     float fPaid;
+    bool bRaiding;
+    bool bWithdrawn;
 };
 
 struct Constants
@@ -128,6 +137,7 @@ const char* PlanetName(unsigned int uPlanet);
 unsigned int Objects();
 const SimObject& ObjectAt(unsigned int uObject);
 SimObject& EditObject(unsigned int uObject);
+void RefreshGroundBase(unsigned int uPlanet);
 int AddObject(FocDatabase::Object uType, FocDatabase::Object uCarries, int iOwner, unsigned int uPlanet,
               unsigned int uKind);
 }

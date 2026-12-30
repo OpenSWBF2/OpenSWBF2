@@ -4,6 +4,8 @@
 #include "FocLuaApi.h"
 
 #include "FocLua.h"
+#include "EawFL/FocDatabase.h"
+#include "EawFL/GalacticClock.h"
 #include "RedEngineFL/Util/RedLog.h"
 
 namespace
@@ -23,13 +25,159 @@ struct Entry
     FocLua_CFunction pfn;
 };
 
+const char kThreadValues[] = "openswbf2.threadvalues";
+int siThread = -1;
+bool sbExit = false;
+
+int StringCompare(FocLua_State* L)
+{
+    const FocLuaApi& rApi = FocLua::Api();
+    bool bSame = false;
+    if (rApi.gettop(L) >= 2 && rApi.type(L, 1) == FOCLUA_TSTRING && rApi.type(L, 2) == FOCLUA_TSTRING)
+    {
+        const size_t uA = rApi.strlen(L, 1);
+        const size_t uB = rApi.strlen(L, 2);
+        const char* const pcA = rApi.tostring(L, 1);
+        const char* const pcB = rApi.tostring(L, 2);
+        rApi.charge(L, uA + uB + 1);
+        bSame = uA == uB;
+        for (size_t i = 0; bSame && i < uA; ++i)
+        {
+            const char a = pcA[i] >= 'A' && pcA[i] <= 'Z' ? (char)(pcA[i] - 'A' + 'a') : pcA[i];
+            const char b = pcB[i] >= 'A' && pcB[i] <= 'Z' ? (char)(pcB[i] - 'A' + 'a') : pcB[i];
+            bSame = a == b;
+        }
+    }
+    FocLua::Api().pushboolean(L, bSame ? 1 : 0);
+    return 1;
+}
+
+int ThreadId(FocLua_State* L)
+{
+    FocLua::Api().pushnumber(L, (FocLua_Number)siThread);
+    return 1;
+}
+
+bool PushSlotValues(FocLua_State* L, bool bCreate)
+{
+    const FocLuaApi& rApi = FocLua::Api();
+    rApi.pushstring(L, kThreadValues);
+    rApi.rawget(L, FOCLUA_REGISTRYINDEX);
+    if (rApi.type(L, -1) != FOCLUA_TTABLE)
+    {
+        rApi.settop(L, -2);
+        if (!bCreate)
+        {
+            return false;
+        }
+        rApi.newtable(L);
+        rApi.pushstring(L, kThreadValues);
+        rApi.pushvalue(L, -2);
+        rApi.rawset(L, FOCLUA_REGISTRYINDEX);
+    }
+    rApi.rawgeti(L, -1, siThread + 1);
+    if (rApi.type(L, -1) != FOCLUA_TTABLE)
+    {
+        rApi.settop(L, -2);
+        if (!bCreate)
+        {
+            rApi.settop(L, -2);
+            return false;
+        }
+        rApi.newtable(L);
+        rApi.pushvalue(L, -1);
+        rApi.rawseti(L, -3, siThread + 1);
+    }
+    rApi.remove(L, -2);
+    return true;
+}
+
+int ThreadValueGet(FocLua_State* L)
+{
+    const FocLuaApi& rApi = FocLua::Api();
+    if (rApi.gettop(L) != 1 || rApi.type(L, 1) != FOCLUA_TSTRING)
+    {
+        LOG(LogEaw, Warning, "foclua: ThreadValue expects one string");
+        return 0;
+    }
+    if (siThread < 0 || !PushSlotValues(L, false))
+    {
+        return 0;
+    }
+    rApi.pushvalue(L, 1);
+    rApi.rawget(L, -2);
+    return rApi.type(L, -1) == FOCLUA_TNIL ? 0 : 1;
+}
+
+int ThreadValueCall(FocLua_State* L)
+{
+    FocLua::Api().remove(L, 1);
+    return ThreadValueGet(L);
+}
+
+int ThreadValueSet(FocLua_State* L)
+{
+    const FocLuaApi& rApi = FocLua::Api();
+    if (rApi.gettop(L) != 2 || rApi.type(L, 1) != FOCLUA_TSTRING)
+    {
+        LOG(LogEaw, Warning, "foclua: ThreadValue.Set expects a string and a value");
+        return 0;
+    }
+    if (siThread < 0)
+    {
+        return 0;
+    }
+    PushSlotValues(L, true);
+    rApi.pushvalue(L, 1);
+    rApi.pushvalue(L, 2);
+    rApi.rawset(L, -3);
+    return 0;
+}
+
+int ThreadValueReset(FocLua_State* L)
+{
+    const FocLuaApi& rApi = FocLua::Api();
+    rApi.pushstring(L, kThreadValues);
+    rApi.pushnil(L);
+    rApi.rawset(L, FOCLUA_REGISTRYINDEX);
+    return 0;
+}
+
+int NoEvent(FocLua_State*)
+{
+    return 0;
+}
+
+int ScriptExit(FocLua_State*)
+{
+    sbExit = true;
+    return 0;
+}
+
+int CurrentTime(FocLua_State* L)
+{
+    FocLua::Api().pushnumber(L, (FocLua_Number)GalacticClock::ModeFrame() / (FocLua_Number)GalacticClock::kLogicFps);
+    return 1;
+}
+
+int CurrentTimeCall(FocLua_State* L)
+{
+    FocLua::Api().remove(L, 1);
+    return CurrentTime(L);
+}
+
+int CurrentFrame(FocLua_State* L)
+{
+    FocLua::Api().pushnumber(L, (FocLua_Number)GalacticClock::ModeFrame());
+    return 1;
+}
+
 const Entry skaEntries[] = {
     { "_CustomScriptMessage", "galactic_story", kCall, 0 },
     { "_FindStageArea", "tactical_object", kCall, 0 },
     { "_MessagePopup", "scoring", kCall, 0 },
     { "_OuputDebug", "galactic_story", kCall, 0 },
     { "_ProduceObject", "galactic_ai", kCall, 0 },
-    { "_ScriptExit", "galactic_story", kCall, 0 },
     { "_ScriptMessage", "galactic_story", kCall, 0 },
     { "Add_Objective", "galactic_object", kCall, 0 },
     { "Add_Planet_Highlight", "galactic_story", kCall, 0 },
@@ -87,9 +235,6 @@ const Entry skaEntries[] = {
     { "Get_Game_Mode", "galactic_object", kCall, 0 },
     { "Get_Most_Defended_Position", "galactic_ai", kCall, 0 },
     { "Get_Story_Plot", "scoring", kCall, 0 },
-    { "GetCurrentTime", "galactic_ai", kBoth, 0 },
-    { "GetEvent", "galactic_story", kBoth, 0 },
-    { "GetThreadID", "galactic_story", kCall, 0 },
     { "GiveDesireBonus", "galactic_story", kCall, 0 },
     { "GlobalValue", "galactic_story", kTable, 0 },
     { "GroundForce", "galactic_ai", kTable, 0 },
@@ -144,12 +289,11 @@ const Entry skaEntries[] = {
     { "Stop_All_Speech", "galactic_story", kCall, 0 },
     { "Stop_Bink_Movie", "galactic_story", kCall, 0 },
     { "Story_Event", "scoring", kCall, 0 },
-    { "StringCompare", "scoring", kCall, 0 },
+    { "StringCompare", "scoring", kCall, StringCompare },
     { "StructureForce", "galactic_ai", kTable, 0 },
     { "Suspend_AI", "galactic_object", kCall, 0 },
     { "TechForce", "galactic_ai", kTable, 0 },
     { "Thread", "galactic_story", kTable, 0 },
-    { "ThreadValue", "galactic_story", kBoth, 0 },
     { "Transition_Cinematic_Camera_Key", "galactic_object", kCall, 0 },
     { "Transition_Cinematic_Target_Key", "galactic_object", kCall, 0 },
     { "Transition_To_Tactical_Camera", "galactic_object", kCall, 0 },
@@ -266,6 +410,182 @@ void PushClosure(FocLua_State* L, FocLua_CFunction pfn, unsigned int u)
     rApi.pushnumber(L, (FocLua_Number)u);
     rApi.pushcclosure(L, pfn, 1);
 }
+
+bool IsSpaceChar(char ch)
+{
+    return ch == ' ' || ch == '\t' || ch == '\n' || ch == '\r' || ch == '\v' || ch == '\f';
+}
+
+void AddWeighted(FocLua_State* L, int iObject, int iName, int iWeight)
+{
+    const FocLuaApi& rApi = FocLua::Api();
+    const int iNameType = rApi.type(L, iName);
+    if (iNameType != FOCLUA_TSTRING && iNameType != FOCLUA_TNUMBER)
+    {
+        return;
+    }
+    FocLua_Number dWeight = rApi.type(L, iWeight) == FOCLUA_TNONE ? 0 : rApi.tonumber(L, iWeight);
+    if (!(dWeight == dWeight))
+    {
+        dWeight = 0;
+    }
+    rApi.pushvalue(L, iName);
+    const char* const pcName = rApi.tostring(L, -1);
+    const bool bType = FocDatabase::Find(FocDatabase::GameObjects, pcName) != FocDatabase::kNone;
+    const int iCopy = rApi.gettop(L);
+    rApi.pushstring(L, bType ? "types" : "kinds");
+    rApi.rawget(L, iObject);
+    if (rApi.type(L, -1) != FOCLUA_TTABLE)
+    {
+        rApi.settop(L, iCopy - 1);
+        return;
+    }
+    const int iList = rApi.gettop(L);
+    int n = 0;
+    for (;;)
+    {
+        rApi.rawgeti(L, iList, n + 1);
+        const bool bEnd = rApi.type(L, -1) == FOCLUA_TNIL;
+        rApi.settop(L, iList);
+        if (bEnd)
+        {
+            break;
+        }
+        ++n;
+    }
+    rApi.charge(L, (size_t)n + 1);
+    rApi.newtable(L);
+    rApi.pushvalue(L, iCopy);
+    rApi.rawseti(L, -2, 1);
+    rApi.pushnumber(L, dWeight);
+    rApi.rawseti(L, -2, 2);
+    rApi.rawseti(L, iList, n + 1);
+    rApi.settop(L, iCopy - 1);
+}
+
+int WeightedParse(FocLua_State* L)
+{
+    const FocLuaApi& rApi = FocLua::Api();
+    rApi.settop(L, 2);
+    rApi.pushvalue(L, foclua_upvalueindex(1));
+    const int iObject = rApi.gettop(L);
+    const bool bWeights = rApi.type(L, 2) == FOCLUA_TTABLE;
+    if (rApi.type(L, 1) == FOCLUA_TTABLE)
+    {
+        for (int i = 1;; ++i)
+        {
+            rApi.rawgeti(L, 1, i);
+            if (rApi.type(L, -1) == FOCLUA_TNIL)
+            {
+                break;
+            }
+            if (bWeights)
+            {
+                rApi.rawgeti(L, 2, i);
+            }
+            else
+            {
+                rApi.pushvalue(L, 2);
+            }
+            AddWeighted(L, iObject, iObject + 1, iObject + 2);
+            rApi.settop(L, iObject);
+        }
+        return 0;
+    }
+    const int iNames = rApi.type(L, 1);
+    const char* pcText = "";
+    if (iNames == FOCLUA_TSTRING || iNames == FOCLUA_TNUMBER)
+    {
+        rApi.pushvalue(L, 1);
+        pcText = rApi.tostring(L, -1);
+    }
+    const int iBase = rApi.gettop(L);
+    const char* p = pcText;
+    for (;;)
+    {
+        const char* pcEnd = strchr(p, ',');
+        const char* pcStop = pcEnd ? pcEnd : p + strlen(p);
+        const char* a = p;
+        while (a < pcStop && IsSpaceChar(*a))
+        {
+            ++a;
+        }
+        const char* b = pcStop;
+        while (b > a && IsSpaceChar(b[-1]))
+        {
+            --b;
+        }
+        rApi.charge(L, (size_t)(b - a) + 1);
+        rApi.pushlstring(L, a, (size_t)(b - a));
+        if (!pcEnd)
+        {
+            break;
+        }
+        p = pcEnd + 1;
+    }
+    const int iParts = rApi.gettop(L) - iBase;
+    if (bWeights)
+    {
+        for (int i = 0; i < iParts; ++i)
+        {
+            rApi.rawgeti(L, 2, i + 1);
+            AddWeighted(L, iObject, iBase + 1 + i, rApi.gettop(L));
+            rApi.settop(L, iBase + iParts);
+        }
+    }
+    else
+    {
+        for (int i = 0; i + 1 < iParts; i += 2)
+        {
+            AddWeighted(L, iObject, iBase + 1 + i, iBase + 2 + i);
+        }
+    }
+    return 0;
+}
+
+int WeightedCreate(FocLua_State* L)
+{
+    const FocLuaApi& rApi = FocLua::Api();
+    rApi.newtable(L);
+    rApi.pushstring(L, "types");
+    rApi.newtable(L);
+    rApi.rawset(L, -3);
+    rApi.pushstring(L, "kinds");
+    rApi.newtable(L);
+    rApi.rawset(L, -3);
+    rApi.pushstring(L, "Parse");
+    rApi.pushvalue(L, -2);
+    rApi.pushcclosure(L, WeightedParse, 1);
+    rApi.rawset(L, -3);
+    return 1;
+}
+
+struct Binding
+{
+    const char* pcTable;
+    const char* pcField;
+    FocLua_CFunction pfn;
+};
+
+const Binding skaBindings[] = {
+    { "WeightedTypeList", "Create", WeightedCreate },
+};
+
+const FocLuaRegistry::Member skaEventMembers[] = {
+    { "Params", NoEvent },
+    { "Reset", NoEvent },
+};
+
+const FocLuaRegistry::Member skaThreadValueMembers[] = {
+    { "Get", ThreadValueGet },
+    { "Set", ThreadValueSet },
+    { "Reset", ThreadValueReset },
+};
+
+const FocLuaRegistry::Member skaTimeMembers[] = {
+    { "Frame", CurrentFrame },
+    { "Galactic_Time", CurrentTime },
+};
 }
 
 namespace FocLuaRegistry
@@ -313,6 +633,76 @@ void Register(FocLua_State* L)
         }
         rApi.settable(L, FOCLUA_GLOBALSINDEX);
     }
+    for (unsigned int i = 0; i < sizeof(skaBindings) / sizeof(skaBindings[0]); ++i)
+    {
+        rApi.pushstring(L, skaBindings[i].pcTable);
+        rApi.rawget(L, FOCLUA_GLOBALSINDEX);
+        if (rApi.type(L, -1) != FOCLUA_TTABLE)
+        {
+            rApi.settop(L, -2);
+            continue;
+        }
+        rApi.pushstring(L, skaBindings[i].pcField);
+        rApi.pushcclosure(L, skaBindings[i].pfn, 0);
+        rApi.rawset(L, -3);
+        rApi.settop(L, -2);
+    }
+    SetObject(L, "GetThreadID", ThreadId, 0, 0);
+    SetObject(L, "GetEvent", NoEvent, skaEventMembers, sizeof(skaEventMembers) / sizeof(skaEventMembers[0]));
+    SetObject(L, "ThreadValue", ThreadValueCall, skaThreadValueMembers,
+              sizeof(skaThreadValueMembers) / sizeof(skaThreadValueMembers[0]));
+    SetObject(L, "_ScriptExit", ScriptExit, 0, 0);
+    SetObject(L, "GetCurrentTime", CurrentTimeCall, skaTimeMembers, sizeof(skaTimeMembers) / sizeof(skaTimeMembers[0]));
+}
+
+void SetObject(FocLua_State* L, const char* pcName, FocLua_CFunction pfnCall, const Member* pMembers,
+               unsigned int uMembers)
+{
+    const FocLuaApi& rApi = FocLua::Api();
+    rApi.pushstring(L, pcName);
+    if (!uMembers)
+    {
+        rApi.pushcclosure(L, pfnCall, 0);
+        rApi.settable(L, FOCLUA_GLOBALSINDEX);
+        return;
+    }
+    rApi.newuserdata(L, 0);
+    rApi.newtable(L);
+    if (pfnCall)
+    {
+        rApi.pushstring(L, "__call");
+        rApi.pushcclosure(L, pfnCall, 0);
+        rApi.rawset(L, -3);
+    }
+    rApi.pushstring(L, "__metatable");
+    rApi.pushboolean(L, 0);
+    rApi.rawset(L, -3);
+    rApi.pushstring(L, "__index");
+    rApi.newtable(L);
+    for (unsigned int i = 0; i < uMembers; ++i)
+    {
+        rApi.pushstring(L, pMembers[i].pcName);
+        rApi.pushcclosure(L, pMembers[i].pfn, 0);
+        rApi.rawset(L, -3);
+    }
+    rApi.rawset(L, -3);
+    rApi.setmetatable(L, -2);
+    rApi.settable(L, FOCLUA_GLOBALSINDEX);
+}
+
+void SetThread(int iThread)
+{
+    siThread = iThread;
+}
+
+void ClearExit()
+{
+    sbExit = false;
+}
+
+bool ExitRequested()
+{
+    return sbExit;
 }
 
 void LogCounts(const char* pcTag)

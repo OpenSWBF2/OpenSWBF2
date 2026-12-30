@@ -220,7 +220,7 @@ bool GalacticPaths::Build()
     memset(spState, 0, sizeof(State));
     const FocCampaign::Start& kStart = GalacticSim::Start();
     spState->uPlanets = kStart.uPlanets;
-    spState->fMaxJump = FocDatabase::GetFloat(FocDatabase::TheConstants(), "MaximumFleetMovementDistance", 100.0f);
+    spState->fMaxJump = FocCampaign::MoveRange();
     spState->fMaxFactor = 1.0f;
     ForEachPair(kStart, [&](unsigned int i, unsigned int j, int, float) {
         ++spState->auCount[i];
@@ -484,6 +484,63 @@ bool MakeRoute(unsigned int uFleet, unsigned int uTo, Route* pRoute)
     pRoute->bStealth = GalacticPaths::AllStealth(uFleet);
     return true;
 }
+
+bool SourceHeld(const Route& k, unsigned int uFrom)
+{
+    return !k.bStealth && GalacticPaths::HostilePresence(uFrom, k.iOwner) && !(k.bBenefits && Corrupted(uFrom));
+}
+
+unsigned int Reach(Route& kRoute, unsigned int uFrom, bool* pbOut, unsigned int uMax)
+{
+    if (uFrom >= spState->uPlanets || uMax < spState->uPlanets)
+    {
+        return 0;
+    }
+    const unsigned int n = spState->uPlanets;
+    static bool sabSeen[kMaxPlanets];
+    static unsigned int sauQueue[kMaxPlanets];
+    for (unsigned int i = 0; i < n; ++i)
+    {
+        sabSeen[i] = false;
+        pbOut[i] = false;
+    }
+    pbOut[uFrom] = true;
+    if (SourceHeld(kRoute, uFrom))
+    {
+        return 1;
+    }
+    sabSeen[uFrom] = true;
+    unsigned int uQueue = 0;
+    sauQueue[uQueue++] = uFrom;
+    unsigned int uReach = 0;
+    for (unsigned int q = 0; q < uQueue; ++q)
+    {
+        const GalacticPaths::Link* pLinks = 0;
+        const unsigned int uLinks = GalacticPaths::Links(sauQueue[q], &pLinks);
+        for (unsigned int k = 0; k < uLinks; ++k)
+        {
+            const unsigned int v = pLinks[k].uTo;
+            if (sabSeen[v])
+            {
+                continue;
+            }
+            kRoute.uTo = v;
+            if (HumanRoute(v, &kRoute) < 0.0f)
+            {
+                continue;
+            }
+            sabSeen[v] = true;
+            pbOut[v] = true;
+            ++uReach;
+            kRoute.uTo = GalacticFleets::kNoPlanet;
+            if (HumanRoute(v, &kRoute) >= 0.0f)
+            {
+                sauQueue[uQueue++] = v;
+            }
+        }
+    }
+    return uReach + 1;
+}
 }
 
 bool GalacticPaths::AllStealth(unsigned int uFleet)
@@ -541,7 +598,7 @@ unsigned int GalacticPaths::HumanPath(unsigned int uFleet, unsigned int uTo, uns
         return 0;
     }
     const unsigned int uFrom = GalacticFleets::At(uFleet).uPlanet;
-    if (uFrom == GalacticFleets::kNoPlanet)
+    if (uFrom == GalacticFleets::kNoPlanet || SourceHeld(kRoute, uFrom))
     {
         return 0;
     }
@@ -555,51 +612,21 @@ unsigned int GalacticPaths::HumanReach(unsigned int uFleet, bool* pbOut, unsigne
     {
         return 0;
     }
-    const unsigned int uFrom = GalacticFleets::At(uFleet).uPlanet;
-    if (uFrom >= spState->uPlanets || uMax < spState->uPlanets)
+    return Reach(kRoute, GalacticFleets::At(uFleet).uPlanet, pbOut, uMax);
+}
+
+unsigned int GalacticPaths::HumanReachFrom(int iOwner, unsigned int uFrom, bool bStealth, bool* pbOut, unsigned int uMax)
+{
+    if (!spState)
     {
         return 0;
     }
-    const unsigned int n = spState->uPlanets;
-    static bool sabSeen[kMaxPlanets];
-    static unsigned int sauQueue[kMaxPlanets];
-    for (unsigned int i = 0; i < n; ++i)
-    {
-        sabSeen[i] = false;
-        pbOut[i] = false;
-    }
-    sabSeen[uFrom] = true;
-    unsigned int uQueue = 0;
-    sauQueue[uQueue++] = uFrom;
-    unsigned int uReach = 0;
-    for (unsigned int q = 0; q < uQueue; ++q)
-    {
-        const Link* pLinks = 0;
-        const unsigned int uLinks = Links(sauQueue[q], &pLinks);
-        for (unsigned int k = 0; k < uLinks; ++k)
-        {
-            const unsigned int v = pLinks[k].uTo;
-            if (sabSeen[v])
-            {
-                continue;
-            }
-            kRoute.uTo = v;
-            if (HumanRoute(v, &kRoute) < 0.0f)
-            {
-                continue;
-            }
-            sabSeen[v] = true;
-            pbOut[v] = true;
-            ++uReach;
-            kRoute.uTo = GalacticFleets::kNoPlanet;
-            if (HumanRoute(v, &kRoute) >= 0.0f)
-            {
-                sauQueue[uQueue++] = v;
-            }
-        }
-    }
-    pbOut[uFrom] = true;
-    return uReach + 1;
+    Route kRoute;
+    kRoute.uTo = GalacticFleets::kNoPlanet;
+    kRoute.iOwner = iOwner;
+    kRoute.bBenefits = Benefits(FactionOf(iOwner));
+    kRoute.bStealth = bStealth;
+    return Reach(kRoute, uFrom, pbOut, uMax);
 }
 
 bool GalacticPaths::Barred(unsigned int uFleet, unsigned int uTo)

@@ -56,6 +56,7 @@ const char* Value(Object uObject, const char* pcTag, unsigned int uIndex);
 const char* Get(Object uObject, const char* pcTag);
 bool Has(Object uObject, const char* pcTag);
 float GetFloat(Object uObject, const char* pcTag, float fDefault);
+int GetInt(Object uObject, const char* pcTag, int iDefault);
 bool GetBool(Object uObject, const char* pcTag, bool bDefault);
 unsigned int GetFloatList(Object uObject, const char* pcTag, float* afOut, unsigned int uMax);
 

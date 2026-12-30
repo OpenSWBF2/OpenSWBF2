@@ -262,9 +262,23 @@ struct Metrics
     unsigned int uNotdef;
 };
 
-bool Measure(FT_Face pFace, unsigned int uPixels, Metrics* pOut)
+unsigned int EmOf(unsigned int uPixels, double dStretch)
 {
-    if (FT_Set_Pixel_Sizes(pFace, 0, uPixels) != 0)
+    const float fStretch = (float)dStretch;
+    if (fStretch >= 1.0001f || fStretch <= 0.9999f)
+    {
+        const double dEm = floor((double)uPixels * dStretch + 0.5);
+        return dEm >= (double)GalacticText::kMaxFontPixels ? GalacticText::kMaxFontPixels
+               : dEm >= 1.0                                 ? (unsigned int)dEm
+                                                            : 1;
+    }
+    return uPixels;
+}
+
+bool Measure(FT_Face pFace, unsigned int uPixels, double dStretch, Metrics* pOut)
+{
+    const unsigned int uEm = EmOf(uPixels, dStretch);
+    if (FT_Set_Pixel_Sizes(pFace, uPixels, uEm) != 0)
     {
         return false;
     }
@@ -272,11 +286,11 @@ bool Measure(FT_Face pFace, unsigned int uPixels, Metrics* pOut)
     const TT_OS2* const pOs2 = (const TT_OS2*)FT_Get_Sfnt_Table(pFace, FT_SFNT_OS2);
     const unsigned int uWinAscent = pOs2 ? pOs2->usWinAscent : 0;
     const unsigned int uWinDescent = pOs2 ? pOs2->usWinDescent : 0;
-    pOut->uEm = uPixels;
-    int iAscent = (int)ceil((double)uWinAscent * uPixels / uUnits);
-    pOut->iAscent = iAscent ? iAscent : (int)ceil(uPixels * 0.8);
-    int iDescent = (int)ceil((double)uWinDescent * uPixels / uUnits);
-    iDescent = iDescent ? iDescent : (int)ceil(uPixels * 0.2);
+    pOut->uEm = uEm;
+    int iAscent = (int)ceil((double)uWinAscent * uEm / uUnits);
+    pOut->iAscent = iAscent ? iAscent : (int)ceil(uEm * 0.8);
+    int iDescent = (int)ceil((double)uWinDescent * uEm / uUnits);
+    iDescent = iDescent ? iDescent : (int)ceil(uEm * 0.2);
     const int iCell = pOut->iAscent + iDescent;
     pOut->uCell = iCell > 0 ? (unsigned int)iCell : 1;
     pOut->uNotdef = 0;
@@ -284,7 +298,7 @@ bool Measure(FT_Face pFace, unsigned int uPixels, Metrics* pOut)
     {
         pOut->uNotdef = (unsigned int)floor((double)pFace->glyph->metrics.horiAdvance * uPixels / uUnits + 0.5);
     }
-    return FT_Set_Pixel_Sizes(pFace, 0, uPixels) == 0;
+    return FT_Set_Pixel_Sizes(pFace, uPixels, uEm) == 0;
 }
 
 bool Blank(wchar_t ch)
@@ -400,6 +414,80 @@ bool Place(unsigned int uWidth, unsigned int uHeight, unsigned int* puX, unsigne
     return true;
 }
 
+void Blit(const unsigned char* pucRgba, unsigned int uWidth, unsigned int uHeight, unsigned int uX, unsigned int uY)
+{
+    for (unsigned int y = 0; y < uHeight; ++y)
+    {
+        for (unsigned int x = 0; x < uWidth; ++x)
+        {
+            const unsigned int uAtX = uX + x;
+            const unsigned int uAtY = uY + y;
+            if (uAtX >= GalacticText::kAtlasSize || uAtY >= GalacticText::kAtlasSize)
+            {
+                continue;
+            }
+            const unsigned char* const p = &pucRgba[((size_t)y * uWidth + x) * 4];
+            spPixels[(size_t)uAtY * GalacticText::kAtlasSize + uAtX] =
+                ((unsigned int)p[3] << 24) | ((unsigned int)p[0] << 16) | ((unsigned int)p[1] << 8) | p[2];
+        }
+    }
+}
+
+bool PlaceAndBlit(const unsigned char* pucRgba, unsigned int uWidth, unsigned int uHeight, GalacticText::Label* pOut)
+{
+    unsigned int uX = 0;
+    unsigned int uY = 0;
+    if (!Place(uWidth, uHeight, &uX, &uY))
+    {
+        LOG(LogEaw, Warning, "galactic text: the text atlas is full, a %ux%u label is not drawn", uWidth, uHeight);
+        return false;
+    }
+    Blit(pucRgba, uWidth, uHeight, uX, uY);
+    pOut->uX = uX;
+    pOut->uY = uY;
+    pOut->uWidth = uWidth;
+    pOut->uHeight = uHeight;
+    return true;
+}
+
+unsigned char Clamp8(double d)
+{
+    return (unsigned char)(!(d > 0.0) ? 0 : d >= 255.0 ? 255 : (int)nearbyint(d));
+}
+
+void OutlineAlpha(const unsigned char* pucData, unsigned int w, unsigned int h, unsigned char* pucRgba,
+                  unsigned int uOutWidth)
+{
+    for (unsigned int y = 0; y < h; ++y)
+    {
+        for (unsigned int x = 0; x < w; ++x)
+        {
+            const unsigned char m = pucData[(size_t)y * w + x];
+            if (!m)
+            {
+                continue;
+            }
+            for (unsigned int j = 0; j < 3; ++j)
+            {
+                for (unsigned int i = 0; i < 3; ++i)
+                {
+                    unsigned char& rucA = pucRgba[(((size_t)y + j) * uOutWidth + x + i) * 4 + 3];
+                    rucA = m > rucA ? m : rucA;
+                }
+            }
+        }
+    }
+    for (unsigned int y = 1; y <= h; ++y)
+    {
+        pucRgba[((size_t)y * uOutWidth + w + 1) * 4 + 3] = pucData[(size_t)(y - 1) * w + w - 1];
+    }
+    for (unsigned int x = 1; x <= w; ++x)
+    {
+        pucRgba[(((size_t)h + 1) * uOutWidth + x) * 4 + 3] = pucData[(size_t)(h - 1) * w + x - 1];
+    }
+    pucRgba[(((size_t)h + 1) * uOutWidth + w + 1) * 4 + 3] = 0;
+}
+
 }
 
 unsigned int GalacticText::TextHeight(unsigned int uScreenWidth, unsigned int uScreenHeight)
@@ -444,7 +532,7 @@ unsigned int GalacticText::Width(const wchar_t* pcText, unsigned int uLength, co
     }
     FT_Face const pFace = Face(pcFace);
     Metrics kMetrics;
-    if (!pFace || !Measure(pFace, uPixels, &kMetrics))
+    if (!pFace || !Measure(pFace, uPixels, 1.0, &kMetrics))
     {
         return 0;
     }
@@ -466,7 +554,7 @@ bool GalacticText::Add(const wchar_t* pcText, unsigned int uLength, const char* 
     }
     FT_Face const pFace = Face(pcFace);
     Metrics kMetrics;
-    if (!pFace || !Measure(pFace, uPixels, &kMetrics))
+    if (!pFace || !Measure(pFace, uPixels, 1.0, &kMetrics))
     {
         return false;
     }
@@ -506,46 +594,11 @@ bool GalacticText::Add(const wchar_t* pcText, unsigned int uLength, const char* 
     const unsigned int d = bOutline ? 1 : 0;
     const unsigned int uOutWidth = w + (bOutline ? 2 : 0);
     const unsigned int uOutHeight = h + (bOutline ? 2 : 0);
-    unsigned int uX = 0;
-    unsigned int uY = 0;
-    if (!Place(uOutWidth, uOutHeight, &uX, &uY))
-    {
-        delete[] pucData;
-        LOG(LogEaw, Warning, "galactic text: the text atlas is full, a %ux%u label is not drawn", uOutWidth, uOutHeight);
-        return false;
-    }
     unsigned char* const pucRgba = new unsigned char[(size_t)uOutWidth * uOutHeight * 4];
     memset(pucRgba, 0, (size_t)uOutWidth * uOutHeight * 4);
     if (bOutline)
     {
-        for (unsigned int y = 0; y < h; ++y)
-        {
-            for (unsigned int x = 0; x < w; ++x)
-            {
-                const unsigned char m = pucData[(size_t)y * w + x];
-                if (!m)
-                {
-                    continue;
-                }
-                for (unsigned int j = 0; j < 3; ++j)
-                {
-                    for (unsigned int i = 0; i < 3; ++i)
-                    {
-                        unsigned char& rucA = pucRgba[(((size_t)y + j) * uOutWidth + x + i) * 4 + 3];
-                        rucA = m > rucA ? m : rucA;
-                    }
-                }
-            }
-        }
-        for (unsigned int y = 1; y <= h; ++y)
-        {
-            pucRgba[((size_t)y * uOutWidth + w + 1) * 4 + 3] = pucData[(size_t)(y - 1) * w + w - 1];
-        }
-        for (unsigned int x = 1; x <= w; ++x)
-        {
-            pucRgba[(((size_t)h + 1) * uOutWidth + x) * 4 + 3] = pucData[(size_t)(h - 1) * w + x - 1];
-        }
-        pucRgba[(((size_t)h + 1) * uOutWidth + w + 1) * 4 + 3] = 0;
+        OutlineAlpha(pucData, w, h, pucRgba, uOutWidth);
     }
     for (unsigned int y = 0; y < h; ++y)
     {
@@ -565,27 +618,164 @@ bool GalacticText::Add(const wchar_t* pcText, unsigned int uLength, const char* 
         }
     }
     delete[] pucData;
-    for (unsigned int y = 0; y < uOutHeight; ++y)
+    const bool bPlaced = PlaceAndBlit(pucRgba, uOutWidth, uOutHeight, pOut);
+    delete[] pucRgba;
+    return bPlaced;
+}
+
+unsigned int GalacticText::InkCell(const char* pcFace, unsigned int uPixels, double dStretch)
+{
+    FT_Face const pFace = spLibrary && pcFace ? Face(pcFace) : 0;
+    Metrics kMetrics;
+    return pFace && Measure(pFace, uPixels, dStretch, &kMetrics) ? kMetrics.uCell : 0;
+}
+
+unsigned int GalacticText::InkWidth(const wchar_t* pcText, unsigned int uLength, const char* pcFace,
+                                    unsigned int uPixels, double dStretch, unsigned int uPadding)
+{
+    FT_Face const pFace = spLibrary && pcText && pcFace ? Face(pcFace) : 0;
+    Metrics kMetrics;
+    if (!pFace || !Measure(pFace, uPixels, dStretch, &kMetrics))
     {
-        for (unsigned int x = 0; x < uOutWidth; ++x)
+        return 0;
+    }
+    unsigned int uTotal = 0;
+    for (unsigned int i = 0; i < uLength; ++i)
+    {
+        uTotal += Advance(pFace, kMetrics, pcText[i]) + uPadding;
+    }
+    return uTotal;
+}
+
+bool GalacticText::AddInk(const wchar_t* pcText, unsigned int uLength, const char* pcFace, unsigned int uPixels,
+                          const Ink& kInk, Label* pBase, Label* pShine)
+{
+    memset(pBase, 0, sizeof(*pBase));
+    memset(pShine, 0, sizeof(*pShine));
+    if (!spLibrary || !spPixels || !pcText || !pcFace || uLength > kMaxText)
+    {
+        return false;
+    }
+    FT_Face const pFace = Face(pcFace);
+    Metrics kMetrics;
+    if (!pFace || !Measure(pFace, uPixels, kInk.dStretch, &kMetrics))
+    {
+        return false;
+    }
+    unsigned int auAdvance[kMaxText];
+    unsigned int uTotal = 0;
+    for (unsigned int i = 0; i < uLength; ++i)
+    {
+        auAdvance[i] = Advance(pFace, kMetrics, pcText[i]);
+        uTotal += auAdvance[i] + kInk.uPadding;
+    }
+    const unsigned int w = ((uTotal + 1) / 2) * 2 > 2 ? ((uTotal + 1) / 2) * 2 : 2;
+    const unsigned int h = kMetrics.uCell;
+    const bool bOutline = kInk.bOutline;
+    const bool bEmboss = kInk.bEmboss && !bOutline;
+    const unsigned int dx = bOutline ? 1 : 0;
+    const unsigned int dy = bOutline || kInk.bEmboss ? 1 : 0;
+    const unsigned int uWidth = w + (bOutline ? 2 : bEmboss ? 1 : 0);
+    const unsigned int uHeight = h + (bOutline ? 2 : bEmboss ? 1 : 0);
+    if (uWidth > kAtlasSize || uHeight > kAtlasSize)
+    {
+        return false;
+    }
+    unsigned char* const pucMask = new unsigned char[(size_t)w * h];
+    memset(pucMask, 0, (size_t)w * h);
+    unsigned int uCursor = 0;
+    for (unsigned int i = 0; i < uLength; ++i)
+    {
+        DrawGlyph(pFace, kMetrics, pcText[i], uCursor, auAdvance[i], pucMask, w);
+        uCursor += auAdvance[i] + kInk.uPadding;
+    }
+    const size_t uBytes = (size_t)uWidth * uHeight * 4;
+    unsigned char* const pucRgba = new unsigned char[uBytes];
+    unsigned char* const pucShine = bEmboss ? new unsigned char[uBytes] : 0;
+    memset(pucRgba, 0, uBytes);
+    if (pucShine)
+    {
+        memset(pucShine, 0, uBytes);
+    }
+    double adTop[4];
+    double adBottom[4];
+    for (int c = 0; c < 4; ++c)
+    {
+        adTop[c] = kInk.afTop[c];
+        adBottom[c] = kInk.afBottom[c];
+    }
+    const int n = (int)((double)(float)((double)kInk.uScreenHeight / 600.0) + 0.5);
+    if (bOutline)
+    {
+        OutlineAlpha(pucMask, w, h, pucRgba, uWidth);
+    }
+    else if (bEmboss)
+    {
+        for (unsigned int y = 0; y < h; ++y)
         {
-            const unsigned int uAtX = uX + x;
-            const unsigned int uAtY = uY + y;
-            if (uAtX >= kAtlasSize || uAtY >= kAtlasSize)
+            for (unsigned int x = 0; x < w; ++x)
+            {
+                const unsigned char m = pucMask[(size_t)y * w + x];
+                if (m)
+                {
+                    pucRgba[((size_t)y * uWidth + x) * 4 + 3] = (unsigned char)(m / 2);
+                }
+            }
+        }
+    }
+    for (unsigned int y = 0; y < h; ++y)
+    {
+        for (unsigned int x = 0; x < w; ++x)
+        {
+            const unsigned char m = pucMask[(size_t)y * w + x];
+            if (!m)
             {
                 continue;
             }
-            const unsigned char* const p = &pucRgba[((size_t)y * uOutWidth + x) * 4];
-            spPixels[(size_t)uAtY * kAtlasSize + uAtX] =
-                ((unsigned int)p[3] << 24) | ((unsigned int)p[0] << 16) | ((unsigned int)p[1] << 8) | p[2];
+            const size_t uAt = (((size_t)y + dy) * uWidth + x + dx) * 4;
+            const double t = ((double)(y + dy) + 0.5) / uHeight;
+            const double dAlpha = (adTop[3] + (adBottom[3] - adTop[3]) * t) / 255.0;
+            for (int c = 0; c < 3; ++c)
+            {
+                pucRgba[uAt + c] = Clamp8(m * (adTop[c] + (adBottom[c] - adTop[c]) * t) / 255.0);
+            }
+            pucRgba[uAt + 3] = m;
+            if (pucShine)
+            {
+                unsigned int uMin = 255;
+                if ((int)y < (int)h - n)
+                {
+                    for (int i = 1; i <= n; ++i)
+                    {
+                        const unsigned int uBelow = pucMask[((size_t)y + i) * w + x];
+                        uMin = uBelow < uMin ? uBelow : uMin;
+                    }
+                }
+                const int q = (int)(float)((255.0 - (double)uMin) * 0.2509804);
+                const unsigned char ucShine = Clamp8(q * dAlpha);
+                pucShine[uAt] = pucShine[uAt + 1] = pucShine[uAt + 2] = Clamp8(ucShine * kInk.fShineBright);
+                pucShine[uAt + 3] = ucShine;
+            }
         }
     }
+    delete[] pucMask;
+    for (unsigned int y = 0; y < uHeight; ++y)
+    {
+        const double dAlpha = (adTop[3] + (adBottom[3] - adTop[3]) * ((double)y + 0.5) / uHeight) / 255.0;
+        for (unsigned int x = 0; x < uWidth; ++x)
+        {
+            unsigned char& rucA = pucRgba[((size_t)y * uWidth + x) * 4 + 3];
+            rucA = Clamp8(rucA * dAlpha);
+        }
+    }
+    bool bPlaced = PlaceAndBlit(pucRgba, uWidth, uHeight, pBase);
+    if (bPlaced && pucShine)
+    {
+        bPlaced = PlaceAndBlit(pucShine, uWidth, uHeight, pShine);
+    }
     delete[] pucRgba;
-    pOut->uX = uX;
-    pOut->uY = uY;
-    pOut->uWidth = uOutWidth;
-    pOut->uHeight = uOutHeight;
-    return true;
+    delete[] pucShine;
+    return bPlaced;
 }
 
 RedTexture* GalacticText::End()

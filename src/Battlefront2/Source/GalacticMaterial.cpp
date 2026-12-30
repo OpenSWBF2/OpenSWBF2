@@ -502,6 +502,11 @@ const GalacticMaterial::Counts& GalacticMaterial::GetCounts()
     return skCounts;
 }
 
+RedTexture* GalacticMaterial::White()
+{
+    return spWhite;
+}
+
 RedTexture* GalacticMaterial::LoadTexture(const char* pcName)
 {
     if (!spTextures || !pcName || !pcName[0] || strlen(pcName) >= kKeySize)

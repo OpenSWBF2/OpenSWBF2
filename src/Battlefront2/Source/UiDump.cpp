@@ -42,6 +42,7 @@
 #include "UiSystem.h"
 #include "Battlefront2/Platform/Pc/pcSpawnDisplay.h"
 #include "EawFL/GalacticClock.h"
+#include "EawFL/GalacticConflicts.h"
 #include "EawFL/GalacticEconomy.h"
 #include "EawFL/GalacticFleets.h"
 #include "EawFL/GalacticPolitics.h"
@@ -49,6 +50,7 @@
 #include "EawFL/GalacticRandom.h"
 #include "EawFL/GalacticSim.h"
 #include "EawFL/GalacticTech.h"
+#include "EawFL/GalacticVictory.h"
 #include "PebbleFL/Common/PblHashTable.h"
 #include "RedEngineFL/Graphics/PC/pcDisplayLogic.h"
 #include "RedEngineFL/Graphics/PC/pcDisplaySettings.h"
@@ -3342,6 +3344,12 @@ void EndItem()
 
 FILE* spGalacticJson;
 unsigned int suPressHits;
+bool sbEndPress;
+unsigned int suEndHits;
+int siEndHit = -1;
+bool sbEndHandled;
+int siEndWant = -1;
+char sacEndHit[96];
 
 void Num(FILE* pFile, const char* pcKey, float fValue)
 {
@@ -3484,6 +3492,11 @@ void GalacticRecord(const char* pcWhy)
         Num(pFile, "blackMarket", kPlanet.fBlackMarket);
         Num(pFile, "political", kPlanet.fPolitical);
         Num(pFile, "income", GalacticEconomy::PlanetIncome(i));
+        fputs(",\"destroyed\":", pFile);
+        Bool(pFile, kPlanet.bDestroyed);
+        fputs(",\"station\":", pFile);
+        Str(pFile, kPlanet.uStation != FocDatabase::kNone ? FocDatabase::Name(kPlanet.uStation) : "");
+        fprintf(pFile, ",\"stationLevel\":%d", kPlanet.iStationLevel);
         GalacticQueue(pFile, i, GalacticProduction::kSpace);
         GalacticQueue(pFile, i, GalacticProduction::kGround);
         fputc('}', pFile);
@@ -3512,6 +3525,8 @@ void GalacticRecord(const char* pcWhy)
             fprintf(pFile, ",\"hold\":%u,\"planet\":", kObject.uHold);
             Str(pFile, kObject.uPlanet < GalacticSim::Planets() ? GalacticSim::PlanetName(kObject.uPlanet) : "");
             Num(pFile, "paid", kObject.fPaid);
+            fputs(",\"raiding\":", pFile);
+            Bool(pFile, kObject.bRaiding);
             fputc('}', pFile);
         }
         fputs("],\"leg\":", pFile);
@@ -3537,6 +3552,10 @@ void GalacticRecord(const char* pcWhy)
         }
         fprintf(pFile, "],\"hop\":%u,\"dest\":", kFleet.uHop);
         Str(pFile, kFleet.iDest >= 0 ? GalacticSim::PlanetName((unsigned int)kFleet.iDest) : "");
+        fputs(",\"raid\":", pFile);
+        Str(pFile, kFleet.iRaid >= 0 ? GalacticSim::PlanetName((unsigned int)kFleet.iRaid) : "");
+        fputs(",\"pending\":", pFile);
+        Str(pFile, kFleet.iPendingAbility >= 0 ? GalacticSim::PlanetName((unsigned int)kFleet.iPendingAbility) : "");
         fprintf(pFile, ",\"speed\":%.9g,\"facing\":[%.9g,%.9g,%.9g]}", kFleet.fSpeed, kFleet.afFacing[0],
                 kFleet.afFacing[1], kFleet.afFacing[2]);
     }
@@ -3549,16 +3568,290 @@ void GalacticRecord(const char* pcWhy)
         Str(pFile, GalacticSim::PlanetName(kArrival.uPlanet));
         fprintf(pFile, ",\"frame\":%u}", kArrival.uFrame);
     }
-    fputs("],\"pending\":[", pFile);
-    for (unsigned int p = 0; p < GalacticFleets::Pendings(); ++p)
+    fputs("],\"conflicts\":[", pFile);
+    for (unsigned int c = 0; c < GalacticConflicts::Count(); ++c)
     {
-        const GalacticFleets::Pending& kPending = GalacticFleets::PendingAt(p);
-        Comma(pFile, (int)p);
-        fputs("{\"planet\":", pFile);
-        Str(pFile, GalacticSim::PlanetName(kPending.uPlanet));
-        fprintf(pFile, ",\"fleet\":%u,\"frame\":%u}", kPending.uSerial, kPending.uFrame);
+        const GalacticConflicts::Conflict& kConflict = GalacticConflicts::At(c);
+        Comma(pFile, (int)c);
+        fprintf(pFile, "{\"serial\":%u,\"planet\":", kConflict.uSerial);
+        Str(pFile, GalacticSim::PlanetName(kConflict.uPlanet));
+        fputs(",\"layer\":", pFile);
+        Str(pFile, GalacticConflicts::LayerName(kConflict.uLayer));
+        fputs(",\"admission\":", pFile);
+        Str(pFile, GalacticConflicts::AdmissionName(kConflict.uAdmission));
+        fprintf(pFile, ",\"frame\":%u,\"attacker\":", kConflict.uFrame);
+        Str(pFile, GalacticSim::PlayerName(kConflict.iAttacker));
+        fputs(",\"defender\":", pFile);
+        Str(pFile, GalacticSim::PlayerName(kConflict.iDefender));
+        fprintf(pFile, ",\"fleet\":%d,\"announced\":%s,\"live\":%s}",
+                kConflict.uFleetSerial == GalacticConflicts::kNone ? -1 : (int)kConflict.uFleetSerial,
+                kConflict.bAnnounced ? "true" : "false", kConflict.bLive ? "true" : "false");
     }
-    fprintf(pFile, "],\"fleetPeak\":%u}", GalacticFleets::Peak());
+    fputs("],\"battles\":[", pFile);
+    for (unsigned int r = 0; r < GalacticConflicts::Records(); ++r)
+    {
+        const GalacticConflicts::BattleRecord& kRecord = GalacticConflicts::RecordAt(r);
+        const GalacticAutoResolve::Battle& kBattle = kRecord.kBattle;
+        const unsigned int uA = kBattle.uFirstSide < GalacticAutoResolve::kSides ? kBattle.uFirstSide : 1;
+        Comma(pFile, (int)r);
+        fprintf(pFile, "{\"serial\":%u,\"planet\":", kRecord.uSerial);
+        Str(pFile, GalacticSim::PlanetName(kRecord.uPlanet));
+        fputs(",\"layer\":", pFile);
+        Str(pFile, GalacticConflicts::LayerName(kRecord.uLayer));
+        fputs(",\"admission\":", pFile);
+        Str(pFile, GalacticConflicts::AdmissionName(kRecord.uAdmission));
+        fprintf(pFile, ",\"frame\":%u,\"arbitrated\":%u,\"attacker\":", kRecord.uFrame, kRecord.uArbitrated);
+        Str(pFile, GalacticSim::PlayerName(kRecord.iAttacker));
+        fputs(",\"defender\":", pFile);
+        Str(pFile, GalacticSim::PlayerName(kRecord.iDefender));
+        fputs(",\"sideA\":", pFile);
+        Str(pFile, GalacticSim::PlayerName(kBattle.aiOwner[uA]));
+        fputs(",\"sideB\":", pFile);
+        Str(pFile, GalacticSim::PlayerName(kBattle.aiOwner[1 - uA]));
+        fprintf(pFile, ",\"firstSide\":%d,\"refused\":%u,\"combatants\":[",
+                kBattle.uFirstSide < GalacticAutoResolve::kSides ? (int)kBattle.uFirstSide : -1, kBattle.uRefused);
+        for (unsigned int i = 0; i < kBattle.uCount; ++i)
+        {
+            const GalacticAutoResolve::Combatant& kCombatant = kBattle.akAll[i];
+            Comma(pFile, (int)i);
+            fprintf(pFile, "{\"side\":%u,\"object\":%d,\"type\":", kCombatant.uSide,
+                    kCombatant.uObject == GalacticAutoResolve::kNoObject ? -1 : (int)kCombatant.uObject);
+            Str(pFile, FocDatabase::Name(kCombatant.uType));
+            fputs(",\"original\":", pFile);
+            Str(pFile, FocDatabase::Name(kCombatant.uOriginal));
+            fputs(",\"owner\":", pFile);
+            Str(pFile, GalacticSim::PlayerName(kCombatant.iOwner));
+            fprintf(pFile, ",\"station\":%s,\"transport\":%s,\"hero\":%s,\"base\":%s,\"super\":%s,\"killer\":%s",
+                    kCombatant.bStation ? "true" : "false", kCombatant.bTransport ? "true" : "false",
+                    kCombatant.uHero != FocDatabase::kNone ? "true" : "false", kCombatant.bBase ? "true" : "false",
+                    kCombatant.bSuper ? "true" : "false", kCombatant.bKiller ? "true" : "false");
+            Num(pFile, "power", kCombatant.fPower);
+            fprintf(pFile, ",\"spawnPower\":%.17g,\"parts\":[", kCombatant.dSpawnPower);
+            for (unsigned int k = 0; k < kCombatant.uParts; ++k)
+            {
+                Comma(pFile, (int)k);
+                Str(pFile, FocDatabase::Name(kCombatant.auParts[k]));
+            }
+            fputs("],\"spawns\":[", pFile);
+            for (unsigned int k = 0; k < kCombatant.uSpawns; ++k)
+            {
+                Comma(pFile, (int)k);
+                fputs("{\"type\":", pFile);
+                Str(pFile, FocDatabase::Name(kCombatant.akSpawns[k].uType));
+                fprintf(pFile, ",\"count\":%u}", kCombatant.akSpawns[k].uCount);
+            }
+            fputs("]}", pFile);
+        }
+        fputs("],\"initial\":[", pFile);
+        for (unsigned int s = 0; s < GalacticAutoResolve::kSides; ++s)
+        {
+            Comma(pFile, (int)s);
+            fputc('[', pFile);
+            for (unsigned int k = 0; k < GalacticAutoResolve::kFirstCategory + kBattle.uRows; ++k)
+            {
+                Comma(pFile, (int)k);
+                fprintf(pFile, "%.17g", kBattle.aadInitial[s][k]);
+            }
+            fputc(']', pFile);
+        }
+        const GalacticAutoResolve::Result& kResult = kRecord.kResult;
+        const GalacticAutoResolve::Outcome& kOutcome = kResult.kOutcome;
+        fputs("],\"remaining\":[", pFile);
+        for (unsigned int s = 0; s < GalacticAutoResolve::kSides; ++s)
+        {
+            Comma(pFile, (int)s);
+            fputc('[', pFile);
+            for (unsigned int k = 0; k < GalacticAutoResolve::kFirstCategory + kBattle.uRows; ++k)
+            {
+                Comma(pFile, (int)k);
+                fprintf(pFile, "%.17g", kOutcome.aadRemaining[s][k]);
+            }
+            fputc(']', pFile);
+        }
+        fprintf(pFile, "],\"winnerSide\":%d,\"winner\":", kOutcome.iWinner);
+        Str(pFile, GalacticSim::PlayerName(kBattle.aiOwner[kOutcome.iWinner]));
+        fprintf(pFile, ",\"overrun\":%d,\"shortcut\":%s,\"retreat\":%s,\"superweaponDestroyed\":%s,\"budget\":[",
+                kOutcome.iOverrun, kOutcome.bShortcut ? "true" : "false", kOutcome.bRetreat ? "true" : "false",
+                kOutcome.bSuperweaponDestroyed ? "true" : "false");
+        for (unsigned int s = 0; s < GalacticAutoResolve::kSides; ++s)
+        {
+            Comma(pFile, (int)s);
+            fprintf(pFile, "%.17g", kResult.akSide[s].dBudget);
+        }
+        fprintf(pFile, "],\"drawsRefused\":%u,\"draws\":[", kResult.uDrawsRefused);
+        for (unsigned int d = 0; d < kResult.uDraws; ++d)
+        {
+            const GalacticAutoResolve::Draw& kDraw = kResult.akDraws[d];
+            Comma(pFile, (int)d);
+            fprintf(pFile, "{\"stream\":%u,\"count\":%u,\"pick\":%u,\"object\":%d}", kDraw.uStream, kDraw.uCount,
+                    kDraw.uPick, kDraw.uObject == GalacticAutoResolve::kNoObject ? -1 : (int)kDraw.uObject);
+        }
+        fputs("],\"casualties\":[", pFile);
+        for (unsigned int s = 0; s < GalacticAutoResolve::kSides; ++s)
+        {
+            const GalacticAutoResolve::SideResult& kSide = kResult.akSide[s];
+            Comma(pFile, (int)s);
+            fputc('[', pFile);
+            for (unsigned int c = 0; c < kSide.uCount; ++c)
+            {
+                const GalacticAutoResolve::Casualty& kCasualty = kSide.akList[c];
+                Comma(pFile, (int)c);
+                fprintf(pFile, "{\"object\":%d,\"type\":",
+                        kCasualty.uObject == GalacticAutoResolve::kNoObject ? -1 : (int)kCasualty.uObject);
+                Str(pFile, FocDatabase::Name(kBattle.akAll[kCasualty.uCombatant].uOriginal));
+                fprintf(pFile, ",\"dies\":%s,\"downgrade\":", kCasualty.bDies ? "true" : "false");
+                if (kCasualty.uDowngrade != FocDatabase::kNone)
+                {
+                    Str(pFile, FocDatabase::Name(kCasualty.uDowngrade));
+                }
+                else
+                {
+                    fputs("null", pFile);
+                }
+                fprintf(pFile, ",\"escapes\":%s}", kCasualty.bEscapes ? "true" : "false");
+            }
+            fputc(']', pFile);
+        }
+        fputs("],\"station\":", pFile);
+        if (kResult.uStation != GalacticAutoResolve::kNoObject)
+        {
+            fputs("{\"old\":", pFile);
+            Str(pFile, FocDatabase::Name(kResult.uStationOld));
+            fputs(",\"new\":", pFile);
+            if (kResult.uStationNew != FocDatabase::kNone)
+            {
+                Str(pFile, FocDatabase::Name(kResult.uStationNew));
+            }
+            else
+            {
+                fputs("null", pFile);
+            }
+            fputc('}', pFile);
+        }
+        else
+        {
+            fputs("null", pFile);
+        }
+        fprintf(pFile, ",\"deathsRefused\":%u,\"deaths\":[", kRecord.uDeathsRefused);
+        for (unsigned int d = 0; d < kRecord.uDeaths; ++d)
+        {
+            const GalacticConflicts::Death& kDeath = kRecord.akDeaths[d];
+            Comma(pFile, (int)d);
+            fprintf(pFile, "{\"object\":%u,\"type\":", kDeath.uObject);
+            Str(pFile, FocDatabase::Name(kDeath.uType));
+            fputs(",\"owner\":", pFile);
+            Str(pFile, GalacticSim::PlayerName(kDeath.iOwner));
+            fputs(",\"killer\":", pFile);
+            Str(pFile, GalacticSim::PlayerName(kDeath.iKiller));
+            fputs(",\"planet\":", pFile);
+            Str(pFile, GalacticSim::PlanetName(kDeath.uPlanet));
+            fprintf(pFile, ",\"refused\":%s}", kDeath.bRefused ? "true" : "false");
+        }
+        fprintf(pFile, "],\"bountyRefused\":%u,\"bounty\":[", kRecord.uBountyRefused);
+        for (unsigned int b = 0; b < kRecord.uBounty; ++b)
+        {
+            const GalacticConflicts::Payment& kPayment = kRecord.akBounty[b];
+            Comma(pFile, (int)b);
+            fputs("{\"player\":", pFile);
+            Str(pFile, GalacticSim::PlayerName(kPayment.iPlayer));
+            fprintf(pFile, ",\"object\":%u,\"type\":", kPayment.uObject);
+            Str(pFile, FocDatabase::Name(kPayment.uType));
+            fprintf(pFile, ",\"value\":%.9g}", kPayment.fValue);
+        }
+        fputs("],\"retreating\":", pFile);
+        if (kRecord.iRetreating >= 0)
+        {
+            Str(pFile, GalacticSim::PlayerName(kRecord.iRetreating));
+        }
+        else
+        {
+            fputs("null", pFile);
+        }
+        fprintf(pFile, ",\"retreatsRefused\":%u,\"retreats\":[", kRecord.uRetreatsRefused);
+        for (unsigned int t = 0; t < kRecord.uRetreats; ++t)
+        {
+            const GalacticConflicts::Retreat& kRetreat = kRecord.akRetreats[t];
+            Comma(pFile, (int)t);
+            fprintf(pFile, "{\"fleet\":%u,\"serial\":%u,\"from\":", kRetreat.uFleet, kRetreat.uSerial);
+            Str(pFile, GalacticSim::PlanetName(kRetreat.uFrom));
+            fputs(",\"to\":", pFile);
+            if (kRetreat.uTo < GalacticSim::Planets())
+            {
+                Str(pFile, GalacticSim::PlanetName(kRetreat.uTo));
+            }
+            else
+            {
+                fputs("null", pFile);
+            }
+            fprintf(pFile, ",\"moved\":%s}", kRetreat.bMoved ? "true" : "false");
+        }
+        fputs("],\"bomber\":", pFile);
+        if (kRecord.uBomber != FocDatabase::kNone)
+        {
+            Str(pFile, FocDatabase::Name(kRecord.uBomber));
+        }
+        else
+        {
+            fputs("null", pFile);
+        }
+        fprintf(pFile, ",\"landingsRefused\":%u,\"landed\":[", kRecord.uLandingsRefused);
+        for (unsigned int l = 0; l < kRecord.uLanded; ++l)
+        {
+            Comma(pFile, (int)l);
+            fprintf(pFile, "{\"object\":%u,\"slot\":%u}", kRecord.akLanded[l].uObject, kRecord.akLanded[l].uSlot);
+        }
+        fputs("],\"surplus\":[", pFile);
+        for (unsigned int l = 0; l < kRecord.uSurplus; ++l)
+        {
+            Comma(pFile, (int)l);
+            fprintf(pFile, "{\"object\":%u,\"slot\":%u,\"fleet\":%u}", kRecord.akSurplus[l].uObject,
+                    kRecord.akSurplus[l].uSlot, kRecord.akSurplus[l].uFleet);
+        }
+        fputs("],\"rollback\":[", pFile);
+        for (unsigned int l = 0; l < kRecord.uRollback; ++l)
+        {
+            Comma(pFile, (int)l);
+            fprintf(pFile, "{\"object\":%u,\"slot\":%u,\"fleet\":%u}", kRecord.akRollback[l].uObject,
+                    kRecord.akRollback[l].uSlot, kRecord.akRollback[l].uFleet);
+        }
+        fputs("]}", pFile);
+    }
+    fputs("],\"summaries\":[", pFile);
+    for (unsigned int u = 0; u < GalacticConflicts::Summaries(); ++u)
+    {
+        const GalacticConflicts::Summary& kSummary = GalacticConflicts::SummaryAt(u);
+        Comma(pFile, (int)u);
+        fprintf(pFile, "{\"serial\":%u,\"planet\":", kSummary.uSerial);
+        Str(pFile, GalacticSim::PlanetName(kSummary.uPlanet));
+        fputs(",\"layer\":", pFile);
+        Str(pFile, GalacticConflicts::LayerName(kSummary.uLayer));
+        fprintf(pFile, ",\"frame\":%u,\"winner\":", kSummary.uFrame);
+        Str(pFile, GalacticSim::PlayerName(kSummary.iWinner));
+        fprintf(pFile, ",\"won\":%s,\"bounty\":%.9g", kSummary.bWon ? "true" : "false", kSummary.fBounty);
+        for (unsigned int s = 0; s < 2; ++s)
+        {
+            fputs(s ? "],\"enemy\":[" : ",\"yours\":[", pFile);
+            for (unsigned int k = 0; k < kSummary.auKinds[s]; ++k)
+            {
+                Comma(pFile, (int)k);
+                fputs("{\"type\":", pFile);
+                Str(pFile, FocDatabase::Name(kSummary.aauTypes[s][k]));
+                fprintf(pFile, ",\"count\":%u}", kSummary.aauCounts[s][k]);
+            }
+        }
+        fputs("]}", pFile);
+    }
+    fprintf(pFile, "],\"victory\":{\"found\":%s,\"winner\":", GalacticVictory::Found() ? "true" : "false");
+    Str(pFile, GalacticSim::PlayerName(GalacticVictory::Winner()));
+    fprintf(pFile, ",\"kind\":%d,\"frame\":%u,\"pending\":[",
+            GalacticVictory::Found() ? (int)GalacticVictory::Kind() : -1, GalacticVictory::FoundFrame());
+    if (GalacticVictory::Pending())
+    {
+        fputs("{\"player\":", pFile);
+        Str(pFile, GalacticSim::PlayerName(GalacticVictory::PendingPlayer()));
+        fprintf(pFile, ",\"kind\":%u,\"left\":%d}", GalacticVictory::PendingKind(), GalacticVictory::PendingLeft());
+    }
+    fprintf(pFile, "]},\"fleetPeak\":%u}", GalacticFleets::Peak());
 }
 
 void OpenGalacticRecords()
@@ -4501,9 +4794,13 @@ bool DragPoint(const char* pcArg, bool bTo, float afOut[2])
     {
         eKind = GalacticFleetView::kSpotSlot;
     }
-    else if (bTo && strcmp(acKind, "surface") == 0 && iRead == 2)
+    else if (strcmp(acKind, "surface") == 0 && iRead == 2)
     {
         eKind = GalacticFleetView::kSpotSurface;
+    }
+    else if (bTo && strcmp(acKind, "spot") == 0 && iRead == 3)
+    {
+        eKind = GalacticFleetView::kSpotSpecial;
     }
     GalacticFleetView::Spot kSpot;
     if (eKind == GalacticFleetView::kSpotNone || !GalacticFleetView::FindSpot(eKind, uPlanet, uIndex, &kSpot))
@@ -4528,6 +4825,29 @@ void GalacticFailed(const char* pcVerb, const char* pcWhy)
     sbDragHold = false;
     sbDragHeld = false;
     Finish();
+}
+
+bool PressLanded(const char* pcVerb, bool bRight, unsigned int uHits, int iHit, bool bHandled, int iWant,
+                 const char* pcHit)
+{
+    if (uHits == suPressHits)
+    {
+        GalacticFailed(pcVerb, "the click did not reach the command bar");
+        return false;
+    }
+    if (iHit != iWant)
+    {
+        char acWhy[128];
+        snprintf(acWhy, sizeof(acWhy), "the click landed on %s", pcHit);
+        GalacticFailed(pcVerb, acWhy);
+        return false;
+    }
+    if (!bHandled && !bRight)
+    {
+        GalacticFailed(pcVerb, "the widget is disabled or has no handler");
+        return false;
+    }
+    return true;
 }
 
 bool GalacticNext(const char* pcVerb)
@@ -4739,23 +5059,9 @@ bool RunGalacticStep()
         {
             bool bHandled = false;
             const int iHit = FocUi::LastHit(&bHandled);
-            const int iWant = FocUi::Find(pcArg);
-            char acWhy[128];
-            if (FocUi::Hits() == suPressHits)
+            if (!PressLanded(pcVerb, bRight, FocUi::Hits(), iHit, bHandled, FocUi::Find(pcArg),
+                             iHit >= 0 ? FocUi::At((unsigned int)iHit).acName : "the map"))
             {
-                GalacticFailed(pcVerb, "the click did not reach the command bar");
-                return false;
-            }
-            if (iHit != iWant)
-            {
-                snprintf(acWhy, sizeof(acWhy), "the click landed on %s",
-                         iHit >= 0 ? FocUi::At((unsigned int)iHit).acName : "the map");
-                GalacticFailed(pcVerb, acWhy);
-                return false;
-            }
-            if (!bHandled && !bRight)
-            {
-                GalacticFailed(pcVerb, "the widget is disabled or has no handler");
                 return false;
             }
         }
@@ -4766,17 +5072,24 @@ bool RunGalacticStep()
             GalacticFailed(pcVerb, "no mouse device");
             return false;
         }
+        const bool bHeldPoint = !bClick && sbDragHeld;
         if (suStepPhase == 0)
         {
             pMouse->SetCursorPos(iX, iY);
-            RedInputManager::SetSyntheticButton(uButton, bClick);
+            if (!bHeldPoint)
+            {
+                RedInputManager::SetSyntheticButton(uButton, bClick);
+            }
             if (bClick)
             {
                 ++suStepPhase;
                 return false;
             }
         }
-        RedInputManager::SetSyntheticButton(uButton, false);
+        if (!bHeldPoint)
+        {
+            RedInputManager::SetSyntheticButton(uButton, false);
+        }
         return GalacticNext(pcVerb);
     }
     if (strcmp(pcVerb, "drag") == 0)
@@ -4787,14 +5100,31 @@ bool RunGalacticStep()
             GalacticFailed(pcVerb, "no mouse device");
             return false;
         }
-        if (strcmp(pcArg, "release") == 0)
+        if (strncmp(pcArg, "release", 7) == 0 && (pcArg[7] == 0 || pcArg[7] == ' '))
         {
             if (!sbDragHeld)
             {
                 GalacticFailed(pcVerb, "release needs a held drag");
                 return false;
             }
-            if (suStepPhase == 0)
+            const char* pcEnd = pcArg + 7;
+            while (*pcEnd == ' ')
+            {
+                ++pcEnd;
+            }
+            if (suStepPhase == 0 && *pcEnd)
+            {
+                float afEnd[2];
+                if (!DragPoint(pcEnd, true, afEnd))
+                {
+                    GalacticFailed(pcVerb, "the release end is unknown or hidden");
+                    return false;
+                }
+                pMouse->SetCursorPos((int)afEnd[0], (int)afEnd[1]);
+                ++suStepPhase;
+                return false;
+            }
+            if (suStepPhase == 0 || (suStepPhase == 1 && *pcEnd))
             {
                 RedInputManager::SetSyntheticButton(0, false);
                 ++suStepPhase;
@@ -4826,14 +5156,15 @@ bool RunGalacticStep()
             if (bBad)
             {
                 GalacticFailed(pcVerb, "needs <from> <to> [ctrl] [hold] or release: widget:<name>, "
-                                       "cell:<name>, stack:<planet>:<icon>, planet:<name>, and for <to> also slot:<planet>:<n> or "
-                                       "surface:<planet>; a held drag must be released first");
+                                       "cell:<name>, stack:<planet>:<icon>, surface:<planet>, planet:<name>, and for <to> also "
+                                       "slot:<planet>:<n> or spot:<planet>:<code>; a held drag must be released first");
                 return false;
             }
             char acPlanet[96] = {};
             char acName[64] = {};
             const char* const pcAt = strncmp(acTo, "slot:", 5) == 0      ? acTo + 5
                                      : strncmp(acTo, "surface:", 8) == 0 ? acTo + 8
+                                     : strncmp(acTo, "spot:", 5) == 0    ? acTo + 5
                                                                          : 0;
             if (pcAt && sscanf(pcAt, "%63[^: ]", acName) == 1)
             {
@@ -4975,13 +5306,9 @@ bool RunGalacticStep()
         {
             char acDomain[16];
             if (sscanf(pcArg, "%15s %d %c", acDomain, &iValue, &cExtra) != 2 || iValue < 0 ||
-                iValue >= GalacticProduction::kMaxQueueCap ||
                 (strcmp(acDomain, "space") != 0 && strcmp(acDomain, "ground") != 0))
             {
-                char acWhy[80];
-                snprintf(acWhy, sizeof(acWhy), "needs space or ground and an entry index from 0 to %d",
-                         GalacticProduction::kMaxQueueCap - 1);
-                GalacticFailed(pcVerb, acWhy);
+                GalacticFailed(pcVerb, "needs space or ground and an entry index of 0 or more");
                 return false;
             }
             const GalacticProduction::Domain eDomain =
@@ -5021,9 +5348,21 @@ void Tick(bool bMission)
     }
     if (GalacticRun() || sbGalacticHandoff)
     {
-        if (seStep == STEP_STEPS && suStepIndex > suGalacticSteps && !bMission)
+        const bool bLastPress = seStep == STEP_STEPS && suStepIndex == suGalacticSteps && suStepPhase == 1 &&
+                                strcmp(sakGalacticSteps[suStepIndex - 1].acVerb, "press") == 0;
+        if (seStep == STEP_STEPS && (suStepIndex > suGalacticSteps || bLastPress) && !bMission)
         {
-            LOG(LogCore, Inform, "UiDump galactic returned to state %08x", GameState::GetState());
+            if (bLastPress && (!sbEndPress || !PressLanded("press", false, suEndHits, siEndHit, sbEndHandled,
+                                                           siEndWant, sacEndHit)))
+            {
+                if (!sbEndPress)
+                {
+                    GalacticFailed("press", "the galactic state ended before its widgets were read");
+                }
+                return;
+            }
+            LOG(LogCore, Inform, "UiDump galactic returned to state %08x%s", GameState::GetState(),
+                bLastPress ? " on the last press" : "");
             SetStatus(saItems[suCur], "ok", 0);
             Finish();
             return;
@@ -5245,6 +5584,11 @@ void TickGalactic()
 
 void EndGalacticWidgets()
 {
+    sbEndPress = seStep == STEP_STEPS && suStepIndex >= 1 && suStepIndex <= suGalacticSteps;
+    suEndHits = FocUi::Hits();
+    siEndHit = FocUi::LastHit(&sbEndHandled);
+    siEndWant = sbEndPress ? FocUi::Find(sakGalacticSteps[suStepIndex - 1].acArg) : -1;
+    strlcpy(sacEndHit, siEndHit >= 0 ? FocUi::At((unsigned int)siEndHit).acName : "the map", sizeof(sacEndHit));
     if (spGalacticWidgets && !sbWidgetsEnded)
     {
         GalacticWidgets("end", -1);
