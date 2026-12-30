@@ -109,6 +109,7 @@ void Remove(unsigned int uObject, unsigned int uPlanet)
 {
     GalacticSim::SimObject& kObject = GalacticSim::EditObject(uObject);
     kObject.bAlive = false;
+    GalacticSim::DropLayout(uObject);
     if (kObject.uFleet != GalacticFleets::kNoFleet)
     {
         GalacticFleets::Remove(kObject.uFleet, uObject);

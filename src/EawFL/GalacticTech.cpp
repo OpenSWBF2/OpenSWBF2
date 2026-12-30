@@ -355,6 +355,7 @@ void Leave(unsigned int uHero, float fSeconds)
 {
     GalacticSim::SimObject& kObject = GalacticSim::EditObject(uHero);
     kObject.bAlive = false;
+    GalacticSim::DropLayout(uHero);
     const long long iReturn = (long long)GalacticClock::ModeFrame() + GalacticProduction::Frames(fSeconds);
     kObject.iReturnFrame = iReturn > 2147483647LL ? 2147483647 : (int)iReturn;
 }

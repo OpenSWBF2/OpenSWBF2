@@ -317,13 +317,13 @@ unsigned int TypeSlot(unsigned int uPlanet)
     return uPlanet;
 }
 
-void CaptureBonus(unsigned int uPlanet, int iPlayer)
+int CaptureBonus(unsigned int uPlanet, int iPlayer)
 {
     const GalacticSim::SimPlanet& kPlanet = GalacticSim::Planet(uPlanet);
     if (iPlayer < 0 || kPlanet.bDestroyed ||
         !FocDatabase::GetBool(GalacticSim::Player((unsigned int)iPlayer).uFaction, "Is_Playable", false))
     {
-        return;
+        return -1;
     }
     GalacticSim::SimPlayer& kPlayer = GalacticSim::EditPlayer((unsigned int)iPlayer);
     const unsigned int uSlot = TypeSlot(uPlanet);
@@ -331,7 +331,7 @@ void CaptureBonus(unsigned int uPlanet, int iPlayer)
     {
         EawLog("galactic capture %s %s: this planet type was captured before, no bonus", PlanetName(uPlanet),
                PlayerName(iPlayer));
-        return;
+        return -1;
     }
     kPlayer.abCaptured[uSlot] = true;
     const double dBonus = JsMath::Trunc(FocDatabase::GetFloat(kPlanet.uType, "Planet_Capture_Bonus_Reward", 0.0f));
@@ -341,6 +341,7 @@ void CaptureBonus(unsigned int uPlanet, int iPlayer)
     }
     EawLog("galactic capture %s %s bonus %.9g credits %.9g", PlanetName(uPlanet), PlayerName(iPlayer), dBonus,
            kPlayer.fCredits);
+    return (int)dBonus;
 }
 }
 
@@ -646,6 +647,7 @@ void GalacticPolitics::Service(unsigned int uPlanet)
             EawLog("galactic event story_political_control %s owner %s control %d", PlanetName(uPlanet),
                    PlayerName(kPlanet.iOwner), (int)kPlanet.fControl);
         }
+        GalacticSim::ClearLayout(uPlanet);
         GalacticEconomy::Rebind(uPlanet, iOldOwner, kPlanet.iOwner);
         GalacticEconomy::RefreshCaps();
         EawLog("galactic event story_conquer %s owner %s", PlanetName(uPlanet), PlayerName(kPlanet.iOwner));
@@ -663,7 +665,13 @@ void GalacticPolitics::Service(unsigned int uPlanet)
     {
         CorruptionTransitions(uPlanet, iOldOwner, kPlanet.iOwner);
         GalacticScoring::PlanetFactionChange(uPlanet, kPlanet.iOwner, iOldOwner);
-        CaptureBonus(uPlanet, kPlanet.iOwner);
+        GalacticSim::Notice kNotice = {};
+        kNotice.uKind = GalacticSim::kNoticeOwner;
+        kNotice.uPlanet = uPlanet;
+        kNotice.iFrom = iOldOwner;
+        kNotice.iTo = kPlanet.iOwner;
+        kNotice.iBonus = CaptureBonus(uPlanet, kPlanet.iOwner);
+        GalacticSim::Notify(kNotice);
         GalacticSim::Emit("owner");
     }
 }

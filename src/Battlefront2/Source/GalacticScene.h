@@ -3,6 +3,8 @@
 #include "GalacticMaterial.h"
 #include "EawFL/FocCampaign.h"
 
+class RedTexture;
+
 namespace GalacticScene
 {
 struct Stats
@@ -32,4 +34,5 @@ void SetZoom(float fBlend, float fLight);
 int AddModel(const char* pcName);
 void DrawModel(int iModel, const GalacticMath::Matrix& kRoot, const float afTeam[3]);
 float PlanetExtentX(unsigned int uPlanet);
+RedTexture* Portrait(unsigned int uPlanet, unsigned int uSize);
 }

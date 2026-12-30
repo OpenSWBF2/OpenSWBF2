@@ -42,6 +42,7 @@ struct Widget
     bool bVisible;
     bool bEnabled;
     bool bSelected;
+    bool bHovered;
     wchar_t acText[64];
     FocDatabase::Object uType;
     float fPrice;
@@ -68,6 +69,9 @@ struct MeshLayout
     unsigned int uArtTriangles;
     RedTexture* pTexture;
     float afTint[4];
+    bool bAdditive;
+    bool bOpaque;
+    float afScroll[2];
 };
 
 bool Build(unsigned int uWidth, unsigned int uHeight, int iLocalPlayer);
@@ -83,8 +87,15 @@ const char* KindName(unsigned int uKind);
 int Find(const char* pcName);
 void SetText(int iWidget, const wchar_t* pcText);
 void SetVisible(int iWidget, bool bVisible);
+void SetAbove(int iWidget);
+void SetLayer(unsigned int uFirst, unsigned int uEnd);
+void ClearLayer();
 void SetEnabled(int iWidget, bool bEnabled);
 void SetSelected(int iWidget, bool bSelected);
+void SetHovered(int iWidget);
+int Hovered();
+bool Covers(int iX, int iY);
+bool HelpOrigin(float afOut[2]);
 const unsigned int kFilterCredits = 1;
 const unsigned int kFilterLevels = 2;
 const unsigned int kFilterStatus = 4;
@@ -129,6 +140,7 @@ void Draw(unsigned int uWidth, unsigned int uHeight);
 bool HitTest(int iX, int iY, int iButton, int* piWidget, bool* pbHandled);
 unsigned int Rows();
 const GalacticTech::SliceOption& Row(unsigned int uRow);
+int HoverRow(int iX, int iY, int* piWidget);
 }
 
 namespace FocUiFleet
@@ -138,9 +150,11 @@ void Update();
 void Draw(unsigned int uWidth, unsigned int uHeight);
 void Release();
 bool Shown();
+int Planet();
 int CellFleet(int iWidget);
 unsigned int CellObjects(int iWidget, unsigned int* puOut, unsigned int uMax);
-bool Press(int iWidget, float fX, float fY, bool bCtrl);
+bool Press(int iWidget, float fX, float fY, bool bCtrl, bool bShift);
+void Hover(int iWidget);
 void Drag(float fX, float fY, bool bReleased, bool bCancel);
 bool Dragging();
 void RightClick(int iWidget, float fX, float fY);

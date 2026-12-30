@@ -716,6 +716,7 @@ void Die(unsigned int uObject, int iKiller, unsigned int uPlanet, bool bPaid)
         PayBounty(uObject, iKiller, uPlanet);
     }
     kObject.bAlive = false;
+    GalacticSim::DropLayout(uObject);
     if (kObject.uFleet != GalacticFleets::kNoFleet)
     {
         GalacticFleets::Remove(kObject.uFleet, uObject);

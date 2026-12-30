@@ -185,6 +185,11 @@ void GalacticClock::SetDriverHold(bool bHold)
     LogChange(bHold ? "driver hold" : "driver release");
 }
 
+bool GalacticClock::DriverHeld()
+{
+    return sbDriverHold;
+}
+
 unsigned long long GalacticClock::FedMicroseconds()
 {
     return suFed;

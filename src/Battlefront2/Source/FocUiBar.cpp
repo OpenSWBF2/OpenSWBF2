@@ -5,6 +5,7 @@
 #include <wchar.h>
 
 #include "FocUi.h"
+#include "FocUiLog.h"
 #include "FocUiStyle.h"
 #include "GalacticMarkers.h"
 #include "GalacticMaterial.h"
@@ -81,8 +82,8 @@ Icon skPop;
 float safPopOffset[2];
 float safPipGap[2];
 float safPipAt[2];
-Icon sakPlay[2];
-Icon sakFast[2];
+Icon sakPlay[3];
+Icon sakFast[3];
 Icon sakAllegiance[5];
 unsigned int suAllegiances;
 float safAllegianceOffset[2];
@@ -92,7 +93,7 @@ const unsigned int kFilters = 4;
 const unsigned int kauFilterBits[kFilters] = { FocUi::kFilterCredits, FocUi::kFilterLevels, FocUi::kFilterStatus,
                                                FocUi::kFilterHeroes };
 int saiFilter[kFilters] = { -1, -1, -1, -1 };
-Icon saakFilter[kFilters][2];
+Icon saakFilter[kFilters][3];
 unsigned int suFilters;
 
 void TokenIcon(const char* pcComponent, const char* pcTag, unsigned int uIndex, bool bAllNodes, Icon* pOut)
@@ -106,12 +107,13 @@ void TokenIcon(const char* pcComponent, const char* pcTag, unsigned int uIndex, 
     }
 }
 
-void ButtonArt(const char* pcComponent, Icon akArt[2])
+void ButtonArt(const char* pcComponent, Icon akArt[3])
 {
     char acName[96];
     const bool bIcon = FocUiStyle::TextureName(pcComponent, "Icon_Texture_Name", 0, acName, sizeof(acName));
     TokenIcon(pcComponent, bIcon ? "Icon_Texture_Name" : "Icon_Alternate_Texture_Name", 0, true, &akArt[0]);
     TokenIcon(pcComponent, "Selected_Texture_Name", 0, true, &akArt[1]);
+    TokenIcon(pcComponent, "Mouse_Over_Texture_Name", 0, true, &akArt[2]);
 }
 
 void ReadStyle(unsigned int uId)
@@ -262,6 +264,14 @@ void PlayPause(int, int iButton)
     }
 }
 
+void DroidHelp(int, int iButton)
+{
+    if (iButton == 0)
+    {
+        FocUiLog::Open(FocUiLog::Current());
+    }
+}
+
 void FastForward(int, int iButton)
 {
     if (iButton != 0)
@@ -331,15 +341,26 @@ void DrawCentred(const GalacticMath::Matrix& kScreen, const Icon& kIcon, const f
     DrawIcon(kScreen, kIcon, fX, fY, fW, fH, uColor, bAdditive);
 }
 
-void DrawButton(const GalacticMath::Matrix& kScreen, int iWidget, const Icon akArt[2], bool bSelected)
+void DrawButton(const GalacticMath::Matrix& kScreen, int iWidget, const Icon akArt[3], bool bSelected)
 {
     if (iWidget < 0 || !FocUi::At((unsigned int)iWidget).bVisible)
     {
         return;
     }
-    const int* const r = FocUi::At((unsigned int)iWidget).aiRect;
-    const Icon& kArt = akArt[bSelected && akArt[1].bLoaded ? 1 : 0];
+    const FocUi::Widget& w = FocUi::At((unsigned int)iWidget);
+    const int* const r = w.aiRect;
+    const bool bOver = w.bHovered && w.bEnabled && akArt[2].bLoaded;
+    const bool bSwap = FocUiStyle::Yes(w.acName, "Swap_Texture");
+    const Icon& kArt = bOver && bSwap ? akArt[2] : akArt[bSelected && akArt[1].bLoaded ? 1 : 0];
     DrawIcon(kScreen, kArt, (float)r[0], (float)r[1], (float)r[2], (float)r[3], 0xFFFFFFFFu, false);
+    if (bOver && !bSwap)
+    {
+        float afOffset[2] = { 0.0f, 0.0f };
+        Floats(w.acName, "Mouse_Over_Offset", afOffset, 2);
+        const float s = FocUi::Scale();
+        DrawIcon(kScreen, akArt[2], (float)r[0] + afOffset[0] * s, (float)r[1] - afOffset[1] * s, (float)r[2],
+                 (float)r[3], 0xFFFFFFFFu, true);
+    }
 }
 
 void BuildText(unsigned int uWidth, unsigned int uHeight)
@@ -411,6 +432,7 @@ void FocUiBar::Build()
     ButtonArt("b_fast_forward", sakFast);
     FocUi::SetHandler(siPlay, PlayPause);
     FocUi::SetHandler(siFast, FastForward);
+    FocUi::SetHandler(FocUi::Find("b_droid_help"), DroidHelp);
     FocUi::SetVisible(FocUi::Find("b_scroll_left"), false);
     FocUi::SetVisible(FocUi::Find("b_scroll_right"), false);
     suFilters = 0;

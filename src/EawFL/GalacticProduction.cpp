@@ -1624,6 +1624,14 @@ bool ServiceFront(unsigned int uPlanet, Domain eDomain, bool bStarbaseBlocked)
         const Entry kCancelled = RemoveAt(pQueue, puLength, 0, true);
         Tell(GalacticProduction::kEventCancel, uPlanet, eDomain, kCancelled,
              eKind == kKindStarbase ? " front blocked by a fleet in orbit" : " front without its station owner");
+        if (eKind == kKindStarbase)
+        {
+            GalacticSim::Notice kNotice = {};
+            kNotice.uKind = GalacticSim::kNoticeInterrupted;
+            kNotice.uPlanet = uPlanet;
+            kNotice.iPlayer = kCancelled.iPlayer;
+            GalacticSim::Notify(kNotice);
+        }
         return false;
     }
     const int iRemaining = Remaining(kFront);

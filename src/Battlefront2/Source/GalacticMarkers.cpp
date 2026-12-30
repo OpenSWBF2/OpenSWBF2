@@ -87,6 +87,10 @@ struct Mark
     double dValue;
     bool bIncome;
     unsigned int uLevel;
+    float afLabelRect[4];
+    bool bLabelDrawn;
+    float afWeatherRect[4];
+    bool bWeatherDrawn;
 };
 
 Mark* spMarks;
@@ -430,12 +434,17 @@ int PipCap(float fAuthored, float fMax)
     return fCap > 0.0f ? (int)ceilf(fCap) : 0;
 }
 
-void PipCounts(const FocCampaign::Start& kStart, unsigned int uPlanet, int aiCounts[2], int aiCaps[2])
+void PipCounts(const FocCampaign::Start& kStart, unsigned int uPlanet, int aiCounts[2], int aiCaps[2],
+               bool abKnown[2] = 0)
 {
     const FocDatabase::Object uType = kStart.akPlanets[uPlanet].uType;
     aiCaps[0] = PipCap(FocDatabase::GetFloat(uType, "Max_Space_Base", 5.0f), 5.0f);
     aiCaps[1] = PipCap(FocDatabase::GetFloat(uType, "Special_Structures_Land", 3.0f), 9.0f);
     aiCounts[0] = aiCounts[1] = 0;
+    if (abKnown)
+    {
+        abKnown[0] = abKnown[1] = false;
+    }
     if (!GalacticSim::Running() || uPlanet >= GalacticSim::Planets())
     {
         return;
@@ -485,6 +494,11 @@ void PipCounts(const FocCampaign::Start& kStart, unsigned int uPlanet, int aiCou
                            (float)iSpaceLevel >= fMinLevel);
     aiCounts[0] = bSpace ? iSpaceLevel : 0;
     aiCounts[1] = bGround ? iGroundCount : 0;
+    if (abKnown)
+    {
+        abKnown[0] = bSpace;
+        abKnown[1] = bGround;
+    }
 }
 
 void LoadRing()
@@ -686,6 +700,61 @@ void GalacticMarkers::ScreenQuad(float fX, float fY, float fW, float fH, const f
     Quad(fX, fY, fW, fH, afUv, uColor, pOut);
 }
 
+int GalacticMarkers::PickLabel(float fX, float fY)
+{
+    for (unsigned int i = suMarks; i-- > 0;)
+    {
+        const float* const r = spMarks[i].afLabelRect;
+        if (spMarks[i].bLabelDrawn && fX >= r[0] && fY >= r[1] && fX < r[0] + r[2] && fY < r[1] + r[3])
+        {
+            return (int)i;
+        }
+    }
+    return -1;
+}
+
+int GalacticMarkers::PickWeather(float fX, float fY)
+{
+    for (unsigned int i = 0; i < suMarks; ++i)
+    {
+        const float* const r = spMarks[i].afWeatherRect;
+        if (spMarks[i].bWeatherDrawn && fabsf(r[0] + r[2] * 0.5f - fX) <= r[2] * 0.5f &&
+            fabsf(r[1] + r[3] * 0.5f - fY) <= r[3] * 0.5f)
+        {
+            return (int)i;
+        }
+    }
+    return -1;
+}
+
+void GalacticMarkers::Pips(unsigned int uPlanet, int aiCounts[2], int aiCaps[2])
+{
+    aiCounts[0] = aiCounts[1] = aiCaps[0] = aiCaps[1] = 0;
+    if (spStart && uPlanet < suMarks)
+    {
+        PipCounts(*spStart, uPlanet, aiCounts, aiCaps);
+    }
+}
+
+void GalacticMarkers::LevelsKnown(unsigned int uPlanet, bool* pbSpace, bool* pbGround)
+{
+    bool abKnown[2] = {false, false};
+    if (spStart && uPlanet < suMarks)
+    {
+        int aiCounts[2];
+        int aiCaps[2];
+        PipCounts(*spStart, uPlanet, aiCounts, aiCaps, abKnown);
+    }
+    *pbSpace = abKnown[0];
+    *pbGround = abKnown[1];
+}
+
+double GalacticMarkers::VisibleIncome(unsigned int uPlanet, bool* pbKnown)
+{
+    *pbKnown = false;
+    return spStart && uPlanet < suMarks ? CreditValue(*spStart, uPlanet, pbKnown) : 0.0;
+}
+
 const char* GalacticMarkers::Owner(const FocCampaign::Start& kStart, unsigned int uPlanet)
 {
     return GalacticSim::Running() ? GalacticSim::OwnerName(uPlanet) : kStart.akPlanets[uPlanet].pcOwner;
@@ -810,7 +879,9 @@ void GalacticMarkers::Draw(const GalacticMath::Matrix& kViewProjection, unsigned
     const float fAtlas = (float)GalacticText::kAtlasSize;
     for (unsigned int i = 0; i < suMarks; ++i)
     {
-        const Mark& kMark = spMarks[i];
+        Mark& kMark = spMarks[i];
+        kMark.bLabelDrawn = false;
+        kMark.bWeatherDrawn = false;
         float afPoint[2];
         if (!kMark.bShow || !Project(kViewProjection, kMark.afPos, uWidth, uHeight, afPoint))
         {
@@ -844,6 +915,11 @@ void GalacticMarkers::Draw(const GalacticMath::Matrix& kViewProjection, unsigned
             Quad(fX, fY, fW, fH, afUv, 0xFFFFFFFFu, akQuad);
             GalacticMaterial::DrawPrims(false, false, GalacticMaterial::PrimLinear, kScreen, pText, akQuad, 2);
             ++skStats.uLabelsDrawn;
+            kMark.afLabelRect[0] = fX;
+            kMark.afLabelRect[1] = fY;
+            kMark.afLabelRect[2] = fW;
+            kMark.afLabelRect[3] = fH;
+            kMark.bLabelDrawn = true;
         }
         if (bCredits && kMark.bValue && pText)
         {
@@ -910,6 +986,11 @@ void GalacticMarkers::Draw(const GalacticMath::Matrix& kViewProjection, unsigned
             Quad(cx - fW * 0.5f, cy - fH * 0.5f, fW, fH, kMark.afWeatherUv, 0xFFFFFFFFu, akQuad);
             GalacticMaterial::DrawPrims(false, false, GalacticMaterial::PrimLinear, kScreen, spIcons, akQuad, 2);
             ++skStats.uWeatherDrawn;
+            kMark.afWeatherRect[0] = cx - fW * 0.5f;
+            kMark.afWeatherRect[1] = cy - fH * 0.5f;
+            kMark.afWeatherRect[2] = fW;
+            kMark.afWeatherRect[3] = fH;
+            kMark.bWeatherDrawn = true;
         }
     }
     if (skStats.uWeatherDrawn != suWeatherLogged)

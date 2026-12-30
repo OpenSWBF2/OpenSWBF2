@@ -177,6 +177,7 @@ void FocUiStyle::ReadStyle(const char* pcName, bool bSecondary, Style* pOut)
     }
     pOut->iAlign = Yes(pcName, "Left_Justified") ? 1 : Yes(pcName, "Right_Justified") ? 2 : 0;
     pOut->bOutline = Yes(pcName, "Text_Outline");
+    pOut->bEmboss = Yes(pcName, "Text_Emboss");
     Floats(pcName, bSecondary ? "Text_Offset2" : "Text_Offset", pOut->afOffset, 2);
     for (int i = 0; i < 2; ++i)
     {
@@ -209,7 +210,8 @@ bool FocUiStyle::AddTextAt(const wchar_t* pcText, unsigned int uLength, const St
         {
             continue;
         }
-        return GalacticText::Add(pcText, uLength, kStyle.acFace, uPixels, kStyle.bOutline, afInk, pOut);
+        return GalacticText::Add(pcText, uLength, kStyle.acFace, uPixels, kStyle.bOutline, afInk, pOut,
+                                 kStyle.bEmboss, uHeight);
     }
 }
 
@@ -234,4 +236,20 @@ void FocUiStyle::DrawLabel(const GalacticMath::Matrix& kScreen, RedTexture* pTex
     GalacticMarkers::ScreenQuad(floorf(fX + 0.5f), floorf(fY + 0.5f), fW, fH, afUv,
                                 GalacticMaterial::Color(1.0f, 1.0f, 1.0f, fAlpha), akQuad);
     GalacticMaterial::DrawPrims(false, false, GalacticMaterial::PrimLinear, kScreen, pText, akQuad, 2);
+    DrawShine(kScreen, pText, kLabel, floorf(fX + 0.5f), floorf(fY + 0.5f), fW, fH, fAlpha);
+}
+
+void FocUiStyle::DrawShine(const GalacticMath::Matrix& kScreen, RedTexture* pText, const GalacticText::Label& kLabel,
+                           float fX, float fY, float fW, float fH, float fAlpha)
+{
+    if (!pText || !kLabel.bShine)
+    {
+        return;
+    }
+    const float fAtlas = (float)GalacticText::kAtlasSize;
+    const float afUv[4] = { kLabel.uShineX / fAtlas, kLabel.uShineY / fAtlas,
+                            (kLabel.uShineX + kLabel.uWidth) / fAtlas, (kLabel.uShineY + kLabel.uHeight) / fAtlas };
+    GalacticMaterial::PrimVertex akQuad[6];
+    GalacticMarkers::ScreenQuad(fX, fY, fW, fH, afUv, GalacticMaterial::Color(fAlpha, fAlpha, fAlpha, 1.0f), akQuad);
+    GalacticMaterial::DrawPrims(true, false, GalacticMaterial::PrimLinear, kScreen, pText, akQuad, 2);
 }

@@ -47,6 +47,8 @@ struct Gui
     float afOrigin[2];
     bool bCentred;
     bool bScreen;
+    bool bWanted;
+    bool bAbove;
 };
 
 Widget* saWidgets;
@@ -54,6 +56,9 @@ Gui* saGui;
 FocUi::Handler* sapfnHandler;
 unsigned int suWidgets;
 unsigned int suCap;
+bool sbLayer;
+unsigned int suLayerFirst;
+unsigned int suLayerEnd;
 unsigned int suDropped;
 unsigned int suDroppedDraws;
 DrawSub saDraws[kMaxDraws];
@@ -75,6 +80,9 @@ unsigned int suBones;
 unsigned int suCycles;
 unsigned int suHits;
 int siLastHit = -1;
+int siHovered = -1;
+float safHelp[2];
+bool sbHelp;
 bool sbLastHandled;
 unsigned char* spMask;
 unsigned int suMaskW;
@@ -324,6 +332,11 @@ unsigned int KindOf(const char* pcName, FocDatabase::Node uComponent)
     return FocUi::kButton;
 }
 
+bool UnderLayer(unsigned int u)
+{
+    return sbLayer && (u < suLayerFirst || u >= suLayerEnd) && !saGui[u].bAbove;
+}
+
 int AddWidget(const char* pcName, unsigned int uKind, const float afRect[4], const float afOrigin[2], bool bVisible,
               bool bCentred)
 {
@@ -338,12 +351,14 @@ int AddWidget(const char* pcName, unsigned int uKind, const float afRect[4], con
     k = skEmpty;
     strncpy(k.acName, pcName, sizeof(k.acName) - 1);
     k.uKind = uKind;
-    k.bVisible = bVisible;
     k.bEnabled = true;
     memcpy(saGui[u].afRect, afRect, sizeof(saGui[u].afRect));
     memcpy(saGui[u].afOrigin, afOrigin, sizeof(saGui[u].afOrigin));
     saGui[u].bCentred = bCentred;
     saGui[u].bScreen = false;
+    saGui[u].bWanted = bVisible;
+    saGui[u].bAbove = false;
+    k.bVisible = bVisible && !UnderLayer(u);
     sapfnHandler[u] = 0;
     return (int)u;
 }
@@ -505,6 +520,15 @@ void ArtOf(const FocAlo::Model& kModel, const FocAlo::Mesh& kMesh, const double*
     if (!pLast || !SubUsable(*pLast))
     {
         return;
+    }
+    const GalacticMaterial::Effect eEffect = GalacticMaterial::Classify(pLast->kShader);
+    pOut->bAdditive = GalacticMaterial::Additive(eEffect);
+    pOut->bOpaque = GalacticMaterial::Opaque(eEffect);
+    const FocAlo::Param* const pScroll = SubParam(kModel, *pLast, "UVScrollRate");
+    if (pScroll && pScroll->uType == FocAlo::ParamFloat4)
+    {
+        pOut->afScroll[0] = pScroll->afValue[0];
+        pOut->afScroll[1] = pScroll->afValue[1];
     }
     pOut->pTexture = SubTexture(kModel, *pLast);
     pOut->pArt = (PrimVertex*)EawAlloc(sizeof(PrimVertex) * (pLast->uIndices / 3 * 3 + 3));
@@ -861,11 +885,23 @@ bool FocUi::Build(unsigned int uWidth, unsigned int uHeight, int iLocalPlayer)
     suVertices = uAt;
     SortDraws();
     BuildMask(afPlate[0], afPlate[1]);
+    sbHelp = false;
+    for (unsigned int b = 0; b < kModel.uBones && !sbHelp; ++b)
+    {
+        if (FocAlo::EqualNoCase(kModel.pBones[b].kName, "TEXT_GALACTIC_HELP"))
+        {
+            const double* const m = BoneMatrix(kModel, (int)b);
+            safHelp[0] = (float)m[3];
+            safHelp[1] = (float)m[7];
+            sbHelp = true;
+        }
+    }
     const unsigned int uMeshes = kModel.uMeshes;
     FocAlo::Free(&kModel);
     FreeBones();
     sbBuilt = true;
     sbLogged = false;
+    siHovered = -1;
     PlaceWidgets(uWidth, uHeight);
     LOG(LogEaw, Inform,
         "focui: shell %s (%s) meshes %u bones %u, faceplate %s ALT%d for %s, draws %u (dropped %u) triangles %u, "
@@ -892,6 +928,7 @@ void FocUi::Release()
     EawFree(sapfnHandler);
     saWidgets = 0;
     saGui = 0;
+    sbLayer = false;
     sapfnHandler = 0;
     suWidgets = 0;
     suCap = 0;
@@ -899,6 +936,8 @@ void FocUi::Release()
     suDroppedDraws = 0;
     suDraws = 0;
     suCycles = 0;
+    siHovered = -1;
+    sbHelp = false;
     sbBuilt = false;
     FocUiSlice::Release();
 }
@@ -1036,6 +1075,9 @@ bool FocUi::Layout(const FocAlo::Model& kModel, MeshLayout* pOut, float* pfBoneO
             pOut[i].pArt = 0;
             pOut[i].uArtTriangles = 0;
             pOut[i].pTexture = 0;
+            pOut[i].bAdditive = false;
+            pOut[i].bOpaque = false;
+            pOut[i].afScroll[0] = pOut[i].afScroll[1] = 0.0f;
             for (int c = 0; c < 4; ++c)
             {
                 pOut[i].afTint[c] = 1.0f;
@@ -1169,7 +1211,37 @@ void FocUi::SetVisible(int iWidget, bool bVisible)
 {
     if (iWidget >= 0 && (unsigned int)iWidget < suWidgets)
     {
-        saWidgets[iWidget].bVisible = bVisible;
+        saGui[iWidget].bWanted = bVisible;
+        saWidgets[iWidget].bVisible = bVisible && !UnderLayer((unsigned int)iWidget);
+    }
+}
+
+void FocUi::SetAbove(int iWidget)
+{
+    if (iWidget >= 0 && (unsigned int)iWidget < suWidgets)
+    {
+        saGui[iWidget].bAbove = true;
+        saWidgets[iWidget].bVisible = saGui[iWidget].bWanted;
+    }
+}
+
+void FocUi::SetLayer(unsigned int uFirst, unsigned int uEnd)
+{
+    sbLayer = true;
+    suLayerFirst = uFirst;
+    suLayerEnd = uEnd;
+    for (unsigned int u = 0; u < suWidgets; ++u)
+    {
+        saWidgets[u].bVisible = saGui[u].bWanted && !UnderLayer(u);
+    }
+}
+
+void FocUi::ClearLayer()
+{
+    sbLayer = false;
+    for (unsigned int u = 0; u < suWidgets; ++u)
+    {
+        saWidgets[u].bVisible = saGui[u].bWanted;
     }
 }
 
@@ -1187,6 +1259,36 @@ void FocUi::SetSelected(int iWidget, bool bSelected)
     {
         saWidgets[iWidget].bSelected = bSelected;
     }
+}
+
+void FocUi::SetHovered(int iWidget)
+{
+    if (siHovered >= 0 && (unsigned int)siHovered < suWidgets)
+    {
+        saWidgets[siHovered].bHovered = false;
+    }
+    siHovered = iWidget >= 0 && (unsigned int)iWidget < suWidgets ? iWidget : -1;
+    if (siHovered >= 0)
+    {
+        saWidgets[siHovered].bHovered = true;
+    }
+}
+
+int FocUi::Hovered()
+{
+    return siHovered;
+}
+
+bool FocUi::HelpOrigin(float afOut[2])
+{
+    afOut[0] = sbHelp ? safHelp[0] : 0.0f;
+    afOut[1] = sbHelp ? safHelp[1] : 0.0f;
+    return sbHelp;
+}
+
+bool FocUi::Covers(int iX, int iY)
+{
+    return sbBuilt && (PickWidget(iX, iY, 1, suWidgets) >= 0 || SolidAt(iX, iY));
 }
 
 float FocUi::Scale()

@@ -36,4 +36,9 @@ bool ScreenPoint(const GalacticMath::Matrix& kViewProjection, const float afPos[
                  unsigned int uHeight, float afOut[2]);
 void ScreenQuad(float fX, float fY, float fW, float fH, const float afUv[4], unsigned int uColor,
                 GalacticMaterial::PrimVertex* pOut);
+int PickLabel(float fX, float fY);
+int PickWeather(float fX, float fY);
+void Pips(unsigned int uPlanet, int aiCounts[2], int aiCaps[2]);
+void LevelsKnown(unsigned int uPlanet, bool* pbSpace, bool* pbGround);
+double VisibleIncome(unsigned int uPlanet, bool* pbKnown);
 }

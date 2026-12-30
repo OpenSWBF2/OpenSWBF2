@@ -43,8 +43,12 @@ void Draw(const GalacticMath::Matrix& kViewProjection, unsigned int uWidth, unsi
 unsigned int Icons(const Icon** ppOut);
 int Representative(const unsigned int* puFleets, unsigned int uFleets, bool bHeroFirst);
 bool PickSpot(float fX, float fY, Spot* pOut);
+bool PickSurface(float fX, float fY, Spot* pOut);
 bool FindSpot(SpotKind eKind, unsigned int uPlanet, unsigned int uIndex, Spot* pOut);
 bool Special(unsigned int uCode, unsigned int* puCommand, const char** ppcName);
+bool Picture(const Spot& kSpot, const GalacticMath::Matrix* pScreen, float fCx, float fCy, float fScale, float fAlpha,
+             float afSize[2]);
+unsigned int GroundUnits(unsigned int uPlanet, unsigned int* puOut, unsigned int uMax);
 int SelectedFleet();
 void SelectFleet(int iFleet);
 void SetBand(int iFleet, float fX, float fY, int iPicked, unsigned int uWidth, unsigned int uHeight);

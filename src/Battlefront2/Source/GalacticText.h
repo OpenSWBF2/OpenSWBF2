@@ -13,6 +13,9 @@ struct Label
     unsigned int uY;
     unsigned int uWidth;
     unsigned int uHeight;
+    unsigned int uShineX;
+    unsigned int uShineY;
+    bool bShine;
 };
 
 const unsigned int kMaxFontPixels = 4096;
@@ -35,7 +38,7 @@ unsigned int FontPixelsAt(unsigned int uTextHeight, float fPoint);
 bool Begin();
 unsigned int Width(const wchar_t* pcText, unsigned int uLength, const char* pcFace, unsigned int uPixels);
 bool Add(const wchar_t* pcText, unsigned int uLength, const char* pcFace, unsigned int uPixels, bool bOutline,
-         const float afInk[3], Label* pOut);
+         const float afInk[3], Label* pOut, bool bEmboss = false, unsigned int uScreenHeight = 0);
 unsigned int InkCell(const char* pcFace, unsigned int uPixels, double dStretch);
 unsigned int InkWidth(const wchar_t* pcText, unsigned int uLength, const char* pcFace, unsigned int uPixels,
                       double dStretch, unsigned int uPadding);

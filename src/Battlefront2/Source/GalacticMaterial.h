@@ -66,7 +66,7 @@ struct Frame
     float afEye[3];
     float afSun[3];
     float fSunIntensity;
-    float fAmbient;
+    float afAmbient[3];
     float fTime;
     float aafSphFill[12][4];
     float aafSphAll[12][4];
@@ -104,7 +104,8 @@ RedTexture* White();
 unsigned int Color(float fR, float fG, float fB, float fA);
 void ScreenProjection(unsigned int uWidth, unsigned int uHeight, GalacticMath::Matrix* pOut);
 void DrawPrims(bool bAdditive, bool bDepthTest, PrimFilter eFilter, const GalacticMath::Matrix& kWvp,
-               RedTexture* pTexture, const PrimVertex* pVertices, unsigned int uTriangles);
+               RedTexture* pTexture, const PrimVertex* pVertices, unsigned int uTriangles, bool bOpaque = false,
+               bool bWrap = false);
 
 Effect Classify(const FocAlo::Text& kShader);
 bool Opaque(Effect eEffect);
@@ -113,6 +114,7 @@ bool Upload(const FocAlo::Model& kModel, const FocAlo::SubMesh& kSub, Sub* pOut)
 void Release(Sub* pSub);
 
 void SetLight(Frame* pFrame, const float afSun[3], float fSunIntensity, float fAmbient);
+void SetLight(Frame* pFrame, const float afSun[3], float fSunIntensity, const float afAmbient[3]);
 void Begin();
 void Draw(const Sub& kSub, const GalacticMath::Matrix& kWorld, float fFade, bool bCullBack, const Frame& kFrame);
 void End();
