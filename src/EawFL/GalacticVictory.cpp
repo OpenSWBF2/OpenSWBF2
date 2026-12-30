@@ -399,6 +399,12 @@ bool PercentageControl(const Condition& kCondition)
     {
         EawLog("galactic event percentage_control %s share %.0f target %.0f", PlayerName(kCondition.iPlayer),
                (double)fShare * 100.0, (double)kCondition.fValue * 100.0);
+        GalacticSim::Notice kNotice = {};
+        kNotice.uKind = GalacticSim::kNoticePercentage;
+        kNotice.iPlayer = kCondition.iPlayer;
+        kNotice.fShare = fShare;
+        kNotice.fTarget = kCondition.fValue;
+        GalacticSim::Notify(kNotice);
     }
     return bMet;
 }

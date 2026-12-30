@@ -36,6 +36,7 @@ struct Style
     float afColor[4];
     int iAlign;
     bool bOutline;
+    bool bEmboss;
     float afOffset[2];
     float fMaxWidth;
     float fScale;
@@ -59,4 +60,6 @@ bool AddTextAt(const wchar_t* pcText, unsigned int uLength, const Style& kStyle,
                unsigned int uTextHeight, GalacticText::Label* pOut);
 void DrawLabel(const GalacticMath::Matrix& kScreen, RedTexture* pText, const GalacticText::Label& kLabel,
               const Style& kStyle, int iWidget, float fAlpha);
+void DrawShine(const GalacticMath::Matrix& kScreen, RedTexture* pText, const GalacticText::Label& kLabel, float fX,
+               float fY, float fW, float fH, float fAlpha);
 }

@@ -43,6 +43,7 @@ float safBoundMax[2];
 bool sbBounds;
 bool sbClamped;
 GalacticCamera::State seState;
+bool sbAdvanced;
 int siFocus = -1;
 float safFocus[3];
 float sfRadius;
@@ -106,9 +107,9 @@ float DirectionSpeed(float fPenetration, bool bFullscreen)
     return fLow + (fHigh - fLow) * (fPenetration < fOff ? fPenetration : fOff) / fOff;
 }
 
-float Penetration(float fBeyond, bool bFeeds)
+float Penetration(bool bKey, float fBeyond, bool bFeeds)
 {
-    return bFeeds ? Clamp(fBeyond, 0.0f, skConst.fOffscreen) : 0.0f;
+    return bKey ? skConst.fOffscreen : bFeeds ? Clamp(fBeyond, 0.0f, skConst.fOffscreen) : 0.0f;
 }
 
 void ScrollStep(float fSeconds, const GalacticCamera::Scroll& kScroll, float afOut[2])
@@ -117,12 +118,12 @@ void ScrollStep(float fSeconds, const GalacticCamera::Scroll& kScroll, float afO
     const float fEdge = skConst.fEdge;
     const bool bX = kScroll.bFeeds && kScroll.fX >= -fOff && kScroll.fX <= kScroll.fWidth + fOff;
     const bool bY = kScroll.bFeeds && kScroll.fY >= -fOff && kScroll.fY <= kScroll.fHeight + fOff;
-    const float fLeft = DirectionSpeed(Penetration(fEdge - kScroll.fX, bX), kScroll.bFullscreen);
-    const float fRight =
-        DirectionSpeed(Penetration(kScroll.fX - (kScroll.fWidth - 1.0f - fEdge), bX), kScroll.bFullscreen);
-    const float fUp = DirectionSpeed(Penetration(fEdge - kScroll.fY, bY), kScroll.bFullscreen);
-    const float fDown =
-        DirectionSpeed(Penetration(kScroll.fY - (kScroll.fHeight - 1.0f - fEdge), bY), kScroll.bFullscreen);
+    const float fLeft = DirectionSpeed(Penetration(kScroll.iKeyRight < 0, fEdge - kScroll.fX, bX), kScroll.bFullscreen);
+    const float fRight = DirectionSpeed(
+        Penetration(kScroll.iKeyRight > 0, kScroll.fX - (kScroll.fWidth - 1.0f - fEdge), bX), kScroll.bFullscreen);
+    const float fUp = DirectionSpeed(Penetration(kScroll.iKeyForward > 0, fEdge - kScroll.fY, bY), kScroll.bFullscreen);
+    const float fDown = DirectionSpeed(
+        Penetration(kScroll.iKeyForward < 0, kScroll.fY - (kScroll.fHeight - 1.0f - fEdge), bY), kScroll.bFullscreen);
     const float fDelta = Clamp(fSeconds, 0.0f, kMaxScrollSeconds);
     const float afWant[2] = { (fRight - fLeft) * fDelta, (fUp - fDown) * kScrollForwardFactor * fDelta };
     if (afWant[0] == 0.0f && afWant[1] == 0.0f)
@@ -227,6 +228,7 @@ bool GalacticCamera::Start(const FocCampaign::Start& kStart, unsigned int uWidth
     sbBounds = false;
     sbClamped = false;
     seState = StateOverview;
+    sbAdvanced = false;
     siFocus = -1;
     sfRadius = 0.0f;
     sfAlpha = 0.0f;
@@ -281,6 +283,15 @@ void GalacticCamera::Update(float fSeconds, const Scroll& kScroll)
 
 bool GalacticCamera::ZoomIn(int iPlanet, const float afPos[3], float fRadius)
 {
+    if (seState == StateFocused && iPlanet == siFocus)
+    {
+        if (sbAdvanced)
+        {
+            return false;
+        }
+        sbAdvanced = true;
+        return true;
+    }
     if (seState != StateOverview || !(fRadius > 0.0f))
     {
         return false;
@@ -296,6 +307,12 @@ bool GalacticCamera::ZoomIn(int iPlanet, const float afPos[3], float fRadius)
 
 bool GalacticCamera::ZoomOut()
 {
+    if (seState == StateFocused && sbAdvanced)
+    {
+        sbAdvanced = false;
+        return true;
+    }
+    sbAdvanced = false;
     if (seState != StateInward && seState != StateFocused)
     {
         seState = StateOverview;
@@ -313,6 +330,7 @@ bool GalacticCamera::Refocus(int iPlanet, const float afPos[3], float fRadius)
     {
         return false;
     }
+    sbAdvanced = sbAdvanced && iPlanet == siFocus;
     siFocus = iPlanet;
     memcpy(safFocus, afPos, sizeof(safFocus));
     sfRadius = fRadius;
@@ -321,9 +339,31 @@ bool GalacticCamera::Refocus(int iPlanet, const float afPos[3], float fRadius)
     return true;
 }
 
+void GalacticCamera::Position(int iPlanet, const float afPos[3], float fRadius)
+{
+    if (seState == StateOverview)
+    {
+        float afTarget[3];
+        float fPitch = 0.0f;
+        float fPullback = 0.0f;
+        GetPose(afTarget, &fPitch, &fPullback);
+        const float afAt[3] = { afPos[0], afPos[1], afTarget[2] };
+        SetView(afAt, fPitch, fPullback);
+    }
+    else
+    {
+        Refocus(iPlanet, afPos, fRadius);
+    }
+}
+
 GalacticCamera::State GalacticCamera::GetState()
 {
     return seState;
+}
+
+bool GalacticCamera::Advanced()
+{
+    return seState == StateFocused && sbAdvanced;
 }
 
 int GalacticCamera::Focus()

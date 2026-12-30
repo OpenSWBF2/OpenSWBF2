@@ -572,7 +572,8 @@ void GalacticMaterial::ScreenProjection(unsigned int uWidth, unsigned int uHeigh
 }
 
 void GalacticMaterial::DrawPrims(bool bAdditive, bool bDepthTest, PrimFilter eFilter, const GalacticMath::Matrix& kWvp,
-                                 RedTexture* pTexture, const PrimVertex* pVertices, unsigned int uTriangles)
+                                 RedTexture* pTexture, const PrimVertex* pVertices, unsigned int uTriangles,
+                                 bool bOpaque, bool bWrap)
 {
     pcRedPixelShader* const pPixel = bAdditive ? spPrimAdditive : spPrimAlpha;
     if (!uTriangles || !pTexture || !pVertices || !spPrimDecl || !spPrimVertex || !pPixel)
@@ -584,7 +585,7 @@ void GalacticMaterial::DrawPrims(bool bAdditive, bool bDepthTest, PrimFilter eFi
     SetRender(D3DRS_ZENABLE, bDepthTest ? D3DZB_TRUE : D3DZB_FALSE);
     SetRender(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
     SetRender(D3DRS_ZWRITEENABLE, FALSE);
-    SetRender(D3DRS_ALPHABLENDENABLE, TRUE);
+    SetRender(D3DRS_ALPHABLENDENABLE, bOpaque ? FALSE : TRUE);
     SetRender(D3DRS_SRCBLEND, bAdditive ? D3DBLEND_ONE : D3DBLEND_SRCALPHA);
     SetRender(D3DRS_DESTBLEND, bAdditive ? D3DBLEND_ONE : D3DBLEND_INVSRCALPHA);
     SetRender(D3DRS_CULLMODE, D3DCULL_NONE);
@@ -593,8 +594,8 @@ void GalacticMaterial::DrawPrims(bool bAdditive, bool bDepthTest, PrimFilter eFi
     RedRenderer::pcSetSamplerState(0, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
     RedRenderer::pcSetSamplerState(0, D3DSAMP_MIPFILTER, D3DTEXF_LINEAR);
     RedRenderer::pcSetSamplerState(0, D3DSAMP_MAXANISOTROPY, eFilter == PrimAnisotropic ? 16 : 1);
-    RedRenderer::pcSetSamplerState(0, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
-    RedRenderer::pcSetSamplerState(0, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
+    RedRenderer::pcSetSamplerState(0, D3DSAMP_ADDRESSU, bWrap ? D3DTADDRESS_WRAP : D3DTADDRESS_CLAMP);
+    RedRenderer::pcSetSamplerState(0, D3DSAMP_ADDRESSV, bWrap ? D3DTADDRESS_WRAP : D3DTADDRESS_CLAMP);
     RedRenderer::pcLoadVertexShader(spPrimVertex);
     RedRenderer::pcLoadPixelShader(pPixel);
     RedRenderer::pcSetTexture(0, pTexture);
@@ -742,9 +743,15 @@ void GalacticMaterial::Release(Sub* pSub)
 
 void GalacticMaterial::SetLight(Frame* pFrame, const float afSun[3], float fSunIntensity, float fAmbient)
 {
+    const float afAmbient[3] = { fAmbient, fAmbient, fAmbient };
+    SetLight(pFrame, afSun, fSunIntensity, afAmbient);
+}
+
+void GalacticMaterial::SetLight(Frame* pFrame, const float afSun[3], float fSunIntensity, const float afAmbient[3])
+{
     memcpy(pFrame->afSun, afSun, sizeof(pFrame->afSun));
     pFrame->fSunIntensity = fSunIntensity;
-    pFrame->fAmbient = fAmbient;
+    memcpy(pFrame->afAmbient, afAmbient, sizeof(pFrame->afAmbient));
     const float afZero[9] = { 0, 0, 0, 0, 0, 0, 0, 0, 0 };
     float afSunC[9];
     const float afTravel[3] = { -afSun[0], -afSun[1], -afSun[2] };
@@ -755,8 +762,8 @@ void GalacticMaterial::SetLight(Frame* pFrame, const float afSun[3], float fSunI
     }
     for (int c = 0; c < 3; ++c)
     {
-        Irradiance(afZero, fAmbient, (float(*)[4])pFrame->aafSphFill[c * 4]);
-        Irradiance(afSunC, fAmbient, (float(*)[4])pFrame->aafSphAll[c * 4]);
+        Irradiance(afZero, afAmbient[c], (float(*)[4])pFrame->aafSphFill[c * 4]);
+        Irradiance(afSunC, afAmbient[c], (float(*)[4])pFrame->aafSphAll[c * 4]);
     }
 }
 
@@ -844,7 +851,7 @@ void GalacticMaterial::Draw(const Sub& kSub, const GalacticMath::Matrix& kWorld,
         memcpy(aafVs[22], afLightScale, sizeof(afLightScale));
         memcpy(aafVs[24], kSub.afEmissive, sizeof(kSub.afEmissive));
         memcpy(aafVs[25], kSub.afDiffuse, sizeof(kSub.afDiffuse));
-        Set4(aafVs[27], kFrame.fAmbient, kFrame.fAmbient, kFrame.fAmbient, 1.0f);
+        Set4(aafVs[27], kFrame.afAmbient[0], kFrame.afAmbient[1], kFrame.afAmbient[2], 1.0f);
         Set4(aafVs[28], kFrame.afSun[0], kFrame.afSun[1], kFrame.afSun[2], 0.0f);
         Set4(aafVs[31], fSun, fSun, fSun, 1.0f);
         uVs = 34;

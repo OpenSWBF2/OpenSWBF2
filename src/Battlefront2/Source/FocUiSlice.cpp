@@ -177,6 +177,8 @@ unsigned int suLinesCut;
 Icon sakRowIcons[GalacticTech::kMaxSliceRows];
 bool sabUsable[GalacticTech::kMaxSliceRows];
 Icon skCloseArt;
+Icon skCloseOver;
+Icon skSlotOver;
 float sfCloseScale = 1.0f;
 float sfCloseArtLift;
 FocUiStyle::Art skArt;
@@ -587,6 +589,7 @@ void DrawLines(const GalacticMath::Matrix& kScreen)
         GalacticMarkers::ScreenQuad(floorf(fX + 0.5f), floorf(fY + 0.5f), fW, fH, afUv,
                                     GalacticMaterial::Color(1.0f, 1.0f, 1.0f, r.fAlpha), akQuad);
         GalacticMaterial::DrawPrims(false, false, GalacticMaterial::PrimLinear, kScreen, spText, akQuad, 2);
+        FocUiStyle::DrawShine(kScreen, spText, k, floorf(fX + 0.5f), floorf(fY + 0.5f), fW, fH, r.fAlpha);
     }
 }
 
@@ -1054,6 +1057,16 @@ void FocUiSlice::Build()
         FocUiStyle::ValueToken(spcClose, "Blank_Texture_Name", 0, acArt, sizeof(acArt));
     }
     FocUiStyle::LoadArtIcon(skArt, acArt, &skCloseArt);
+    skCloseOver.bLoaded = false;
+    if (FocUiStyle::ValueToken(spcClose, "Mouse_Over_Texture_Name", 0, acArt, sizeof(acArt)))
+    {
+        FocUiStyle::LoadArtIcon(skArt, acArt, &skCloseOver);
+    }
+    skSlotOver.bLoaded = false;
+    if (suSlots && FocUiStyle::ValueToken(saSlots[0].acName, "Mouse_Over_Texture_Name", 0, acArt, sizeof(acArt)))
+    {
+        FocUiStyle::LoadArtIcon(skArt, acArt, &skSlotOver);
+    }
     float fScale = 1.0f;
     sfCloseScale = Floats(spcClose, "Scale", &fScale, 1) && fScale > 0.0f ? fScale : 1.0f;
     FocUi::Place(RedRenderer::m_d3dpp.BackBufferWidth, RedRenderer::m_d3dpp.BackBufferHeight);
@@ -1217,12 +1230,21 @@ void FocUiSlice::Draw(unsigned int uWidth, unsigned int uHeight)
         const float afCentre[2] = { r[0] + r[2] * 0.5f + afOffset[0], r[1] + r[3] * 0.5f + afOffset[1] };
         const unsigned int uColor = sabUsable[i] ? 0xFFFFFFFFu : GalacticMaterial::Color(0.5f, 0.5f, 0.5f, 1.0f);
         DrawIconAt(kScreen, sakRowIcons[i], afCentre, 1.0f, uColor);
+        if (sabUsable[i] && FocUi::Hovered() == saSlots[i].iWidget)
+        {
+            const float afSlot[2] = { r[0] + r[2] * 0.5f, r[1] + r[3] * 0.5f };
+            DrawIconAt(kScreen, skSlotOver, afSlot, 1.0f, 0xFFFFFFFFu);
+        }
     }
     const float* const pfClose = OriginOf(spcClose);
     if (pfClose)
     {
         const float afArt[2] = { pfClose[0], pfClose[1] + sfCloseArtLift };
         DrawIconAt(kScreen, skCloseArt, afArt, sfCloseScale, 0xFFFFFFFFu);
+        if (siClose >= 0 && FocUi::Hovered() == siClose)
+        {
+            DrawIconAt(kScreen, skCloseOver, afArt, sfCloseScale, 0xFFFFFFFFu);
+        }
     }
     DrawLines(kScreen);
 }
@@ -1273,6 +1295,30 @@ bool FocUiSlice::HitTest(int iX, int iY, int iButton, int* piWidget, bool* pbHan
         }
     }
     return true;
+}
+
+int FocUiSlice::HoverRow(int iX, int iY, int* piWidget)
+{
+    *piWidget = -1;
+    if (!sbOpen)
+    {
+        return -1;
+    }
+    if (siClose >= 0 && FocUi::At((unsigned int)siClose).bVisible && Contains(FocUi::At((unsigned int)siClose).aiRect, iX, iY))
+    {
+        *piWidget = siClose;
+        return -1;
+    }
+    for (unsigned int i = 0; i < suRows && i < suSlots; ++i)
+    {
+        const FocUi::Widget& k = FocUi::At((unsigned int)saSlots[i].iWidget);
+        if (k.bVisible && Contains(k.aiRect, iX, iY))
+        {
+            *piWidget = saSlots[i].iWidget;
+            return (int)i;
+        }
+    }
+    return -1;
 }
 
 unsigned int FocUiSlice::Rows()

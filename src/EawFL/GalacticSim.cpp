@@ -12,6 +12,7 @@
 #include "EawFL/GalacticDestruction.h"
 #include "EawFL/GalacticEconomy.h"
 #include "EawFL/GalacticFleets.h"
+#include "EawFL/GalacticHistory.h"
 #include "EawFL/GalacticPaths.h"
 #include "EawFL/GalacticPolitics.h"
 #include "EawFL/GalacticProduction.h"
@@ -36,7 +37,7 @@ const char* const kapcCommandNames[GalacticSim::kCmdKinds] = {"user_pause", "fas
                                                                    "slice_open", "slice", "move", "merge",
                                                                    "transfer", "zoommerge", "land", "embark", "sell",
                                                                    "summary_closed", "raid", "destroy_planet",
-                                                                   "land_unit", "launch", "launch_here"};
+                                                                   "land_unit", "launch", "launch_here", "ground_layout"};
 const char* const kapcServiceNames[] = {"planet", "production"};
 
 struct Service
@@ -45,6 +46,12 @@ struct Service
     unsigned int uPlanet;
     unsigned int uInterval;
     unsigned int uDeadline;
+};
+
+struct Layout
+{
+    unsigned int uEntries;
+    GalacticSim::LayoutEntry akEntries[GalacticSim::kMaxLayout];
 };
 
 struct State
@@ -58,17 +65,24 @@ struct State
     unsigned int uObjects;
     unsigned int uObjectsRefused;
     unsigned int uOwnerSerial;
+    unsigned int uLandings;
+    unsigned int uNotices;
+    GalacticSim::Notice akNotices[GalacticSim::kMaxNotices];
     GalacticSim::Constants kConstants;
     GalacticSim::Command akCommands[GalacticSim::kMaxCommands];
     Service akServices[kMaxServices];
     GalacticSim::SimPlayer akPlayers[FocCampaign::kMaxPlayers];
     GalacticSim::SimPlanet akPlanets[FocCampaign::kMaxPlanets];
     GalacticSim::SimObject akObjects[GalacticSim::kMaxObjects];
+    unsigned int uPoolUsed;
+    GalacticSim::LayoutEntry akPool[GalacticSim::kLayoutPool];
+    Layout akLayouts[FocCampaign::kMaxPlanets];
 };
 
 State* spState;
 bool sbVerbose;
 GalacticSim::Observer spfnObserver;
+GalacticSim::LayoutObserver spfnLayoutObserver;
 
 void Record(const char* pcWhy)
 {
@@ -97,6 +111,116 @@ bool Register(unsigned int uKind, unsigned int uPlanet, unsigned int uInterval)
     kService.uInterval = uInterval;
     kService.uDeadline =
         uInterval < 2 ? 0 : GalacticClock::ModeFrame() + (unsigned int)GalacticRandom::Integer(0, uInterval - 1);
+    return true;
+}
+
+bool LayoutRefused(unsigned int uPlanet, const char* pcWhy)
+{
+    EawLog("galactic ground layout %s refused %s frame %u", GalacticSim::PlanetName(uPlanet), pcWhy,
+           GalacticClock::SyncFrame());
+    return false;
+}
+
+bool LayoutHolder(unsigned int uObject, unsigned int uPlanet, int iOwner)
+{
+    if (uObject >= spState->uObjects)
+    {
+        return false;
+    }
+    const GalacticSim::SimObject& kObject = spState->akObjects[uObject];
+    return kObject.bAlive && kObject.uPlanet == uPlanet && kObject.iOwner == iOwner &&
+           (kObject.uKind == FocCampaign::kForceGarrison || kObject.uKind == FocCampaign::kForceGroundStructure);
+}
+
+bool ExecuteLayout(const GalacticSim::Command& kCommand)
+{
+    const int iSender = kCommand.aiArg[3];
+    const unsigned int uPlanet = (unsigned int)kCommand.aiArg[0];
+    const unsigned int uFirst = (unsigned int)kCommand.aiArg[1];
+    const unsigned int uCount = (unsigned int)kCommand.aiArg[2];
+    if (iSender < 0 || (unsigned int)iSender >= spState->uPlayers)
+    {
+        return LayoutRefused(uPlanet, "inactive seat");
+    }
+    if (GalacticClock::Paused())
+    {
+        return LayoutRefused(uPlanet, "paused");
+    }
+    if (uPlanet >= spState->uPlanets)
+    {
+        return LayoutRefused(uPlanet, "unknown planet");
+    }
+    const int iOwner = spState->akPlanets[uPlanet].iOwner;
+    if (iOwner != iSender)
+    {
+        return LayoutRefused(uPlanet, "not the owner");
+    }
+    if (uCount == 0 || uCount > GalacticSim::kMaxLayout || uFirst > GalacticSim::kLayoutPool ||
+        uCount > GalacticSim::kLayoutPool - uFirst)
+    {
+        return LayoutRefused(uPlanet, "empty or oversized list");
+    }
+    const GalacticSim::LayoutEntry* const pEntries = spState->akPool + uFirst;
+    const Layout& kOld = spState->akLayouts[uPlanet];
+    Layout kNew = kOld;
+    for (unsigned int i = 0; i < uCount; ++i)
+    {
+        for (unsigned int j = 0; j < i; ++j)
+        {
+            if (pEntries[j].uObject == pEntries[i].uObject)
+            {
+                return LayoutRefused(uPlanet, "duplicate object");
+            }
+        }
+        if (!LayoutHolder(pEntries[i].uObject, uPlanet, iOwner))
+        {
+            return LayoutRefused(uPlanet, "not a landed company or ground structure of the owner");
+        }
+        unsigned int uKept = 0;
+        for (unsigned int j = 0; j < kNew.uEntries; ++j)
+        {
+            if (kNew.akEntries[j].uObject != pEntries[i].uObject)
+            {
+                kNew.akEntries[uKept++] = kNew.akEntries[j];
+            }
+        }
+        kNew.uEntries = uKept;
+    }
+    for (unsigned int i = 0; i < uCount; ++i)
+    {
+        if (pEntries[i].uMarker == GalacticSim::kNoMarker)
+        {
+            continue;
+        }
+        if (kNew.uEntries >= GalacticSim::kMaxLayout)
+        {
+            return LayoutRefused(uPlanet, "empty or oversized list");
+        }
+        kNew.akEntries[kNew.uEntries++] = pEntries[i];
+    }
+    for (unsigned int i = 0; i < kNew.uEntries; ++i)
+    {
+        for (unsigned int j = 0; j < i; ++j)
+        {
+            if (kNew.akEntries[j].uMarker == kNew.akEntries[i].uMarker)
+            {
+                return LayoutRefused(uPlanet, "duplicate marker");
+            }
+        }
+    }
+    std::sort(kNew.akEntries, kNew.akEntries + kNew.uEntries,
+              [](const GalacticSim::LayoutEntry& kA, const GalacticSim::LayoutEntry& kB) {
+                  return kA.uObject < kB.uObject;
+              });
+    const bool bChanged = kOld.uEntries != kNew.uEntries ||
+                          memcmp(kOld.akEntries, kNew.akEntries, sizeof(GalacticSim::LayoutEntry) * kNew.uEntries) != 0;
+    spState->akLayouts[uPlanet] = kNew;
+    EawLog("galactic ground layout %s accepted %u frame %u", GalacticSim::PlanetName(uPlanet), uCount,
+           GalacticClock::SyncFrame());
+    if (bChanged && spfnLayoutObserver)
+    {
+        spfnLayoutObserver(uPlanet);
+    }
     return true;
 }
 
@@ -173,6 +297,9 @@ void Execute(const GalacticSim::Command& kCommand)
         GalacticFleets::LaunchHere(kCommand.aiArg[3], (unsigned int)kCommand.aiArg[0], kCommand.aiArg[1],
                                    (unsigned int)kCommand.aiArg[2]);
         break;
+    case GalacticSim::kCmdGroundLayout:
+        ExecuteLayout(kCommand);
+        break;
     default:
         break;
     }
@@ -182,11 +309,13 @@ void RunCommands()
 {
     const unsigned int uFrame = GalacticClock::SyncFrame();
     unsigned int uKept = 0;
+    bool bPoolHeld = false;
     for (unsigned int i = 0; i < spState->uCommands; ++i)
     {
         const GalacticSim::Command& kCommand = spState->akCommands[i];
         if (kCommand.uFrame > uFrame)
         {
+            bPoolHeld = bPoolHeld || kCommand.uKind == GalacticSim::kCmdGroundLayout;
             spState->akCommands[uKept++] = kCommand;
             continue;
         }
@@ -194,6 +323,10 @@ void RunCommands()
         Record("command");
     }
     spState->uCommands = uKept;
+    if (!bPoolHeld)
+    {
+        spState->uPoolUsed = 0;
+    }
 }
 
 void ServiceScoring()
@@ -410,6 +543,7 @@ void BuildTables(const FocCampaign::Start& kStart)
         const FocCampaign::Force& kFrom = kStart.akForces[i];
         GalacticSim::SimObject& kObject = spState->akObjects[spState->uObjects];
         kObject.uSerial = spState->uObjects++;
+        kObject.uLanding = spState->uLandings++;
         kObject.uType = kFrom.uType;
         kObject.uCarries = kFrom.uCarries;
         kObject.iOwner = FindPlayer(kFrom.uOwner);
@@ -513,7 +647,7 @@ bool GalacticSim::Begin(const FocCampaign::Start* pStart, unsigned int uSeed, un
     GalacticEconomy::Begin();
     GalacticProduction::Begin();
     GalacticTech::Begin();
-    if (!GalacticVictory::Begin())
+    if (!GalacticHistory::Reset() || !GalacticVictory::Begin())
     {
         End();
         return false;
@@ -554,6 +688,7 @@ void GalacticSim::End()
     EawLog("galactic sim end: sync %u mode %u draws %u fed %llu us", GalacticClock::SyncFrame(),
            GalacticClock::ModeFrame(), GalacticRandom::Draws(), GalacticClock::FedMicroseconds());
     GalacticVictory::End();
+    GalacticHistory::End();
     GalacticTech::End();
     GalacticProduction::End();
     GalacticConflicts::End();
@@ -562,6 +697,7 @@ void GalacticSim::End()
     EawFree(spState);
     spState = 0;
     spfnObserver = 0;
+    spfnLayoutObserver = 0;
     sbVerbose = false;
 }
 
@@ -604,7 +740,12 @@ bool GalacticSim::Update(long long iMicroseconds)
     ServicePlayers();
     ServiceStory();
     ServiceVictory();
+    const unsigned int uMode = GalacticClock::ModeFrame();
     GalacticClock::EndFrame();
+    if (GalacticClock::ModeFrame() != uMode)
+    {
+        GalacticHistory::Service(uMode);
+    }
     if (GalacticClock::SyncFrame() % kRecordFrames == 0)
     {
         Record("frame");
@@ -615,6 +756,98 @@ bool GalacticSim::Update(long long iMicroseconds)
 void GalacticSim::SetObserver(Observer pfnObserver)
 {
     spfnObserver = pfnObserver;
+}
+
+void GalacticSim::SetLayoutObserver(LayoutObserver pfnObserver)
+{
+    spfnLayoutObserver = pfnObserver;
+}
+
+bool GalacticSim::PushLayout(int iPlayer, unsigned int uPlanet, const LayoutEntry* pEntries, unsigned int uEntries)
+{
+    if (!spState)
+    {
+        return false;
+    }
+    if (uEntries > kLayoutPool - spState->uPoolUsed)
+    {
+        EawLog("galactic command refused: the layout payload pool is full (%u of %u used, %u more) at sync %u",
+               spState->uPoolUsed, kLayoutPool, uEntries, GalacticClock::SyncFrame());
+        return false;
+    }
+    Command kCommand = {};
+    kCommand.uKind = kCmdGroundLayout;
+    kCommand.aiArg[0] = (int)uPlanet;
+    kCommand.aiArg[1] = (int)spState->uPoolUsed;
+    kCommand.aiArg[2] = (int)uEntries;
+    kCommand.aiArg[3] = iPlayer;
+    if (uEntries)
+    {
+        memcpy(spState->akPool + spState->uPoolUsed, pEntries, sizeof(LayoutEntry) * uEntries);
+    }
+    if (!Push(kCommand))
+    {
+        return false;
+    }
+    for (unsigned int i = 0; i < uEntries; ++i)
+    {
+        EawLog("galactic command ground_layout %s entry %u object %u marker %d", PlanetName(uPlanet), i,
+               pEntries[i].uObject, pEntries[i].uMarker == kNoMarker ? -1 : (int)pEntries[i].uMarker);
+    }
+    spState->uPoolUsed += uEntries;
+    return true;
+}
+
+unsigned int GalacticSim::GroundLayout(unsigned int uPlanet, const LayoutEntry** ppOut)
+{
+    *ppOut = 0;
+    if (!spState || uPlanet >= spState->uPlanets)
+    {
+        return 0;
+    }
+    const Layout& kLayout = spState->akLayouts[uPlanet];
+    *ppOut = kLayout.akEntries;
+    return kLayout.uEntries;
+}
+
+void GalacticSim::DropLayout(unsigned int uObject)
+{
+    for (unsigned int p = 0; spState && p < spState->uPlanets; ++p)
+    {
+        Layout& kLayout = spState->akLayouts[p];
+        unsigned int uKept = 0;
+        for (unsigned int i = 0; i < kLayout.uEntries; ++i)
+        {
+            if (kLayout.akEntries[i].uObject != uObject)
+            {
+                kLayout.akEntries[uKept++] = kLayout.akEntries[i];
+            }
+        }
+        if (uKept != kLayout.uEntries)
+        {
+            kLayout.uEntries = uKept;
+            EawLog("galactic ground layout %s drops object %u frame %u", PlanetName(p), uObject,
+                   GalacticClock::SyncFrame());
+            if (spfnLayoutObserver)
+            {
+                spfnLayoutObserver(p);
+            }
+        }
+    }
+}
+
+void GalacticSim::ClearLayout(unsigned int uPlanet)
+{
+    if (!spState || uPlanet >= spState->uPlanets || spState->akLayouts[uPlanet].uEntries == 0)
+    {
+        return;
+    }
+    spState->akLayouts[uPlanet].uEntries = 0;
+    EawLog("galactic ground layout %s cleared frame %u", PlanetName(uPlanet), GalacticClock::SyncFrame());
+    if (spfnLayoutObserver)
+    {
+        spfnLayoutObserver(uPlanet);
+    }
 }
 
 bool GalacticSim::Running()
@@ -633,6 +866,31 @@ void GalacticSim::OwnerChanged()
 unsigned int GalacticSim::OwnerSerial()
 {
     return spState ? spState->uOwnerSerial : 0;
+}
+
+void GalacticSim::Notify(const Notice& kNotice)
+{
+    if (!spState)
+    {
+        return;
+    }
+    Notice& kSlot = spState->akNotices[spState->uNotices % kMaxNotices];
+    kSlot = kNotice;
+    kSlot.uSerial = spState->uNotices++;
+}
+
+unsigned int GalacticSim::Notices()
+{
+    return spState ? spState->uNotices : 0;
+}
+
+const GalacticSim::Notice* GalacticSim::NoticeAt(unsigned int uSerial)
+{
+    if (!spState || uSerial >= spState->uNotices || spState->uNotices - uSerial > kMaxNotices)
+    {
+        return 0;
+    }
+    return &spState->akNotices[uSerial % kMaxNotices];
 }
 
 const char* GalacticSim::OwnerName(unsigned int uPlanet)
@@ -709,6 +967,11 @@ const char* GalacticSim::PlanetName(unsigned int uPlanet)
     return spState && uPlanet < spState->uPlanets ? FocDatabase::Name(spState->akPlanets[uPlanet].uType) : "-";
 }
 
+unsigned int GalacticSim::NextLanding()
+{
+    return spState ? spState->uLandings++ : 0;
+}
+
 unsigned int GalacticSim::Objects()
 {
     return spState ? spState->uObjects : 0;
@@ -763,6 +1026,7 @@ int GalacticSim::AddObject(FocDatabase::Object uType, FocDatabase::Object uCarri
     }
     SimObject& kObject = spState->akObjects[spState->uObjects];
     kObject.uSerial = spState->uObjects;
+    kObject.uLanding = spState->uLandings++;
     kObject.uType = uType;
     kObject.uCarries = uCarries;
     kObject.iOwner = iOwner;

@@ -25,5 +25,6 @@ bool UserPaused();
 void SetPauseInputs(bool bLocalConflict, bool bTacticalConflict, bool bSpeech);
 bool Paused();
 void SetDriverHold(bool bHold);
+bool DriverHeld();
 unsigned long long FedMicroseconds();
 }

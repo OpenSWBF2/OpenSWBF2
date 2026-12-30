@@ -5,8 +5,12 @@
 #include <wchar.h>
 
 #include "FocUi.h"
+#include "FocUiCard.h"
+#include "FocUiLog.h"
+#include "FocUiMap.h"
 #include "FocUiStyle.h"
 #include "GalacticCamera.h"
+#include "GalacticCursor.h"
 #include "GalacticFleetView.h"
 #include "GalacticMarkers.h"
 #include "GalacticMaterial.h"
@@ -22,6 +26,7 @@
 #include "EawFL/GalacticPaths.h"
 #include "EawFL/GalacticSim.h"
 #include "EawFL/GalacticTypes.h"
+#include "EawFL/JsMath.h"
 #include "RedEngineFL/Graphics/PC/pcRedRenderer.h"
 #include "RedEngineFL/Graphics/PC/pcRedTexture.h"
 #include "RedEngineFL/Util/RedLog.h"
@@ -39,6 +44,7 @@ const unsigned int kMaxCells = 64;
 const unsigned int kMaxCellObjects = 64;
 const unsigned int kMaxText = 64;
 const unsigned int kMaxPads = 10;
+const unsigned int kOverFrames = 4;
 const float kBig = 52.0f;
 const float kShift = 22.0f;
 const FocDatabase::Object kNone = FocDatabase::kNone;
@@ -79,6 +85,7 @@ struct Cell
     bool bWide;
     bool bTall;
     Text kText;
+    Icon akOver[kOverFrames];
 };
 
 struct Frame
@@ -147,6 +154,7 @@ struct Pad
     Icon kIcon;
     bool bWide;
     bool bTall;
+    Icon akOver[kOverFrames];
 };
 
 Pad saPads[kMaxPads];
@@ -159,6 +167,10 @@ struct Sale
     int iObject;
     unsigned int uSerial;
     float afAt[2];
+    bool bCorner;
+    float afOffset[2];
+    float afWide[2];
+    bool bWideOffset;
     float afRect[4];
     Icon kButton;
     Icon kDisabled;
@@ -167,6 +179,53 @@ struct Sale
 };
 
 Sale skSale = { -1, -1 };
+float sfLoggedAlpha = -1.0f;
+
+const unsigned int kMaxStructures = 9;
+const unsigned int kMaxSpace = 2;
+const unsigned int kMaxTerrain = 13;
+const unsigned int kMaxChosen = 64;
+
+struct Socket
+{
+    int iWidget;
+    char acName[24];
+    float afRect[4];
+    float afOrigin[2];
+    int iObject;
+    FocDatabase::Object uType;
+    Icon kBlank;
+    Icon kIcon;
+    bool bBlank;
+};
+
+struct Button
+{
+    int iWidget;
+    bool bMesh;
+    float afRect[4];
+    float afOrigin[2];
+    Icon kArt;
+    Icon kOver;
+    Style kStyle;
+    Text kText;
+};
+
+Socket saStructures[kMaxStructures];
+unsigned int suStructures;
+Socket saSpace[kMaxSpace];
+unsigned int suSpace;
+Frame saLand[kMaxTerrain];
+int siTerrain = -1;
+Button skInfo = { -1 };
+Button skBase = { -1 };
+int siLandText = -1;
+float safLandText[2];
+Style skLandStyle;
+Text skLand;
+unsigned int sauChosen[kMaxChosen];
+unsigned int suChosen;
+unsigned int sauUnits[GalacticSim::kMaxObjects];
 
 void ToScreen(const float afGui[2], float afOut[2])
 {
@@ -692,6 +751,22 @@ void HideAll()
     {
         FocUi::SetVisible(saPads[i].iWidget, false);
     }
+    for (unsigned int i = 0; i < suStructures; ++i)
+    {
+        FocUi::SetVisible(saStructures[i].iWidget, false);
+    }
+    for (unsigned int i = 0; i < suSpace; ++i)
+    {
+        FocUi::SetVisible(saSpace[i].iWidget, false);
+    }
+    for (unsigned int t = 0; t < kMaxTerrain; ++t)
+    {
+        FocUi::SetVisible(saLand[t].iWidget, false);
+    }
+    FocUi::SetVisible(skInfo.iWidget, false);
+    FocUi::SetVisible(skBase.iWidget, false);
+    FocUi::SetVisible(siLandText, false);
+    siTerrain = -1;
     CloseSale();
 }
 
@@ -723,6 +798,14 @@ void BuildText(unsigned int uWidth, unsigned int uHeight)
                                                    &c.kText.kLabel);
         }
     }
+    {
+        const float afInk[3] = { skLandStyle.afColor[0], skLandStyle.afColor[1], skLandStyle.afColor[2] };
+        skLand.bLabel = FocUiStyle::AddTextAt(skLand.acText, skLand.uLength, skLandStyle, afInk, s, uText,
+                                              &skLand.kLabel);
+        const float afInfo[3] = { skInfo.kStyle.afColor[0], skInfo.kStyle.afColor[1], skInfo.kStyle.afColor[2] };
+        skInfo.kText.bLabel = FocUiStyle::AddTextAt(skInfo.kText.acText, skInfo.kText.uLength, skInfo.kStyle, afInfo,
+                                                    s, uText, &skInfo.kText.kLabel);
+    }
     if (skSale.iObject >= 0)
     {
         const float afInk[3] = { skSale.kStyle.afColor[0], skSale.kStyle.afColor[1], skSale.kStyle.afColor[2] };
@@ -737,15 +820,16 @@ void BuildText(unsigned int uWidth, unsigned int uHeight)
 }
 
 void DrawQuad(const GalacticMath::Matrix& kScreen, RedTexture* pTexture, const float afUv[4], float fX, float fY,
-              float fW, float fH, float fAlpha)
+              float fW, float fH, float fAlpha, bool bAdditive = false)
 {
     PrimVertex akQuad[6];
     GalacticMarkers::ScreenQuad(floorf(fX + 0.5f), floorf(fY + 0.5f), fW, fH, afUv,
                                 GalacticMaterial::Color(1.0f, 1.0f, 1.0f, fAlpha), akQuad);
-    GalacticMaterial::DrawPrims(false, false, GalacticMaterial::PrimLinear, kScreen, pTexture, akQuad, 2);
+    GalacticMaterial::DrawPrims(bAdditive, false, GalacticMaterial::PrimLinear, kScreen, pTexture, akQuad, 2);
 }
 
-void DrawIcon(const GalacticMath::Matrix& kScreen, const Icon& kIcon, const float afGui[2], float fScale)
+void DrawIcon(const GalacticMath::Matrix& kScreen, const Icon& kIcon, const float afGui[2], float fScale,
+              bool bAdditive = false)
 {
     if (!kIcon.bLoaded || !skArt.pTexture)
     {
@@ -756,7 +840,8 @@ void DrawIcon(const GalacticMath::Matrix& kScreen, const Icon& kIcon, const floa
     ToScreen(afGui, afAt);
     const float fW = kIcon.afSize[0] * fScale * s;
     const float fH = kIcon.afSize[1] * fScale * s;
-    DrawQuad(kScreen, skArt.pTexture, kIcon.afUv, afAt[0] - fW * 0.5f, afAt[1] - fH * 0.5f, fW, fH, sfAlpha);
+    DrawQuad(kScreen, skArt.pTexture, kIcon.afUv, afAt[0] - fW * 0.5f, afAt[1] - fH * 0.5f, fW, fH, sfAlpha,
+             bAdditive);
 }
 
 void DrawLabel(const GalacticMath::Matrix& kScreen, const Text& t, const Style& k, const float afGui[2])
@@ -776,6 +861,7 @@ void DrawLabel(const GalacticMath::Matrix& kScreen, const Text& t, const Style& 
     const float afUv[4] = { t.kLabel.uX / fAtlas, t.kLabel.uY / fAtlas, (t.kLabel.uX + t.kLabel.uWidth) / fAtlas,
                             (t.kLabel.uY + t.kLabel.uHeight) / fAtlas };
     DrawQuad(kScreen, spText, afUv, fX, fY, fW, fH, sfAlpha);
+    FocUiStyle::DrawShine(kScreen, spText, t.kLabel, floorf(fX + 0.5f), floorf(fY + 0.5f), fW, fH, sfAlpha);
 }
 
 void DrawFrame(const GalacticMath::Matrix& kScreen, const Frame& f)
@@ -841,39 +927,247 @@ int ComparePads(const void* pA, const void* pB)
     return _stricmp(((const Pad*)pA)->acName, ((const Pad*)pB)->acName);
 }
 
+int CompareSockets(const void* pA, const void* pB)
+{
+    return _stricmp(((const Socket*)pA)->acName, ((const Socket*)pB)->acName);
+}
+
+int CompareSpacePads(const void* pA, const void* pB)
+{
+    const int iA = atoi(((const Socket*)pA)->acName + 10);
+    const int iB = atoi(((const Socket*)pB)->acName + 10);
+    return iA < iB ? -1 : iA > iB ? 1 : 0;
+}
+
+int LandIndex(const char* pcName)
+{
+    if (_strnicmp(pcName, "LAND_ART_ALT", 12) != 0 || pcName[12] < '0' || pcName[12] > '9')
+    {
+        return -1;
+    }
+    const int i = atoi(pcName + 12);
+    return i < (int)kMaxTerrain ? i : -1;
+}
+
+void LoadOver(const char* pcName, Icon* pOver)
+{
+    for (unsigned int k = 0; k < kOverFrames; ++k)
+    {
+        char acFrame[96];
+        pOver[k].bLoaded = false;
+        if (FocUiStyle::ValueToken(pcName, "Mouse_Over_Texture_Name", k, acFrame, sizeof(acFrame)) && skArt.bAtlas &&
+            FocMtd::Find(skArt.kAtlas, acFrame))
+        {
+            FocUiStyle::LoadArtIcon(skArt, acFrame, &pOver[k]);
+        }
+    }
+}
+
+const Icon* OverFrame(const Icon* pOver, bool bWide, bool bTall)
+{
+    const Icon* pBase = 0;
+    unsigned int uFrames = 0;
+    for (unsigned int k = 0; k < kOverFrames; ++k)
+    {
+        uFrames = pOver[k].bLoaded ? k + 1 : uFrames;
+        pBase = pBase ? pBase : pOver[k].bLoaded ? &pOver[k] : 0;
+    }
+    for (unsigned int k = 0; pBase && k < kOverFrames; ++k)
+    {
+        if (pOver[k].bLoaded && (pOver[k].afSize[0] > pBase->afSize[0]) == bWide &&
+            (pOver[k].afSize[1] > pBase->afSize[1]) == bTall)
+        {
+            return &pOver[k];
+        }
+    }
+    const unsigned int u = (bWide ? 1u : 0u) + (bTall ? 2u : 0u);
+    const Icon* const p = uFrames ? &pOver[u < uFrames - 1 ? u : uFrames - 1] : 0;
+    return p && p->bLoaded ? p : 0;
+}
+
+void BuildButton(Button& k, const char* pcName, const char* pcLabel)
+{
+    if (!k.bMesh)
+    {
+        LOG(LogEaw, Warning, "focui fleet: the organize model has no %s mesh", pcName);
+        return;
+    }
+    k.iWidget = FocUi::AddWidget(pcName, FocUi::kButton, k.afRect, k.afOrigin, false, true);
+    char acArt[96];
+    k.kArt.bLoaded = k.kOver.bLoaded = false;
+    if (FocUiStyle::ValueToken(pcName, "Icon_Texture_Name", 0, acArt, sizeof(acArt)) ||
+        FocUiStyle::ValueToken(pcName, "Blank_Texture_Name", 0, acArt, sizeof(acArt)))
+    {
+        FocUiStyle::LoadArtIcon(skArt, acArt, &k.kArt);
+    }
+    if (FocUiStyle::ValueToken(pcName, "Mouse_Over_Texture_Name", 0, acArt, sizeof(acArt)))
+    {
+        FocUiStyle::LoadArtIcon(skArt, acArt, &k.kOver);
+    }
+    FocUiStyle::ReadStyle(pcName, false, &k.kStyle);
+    wchar_t acText[kMaxText] = L"";
+    if (pcLabel)
+    {
+        Localized(pcLabel, acText, kMaxText);
+    }
+    SetText(&k.kText, acText);
+    FocUi::SetText(k.iWidget, acText);
+}
+
+int SavedSlot(unsigned int uObject)
+{
+    return saSaved[uObject].iCell >= 0 && saSaved[uObject].uSerial == GalacticSim::ObjectAt(uObject).uSerial
+               ? saSaved[uObject].iCell
+               : -1;
+}
+
+void SaveSlot(unsigned int uObject, int iSlot)
+{
+    saSaved[uObject].uSerial = GalacticSim::ObjectAt(uObject).uSerial;
+    saSaved[uObject].iCell = iSlot;
+}
+
+void StableSlots(const unsigned int* auUnits, unsigned int uUnits, unsigned int uCount, int* aiSlots)
+{
+    for (unsigned int i = 0; i < uCount; ++i)
+    {
+        aiSlots[i] = -1;
+    }
+    unsigned int auPending[kMaxPads > kMaxStructures ? kMaxPads : kMaxStructures];
+    unsigned int uPending = 0;
+    for (unsigned int m = 0; m < uUnits; ++m)
+    {
+        const unsigned int u = auUnits[m];
+        const int i = SavedSlot(u);
+        if (i >= 0 && (unsigned int)i < uCount && aiSlots[i] < 0)
+        {
+            aiSlots[i] = (int)u;
+        }
+        else if (uPending < uCount)
+        {
+            auPending[uPending++] = u;
+        }
+    }
+    unsigned int uFree = 0;
+    for (unsigned int m = 0; m < uPending; ++m)
+    {
+        while (uFree < uCount && aiSlots[uFree] >= 0)
+        {
+            ++uFree;
+        }
+        if (uFree >= uCount)
+        {
+            break;
+        }
+        aiSlots[uFree] = (int)auPending[m];
+        SaveSlot(auPending[m], (int)uFree);
+    }
+}
+
+int PadHolder(unsigned int uPlanet, unsigned int uSkip, int iSlot)
+{
+    for (unsigned int u = 0; u < GalacticSim::Objects(); ++u)
+    {
+        const GalacticSim::SimObject& k = GalacticSim::ObjectAt(u);
+        if (u != uSkip && k.bAlive && k.uKind == FocCampaign::kForceGarrison && k.uPlanet == uPlanet &&
+            SavedSlot(u) == iSlot)
+        {
+            return (int)u;
+        }
+    }
+    return -1;
+}
+
+bool MovePad(unsigned int uObject, int iSlot)
+{
+    const GalacticSim::SimObject& kRecord = GalacticSim::ObjectAt(uObject);
+    if (!kRecord.bAlive || kRecord.uKind != FocCampaign::kForceGarrison || siPlanet < 0 ||
+        kRecord.uPlanet != (unsigned int)siPlanet || iSlot < 0)
+    {
+        return false;
+    }
+    const unsigned int uPlanet = (unsigned int)siPlanet;
+    const int iCount = (int)suPads;
+    SaveSlot(uObject, -1);
+    if (PadHolder(uPlanet, uObject, iSlot) >= 0)
+    {
+        int iEmpty = -1;
+        for (int i = iSlot + 1; i < iCount && iEmpty < 0; ++i)
+        {
+            iEmpty = PadHolder(uPlanet, uObject, i) < 0 ? i : -1;
+        }
+        for (int i = iSlot - 1; i >= 0 && iEmpty < 0; --i)
+        {
+            iEmpty = PadHolder(uPlanet, uObject, i) < 0 ? i : -1;
+        }
+        if (iEmpty > iSlot)
+        {
+            for (int i = iEmpty - 1; i >= iSlot; --i)
+            {
+                SaveSlot((unsigned int)PadHolder(uPlanet, uObject, i), i + 1);
+            }
+        }
+        else if (iEmpty >= 0)
+        {
+            for (int i = iEmpty + 1; i <= iSlot; ++i)
+            {
+                SaveSlot((unsigned int)PadHolder(uPlanet, uObject, i), i - 1);
+            }
+        }
+    }
+    SaveSlot(uObject, iSlot);
+    LOG(LogEaw, Inform, "focui fleet: pad move object %u %s to pad %d", kRecord.uSerial, FocDatabase::Name(kRecord.uType),
+        iSlot);
+    return true;
+}
+
+bool PlanetOpen(const GalacticSim::SimPlanet& kPlanet)
+{
+    return !kPlanet.bDestroyed && FocDatabase::GetBool(kPlanet.uType, "Planet_Surface_Accessible", true);
+}
+
+void ObjectRecord(int iWidget, unsigned int uObject)
+{
+    const GalacticSim::SimObject& k = GalacticSim::ObjectAt(uObject);
+    char acGroup[128];
+    char acSerial[16];
+    _snprintf(acGroup, sizeof(acGroup), "%s:1", FocDatabase::Name(k.uType));
+    acGroup[sizeof(acGroup) - 1] = 0;
+    _snprintf(acSerial, sizeof(acSerial), "%u", k.uSerial);
+    acSerial[sizeof(acSerial) - 1] = 0;
+    FocUi::SetRecord(iWidget, -1, k.iOwner, 0, "", acGroup);
+    FocUi::SetObjects(iWidget, acSerial);
+}
+
 void FillPads(unsigned int uPlanet, int iLocal)
 {
     const GalacticSim::SimPlanet& kPlanet = GalacticSim::Planet(uPlanet);
-    const bool bOpen =
-        !kPlanet.bDestroyed && FocDatabase::GetBool(kPlanet.uType, "Planet_Surface_Accessible", true);
+    const bool bOpen = PlanetOpen(kPlanet);
     const bool bKnown = Friendly(kPlanet.iOwner, iLocal);
     sbPadSource = kPlanet.iOwner == iLocal;
-    unsigned int uPad = 0;
-    for (unsigned int u = 0; u < GalacticSim::Objects() && uPad < suPads; ++u)
+    unsigned int uUnits = 0;
+    for (unsigned int u = 0; bOpen && u < GalacticSim::Objects(); ++u)
     {
         const GalacticSim::SimObject& k = GalacticSim::ObjectAt(u);
-        if (!k.bAlive || k.uKind != FocCampaign::kForceGarrison || k.uPlanet != uPlanet)
+        if (k.bAlive && k.uKind == FocCampaign::kForceGarrison && k.uPlanet == uPlanet &&
+            (bKnown ? (k.iOwner == kPlanet.iOwner || Friendly(k.iOwner, kPlanet.iOwner)) : k.iOwner == iLocal))
         {
-            continue;
-        }
-        if (bKnown ? (k.iOwner == kPlanet.iOwner || Friendly(k.iOwner, kPlanet.iOwner)) : k.iOwner == iLocal)
-        {
-            saPads[uPad++].iObject = (int)u;
+            sauUnits[uUnits++] = u;
         }
     }
-    for (unsigned int i = uPad; i < suPads; ++i)
-    {
-        saPads[i].iObject = -1;
-    }
+    int aiSlots[kMaxPads];
+    StableSlots(sauUnits, uUnits, suPads, aiSlots);
     for (unsigned int i = 0; i < suPads; ++i)
     {
         Pad& d = saPads[i];
+        d.iObject = aiSlots[i];
         d.kIcon.bLoaded = false;
         d.bWide = d.bTall = false;
         if (d.iObject < 0)
         {
             FocUi::SetRecord(d.iWidget, -1, -1, 0, "", "");
             FocUi::SetObjects(d.iWidget, "");
+            FocUi::SetRecord(d.iWidget, kNone, 0.0f, 0, 0.0f, 0);
             FocUi::SetVisible(d.iWidget, bOpen);
             continue;
         }
@@ -883,15 +1177,172 @@ void FillPads(unsigned int uPlanet, int iLocal)
         FocUiStyle::LoadArtIcon(skArt, acIcon, &d.kIcon);
         d.bWide = d.kIcon.bLoaded && d.kIcon.afSize[0] >= kBig;
         d.bTall = d.kIcon.bLoaded && d.kIcon.afSize[1] >= kBig;
-        char acGroup[128];
-        char acSerial[16];
-        _snprintf(acGroup, sizeof(acGroup), "%s:1", FocDatabase::Name(k.uType));
-        acGroup[sizeof(acGroup) - 1] = 0;
-        _snprintf(acSerial, sizeof(acSerial), "%u", k.uSerial);
-        acSerial[sizeof(acSerial) - 1] = 0;
-        FocUi::SetRecord(d.iWidget, -1, k.iOwner, 0, "", acGroup);
-        FocUi::SetObjects(d.iWidget, acSerial);
+        ObjectRecord(d.iWidget, (unsigned int)d.iObject);
+        FocUi::SetRecord(d.iWidget, k.uCarries != kNone ? k.uCarries : k.uType, 0.0f, 0, 0.0f, 0);
         FocUi::SetVisible(d.iWidget, true);
+    }
+}
+
+void SmallIcon(FocDatabase::Object uType, char* acOut, size_t uSize)
+{
+    char acIcon[96];
+    TypeIcon(uType, acIcon, sizeof(acIcon));
+    _snprintf(acOut, uSize, "%s%s", sacPrefix, acIcon);
+    acOut[uSize - 1] = 0;
+    if (acIcon[0] && HasIcon(acOut, 0))
+    {
+        return;
+    }
+    strncpy(acOut, acIcon, uSize - 1);
+    acOut[uSize - 1] = 0;
+    if (acIcon[0] && HasIcon(acOut, 0))
+    {
+        return;
+    }
+    strncpy(acOut, "i_button_temporary.tga", uSize - 1);
+    acOut[uSize - 1] = 0;
+}
+
+void PutSocket(Socket& s, int iObject, FocDatabase::Object uType, int iOwner, bool bBlank)
+{
+    s.iObject = iObject;
+    s.uType = uType;
+    s.bBlank = bBlank && s.kBlank.bLoaded;
+    s.kIcon.bLoaded = false;
+    if (uType != kNone)
+    {
+        char acIcon[160];
+        SmallIcon(uType, acIcon, sizeof(acIcon));
+        FocUiStyle::LoadArtIcon(skArt, acIcon, &s.kIcon);
+    }
+    if (iObject >= 0)
+    {
+        ObjectRecord(s.iWidget, (unsigned int)iObject);
+    }
+    else
+    {
+        char acGroup[128] = "";
+        if (uType != kNone)
+        {
+            _snprintf(acGroup, sizeof(acGroup), "%s:1", FocDatabase::Name(uType));
+            acGroup[sizeof(acGroup) - 1] = 0;
+        }
+        FocUi::SetRecord(s.iWidget, -1, iOwner, 0, "", acGroup);
+        FocUi::SetObjects(s.iWidget, "");
+    }
+    FocUi::SetRecord(s.iWidget, uType, 0.0f, 0, 0.0f, 0);
+    FocUi::SetVisible(s.iWidget, uType != kNone || bBlank);
+}
+
+bool HasToken(FocDatabase::Object uType, const char* pcTag, const char* pcWanted)
+{
+    const unsigned int uCount = FocDatabase::CountValues(uType, pcTag);
+    for (unsigned int i = 0; i < uCount; ++i)
+    {
+        const char* p = FocDatabase::Value(uType, pcTag, i);
+        char acToken[64];
+        while (p && (p = FocNumbers::NextToken(p, " ,\t\r\n", acToken, sizeof(acToken))) != 0)
+        {
+            if (_stricmp(acToken, pcWanted) == 0)
+            {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+bool NamedIcon(FocDatabase::Object uType)
+{
+    char acIcon[96];
+    FocNumbers::Trim(FocDatabase::Get(uType, "Icon_Name"), acIcon, sizeof(acIcon));
+    return acIcon[0] != 0;
+}
+
+void FillStructures(unsigned int uPlanet)
+{
+    const GalacticSim::SimPlanet& kPlanet = GalacticSim::Planet(uPlanet);
+    const bool bOpen = PlanetOpen(kPlanet);
+    bool bSpace = false;
+    bool bGround = false;
+    GalacticMarkers::LevelsKnown(uPlanet, &bSpace, &bGround);
+    const double dCapacity =
+        bOpen ? JsMath::Trunc((double)FocDatabase::GetFloat(kPlanet.uType, "Special_Structures_Land", 3.0f)) : 0.0;
+    const unsigned int uCount = dCapacity <= 0.0 ? 0 : dCapacity >= (double)suStructures ? suStructures : (unsigned int)dCapacity;
+    unsigned int uUnits = 0;
+    for (unsigned int u = 0; bOpen && bGround && u < GalacticSim::Objects(); ++u)
+    {
+        const GalacticSim::SimObject& k = GalacticSim::ObjectAt(u);
+        if (k.bAlive && k.uKind == FocCampaign::kForceGroundStructure && k.uPlanet == uPlanet)
+        {
+            sauUnits[uUnits++] = u;
+        }
+    }
+    int aiSlots[kMaxStructures];
+    StableSlots(sauUnits, uUnits, uCount, aiSlots);
+    for (unsigned int i = 0; i < suStructures; ++i)
+    {
+        const int iObject = i < uCount ? aiSlots[i] : -1;
+        const GalacticSim::SimObject* const pObject = iObject >= 0 ? &GalacticSim::ObjectAt((unsigned int)iObject) : 0;
+        PutSocket(saStructures[i], iObject, pObject ? pObject->uType : kNone, pObject ? pObject->iOwner : -1,
+                  bOpen && i < uCount);
+    }
+    unsigned int uPads = 0;
+    for (unsigned int u = 0; bSpace && u < GalacticSim::Objects() && uPads < suSpace; ++u)
+    {
+        const GalacticSim::SimObject& k = GalacticSim::ObjectAt(u);
+        if (k.bAlive && k.uKind == FocCampaign::kForceOrbitalStructure && k.uPlanet == uPlanet &&
+            HasToken(k.uType, "Behavior", "SELECTABLE") && NamedIcon(k.uType))
+        {
+            PutSocket(saSpace[uPads++], (int)u, k.uType, k.iOwner, true);
+        }
+    }
+    if (bSpace && uPads < suSpace && kPlanet.uStation != kNone && kPlanet.iStationLevel > 0)
+    {
+        PutSocket(saSpace[uPads++], -1, kPlanet.uStation, kPlanet.iStationOwner >= 0 ? kPlanet.iStationOwner : kPlanet.iOwner,
+                  true);
+    }
+    for (unsigned int i = uPads; i < suSpace; ++i)
+    {
+        PutSocket(saSpace[i], -1, kNone, -1, true);
+    }
+}
+
+void FillControls(unsigned int uPlanet)
+{
+    const GalacticSim::SimPlanet& kPlanet = GalacticSim::Planet(uPlanet);
+    const double dTerrain = JsMath::Trunc((double)FocDatabase::GetFloat(kPlanet.uType, "Zoomed_Terrain_Index", 0.0f));
+    const int iTerrain = kPlanet.bDestroyed ? 8 : dTerrain > 0.0 ? (dTerrain < 1000.0 ? (int)dTerrain : 1000) : 0;
+    if (iTerrain != siTerrain)
+    {
+        LOG(LogEaw, Inform, "focui fleet: land art ALT%d (%s)", iTerrain,
+            iTerrain < (int)kMaxTerrain && saLand[iTerrain].iWidget >= 0 ? "drawn" : "missing");
+    }
+    siTerrain = iTerrain;
+    for (unsigned int t = 0; t < kMaxTerrain; ++t)
+    {
+        FocUi::SetVisible(saLand[t].iWidget, (int)t == iTerrain);
+    }
+    FocUi::SetVisible(skBase.iWidget, !kPlanet.bDestroyed);
+    FocUi::SetEnabled(skBase.iWidget, true);
+    FocUi::SetVisible(siLandText, !kPlanet.bDestroyed);
+    FocUi::SetVisible(skInfo.iWidget, true);
+    FocUi::SetEnabled(skInfo.iWidget, FocCampaign::Discovered(GalacticSim::Start(), uPlanet));
+}
+
+void OnInfo(int, int iButton)
+{
+    if (iButton == 0 && sbShown && siPlanet >= 0)
+    {
+        FocUiLog::OpenPlanetInfo((unsigned int)siPlanet);
+    }
+}
+
+void OnBase(int, int iButton)
+{
+    if (iButton == 0 && sbShown && siPlanet >= 0)
+    {
+        FocUiMap::Open((unsigned int)siPlanet);
     }
 }
 
@@ -928,8 +1379,10 @@ void PlaceSale()
     const float fTextW = bLabel ? (float)skSale.kText.kLabel.uWidth * skSale.kStyle.fScale : 0.0f;
     const float fTextH = bLabel ? (float)skSale.kText.kLabel.uHeight * skSale.kStyle.fScale : 0.0f;
     const float fH = kArt.bLoaded ? kArt.afSize[1] * FocUi::PanelScale() : fTextH;
-    skSale.afRect[0] = floorf(skSale.afAt[0] + 0.5f);
-    skSale.afRect[1] = floorf(skSale.afAt[1] + 0.5f);
+    const float fX = skSale.bCorner ? skSale.afAt[0] : skSale.afAt[0] - fTextW * 0.5f;
+    const float fY = skSale.bCorner ? skSale.afAt[1] : skSale.afAt[1] - fH * 0.5f;
+    skSale.afRect[0] = floorf(fX + 0.5f);
+    skSale.afRect[1] = floorf(fY + 0.5f);
     skSale.afRect[2] = ceilf(fTextW);
     skSale.afRect[3] = ceilf(fH);
     FocUi::SetScreenRect(skSale.iWidget, skSale.afRect);
@@ -960,8 +1413,21 @@ void OpenSale(int iObject, float fX, float fY)
     }
     skSale.iObject = iObject;
     skSale.uSerial = GalacticSim::ObjectAt((unsigned int)iObject).uSerial;
-    skSale.afAt[0] = fX;
-    skSale.afAt[1] = fY;
+    const float fW = (float)(suDrawWidth ? suDrawWidth : 1);
+    const float fH = (float)(suDrawHeight ? suDrawHeight : 1);
+    const float* const afOffset = skSale.bWideOffset && fW / fH >= 1.75f ? skSale.afWide : skSale.afOffset;
+    skSale.bCorner = afOffset[0] < 0.0f;
+    if (skSale.bCorner)
+    {
+        const float fView = fH / 768.0f;
+        skSale.afAt[0] = floorf(fX + 8192.0f / fW * fView + 0.5f) - 0.5f;
+        skSale.afAt[1] = ceilf(fY + 6144.0f / fH * 3.0f * fView - 0.5f) + 0.5f;
+    }
+    else
+    {
+        skSale.afAt[0] = afOffset[0];
+        skSale.afAt[1] = afOffset[1];
+    }
     SaleLabel();
     sbDirty = true;
     FocUi::SetEnabled(skSale.iWidget, true);
@@ -975,6 +1441,9 @@ void OpenSale(int iObject, float fX, float fY)
     LOG(LogEaw, Inform, "focui fleet: sale widget object %d %s refund %.9g at %g %g", iObject,
         FocDatabase::Name(GalacticSim::ObjectAt((unsigned int)iObject).uType),
         (double)GalacticFleets::SaleRefund((unsigned int)iObject), fX, fY);
+    LOG(LogEaw, Inform, "focui fleet: sale widget Default_Offset %g %g, %s %g %g, rect %g %g %g %g", afOffset[0],
+        afOffset[1], skSale.bCorner ? "corner" : "centre", skSale.afAt[0], skSale.afAt[1], skSale.afRect[0],
+        skSale.afRect[1], skSale.afRect[2], skSale.afRect[3]);
 }
 
 void OnSell(int, int iButton)
@@ -1046,6 +1515,11 @@ struct Press
     bool bLive;
     bool bCtrl;
     int iPad;
+    bool bRecord;
+    unsigned int uRecord;
+    bool bShift;
+    bool bWas;
+    float afNow[2];
 };
 
 Press skPress = { -1, -1, { 0 }, { 0 }, 0, -1, 0, { 0.0f, 0.0f }, false, false, -1 };
@@ -1059,6 +1533,112 @@ void ClearPress()
     skPress.iFleet = -1;
     skPress.uFleetSerial = 0;
     skPress.bLive = false;
+    skPress.bRecord = false;
+    GalacticCursor::Set(0);
+}
+
+int ChosenAt(unsigned int uSerial)
+{
+    for (unsigned int i = 0; i < suChosen; ++i)
+    {
+        if (sauChosen[i] == uSerial)
+        {
+            return (int)i;
+        }
+    }
+    return -1;
+}
+
+void Choose(unsigned int uSerial, bool bOn)
+{
+    const int i = ChosenAt(uSerial);
+    if (bOn && i < 0 && suChosen < kMaxChosen)
+    {
+        sauChosen[suChosen++] = uSerial;
+    }
+    else if (!bOn && i >= 0)
+    {
+        sauChosen[i] = sauChosen[--suChosen];
+    }
+}
+
+void PressRecord(unsigned int uSerial, bool bShift)
+{
+    if (ChosenAt(uSerial) < 0 && !bShift)
+    {
+        suChosen = 0;
+    }
+    skPress.bRecord = true;
+    skPress.uRecord = uSerial;
+    skPress.bShift = bShift;
+    skPress.bWas = ChosenAt(uSerial) >= 0;
+    if (suChosen && (skPress.bWas || bShift))
+    {
+        Choose(uSerial, true);
+    }
+}
+
+void ClickRecord()
+{
+    if (!skPress.bRecord)
+    {
+        return;
+    }
+    if (skPress.bShift)
+    {
+        Choose(skPress.uRecord, !skPress.bWas);
+    }
+    else
+    {
+        suChosen = 0;
+        Choose(skPress.uRecord, true);
+    }
+    LOG(LogEaw, Inform, "focui fleet: chosen %u record%s after %s click on %u", suChosen, suChosen == 1 ? "" : "s",
+        skPress.bShift ? "a shift" : "a", skPress.uRecord);
+}
+
+const unsigned int kNoRecord = ~0u;
+
+unsigned int CellRecord(const Panel& p, const Cell& c, int iLocal)
+{
+    if (c.iAnchor >= 0 || c.iGroup < 0)
+    {
+        return kNoRecord;
+    }
+    const Group& g = p.aGroups[c.iGroup];
+    return g.uObjects && GalacticFleets::At((unsigned int)g.iFleet).iOwner == iLocal
+               ? GalacticSim::ObjectAt(g.auObjects[0]).uSerial
+               : kNoRecord;
+}
+
+unsigned int PadRecord(const Pad& d, int iLocal)
+{
+    return sbPadSource && d.iObject >= 0 && GalacticSim::ObjectAt((unsigned int)d.iObject).iOwner == iLocal
+               ? GalacticSim::ObjectAt((unsigned int)d.iObject).uSerial
+               : kNoRecord;
+}
+
+void PruneChosen(int iLocal)
+{
+    for (unsigned int i = suChosen; i-- > 0;)
+    {
+        bool bLive = false;
+        for (unsigned int n = 0; n < kPanels && !bLive; ++n)
+        {
+            for (unsigned int c = 0; c < saPanels[n].uCells && !bLive; ++c)
+            {
+                bLive = CellRecord(saPanels[n], saPanels[n].aCells[c], iLocal) == sauChosen[i];
+            }
+        }
+        for (unsigned int d = 0; d < suPads && !bLive; ++d)
+        {
+            bLive = PadRecord(saPads[d], iLocal) == sauChosen[i];
+        }
+        if (!bLive)
+        {
+            sauChosen[i] = sauChosen[--suChosen];
+        }
+    }
 }
 
 void HoldObject(unsigned int uObject)
@@ -1111,14 +1691,39 @@ bool HeldStillValid(int iLocal)
     return !bHadObjects || uKept > 0;
 }
 
-bool Inside(int iWidget, float fX, float fY)
+bool InsideRect(int iWidget, float fX, float fY)
 {
-    if (iWidget < 0 || !FocUi::At((unsigned int)iWidget).bVisible)
+    if (iWidget < 0)
     {
         return false;
     }
     const int* const r = FocUi::At((unsigned int)iWidget).aiRect;
     return (int)fX >= r[0] && (int)fY >= r[1] && (int)fX < r[0] + r[2] && (int)fY < r[1] + r[3];
+}
+
+bool Inside(int iWidget, float fX, float fY)
+{
+    return iWidget >= 0 && FocUi::At((unsigned int)iWidget).bVisible && InsideRect(iWidget, fX, fY);
+}
+
+int PanelAt(float fX, float fY);
+
+int TargetCell(float fX, float fY)
+{
+    const int n = PanelAt(fX, fY);
+    for (unsigned int i = 0; n >= 0 && i < saPanels[n].uCells; ++i)
+    {
+        if (InsideRect(saPanels[n].aCells[i].iWidget, fX, fY))
+        {
+            return saPanels[n].aCells[i].bPathfinder ? -1 : (int)i;
+        }
+    }
+    return -1;
+}
+
+bool OnLand(float fX, float fY)
+{
+    return siTerrain >= 0 && siTerrain < (int)kMaxTerrain && Inside(saLand[siTerrain].iWidget, fX, fY);
 }
 
 int PanelAt(float fX, float fY)
@@ -1228,6 +1833,19 @@ void DropAt(float fX, float fY)
         return;
     }
     const int iPadTo = PadAt(fX, fY);
+    if (skPress.iPad >= 0 && iPadTo >= 0)
+    {
+        if (skPress.uObjects)
+        {
+            MovePad(skPress.auObjects[0], iPadTo);
+        }
+        return;
+    }
+    const int iCellTo = TargetCell(fX, fY);
+    for (unsigned int m = 0; iCellTo >= 0 && m < skPress.uObjects; ++m)
+    {
+        SaveSlot(skPress.auObjects[m], iCellTo);
+    }
     if (skPress.iPad < 0 && iPadTo >= 0)
     {
         if (skPress.iCell >= 0)
@@ -1303,6 +1921,102 @@ void DropAt(float fX, float fY)
         PushFleet(GalacticSim::kCmdTransfer, (int)skPress.auObjects[m], iInto, iInto >= 0 ? 0 : iSlot, "transfer");
     }
 }
+
+bool HeldChosen()
+{
+    for (unsigned int m = 0; m < skPress.uObjects; ++m)
+    {
+        if (ChosenAt(skPress.auSerials[m]) >= 0)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+void DropGroup(float fX, float fY)
+{
+    const int iLocal = GalacticSim::Local();
+    const bool bGroup = HeldChosen() && !(skPress.iPad >= 0 && PadAt(fX, fY) >= 0);
+    int aiPanel[kMaxChosen];
+    int aiSlot[kMaxChosen];
+    unsigned int uSources = 0;
+    for (unsigned int d = 0; bGroup && d < suPads && uSources < kMaxChosen; ++d)
+    {
+        const unsigned int uRecord = PadRecord(saPads[d], iLocal);
+        if (uRecord != kNoRecord && uRecord != skPress.uRecord && ChosenAt(uRecord) >= 0)
+        {
+            aiPanel[uSources] = -1;
+            aiSlot[uSources++] = (int)d;
+        }
+    }
+    for (unsigned int n = 0; bGroup && n < kPanels; ++n)
+    {
+        for (unsigned int c = 0; c < saPanels[n].uCells && uSources < kMaxChosen; ++c)
+        {
+            const unsigned int uRecord = CellRecord(saPanels[n], saPanels[n].aCells[c], iLocal);
+            if (uRecord != kNoRecord && uRecord != skPress.uRecord && ChosenAt(uRecord) >= 0)
+            {
+                aiPanel[uSources] = (int)n;
+                aiSlot[uSources++] = (int)c;
+            }
+        }
+    }
+    DropAt(fX, fY);
+    if (uSources)
+    {
+        LOG(LogEaw, Inform, "focui fleet: drop carries %u more chosen source%s", uSources, uSources == 1 ? "" : "s");
+    }
+    for (unsigned int s = 0; s < uSources; ++s)
+    {
+        skPress.uObjects = 0;
+        skPress.iPad = aiPanel[s] < 0 ? aiSlot[s] : -1;
+        skPress.iPanel = aiPanel[s];
+        skPress.iCell = aiPanel[s] < 0 ? -1 : aiSlot[s];
+        if (aiPanel[s] < 0)
+        {
+            HoldObject((unsigned int)saPads[aiSlot[s]].iObject);
+            HoldFleet(-1);
+        }
+        else
+        {
+            const Panel& p = saPanels[aiPanel[s]];
+            const Group& g = p.aGroups[p.aCells[aiSlot[s]].iGroup];
+            HoldObject(g.auObjects[0]);
+            HoldFleet(g.iFleet);
+        }
+        DropAt(fX, fY);
+    }
+}
+
+void DrawGhost(const GalacticMath::Matrix& kScreen)
+{
+    if (!skPress.bLive || !skArt.pTexture)
+    {
+        return;
+    }
+    const Icon* pIcon = 0;
+    float fScale = 1.0f;
+    if (skPress.iPad >= 0)
+    {
+        pIcon = &saPads[skPress.iPad].kIcon;
+    }
+    else if (skPress.iPanel >= 0 && skPress.iCell >= 0)
+    {
+        const Cell& c = saPanels[skPress.iPanel].aCells[skPress.iCell];
+        pIcon = &c.kIcon;
+        fScale = c.fIconScale;
+    }
+    if (!pIcon || !pIcon->bLoaded)
+    {
+        return;
+    }
+    const float s = FocUi::PanelScale();
+    const float fW = pIcon->afSize[0] * fScale * s;
+    const float fH = pIcon->afSize[1] * fScale * s;
+    DrawQuad(kScreen, skArt.pTexture, pIcon->afUv, skPress.afNow[0] - fW * 0.5f, skPress.afNow[1] - fH * 0.5f, fW, fH,
+             1.0f);
+}
 }
 
 void FocUiFleet::Build()
@@ -1310,6 +2024,19 @@ void FocUiFleet::Build()
     Release();
     ClearPress();
     suPads = 0;
+    suStructures = 0;
+    suSpace = 0;
+    suChosen = 0;
+    siTerrain = -1;
+    siLandText = -1;
+    memset(saLand, 0, sizeof(saLand));
+    for (unsigned int t = 0; t < kMaxTerrain; ++t)
+    {
+        saLand[t].iWidget = -1;
+    }
+    memset(&skInfo, 0, sizeof(skInfo));
+    memset(&skBase, 0, sizeof(skBase));
+    skInfo.iWidget = skBase.iWidget = -1;
     skSale.iObject = -1;
     skSale.iWidget = -1;
     for (unsigned int n = 0; n < kPanels; ++n)
@@ -1375,6 +2102,7 @@ void FocUiFleet::Build()
         {
             ++uMeshWidgets;
         }
+        uMeshWidgets += LandIndex(acName) >= 0 && pLayout[i].bArt && pLayout[i].pArt && pLayout[i].pTexture ? 1 : 0;
     }
     FocUi::Reserve(uMeshWidgets);
     for (unsigned int i = 0; i < kModel.uMeshes; ++i)
@@ -1389,6 +2117,48 @@ void FocUiFleet::Build()
             memcpy(d.afRect, pLayout[i].afRect, sizeof(d.afRect));
             memcpy(d.afOrigin, pLayout[i].afOrigin, sizeof(d.afOrigin));
             d.iObject = -1;
+            continue;
+        }
+        const int iLand = LandIndex(acName);
+        if (iLand >= 0)
+        {
+            Frame& f = saLand[iLand];
+            f.pScreen = pLayout[i].bArt && pLayout[i].pArt && pLayout[i].pTexture && f.iWidget < 0
+                            ? (PrimVertex*)EawAlloc(sizeof(PrimVertex) * (pLayout[i].uArtTriangles * 3 + 3))
+                            : 0;
+            if (f.pScreen)
+            {
+                f.pGui = pLayout[i].pArt;
+                f.uTriangles = pLayout[i].uArtTriangles;
+                f.pTexture = pLayout[i].pTexture;
+                memcpy(f.afTint, pLayout[i].afTint, sizeof(f.afTint));
+                pLayout[i].pArt = 0;
+                f.iWidget = FocUi::AddWidget(acName, FocUi::kPanel, pLayout[i].afRect, pLayout[i].afOrigin, false, true);
+            }
+            continue;
+        }
+        Socket* const pSocket = _strnicmp(acName, "PLANET_STRUCTURE_", 17) == 0 && suStructures < kMaxStructures
+                                    ? &saStructures[suStructures++]
+                                : _strnicmp(acName, "SPACE_PAD_", 10) == 0 && suSpace < kMaxSpace ? &saSpace[suSpace++]
+                                                                                                  : 0;
+        if (pSocket)
+        {
+            memset(pSocket, 0, sizeof(*pSocket));
+            strncpy(pSocket->acName, acName, sizeof(pSocket->acName) - 1);
+            memcpy(pSocket->afRect, pLayout[i].afRect, sizeof(pSocket->afRect));
+            memcpy(pSocket->afOrigin, pLayout[i].afOrigin, sizeof(pSocket->afOrigin));
+            pSocket->iObject = -1;
+            pSocket->uType = kNone;
+            continue;
+        }
+        Button* const pButton = _stricmp(acName, "planet_info") == 0          ? &skInfo
+                                : _stricmp(acName, "advanced_planetary") == 0 ? &skBase
+                                                                              : 0;
+        if (pButton)
+        {
+            memcpy(pButton->afOrigin, pLayout[i].afOrigin, sizeof(pButton->afOrigin));
+            memcpy(pButton->afRect, pLayout[i].afRect, sizeof(pButton->afRect));
+            pButton->bMesh = true;
             continue;
         }
         const int iPanel = PanelOf(acName);
@@ -1436,7 +2206,7 @@ void FocUiFleet::Build()
             p.iCard = FocUi::AddWidget(acName, FocUi::kButton, r, pLayout[i].afOrigin, false, true);
         }
     }
-    unsigned int uLater = suPads + 2;
+    unsigned int uLater = suPads + 2 + suStructures + suSpace + 3;
     for (unsigned int n = 0; n < kPanels; ++n)
     {
         uLater += saPanels[n].uCells;
@@ -1478,6 +2248,7 @@ void FocUiFleet::Build()
             {
                 FocUiStyle::LoadArtIcon(skArt, acBlank, &c.kBlank);
             }
+            LoadOver(c.acName, c.akOver);
         }
     }
     qsort(saPads, suPads, sizeof(Pad), ComparePads);
@@ -1485,7 +2256,25 @@ void FocUiFleet::Build()
     {
         saPads[i].iWidget = FocUi::AddWidget(saPads[i].acName, FocUi::kButton, saPads[i].afRect, saPads[i].afOrigin,
                                              false, true);
+        LoadOver(saPads[i].acName, saPads[i].akOver);
     }
+    qsort(saStructures, suStructures, sizeof(Socket), CompareSockets);
+    qsort(saSpace, suSpace, sizeof(Socket), CompareSpacePads);
+    for (unsigned int i = 0; i < suStructures + suSpace; ++i)
+    {
+        Socket& s = i < suStructures ? saStructures[i] : saSpace[i - suStructures];
+        s.iWidget = FocUi::AddWidget(s.acName, FocUi::kButton, s.afRect, s.afOrigin, false, true);
+        char acBlank[96];
+        s.kBlank.bLoaded = false;
+        if (FocUiStyle::ValueToken(s.acName, "Blank_Texture_Name", 0, acBlank, sizeof(acBlank)))
+        {
+            FocUiStyle::LoadArtIcon(skArt, acBlank, &s.kBlank);
+        }
+    }
+    BuildButton(skInfo, "planet_info", "TEXT_BUTTON_PLANET_INFO");
+    FocUi::SetHandler(skInfo.iWidget, OnInfo);
+    BuildButton(skBase, "advanced_planetary", 0);
+    FocUi::SetHandler(skBase.iWidget, OnBase);
     {
         const float afZero[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
         skSale.iWidget = FocUi::AddWidget("g_ground_sell", FocUi::kButton, afZero, afZero, false, false);
@@ -1502,15 +2291,32 @@ void FocUiFleet::Build()
             FocUiStyle::LoadArtIcon(skArt, acTexture, &skSale.kDisabled);
         }
         skSale.iObject = -1;
-        LOG(LogEaw, Inform, "focui fleet: pads %u, sale widget %d (button art %s, disabled art %s)", suPads,
-            skSale.iWidget, skSale.kButton.bLoaded ? "loaded" : "missing",
-            skSale.kDisabled.bLoaded ? "loaded" : "missing");
+        skSale.afOffset[0] = skSale.afOffset[1] = 0.0f;
+        FocUiStyle::Floats("g_ground_sell", "Default_Offset", skSale.afOffset, 2);
+        skSale.bWideOffset = FocUiStyle::Floats("g_ground_sell", "Default_Offset_Widescreen", skSale.afWide, 2) == 2;
+        LOG(LogEaw, Inform, "focui fleet: pads %u, sale widget %d (button art %s, disabled art %s, Default_Offset %g %g)",
+            suPads, skSale.iWidget, skSale.kButton.bLoaded ? "loaded" : "missing",
+            skSale.kDisabled.bLoaded ? "loaded" : "missing", skSale.afOffset[0], skSale.afOffset[1]);
+        LOG(LogEaw, Inform,
+            "focui fleet: planet panel PLANET_STRUCTURE_ %u, SPACE_PAD_ %u, planet_info %d, advanced_planetary %d",
+            suStructures, suSpace, skInfo.iWidget, skBase.iWidget);
     }
     for (unsigned int b = 0; b < kModel.uBones; ++b)
     {
         char acName[48];
         FocAlo::Copy(kModel.pBones[b].kName, acName, sizeof(acName));
         const float afRect[4] = { pfBones[b * 2], pfBones[b * 2 + 1], 0.0f, 0.0f };
+        if (_stricmp(acName, "Text_Land_Fleet") == 0 && siLandText < 0)
+        {
+            siLandText = FocUi::AddWidget(acName, FocUi::kText, afRect, pfBones + b * 2, false, true);
+            memcpy(safLandText, pfBones + b * 2, sizeof(safLandText));
+            FocUiStyle::ReadStyle(acName, false, &skLandStyle);
+            wchar_t acText[kMaxText];
+            Localized("TEXT_BASE_LAYOUT", acText, kMaxText);
+            SetText(&skLand, acText);
+            FocUi::SetText(siLandText, acText);
+            continue;
+        }
         if (_strnicmp(acName, "text_fleet", 10) == 0 && acName[10] >= '1' && acName[10] <= '3' && !acName[11])
         {
             Panel& p = saPanels[acName[10] - '1'];
@@ -1609,12 +2415,12 @@ void FocUiFleet::Update()
     const float fBlend = GalacticCamera::Blend();
     const bool bBar = FocUi::Count() > 0 && FocUi::At(0).bVisible;
     const bool bShown = GalacticSim::Running() && iFocus >= 0 && (unsigned int)iFocus < GalacticSim::Planets() &&
-                        fBlend > 0.9f && bBar;
+                        fBlend > 0.9f && bBar && !FocUiMap::IsOpen();
     sfAlpha = fmaxf(0.0f, fminf(1.0f, (fBlend - 0.9f) * 10.0f));
     if (bShown != sbShown || (bShown && iFocus != siPlanet))
     {
-        LOG(LogEaw, Inform, "focui fleet: shell %s (focus %d, blend %.3f, command bar %s)",
-            bShown ? "shown" : "hidden", iFocus, fBlend, bBar ? "on" : "off");
+        LOG(LogEaw, Inform, "focui fleet: shell %s (focus %d, blend %.3f, command bar %s, map %s)",
+            bShown ? "shown" : "hidden", iFocus, fBlend, bBar ? "on" : "off", FocUiMap::IsOpen() ? "open" : "closed");
         sacLogged[0] = 0;
     }
     if (!bShown || iFocus != siPlanet)
@@ -1626,6 +2432,7 @@ void FocUiFleet::Update()
     if (!bShown)
     {
         HideAll();
+        sfLoggedAlpha = -1.0f;
         return;
     }
     const int iLocal = GalacticSim::Local();
@@ -1661,7 +2468,15 @@ void FocUiFleet::Update()
         FillPanel(p, n, (unsigned int)iFocus, iLocal, acLog, sizeof(acLog), &uLog);
     }
     FillPads((unsigned int)iFocus, iLocal);
+    FillStructures((unsigned int)iFocus);
+    FillControls((unsigned int)iFocus);
+    PruneChosen(iLocal);
     UpdateSale();
+    if (sfAlpha != sfLoggedAlpha)
+    {
+        sfLoggedAlpha = sfAlpha;
+        LOG(LogEaw, Inform, "focui fleet: panel opacity %.3f at blend %.3f", sfAlpha, fBlend);
+    }
     for (unsigned int i = 0; i < suPads; ++i)
     {
         if (saPads[i].iObject >= 0)
@@ -1669,6 +2484,15 @@ void FocUiFleet::Update()
             AppendText(acLog, sizeof(acLog), &uLog, " %s", saPads[i].acName, 0);
             AppendText(acLog, sizeof(acLog), &uLog, "=%s",
                        FocDatabase::Name(GalacticSim::ObjectAt((unsigned int)saPads[i].iObject).uType), 0);
+        }
+    }
+    for (unsigned int i = 0; i < suStructures + suSpace; ++i)
+    {
+        const Socket& s = i < suStructures ? saStructures[i] : saSpace[i - suStructures];
+        if (s.uType != kNone)
+        {
+            AppendText(acLog, sizeof(acLog), &uLog, " %s", s.acName, 0);
+            AppendText(acLog, sizeof(acLog), &uLog, "=%s", FocDatabase::Name(s.uType), 0);
         }
     }
     if (strcmp(acLog, sacLogged) != 0)
@@ -1696,6 +2520,38 @@ void FocUiFleet::Draw(unsigned int uWidth, unsigned int uHeight)
     for (unsigned int n = 0; n < kPanels; ++n)
     {
         DrawFrame(kScreen, saPanels[n].kFrame);
+    }
+    if (siTerrain >= 0 && siTerrain < (int)kMaxTerrain)
+    {
+        DrawFrame(kScreen, saLand[siTerrain]);
+    }
+    const int iHover = FocUi::Hovered();
+    const int iLocal = GalacticSim::Local();
+    for (unsigned int i = 0; i < suStructures + suSpace; ++i)
+    {
+        const Socket& s = i < suStructures ? saStructures[i] : saSpace[i - suStructures];
+        const float afCentre[2] = { s.afRect[0] + s.afRect[2] * 0.5f, s.afRect[1] + s.afRect[3] * 0.5f };
+        if (s.bBlank)
+        {
+            DrawIcon(kScreen, s.kBlank, afCentre, 1.0f);
+        }
+        if (s.uType != kNone)
+        {
+            DrawIcon(kScreen, s.kIcon, afCentre, 1.0f);
+        }
+    }
+    const Button* const apButtons[2] = { &skBase, &skInfo };
+    for (unsigned int b = 0; b < 2; ++b)
+    {
+        const Button& k = *apButtons[b];
+        if (k.iWidget >= 0 && FocUi::At((unsigned int)k.iWidget).bVisible)
+        {
+            DrawIcon(kScreen, k.kArt, k.afOrigin, 1.0f);
+            if (iHover == k.iWidget && FocUi::At((unsigned int)k.iWidget).bEnabled)
+            {
+                DrawIcon(kScreen, k.kOver, k.afOrigin, 1.0f);
+            }
+        }
     }
     for (unsigned int n = 0; n < kPanels; ++n)
     {
@@ -1732,7 +2588,44 @@ void FocUiFleet::Draw(unsigned int uWidth, unsigned int uHeight)
             const float afAt[2] = { d.afRect[0] + d.afRect[2] * 0.5f + (d.bWide ? kShift : 0.0f),
                                     d.afRect[1] + d.afRect[3] * 0.5f - (d.bTall ? kShift : 0.0f) };
             DrawIcon(kScreen, d.kIcon, afAt, 1.0f);
+            const Icon* const pOver = iHover == d.iWidget || (PadRecord(d, iLocal) != kNoRecord &&
+                                                              ChosenAt(PadRecord(d, iLocal)) >= 0)
+                                          ? OverFrame(d.akOver, d.bWide, d.bTall)
+                                          : 0;
+            if (pOver)
+            {
+                DrawIcon(kScreen, *pOver, afAt, 1.0f, true);
+            }
         }
+    }
+    for (unsigned int n = 0; n < kPanels; ++n)
+    {
+        const Panel& p = saPanels[n];
+        for (unsigned int i = 0; i < p.uCells; ++i)
+        {
+            const Cell& c = p.aCells[i];
+            const unsigned int uRecord = CellRecord(p, c, iLocal);
+            const bool bShown = c.iAnchor < 0 && (c.iGroup >= 0 || c.bPathfinder);
+            if (!bShown || (iHover != c.iWidget && (uRecord == kNoRecord || ChosenAt(uRecord) < 0)))
+            {
+                continue;
+            }
+            const Icon* const pOver = OverFrame(c.akOver, c.bWide, c.bTall);
+            const float afAt[2] = { c.afRect[0] + c.afRect[2] * 0.5f + (c.bWide ? kShift : 0.0f),
+                                    c.afRect[1] + c.afRect[3] * 0.5f - (c.bTall ? kShift : 0.0f) };
+            if (pOver)
+            {
+                DrawIcon(kScreen, *pOver, afAt, 1.0f, true);
+            }
+        }
+    }
+    if (siLandText >= 0 && FocUi::At((unsigned int)siLandText).bVisible)
+    {
+        DrawLabel(kScreen, skLand, skLandStyle, safLandText);
+    }
+    if (skInfo.iWidget >= 0 && FocUi::At((unsigned int)skInfo.iWidget).bVisible)
+    {
+        DrawLabel(kScreen, skInfo.kText, skInfo.kStyle, skInfo.afOrigin);
     }
     for (unsigned int n = 0; n < kPanels; ++n)
     {
@@ -1763,9 +2656,12 @@ void FocUiFleet::Draw(unsigned int uWidth, unsigned int uHeight)
         const float fAtlas = (float)GalacticText::kAtlasSize;
         const GalacticText::Label& l = skSale.kText.kLabel;
         const float afUv[4] = { l.uX / fAtlas, l.uY / fAtlas, (l.uX + l.uWidth) / fAtlas, (l.uY + l.uHeight) / fAtlas };
-        DrawQuad(kScreen, spText, afUv, afRect[0] + (afRect[2] - fTextW) * 0.5f, afRect[1] + (afRect[3] - fTextH) * 0.5f,
-                 fTextW, fTextH, 1.0f);
+        const float fTextX = afRect[0] + (afRect[2] - fTextW) * 0.5f;
+        const float fTextY = afRect[1] + (afRect[3] - fTextH) * 0.5f;
+        DrawQuad(kScreen, spText, afUv, fTextX, fTextY, fTextW, fTextH, 1.0f);
+        FocUiStyle::DrawShine(kScreen, spText, l, floorf(fTextX + 0.5f), floorf(fTextY + 0.5f), fTextW, fTextH, 1.0f);
     }
+    DrawGhost(kScreen);
 }
 
 void FocUiFleet::Release()
@@ -1780,6 +2676,18 @@ void FocUiFleet::Release()
         saPanels[n].kFrame.pScreen = 0;
         saPanels[n].uCells = 0;
     }
+    for (unsigned int t = 0; t < kMaxTerrain; ++t)
+    {
+        EawFree(saLand[t].pGui);
+        EawFree(saLand[t].pScreen);
+        saLand[t].pGui = 0;
+        saLand[t].pScreen = 0;
+        saLand[t].iWidget = -1;
+    }
+    suStructures = suSpace = 0;
+    skInfo.iWidget = skBase.iWidget = siLandText = -1;
+    siTerrain = -1;
+    suChosen = 0;
     FocUiStyle::FreeArt(&skArt);
     ClearPress();
     sbPadSource = false;
@@ -1795,6 +2703,11 @@ void FocUiFleet::Release()
 bool FocUiFleet::Shown()
 {
     return sbShown;
+}
+
+int FocUiFleet::Planet()
+{
+    return sbShown ? siPlanet : -1;
 }
 
 int FocUiFleet::CellFleet(int iWidget)
@@ -1818,7 +2731,7 @@ unsigned int FocUiFleet::CellObjects(int iWidget, unsigned int* puOut, unsigned 
     return uCount;
 }
 
-bool FocUiFleet::Press(int iWidget, float fX, float fY, bool bCtrl)
+bool FocUiFleet::Press(int iWidget, float fX, float fY, bool bCtrl, bool bShift)
 {
     ClearPress();
     if (iWidget >= 0 && iWidget == skSale.iWidget)
@@ -1841,11 +2754,21 @@ bool FocUiFleet::Press(int iWidget, float fX, float fY, bool bCtrl)
             skPress.afStart[0] = fX;
             skPress.afStart[1] = fY;
             skPress.bCtrl = false;
+            PressRecord(GalacticSim::ObjectAt((unsigned int)iObject).uSerial, bShift);
+            GalacticCursor::Set("POINTER_GRABBING");
         }
         return true;
     }
     const Panel* pHit = 0;
     const int iFrame = PanelAt(fX, fY);
+    if (iWidget < 0 && iFrame < 0 && OnLand(fX, fY))
+    {
+        if (!bShift)
+        {
+            suChosen = 0;
+        }
+        return true;
+    }
     if (iWidget >= 0 && !CellAt(iWidget, &pHit) && (iFrame < 0 || iWidget != saPanels[iFrame].iCard))
     {
         return false;
@@ -1860,6 +2783,10 @@ bool FocUiFleet::Press(int iWidget, float fX, float fY, bool bCtrl)
         const Panel& p = saPanels[n];
         if (iWidget == p.iCard || (iWidget < 0 && (int)n == iFrame))
         {
+            if (!bShift)
+            {
+                suChosen = 0;
+            }
             HoldFleet(LocalFleet(p, iLocal));
             skPress.iPanel = skPress.iFleet >= 0 ? (int)n : -1;
             break;
@@ -1897,6 +2824,10 @@ bool FocUiFleet::Press(int iWidget, float fX, float fY, bool bCtrl)
             skPress.iPanel = skPress.uObjects ? (int)n : -1;
             skPress.iCell = iSource;
             HoldFleet(g.iFleet);
+            if (skPress.iPanel >= 0 && g.uObjects)
+            {
+                PressRecord(GalacticSim::ObjectAt(g.auObjects[0]).uSerial, bShift);
+            }
             break;
         }
     }
@@ -1908,6 +2839,7 @@ bool FocUiFleet::Press(int iWidget, float fX, float fY, bool bCtrl)
     skPress.afStart[0] = fX;
     skPress.afStart[1] = fY;
     skPress.bCtrl = bCtrl;
+    GalacticCursor::Set("POINTER_GRABBING");
     return true;
 }
 
@@ -1926,6 +2858,8 @@ void FocUiFleet::Drag(float fX, float fY, bool bReleased, bool bCancel)
         ClearPress();
         return;
     }
+    skPress.afNow[0] = fX;
+    skPress.afNow[1] = fY;
     const float fDx = fX - skPress.afStart[0];
     const float fDy = fY - skPress.afStart[1];
     if (!skPress.bLive && fDx * fDx + fDy * fDy > 12.0f * 12.0f)
@@ -1943,9 +2877,50 @@ void FocUiFleet::Drag(float fX, float fY, bool bReleased, bool bCancel)
     }
     if (skPress.bLive)
     {
-        DropAt(fX, fY);
+        DropGroup(fX, fY);
+    }
+    else
+    {
+        ClickRecord();
     }
     ClearPress();
+}
+
+void FocUiFleet::Hover(int iWidget)
+{
+    if (!sbShown || iWidget < 0)
+    {
+        return;
+    }
+    const Panel* pPanel = 0;
+    const Cell* const pCell = CellAt(iWidget, &pPanel);
+    if (pCell)
+    {
+        const int iSource = pCell->iAnchor >= 0 ? pCell->iAnchor : (int)(pCell - pPanel->aCells);
+        const int iGroup = pPanel->aCells[iSource].iGroup;
+        if (iGroup >= 0)
+        {
+            FocUiCard::Offer(FocUiCard::kOverview, (unsigned int)iWidget, pPanel->aGroups[iGroup].uType);
+        }
+        return;
+    }
+    for (unsigned int i = 0; i < suPads; ++i)
+    {
+        if (saPads[i].iWidget == iWidget && saPads[i].iObject >= 0)
+        {
+            const GalacticSim::SimObject& k = GalacticSim::ObjectAt((unsigned int)saPads[i].iObject);
+            FocUiCard::Offer(FocUiCard::kPad, (unsigned int)iWidget, k.uCarries != kNone ? k.uCarries : k.uType);
+            return;
+        }
+    }
+    for (unsigned int i = 0; i < suStructures; ++i)
+    {
+        if (saStructures[i].iWidget == iWidget && saStructures[i].iObject >= 0)
+        {
+            FocUiCard::Offer(FocUiCard::kOverview, (unsigned int)iWidget, saStructures[i].uType);
+            return;
+        }
+    }
 }
 
 bool FocUiFleet::Dragging()

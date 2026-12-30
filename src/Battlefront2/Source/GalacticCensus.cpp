@@ -21,6 +21,7 @@
 #include "EawFL/FocInstall.h"
 #include "EawFL/FocMtd.h"
 #include "EawFL/FocNumbers.h"
+#include "EawFL/FocTed.h"
 #include "EawFL/FocText.h"
 #include "EawFL/FocVfs.h"
 #include "RedEngineFL/Util/RedLocalizeDB.h"
@@ -33,6 +34,7 @@
 namespace
 {
 const size_t kHeaderBytes = 16;
+const unsigned int kTedMarkers = 1024;
 
 size_t suEawBytes;
 size_t suEawPeak;
@@ -196,6 +198,59 @@ void CensusCampaigns()
         }
     }
     EawFree(pStart);
+}
+
+void CensusTed()
+{
+    const unsigned int uTypes = FocDatabase::Count(FocDatabase::GameObjects);
+    FocTed::Marker* const pMarkers = (FocTed::Marker*)EawAlloc(sizeof(FocTed::Marker) * kTedMarkers);
+    const char** const ppcMaps = (const char**)EawAlloc(sizeof(const char*) * (uTypes ? uTypes : 1));
+    if (!pMarkers || !ppcMaps)
+    {
+        LOG(LogEaw, Error, "census ted: no memory for the maps of %u types", uTypes);
+        _exit(5);
+    }
+    unsigned int uMaps = 0;
+    unsigned int uMarkers = 0;
+    unsigned int uRefused = 0;
+    for (unsigned int i = 0; i < uTypes; ++i)
+    {
+        const FocDatabase::Object uType = FocDatabase::At(FocDatabase::GameObjects, i);
+        char acMap[160];
+        FocNumbers::Trim(FocDatabase::Get(uType, "Land_Tactical_Map"), acMap, sizeof(acMap));
+        if (!acMap[0])
+        {
+            continue;
+        }
+        bool bSeen = false;
+        for (unsigned int m = 0; m < uMaps && !bSeen; ++m)
+        {
+            char acSeen[160];
+            FocNumbers::Trim(ppcMaps[m], acSeen, sizeof(acSeen));
+            bSeen = _stricmp(acSeen, acMap) == 0;
+        }
+        if (bSeen)
+        {
+            continue;
+        }
+        ppcMaps[uMaps++] = FocDatabase::Get(uType, "Land_Tactical_Map");
+        unsigned int uCount = 0;
+        unsigned int uDropped = 0;
+        float afExtent[2];
+        if (!FocTed::ReadMarkers(acMap, pMarkers, kTedMarkers, &uCount, afExtent, &uDropped))
+        {
+            ++uRefused;
+            ++suRefusals;
+            LOG(LogEaw, Error, "census ted %s: refused", acMap);
+            continue;
+        }
+        uMarkers += uCount;
+        LOG(LogEaw, Inform, "census ted %s: markers %u dropped %u extent %g %g", acMap, uCount, uDropped, afExtent[0],
+            afExtent[1]);
+    }
+    LOG(LogEaw, Inform, "census ted: maps %u markers %u refused %u", uMaps, uMarkers, uRefused);
+    EawFree((void*)ppcMaps);
+    EawFree(pMarkers);
 }
 
 void LogText(const char* pcKey)
@@ -987,6 +1042,8 @@ void GalacticCensus::Run(bool bHeadless)
     CensusStep("xml");
     CensusCampaigns();
     CensusStep("campaign");
+    CensusTed();
+    CensusStep("ted");
     CensusText();
     CensusStep("text");
     CensusFonts(pcRoot);

@@ -15,6 +15,7 @@
 #include "EawFL/FocVfs.h"
 #include "EawFL/GalacticSim.h"
 #include "RedEngineFL/Graphics/PC/pcRedRenderer.h"
+#include "RedEngineFL/Graphics/PC/pcRedTexture.h"
 #include "RedEngineFL/Graphics/RedColor.h"
 #include "RedEngineFL/Util/RedLog.h"
 
@@ -66,6 +67,7 @@ struct Model
     float afBoxMin[3];
     float afBoxMax[3];
     bool abAlt[kAltStates];
+    int iStationBone;
     bool bIdle;
     FocAla::Anim kIdle;
     int* aiTrackBones;
@@ -123,6 +125,37 @@ float safLightOut[3];
 float safLightIn[3];
 float sfLightLevel;
 float sfLightBlend = -1.0f;
+
+struct Station
+{
+    int iPlanet;
+    int iModel;
+    char acType[64];
+    Matrix kAt;
+    bool bShown;
+    bool bAlt1;
+    unsigned int uAdvances;
+};
+
+Station skStation = { -1, -1 };
+
+struct PortraitTarget
+{
+    int iPlanet;
+    unsigned int uSize;
+    RedTexture* pTexture;
+    bool bDrawn;
+    bool bLogged;
+};
+
+PortraitTarget* spPortraits;
+unsigned int suPortraits;
+unsigned int suPortraitCap;
+const float kPortraitSpin = 2.6179938316345215f;
+double sdStationClock;
+float sfStationAngle;
+float sfStationRate = 0.04f;
+const double kStationFps = 30.0;
 
 void Quat(const Matrix& kM, float afQ[4])
 {
@@ -377,6 +410,7 @@ bool LoadModel(Model* pModel)
         return false;
     }
     pModel->uBones = kAlo.uBones;
+    pModel->iStationBone = -1;
     pModel->pBones = new Bone[kAlo.uBones ? kAlo.uBones : 1];
     for (unsigned int i = 0; i < kAlo.uBones; ++i)
     {
@@ -387,6 +421,10 @@ bool LoadModel(Model* pModel)
         kBone.iParent = kSource.iParent;
         kBone.bVisible = kSource.bVisible;
         Decompose(kBone.kRest, kBone.afPos, kBone.afQuat, kBone.afScale);
+        char acBone[64];
+        FocAlo::Copy(kSource.kName, acBone, sizeof(acBone));
+        pModel->iStationBone = pModel->iStationBone < 0 && _stricmp(acBone, "station_ALT1") == 0 ? (int)i
+                                                                                                  : pModel->iStationBone;
     }
     pModel->uMeshes = kAlo.uMeshes;
     pModel->pMeshes = new Mesh[kAlo.uMeshes ? kAlo.uMeshes : 1];
@@ -598,8 +636,145 @@ void Pose(Instance& kInstance)
 
 int AltState(const Instance& kInstance)
 {
-    const int iState = kInstance.bDiscovered ? 0 : 2;
+    const int iState = !kInstance.bDiscovered                                          ? 2
+                       : GalacticCamera::GetState() != GalacticCamera::StateOverview ? 1
+                                                                                       : 0;
     return kInstance.pModel->abAlt[iState] ? iState : 0;
+}
+
+float StationAdvance(double dSeconds)
+{
+    if (!(dSeconds > 0.0) || dSeconds > 1e30)
+    {
+        return 0.0f;
+    }
+    const double dInterval = floor(1000.0 / kStationFps) / 1000.0;
+    sdStationClock += dSeconds;
+    if (sdStationClock < dInterval)
+    {
+        return 0.0f;
+    }
+    sdStationClock -= dInterval;
+    if (sdStationClock >= dInterval)
+    {
+        sdStationClock = 0.0;
+    }
+    return 1.0f;
+}
+
+const Instance* PlanetInstance(int iPlanet)
+{
+    for (unsigned int i = 0; i < suInstances; ++i)
+    {
+        if (spInstances[i].iPlanet == iPlanet && !spInstances[i].bMarker)
+        {
+            return &spInstances[i];
+        }
+    }
+    return 0;
+}
+
+bool StationAnchor(const Instance& kInstance, Matrix* pOut)
+{
+    const Model& kModel = *kInstance.pModel;
+    const int iBone = kModel.iStationBone;
+    if (iBone < 0 || (unsigned int)iBone >= kModel.uBones)
+    {
+        return false;
+    }
+    Matrix* const akWorld = new Matrix[kModel.uBones];
+    unsigned char* const pucDone = new unsigned char[kModel.uBones];
+    memset(pucDone, 0, kModel.uBones);
+    BindWorld(kModel, (unsigned int)iBone, akWorld, pucDone);
+    Matrix kWorld;
+    GalacticMath::Multiply(kInstance.kRoot, akWorld[iBone], &kWorld);
+    delete[] akWorld;
+    delete[] pucDone;
+    GalacticMath::Identity(pOut);
+    pOut->m[3] = kWorld.m[3];
+    pOut->m[7] = kWorld.m[7];
+    pOut->m[11] = kWorld.m[11];
+    return true;
+}
+
+void StationType(const GalacticSim::SimPlanet& kPlanet, char* acOut, size_t uSize)
+{
+    const int iOwner = kPlanet.iStationOwner >= 0 ? kPlanet.iStationOwner : kPlanet.iOwner;
+    const FocDatabase::Object uFaction = iOwner >= 0 && (unsigned int)iOwner < GalacticSim::Players()
+                                             ? GalacticSim::Player((unsigned int)iOwner).uFaction
+                                             : FocDatabase::kNone;
+    const char* const pcFaction = uFaction != FocDatabase::kNone ? FocDatabase::Name(uFaction) : "";
+    const int iLevel = kPlanet.iStationLevel < 5 ? kPlanet.iStationLevel : 5;
+    if (_stricmp(pcFaction, "Empire") == 0 || _stricmp(pcFaction, "Rebel") == 0 || _stricmp(pcFaction, "Underworld") == 0)
+    {
+        _snprintf(acOut, uSize, "%s_Star_Base_%d", pcFaction, iLevel);
+    }
+    else
+    {
+        _snprintf(acOut, uSize, "Pirate_Asteroid_Base");
+    }
+    acOut[uSize - 1] = 0;
+}
+
+void HideStation()
+{
+    if (skStation.bShown)
+    {
+        LOG(LogEaw, Inform, "galactic closeup %s station hidden angle %.6f advances %u",
+            FocDatabase::Name(spStart->akPlanets[skStation.iPlanet].uType), sfStationAngle, skStation.uAdvances);
+    }
+    skStation.bShown = false;
+    skStation.iPlanet = -1;
+    skStation.iModel = -1;
+    skStation.acType[0] = 0;
+}
+
+void RefreshStation()
+{
+    const int iFocus = GalacticCamera::Focus();
+    const bool bZoomed = GalacticCamera::GetState() != GalacticCamera::StateOverview && iFocus >= 0 &&
+                         GalacticSim::Running() && (unsigned int)iFocus < GalacticSim::Planets() &&
+                         (unsigned int)iFocus < spStart->uPlanets;
+    const GalacticSim::SimPlanet* const pPlanet = bZoomed ? &GalacticSim::Planet((unsigned int)iFocus) : 0;
+    const Instance* const pInstance = bZoomed ? PlanetInstance(iFocus) : 0;
+    bool bSpace = false;
+    bool bGround = false;
+    if (pPlanet)
+    {
+        GalacticMarkers::LevelsKnown((unsigned int)iFocus, &bSpace, &bGround);
+    }
+    char acType[64] = "";
+    if (pPlanet && pInstance && pInstance->bDiscovered && bSpace && pPlanet->uStation != FocDatabase::kNone &&
+        pPlanet->iStationLevel > 0)
+    {
+        StationType(*pPlanet, acType, sizeof(acType));
+    }
+    if (skStation.bShown && skStation.iPlanet == iFocus && strcmp(skStation.acType, acType) == 0)
+    {
+        return;
+    }
+    HideStation();
+    if (!pInstance)
+    {
+        return;
+    }
+    const bool bAlt1 = pInstance->pModel->abAlt[1] && pInstance->bDiscovered;
+    const FocDatabase::Object uType = acType[0] ? FocDatabase::Find(FocDatabase::GameObjects, acType) : FocDatabase::kNone;
+    const char* const pcModel = uType != FocDatabase::kNone ? FocDatabase::Get(uType, "Galactic_Model_Name") : 0;
+    Matrix kAt;
+    const bool bAnchor = acType[0] && StationAnchor(*pInstance, &kAt);
+    const int iModel = pcModel && pcModel[0] && bAnchor ? GalacticScene::AddModel(pcModel) : -1;
+    skStation.iPlanet = iFocus;
+    strncpy(skStation.acType, acType, sizeof(skStation.acType) - 1);
+    skStation.iModel = iModel;
+    skStation.kAt = kAt;
+    skStation.bShown = true;
+    skStation.bAlt1 = bAlt1;
+    skStation.uAdvances = 0;
+    LOG(LogEaw, Inform, "galactic closeup %s %s station %s angle %.6f%s",
+        FocDatabase::Name(spStart->akPlanets[iFocus].uType), bAlt1 ? "alt1" : "alt0",
+        iModel >= 0 ? pcModel : acType[0] ? acType : "none", sfStationAngle,
+        !acType[0] || iModel >= 0 ? "" : !uType ? " (no such type)" : !bAnchor ? " (no station_ALT1 bone)" : " (model not loaded)");
 }
 
 bool MeshShown(const Instance& kInstance, const Mesh& kMesh, int iState)
@@ -806,6 +981,304 @@ void RefreshDestroyed()
     }
 }
 
+void LookAt(const float afEye[3], const float afTarget[3], float fFov, float fAspect, float fNear, float fFar,
+            Matrix* pOut)
+{
+    float afForward[3] = { afTarget[0] - afEye[0], afTarget[1] - afEye[1], afTarget[2] - afEye[2] };
+    if (afForward[0] * afForward[0] + afForward[1] * afForward[1] + afForward[2] * afForward[2] == 0.0f)
+    {
+        afForward[2] = -1.0f;
+    }
+    GalacticMath::Normalize(afForward);
+    float afSide[3] = { afForward[1], -afForward[0], 0.0f };
+    if (afSide[0] * afSide[0] + afSide[1] * afSide[1] == 0.0f)
+    {
+        afForward[0] -= 0.0001f;
+        GalacticMath::Normalize(afForward);
+        afSide[0] = afForward[1];
+        afSide[1] = -afForward[0];
+    }
+    GalacticMath::Normalize(afSide);
+    const float afUp[3] = { afSide[1] * afForward[2] - afSide[2] * afForward[1],
+                            afSide[2] * afForward[0] - afSide[0] * afForward[2],
+                            afSide[0] * afForward[1] - afSide[1] * afForward[0] };
+    Matrix kView;
+    GalacticMath::Identity(&kView);
+    for (int c = 0; c < 3; ++c)
+    {
+        kView.m[c] = afSide[c];
+        kView.m[4 + c] = afUp[c];
+        kView.m[8 + c] = -afForward[c];
+    }
+    kView.m[3] = -(afSide[0] * afEye[0] + afSide[1] * afEye[1] + afSide[2] * afEye[2]);
+    kView.m[7] = -(afUp[0] * afEye[0] + afUp[1] * afEye[1] + afUp[2] * afEye[2]);
+    kView.m[11] = afForward[0] * afEye[0] + afForward[1] * afEye[1] + afForward[2] * afEye[2];
+    const float fY = 1.0f / tanf(fFov * 0.5f);
+    Matrix kProjection;
+    memset(&kProjection, 0, sizeof(kProjection));
+    kProjection.m[0] = fY / fAspect;
+    kProjection.m[5] = fY;
+    kProjection.m[10] = fFar / (fNear - fFar);
+    kProjection.m[11] = fNear * fFar / (fNear - fFar);
+    kProjection.m[14] = -1.0f;
+    GalacticMath::Multiply(kProjection, kView, pOut);
+}
+
+void PortraitViewport(unsigned int uSize, RedViewport* pOut)
+{
+    float afBounds[4] = { 0.0f, 1.0f, 1.0f, 0.0f };
+    FocDatabase::GetFloatList(FocDatabase::TheConstants(), "Battle_Load_Planet_Viewport", afBounds, 4);
+    const float fSize = (float)uSize;
+    const int iX = (int)(fSize * afBounds[0]);
+    const int iBottom = (int)(fSize * (1.0f - afBounds[2]));
+    const int iTop = (int)(fSize * (1.0f - afBounds[3]));
+    const int iY = (int)uSize - iTop;
+    const int iW = (int)(fSize * afBounds[1]) - iX;
+    const int iH = iTop - iBottom;
+    pOut->fOffsetX = (float)iX / fSize;
+    pOut->fOffsetY = (float)iY / fSize;
+    pOut->fWidth = (float)(iW > 0 ? iW : 0) / fSize;
+    pOut->fHeight = (float)(iH > 0 ? iH : 0) / fSize;
+}
+
+unsigned int PortraitPixels(RedTexture* pTexture, unsigned int uSize, unsigned int uClear, unsigned int* puCentre)
+{
+    RedBackend& rBackend = RedGetBackend();
+    RedGpuSurface* pCopy = 0;
+    RedGpuSurface* pLevel = 0;
+    unsigned int uDrawn = ~0u;
+    if (SUCCEEDED(rBackend.CreateOffscreenPlainSurface(uSize, uSize, RED_FMT_A8R8G8B8, RED_POOL_SYSTEMMEM, &pCopy)) &&
+        SUCCEEDED(rBackend.GetSurfaceLevel((RedGpuTexture*)pTexture->pcGetD3DTexture(), 0, &pLevel)) &&
+        SUCCEEDED(rBackend.LoadSurfaceFromSurface(pCopy, pLevel)))
+    {
+        RedGpuLockedRect kRect;
+        if (SUCCEEDED(rBackend.LockRect(pCopy, &kRect, RED_LOCK_READONLY)))
+        {
+            uDrawn = 0;
+            for (unsigned int y = 0; y < uSize; ++y)
+            {
+                const unsigned int* const puRow = (const unsigned int*)((const unsigned char*)kRect.pBits + y * kRect.Pitch);
+                for (unsigned int x = 0; x < uSize; ++x)
+                {
+                    uDrawn += (puRow[x] & 0xFFFFFFu) != (uClear & 0xFFFFFFu) ? 1u : 0u;
+                }
+            }
+            *puCentre = ((const unsigned int*)((const unsigned char*)kRect.pBits + (uSize / 2) * kRect.Pitch))[uSize / 2];
+            rBackend.UnlockRect(pCopy);
+        }
+    }
+    if (pLevel)
+    {
+        rBackend.Release(pLevel);
+    }
+    if (pCopy)
+    {
+        rBackend.Release(pCopy);
+    }
+    return uDrawn;
+}
+
+void RenderPortrait(PortraitTarget& kPortrait)
+{
+    const Instance* const pSource = PlanetInstance(kPortrait.iPlanet);
+    if (!pSource)
+    {
+        return;
+    }
+    const bool bInfo = kPortrait.uSize == 512;
+    Instance kInstance = *pSource;
+    kInstance.fTime = 0.0f;
+    kInstance.bBackground = false;
+    if (bInfo)
+    {
+        Matrix kSpin;
+        GalacticMath::Identity(&kSpin);
+        kSpin.m[0] = kSpin.m[5] = cosf(kPortraitSpin);
+        kSpin.m[1] = -sinf(kPortraitSpin);
+        kSpin.m[4] = sinf(kPortraitSpin);
+        GalacticMath::Multiply(pSource->kRoot, kSpin, &kInstance.kRoot);
+    }
+    const Model& kModel = *kInstance.pModel;
+    const float afTarget[3] = { kInstance.kRoot.m[3], kInstance.kRoot.m[7], kInstance.kRoot.m[11] };
+    float afEye[3];
+    float fFov;
+    float fAspect;
+    float fFar;
+    float afAmbient[3];
+    if (bInfo)
+    {
+        float afMin[3] = { 0, 0, 0 };
+        float afMax[3] = { 0, 0, 0 };
+        for (int k = 0; k < 8; ++k)
+        {
+            const float afCorner[3] = { (k & 1) ? kModel.afBoxMax[0] : kModel.afBoxMin[0],
+                                        (k & 2) ? kModel.afBoxMax[1] : kModel.afBoxMin[1],
+                                        (k & 4) ? kModel.afBoxMax[2] : kModel.afBoxMin[2] };
+            float afOut[3];
+            GalacticMath::Transform(kInstance.kRoot, afCorner, afOut);
+            for (int c = 0; c < 3; ++c)
+            {
+                afMin[c] = k && afMin[c] < afOut[c] ? afMin[c] : afOut[c];
+                afMax[c] = k && afMax[c] > afOut[c] ? afMax[c] : afOut[c];
+            }
+        }
+        float fLength = 0.0f;
+        for (int c = 0; c < 3; ++c)
+        {
+            fLength += (afMax[c] - afMin[c]) * 0.5f * (afMax[c] - afMin[c]) * 0.5f;
+        }
+        fFov = atanf(0.5f);
+        const float fDistance = 0.5f * sqrtf(fLength) / tanf(fFov * 0.5f);
+        float afDirection[3] = { 0.0f, 0.75f, 0.55f };
+        FocDatabase::GetFloatList(FocDatabase::TheConstants(), "Battle_Load_Planet_Direction", afDirection, 3);
+        for (int c = 0; c < 3; ++c)
+        {
+            afEye[c] = afTarget[c] + afDirection[c] * fDistance;
+        }
+        fAspect = 1.0f;
+        fFar = 10000.0f;
+        afAmbient[0] = afAmbient[1] = 0.1f;
+        afAmbient[2] = 0.13f;
+        FocDatabase::GetFloatList(FocDatabase::TheConstants(), "Battle_Load_Planet_Ambient", afAmbient, 3);
+    }
+    else
+    {
+        fAspect = 4.0f / 3.0f;
+        fFov = 2.0f * atanf(tanf(0.5f) / fAspect);
+        fFar = 1000.0f;
+        afEye[0] = afTarget[0];
+        afEye[1] = afTarget[1] + 35.5f;
+        afEye[2] = afTarget[2] + 15.0f;
+        afAmbient[0] = afAmbient[1] = 0.05f;
+        afAmbient[2] = 0.07f;
+    }
+    GalacticMaterial::Frame kFrame;
+    memset(&kFrame, 0, sizeof(kFrame));
+    LookAt(afEye, afTarget, fFov, fAspect, 1.0f, fFar, &kFrame.kViewProjection);
+    memcpy(kFrame.afEye, afEye, sizeof(kFrame.afEye));
+    kFrame.fTime = sfClock;
+    const float afSun[3] = { -0.70710678f * 0.5f, -sqrtf(3.0f / 8.0f), 0.70710678f };
+    GalacticMaterial::SetLight(&kFrame, afSun, 0.5f, afAmbient);
+
+    RedDepthSurface* pDepth = 0;
+    RedRenderer::pcCreateDepthSurface(kPortrait.uSize, kPortrait.uSize, &pDepth);
+    if (!pDepth)
+    {
+        LOG(LogEaw, Error, "galactic portrait %s %u: no depth surface",
+            FocDatabase::Name(spStart->akPlanets[kPortrait.iPlanet].uType), kPortrait.uSize);
+        return;
+    }
+    RedViewport kOldViewport;
+    RedRenderer::pcGetViewport(kOldViewport);
+    RedTexture* const pOldTarget = RedRenderer::pcGetRenderTarget();
+    RedDepthSurface* const pOldDepth = RedRenderer::pcGetDepthTarget();
+    RedRenderer::pcSetRenderTarget(kPortrait.pTexture, pDepth);
+    const RedColor kClear = bInfo ? RedColor(157, 123, 49, 255) : RedColor(0, 0, 0, 255);
+    RedRenderer::pcClear(7, kClear, 1.0f, 0);
+    RedViewport kViewport = { 0.0f, 0.0f, 1.0f, 1.0f };
+    if (bInfo)
+    {
+        PortraitViewport(kPortrait.uSize, &kViewport);
+    }
+    RedRenderer::pcSetViewport(kViewport);
+    GalacticMaterial::Begin();
+    RedRenderer::pcSetRenderState(D3DRS_COLORWRITEENABLE, 0x7);
+    Pose(kInstance);
+    const int iState = kModel.abAlt[1] ? 1 : 0;
+    unsigned int uSubs = 0;
+    for (unsigned int uPass = 0; uPass < 3; ++uPass)
+    {
+        for (unsigned int m = 0; m < kModel.uMeshes; ++m)
+        {
+            const Mesh& kMesh = kModel.pMeshes[m];
+            if (!kMesh.uCount || !MeshShown(kInstance, kMesh, iState))
+            {
+                continue;
+            }
+            const Matrix* const pWorld = kMesh.iBone >= 0 && (unsigned int)kMesh.iBone < kModel.uBones
+                                             ? &kInstance.pBoneWorld[kMesh.iBone]
+                                             : &kInstance.kRoot;
+            for (unsigned int u = 0; u < kMesh.uCount; ++u)
+            {
+                GalacticMaterial::Sub kSub = kModel.pSubs[kMesh.uFirst + u];
+                if (kSub.eEffect >= GalacticMaterial::EffectCount)
+                {
+                    continue;
+                }
+                const unsigned int uOrder = GalacticMaterial::Opaque(kSub.eEffect)     ? 0
+                                            : GalacticMaterial::Additive(kSub.eEffect) ? 2
+                                                                                       : 1;
+                if (uOrder != uPass)
+                {
+                    continue;
+                }
+                if (bInfo)
+                {
+                    kSub.afLightScale[0] = kSub.afLightScale[1] = kSub.afLightScale[2] = kSub.afLightScale[3] = 1.0f;
+                }
+                GalacticMaterial::Draw(kSub, *pWorld, 1.0f, uPass != 0 || kSub.eEffect == GalacticMaterial::EffectPlanet,
+                                       kFrame);
+                ++uSubs;
+            }
+        }
+    }
+    RedRenderer::pcSetRenderState(D3DRS_COLORWRITEENABLE, 0xF);
+    GalacticMaterial::End();
+    const bool bFirst = !kPortrait.bLogged;
+    unsigned int uCentre = 0;
+    const unsigned int uClear = ((unsigned int)kClear.r << 16) | ((unsigned int)kClear.g << 8) | kClear.b;
+    const unsigned int uDrawn = bFirst ? PortraitPixels(kPortrait.pTexture, kPortrait.uSize, uClear, &uCentre) : 0;
+    RedRenderer::pcSetRenderTarget(pOldTarget, pOldDepth);
+    RedRenderer::pcSetViewport(kOldViewport);
+    RedRenderer::pcReleaseDepthSurface(pDepth);
+    kPortrait.bDrawn = true;
+    const char* const pcPlanet = FocDatabase::Name(spStart->akPlanets[kPortrait.iPlanet].uType);
+    if (!bFirst)
+    {
+        LOG(LogEaw, Inform, "galactic portrait %s %u redrawn after the render target was recreated", pcPlanet,
+            kPortrait.uSize);
+        return;
+    }
+    kPortrait.bLogged = true;
+    if (uDrawn == ~0u)
+    {
+        LOG(LogEaw, Warning, "galactic portrait %s %u: %u submeshes drawn, the target could not be read back", pcPlanet,
+            kPortrait.uSize, uSubs);
+        return;
+    }
+    if (!uSubs || !uDrawn)
+    {
+        LOG(LogEaw, Warning, "galactic portrait %s %u empty: %u submeshes, %u pixels drawn", pcPlanet, kPortrait.uSize,
+            uSubs, uDrawn);
+        return;
+    }
+    LOG(LogEaw, Inform,
+        "galactic portrait %s %u ok: %u submeshes, alt %d, eye %.3f %.3f %.3f, fov %.6f, %u of %u pixels drawn, "
+        "centre %08x",
+        pcPlanet, kPortrait.uSize, uSubs, iState, afEye[0], afEye[1], afEye[2], fFov, uDrawn,
+        kPortrait.uSize * kPortrait.uSize, uCentre);
+}
+
+void __cdecl PortraitReset(ResetFlagsT eFlags)
+{
+    for (unsigned int i = 0; (eFlags & RESETFLAGS_CREATE_RESOURCES) && i < suPortraits; ++i)
+    {
+        spPortraits[i].bDrawn = false;
+    }
+}
+
+void RenderPortraits()
+{
+    for (unsigned int i = 0; i < suPortraits; ++i)
+    {
+        PortraitTarget& k = spPortraits[i];
+        if (!k.bDrawn && k.pTexture->pcGetD3DTexture())
+        {
+            RenderPortrait(k);
+        }
+    }
+}
+
 }
 
 bool GalacticScene::Build(const FocCampaign::Start& kStart)
@@ -823,6 +1296,10 @@ bool GalacticScene::Build(const FocCampaign::Start& kStart)
     suExtra = 0;
     spInstances = new Instance[kStart.uPlanets + 1];
     suInstances = 0;
+    suPortraitCap = kStart.uPlanets * 2;
+    spPortraits = new PortraitTarget[suPortraitCap ? suPortraitCap : 1];
+    suPortraits = 0;
+    RedRenderer::pcRegisterResetFunction(&PortraitReset);
     const FocCampaign::Player* const pLocal = kStart.uLocal < kStart.uPlayers ? &kStart.akPlayers[kStart.uLocal] : 0;
     unsigned int uSubs = 0;
     unsigned int uMaxBones = 1;
@@ -914,6 +1391,13 @@ bool GalacticScene::Build(const FocCampaign::Start& kStart)
     FocDatabase::GetFloatList(uConstants, "Galactic_Zoom_In_Light_Angle", safLightIn, 3);
     sfLightLevel = kOverviewLight;
     FocDatabase::GetFloatList(uConstants, "Galactic_Zoom_Light_Level", &sfLightLevel, 1);
+    sfStationRate = 0.04f;
+    FocDatabase::GetFloatList(uConstants, "Galactic_Zoom_In_Station_Rotation", &sfStationRate, 1);
+    sdStationClock = 0.0;
+    sfStationAngle = 0.0f;
+    skStation.bShown = false;
+    skStation.iPlanet = skStation.iModel = -1;
+    skStation.acType[0] = 0;
     sfLightBlend = -1.0f;
     sbBuilt = true;
     SetZoom(0.0f, 0.0f);
@@ -936,6 +1420,14 @@ void GalacticScene::Release()
 {
     GalacticRoutes::Release();
     GalacticMarkers::Release();
+    for (unsigned int i = 0; i < suPortraits; ++i)
+    {
+        delete spPortraits[i].pTexture;
+    }
+    delete[] spPortraits;
+    RedRenderer::pcUnregisterResetFunction(&PortraitReset);
+    spPortraits = 0;
+    suPortraits = suPortraitCap = 0;
     for (unsigned int i = 0; i < suInstances; ++i)
     {
         delete[] spInstances[i].pBoneWorld;
@@ -989,6 +1481,13 @@ void GalacticScene::Update(float fDeltaSeconds)
     }
     sfClock = fmodf(sfClock + fDeltaSeconds, kClockWrap);
     GalacticRoutes::Update(fDeltaSeconds);
+    const float fAdvances = StationAdvance((double)fDeltaSeconds);
+    RefreshStation();
+    if (skStation.bShown && skStation.iModel >= 0 && fAdvances > 0.0f)
+    {
+        sfStationAngle += fAdvances * (float)kStationFps / 1000.0f * sfStationRate;
+        ++skStation.uAdvances;
+    }
     for (unsigned int i = 0; i < suInstances; ++i)
     {
         Instance& kInstance = spInstances[i];
@@ -1015,6 +1514,7 @@ void GalacticScene::Draw(unsigned int uWidth, unsigned int uHeight)
     }
     skStats.uPlanetsDrawn = 0;
     skStats.uSubsDrawn = 0;
+    RenderPortraits();
     GalacticCamera::Eye(skFrame.afEye);
     skFrame.fTime = sfClock;
     GalacticMaterial::Begin();
@@ -1025,6 +1525,18 @@ void GalacticScene::Draw(unsigned int uWidth, unsigned int uHeight)
         {
             RedRenderer::pcClear(RED_CLEAR_ZBUFFER, RedColor::BLACK, 1.0f, 0);
         }
+    }
+    if (skStation.bShown && skStation.iModel >= 0)
+    {
+        const float c = cosf(sfStationAngle);
+        const float s = sinf(sfStationAngle);
+        Matrix kRoot = skStation.kAt;
+        kRoot.m[0] = c;
+        kRoot.m[1] = -s;
+        kRoot.m[4] = s;
+        kRoot.m[5] = c;
+        const float afWhite[3] = { 1.0f, 1.0f, 1.0f };
+        GalacticScene::DrawModel(skStation.iModel, kRoot, afWhite);
     }
     GalacticRoutes::Draw(skFrame.kViewProjection);
     GalacticMarkers::Draw(skFrame.kViewProjection, uWidth, uHeight, siSelected, SelectionShown());
@@ -1287,4 +1799,40 @@ float GalacticScene::PlanetExtentX(unsigned int uPlanet)
         }
     }
     return 0.0f;
+}
+
+RedTexture* GalacticScene::Portrait(unsigned int uPlanet, unsigned int uSize)
+{
+    if (!sbBuilt || (uSize != 512 && uSize != 128) || !PlanetInstance((int)uPlanet))
+    {
+        return 0;
+    }
+    for (unsigned int i = 0; i < suPortraits; ++i)
+    {
+        if (spPortraits[i].iPlanet == (int)uPlanet && spPortraits[i].uSize == uSize)
+        {
+            return spPortraits[i].pTexture;
+        }
+    }
+    const char* const pcPlanet = FocDatabase::Name(spStart->akPlanets[uPlanet].uType);
+    if (suPortraits >= suPortraitCap)
+    {
+        LOG(LogEaw, Warning, "galactic portrait %s %u refused, %u portraits in use", pcPlanet, uSize, suPortraits);
+        return 0;
+    }
+    RedTexture* const pTexture =
+        new RedTexture(uSize, uSize, RED_FMT_A8R8G8B8, 1, RED_USAGE_RENDERTARGET, RED_POOL_DEFAULT, 0);
+    if (!pTexture->pcGetD3DTexture())
+    {
+        LOG(LogEaw, Error, "galactic portrait %s %u: the render target was not created", pcPlanet, uSize);
+        delete pTexture;
+        return 0;
+    }
+    PortraitTarget& k = spPortraits[suPortraits++];
+    k.iPlanet = (int)uPlanet;
+    k.uSize = uSize;
+    k.pTexture = pTexture;
+    k.bDrawn = false;
+    k.bLogged = false;
+    return pTexture;
 }

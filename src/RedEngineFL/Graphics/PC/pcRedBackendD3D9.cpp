@@ -783,7 +783,29 @@ long RedBackendD3D9::CheckTextureFormat(unsigned long ulUsage, RedFormat eFormat
 
 long RedBackendD3D9::LoadSurfaceFromSurface(RedGpuSurface* pDest, RedGpuSurface* pSource)
 {
-    return CopySurfaceToArgb(D3D9(pDest), D3D9(pSource));
+    D3DSURFACE_DESC kFrom;
+    IDirect3DSurface9* const pFrom = D3D9(pSource);
+    if (!pFrom || FAILED(pFrom->GetDesc(&kFrom)) || kFrom.Pool != D3DPOOL_DEFAULT ||
+        !(kFrom.Usage & D3DUSAGE_RENDERTARGET))
+    {
+        return CopySurfaceToArgb(D3D9(pDest), pFrom);
+    }
+    IDirect3DSurface9* pCopy = 0;
+    HRESULT hr = m_pDevice->CreateOffscreenPlainSurface(kFrom.Width, kFrom.Height, kFrom.Format, D3DPOOL_SYSTEMMEM,
+                                                        &pCopy, 0);
+    if (SUCCEEDED(hr))
+    {
+        hr = m_pDevice->GetRenderTargetData(pFrom, pCopy);
+    }
+    if (SUCCEEDED(hr))
+    {
+        hr = CopySurfaceToArgb(D3D9(pDest), pCopy);
+    }
+    if (pCopy)
+    {
+        pCopy->Release();
+    }
+    return hr;
 }
 
 long RedBackendD3D9::CreateVertexBuffer(unsigned int uiLength, unsigned long ulUsage, unsigned long ulFVF,

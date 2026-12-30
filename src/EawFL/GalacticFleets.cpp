@@ -439,6 +439,34 @@ bool Refuse(unsigned int uFleet, const char* pcWhy)
     return false;
 }
 
+void NotifyApproach(unsigned int uFleet, unsigned int uTo)
+{
+    const int iLocal = GalacticSim::Planet(uTo).iControlPlayer;
+    if (iLocal < 0 || !GalacticSim::Player((unsigned int)iLocal).bHuman)
+    {
+        return;
+    }
+    const int iOwner = spState->akFleets[uFleet].iOwner;
+    if (!GalacticFleets::Enemies(iOwner, iLocal) || GalacticFleets::SkipsSpaceCombat(uFleet))
+    {
+        return;
+    }
+    bool bOwnOrbit = false;
+    for (unsigned int i = 0; i < spState->uFleets && !bOwnOrbit; ++i)
+    {
+        const GalacticFleets::Fleet& kOther = spState->akFleets[i];
+        bOwnOrbit = kOther.bAlive && kOther.iOwner == iLocal && kOther.uPlanet == uTo && !kOther.bOnLeg;
+    }
+    if (bOwnOrbit)
+    {
+        GalacticSim::Notice kNotice = {};
+        kNotice.uKind = GalacticSim::kNoticeApproach;
+        kNotice.uPlanet = uTo;
+        kNotice.iPlayer = iLocal;
+        GalacticSim::Notify(kNotice);
+    }
+}
+
 bool CanWithoutAbility(FocDatabase::Object uType)
 {
     return uType != FocDatabase::kNone && FocDatabase::GetBool(uType, "Can_Hyperspace_Without_Activating_Ability", true);
@@ -1103,6 +1131,7 @@ bool GalacticFleets::Move(int iSender, unsigned int uFleet, unsigned int uTo, in
            GalacticSim::PlanetName(uFrom), GalacticSim::PlanetName(uTo), acPath, kFleet.fSpeed, kFleet.uLegFrame,
            uPacked, iLeft);
     EawLog("galactic event start_hyperspace fleet %u", uFleet);
+    NotifyApproach(uFleet, uTo);
     return true;
 }
 
@@ -1710,6 +1739,7 @@ bool GalacticFleets::LandObject(unsigned int uFleet, unsigned int uObject, unsig
     kLanded.uType = kLanded.uCarries;
     kLanded.uCarries = FocDatabase::kNone;
     kLanded.uKind = FocCampaign::kForceGarrison;
+    kLanded.uLanding = GalacticSim::NextLanding();
     kLanded.uPlanet = uPlanet;
     kLanded.uHold = kNoFleet;
     EawLog("galactic land object %u %s fleet %u planet %u", uObject, FocDatabase::Name(kLanded.uType), uFleet, uPlanet);
@@ -1734,6 +1764,7 @@ bool GalacticFleets::LiftOff(unsigned int uObject, unsigned int uFleet)
     kLift.uType = uTransport;
     kLift.uKind = FocCampaign::kForceFleet;
     kLift.uHold = kNoFleet;
+    GalacticSim::DropLayout(uObject);
     Add(uFleet, uObject);
     EawLog("galactic embark object %u %s fleet %d planet %u", uObject, FocDatabase::Name(kLift.uCarries), (int)uFleet,
            kLift.uPlanet);
@@ -2243,6 +2274,7 @@ bool GalacticFleets::Sell(int iSender, unsigned int uObject)
     GalacticSim::SimObject& kSold = GalacticSim::EditObject(uObject);
     kSold.bAlive = false;
     kSold.uHold = kNoFleet;
+    GalacticSim::DropLayout(uObject);
     if (kSold.uKind == FocCampaign::kForceGroundStructure)
     {
         GalacticSim::RefreshGroundBase(kSold.uPlanet);

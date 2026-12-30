@@ -8,6 +8,10 @@ const unsigned int kMaxCommands = 64;
 const unsigned int kRecordFrames = 30;
 const unsigned int kMaxObjects = 8192;
 const unsigned int kMaxCurvePoints = 32;
+const unsigned int kMaxNotices = 64;
+const unsigned int kMaxLayout = 96;
+const unsigned int kLayoutPool = 1024;
+const unsigned int kNoMarker = 0xFFFFFFFFu;
 
 enum CommandKind
 {
@@ -30,6 +34,7 @@ enum CommandKind
     kCmdLandUnit,
     kCmdLaunch,
     kCmdLaunchHere,
+    kCmdGroundLayout,
     kCmdKinds
 };
 
@@ -75,6 +80,7 @@ struct SimPlanet
 struct SimObject
 {
     unsigned int uSerial;
+    unsigned int uLanding;
     FocDatabase::Object uType;
     FocDatabase::Object uCarries;
     int iOwner;
@@ -108,7 +114,35 @@ struct Constants
     float fTransitionPenalty;
 };
 
+enum NoticeKind
+{
+    kNoticeOwner,
+    kNoticeInterrupted,
+    kNoticeApproach,
+    kNoticePercentage
+};
+
+struct Notice
+{
+    unsigned int uSerial;
+    unsigned int uKind;
+    unsigned int uPlanet;
+    int iPlayer;
+    int iFrom;
+    int iTo;
+    int iBonus;
+    float fShare;
+    float fTarget;
+};
+
+struct LayoutEntry
+{
+    unsigned int uObject;
+    unsigned int uMarker;
+};
+
 typedef void (*Observer)(const char* pcWhy);
+typedef void (*LayoutObserver)(unsigned int uPlanet);
 
 bool Begin(const FocCampaign::Start* pStart, unsigned int uSeed, unsigned int uSpeed, bool bVerbose);
 bool Verbose();
@@ -117,10 +151,18 @@ bool Push(const Command& kCommand);
 unsigned int CommandRoom();
 bool Update(long long iMicroseconds);
 void SetObserver(Observer pfnObserver);
+void SetLayoutObserver(LayoutObserver pfnObserver);
+bool PushLayout(int iPlayer, unsigned int uPlanet, const LayoutEntry* pEntries, unsigned int uEntries);
+unsigned int GroundLayout(unsigned int uPlanet, const LayoutEntry** ppOut);
+void DropLayout(unsigned int uObject);
+void ClearLayout(unsigned int uPlanet);
 bool Running();
 void Emit(const char* pcWhy);
 void OwnerChanged();
 unsigned int OwnerSerial();
+void Notify(const Notice& kNotice);
+unsigned int Notices();
+const Notice* NoticeAt(unsigned int uSerial);
 const char* OwnerName(unsigned int uPlanet);
 
 const FocCampaign::Start& Start();
@@ -134,6 +176,7 @@ const SimPlanet& Planet(unsigned int uPlanet);
 SimPlanet& EditPlanet(unsigned int uPlanet);
 const char* PlayerName(int iPlayer);
 const char* PlanetName(unsigned int uPlanet);
+unsigned int NextLanding();
 unsigned int Objects();
 const SimObject& ObjectAt(unsigned int uObject);
 SimObject& EditObject(unsigned int uObject);

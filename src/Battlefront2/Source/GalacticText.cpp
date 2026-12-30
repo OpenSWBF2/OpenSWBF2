@@ -488,6 +488,51 @@ void OutlineAlpha(const unsigned char* pucData, unsigned int w, unsigned int h, 
     pucRgba[(((size_t)h + 1) * uOutWidth + w + 1) * 4 + 3] = 0;
 }
 
+void ShadowAlpha(const unsigned char* pucMask, unsigned int w, unsigned int h, unsigned char* pucRgba,
+                 unsigned int uOutWidth)
+{
+    for (unsigned int y = 0; y < h; ++y)
+    {
+        for (unsigned int x = 0; x < w; ++x)
+        {
+            const unsigned char m = pucMask[(size_t)y * w + x];
+            if (m)
+            {
+                pucRgba[((size_t)y * uOutWidth + x) * 4 + 3] = (unsigned char)(m / 2);
+            }
+        }
+    }
+}
+
+int ShineLevel(const unsigned char* pucMask, unsigned int w, unsigned int h, unsigned int x, unsigned int y, int n)
+{
+    unsigned int uMin = 255;
+    if ((int)y < (int)h - n)
+    {
+        for (int i = 1; i <= n; ++i)
+        {
+            const unsigned int uBelow = pucMask[((size_t)y + i) * w + x];
+            uMin = uBelow < uMin ? uBelow : uMin;
+        }
+    }
+    return (int)(float)((255.0 - (double)uMin) * 0.2509804);
+}
+
+bool PlaceWithShine(const unsigned char* pucRgba, const unsigned char* pucShine, unsigned int uWidth,
+                    unsigned int uHeight, GalacticText::Label* pBase, GalacticText::Label* pShine)
+{
+    if (!PlaceAndBlit(pucRgba, uWidth, uHeight, pBase))
+    {
+        return false;
+    }
+    if (pucShine && !PlaceAndBlit(pucShine, uWidth, uHeight, pShine))
+    {
+        LOG(LogEaw, Warning, "galactic text: shine refused, atlas full; the %ux%u label is drawn without it", uWidth,
+            uHeight);
+    }
+    return true;
+}
+
 }
 
 unsigned int GalacticText::TextHeight(unsigned int uScreenWidth, unsigned int uScreenHeight)
@@ -545,7 +590,8 @@ unsigned int GalacticText::Width(const wchar_t* pcText, unsigned int uLength, co
 }
 
 bool GalacticText::Add(const wchar_t* pcText, unsigned int uLength, const char* pcFace, unsigned int uPixels,
-                       bool bOutline, const float afInk[3], Label* pOut)
+                       bool bOutline, const float afInk[3], Label* pOut, bool bEmboss,
+                       unsigned int uScreenHeight)
 {
     memset(pOut, 0, sizeof(*pOut));
     if (!spLibrary || !spPixels || !pcText || !pcFace || uLength > kMaxText)
@@ -591,14 +637,27 @@ bool GalacticText::Add(const wchar_t* pcText, unsigned int uLength, const char* 
         }
     }
     delete[] pucMask;
+    const bool bShine = bEmboss && !bOutline;
     const unsigned int d = bOutline ? 1 : 0;
-    const unsigned int uOutWidth = w + (bOutline ? 2 : 0);
-    const unsigned int uOutHeight = h + (bOutline ? 2 : 0);
-    unsigned char* const pucRgba = new unsigned char[(size_t)uOutWidth * uOutHeight * 4];
-    memset(pucRgba, 0, (size_t)uOutWidth * uOutHeight * 4);
+    const unsigned int dy = bOutline || bEmboss ? 1 : 0;
+    const unsigned int uOutWidth = w + (bOutline ? 2 : bShine ? 1 : 0);
+    const unsigned int uOutHeight = h + (bOutline ? 2 : bShine ? 1 : 0);
+    const size_t uBytes = (size_t)uOutWidth * uOutHeight * 4;
+    unsigned char* const pucRgba = new unsigned char[uBytes];
+    unsigned char* const pucShine = bShine ? new unsigned char[uBytes] : 0;
+    memset(pucRgba, 0, uBytes);
+    if (pucShine)
+    {
+        memset(pucShine, 0, uBytes);
+    }
+    const int n = (int)((double)(float)((double)uScreenHeight / 600.0) + 0.5);
     if (bOutline)
     {
         OutlineAlpha(pucData, w, h, pucRgba, uOutWidth);
+    }
+    else if (bShine)
+    {
+        ShadowAlpha(pucData, w, h, pucRgba, uOutWidth);
     }
     for (unsigned int y = 0; y < h; ++y)
     {
@@ -609,17 +668,30 @@ bool GalacticText::Add(const wchar_t* pcText, unsigned int uLength, const char* 
             {
                 continue;
             }
-            unsigned char* const p = &pucRgba[(((size_t)y + d) * uOutWidth + x + d) * 4];
+            const size_t uAt = (((size_t)y + dy) * uOutWidth + x + d) * 4;
+            unsigned char* const p = &pucRgba[uAt];
             for (int c = 0; c < 3; ++c)
             {
                 p[c] = Byte(m * (afInk[c] * 255.0f) / 255.0f);
             }
             p[3] = m;
+            if (pucShine)
+            {
+                const unsigned char q = (unsigned char)ShineLevel(pucData, w, h, x, y, n);
+                pucShine[uAt] = pucShine[uAt + 1] = pucShine[uAt + 2] = q;
+                pucShine[uAt + 3] = q;
+            }
         }
     }
     delete[] pucData;
-    const bool bPlaced = PlaceAndBlit(pucRgba, uOutWidth, uOutHeight, pOut);
+    Label kShine;
+    memset(&kShine, 0, sizeof(kShine));
+    const bool bPlaced = PlaceWithShine(pucRgba, pucShine, uOutWidth, uOutHeight, pOut, &kShine);
+    pOut->uShineX = kShine.uX;
+    pOut->uShineY = kShine.uY;
+    pOut->bShine = kShine.uWidth != 0;
     delete[] pucRgba;
+    delete[] pucShine;
     return bPlaced;
 }
 
@@ -711,17 +783,7 @@ bool GalacticText::AddInk(const wchar_t* pcText, unsigned int uLength, const cha
     }
     else if (bEmboss)
     {
-        for (unsigned int y = 0; y < h; ++y)
-        {
-            for (unsigned int x = 0; x < w; ++x)
-            {
-                const unsigned char m = pucMask[(size_t)y * w + x];
-                if (m)
-                {
-                    pucRgba[((size_t)y * uWidth + x) * 4 + 3] = (unsigned char)(m / 2);
-                }
-            }
-        }
+        ShadowAlpha(pucMask, w, h, pucRgba, uWidth);
     }
     for (unsigned int y = 0; y < h; ++y)
     {
@@ -742,16 +804,7 @@ bool GalacticText::AddInk(const wchar_t* pcText, unsigned int uLength, const cha
             pucRgba[uAt + 3] = m;
             if (pucShine)
             {
-                unsigned int uMin = 255;
-                if ((int)y < (int)h - n)
-                {
-                    for (int i = 1; i <= n; ++i)
-                    {
-                        const unsigned int uBelow = pucMask[((size_t)y + i) * w + x];
-                        uMin = uBelow < uMin ? uBelow : uMin;
-                    }
-                }
-                const int q = (int)(float)((255.0 - (double)uMin) * 0.2509804);
+                const int q = ShineLevel(pucMask, w, h, x, y, n);
                 const unsigned char ucShine = Clamp8(q * dAlpha);
                 pucShine[uAt] = pucShine[uAt + 1] = pucShine[uAt + 2] = Clamp8(ucShine * kInk.fShineBright);
                 pucShine[uAt + 3] = ucShine;
@@ -768,11 +821,7 @@ bool GalacticText::AddInk(const wchar_t* pcText, unsigned int uLength, const cha
             rucA = Clamp8(rucA * dAlpha);
         }
     }
-    bool bPlaced = PlaceAndBlit(pucRgba, uWidth, uHeight, pBase);
-    if (bPlaced && pucShine)
-    {
-        bPlaced = PlaceAndBlit(pucShine, uWidth, uHeight, pShine);
-    }
+    const bool bPlaced = PlaceWithShine(pucRgba, pucShine, uWidth, uHeight, pBase, pShine);
     delete[] pucRgba;
     delete[] pucShine;
     return bPlaced;

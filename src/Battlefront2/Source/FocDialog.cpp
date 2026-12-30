@@ -585,7 +585,17 @@ enum Role
     kRoleText,
     kRoleImage,
     kRoleList,
-    kRoleTrack
+    kRoleTrack,
+    kRoleRadio,
+    kRoleCheck,
+    kRoleGroup,
+    kRoles
+};
+
+struct EngineAnchor
+{
+    const char* pcDialog;
+    int iAnchor;
 };
 
 const char* const kapcFrame[kFramePieces] = { "Top_Left",
@@ -615,6 +625,12 @@ const char* const kapcFullScreen[] = { "IDD_BATTLE_END_DIALOG",           "IDD_C
                                        "IDD_SKIRMISH_BATTLE_LOAD_DIALOG", "IDD_SPACE_BATTLE_LOAD_DIALOG",
                                        "IDD_LAND_BATTLE_LOAD_DIALOG",     "IDD_SPACE_MISSION_LOAD_DIALOG",
                                        "IDD_LAND_MISSION_LOAD_DIALOG" };
+const EngineAnchor kakAnchors[] = { { "IDD_MAIN_MENU_DIALOG", 2 },    { "IDD_INGAME_CHAT_DIALOG", 1 },
+                                    { "IDD_MAIN_OPTIONS_DIALOG", 2 }, { "IDD_MULTIPLAYER_DIALOG", 2 },
+                                    { "IDD_SINGLE_PLAYER_GAMES_MENU_DIALOG", 2 },
+                                    { "IDD_STORY_DIALOG", 5 } };
+const float kRadioTextGap = 14.0f;
+const float kCheckTextGap = 8.0f;
 const unsigned int kPics = 34;
 const unsigned int kListScroll = kFramePieces;
 const unsigned int kMaxText = 255;
@@ -623,6 +639,8 @@ const unsigned int kMaxQuads = 2048;
 const unsigned int kMaxCalls = 256;
 const unsigned int kMaxWrap = 64;
 const unsigned int kMaxListText = 1024;
+const unsigned int kMaxChartLabels = 8;
+const unsigned int kMaxPolys = 1024;
 const float kVeilAlpha = 0.35f;
 const float kTextGap = 3.0f;
 const float kDisabledAlpha = 0.8f;
@@ -659,6 +677,14 @@ struct Run
     float afAt[2];
     bool bClip;
     float afClip[4];
+    float afScale[2];
+};
+
+struct ChartLabel
+{
+    wchar_t ac[64];
+    float fEnd;
+    unsigned int uRgba;
 };
 
 struct Item
@@ -682,17 +708,31 @@ struct Item
     unsigned int uListLines;
     float fListHeight;
     bool bNoFrame;
+    bool bOpaque;
     int iMax;
     int iValue;
     FocDialog::Change pfnChange;
     bool bWheel;
     int aiWheel[4];
+    bool bOn;
+    unsigned int uGroup;
+    int iRadio;
+    unsigned int* puColours;
+    unsigned int uColours;
+    unsigned int uTint;
+    FocDialog::Change pfnHover;
+    float* pfPolys;
+    unsigned int* puPolyRgba;
+    unsigned int uPolys;
+    ChartLabel* pLabels;
+    unsigned int uLabels;
 };
 
 struct Call
 {
     RedTexture* pTexture;
     bool bAdditive;
+    bool bOpaque;
     unsigned int uFirst;
     unsigned int uTriangles;
 };
@@ -703,6 +743,12 @@ struct Slot
     Item* pItems;
     unsigned int uItems;
     Pic akFrame[kFramePieces];
+    int iAnchor;
+    float fDx;
+    float fDy;
+    float afBox[4];
+    bool bVeil;
+    unsigned int uGroups;
     double dAspect;
     bool bDirty;
     unsigned int uWidth;
@@ -972,16 +1018,28 @@ void ReadFont(const char* pcDialog, const char* pcControl, const char* pcKind, F
     pOut->bOutline = Yes(FontProp(k, "Outline"));
 }
 
-bool FullScreen(const char* pcDialog)
+int AnchorOf(const char* pcDialog)
 {
     for (unsigned int i = 0; i < sizeof(kapcFullScreen) / sizeof(kapcFullScreen[0]); ++i)
     {
         if (strcmp(kapcFullScreen[i], pcDialog) == 0)
         {
-            return true;
+            return 9;
         }
     }
-    return false;
+    for (unsigned int i = 0; i < sizeof(kakAnchors) / sizeof(kakAnchors[0]); ++i)
+    {
+        if (strcmp(kakAnchors[i].pcDialog, pcDialog) == 0)
+        {
+            return kakAnchors[i].iAnchor;
+        }
+    }
+    return 0;
+}
+
+bool IsButtonClass(const char* pcClass)
+{
+    return pcClass && _stricmp(pcClass, "Button") == 0;
 }
 
 unsigned int RoleOf(const Gadget& k)
@@ -997,6 +1055,8 @@ unsigned int RoleOf(const Gadget& k)
         return kRoleText;
     case FocDialog::kListBox:
         return kRoleList;
+    case FocDialog::kGroupBox:
+        return kRoleGroup;
     case FocDialog::kCustom:
         if (ContainsNoCase(k.pcClass, "DIALOG_IMAGE"))
         {
@@ -1006,6 +1066,14 @@ unsigned int RoleOf(const Gadget& k)
         {
             return kRoleTrack;
         }
+        if (IsButtonClass(k.pcClass) && strstr(k.pcStyle, "RADIOBUTTON"))
+        {
+            return kRoleRadio;
+        }
+        if (IsButtonClass(k.pcClass) && strstr(k.pcStyle, "CHECKBOX"))
+        {
+            return kRoleCheck;
+        }
         return kRoleNone;
     default:
         return kRoleNone;
@@ -1014,8 +1082,9 @@ unsigned int RoleOf(const Gadget& k)
 
 unsigned int WidgetKind(unsigned int uRole)
 {
-    static const unsigned int kauKinds[] = { FocUi::kPanel, FocUi::kButton, FocUi::kText,
-                                             FocUi::kIcon,  FocUi::kList,   FocUi::kScroll };
+    static const unsigned int kauKinds[kRoles] = { FocUi::kPanel, FocUi::kButton, FocUi::kText,
+                                                   FocUi::kIcon,  FocUi::kList,   FocUi::kScroll,
+                                                   FocUi::kTab,   FocUi::kToggle, FocUi::kPanel };
     return kauKinds[uRole];
 }
 
@@ -1037,6 +1106,10 @@ void FreeSlot(Slot& s)
     for (unsigned int i = 0; s.pItems && i < s.uItems; ++i)
     {
         EawFree(s.pItems[i].pcLines);
+        EawFree(s.pItems[i].puColours);
+        EawFree(s.pItems[i].pfPolys);
+        EawFree(s.pItems[i].puPolyRgba);
+        EawFree(s.pItems[i].pLabels);
     }
     EawFree(s.pItems);
     EawFree(s.pRuns);
@@ -1416,6 +1489,22 @@ void StaticText(const wchar_t* pcIn, wchar_t* pcOut, unsigned int* puLength)
     *puLength = u;
 }
 
+float PicW(const Pic& k)
+{
+    return k.pTexture ? k.afSize[0] : 0.0f;
+}
+
+float PicH(const Pic& k)
+{
+    return k.pTexture ? k.afSize[1] : 0.0f;
+}
+
+float CheckSide(const Item& k)
+{
+    const float fH = (float)k.pGadget->iH;
+    return fH < 14.0f ? 14.0f : fH > 18.0f ? 18.0f : fH;
+}
+
 void ButtonBox(const Slot& s, const Item& k, float afLaid[4])
 {
     const Pic& kMiddle = k.akPic[1];
@@ -1423,6 +1512,104 @@ void ButtonBox(const Slot& s, const Item& k, float afLaid[4])
     afLaid[1] = k.afLaid[1];
     afLaid[2] = kMiddle.pTexture && !kMiddle.bAtlas ? kMiddle.afSize[0] * s.fKx : k.afLaid[2];
     afLaid[3] = kMiddle.pTexture ? kMiddle.afSize[1] : k.afLaid[3];
+}
+
+void ImageArea(const Slot& s, const Item& k, float afOut[4])
+{
+    const float* const n = k.afInset;
+    afOut[0] = k.afRect[0] + n[0] * s.fS;
+    afOut[1] = k.afRect[1] + n[1] * s.fS;
+    afOut[2] = (k.afLaid[2] - n[0] - n[2]) * s.fS;
+    afOut[3] = (k.afLaid[3] - n[1] - n[3]) * s.fS;
+}
+
+void ChartLabels(Slot& s, unsigned int uItem)
+{
+    static const char kacFace[] = "EmpireAtWar-Bold";
+    const Item& k = s.pItems[uItem];
+    const float fW = (float)s.uWidth;
+    const float fH = (float)s.uHeight;
+    const unsigned int uPixels = GalacticText::FontPixelsAt(s.uHeight, 24.0f);
+    const unsigned int uCell = GalacticText::InkCell(kacFace, uPixels, 1.0);
+    const float fHeight = (float)uCell / fH;
+    float afY[kMaxChartLabels];
+    float afCompare[kMaxChartLabels];
+    const unsigned int uLabels = k.uLabels < kMaxChartLabels ? k.uLabels : kMaxChartLabels;
+    for (unsigned int l = 0; l < uLabels; ++l)
+    {
+        const float fY = (floorf(fH * k.pLabels[l].fEnd + 0.5f) - 0.5f) / fH;
+        afY[l] = fY + fHeight > 1.0f ? fY - fHeight : fY;
+        afCompare[l] = fY + fHeight > 1.0f ? fY + fHeight : fY;
+    }
+    if (uLabels == 2)
+    {
+        const float fGap = fabsf(afCompare[0] - afCompare[1]);
+        if (fGap < fHeight)
+        {
+            afY[0] += fHeight - fGap;
+        }
+    }
+    else if (uLabels == 3)
+    {
+        unsigned int auOrder[3] = { 0, 1, 2 };
+        for (unsigned int a = 1; a < 3; ++a)
+        {
+            for (unsigned int b = a; b > 0 && afCompare[auOrder[b]] > afCompare[auOrder[b - 1]]; --b)
+            {
+                const unsigned int t = auOrder[b];
+                auOrder[b] = auOrder[b - 1];
+                auOrder[b - 1] = t;
+            }
+        }
+        const float fGap1 = afCompare[auOrder[0]] - afCompare[auOrder[1]];
+        const float fGap2 = afCompare[auOrder[1]] - afCompare[auOrder[2]];
+        if (fGap1 < fHeight)
+        {
+            afY[auOrder[0]] += fHeight - fGap1;
+        }
+        if (fGap2 < fHeight)
+        {
+            afY[auOrder[2]] -= fHeight - fGap2;
+        }
+    }
+    float afArea[4];
+    ImageArea(s, k, afArea);
+    const float fX = 256.0f * ((floorf(fW * 1.51f + 0.5f) - 0.5f) / fW);
+    for (unsigned int l = 0; l < uLabels; ++l)
+    {
+        const ChartLabel& c = k.pLabels[l];
+        GalacticText::Ink kInk;
+        memset(&kInk, 0, sizeof(kInk));
+        for (int ch = 0; ch < 4; ++ch)
+        {
+            kInk.afTop[ch] = kInk.afBottom[ch] = (float)((c.uRgba >> (24 - 8 * ch)) & 0xFF);
+        }
+        kInk.dStretch = 1.0;
+        kInk.uScreenHeight = s.uHeight;
+        kInk.fShineBright = 1.0f;
+        const unsigned int uLength = (unsigned int)wcslen(c.ac);
+        if (!uLength || s.uRuns >= kMaxRuns)
+        {
+            s.uRunsDropped += uLength ? 1 : 0;
+            continue;
+        }
+        Run& r = s.pRuns[s.uRuns];
+        memset(&r, 0, sizeof(r));
+        if (!GalacticText::AddInk(c.ac, uLength, kacFace, uPixels, kInk, &r.kBase, &r.kShine))
+        {
+            continue;
+        }
+        r.uItem = uItem;
+        r.bShine = r.kShine.uWidth != 0;
+        const float fY = 256.0f * (afY[l] + 0.05f) / 1.1f;
+        const float fRoom = (512.0f - 1.0f - fX) * fW / 256.0f;
+        const float fSqueeze = (float)r.kBase.uWidth > fRoom ? fRoom / (float)r.kBase.uWidth : 1.0f;
+        r.afAt[0] = afArea[0] + fX * afArea[2] / 512.0f;
+        r.afAt[1] = afArea[1] + fY * afArea[3] / 256.0f;
+        r.afScale[0] = 256.0f / fW * afArea[2] / 512.0f * fSqueeze;
+        r.afScale[1] = afArea[3] / (1.1f * fH);
+        ++s.uRuns;
+    }
 }
 
 void BuildText(Slot& s, unsigned int i, unsigned int uTextHeight, float fEffect)
@@ -1449,9 +1636,14 @@ void BuildText(Slot& s, unsigned int i, unsigned int uTextHeight, float fEffect)
         const float fOutline = k.kFont.bOutline ? fEffect : 0.0f;
         const unsigned int uRows = WrapStatic(k, acStatic, uLength, k.afRect[2], fOutline, akRows);
         const float fPitch = ((float)k.kFont.uCell + (k.kFont.bOutline || k.kFont.bEmboss ? fEffect : 0.0f)) * 1.05f;
+        float afInk[4];
+        for (int c = 0; c < 4; ++c)
+        {
+            afInk[c] = k.uColours ? (float)((k.puColours[0] >> (24 - 8 * c)) & 0xFF) : 0.0f;
+        }
         for (unsigned int r = 0; r < uRows; ++r)
         {
-            Run* const p = AddRun(s, i, acStatic + akRows[r].uStart, akRows[r].uLength, uTextHeight, 0);
+            Run* const p = AddRun(s, i, acStatic + akRows[r].uStart, akRows[r].uLength, uTextHeight, k.uColours ? afInk : 0);
             if (!p)
             {
                 continue;
@@ -1473,6 +1665,18 @@ void BuildText(Slot& s, unsigned int i, unsigned int uTextHeight, float fEffect)
             p->afAt[1] = k.afRect[1] + (k.afLaid[3] - n[3]) * fS - (float)p->kBase.uHeight;
         }
     }
+    else if ((k.uRole == kRoleRadio || k.uRole == kRoleCheck) && k.acText[0])
+    {
+        Run* const p = AddRun(s, i, k.acText, (unsigned int)wcslen(k.acText), uTextHeight, 0);
+        if (p)
+        {
+            const bool bPushLike = k.uRole == kRoleRadio && strstr(g.pcStyle, "BS_PUSHLIKE") != 0;
+            const float fLead = k.uRole == kRoleCheck ? (CheckSide(k) + kCheckTextGap) * fS
+                                                      : (PicW(k.akPic[1]) + kRadioTextGap) * fS;
+            p->afAt[0] = bPushLike ? k.afRect[0] + (k.afRect[2] - (float)p->kBase.uWidth) * 0.5f : k.afRect[0] + fLead;
+            p->afAt[1] = k.afRect[1] + (k.afRect[3] - (float)p->kBase.uHeight) * 0.5f;
+        }
+    }
     else if (k.uRole == kRoleList && k.pcLines)
     {
         const float fSw = k.akPic[kListScroll].pTexture ? k.akPic[kListScroll].afSize[0] : 0.0f;
@@ -1482,6 +1686,14 @@ void BuildText(Slot& s, unsigned int i, unsigned int uTextHeight, float fEffect)
         const wchar_t* pc = k.pcLines;
         for (unsigned int l = 0; l < k.uLines; ++l)
         {
+            float afLine[4] = { kafWhite[0], kafWhite[1], kafWhite[2], kafWhite[3] };
+            if (l < k.uColours)
+            {
+                for (int c = 0; c < 4; ++c)
+                {
+                    afLine[c] = (float)((k.puColours[l] >> (24 - 8 * c)) & 0xFF);
+                }
+            }
             const unsigned int uLength = (unsigned int)wcslen(pc);
             Span akRows[kMaxWrap];
             const unsigned int uRows = WrapDialog(k, pc, uLength, fWrap, akRows, kMaxWrap);
@@ -1491,7 +1703,7 @@ void BuildText(Slot& s, unsigned int i, unsigned int uTextHeight, float fEffect)
                 {
                     continue;
                 }
-                Run* const p = AddRun(s, i, pc + akRows[r].uStart, akRows[r].uLength, uTextHeight, kafWhite);
+                Run* const p = AddRun(s, i, pc + akRows[r].uStart, akRows[r].uLength, uTextHeight, afLine);
                 if (!p)
                 {
                     continue;
@@ -1520,8 +1732,8 @@ void Build(Slot& s, unsigned int uWidth, unsigned int uHeight)
     s.uHeight = uHeight;
     s.bDirty = false;
     s.bDropsLogged = false;
-    const float fDx = Centred(kDialog.uW, 1024.0f);
-    const float fDy = Centred(kDialog.uH, 768.0f);
+    const float fDx = s.fDx;
+    const float fDy = s.fDy;
     const unsigned int uByAspect = (unsigned int)floor((double)uWidth / s.dAspect);
     const unsigned int uTextHeight = uHeight < uByAspect ? uHeight : uByAspect;
     const float fEffect = (float)(int)((double)(float)((double)uTextHeight / 600.0) + 0.5);
@@ -1546,6 +1758,11 @@ void Build(Slot& s, unsigned int uWidth, unsigned int uHeight)
         {
             ButtonBox(s, k, afBox);
         }
+        else if (k.uRole == kRoleRadio && k.akPic[1].pTexture)
+        {
+            afBox[2] = PicW(k.akPic[1]) * s.fKx;
+            afBox[3] = PicH(k.akPic[1]);
+        }
         else if (k.uRole == kRoleList)
         {
             const float fRow = k.kFont.uCell ? (float)k.kFont.uCell / fS : 1.0f;
@@ -1560,20 +1777,25 @@ void Build(Slot& s, unsigned int uWidth, unsigned int uHeight)
             k.afRect[c] = afBox[c] * fS;
         }
         FocUi::SetScreenRect(k.iWidget, k.afRect);
-        if (bText && k.kFont.uCell)
+        if (bText && k.uRole == kRoleImage && k.uLabels)
+        {
+            ChartLabels(s, i);
+        }
+        else if (bText && k.kFont.uCell)
         {
             BuildText(s, i, uTextHeight, fEffect);
         }
     }
     s.pText = bText ? GalacticText::End() : 0;
     LOG(LogEaw, Inform,
-        "focdialog %s laid out for %ux%u: scale %.4f widen %.4f, offset %.0f %.0f, text height %u, %u labels%s",
-        kDialog.pcId, uWidth, uHeight, fS, s.fKx, fDx, fDy, uTextHeight, s.uRuns,
+        "focdialog %s laid out for %ux%u: anchor %d scale %.4f widen %.4f, offset %.1f %.1f, text height %u, %u "
+        "labels%s",
+        kDialog.pcId, uWidth, uHeight, s.iAnchor, fS, s.fKx, fDx, fDy, uTextHeight, s.uRuns,
         s.uRunsDropped ? ", labels dropped" : "");
 }
 
 void Quad(Slot& s, const Pic& k, float fX, float fY, float fW, float fH, unsigned int uColour, bool bAdditive,
-          const float* pfClip)
+          const float* pfClip, bool bOpaque = false)
 {
     if (!k.pTexture || !(fW > 0.0f) || !(fH > 0.0f))
     {
@@ -1617,7 +1839,8 @@ void Quad(Slot& s, const Pic& k, float fX, float fY, float fW, float fH, unsigne
         ++s.uQuadsDropped;
         return;
     }
-    if (!s.uCalls || s.pCalls[s.uCalls - 1].pTexture != k.pTexture || s.pCalls[s.uCalls - 1].bAdditive != bAdditive)
+    if (!s.uCalls || s.pCalls[s.uCalls - 1].pTexture != k.pTexture || s.pCalls[s.uCalls - 1].bAdditive != bAdditive ||
+        s.pCalls[s.uCalls - 1].bOpaque != bOpaque)
     {
         if (s.uCalls >= kMaxCalls)
         {
@@ -1627,6 +1850,7 @@ void Quad(Slot& s, const Pic& k, float fX, float fY, float fW, float fH, unsigne
         Call& c = s.pCalls[s.uCalls++];
         c.pTexture = k.pTexture;
         c.bAdditive = bAdditive;
+        c.bOpaque = bOpaque;
         c.uFirst = s.uQuads * 6;
         c.uTriangles = 0;
     }
@@ -1648,14 +1872,68 @@ void Quad(Slot& s, const Pic& k, float fX, float fY, float fW, float fH, unsigne
     s.pCalls[s.uCalls - 1].uTriangles += 2;
 }
 
-float PicW(const Pic& k)
+void Poly(Slot& s, const float afXY[8], unsigned int uColour)
 {
-    return k.pTexture ? k.afSize[0] : 0.0f;
+    RedTexture* const pWhite = GalacticMaterial::White();
+    if (!pWhite)
+    {
+        return;
+    }
+    if (s.uQuads >= kMaxQuads)
+    {
+        ++s.uQuadsDropped;
+        return;
+    }
+    if (!s.uCalls || s.pCalls[s.uCalls - 1].pTexture != pWhite || s.pCalls[s.uCalls - 1].bAdditive ||
+        s.pCalls[s.uCalls - 1].bOpaque)
+    {
+        if (s.uCalls >= kMaxCalls)
+        {
+            ++s.uQuadsDropped;
+            return;
+        }
+        Call& c = s.pCalls[s.uCalls++];
+        c.pTexture = pWhite;
+        c.bAdditive = false;
+        c.bOpaque = false;
+        c.uFirst = s.uQuads * 6;
+        c.uTriangles = 0;
+    }
+    const float fHalf = RedRenderer::pcHalfPixel();
+    const unsigned int auCorner[6] = { 0, 1, 2, 0, 2, 3 };
+    PrimVertex* const pOut = s.pVertices + s.uQuads * 6;
+    for (unsigned int i = 0; i < 6; ++i)
+    {
+        const unsigned int c = auCorner[i];
+        PrimVertex& v = pOut[i];
+        v.afPos[0] = afXY[c * 2] - fHalf;
+        v.afPos[1] = afXY[c * 2 + 1] - fHalf;
+        v.afPos[2] = 0.0f;
+        v.uColor = uColour;
+        v.afUv[0] = 0.5f;
+        v.afUv[1] = 0.5f;
+    }
+    ++s.uQuads;
+    s.pCalls[s.uCalls - 1].uTriangles += 2;
 }
 
-float PicH(const Pic& k)
+void EmitPolys(Slot& s, const Item& k)
 {
-    return k.pTexture ? k.afSize[1] : 0.0f;
+    float afArea[4];
+    ImageArea(s, k, afArea);
+    for (unsigned int q = 0; q < k.uPolys; ++q)
+    {
+        float afXY[8];
+        for (unsigned int c = 0; c < 4; ++c)
+        {
+            afXY[c * 2] = afArea[0] + k.pfPolys[q * 8 + c * 2] * afArea[2] / 512.0f;
+            afXY[c * 2 + 1] = afArea[1] + k.pfPolys[q * 8 + c * 2 + 1] * afArea[3] / 256.0f;
+        }
+        const unsigned int u = k.puPolyRgba[q];
+        Poly(s, afXY,
+             GalacticMaterial::Color((float)((u >> 24) & 0xFF) / 255.0f, (float)((u >> 16) & 0xFF) / 255.0f,
+                                     (float)((u >> 8) & 0xFF) / 255.0f, (float)(u & 0xFF) / 255.0f));
+    }
 }
 
 struct Put
@@ -1772,8 +2050,10 @@ void EmitRuns(Slot& s, unsigned int uItem, unsigned int* puRun, unsigned int uCo
             k.afUv[1] = (float)l.uY / fAtlas;
             k.afUv[2] = (float)(l.uX + l.uWidth) / fAtlas;
             k.afUv[3] = (float)(l.uY + l.uHeight) / fAtlas;
-            Quad(s, k, r.afAt[0], r.afAt[1], (float)l.uWidth, (float)l.uHeight, i ? uShine : uColour, i != 0,
-                 r.bClip ? r.afClip : 0);
+            const float fSx = r.afScale[0] > 0.0f ? r.afScale[0] : 1.0f;
+            const float fSy = r.afScale[1] > 0.0f ? r.afScale[1] : 1.0f;
+            Quad(s, k, r.afAt[0], r.afAt[1], (float)l.uWidth * fSx, (float)l.uHeight * fSy, i ? uShine : uColour,
+                 i != 0, r.bClip ? r.afClip : 0);
         }
     }
 }
@@ -1858,9 +2138,20 @@ void Emit(Slot& s)
     memset(&kVeil, 0, sizeof(kVeil));
     kVeil.pTexture = GalacticMaterial::White();
     kVeil.afUv[2] = kVeil.afUv[3] = 1.0f;
-    Quad(s, kVeil, 0.0f, 0.0f, (float)s.uWidth, (float)s.uHeight, GalacticMaterial::Color(0.0f, 0.0f, 0.0f, kVeilAlpha),
-         false, 0);
-    Frame(s, s.akFrame, 0.0f, 0.0f, 1024.0f * s.fKx, 768.0f, true, true, uWhite);
+    if (s.bVeil)
+    {
+        Quad(s, kVeil, 0.0f, 0.0f, (float)s.uWidth, (float)s.uHeight,
+             GalacticMaterial::Color(0.0f, 0.0f, 0.0f, kVeilAlpha), false, 0);
+    }
+    Frame(s, s.akFrame, s.afBox[0] * s.fKx * S, s.afBox[1] * S, s.afBox[2] * s.fKx, s.afBox[3], true, true, uWhite);
+    for (unsigned int i = 0; i < s.uItems; ++i)
+    {
+        const Item& k = s.pItems[i];
+        if (k.uRole == kRoleGroup && k.bShown)
+        {
+            Frame(s, k.akPic, k.afRect[0], k.afRect[1], k.afLaid[2], k.afLaid[3], false, false, uWhite);
+        }
+    }
     unsigned int uRun = 0;
     for (unsigned int i = 0; i < s.uItems; ++i)
     {
@@ -1889,7 +2180,23 @@ void Emit(Slot& s)
             }
             const float* const n = k.afInset;
             Quad(s, k.kImage, k.afRect[0] + n[0] * S, k.afRect[1] + n[1] * S, (k.afLaid[2] - n[0] - n[2]) * S,
-                 (k.afLaid[3] - n[1] - n[3]) * S, uWhite, false, 0);
+                 (k.afLaid[3] - n[1] - n[3]) * S, k.uTint, false, 0, k.bOpaque);
+            EmitPolys(s, k);
+        }
+        else if (k.uRole == kRoleRadio)
+        {
+            const float* const r = k.afRect;
+            const Pic& kOff = k.akPic[1];
+            const Pic& kOver = k.akPic[2].pTexture ? k.akPic[2] : kOff;
+            const Pic& kLamp = k.bOn && k.akPic[0].pTexture ? k.akPic[0] : Over(r[0], r[1], r[2], r[3]) ? kOver : kOff;
+            Quad(s, kLamp, r[0], r[1], r[2], r[3], uWhite, false, 0);
+        }
+        else if (k.uRole == kRoleCheck)
+        {
+            const float fSide = CheckSide(k);
+            const Pic& kMark = k.bOn ? k.akPic[0] : k.akPic[1];
+            Quad(s, kMark, k.afRect[0], k.afRect[1] + (k.afLaid[3] - fSide) * 0.5f * S, fSide * S, fSide * S, uWhite,
+                 false, 0);
         }
         else if (k.uRole == kRoleList)
         {
@@ -1944,11 +2251,26 @@ void Resolve(Slot& s)
                                                     : "L_Text",
                      &k.kFont);
         }
-        else if (k.uRole == kRoleImage || k.uRole == kRoleList)
+        else if (k.uRole == kRoleRadio)
+        {
+            static const char* const kapcRadio[3] = { "Radio_On", "Radio_Off", "Radio_Mouse_Over" };
+            for (unsigned int st = 0; st < 3; ++st)
+            {
+                TexImage(pcDialog, pcId, kapcRadio[st], &k.akPic[st]);
+            }
+            ReadFont(pcDialog, pcId, "Radio_Button", &k.kFont);
+        }
+        else if (k.uRole == kRoleCheck)
+        {
+            TexImage(pcDialog, pcId, "Check_On", &k.akPic[0]);
+            TexImage(pcDialog, pcId, "Check_Off", &k.akPic[1]);
+            ReadFont(pcDialog, pcId, "Check_Box", &k.kFont);
+        }
+        else if (k.uRole == kRoleImage || k.uRole == kRoleList || k.uRole == kRoleGroup)
         {
             for (unsigned int f = 0; f < kFramePieces; ++f)
             {
-                if (k.uRole == kRoleImage && f == kBackground)
+                if ((k.uRole == kRoleImage || k.uRole == kRoleGroup) && f == kBackground)
                 {
                     continue;
                 }
@@ -2031,10 +2353,47 @@ bool AddWidgets(int iDialog)
         char acName[96];
         _snprintf(acName, sizeof(acName), "%s/%s", kDialog.pcId, g.pcId);
         acName[sizeof(acName) - 1] = 0;
-        FocUi::AddWidget(acName, WidgetKind(RoleOf(g)), afZero, afZero, false, false);
+        FocUi::SetAbove(FocUi::AddWidget(acName, WidgetKind(RoleOf(g)), afZero, afZero, false, false));
     }
     spWidgetBase[iDialog] = iBase;
     return true;
+}
+
+void Toggle(Slot& s, Item& k)
+{
+    const int iDialog = s.iDialog;
+    const char* const pcId = k.pGadget->pcId;
+    const FocDialog::Change pfn = k.pfnChange;
+    int iValue = 0;
+    if (k.uRole == kRoleCheck)
+    {
+        k.bOn = !k.bOn;
+        FocUi::SetSelected(k.iWidget, k.bOn);
+        iValue = k.bOn ? 1 : 0;
+        LOG(LogEaw, Inform, "focdialog %s: %s checked %s", spDialogs[iDialog].pcId, pcId, k.bOn ? "on" : "off");
+    }
+    else
+    {
+        if (k.bOn || !k.uGroup)
+        {
+            return;
+        }
+        for (unsigned int i = 0; i < s.uItems; ++i)
+        {
+            Item& o = s.pItems[i];
+            if (o.uGroup == k.uGroup)
+            {
+                o.bOn = &o == &k;
+                FocUi::SetSelected(o.iWidget, o.bOn);
+            }
+        }
+        iValue = k.iRadio;
+        LOG(LogEaw, Inform, "focdialog %s: radio %s chosen (%d)", spDialogs[iDialog].pcId, pcId, iValue);
+    }
+    if (pfn)
+    {
+        pfn(iDialog, pcId, iValue);
+    }
 }
 }
 
@@ -2157,7 +2516,7 @@ int FocDialog::Find(const char* pcDialog)
     return -1;
 }
 
-int FocDialog::Open(const char* pcDialog)
+int FocDialog::Open(const char* pcDialog, int iAnchor)
 {
     const int iDialog = Find(pcDialog);
     if (iDialog < 0)
@@ -2168,11 +2527,6 @@ int FocDialog::Open(const char* pcDialog)
     if (SlotOf(iDialog))
     {
         return iDialog;
-    }
-    if (!FullScreen(pcDialog))
-    {
-        LOG(LogEaw, Warning, "focdialog: %s is not anchored at 9, only the full-screen dialogs are ported", pcDialog);
-        return -1;
     }
     if (suOpen >= kMaxOpen)
     {
@@ -2200,7 +2554,8 @@ int FocDialog::Open(const char* pcDialog)
     }
     memset(s.pItems, 0, sizeof(Item) * kDialog.uGadgets);
     ++suOpen;
-    unsigned int auRoles[6] = {};
+    unsigned int auRoles[kRoles] = {};
+    const unsigned int uWhite = GalacticMaterial::Color(1.0f, 1.0f, 1.0f, 1.0f);
     for (unsigned int i = 0; i < s.uItems; ++i)
     {
         Item& k = s.pItems[i];
@@ -2209,22 +2564,61 @@ int FocDialog::Open(const char* pcDialog)
         k.iWidget = spWidgetBase[iDialog] + (int)i;
         k.bShown = k.uRole != kRoleNone && k.uRole != kRoleTrack;
         k.bEnabled = true;
+        k.iRadio = -1;
+        k.uTint = uWhite;
         ++auRoles[k.uRole];
-        if (k.uRole == kRoleButton || k.uRole == kRoleText)
+        if (k.uRole == kRoleButton || k.uRole == kRoleText || k.uRole == kRoleRadio || k.uRole == kRoleCheck)
         {
             LocalText(k.pGadget->pcText, k.acText);
         }
+        FocUi::SetText(k.iWidget, k.acText);
         FocUi::SetVisible(k.iWidget, k.bShown);
+        FocUi::SetSelected(k.iWidget, false);
         FocUi::SetHandler(k.iWidget, k.uRole == kRoleButton ? PressWidget : 0);
     }
     Resolve(s);
+    s.iAnchor = iAnchor >= 0 ? iAnchor : AnchorOf(pcDialog);
+    s.bVeil = true;
+    if (s.iAnchor == 9)
+    {
+        s.fDx = Centred(kDialog.uW, 1024.0f);
+        s.fDy = Centred(kDialog.uH, 768.0f);
+        s.afBox[0] = s.afBox[1] = 0.0f;
+        s.afBox[2] = 1024.0f;
+        s.afBox[3] = 768.0f;
+    }
+    else
+    {
+        const double dW = (double)kDialog.uW / 1024.0;
+        const double dH = (double)kDialog.uH / 768.0;
+        const double dL = (double)PicW(s.akFrame[kLeft]) / 1024.0;
+        const double dT = (double)PicH(s.akFrame[kTop]) / 768.0;
+        const double dMid = (1.0 - dH) * 0.5;
+        const double aadAt[9][2] = { { (1.0 - dW) * 0.5, (1.0 - dH) * 0.5 },
+                                     { dL + 0.008, dT + 0.006 },
+                                     { 1.0 - dW, dT },
+                                     { dL + 0.008, 0.994 - dH },
+                                     { 0.992 - dW, 0.994 - dH },
+                                     { (1.0 - dW) * 0.5, dT + 0.006 + 0.02625 },
+                                     { (1.0 - dW) * 0.5, 0.994 - dH },
+                                     { dL + 0.008, dMid },
+                                     { 0.992 - dW, dMid } };
+        const int iAt = s.iAnchor >= 1 && s.iAnchor <= 8 ? s.iAnchor : 0;
+        s.fDx = (float)(aadAt[iAt][0] * 1024.0);
+        s.fDy = (float)(aadAt[iAt][1] * 768.0);
+        s.afBox[0] = s.fDx;
+        s.afBox[1] = s.fDy;
+        s.afBox[2] = (float)kDialog.uW;
+        s.afBox[3] = (float)kDialog.uH;
+        s.dAspect = 4.0 / 3.0;
+    }
     s.bDirty = true;
     LOG(LogEaw, Inform,
-        "focdialog open %s: widgets %d..%d, buttons %u, texts %u, images %u, lists %u, trackbars %u, unported %u, "
-        "aspect %.4f",
-        pcDialog, spWidgetBase[iDialog], spWidgetBase[iDialog] + (int)s.uItems - 1, auRoles[kRoleButton],
-        auRoles[kRoleText], auRoles[kRoleImage], auRoles[kRoleList], auRoles[kRoleTrack], auRoles[kRoleNone],
-        s.dAspect);
+        "focdialog open %s: anchor %d, widgets %d..%d, buttons %u, texts %u, images %u, lists %u, trackbars %u, "
+        "radios %u, checkboxes %u, groupboxes %u, unported %u, aspect %.4f",
+        pcDialog, s.iAnchor, spWidgetBase[iDialog], spWidgetBase[iDialog] + (int)s.uItems - 1, auRoles[kRoleButton],
+        auRoles[kRoleText], auRoles[kRoleImage], auRoles[kRoleList], auRoles[kRoleTrack], auRoles[kRoleRadio],
+        auRoles[kRoleCheck], auRoles[kRoleGroup], auRoles[kRoleNone], s.dAspect);
     for (unsigned int i = 0; i < s.uItems; ++i)
     {
         if (s.pItems[i].uRole == kRoleNone)
@@ -2279,6 +2673,7 @@ void FocDialog::SetText(int iDialog, const char* pcId, const wchar_t* pcText)
         wcscpy(p->acText, acText);
         SlotOf(iDialog)->bDirty = true;
     }
+    FocUi::SetText(p->iWidget, acText);
 }
 
 void FocDialog::SetTextList(int iDialog, const char* pcId, const wchar_t* const* ppcLines, unsigned int uLines)
@@ -2313,17 +2708,27 @@ void FocDialog::SetTextList(int iDialog, const char* pcId, const wchar_t* const*
     SlotOf(iDialog)->bDirty = true;
 }
 
-void FocDialog::SetImage(int iDialog, const char* pcId, const char* pcTexture)
+bool FocDialog::SetImage(int iDialog, const char* pcId, const char* pcTexture)
 {
     Item* const p = ItemOf(iDialog, pcId);
     if (!p || p->uRole != kRoleImage)
     {
-        return;
+        return false;
     }
-    if (!Image(pcTexture, &p->kImage) && pcTexture && pcTexture[0])
+    const bool bFound = Image(pcTexture, &p->kImage);
+    if (!bFound && pcTexture && pcTexture[0])
     {
         LOG(LogEaw, Warning, "focdialog: %s image %s is not in MT_CommandBar or the textures", pcId, pcTexture);
     }
+    wchar_t acName[64];
+    unsigned int uLength = 0;
+    for (const char* pc = bFound && pcTexture ? pcTexture : ""; *pc && uLength + 1 < 64; ++pc)
+    {
+        acName[uLength++] = (wchar_t)(unsigned char)*pc;
+    }
+    acName[uLength] = 0;
+    FocUi::SetText(p->iWidget, acName);
+    return bFound;
 }
 
 void FocDialog::Show(int iDialog, const char* pcId, bool bShow)
@@ -2342,6 +2747,11 @@ void FocDialog::OnPress(int iDialog, const char* pcId, Press pfn)
     if (p && p->uRole == kRoleButton)
     {
         p->pfnPress = pfn;
+    }
+    else if (p && p->uRole == kRoleImage)
+    {
+        p->pfnPress = pfn;
+        FocUi::SetHandler(p->iWidget, pfn ? PressWidget : 0);
     }
 }
 
@@ -2370,7 +2780,16 @@ void FocDialog::ImageFrame(int iDialog, const char* pcId, bool bOn)
     }
 }
 
-void FocDialog::Scroll(int iDialog, const char* pcId, int iMax, Change pfn, const int* piWheelRect)
+void FocDialog::ImageOpaque(int iDialog, const char* pcId, bool bOn)
+{
+    Item* const p = ItemOf(iDialog, pcId);
+    if (p && p->uRole == kRoleImage)
+    {
+        p->bOpaque = bOn;
+    }
+}
+
+void FocDialog::Scroll(int iDialog, const char* pcId, int iMax, Change pfn, const int* piWheelRect, int iValue)
 {
     Item* const p = ItemOf(iDialog, pcId);
     if (!p || p->uRole != kRoleTrack)
@@ -2378,7 +2797,7 @@ void FocDialog::Scroll(int iDialog, const char* pcId, int iMax, Change pfn, cons
         return;
     }
     p->iMax = iMax > 0 ? iMax : 0;
-    p->iValue = 0;
+    p->iValue = iValue < 0 ? 0 : iValue > p->iMax ? p->iMax : iValue;
     p->pfnChange = pfn;
     p->bWheel = piWheelRect != 0 && iMax > 0;
     for (int c = 0; c < 4; ++c)
@@ -2391,6 +2810,173 @@ void FocDialog::Scroll(int iDialog, const char* pcId, int iMax, Change pfn, cons
     LOG(LogEaw, Inform, "focdialog %s: %s scroll range %d", spDialogs[iDialog].pcId, pcId, p->iMax);
 }
 
+void FocDialog::Radios(int iDialog, const char* const* ppcIds, unsigned int uIds, int iCurrent, Change pfn)
+{
+    Slot* const p = SlotOf(iDialog);
+    if (!p || !ppcIds)
+    {
+        return;
+    }
+    const unsigned int uGroup = ++p->uGroups;
+    for (unsigned int i = 0; i < uIds; ++i)
+    {
+        Item* const k = ItemOf(iDialog, ppcIds[i]);
+        if (!k || k->uRole != kRoleRadio)
+        {
+            continue;
+        }
+        k->uGroup = uGroup;
+        k->iRadio = (int)i;
+        k->pfnChange = pfn;
+        k->bOn = (int)i == iCurrent;
+        FocUi::SetSelected(k->iWidget, k->bOn);
+        FocUi::SetHandler(k->iWidget, PressWidget);
+    }
+}
+
+void FocDialog::Check(int iDialog, const char* pcId, bool bOn, Change pfn)
+{
+    Item* const k = ItemOf(iDialog, pcId);
+    if (!k || k->uRole != kRoleCheck)
+    {
+        return;
+    }
+    k->bOn = bOn;
+    k->pfnChange = pfn;
+    FocUi::SetSelected(k->iWidget, bOn);
+    FocUi::SetHandler(k->iWidget, PressWidget);
+}
+
+void FocDialog::SetTextColours(int iDialog, const char* pcId, const unsigned int* puRgba, unsigned int uLines)
+{
+    Item* const k = ItemOf(iDialog, pcId);
+    if (!k || (k->uRole != kRoleList && k->uRole != kRoleText))
+    {
+        return;
+    }
+    unsigned int* const pu = uLines ? (unsigned int*)EawAlloc(sizeof(unsigned int) * uLines) : 0;
+    if (uLines && !pu)
+    {
+        LOG(LogEaw, Error, "focdialog: no memory for the %s colours", pcId);
+        return;
+    }
+    if (pu)
+    {
+        memcpy(pu, puRgba, sizeof(unsigned int) * uLines);
+    }
+    EawFree(k->puColours);
+    k->puColours = pu;
+    k->uColours = pu ? uLines : 0;
+    SlotOf(iDialog)->bDirty = true;
+}
+
+void FocDialog::SetTint(int iDialog, const char* pcId, unsigned int uRgba)
+{
+    Item* const k = ItemOf(iDialog, pcId);
+    if (k && k->uRole == kRoleImage)
+    {
+        k->uTint = GalacticMaterial::Color((float)((uRgba >> 24) & 0xFF) / 255.0f, (float)((uRgba >> 16) & 0xFF) / 255.0f,
+                                           (float)((uRgba >> 8) & 0xFF) / 255.0f, (float)(uRgba & 0xFF) / 255.0f);
+    }
+}
+
+void FocDialog::SetImageTarget(int iDialog, const char* pcId, RedTexture* pTarget)
+{
+    Item* const k = ItemOf(iDialog, pcId);
+    if (!k || k->uRole != kRoleImage)
+    {
+        return;
+    }
+    memset(&k->kImage, 0, sizeof(k->kImage));
+    if (pTarget)
+    {
+        k->kImage.pTexture = pTarget;
+        k->kImage.afUv[2] = k->kImage.afUv[3] = 1.0f;
+        k->kImage.afSize[0] = (float)pTarget->GetWidth();
+        k->kImage.afSize[1] = (float)pTarget->GetHeight();
+    }
+}
+
+void FocDialog::SetImagePolys(int iDialog, const char* pcId, const float* pfCorners, const unsigned int* puRgba,
+                              unsigned int uPolys)
+{
+    Item* const k = ItemOf(iDialog, pcId);
+    if (!k || k->uRole != kRoleImage)
+    {
+        return;
+    }
+    if (uPolys > kMaxPolys)
+    {
+        LOG(LogEaw, Warning, "focdialog: %s keeps %u of %u polygons", pcId, kMaxPolys, uPolys);
+        uPolys = kMaxPolys;
+    }
+    float* const pf = uPolys ? (float*)EawAlloc(sizeof(float) * 8 * uPolys) : 0;
+    unsigned int* const pu = uPolys ? (unsigned int*)EawAlloc(sizeof(unsigned int) * uPolys) : 0;
+    if (uPolys && (!pf || !pu))
+    {
+        EawFree(pf);
+        EawFree(pu);
+        LOG(LogEaw, Error, "focdialog: no memory for the %s polygons", pcId);
+        return;
+    }
+    if (uPolys)
+    {
+        memcpy(pf, pfCorners, sizeof(float) * 8 * uPolys);
+        memcpy(pu, puRgba, sizeof(unsigned int) * uPolys);
+    }
+    EawFree(k->pfPolys);
+    EawFree(k->puPolyRgba);
+    k->pfPolys = pf;
+    k->puPolyRgba = pu;
+    k->uPolys = uPolys;
+}
+
+void FocDialog::SetImageLabels(int iDialog, const char* pcId, const wchar_t* const* ppcText, const float* pfEnds,
+                               const unsigned int* puRgba, unsigned int uLabels)
+{
+    Item* const k = ItemOf(iDialog, pcId);
+    if (!k || k->uRole != kRoleImage)
+    {
+        return;
+    }
+    uLabels = uLabels < kMaxChartLabels ? uLabels : kMaxChartLabels;
+    ChartLabel* const p = uLabels ? (ChartLabel*)EawAlloc(sizeof(ChartLabel) * uLabels) : 0;
+    if (uLabels && !p)
+    {
+        LOG(LogEaw, Error, "focdialog: no memory for the %s labels", pcId);
+        return;
+    }
+    for (unsigned int l = 0; l < uLabels; ++l)
+    {
+        wcsncpy(p[l].ac, ppcText[l] ? ppcText[l] : L"", 63);
+        p[l].ac[63] = 0;
+        p[l].fEnd = pfEnds[l];
+        p[l].uRgba = puRgba[l];
+    }
+    EawFree(k->pLabels);
+    k->pLabels = p;
+    k->uLabels = uLabels;
+    SlotOf(iDialog)->bDirty = true;
+}
+
+void FocDialog::OnHover(int iDialog, const char* pcId, Change pfn)
+{
+    Item* const k = ItemOf(iDialog, pcId);
+    if (k)
+    {
+        k->pfnHover = pfn;
+    }
+}
+
+void FocDialog::Veil(int iDialog, bool bOn)
+{
+    Slot* const p = SlotOf(iDialog);
+    if (p)
+    {
+        p->bVeil = bOn;
+    }
+}
+
 void FocDialog::Wheel(int iX, int iY, int iNotches)
 {
     if (!suOpen || !iNotches)
@@ -2398,9 +2984,8 @@ void FocDialog::Wheel(int iX, int iY, int iNotches)
         return;
     }
     Slot& s = saSlots[suOpen - 1];
-    const Dialog& kDialog = spDialogs[s.iDialog];
-    const float fDx = Centred(kDialog.uW, 1024.0f);
-    const float fDy = Centred(kDialog.uH, 768.0f);
+    const float fDx = s.fDx;
+    const float fDy = s.fDy;
     for (unsigned int i = 0; i < s.uItems; ++i)
     {
         Item& k = s.pItems[i];
@@ -2430,6 +3015,19 @@ void FocDialog::Hover(int iX, int iY, bool bDown)
     siHoverX = iX;
     siHoverY = iY;
     sbHoverDown = bDown;
+    if (suOpen)
+    {
+        const Slot& s = saSlots[suOpen - 1];
+        for (unsigned int i = s.uItems; i-- > 0;)
+        {
+            const Item& k = s.pItems[i];
+            if (k.bShown && k.pfnHover && Over(k.afRect[0], k.afRect[1], k.afRect[2], k.afRect[3]))
+            {
+                k.pfnHover(s.iDialog, k.pGadget->pcId, (int)i);
+                break;
+            }
+        }
+    }
     if (siDragDialog < 0)
     {
         return;
@@ -2469,7 +3067,7 @@ void FocDialog::Draw(unsigned int uWidth, unsigned int uHeight)
         {
             const Call& k = s.pCalls[c];
             GalacticMaterial::DrawPrims(k.bAdditive, false, GalacticMaterial::PrimLinear, kScreen, k.pTexture,
-                                        s.pVertices + k.uFirst, k.uTriangles);
+                                        s.pVertices + k.uFirst, k.uTriangles, k.bOpaque);
         }
     }
 }
@@ -2506,6 +3104,11 @@ void FocDialog::Up(int iX, int iY)
         return;
     }
     Item& k = s.pItems[suPressItem];
+    if (k.uRole == kRoleRadio || k.uRole == kRoleCheck)
+    {
+        Toggle(s, k);
+        return;
+    }
     if (siPressStep == 0)
     {
         if (k.pfnPress)

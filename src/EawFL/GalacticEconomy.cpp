@@ -1,6 +1,9 @@
 #include "EawFL/GalacticEconomy.h"
 
+#include <string.h>
+
 #include "EawFL/EawCore.h"
+#include "EawFL/FocNumbers.h"
 #include "EawFL/GalacticClock.h"
 #include "EawFL/GalacticRandom.h"
 #include "EawFL/GalacticSim.h"
@@ -86,6 +89,64 @@ float AlignmentIncome(Object uPlanetType, Object uFaction, float fBasic)
     return fPenalty > 0.0f ? -fPenalty : 0.0f;
 }
 
+float BasicOf(const GalacticSim::SimPlanet& kPlanet)
+{
+    return FocDatabase::GetFloat(kPlanet.uType,
+                                 kPlanet.bDestroyed ? "Planet_Destroyed_Credit_Value" : "Planet_Credit_Value", 0.0f);
+}
+
+int PoliticalOf(const GalacticSim::SimPlanet& kPlanet)
+{
+    return kPlanet.iControlPlayer >= 0 ? kPlanet.iControlPlayer : kPlanet.iOwner;
+}
+
+float BaseIncome(unsigned int uPlanet, const GalacticSim::SimPlanet& kPlanet, float fBasic)
+{
+    return Fround(Fround(fBasic * kPlanet.fBlackMarket) + GamblingIncome(uPlanet, fBasic));
+}
+
+float PoliticalIncome(const GalacticSim::SimPlanet& kPlanet, Object uPolitical, float fBasic)
+{
+    if (uPolitical != kNone && !Neutral(uPolitical))
+    {
+        const float fCurve = GalacticEconomy::Curve(kPlanet.fControl);
+        if (fCurve > 0.0f)
+        {
+            return Fround(fBasic * Fround(fCurve - 1.0f));
+        }
+    }
+    return kPlanet.fPolitical;
+}
+
+float AbilityIncome(FocDatabase::Node uAbility, float fBasic, bool bMining)
+{
+    const float fPercent = GalacticTypes::NodeFloat(uAbility, "Percentage_Income_Modifier", 0.0f);
+    const float fAbsolute = GalacticTypes::NodeFloat(uAbility, "Absolute_Income_Modifier", 0.0f);
+    const float fMining =
+        bMining ? GalacticTypes::NodeFloat(uAbility, "Additional_Multiplier_On_Mining_Colonies", 1.0f) : 1.0f;
+    return Fround(Fround(Fround(fBasic * fPercent) + fAbsolute) * fMining);
+}
+
+bool MiningColony(Object uPlanetType)
+{
+    return FocDatabase::GetBool(uPlanetType, "Planet_Is_Mining_Colony", false);
+}
+
+template <typename F>
+void ForEachIncomeObject(unsigned int uPlanet, F fn)
+{
+    const unsigned int uObjects = GalacticSim::Objects();
+    for (unsigned int i = 0; i < uObjects; ++i)
+    {
+        const GalacticSim::SimObject& kObject = GalacticSim::ObjectAt(i);
+        if (kObject.uPlanet != uPlanet || !kObject.bAlive || kObject.bWithdrawn)
+        {
+            continue;
+        }
+        fn(i, kObject.uCarries != kNone ? kObject.uCarries : kObject.uType);
+    }
+}
+
 float TradeIncome(unsigned int uPlanet, int iPolitical, float fBasic)
 {
     const Object uFaction = FactionOf(iPolitical);
@@ -115,30 +176,17 @@ float TradeIncome(unsigned int uPlanet, int iPolitical, float fBasic)
 
 float StructureIncome(unsigned int uPlanet, Object uPlanetType, float fBasic)
 {
-    const bool bMining = FocDatabase::GetBool(uPlanetType, "Planet_Is_Mining_Colony", false);
+    const bool bMining = MiningColony(uPlanetType);
     float fTotal = 0.0f;
-    const unsigned int uObjects = GalacticSim::Objects();
-    for (unsigned int i = 0; i < uObjects; ++i)
-    {
-        const GalacticSim::SimObject& kObject = GalacticSim::ObjectAt(i);
-        if (kObject.uPlanet != uPlanet || !kObject.bAlive || kObject.bWithdrawn)
-        {
-            continue;
-        }
-        const Object uType = kObject.uCarries != kNone ? kObject.uCarries : kObject.uType;
-        const auto fnBonus = [&](FocDatabase::Node uAbility) {
-            const float fPercent = GalacticTypes::NodeFloat(uAbility, "Percentage_Income_Modifier", 0.0f);
-            const float fAbsolute = GalacticTypes::NodeFloat(uAbility, "Absolute_Income_Modifier", 0.0f);
-            const float fMining =
-                bMining ? GalacticTypes::NodeFloat(uAbility, "Additional_Multiplier_On_Mining_Colonies", 1.0f) : 1.0f;
-            fTotal = Fround(fTotal + Fround(Fround(Fround(fBasic * fPercent) + fAbsolute) * fMining));
-        };
-        GalacticTypes::ForEachMemberAbility(uType, "Planet_Income_Bonus_Ability", true, fnBonus);
-    }
+    ForEachIncomeObject(uPlanet, [&](unsigned int, Object uType) {
+        GalacticTypes::ForEachMemberAbility(uType, "Planet_Income_Bonus_Ability", true, [&](FocDatabase::Node uAbility) {
+            fTotal = Fround(fTotal + AbilityIncome(uAbility, fBasic, bMining));
+        });
+    });
     return fTotal;
 }
 
-float PlanetIncomeOf(unsigned int uPlanet, bool bCommit)
+float PlanetGrossOf(unsigned int uPlanet, bool bCommit)
 {
     if (uPlanet >= GalacticSim::Planets())
     {
@@ -150,22 +198,12 @@ float PlanetIncomeOf(unsigned int uPlanet, bool bCommit)
         return 0.0f;
     }
     const Object uType = kPlanet.uType;
-    const float fBasic = FocDatabase::GetFloat(
-        uType, kPlanet.bDestroyed ? "Planet_Destroyed_Credit_Value" : "Planet_Credit_Value", 0.0f);
-    const int iPolitical = kPlanet.iControlPlayer >= 0 ? kPlanet.iControlPlayer : kPlanet.iOwner;
+    const float fBasic = BasicOf(kPlanet);
+    const int iPolitical = PoliticalOf(kPlanet);
     const Object uPolitical = FactionOf(iPolitical);
-    float fTotal = Fround(fBasic * kPlanet.fBlackMarket);
-    fTotal = Fround(fTotal + GamblingIncome(uPlanet, fBasic));
+    float fTotal = BaseIncome(uPlanet, kPlanet, fBasic);
     fTotal = Fround(fTotal + AlignmentIncome(uType, uPolitical, fBasic));
-    float fPolitical = kPlanet.fPolitical;
-    if (uPolitical != kNone && !Neutral(uPolitical))
-    {
-        const float fCurve = GalacticEconomy::Curve(kPlanet.fControl);
-        if (fCurve > 0.0f)
-        {
-            fPolitical = Fround(fBasic * Fround(fCurve - 1.0f));
-        }
-    }
+    const float fPolitical = PoliticalIncome(kPlanet, uPolitical, fBasic);
     if (bCommit)
     {
         GalacticSim::EditPlanet(uPlanet).fPolitical = fPolitical;
@@ -173,7 +211,13 @@ float PlanetIncomeOf(unsigned int uPlanet, bool bCommit)
     fTotal = Fround(fTotal + fPolitical);
     fTotal = Fround(fTotal + TradeIncome(uPlanet, iPolitical, fBasic));
     fTotal = Fround(fTotal + StructureIncome(uPlanet, uType, fBasic));
-    return Fround(fTotal - SiphonedIncome(uPlanet, fTotal));
+    return fTotal;
+}
+
+float PlanetIncomeOf(unsigned int uPlanet, bool bCommit)
+{
+    const float fGross = PlanetGrossOf(uPlanet, bCommit);
+    return Fround(fGross - SiphonedIncome(uPlanet, fGross));
 }
 
 float PlayerIncomeOf(int iPlayer, bool bCommit)
@@ -285,9 +329,102 @@ float GalacticEconomy::Curve(float fControl)
     return Fround(kConstants.afCurveY[i - 1] + Fround(Fround(fRise * fRun) / fSpan));
 }
 
+unsigned int GalacticEconomy::PlanetTerms(unsigned int uPlanet, Term* pOut, unsigned int uMax)
+{
+    if (uPlanet >= GalacticSim::Planets())
+    {
+        return 0;
+    }
+    const GalacticSim::SimPlanet& kPlanet = GalacticSim::Planet(uPlanet);
+    if (kPlanet.bBackground || kPlanet.iOwner < 0)
+    {
+        return 0;
+    }
+    unsigned int uTerms = 0;
+    const auto fnTerm = [&](const char* pcLabel, Object uType, float fValue) {
+        if (fValue != 0.0f && uTerms < uMax)
+        {
+            pOut[uTerms].pcLabel = pcLabel;
+            pOut[uTerms].uType = uType;
+            pOut[uTerms].fValue = fValue;
+            ++uTerms;
+        }
+    };
+    const Object uType = kPlanet.uType;
+    const float fBasic = BasicOf(kPlanet);
+    const int iPolitical = PoliticalOf(kPlanet);
+    const Object uPolitical = FactionOf(iPolitical);
+    fnTerm("TEXT_ECONOMY_BASE_INCOME", kNone, BaseIncome(uPlanet, kPlanet, fBasic));
+    const float fAlignment = AlignmentIncome(uType, uPolitical, fBasic);
+    fnTerm(fAlignment > 0.0f ? "TEXT_INCOME_FORCE_ALIGNMENT" : "TEXT_INCOME_FORCE_OPPOSITION", kNone, fAlignment);
+    fnTerm("TEXT_INCOME_POLITICAL_CONTROL", kNone, PoliticalIncome(kPlanet, uPolitical, fBasic));
+    fnTerm("TEXT_ECONOMY_TRADE_ROUTES", kNone, TradeIncome(uPlanet, iPolitical, fBasic));
+    const bool bMining = MiningColony(uType);
+    ForEachIncomeObject(uPlanet, [&](unsigned int, Object uShown) {
+        GalacticTypes::ForEachMemberAbility(uShown, "Planet_Income_Bonus_Ability", true, [&](FocDatabase::Node uAbility) {
+            fnTerm(0, uShown, AbilityIncome(uAbility, fBasic, bMining));
+        });
+    });
+    const float fGross = PlanetGrossOf(uPlanet, false);
+    fnTerm("TEXT_INCOME_SMUGGLER", kNone, -SiphonedIncome(uPlanet, fGross));
+    return uTerms;
+}
+
+bool GalacticEconomy::SummaryIncome(unsigned int uPlanet, float* pfBasic, float* pfTrade, Source* pOut,
+                                    unsigned int uMax, unsigned int* puSources)
+{
+    *puSources = 0;
+    if (uPlanet >= GalacticSim::Planets())
+    {
+        return false;
+    }
+    const GalacticSim::SimPlanet& kPlanet = GalacticSim::Planet(uPlanet);
+    if (kPlanet.bBackground || kPlanet.iOwner < 0)
+    {
+        return false;
+    }
+    const float fBasic = BasicOf(kPlanet);
+    *pfBasic = fBasic;
+    *pfTrade = TradeIncome(uPlanet, PoliticalOf(kPlanet), fBasic);
+    const bool bMining = MiningColony(kPlanet.uType);
+    ForEachIncomeObject(uPlanet, [&](unsigned int i, Object uShown) {
+        bool bFacility = false;
+        GalacticTypes::ForEachMemberAbility(uShown, "Planet_Income_Bonus_Ability", true, [&](FocDatabase::Node uAbility) {
+            const char* const pcSource = GalacticTypes::NodeValue(uAbility, "Specific_Mod_Source_Text");
+            char acSource[64];
+            FocNumbers::Trim(pcSource ? pcSource : "", acSource, sizeof(acSource));
+            bFacility = bFacility || strcmp(acSource, "TEXT_ECONOMY_MINING_FACILITIES") == 0;
+        });
+        unsigned int uAbility = 0;
+        GalacticTypes::ForEachMemberAbility(uShown, "Planet_Income_Bonus_Ability", true, [&](FocDatabase::Node uNode) {
+            if (*puSources < uMax)
+            {
+                Source& k = pOut[(*puSources)++];
+                k.uObject = i;
+                k.uType = uShown;
+                k.uAbility = uAbility;
+                k.fIncome = AbilityIncome(uNode, fBasic, bMining);
+                k.bMining = bFacility;
+            }
+            ++uAbility;
+        });
+    });
+    return true;
+}
+
 float GalacticEconomy::PlanetIncome(unsigned int uPlanet)
 {
     return PlanetIncomeOf(uPlanet, false);
+}
+
+float GalacticEconomy::PlanetGross(unsigned int uPlanet)
+{
+    return PlanetGrossOf(uPlanet, false);
+}
+
+float GalacticEconomy::SiphonedFrom(unsigned int uPlanet, int iPlayer)
+{
+    return SiphonIncome(uPlanet, iPlayer);
 }
 
 float GalacticEconomy::PlayerIncome(int iPlayer)

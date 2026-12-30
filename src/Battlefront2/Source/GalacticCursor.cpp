@@ -36,6 +36,8 @@ struct Pointer
 unsigned int suFrames;
 float sfPeriod;
 float sfClock;
+char sacPointer[64];
+bool sbLoaded;
 
 unsigned int Field(FocDatabase::Object uPointer, const char* pcTag, unsigned int uDefault)
 {
@@ -142,17 +144,22 @@ unsigned int Build(const Pointer& kPointer)
 
 }
 
-bool GalacticCursor::Load()
+namespace
+{
+
+bool Use(const char* pcName)
 {
     suFrames = 0;
     sfClock = 0.0f;
+    strncpy(sacPointer, pcName, sizeof(sacPointer) - 1);
+    sacPointer[sizeof(sacPointer) - 1] = 0;
     if (g_bNoRender)
     {
-        LOG(LogEaw, Inform, "cursor %s skipped (norender)", kNormal);
+        LOG(LogEaw, Inform, "cursor %s skipped (norender)", pcName);
         return true;
     }
-    Pointer kPointer = { kNormal, kDefaultTexture, 0, 0, kDefaultDelay };
-    const FocDatabase::Object uPointer = FocDatabase::Find(FocDatabase::MousePointers, kNormal);
+    Pointer kPointer = { pcName, kDefaultTexture, 0, 0, kDefaultDelay };
+    const FocDatabase::Object uPointer = FocDatabase::Find(FocDatabase::MousePointers, pcName);
     const char* const pcTexture = uPointer != FocDatabase::kNone ? FocDatabase::Get(uPointer, "Base_Texture") : 0;
     if (pcTexture && pcTexture[0])
     {
@@ -163,12 +170,12 @@ bool GalacticCursor::Load()
         suFrames = Build(kPointer);
         if (!suFrames)
         {
-            LOG(LogEaw, Warning, "galactic cursor: %s art did not load, using %s", kNormal, kDefaultTexture);
+            LOG(LogEaw, Warning, "galactic cursor: %s art did not load, using %s", pcName, kDefaultTexture);
         }
     }
     else
     {
-        LOG(LogEaw, Warning, "galactic cursor: MousePointers has no %s, using %s", kNormal, kDefaultTexture);
+        LOG(LogEaw, Warning, "galactic cursor: MousePointers has no %s, using %s", pcName, kDefaultTexture);
     }
     if (!suFrames)
     {
@@ -185,6 +192,23 @@ bool GalacticCursor::Load()
     return true;
 }
 
+}
+
+bool GalacticCursor::Load()
+{
+    sbLoaded = true;
+    return Use(kNormal);
+}
+
+void GalacticCursor::Set(const char* pcName)
+{
+    const char* const pcWanted = pcName && pcName[0] ? pcName : kNormal;
+    if (sbLoaded && _stricmp(pcWanted, sacPointer) != 0)
+    {
+        Use(pcWanted);
+    }
+}
+
 void GalacticCursor::Update(float fSeconds)
 {
     if (suFrames < 2 || !(fSeconds > 0.0f))
@@ -197,6 +221,8 @@ void GalacticCursor::Update(float fSeconds)
 
 void GalacticCursor::Release()
 {
+    sbLoaded = false;
+    sacPointer[0] = 0;
     HwCursor::ClearFrames();
     suFrames = 0;
 }

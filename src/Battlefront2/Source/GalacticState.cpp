@@ -13,6 +13,9 @@
 #include "FocLuaContrast.h"
 #include "FocLuaScoring.h"
 #include "FocUi.h"
+#include "FocUiCard.h"
+#include "FocUiLog.h"
+#include "FocUiMap.h"
 #include "GalacticCamera.h"
 #include "GalacticCensus.h"
 #include "GalacticCursor.h"
@@ -28,6 +31,7 @@
 #include "EawFL/FocDatabase.h"
 #include "EawFL/FocFont.h"
 #include "EawFL/FocInstall.h"
+#include "EawFL/FocNumbers.h"
 #include "EawFL/FocText.h"
 #include "EawFL/FocVfs.h"
 #include "EawFL/GalacticAutoResolve.h"
@@ -58,6 +62,8 @@ const unsigned int kShellStateHash = 0x11E1FC01;
 
 FocCampaign::Start* spStart;
 bool sbEscapeDown;
+bool sbHomeDown;
+int siHome;
 bool sbFromShell;
 bool sbFailed;
 unsigned int suEawFailures;
@@ -68,6 +74,8 @@ unsigned int suOwnerSerial;
 unsigned int suOrbitSerial;
 int siDragFleet = -1;
 int siDragGround = -1;
+bool sbGroundUnits;
+bool sbGroundMoved;
 unsigned int suDragSerial;
 unsigned int suDragIcon;
 bool sbDragLive;
@@ -222,10 +230,66 @@ void Click(int iPicked)
     }
 }
 
+int LeaderPlanet()
+{
+    if (spStart->uLocal >= spStart->uPlayers)
+    {
+        return -1;
+    }
+    const char* const pcLeader = FocDatabase::Get(spStart->akPlayers[spStart->uLocal].uFaction, "Faction_Leader");
+    char acLeader[128];
+    FocNumbers::Trim(pcLeader ? pcLeader : "", acLeader, sizeof(acLeader));
+    if (!acLeader[0])
+    {
+        return -1;
+    }
+    for (unsigned int i = 0; i < GalacticSim::Objects(); ++i)
+    {
+        const GalacticSim::SimObject& kObject = GalacticSim::ObjectAt(i);
+        if (!kObject.bAlive || kObject.uPlanet >= GalacticSim::Planets())
+        {
+            continue;
+        }
+        const FocDatabase::Object uType = kObject.uCarries != FocDatabase::kNone ? kObject.uCarries : kObject.uType;
+        bool bLeader = GalacticTypes::SameName(FocDatabase::Name(uType), acLeader);
+        GalacticTypes::ForEachListItem(uType, "Company_Units", [&](const char* pcItem) {
+            bLeader = bLeader || GalacticTypes::SameName(pcItem, acLeader);
+            return !bLeader;
+        });
+        if (bLeader)
+        {
+            return (int)kObject.uPlanet;
+        }
+    }
+    return -1;
+}
+
+void GoHome()
+{
+    if (siHome < 0)
+    {
+        siHome = LeaderPlanet();
+    }
+    if (siHome < 0 || (unsigned int)siHome >= spStart->uPlanets)
+    {
+        LOG(LogEaw, Inform, "galactic home key: no home planet");
+        return;
+    }
+    Select(siHome, "home key");
+    GalacticCamera::Position(siHome, spStart->akPlanets[siHome].afPos, GalacticScene::FocusRadius(siHome));
+    LOG(LogEaw, Inform, "galactic camera home %s (%s)", PlanetName(siHome),
+        GalacticCamera::GetState() == GalacticCamera::StateOverview ? "overview" : "close-up");
+}
+
 void Wheel(int iNotches, int iPicked)
 {
     if (iNotches > 0)
     {
+        if (GalacticCamera::GetState() == GalacticCamera::StateFocused)
+        {
+            FocUiMap::Open((unsigned int)GalacticCamera::Focus());
+            return;
+        }
         if (GalacticCamera::GetState() != GalacticCamera::StateOverview)
         {
             return;
@@ -236,9 +300,15 @@ void Wheel(int iNotches, int iPicked)
         }
         const int iSelected = GalacticScene::GetSelected();
         const float fRadius = iSelected >= 0 ? GalacticScene::FocusRadius(iSelected) : 0.0f;
+        float afTarget[3];
+        float fPitch = 0.0f;
+        float fPull = 0.0f;
+        GalacticCamera::GetPose(afTarget, &fPitch, &fPull);
         if (iSelected >= 0 && GalacticCamera::ZoomIn(iSelected, spStart->akPlanets[iSelected].afPos, fRadius))
         {
             LOG(LogEaw, Inform, "galactic camera zoom in %s radius %.2f", PlanetName(iSelected), fRadius);
+            LOG(LogEaw, Inform, "galactic camera pose before zoom: target %.4f %.4f %.4f pitch %.4f pullback %.4f",
+                afTarget[0], afTarget[1], afTarget[2], fPitch, fPull);
             GalacticSim::Command kCommand = {};
             kCommand.uKind = GalacticSim::kCmdZoomMerge;
             kCommand.aiArg[0] = iSelected;
@@ -248,6 +318,12 @@ void Wheel(int iNotches, int iPicked)
                 LOG(LogEaw, Warning, "galactic: the command queue refused the zoom merge");
             }
         }
+        return;
+    }
+    if (FocUiMap::IsOpen())
+    {
+        LOG(LogEaw, Inform, "galactic wheel back: closing the base layout map");
+        FocUiMap::Close();
         return;
     }
     if (GalacticCamera::GetState() == GalacticCamera::StateFocused && GalacticCamera::ZoomOut())
@@ -422,14 +498,20 @@ void Drop(float fX, float fY, int iPicked)
     }
 }
 
-bool GroundDragStart(const GalacticFleetView::Spot& kSpot)
+bool SurfaceAllied(const GalacticFleetView::Spot& kSpot)
 {
     const int iLocal = GalacticSim::Local();
     const GalacticSim::SimPlanet& kPlanet = GalacticSim::Planet(kSpot.uPlanet);
     const FocDatabase::Object uLocal = iLocal >= 0 ? GalacticSim::Player((unsigned int)iLocal).uFaction : FocDatabase::kNone;
     const FocDatabase::Object uOwner =
         kPlanet.iOwner >= 0 ? GalacticSim::Player((unsigned int)kPlanet.iOwner).uFaction : FocDatabase::kNone;
-    if (kSpot.eKind != GalacticFleetView::kSpotSurface || !GalacticTypes::Allied(uLocal, uOwner))
+    return kSpot.eKind == GalacticFleetView::kSpotSurface && GalacticTypes::Allied(uLocal, uOwner);
+}
+
+bool GroundDragStart(const GalacticFleetView::Spot& kSpot)
+{
+    const int iLocal = GalacticSim::Local();
+    if (!SurfaceAllied(kSpot))
     {
         return false;
     }
@@ -498,7 +580,8 @@ void UpdateGroundDrag(RedMouse* pMouse, float fX, float fY, unsigned int uBackW,
         GalacticFleetView::SetGroundBand(-1);
         return;
     }
-    if (!sbDragLive && (fX - sfDragX) * (fX - sfDragX) + (fY - sfDragY) * (fY - sfDragY) > 12.0f * 12.0f)
+    sbGroundMoved = sbGroundMoved || (fX - sfDragX) * (fX - sfDragX) + (fY - sfDragY) * (fY - sfDragY) > 12.0f * 12.0f;
+    if (!sbDragLive && sbGroundUnits && sbGroundMoved)
     {
         sbDragLive = true;
         LOG(LogEaw, Inform, "galactic ground drag start %s", GalacticSim::PlanetName(siDragGround));
@@ -510,7 +593,12 @@ void UpdateGroundDrag(RedMouse* pMouse, float fX, float fY, unsigned int uBackW,
     }
     if (!sbDragLive)
     {
+        const int iPlanet = siDragGround;
         siDragGround = -1;
+        if (!sbGroundMoved)
+        {
+            Click(iPlanet);
+        }
         return;
     }
     GroundDrop(fX, fY, GalacticScene::Pick(fX, fY, uBackW, uBackH));
@@ -574,6 +662,18 @@ void UpdateInput(float fSeconds)
     kScroll.bFullscreen = RedRenderer::GetDisplayMode() == DisplayLogic::kModeFullscreen;
     const bool bDialog = FocDialog::OpenCount() != 0;
     kScroll.bFeeds = pMouse && InputLive() && !bDialog;
+    RedKeyboard* const pKeyboard = RedInputManager::GetKeyboard(0);
+    if (pKeyboard && InputLive() && !bDialog)
+    {
+        kScroll.iKeyRight = (pKeyboard->IsKeyDown(DIK_RIGHT) ? 1 : 0) - (pKeyboard->IsKeyDown(DIK_LEFT) ? 1 : 0);
+        kScroll.iKeyForward = (pKeyboard->IsKeyDown(DIK_UP) ? 1 : 0) - (pKeyboard->IsKeyDown(DIK_DOWN) ? 1 : 0);
+    }
+    const bool bHome = pKeyboard && pKeyboard->IsKeyDown(DIK_HOME);
+    if (bHome && !sbHomeDown && InputLive() && !bDialog && !FocUiMap::IsOpen())
+    {
+        GoHome();
+    }
+    sbHomeDown = bHome;
     float fX = 0.0f;
     float fY = 0.0f;
     if (pMouse)
@@ -592,7 +692,17 @@ void UpdateInput(float fSeconds)
         kScroll.fX = (float)kPt.x * (float)uBackW / (float)kRc.right;
         kScroll.fY = (float)kPt.y * (float)uBackH / (float)kRc.bottom;
     }
+    const GalacticCamera::State eWas = GalacticCamera::GetState();
     GalacticCamera::Update(fSeconds, kScroll);
+    if (eWas == GalacticCamera::StateOutward && GalacticCamera::GetState() == GalacticCamera::StateOverview)
+    {
+        float afTarget[3];
+        float fPitch = 0.0f;
+        float fPull = 0.0f;
+        GalacticCamera::GetPose(afTarget, &fPitch, &fPull);
+        LOG(LogEaw, Inform, "galactic camera pose after zoom: target %.4f %.4f %.4f pitch %.4f pullback %.4f",
+            afTarget[0], afTarget[1], afTarget[2], fPitch, fPull);
+    }
     if (bDialog && pMouse && InputLive())
     {
         FocDialog::Hover((int)fX, (int)fY, (pMouse->m_uiDownButtons & 1) != 0);
@@ -627,7 +737,23 @@ void UpdateInput(float fSeconds)
             FocDialog::Wheel((int)fX, (int)fY, pMouse->m_dZ > 0 ? 1 : -1);
         }
     }
-    if (kScroll.bFeeds)
+    if (kScroll.bFeeds && FocUiMap::IsOpen())
+    {
+        if ((pMouse->m_uiPressedButtons & 1) != 0)
+        {
+            FocUiMap::HitTest((int)fX, (int)fY, 0);
+        }
+        if ((pMouse->m_uiPressedButtons & 2) != 0)
+        {
+            FocUiMap::HitTest((int)fX, (int)fY, 1);
+        }
+        if (pMouse->m_dZ != 0)
+        {
+            Wheel(pMouse->m_dZ > 0 ? 1 : -1, -1);
+        }
+        FocUiMap::Pointer(fX, fY, (pMouse->m_uiReleasedButtons & 1) != 0);
+    }
+    else if (kScroll.bFeeds)
     {
         const bool bClick = (pMouse->m_uiPressedButtons & 1) != 0;
         const int iWheel = FocUiSlice::IsOpen() ? 0 : pMouse->m_dZ > 0 ? 1 : pMouse->m_dZ < 0 ? -1 : 0;
@@ -637,7 +763,8 @@ void UpdateInput(float fSeconds)
             bool bHandled = false;
             RedKeyboard* const pKeyboard = RedInputManager::GetKeyboard(0);
             const bool bCtrl = pKeyboard && (pKeyboard->IsKeyDown(DIK_LCONTROL) || pKeyboard->IsKeyDown(DIK_RCONTROL));
-            bUi = FocUiFleet::Press(bUi ? FocUi::LastHit(&bHandled) : -1, fX, fY, bCtrl) || bUi;
+            const bool bShift = pKeyboard && (pKeyboard->IsKeyDown(DIK_LSHIFT) || pKeyboard->IsKeyDown(DIK_RSHIFT));
+            bUi = FocUiFleet::Press(bUi ? FocUi::LastHit(&bHandled) : -1, fX, fY, bCtrl, bShift) || bUi;
         }
         if ((pMouse->m_uiPressedButtons & 2) != 0 && siDragFleet < 0 && !FocUiFleet::Dragging())
         {
@@ -650,8 +777,16 @@ void UpdateInput(float fSeconds)
             const int iPicked = GalacticScene::Pick(fX, fY, uBackW, uBackH);
             if (bClick && !bUi)
             {
+                GalacticFleetView::Spot kGround;
+                const bool bSurface = GalacticFleetView::PickSurface(fX, fY, &kGround);
+                const bool bAllied = bSurface && SurfaceAllied(kGround);
+                if (bSurface && !bAllied)
+                {
+                    LOG(LogEaw, Inform, "galactic press: surface of %s is not allied (GUI_Bad_Sound)",
+                        FocDatabase::Name(GalacticSim::Planet(kGround.uPlanet).uType));
+                }
                 GalacticFleetView::Spot kSpot;
-                const bool bStack = GalacticFleetView::PickSpot(fX, fY, &kSpot) &&
+                const bool bStack = !bAllied && GalacticFleetView::PickSpot(fX, fY, &kSpot) &&
                                     kSpot.eKind == GalacticFleetView::kSpotStack && kSpot.iFleet >= 0;
                 GalacticFleetView::SelectFleet(bStack ? kSpot.iFleet : -1);
                 const unsigned int uSpotFleet = bStack ? (unsigned int)kSpot.iFleet : 0;
@@ -666,14 +801,19 @@ void UpdateInput(float fSeconds)
                     sfDragX = fX;
                     sfDragY = fY;
                 }
-                else if (!bStack && GalacticFleetView::PickSpot(fX, fY, &kSpot) && GroundDragStart(kSpot))
+                else if (bAllied)
                 {
-                    siDragGround = (int)kSpot.uPlanet;
+                    siDragGround = (int)kGround.uPlanet;
+                    sbGroundUnits = GroundDragStart(kGround);
+                    sbGroundMoved = false;
                     sbDragLive = false;
                     sfDragX = fX;
                     sfDragY = fY;
                 }
-                Click(bStack ? (int)kSpot.uPlanet : iPicked);
+                if (!bAllied)
+                {
+                    Click(bStack ? (int)kSpot.uPlanet : iPicked);
+                }
             }
             if (iWheel)
             {
@@ -682,6 +822,12 @@ void UpdateInput(float fSeconds)
         }
         UpdateDrag(pMouse, fX, fY, uBackW, uBackH);
         FocUiFleet::Drag(fX, fY, (pMouse->m_uiReleasedButtons & 1) != 0, (pMouse->m_uiPressedButtons & 2) != 0);
+    }
+    if (pMouse && InputLive())
+    {
+        FocUiCard::Pointer(fX, fY,
+                           kScroll.bFeeds && !FocUiMap::IsOpen() && siDragFleet < 0 && siDragGround < 0 &&
+                               !FocUiFleet::Dragging());
     }
     GalacticScene::SetZoom(GalacticCamera::Blend(), GalacticCamera::LightBlend());
     GalacticCursor::Update(fSeconds);
@@ -738,7 +884,10 @@ long long ClockMicroseconds()
         suClockRemainder = 0;
     }
     const unsigned long long uScaled = uDelta * 1000000ull + suClockRemainder;
-    suClockRemainder = uScaled % uPerSecond;
+    if (!GalacticClock::DriverHeld())
+    {
+        suClockRemainder = uScaled % uPerSecond;
+    }
     return (long long)(uScaled / uPerSecond);
 }
 
@@ -823,7 +972,10 @@ void GameState::GalacticState::Enter()
             FocUiBar::Build();
             FocUiTray::Build();
             FocUiFleet::Build();
+            FocUiCard::Build();
             FocDialog::Load();
+            FocUiLog::Build();
+            FocUiMap::Build();
             GalacticFleetView::Build();
         }
     }
@@ -835,6 +987,8 @@ void GameState::GalacticState::Enter()
                                                    (int)RedInterfaceScreen::GetScreenHeight() / 2);
     }
     sbEscapeDown = true;
+    sbHomeDown = true;
+    siHome = spStart->uLocal < spStart->uPlayers ? spStart->akPlayers[spStart->uLocal].iHome : -1;
     MarkStateStart();
     LOG(LogEaw, Inform, "galactic enter: %ux%u", RedRenderer::m_d3dpp.BackBufferWidth,
         RedRenderer::m_d3dpp.BackBufferHeight);
@@ -861,6 +1015,18 @@ void GameState::GalacticState::Update(float, float fSystemDeltaTime)
     {
         CancelDrag("escape");
         FocUiFleet::Drag(0.0f, 0.0f, false, true);
+    }
+    else if (bEscape && !sbEscapeDown && FocUiMap::Dragging())
+    {
+        FocUiMap::CancelDrag();
+    }
+    else if (bEscape && !sbEscapeDown && FocUiLog::PlanetInfoOpen())
+    {
+        FocUiLog::ClosePlanetInfo();
+    }
+    else if (bEscape && !sbEscapeDown && FocUiLog::IsOpen())
+    {
+        FocUiLog::Close();
     }
     else if (bEscape && !sbEscapeDown && !FocUiSummary::Continue())
     {
@@ -896,6 +1062,9 @@ void GameState::GalacticState::Update(float, float fSystemDeltaTime)
     FocUiBar::Update(fSystemDeltaTime);
     FocUiTray::Update();
     FocUiFleet::Update();
+    FocUiCard::Update(fSystemDeltaTime);
+    FocUiLog::Update(fSystemDeltaTime);
+    FocUiMap::Update(fSystemDeltaTime);
 
     if (!RedRenderer::BeginFrame())
     {
@@ -908,13 +1077,25 @@ void GameState::GalacticState::Update(float, float fSystemDeltaTime)
         GalacticScene::Draw(RedRenderer::m_d3dpp.BackBufferWidth, RedRenderer::m_d3dpp.BackBufferHeight);
         GalacticFleetView::Draw(GalacticScene::ViewProjection(), RedRenderer::m_d3dpp.BackBufferWidth,
                                 RedRenderer::m_d3dpp.BackBufferHeight);
-        FocUi::Draw(RedRenderer::m_d3dpp.BackBufferWidth, RedRenderer::m_d3dpp.BackBufferHeight);
-        FocUiBar::Draw(RedRenderer::m_d3dpp.BackBufferWidth, RedRenderer::m_d3dpp.BackBufferHeight);
-        FocUiTray::Draw(RedRenderer::m_d3dpp.BackBufferWidth, RedRenderer::m_d3dpp.BackBufferHeight);
-        FocUiFleet::Draw(RedRenderer::m_d3dpp.BackBufferWidth, RedRenderer::m_d3dpp.BackBufferHeight);
-        FocUiSlice::Draw(RedRenderer::m_d3dpp.BackBufferWidth, RedRenderer::m_d3dpp.BackBufferHeight);
+        if (FocUiMap::IsOpen())
+        {
+            FocUiMap::Draw(RedRenderer::m_d3dpp.BackBufferWidth, RedRenderer::m_d3dpp.BackBufferHeight);
+        }
+        else
+        {
+            FocUi::Draw(RedRenderer::m_d3dpp.BackBufferWidth, RedRenderer::m_d3dpp.BackBufferHeight);
+            FocUiBar::Draw(RedRenderer::m_d3dpp.BackBufferWidth, RedRenderer::m_d3dpp.BackBufferHeight);
+            FocUiTray::Draw(RedRenderer::m_d3dpp.BackBufferWidth, RedRenderer::m_d3dpp.BackBufferHeight);
+            FocUiFleet::Draw(RedRenderer::m_d3dpp.BackBufferWidth, RedRenderer::m_d3dpp.BackBufferHeight);
+            FocUiSlice::Draw(RedRenderer::m_d3dpp.BackBufferWidth, RedRenderer::m_d3dpp.BackBufferHeight);
+        }
+        FocUiCard::Draw(RedRenderer::m_d3dpp.BackBufferWidth, RedRenderer::m_d3dpp.BackBufferHeight);
     }
     FocDialog::Draw(RedRenderer::m_d3dpp.BackBufferWidth, RedRenderer::m_d3dpp.BackBufferHeight);
+    if (!FocUiScore::Open())
+    {
+        FocUiCard::DrawCards(RedRenderer::m_d3dpp.BackBufferWidth, RedRenderer::m_d3dpp.BackBufferHeight);
+    }
     RedGetBackend().EndScene();
     RedRenderer::EndFrame();
 }
@@ -931,7 +1112,10 @@ void GameState::GalacticCleanup()
     UiDump::EndGalacticWidgets();
     FocUiScore::Release();
     FocUiSummary::Release();
+    FocUiMap::Release();
+    FocUiLog::Release();
     FocDialog::Release();
+    FocUiCard::Release();
     FocUiFleet::Release();
     FocUiTray::Release();
     FocUiBar::Release();

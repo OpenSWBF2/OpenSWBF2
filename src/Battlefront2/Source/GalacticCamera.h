@@ -25,6 +25,8 @@ struct Scroll
     float fHeight;
     bool bFeeds;
     bool bFullscreen;
+    int iKeyRight;
+    int iKeyForward;
 };
 
 bool Start(const FocCampaign::Start& kStart, unsigned int uWidth, unsigned int uHeight);
@@ -33,6 +35,8 @@ void Update(float fSeconds, const Scroll& kScroll);
 bool ZoomIn(int iPlanet, const float afPos[3], float fRadius);
 bool ZoomOut();
 bool Refocus(int iPlanet, const float afPos[3], float fRadius);
+void Position(int iPlanet, const float afPos[3], float fRadius);
+bool Advanced();
 State GetState();
 int Focus();
 float Blend();

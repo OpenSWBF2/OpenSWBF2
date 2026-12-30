@@ -53,6 +53,9 @@ struct Slot
     int iWidget;
     char acName[16];
     Icon akPad[2];
+    Icon kOver;
+    float afOverOffset[2];
+    bool bSwap;
     float afIconOffset[2];
     float fScale;
     Style kStyle;
@@ -88,6 +91,8 @@ struct Tab
     Icon kNormal;
     Icon kSelected;
     Icon kDisabled;
+    Icon kOver;
+    float afOverOffset[2];
     Icon akLayer[4];
     float afIconOffset[2];
     float afDisabledOffset[2];
@@ -530,6 +535,9 @@ void FocUiTray::Build()
         s.eLogged = GalacticProduction::kGates;
         TokenIcon(s.acName, "Blank_Texture_Name", 0, true, &s.akPad[0]);
         TokenIcon(s.acName, "Blank_Texture_Name", 1, true, &s.akPad[1]);
+        TokenIcon(s.acName, "Mouse_Over_Texture_Name", 0, false, &s.kOver);
+        Floats(s.acName, "Mouse_Over_Offset", s.afOverOffset, 2);
+        s.bSwap = Yes(s.acName, "Swap_Texture");
         Floats(s.acName, "Icon_Offset", s.afIconOffset, 2);
         s.fScale = ComponentScale(s.acName);
         FocUiStyle::ReadStyle(s.acName, true, &s.kStyle);
@@ -569,6 +577,8 @@ void FocUiTray::Build()
         TokenIcon(t.acName, "Icon_Texture_Name", 0, false, &t.kNormal);
         TokenIcon(t.acName, "Selected_Texture_Name", 0, false, &t.kSelected);
         TokenIcon(t.acName, "Disabled_Texture_Name", 0, false, &t.kDisabled);
+        TokenIcon(t.acName, "Mouse_Over_Texture_Name", 0, false, &t.kOver);
+        Floats(t.acName, "Mouse_Over_Offset", t.afOverOffset, 2);
         const bool bIcon = FocUiStyle::TextureName(t.acName, "Icon_Texture_Name", 0, acName, sizeof(acName));
         TokenIcon(t.acName, "Blank_Texture_Name", 0, true, &t.akLayer[0]);
         TokenIcon(t.acName, bIcon ? "Icon_Texture_Name" : "Icon_Alternate_Texture_Name", 0, true, &t.akLayer[1]);
@@ -639,6 +649,7 @@ void FocUiTray::Draw(unsigned int uWidth, unsigned int uHeight)
             continue;
         }
         const bool bSelected = (unsigned int)seTab == d;
+        const bool bHovered = FocUi::At((unsigned int)t.iWidget).bHovered;
         if (!t.bSwap)
         {
             DrawArt(kScreen, t.akLayer[0], t.iWidget, afZero, t.fScale, 0xFFFFFFFFu);
@@ -646,6 +657,10 @@ void FocUiTray::Draw(unsigned int uWidth, unsigned int uHeight)
             if (bSelected && !t.bDisabled)
             {
                 DrawArt(kScreen, t.akLayer[2], t.iWidget, afZero, t.fScale, 0xFFFFFFFFu, !t.bSelectedAlpha);
+            }
+            if (bHovered && !t.bDisabled)
+            {
+                DrawArt(kScreen, t.kOver, t.iWidget, t.afOverOffset, t.fScale, 0xFFFFFFFFu, true);
             }
             if (t.bDisabled)
             {
@@ -655,8 +670,10 @@ void FocUiTray::Draw(unsigned int uWidth, unsigned int uHeight)
         }
         const bool bDisabledArt = t.bDisabled && t.bDisabledNamed;
         const bool bSelectedArt = !bDisabledArt && !t.bDisabled && bSelected && t.bSelectedNamed;
-        const Icon& kArt = bDisabledArt ? t.kDisabled : bSelectedArt ? t.kSelected : t.kNormal;
-        DrawArt(kScreen, kArt, t.iWidget, bDisabledArt ? t.afDisabledOffset : t.afIconOffset, t.fScale, 0xFFFFFFFFu);
+        const bool bOverArt = !bDisabledArt && !bSelectedArt && !t.bDisabled && bHovered && t.kOver.bLoaded;
+        const Icon& kArt = bDisabledArt ? t.kDisabled : bSelectedArt ? t.kSelected : bOverArt ? t.kOver : t.kNormal;
+        DrawArt(kScreen, kArt, t.iWidget,
+                bDisabledArt ? t.afDisabledOffset : bOverArt ? t.afOverOffset : t.afIconOffset, t.fScale, 0xFFFFFFFFu);
     }
     const unsigned int uPad = seTab == GalacticProduction::kSpace ? 1 : 0;
     const unsigned int uDim = GalacticMaterial::Color(kDim, kDim, kDim, 1.0f);
@@ -668,8 +685,16 @@ void FocUiTray::Draw(unsigned int uWidth, unsigned int uHeight)
             continue;
         }
         const unsigned int uColor = s.bDisabled ? uDim : 0xFFFFFFFFu;
+        const bool bOver = FocUi::At((unsigned int)s.iWidget).bHovered && !s.bDisabled && s.kOver.bLoaded;
         DrawArt(kScreen, s.akPad[uPad], s.iWidget, afZero, s.fScale, uColor);
-        DrawArt(kScreen, s.kIcon, s.iWidget, s.afIconOffset, s.fScale, uColor);
+        if (!(bOver && s.bSwap))
+        {
+            DrawArt(kScreen, s.kIcon, s.iWidget, s.afIconOffset, s.fScale, uColor);
+        }
+        if (bOver)
+        {
+            DrawArt(kScreen, s.kOver, s.iWidget, s.afOverOffset, s.fScale, 0xFFFFFFFFu, !s.bSwap);
+        }
     }
     const float sc = FocUi::Scale();
     for (unsigned int i = 0; i < kStrips; ++i)

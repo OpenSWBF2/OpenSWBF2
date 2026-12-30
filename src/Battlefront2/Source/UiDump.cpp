@@ -22,6 +22,9 @@
 #include "Character.h"
 #include "CommandLine.h"
 #include "FocUi.h"
+#include "FocUiCard.h"
+#include "FocUiMap.h"
+#include "FocUiLog.h"
 #include "GalacticFleetView.h"
 #include "GalacticMarkers.h"
 #include "GalacticCamera.h"
@@ -45,6 +48,7 @@
 #include "EawFL/GalacticConflicts.h"
 #include "EawFL/GalacticEconomy.h"
 #include "EawFL/GalacticFleets.h"
+#include "EawFL/GalacticHistory.h"
 #include "EawFL/GalacticPolitics.h"
 #include "EawFL/GalacticProduction.h"
 #include "EawFL/GalacticRandom.h"
@@ -3358,6 +3362,10 @@ void Num(FILE* pFile, const char* pcKey, float fValue)
 }
 Json skGalacticJson;
 FILE* spGalacticWidgets;
+FILE* spGalacticHistory;
+FILE* spGalacticLayout;
+unsigned int suHistoryRows;
+unsigned int suLayoutRows;
 unsigned int suGalacticDumps;
 unsigned int suWidgetSnapshots;
 bool sbWidgetsEnded;
@@ -3390,6 +3398,8 @@ void GalacticWidgets(const char* pcWhy, int iDump)
         Bool(pFile, k.bEnabled);
         fputs(",\"selected\":", pFile);
         Bool(pFile, k.bSelected);
+        fputs(",\"hovered\":", pFile);
+        Bool(pFile, k.bHovered);
         fputs(",\"text\":", pFile);
         Str16(pFile, (const unsigned short*)k.acText);
         if (k.uKind == FocUi::kSlot)
@@ -3416,7 +3426,30 @@ void GalacticWidgets(const char* pcWhy, int iDump)
         }
         fputc('}', pFile);
     }
-    fputs("]}", pFile);
+    const unsigned long long uCandidate = FocUiCard::Candidate();
+    const unsigned long long uShown = FocUiCard::Shown();
+    fprintf(pFile,
+            "],\"card\":{\"candidate\":{\"kind\":%u,\"index\":%u},\"shown\":{\"kind\":%u,\"index\":%u},"
+            "\"alpha\":%.9g,\"hoveredSeconds\":%.9g,\"remaining\":%.9g,\"gateMs\":%d,\"planetShown\":",
+            (unsigned int)(uCandidate >> 32), (unsigned int)uCandidate, (unsigned int)(uShown >> 32), (unsigned int)uShown,
+            FocUiCard::Alpha(), FocUiCard::Hovered(), FocUiCard::Remaining(), FocUiCard::GateMs());
+    Bool(pFile, FocUiCard::PlanetShown());
+    fprintf(pFile, "},\"advisor\":{\"alpha\":%d,\"delay\":%.9g,\"pending\":%u,\"text\":", FocUiLog::AdvisorAlpha(),
+            FocUiLog::AdvisorDelay(), FocUiLog::AdvisorPending());
+    Str16(pFile, (const unsigned short*)FocUiLog::AdvisorText());
+    fputs(",\"archive\":[", pFile);
+    for (unsigned int i = 0; i < FocUiLog::Archived(); ++i)
+    {
+        Comma(pFile, (int)i);
+        fputs("{\"date\":", pFile);
+        Str16(pFile, (const unsigned short*)FocUiLog::ArchiveDate(i));
+        fputs(",\"text\":", pFile);
+        Str16(pFile, (const unsigned short*)FocUiLog::ArchiveText(i));
+        fprintf(pFile, ",\"rgba\":\"%08x\"}", FocUiLog::ArchiveRgba(i));
+    }
+    fputs("]},\"map\":", pFile);
+    FocUiMap::Dump(pFile, Str);
+    fputc('}', pFile);
 }
 
 void GalacticQueue(FILE* pFile, unsigned int uPlanet, GalacticProduction::Domain eDomain)
@@ -3854,6 +3887,81 @@ void GalacticRecord(const char* pcWhy)
     fprintf(pFile, "]},\"fleetPeak\":%u}", GalacticFleets::Peak());
 }
 
+void GalacticHistoryRow(int iPlayer, const GalacticHistory::Sample& kSample)
+{
+    FILE* const pFile = spGalacticHistory;
+    if (!pFile)
+    {
+        return;
+    }
+    Comma(pFile, (int)suHistoryRows++);
+    fputs("{\"player\":", pFile);
+    Str(pFile, GalacticSim::PlayerName(iPlayer));
+    fprintf(pFile, ",\"sync\":%u,\"frame\":%u", GalacticClock::SyncFrame(), kSample.uFrame);
+    Num(pFile, "economy", kSample.fEconomy);
+    Num(pFile, "military", kSample.fMilitary);
+    fprintf(pFile, ",\"planets\":%u,\"tech\":%d}", kSample.uPlanets, kSample.iTech);
+}
+
+void GalacticLayoutRow(unsigned int uPlanet)
+{
+    FILE* const pFile = spGalacticLayout;
+    if (!pFile)
+    {
+        return;
+    }
+    const GalacticSim::LayoutEntry* pEntries = 0;
+    const unsigned int uEntries = GalacticSim::GroundLayout(uPlanet, &pEntries);
+    Comma(pFile, (int)suLayoutRows++);
+    fputs("{\"planet\":", pFile);
+    Str(pFile, GalacticSim::PlanetName(uPlanet));
+    fprintf(pFile, ",\"sync\":%u,\"entries\":[", GalacticClock::SyncFrame());
+    for (unsigned int i = 0; i < uEntries; ++i)
+    {
+        Comma(pFile, (int)i);
+        fprintf(pFile, "{\"object\":%u,\"marker\":%u}", pEntries[i].uObject, pEntries[i].uMarker);
+    }
+    fputs("]}", pFile);
+}
+
+FILE* OpenTemp(const char* pcName)
+{
+    char acPath[512];
+    OutPath(acPath, sizeof(acPath), pcName);
+    FILE* const pFile = fopen(acPath, "w+b");
+    if (!pFile)
+    {
+        LOG(LogCore, Error, "UiDump cannot write %s", acPath);
+        siExitCode = kExitFailed;
+    }
+    return pFile;
+}
+
+void AppendTemp(FILE*& pTemp, const char* pcKey, const char* pcName)
+{
+    Key(skGalacticJson, pcKey);
+    fputc('[', spGalacticJson);
+    char acBuffer[4096];
+    size_t uRead;
+    fflush(pTemp);
+    rewind(pTemp);
+    while ((uRead = fread(acBuffer, 1, sizeof(acBuffer), pTemp)) > 0)
+    {
+        fwrite(acBuffer, 1, uRead, spGalacticJson);
+    }
+    fputc(']', spGalacticJson);
+    if (ferror(pTemp) || ferror(spGalacticJson))
+    {
+        LOG(LogCore, Error, "UiDump could not copy %s into galactic.json", pcName);
+        siExitCode = kExitFailed;
+    }
+    fclose(pTemp);
+    pTemp = 0;
+    char acPath[512];
+    OutPath(acPath, sizeof(acPath), pcName);
+    remove(acPath);
+}
+
 void OpenGalacticRecords()
 {
     char acPath[512];
@@ -3871,17 +3979,17 @@ void OpenGalacticRecords()
     RunHeader(j);
     Key(j, "sim");
     Begin(j, '[');
-    OutPath(acPath, sizeof(acPath), "galactic.widgets.tmp");
-    spGalacticWidgets = fopen(acPath, "w+b");
+    spGalacticWidgets = OpenTemp("galactic.widgets.tmp");
+    spGalacticHistory = OpenTemp("galactic.history.tmp");
+    spGalacticLayout = OpenTemp("galactic.layout.tmp");
     suGalacticDumps = 0;
     suWidgetSnapshots = 0;
+    suHistoryRows = 0;
+    suLayoutRows = 0;
     sbWidgetsEnded = false;
-    if (!spGalacticWidgets)
-    {
-        LOG(LogCore, Error, "UiDump cannot write %s", acPath);
-        siExitCode = kExitFailed;
-    }
     GalacticSim::SetObserver(GalacticRecord);
+    GalacticHistory::SetObserver(GalacticHistoryRow);
+    GalacticSim::SetLayoutObserver(GalacticLayoutRow);
     GalacticRecord("start");
 }
 
@@ -3892,34 +4000,24 @@ void CloseGalacticRecords()
         return;
     }
     GalacticSim::SetObserver(0);
+    GalacticHistory::SetObserver(0);
+    GalacticSim::SetLayoutObserver(0);
     End(skGalacticJson, ']');
+    if (spGalacticHistory)
+    {
+        AppendTemp(spGalacticHistory, "history", "galactic.history.tmp");
+    }
+    if (spGalacticLayout)
+    {
+        AppendTemp(spGalacticLayout, "ground_layout", "galactic.layout.tmp");
+    }
     if (spGalacticWidgets)
     {
         if (!sbWidgetsEnded)
         {
             GalacticWidgets("end", -1);
         }
-        Key(skGalacticJson, "widgets");
-        fputc('[', spGalacticJson);
-        char acBuffer[4096];
-        size_t uRead;
-        fflush(spGalacticWidgets);
-        rewind(spGalacticWidgets);
-        while ((uRead = fread(acBuffer, 1, sizeof(acBuffer), spGalacticWidgets)) > 0)
-        {
-            fwrite(acBuffer, 1, uRead, spGalacticJson);
-        }
-        fputc(']', spGalacticJson);
-        if (ferror(spGalacticWidgets) || ferror(spGalacticJson))
-        {
-            LOG(LogCore, Error, "UiDump could not copy the widget snapshots into galactic.json");
-            siExitCode = kExitFailed;
-        }
-        fclose(spGalacticWidgets);
-        spGalacticWidgets = 0;
-        char acPath[512];
-        OutPath(acPath, sizeof(acPath), "galactic.widgets.tmp");
-        remove(acPath);
+        AppendTemp(spGalacticWidgets, "widgets", "galactic.widgets.tmp");
     }
     End(skGalacticJson, '}');
     fputc('\n', spGalacticJson);
