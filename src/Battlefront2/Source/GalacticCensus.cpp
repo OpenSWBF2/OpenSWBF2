@@ -134,12 +134,10 @@ void LogCampaign(const char* pcLabel, const FocCampaign::Start& kStart)
     unsigned int uOwned = 0;
     unsigned int uDiscovered = 0;
     unsigned int uRoutesDiscovered = 0;
-    for (unsigned int r = 0; r < kStart.uRoutes; ++r)
+    const bool* const abDiscovered = kStart.uLocal < kStart.uPlayers ? kStart.akPlayers[kStart.uLocal].abDiscovered : 0;
+    for (unsigned int r = 0; abDiscovered && r < kStart.uRoutes; ++r)
     {
-        uRoutesDiscovered += FocCampaign::Discovered(kStart, kStart.akRoutes[r].uA) &&
-                                     FocCampaign::Discovered(kStart, kStart.akRoutes[r].uB)
-                                 ? 1
-                                 : 0;
+        uRoutesDiscovered += abDiscovered[kStart.akRoutes[r].uA] && abDiscovered[kStart.akRoutes[r].uB] ? 1 : 0;
     }
     const char* const pcFaction =
         kStart.uFaction != FocDatabase::kNone ? FocDatabase::Name(kStart.uFaction) : "-";

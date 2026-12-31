@@ -7,6 +7,10 @@
 
 namespace GalacticTypes
 {
+const int kIntimidation = 0;
+const int kDefaultCorruption = 3;
+const int kBribery = 5;
+
 inline bool SameName(const char* pcA, const char* pcB)
 {
     return pcA && pcB && _stricmp(pcA, pcB) == 0;

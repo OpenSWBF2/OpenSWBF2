@@ -47,5 +47,4 @@ double Remaining();
 int GateMs();
 bool PlanetShown();
 void Advisor(const wchar_t* pcText, unsigned int uLength, const float afTint[4], float fAlpha);
-unsigned int Intelligence(unsigned int uPlanet);
 }

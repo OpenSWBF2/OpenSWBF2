@@ -22,7 +22,9 @@
 #include "EawFL/FocMtd.h"
 #include "EawFL/FocNumbers.h"
 #include "EawFL/FocText.h"
+#include "EawFL/GalacticAbilities.h"
 #include "EawFL/GalacticFleets.h"
+#include "EawFL/GalacticFog.h"
 #include "EawFL/GalacticPaths.h"
 #include "EawFL/GalacticSim.h"
 #include "EawFL/GalacticTypes.h"
@@ -64,6 +66,7 @@ struct Group
     unsigned int auObjects[kMaxCellObjects];
     unsigned int uObjects;
     int iFleet;
+    bool bKnown;
 };
 
 struct Cell
@@ -219,10 +222,18 @@ Frame saLand[kMaxTerrain];
 int siTerrain = -1;
 Button skInfo = { -1 };
 Button skBase = { -1 };
+Button skSlot = { -1 };
+unsigned int suSlotCode = GalacticAbilities::kNoCode;
+unsigned int suSlotActor;
+bool sbSlotEnabled;
 int siLandText = -1;
+int siLandText2 = -1;
+bool sbGroundKnown = true;
 float safLandText[2];
 Style skLandStyle;
 Text skLand;
+Style skLand2Style;
+Text skLand2;
 unsigned int sauChosen[kMaxChosen];
 unsigned int suChosen;
 unsigned int sauUnits[GalacticSim::kMaxObjects];
@@ -510,12 +521,14 @@ bool Friendly(int iPlayer, int iViewer)
 void Collect(Panel& p, unsigned int uPlanet, int iLocal)
 {
     p.uGroups = 0;
-    bool bKnown = p.iOwner < 0 || Friendly(p.iOwner, iLocal);
-    const GalacticSim::SimPlanet& kPlanet = GalacticSim::Planet(uPlanet);
-    bKnown = bKnown || Friendly(kPlanet.iControlPlayer >= 0 ? kPlanet.iControlPlayer : kPlanet.iOwner, iLocal);
+    const GalacticFog::Knowledge kKnow = GalacticFog::Know(uPlanet, iLocal);
     bool bFull = false;
+    bool bHidden = false;
     for (unsigned int f = 0; f < p.uFleets && !bFull; ++f)
     {
+        const int iOwner = GalacticFleets::At(p.auFleets[f]).iOwner;
+        const bool bKnown = iOwner < 0 || Friendly(iOwner, iLocal) || kKnow.bFleetContents;
+        bHidden = bHidden || !bKnown;
         for (unsigned int u = GalacticFleets::First(p.auFleets[f]); u < GalacticSim::Objects() && !bFull;
              u = GalacticFleets::Next(u))
         {
@@ -526,7 +539,7 @@ void Collect(Panel& p, unsigned int uPlanet, int iLocal)
             }
             const FocDatabase::Object uType = k.uCarries != kNone ? k.uCarries : k.uType;
             unsigned int g = 0;
-            while (g < p.uGroups && p.aGroups[g].uType != uType)
+            while (g < p.uGroups && (p.aGroups[g].uType != uType || p.aGroups[g].bKnown != bKnown))
             {
                 ++g;
             }
@@ -544,6 +557,7 @@ void Collect(Panel& p, unsigned int uPlanet, int iLocal)
                 kNew.uCount = 0;
                 kNew.uObjects = 0;
                 kNew.iFleet = (int)p.auFleets[f];
+                kNew.bKnown = bKnown;
             }
             Group& kGroup = p.aGroups[g];
             ++kGroup.uCount;
@@ -553,29 +567,38 @@ void Collect(Panel& p, unsigned int uPlanet, int iLocal)
             }
         }
     }
-    if (bKnown || !p.uGroups)
+    if (!bHidden || !p.uGroups)
     {
         return;
     }
     int iBest = -1;
     float fBest = 0.0f;
-    unsigned int uBestObject = 0;
     for (unsigned int g = 0; g < p.uGroups; ++g)
     {
         const float fPower = FocDatabase::GetFloat(p.aGroups[g].uType, "AI_Combat_Power", 0.0f);
-        if (iBest < 0 || fPower > fBest)
+        if (!p.aGroups[g].bKnown && (iBest < 0 || fPower > fBest))
         {
             iBest = (int)g;
             fBest = fPower;
-            uBestObject = p.aGroups[g].auObjects[0];
         }
     }
-    Group kStrongest = p.aGroups[iBest];
-    kStrongest.uCount = 1;
-    kStrongest.uObjects = 1;
-    kStrongest.auObjects[0] = uBestObject;
-    p.aGroups[0] = kStrongest;
-    p.uGroups = 1;
+    unsigned int uKept = 0;
+    for (unsigned int g = 0; g < p.uGroups; ++g)
+    {
+        if (p.aGroups[g].bKnown ||
+            (kKnow.bFleetCount && GalacticFog::ObjectDetailsKnown(p.aGroups[g].auObjects[0], iLocal)))
+        {
+            p.aGroups[uKept++] = p.aGroups[g];
+        }
+        else if ((int)g == iBest)
+        {
+            Group& kKept = p.aGroups[uKept++];
+            kKept = p.aGroups[g];
+            kKept.uCount = 1;
+            kKept.uObjects = 1;
+        }
+    }
+    p.uGroups = uKept;
 }
 
 void AppendText(char* acOut, size_t uSize, size_t* puUsed, const char* pcFormat, const char* pcText, unsigned int uValue)
@@ -765,7 +788,10 @@ void HideAll()
     }
     FocUi::SetVisible(skInfo.iWidget, false);
     FocUi::SetVisible(skBase.iWidget, false);
+    FocUi::SetVisible(skSlot.iWidget, false);
+    suSlotCode = GalacticAbilities::kNoCode;
     FocUi::SetVisible(siLandText, false);
+    FocUi::SetVisible(siLandText2, false);
     siTerrain = -1;
     CloseSale();
 }
@@ -802,9 +828,15 @@ void BuildText(unsigned int uWidth, unsigned int uHeight)
         const float afInk[3] = { skLandStyle.afColor[0], skLandStyle.afColor[1], skLandStyle.afColor[2] };
         skLand.bLabel = FocUiStyle::AddTextAt(skLand.acText, skLand.uLength, skLandStyle, afInk, s, uText,
                                               &skLand.kLabel);
+        skLand2.bLabel = skLand2.uLength && FocUiStyle::AddTextAt(skLand2.acText, skLand2.uLength, skLand2Style, afInk, s,
+                                                                  uText, &skLand2.kLabel);
         const float afInfo[3] = { skInfo.kStyle.afColor[0], skInfo.kStyle.afColor[1], skInfo.kStyle.afColor[2] };
         skInfo.kText.bLabel = FocUiStyle::AddTextAt(skInfo.kText.acText, skInfo.kText.uLength, skInfo.kStyle, afInfo,
                                                     s, uText, &skInfo.kText.kLabel);
+        const float afSlot[3] = { skSlot.kStyle.afColor[0], skSlot.kStyle.afColor[1], skSlot.kStyle.afColor[2] };
+        skSlot.kText.bLabel = skSlot.kText.uLength && FocUiStyle::AddTextAt(skSlot.kText.acText, skSlot.kText.uLength,
+                                                                            skSlot.kStyle, afSlot, s, uText,
+                                                                            &skSlot.kText.kLabel);
     }
     if (skSale.iObject >= 0)
     {
@@ -864,7 +896,7 @@ void DrawLabel(const GalacticMath::Matrix& kScreen, const Text& t, const Style& 
     FocUiStyle::DrawShine(kScreen, spText, t.kLabel, floorf(fX + 0.5f), floorf(fY + 0.5f), fW, fH, sfAlpha);
 }
 
-void DrawFrame(const GalacticMath::Matrix& kScreen, const Frame& f)
+void DrawFrame(const GalacticMath::Matrix& kScreen, const Frame& f, float fAlpha = 1.0f)
 {
     if (!f.pGui || !f.pScreen || !f.pTexture)
     {
@@ -876,7 +908,7 @@ void DrawFrame(const GalacticMath::Matrix& kScreen, const Frame& f)
     float afAt[2];
     ToScreen(afZero, afAt);
     const unsigned int uColor = GalacticMaterial::Color(fminf(f.afTint[0], 1.0f), fminf(f.afTint[1], 1.0f),
-                                                        fminf(f.afTint[2], 1.0f), fminf(f.afTint[3], 1.0f) * sfAlpha);
+                                                        fminf(f.afTint[2], 1.0f), fminf(f.afTint[3], 1.0f) * sfAlpha * fAlpha);
     for (unsigned int v = 0; v < f.uTriangles * 3; ++v)
     {
         f.pScreen[v] = f.pGui[v];
@@ -1143,14 +1175,15 @@ void FillPads(unsigned int uPlanet, int iLocal)
 {
     const GalacticSim::SimPlanet& kPlanet = GalacticSim::Planet(uPlanet);
     const bool bOpen = PlanetOpen(kPlanet);
-    const bool bKnown = Friendly(kPlanet.iOwner, iLocal);
+    const bool bKnown = GalacticFog::Know(uPlanet, iLocal).bGroundCount;
     sbPadSource = kPlanet.iOwner == iLocal;
     unsigned int uUnits = 0;
     for (unsigned int u = 0; bOpen && u < GalacticSim::Objects(); ++u)
     {
         const GalacticSim::SimObject& k = GalacticSim::ObjectAt(u);
         if (k.bAlive && k.uKind == FocCampaign::kForceGarrison && k.uPlanet == uPlanet &&
-            (bKnown ? (k.iOwner == kPlanet.iOwner || Friendly(k.iOwner, kPlanet.iOwner)) : k.iOwner == iLocal))
+            (bKnown ? (k.iOwner == kPlanet.iOwner || Friendly(k.iOwner, kPlanet.iOwner)) : k.iOwner == iLocal) &&
+            GalacticFog::ObjectDetailsKnown(u, iLocal))
         {
             sauUnits[uUnits++] = u;
         }
@@ -1283,8 +1316,9 @@ void FillStructures(unsigned int uPlanet)
     for (unsigned int i = 0; i < suStructures; ++i)
     {
         const int iObject = i < uCount ? aiSlots[i] : -1;
-        const GalacticSim::SimObject* const pObject = iObject >= 0 ? &GalacticSim::ObjectAt((unsigned int)iObject) : 0;
-        PutSocket(saStructures[i], iObject, pObject ? pObject->uType : kNone, pObject ? pObject->iOwner : -1,
+        const bool bSeen = iObject >= 0 && GalacticFog::ObjectDetailsKnown((unsigned int)iObject, GalacticSim::Local());
+        const GalacticSim::SimObject* const pObject = bSeen ? &GalacticSim::ObjectAt((unsigned int)iObject) : 0;
+        PutSocket(saStructures[i], bSeen ? iObject : -1, pObject ? pObject->uType : kNone, pObject ? pObject->iOwner : -1,
                   bOpen && i < uCount);
     }
     unsigned int uPads = 0;
@@ -1292,7 +1326,8 @@ void FillStructures(unsigned int uPlanet)
     {
         const GalacticSim::SimObject& k = GalacticSim::ObjectAt(u);
         if (k.bAlive && k.uKind == FocCampaign::kForceOrbitalStructure && k.uPlanet == uPlanet &&
-            HasToken(k.uType, "Behavior", "SELECTABLE") && NamedIcon(k.uType))
+            HasToken(k.uType, "Behavior", "SELECTABLE") && NamedIcon(k.uType) &&
+            GalacticFog::ObjectDetailsKnown(u, GalacticSim::Local()))
         {
             PutSocket(saSpace[uPads++], (int)u, k.uType, k.iOwner, true);
         }
@@ -1313,11 +1348,14 @@ void FillControls(unsigned int uPlanet)
     const GalacticSim::SimPlanet& kPlanet = GalacticSim::Planet(uPlanet);
     const double dTerrain = JsMath::Trunc((double)FocDatabase::GetFloat(kPlanet.uType, "Zoomed_Terrain_Index", 0.0f));
     const int iTerrain = kPlanet.bDestroyed ? 8 : dTerrain > 0.0 ? (dTerrain < 1000.0 ? (int)dTerrain : 1000) : 0;
-    if (iTerrain != siTerrain)
+    const bool bGroundKnown = GalacticFog::Know(uPlanet, GalacticSim::Local()).bGroundCount;
+    if (iTerrain != siTerrain || bGroundKnown != sbGroundKnown)
     {
-        LOG(LogEaw, Inform, "focui fleet: land art ALT%d (%s)", iTerrain,
-            iTerrain < (int)kMaxTerrain && saLand[iTerrain].iWidget >= 0 ? "drawn" : "missing");
+        LOG(LogEaw, Inform, "focui fleet: land art ALT%d (%s) alpha %s, %s ground count %s", iTerrain,
+            iTerrain < (int)kMaxTerrain && saLand[iTerrain].iWidget >= 0 ? "drawn" : "missing",
+            bGroundKnown ? "1" : "0.25", FocDatabase::Name(kPlanet.uType), bGroundKnown ? "known" : "unknown");
     }
+    sbGroundKnown = bGroundKnown;
     siTerrain = iTerrain;
     for (unsigned int t = 0; t < kMaxTerrain; ++t)
     {
@@ -1326,8 +1364,16 @@ void FillControls(unsigned int uPlanet)
     FocUi::SetVisible(skBase.iWidget, !kPlanet.bDestroyed);
     FocUi::SetEnabled(skBase.iWidget, true);
     FocUi::SetVisible(siLandText, !kPlanet.bDestroyed);
+    wchar_t acUnknown[kMaxText] = L"";
+    if (!kPlanet.bDestroyed && !sbGroundKnown)
+    {
+        Localized("TEXT_UNKNOWN", acUnknown, kMaxText);
+    }
+    SetText(&skLand2, acUnknown);
+    FocUi::SetText(siLandText2, acUnknown);
+    FocUi::SetVisible(siLandText2, !kPlanet.bDestroyed);
     FocUi::SetVisible(skInfo.iWidget, true);
-    FocUi::SetEnabled(skInfo.iWidget, FocCampaign::Discovered(GalacticSim::Start(), uPlanet));
+    FocUi::SetEnabled(skInfo.iWidget, GalacticMarkers::Discovered(uPlanet));
 }
 
 void OnInfo(int, int iButton)
@@ -1524,8 +1570,55 @@ struct Press
 
 Press skPress = { -1, -1, { 0 }, { 0 }, 0, -1, 0, { 0.0f, 0.0f }, false, false, -1 };
 
+void HideSlot()
+{
+    if (suSlotCode != GalacticAbilities::kNoCode)
+    {
+        suSlotCode = GalacticAbilities::kNoCode;
+        FocUi::SetVisible(skSlot.iWidget, false);
+        FocUi::SetAbility(skSlot.iWidget, GalacticAbilities::kNoCode, -1, false, "");
+    }
+}
+
+void ShowSlot()
+{
+    HideSlot();
+    if (skSlot.iWidget < 0 || siPlanet < 0 || skPress.uObjects != 1)
+    {
+        return;
+    }
+    const unsigned int uActor = skPress.auObjects[0];
+    const GalacticSim::SimObject& kObject = GalacticSim::ObjectAt(uActor);
+    if (!kObject.bAlive || kObject.iOwner != GalacticSim::Local() ||
+        !GalacticAbilities::IsHero(kObject.uCarries != FocDatabase::kNone ? kObject.uCarries : kObject.uType))
+    {
+        return;
+    }
+    bool bEnabled = false;
+    const char* pcReason = "";
+    const unsigned int uCode = GalacticAbilities::SlotFor(uActor, (unsigned int)siPlanet, &bEnabled, &pcReason);
+    if (uCode == GalacticAbilities::kNoCode)
+    {
+        return;
+    }
+    suSlotCode = uCode;
+    suSlotActor = uActor;
+    sbSlotEnabled = bEnabled;
+    wchar_t acText[kMaxText] = L"";
+    Localized(GalacticAbilities::CodeText(uCode), acText, kMaxText);
+    SetText(&skSlot.kText, acText);
+    FocUi::SetText(skSlot.iWidget, acText);
+    sbDirty = true;
+    FocUi::SetAbility(skSlot.iWidget, uCode, (int)uActor, bEnabled, pcReason);
+    FocUi::SetEnabled(skSlot.iWidget, bEnabled);
+    FocUi::SetVisible(skSlot.iWidget, true);
+    LOG(LogEaw, Inform, "slot: draw %s 0 %s %s Slot_00%s%s", GalacticSim::PlanetName((unsigned int)siPlanet),
+        GalacticAbilities::CodeName(uCode), bEnabled ? "enabled" : "locked", pcReason[0] ? " reason " : "", pcReason);
+}
+
 void ClearPress()
 {
+    HideSlot();
     skPress.iPad = -1;
     skPress.iPanel = -1;
     skPress.iCell = -1;
@@ -1937,6 +2030,17 @@ bool HeldChosen()
 void DropGroup(float fX, float fY)
 {
     const int iLocal = GalacticSim::Local();
+    if (suSlotCode != GalacticAbilities::kNoCode && InsideRect(skSlot.iWidget, fX, fY))
+    {
+        if (!sbSlotEnabled)
+        {
+            LOG(LogEaw, Inform, "focui fleet: drop refused, the Slot_00 %s slot is locked (GUI_Bad_Sound)",
+                GalacticAbilities::CodeName(suSlotCode));
+            return;
+        }
+        PushFleet(GalacticSim::kCmdAbilityPrepare, (int)suSlotActor, siPlanet, (int)suSlotCode, "ability");
+        return;
+    }
     const bool bGroup = HeldChosen() && !(skPress.iPad >= 0 && PadAt(fX, fY) >= 0);
     int aiPanel[kMaxChosen];
     int aiSlot[kMaxChosen];
@@ -2029,6 +2133,7 @@ void FocUiFleet::Build()
     suChosen = 0;
     siTerrain = -1;
     siLandText = -1;
+    siLandText2 = -1;
     memset(saLand, 0, sizeof(saLand));
     for (unsigned int t = 0; t < kMaxTerrain; ++t)
     {
@@ -2036,7 +2141,9 @@ void FocUiFleet::Build()
     }
     memset(&skInfo, 0, sizeof(skInfo));
     memset(&skBase, 0, sizeof(skBase));
-    skInfo.iWidget = skBase.iWidget = -1;
+    memset(&skSlot, 0, sizeof(skSlot));
+    skInfo.iWidget = skBase.iWidget = skSlot.iWidget = -1;
+    suSlotCode = GalacticAbilities::kNoCode;
     skSale.iObject = -1;
     skSale.iWidget = -1;
     for (unsigned int n = 0; n < kPanels; ++n)
@@ -2153,6 +2260,7 @@ void FocUiFleet::Build()
         }
         Button* const pButton = _stricmp(acName, "planet_info") == 0          ? &skInfo
                                 : _stricmp(acName, "advanced_planetary") == 0 ? &skBase
+                                : _stricmp(acName, "Slot_00") == 0            ? &skSlot
                                                                               : 0;
         if (pButton)
         {
@@ -2206,7 +2314,7 @@ void FocUiFleet::Build()
             p.iCard = FocUi::AddWidget(acName, FocUi::kButton, r, pLayout[i].afOrigin, false, true);
         }
     }
-    unsigned int uLater = suPads + 2 + suStructures + suSpace + 3;
+    unsigned int uLater = suPads + 3 + suStructures + suSpace + 4;
     for (unsigned int n = 0; n < kPanels; ++n)
     {
         uLater += saPanels[n].uCells;
@@ -2275,6 +2383,9 @@ void FocUiFleet::Build()
     FocUi::SetHandler(skInfo.iWidget, OnInfo);
     BuildButton(skBase, "advanced_planetary", 0);
     FocUi::SetHandler(skBase.iWidget, OnBase);
+    BuildButton(skSlot, "Slot_00", 0);
+    FocUi::SetVisible(skSlot.iWidget, false);
+    FocUi::SetAbility(skSlot.iWidget, GalacticAbilities::kNoCode, -1, false, "");
     {
         const float afZero[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
         skSale.iWidget = FocUi::AddWidget("g_ground_sell", FocUi::kButton, afZero, afZero, false, false);
@@ -2315,6 +2426,15 @@ void FocUiFleet::Build()
             Localized("TEXT_BASE_LAYOUT", acText, kMaxText);
             SetText(&skLand, acText);
             FocUi::SetText(siLandText, acText);
+            const float afRect2[4] = { safLandText[0], safLandText[1], 0.0f, 0.0f };
+            skLand2Style = skLandStyle;
+            skLand2Style.afOffset[0] = skLand2Style.afOffset[1] = 0.0f;
+            FocUiStyle::Floats(acName, "Text_Offset2", skLand2Style.afOffset, 2);
+            const float afOrigin2[2] = { safLandText[0] + skLand2Style.afOffset[0],
+                                         safLandText[1] + skLand2Style.afOffset[1] };
+            siLandText2 = FocUi::AddWidget("Text_Land_Fleet2", FocUi::kText, afRect2, afOrigin2, false, true);
+            SetText(&skLand2, L"");
+            FocUi::SetText(siLandText2, L"");
             continue;
         }
         if (_strnicmp(acName, "text_fleet", 10) == 0 && acName[10] >= '1' && acName[10] <= '3' && !acName[11])
@@ -2523,7 +2643,7 @@ void FocUiFleet::Draw(unsigned int uWidth, unsigned int uHeight)
     }
     if (siTerrain >= 0 && siTerrain < (int)kMaxTerrain)
     {
-        DrawFrame(kScreen, saLand[siTerrain]);
+        DrawFrame(kScreen, saLand[siTerrain], sbGroundKnown ? 1.0f : 0.25f);
     }
     const int iHover = FocUi::Hovered();
     const int iLocal = GalacticSim::Local();
@@ -2540,8 +2660,8 @@ void FocUiFleet::Draw(unsigned int uWidth, unsigned int uHeight)
             DrawIcon(kScreen, s.kIcon, afCentre, 1.0f);
         }
     }
-    const Button* const apButtons[2] = { &skBase, &skInfo };
-    for (unsigned int b = 0; b < 2; ++b)
+    const Button* const apButtons[3] = { &skBase, &skInfo, &skSlot };
+    for (unsigned int b = 0; b < 3; ++b)
     {
         const Button& k = *apButtons[b];
         if (k.iWidget >= 0 && FocUi::At((unsigned int)k.iWidget).bVisible)
@@ -2623,9 +2743,17 @@ void FocUiFleet::Draw(unsigned int uWidth, unsigned int uHeight)
     {
         DrawLabel(kScreen, skLand, skLandStyle, safLandText);
     }
+    if (siLandText2 >= 0 && FocUi::At((unsigned int)siLandText2).bVisible)
+    {
+        DrawLabel(kScreen, skLand2, skLand2Style, safLandText);
+    }
     if (skInfo.iWidget >= 0 && FocUi::At((unsigned int)skInfo.iWidget).bVisible)
     {
         DrawLabel(kScreen, skInfo.kText, skInfo.kStyle, skInfo.afOrigin);
+    }
+    if (skSlot.iWidget >= 0 && FocUi::At((unsigned int)skSlot.iWidget).bVisible)
+    {
+        DrawLabel(kScreen, skSlot.kText, skSlot.kStyle, skSlot.afOrigin);
     }
     for (unsigned int n = 0; n < kPanels; ++n)
     {
@@ -2685,7 +2813,8 @@ void FocUiFleet::Release()
         saLand[t].iWidget = -1;
     }
     suStructures = suSpace = 0;
-    skInfo.iWidget = skBase.iWidget = siLandText = -1;
+    skInfo.iWidget = skBase.iWidget = skSlot.iWidget = siLandText = -1;
+    suSlotCode = GalacticAbilities::kNoCode;
     siTerrain = -1;
     suChosen = 0;
     FocUiStyle::FreeArt(&skArt);
@@ -2870,6 +2999,7 @@ void FocUiFleet::Drag(float fX, float fY, bool bReleased, bool bCancel)
                                                         : FocUi::At((unsigned int)saPanels[skPress.iPanel].iCard).acName;
         LOG(LogEaw, Inform, "focui fleet: drag start %s fleet %d objects %u%s", pcFrom, skPress.iFleet,
             skPress.uObjects, skPress.bCtrl ? " (ctrl)" : "");
+        ShowSlot();
     }
     if (!bReleased)
     {

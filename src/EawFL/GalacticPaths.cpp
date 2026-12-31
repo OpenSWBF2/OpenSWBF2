@@ -6,6 +6,7 @@
 
 #include "EawFL/EawCore.h"
 #include "EawFL/GalacticFleets.h"
+#include "EawFL/GalacticFog.h"
 #include "EawFL/GalacticProduction.h"
 #include "EawFL/GalacticSim.h"
 #include "EawFL/GalacticTypes.h"
@@ -441,18 +442,7 @@ float Strength(const GalacticSim::SimPlanet& kPlanet)
 
 bool FleetPresenceKnown(unsigned int uPlanet, int iViewer)
 {
-    const FocDatabase::Object uViewer = FactionOf(iViewer);
-    const char* const pcViewer = uViewer != FocDatabase::kNone ? FocDatabase::Name(uViewer) : "";
-    if (GalacticTypes::SameName(pcViewer, "Rebel") || GalacticTypes::SameName(pcViewer, "Underworld"))
-    {
-        return true;
-    }
-    if (Corrupted(uPlanet) && Benefits(uViewer))
-    {
-        return true;
-    }
-    const FocDatabase::Object uTarget = FactionOf(Controller(GalacticSim::Planet(uPlanet)));
-    return uTarget != FocDatabase::kNone && uTarget == uViewer;
+    return GalacticFog::Know(uPlanet, iViewer).bFleetPresence;
 }
 
 float HumanRoute(unsigned int uPlanet, void* pUser)
@@ -460,7 +450,7 @@ float HumanRoute(unsigned int uPlanet, void* pUser)
     const Route& k = *(const Route*)pUser;
     const FocCampaign::Start& kStart = GalacticSim::Start();
     if (k.iOwner < 0 || (unsigned int)k.iOwner >= kStart.uPlayers || uPlanet >= kStart.uPlanets ||
-        !kStart.akPlayers[k.iOwner].abDiscovered[uPlanet])
+        !GalacticFog::Discovered(uPlanet, k.iOwner))
     {
         return -1.0f;
     }

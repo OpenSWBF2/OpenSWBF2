@@ -341,19 +341,36 @@ bool GalacticCamera::Refocus(int iPlanet, const float afPos[3], float fRadius)
 
 void GalacticCamera::Position(int iPlanet, const float afPos[3], float fRadius)
 {
-    if (seState == StateOverview)
+    if (seState == StateOverview || seState == StateOutward)
     {
-        float afTarget[3];
-        float fPitch = 0.0f;
-        float fPullback = 0.0f;
-        GetPose(afTarget, &fPitch, &fPullback);
-        const float afAt[3] = { afPos[0], afPos[1], afTarget[2] };
-        SetView(afAt, fPitch, fPullback);
+        PositionAt(afPos);
     }
     else
     {
         Refocus(iPlanet, afPos, fRadius);
     }
+}
+
+void GalacticCamera::PositionAt(const float afPos[2])
+{
+    safScroll[0] = afPos[0];
+    safScroll[1] = afPos[1];
+    safScroll[2] = skConst.fPlane;
+    safVelocity[0] = safVelocity[1] = 0.0f;
+    Pose();
+}
+
+bool GalacticCamera::ForwardPoint(float afOut[2])
+{
+    const float afDir[3] = { safTarget[0] - safEye[0], safTarget[1] - safEye[1], safTarget[2] - safEye[2] };
+    if (fabsf(afDir[2]) < 1e-8f)
+    {
+        return false;
+    }
+    const float t = -safEye[2] / afDir[2];
+    afOut[0] = safEye[0] + afDir[0] * t;
+    afOut[1] = safEye[1] + afDir[1] * t;
+    return true;
 }
 
 GalacticCamera::State GalacticCamera::GetState()

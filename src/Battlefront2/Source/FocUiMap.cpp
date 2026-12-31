@@ -28,6 +28,7 @@
 #include "EawFL/GalacticConflicts.h"
 #include "EawFL/GalacticEconomy.h"
 #include "EawFL/GalacticFleets.h"
+#include "EawFL/GalacticFog.h"
 #include "EawFL/GalacticSim.h"
 #include "EawFL/GalacticTypes.h"
 #include "EawFL/JsMath.h"
@@ -838,6 +839,9 @@ bool sbDragMoving;
 float safPress[2];
 float safPointer[2];
 float sfMinDrag = 4.0f;
+bool sbRadar;
+float safRadarRect[4];
+float safRadarOrigin[2];
 unsigned int suLitBuilds;
 unsigned int suLitUnits;
 
@@ -888,7 +892,7 @@ void LoadToken(const char* pcName, const char* pcTag, unsigned int uIndex, Icon*
 
 unsigned int AccessOf(unsigned int uPlanet)
 {
-    if (uPlanet >= GalacticSim::Planets() || !FocCampaign::Discovered(GalacticSim::Start(), uPlanet))
+    if (uPlanet >= GalacticSim::Planets() || !GalacticMarkers::Discovered(uPlanet))
     {
         return kClosed;
     }
@@ -901,7 +905,11 @@ unsigned int AccessOf(unsigned int uPlanet)
     {
         return kClosed;
     }
-    return kPlanet.iOwner == GalacticSim::Local() ? kEdit : kViewOnly;
+    if (kPlanet.iOwner == GalacticSim::Local())
+    {
+        return kEdit;
+    }
+    return GalacticFog::Know(uPlanet, GalacticSim::Local()).bGroundContents ? kViewOnly : kClosed;
 }
 
 const char* AccessName(unsigned int uAccess)
@@ -2127,6 +2135,10 @@ void FocUiMap::Build()
     siWindow = AddHidden("map_window", FocUi::kIcon, afRect, safWindow);
     BuildButton(skBack, "back_button", "TEXT_BACK_BUTTON", kShell, pShell, pfShell, OnClose);
     BuildButton(skZoom, "b_zoom_adv_map", 0, kShell, pShell, pfShell, OnClose);
+    Anchor(kShell, pShell, pfShell, "radar_galactic_adv_map", safRadarRect, safRadarOrigin);
+    sbRadar = FindMesh(kShell, "radar_galactic_adv_map") >= 0;
+    LOG(LogEaw, Inform, "focui map: radar_galactic_adv_map %s, rect %g %g %g %g origin %g %g", sbRadar ? "found" : "absent",
+        safRadarRect[0], safRadarRect[1], safRadarRect[2], safRadarRect[3], safRadarOrigin[0], safRadarOrigin[1]);
     for (unsigned int i = 0; i < kTexts; ++i)
     {
         Text& t = saTexts[i];
@@ -2306,6 +2318,7 @@ void FocUiMap::Build()
 void FocUiMap::Release()
 {
     sbBuilt = false;
+    sbRadar = false;
     sbOpen = false;
     sbDefaultsPending = false;
     suDrag = kDragNone;
@@ -2440,6 +2453,13 @@ void FocUiMap::Close()
     Restore();
     LOG(LogEaw, Inform, "focui map: closed %s", GalacticSim::PlanetName(suPlanet));
     LogPose("on close");
+}
+
+bool FocUiMap::RadarAnchor(float afRect[4], float afOrigin[2])
+{
+    memcpy(afRect, safRadarRect, sizeof(safRadarRect));
+    memcpy(afOrigin, safRadarOrigin, sizeof(safRadarOrigin));
+    return sbRadar;
 }
 
 bool FocUiMap::IsOpen()

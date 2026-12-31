@@ -9,6 +9,7 @@ void Release();
 bool Open(unsigned int uPlanet);
 void Close();
 bool IsOpen();
+bool RadarAnchor(float afRect[4], float afOrigin[2]);
 void Update(float fSeconds);
 void Draw(unsigned int uWidth, unsigned int uHeight);
 bool HitTest(int iX, int iY, int iButton);

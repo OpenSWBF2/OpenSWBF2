@@ -15,7 +15,7 @@
 #include "EawFL/FocNumbers.h"
 #include "EawFL/FocText.h"
 #include "EawFL/GalacticEconomy.h"
-#include "EawFL/GalacticFleets.h"
+#include "EawFL/GalacticFog.h"
 #include "EawFL/GalacticSim.h"
 #include "EawFL/JsMath.h"
 #include "RedEngineFL/Graphics/PC/pcRedRenderer.h"
@@ -91,6 +91,12 @@ struct Mark
     bool bLabelDrawn;
     float afWeatherRect[4];
     bool bWeatherDrawn;
+    bool bAbility;
+    char acAbility[64];
+    float afAbilityUv[4];
+    float afAbilitySize[2];
+    float afAbilityRect[4];
+    bool bAbilityDrawn;
 };
 
 Mark* spMarks;
@@ -109,6 +115,9 @@ unsigned int suPixels;
 float safWeatherOffset[2];
 float sfWeatherScale;
 unsigned int suWeatherLogged = ~0u;
+float safAbilityOffset[2];
+float sfAbilityScale;
+unsigned int suAbilityLogged = ~0u;
 ValueStyle skValue;
 PipStyle skPips[2];
 unsigned int suValuePixels;
@@ -307,6 +316,9 @@ void LoadWeather(const FocCampaign::Start& kStart)
     const FocDatabase::Node uWeather = GalacticMarkers::Component("g_weather");
     Pair(uWeather, "Offset", -20.0f, -31.0f, safWeatherOffset);
     sfWeatherScale = Number(uWeather, "Scale", 1.0f);
+    const FocDatabase::Node uAbility = GalacticMarkers::Component("g_planet_ability");
+    Pair(uAbility, "Offset", 0.0f, -34.0f, safAbilityOffset);
+    sfAbilityScale = Number(uAbility, "Scale", 1.0f);
     FocMtd::Atlas kAtlas;
     if (!spIcons || !FocMtd::Load(kAtlasKey, &kAtlas))
     {
@@ -314,12 +326,30 @@ void LoadWeather(const FocCampaign::Start& kStart)
         return;
     }
     unsigned int uMissing = 0;
+    unsigned int uAbilityMissing = 0;
     for (unsigned int i = 0; i < suMarks; ++i)
     {
         Mark& kMark = spMarks[i];
         if (!kMark.bShow)
         {
             continue;
+        }
+        FocNumbers::Trim(FocDatabase::Get(kStart.akPlanets[i].uType, "Planet_Ability_Icon"), kMark.acAbility,
+                         sizeof(kMark.acAbility));
+        const FocMtd::Entry* const pAbility = kMark.acAbility[0] ? FocMtd::Find(kAtlas, kMark.acAbility) : 0;
+        if (pAbility)
+        {
+            FocMtd::Uv(*pAbility, spIcons->GetWidth(), spIcons->GetHeight(), kMark.afAbilityUv);
+            kMark.afAbilitySize[0] = (float)pAbility->uWidth;
+            kMark.afAbilitySize[1] = (float)pAbility->uHeight;
+            kMark.bAbility = true;
+            ++skStats.uAbility;
+        }
+        else if (kMark.acAbility[0])
+        {
+            ++uAbilityMissing;
+            LOG(LogEaw, Warning, "galactic markers: ability icon %s of %s is not in %s", kMark.acAbility,
+                FocDatabase::Name(kStart.akPlanets[i].uType), kAtlasKey);
         }
         char acIcon[64];
         FocNumbers::Trim(FocDatabase::Get(kStart.akPlanets[i].uType, "Encyclopedia_Weather_Icon"), acIcon,
@@ -345,6 +375,8 @@ void LoadWeather(const FocCampaign::Start& kStart)
     FocMtd::Free(&kAtlas);
     LOG(LogEaw, Inform, "galactic markers: weather icons %u (missing %u) at offset %g %g scale %g",
         skStats.uWeather, uMissing, safWeatherOffset[0], safWeatherOffset[1], sfWeatherScale);
+    LOG(LogEaw, Inform, "galactic markers: ability icons %u (missing %u) at offset %g %g scale %g", skStats.uAbility,
+        uAbilityMissing, safAbilityOffset[0], safAbilityOffset[1], sfAbilityScale);
 }
 
 void LoadPips()
@@ -376,19 +408,6 @@ void LoadPips()
     FocMtd::Free(&kAtlas);
 }
 
-bool Corrupted(const FocCampaign::Start& kStart, unsigned int uPlanet)
-{
-    const FocDatabase::Object uViewer =
-        kStart.uLocal < kStart.uPlayers ? kStart.akPlayers[kStart.uLocal].uFaction : FocDatabase::kNone;
-    return kStart.akPlanets[uPlanet].iCorruption != -1 && uViewer != FocDatabase::kNone &&
-           FocDatabase::GetBool(uViewer, "Benefits_From_Corruption", false);
-}
-
-int Controller(const GalacticSim::SimPlanet& kPlanet)
-{
-    return kPlanet.iControlPlayer >= 0 ? kPlanet.iControlPlayer : kPlanet.iOwner;
-}
-
 double RoundAway(float f)
 {
     const double d = JsMath::Trunc(f >= 0.0f ? (double)f + 0.5 : (double)f - 0.5);
@@ -417,9 +436,7 @@ double CreditValue(const FocCampaign::Start& kStart, unsigned int uPlanet, bool*
         return RoundAway(FocDatabase::GetFloat(kStart.akPlanets[uPlanet].uType, "Planet_Credit_Value", 0.0f));
     }
     const GalacticSim::SimPlanet& kPlanet = GalacticSim::Planet(uPlanet);
-    const int iLocal = GalacticSim::Local();
-    *pbIncome = (iLocal >= 0 && Controller(kPlanet) == iLocal) || Corrupted(kStart, uPlanet) ||
-                (GalacticFleets::SpyMask(uPlanet, iLocal) & 0x8008u) != 0;
+    *pbIncome = GalacticFog::Know(uPlanet, GalacticSim::Local()).bIncome;
     if (*pbIncome)
     {
         return RoundAway(GalacticEconomy::PlanetIncome(uPlanet));
@@ -450,48 +467,20 @@ void PipCounts(const FocCampaign::Start& kStart, unsigned int uPlanet, int aiCou
         return;
     }
     const GalacticSim::SimPlanet& kPlanet = GalacticSim::Planet(uPlanet);
-    const int iLocal = GalacticSim::Local();
-    const bool bCorrupted = Corrupted(kStart, uPlanet);
-    const bool bAll = (iLocal >= 0 && Controller(kPlanet) == iLocal) || bCorrupted;
-    const unsigned int uSpy = GalacticFleets::SpyMask(uPlanet, iLocal);
-    const FocDatabase::Object uViewer = iLocal >= 0 ? GalacticSim::Player((unsigned int)iLocal).uFaction : FocDatabase::kNone;
-    const float fMinLevel =
-        uViewer != FocDatabase::kNone ? FocDatabase::GetFloat(uViewer, "Minimum_Visible_Base_Level", 1.0f) : 1.0f;
-    int iGroundOwner = -1;
+    const GalacticFog::Knowledge kKnow = GalacticFog::Know(uPlanet, GalacticSim::Local());
     int iGroundCount = 0;
-    int iGroundLevel = 0;
-    bool bCounting = true;
     const unsigned int uObjects = GalacticSim::Objects();
     for (unsigned int o = 0; o < uObjects; ++o)
     {
         const GalacticSim::SimObject& kObject = GalacticSim::ObjectAt(o);
-        if (!kObject.bAlive || kObject.uPlanet != uPlanet || kObject.uKind != FocCampaign::kForceGroundStructure)
+        if (kObject.bAlive && kObject.uPlanet == uPlanet && kObject.uKind == FocCampaign::kForceGroundStructure)
         {
-            continue;
-        }
-        if (!iGroundCount)
-        {
-            iGroundOwner = kObject.iOwner;
-        }
-        ++iGroundCount;
-        if (bCounting && kObject.iOwner == iGroundOwner && ++iGroundLevel == 5)
-        {
-            bCounting = false;
+            ++iGroundCount;
         }
     }
-    const int iSpaceOwner =
-        kPlanet.uStation != FocDatabase::kNone ? (kPlanet.iStationOwner >= 0 ? kPlanet.iStationOwner : kPlanet.iOwner) : -1;
-    const bool bGroundBlocked = FocDatabase::GetBool(uType, "Planet_Groundbase_Stealth", false) && iGroundOwner >= 0 &&
-                                iGroundOwner != iLocal && !bCorrupted;
-    const bool bSpaceBlocked = FocDatabase::GetBool(uType, "Planet_Starbase_Stealth", false) && iSpaceOwner >= 0 &&
-                               iSpaceOwner != iLocal && !bCorrupted;
+    const bool bSpace = kKnow.bSpaceLevel;
+    const bool bGround = kKnow.bGroundLevel;
     const int iSpaceLevel = kPlanet.iStationLevel;
-    const bool bGround =
-        !bGroundBlocked && (bAll || (uSpy & 0x4u) || (iGroundOwner >= 0 && iGroundOwner == iLocal) ||
-                            (float)iGroundLevel >= fMinLevel);
-    const bool bSpace =
-        !bSpaceBlocked && (bAll || (uSpy & 0x2u) || (iSpaceOwner >= 0 && iSpaceOwner == iLocal) ||
-                           (float)iSpaceLevel >= fMinLevel);
     aiCounts[0] = bSpace ? iSpaceLevel : 0;
     aiCounts[1] = bGround ? iGroundCount : 0;
     if (abKnown)
@@ -666,9 +655,7 @@ void BuildLabels(unsigned int uPixels, unsigned int uValuePixels)
 bool GalacticMarkers::OwnerColor(const FocCampaign::Start& kStart, unsigned int uPlanet, float afRgb[3])
 {
     afRgb[0] = afRgb[1] = afRgb[2] = 1.0f;
-    const char* const pcTrue = Owner(kStart, uPlanet);
-    const char* const pcOwner = FocCampaign::DisplayOwner(
-        kStart, uPlanet, pcTrue, GalacticFleets::OwnerKnown(kStart, uPlanet, GalacticSim::Local(), pcTrue));
+    const char* const pcOwner = DisplayOwner(kStart, uPlanet);
     const FocDatabase::Object uFaction =
         pcOwner ? FocDatabase::Find(FocDatabase::Factions, pcOwner) : FocDatabase::kNone;
     float af[4];
@@ -711,6 +698,31 @@ int GalacticMarkers::PickLabel(float fX, float fY)
         }
     }
     return -1;
+}
+
+int GalacticMarkers::PickAbility(float fX, float fY)
+{
+    for (unsigned int i = 0; i < suMarks; ++i)
+    {
+        const float* const r = spMarks[i].afAbilityRect;
+        if (spMarks[i].bAbilityDrawn && fabsf(r[0] + r[2] * 0.5f - fX) <= r[2] * 0.5f &&
+            fabsf(r[1] + r[3] * 0.5f - fY) <= r[3] * 0.5f)
+        {
+            return (int)i;
+        }
+    }
+    return -1;
+}
+
+const char* GalacticMarkers::AbilityIcon(unsigned int uPlanet, bool* pbDrawn)
+{
+    *pbDrawn = false;
+    if (!spMarks || uPlanet >= suMarks || !spMarks[uPlanet].bAbility)
+    {
+        return 0;
+    }
+    *pbDrawn = spMarks[uPlanet].bAbilityDrawn;
+    return spMarks[uPlanet].acAbility;
 }
 
 int GalacticMarkers::PickWeather(float fX, float fY)
@@ -758,6 +770,47 @@ double GalacticMarkers::VisibleIncome(unsigned int uPlanet, bool* pbKnown)
 const char* GalacticMarkers::Owner(const FocCampaign::Start& kStart, unsigned int uPlanet)
 {
     return GalacticSim::Running() ? GalacticSim::OwnerName(uPlanet) : kStart.akPlanets[uPlanet].pcOwner;
+}
+
+bool GalacticMarkers::Discovered(unsigned int uPlanet)
+{
+    return GalacticFog::Discovered(uPlanet, GalacticSim::Local());
+}
+
+bool GalacticMarkers::OwnerKnown(unsigned int uPlanet)
+{
+    return GalacticFog::Know(uPlanet, GalacticSim::Local()).bOwnership;
+}
+
+int GalacticMarkers::ApparentOwner(unsigned int uPlanet)
+{
+    if (!GalacticSim::Running() || uPlanet >= GalacticSim::Planets())
+    {
+        return -1;
+    }
+    if (OwnerKnown(uPlanet))
+    {
+        return GalacticSim::Planet(uPlanet).iOwner;
+    }
+    return GalacticFog::RecordAt(GalacticSim::Local(), uPlanet).iApparentOwner;
+}
+
+const char* GalacticMarkers::DisplayOwner(const FocCampaign::Start& kStart, unsigned int uPlanet)
+{
+    if (Discovered(uPlanet) && OwnerKnown(uPlanet))
+    {
+        return Owner(kStart, uPlanet);
+    }
+    const unsigned int uCount = FocDatabase::Count(FocDatabase::Factions);
+    for (unsigned int i = 0; i < uCount; ++i)
+    {
+        const FocDatabase::Object uFaction = FocDatabase::At(FocDatabase::Factions, i);
+        if (FocDatabase::GetBool(uFaction, "Is_Neutral", false))
+        {
+            return FocDatabase::Name(uFaction);
+        }
+    }
+    return 0;
 }
 
 void GalacticMarkers::Refresh()
@@ -814,6 +867,7 @@ bool GalacticMarkers::Build(const FocCampaign::Start& kStart, unsigned int uWidt
     LoadWeather(kStart);
     LoadPips();
     suWeatherLogged = ~0u;
+    suAbilityLogged = ~0u;
     suValueLogged = ~0u;
     suPipsLogged = ~0u;
     if (uNoColor)
@@ -869,6 +923,7 @@ void GalacticMarkers::Draw(const GalacticMath::Matrix& kViewProjection, unsigned
     skStats.uLabelsDrawn = 0;
     skStats.uRingsDrawn = 0;
     skStats.uWeatherDrawn = 0;
+    skStats.uAbilityDrawn = 0;
     skStats.uValuesDrawn = 0;
     skStats.uPipPlanetsDrawn = 0;
     skStats.uPipsDrawn = 0;
@@ -882,6 +937,7 @@ void GalacticMarkers::Draw(const GalacticMath::Matrix& kViewProjection, unsigned
         Mark& kMark = spMarks[i];
         kMark.bLabelDrawn = false;
         kMark.bWeatherDrawn = false;
+        kMark.bAbilityDrawn = false;
         float afPoint[2];
         if (!kMark.bShow || !Project(kViewProjection, kMark.afPos, uWidth, uHeight, afPoint))
         {
@@ -936,7 +992,7 @@ void GalacticMarkers::Draw(const GalacticMath::Matrix& kViewProjection, unsigned
             GalacticMaterial::DrawPrims(false, false, GalacticMaterial::PrimLinear, kScreen, pText, akQuad, 2);
             ++skStats.uValuesDrawn;
         }
-        if (bLevels && spIcons && FocCampaign::Discovered(*spStart, i))
+        if (bLevels && spIcons && GalacticMarkers::Discovered(i))
         {
             int aiCounts[2];
             int aiCaps[2];
@@ -976,7 +1032,7 @@ void GalacticMarkers::Draw(const GalacticMath::Matrix& kViewProjection, unsigned
             skStats.uPipsDrawn += uDrawn;
             skStats.uPipPlanetsDrawn += uDrawn ? 1 : 0;
         }
-        if (bWeather && kMark.bWeather && spIcons && FocCampaign::Discovered(*spStart, i))
+        if (bWeather && kMark.bWeather && spIcons && GalacticMarkers::Discovered(i))
         {
             const float z = fUi * sfWeatherScale;
             const float fW = kMark.afWeatherSize[0] * z;
@@ -992,6 +1048,31 @@ void GalacticMarkers::Draw(const GalacticMath::Matrix& kViewProjection, unsigned
             kMark.afWeatherRect[3] = fH;
             kMark.bWeatherDrawn = true;
         }
+        if (bWeather && kMark.bAbility && spIcons && GalacticMarkers::Discovered(i))
+        {
+            float afRgb[3];
+            GalacticMarkers::OwnerColor(*spStart, i, afRgb);
+            const float z = fUi * sfAbilityScale;
+            const float fW = kMark.afAbilitySize[0] * z;
+            const float fH = kMark.afAbilitySize[1] * z;
+            const float cx = afPoint[0] + safAbilityOffset[0] * fUi;
+            const float cy = afPoint[1] - safAbilityOffset[1] * fUi;
+            Quad(cx - fW * 0.5f, cy - fH * 0.5f, fW, fH, kMark.afAbilityUv,
+                 GalacticMaterial::Color(afRgb[0], afRgb[1], afRgb[2], 1.0f), akQuad);
+            GalacticMaterial::DrawPrims(false, false, GalacticMaterial::PrimLinear, kScreen, spIcons, akQuad, 2);
+            ++skStats.uAbilityDrawn;
+            kMark.afAbilityRect[0] = cx - fW * 0.5f;
+            kMark.afAbilityRect[1] = cy - fH * 0.5f;
+            kMark.afAbilityRect[2] = fW;
+            kMark.afAbilityRect[3] = fH;
+            kMark.bAbilityDrawn = true;
+        }
+    }
+    if (skStats.uAbilityDrawn != suAbilityLogged)
+    {
+        suAbilityLogged = skStats.uAbilityDrawn;
+        LOG(LogEaw, Inform, "icons: ability %u drawn (of %u, filters %u)", skStats.uAbilityDrawn, skStats.uAbility,
+            uFilters);
     }
     if (skStats.uWeatherDrawn != suWeatherLogged)
     {
@@ -1026,7 +1107,7 @@ void GalacticMarkers::Draw(const GalacticMath::Matrix& kViewProjection, unsigned
         for (unsigned int i = 0; bLevels && i < suMarks; ++i)
         {
             float afPoint[2];
-            if (spMarks[i].bShow && FocCampaign::Discovered(*spStart, i) &&
+            if (spMarks[i].bShow && GalacticMarkers::Discovered(i) &&
                 Project(kViewProjection, spMarks[i].afPos, uWidth, uHeight, afPoint))
             {
                 int aiCounts[2];

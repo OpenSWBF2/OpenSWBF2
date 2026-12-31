@@ -190,6 +190,7 @@ float sfShift;
 int siPlayer = -1;
 unsigned int suHero;
 bool sbHero;
+unsigned int suOfferSeen;
 unsigned int suPlanet;
 unsigned int suDrawWidth;
 unsigned int suDrawHeight;
@@ -1135,27 +1136,29 @@ void FocUiSlice::Release()
     sbOpen = false;
     sbDirty = false;
     sbHero = false;
+    suOfferSeen = 0;
     siPlayer = -1;
     suDrawWidth = suDrawHeight = 0;
 }
 
-bool FocUiSlice::OpenSlice(unsigned int uHero, unsigned int uPlanet)
+void FocUiSlice::Update()
 {
-    if (uHero >= GalacticSim::Objects())
+    const GalacticTech::SliceOffer* const pOffer = GalacticSim::Running() ? GalacticTech::Offer(GalacticSim::Local()) : 0;
+    if (!pOffer || pOffer->uSerial == suOfferSeen || sbOpen)
     {
-        LOG(LogEaw, Warning, "focui slice: hero %u is unknown", uHero);
-        return false;
+        return;
     }
-    GalacticTech::SliceOption akRows[GalacticTech::kMaxSliceRows];
-    const unsigned int uRows = GalacticTech::Options(uHero, uPlanet, akRows, GalacticTech::kMaxSliceRows);
-    if (!Open(GalacticSim::ObjectAt(uHero).iOwner, akRows, uRows))
+    suOfferSeen = pOffer->uSerial;
+    LOG(LogEaw, Inform, "focui slice: offer %u opens for hero %u at %s", pOffer->uSerial, pOffer->uHero,
+        GalacticSim::PlanetName(pOffer->uPlanet));
+    if (!Open(GalacticSim::Local(), pOffer->akRows, pOffer->uRows))
     {
-        return false;
+        LOG(LogEaw, Warning, "focui slice: offer %u could not be shown, it stays open with no panel", pOffer->uSerial);
+        return;
     }
     sbHero = true;
-    suHero = uHero;
-    suPlanet = uPlanet;
-    return true;
+    suHero = pOffer->uHero;
+    suPlanet = pOffer->uPlanet;
 }
 
 bool FocUiSlice::OpenSlice(int iPlayer, FocDatabase::Object uType, unsigned int uPlanet)
@@ -1289,7 +1292,16 @@ bool FocUiSlice::HitTest(int iX, int iY, int iButton, int* piWidget, bool* pbHan
             Close();
             if (bHero)
             {
-                GalacticTech::ExecuteSlice(GalacticSim::Local(), uHero, uPlanet, i);
+                GalacticSim::Command kCommand = {};
+                kCommand.uKind = GalacticSim::kCmdAbilityExecute;
+                kCommand.aiArg[0] = (int)uHero;
+                kCommand.aiArg[1] = (int)uPlanet;
+                kCommand.aiArg[2] = (int)i;
+                kCommand.aiArg[3] = GalacticSim::Local();
+                if (!GalacticSim::Push(kCommand))
+                {
+                    LOG(LogEaw, Warning, "focui slice: the command queue refused the slice choice");
+                }
             }
             return true;
         }

@@ -7,7 +7,6 @@
 
 #include "EawFL/FocDatabase.h"
 #include "EawFL/FocNumbers.h"
-#include "EawFL/GalacticFleets.h"
 #include "EawFL/GalacticSim.h"
 #include "RedEngineFL/Graphics/PC/pcRedTexture.h"
 #include "RedEngineFL/Util/RedLog.h"
@@ -142,12 +141,10 @@ FocDatabase::Node Block(FocDatabase::Object uLine, const char* pcStyle)
 
 void MakeLook(const FocCampaign::Start& kStart, const FocCampaign::Route& kRoute, Look* pLook)
 {
-    const char* const pcTrueA = GalacticMarkers::Owner(kStart, kRoute.uA);
-    const char* const pcTrueB = GalacticMarkers::Owner(kStart, kRoute.uB);
-    const char* const pcA =
-        GalacticFleets::OwnerKnown(kStart, kRoute.uA, GalacticSim::Local(), pcTrueA) ? pcTrueA : 0;
-    const char* const pcB =
-        GalacticFleets::OwnerKnown(kStart, kRoute.uB, GalacticSim::Local(), pcTrueB) ? pcTrueB : 0;
+    const int iA = GalacticMarkers::ApparentOwner(kRoute.uA);
+    const int iB = GalacticMarkers::ApparentOwner(kRoute.uB);
+    const char* const pcA = iA >= 0 ? GalacticSim::PlayerName(iA) : 0;
+    const char* const pcB = iB >= 0 ? GalacticSim::PlayerName(iB) : 0;
     const char* const pcViewer =
         kStart.uLocal < kStart.uPlayers ? FocDatabase::Name(kStart.akPlayers[kStart.uLocal].uFaction) : 0;
     char acLine[64];
@@ -380,7 +377,8 @@ bool GalacticRoutes::Build(const FocCampaign::Start& kStart)
         kRoute.afA[2] += kLift;
         kRoute.afB[2] += kLift;
         Axes(kRoute);
-        kRoute.bVisible = FocCampaign::Discovered(kStart, kSource.uA) && FocCampaign::Discovered(kStart, kSource.uB);
+        kRoute.bVisible = kStart.uLocal < kStart.uPlayers && kStart.akPlayers[kStart.uLocal].abDiscovered[kSource.uA] &&
+                          kStart.akPlayers[kStart.uLocal].abDiscovered[kSource.uB];
         skStats.uGated += kRoute.bVisible ? 1 : 0;
         Regroup(kStart, kRoute);
         uDrawable += kRoute.kLook.bDrawable ? 1 : 0;
@@ -396,17 +394,22 @@ bool GalacticRoutes::Build(const FocCampaign::Start& kStart)
 void GalacticRoutes::Refresh(const FocCampaign::Start& kStart)
 {
     unsigned int uDrawable = 0;
+    unsigned int uGated = 0;
     suGroups = 0;
     sbGroupsFull = false;
     for (unsigned int i = 0; i < suRoutes; ++i)
     {
         Route& kRoute = spRoutes[i];
-        MakeLook(kStart, kStart.akRoutes[kRoute.uSource], &kRoute.kLook);
+        const FocCampaign::Route& kSource = kStart.akRoutes[kRoute.uSource];
+        kRoute.bVisible = GalacticMarkers::Discovered(kSource.uA) && GalacticMarkers::Discovered(kSource.uB);
+        uGated += kRoute.bVisible ? 1 : 0;
+        MakeLook(kStart, kSource, &kRoute.kLook);
         Regroup(kStart, kRoute);
         uDrawable += kRoute.kLook.bDrawable ? 1 : 0;
     }
-    LOG(LogEaw, Inform, "galactic routes: owner styles refreshed, %u routes, %u drawable, %u batches", suRoutes,
-        uDrawable, suGroups);
+    LOG(LogEaw, Inform,
+        "galactic routes: owner styles refreshed, %u routes, %u with both ends discovered, %u drawable, %u batches",
+        suRoutes, uGated, uDrawable, suGroups);
 }
 
 void GalacticRoutes::Segment(const float afA[3], const float afB[3], float fWidth, unsigned int uColor,

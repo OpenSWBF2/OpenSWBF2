@@ -22,6 +22,7 @@ struct SliceOffer
     float fRespawn;
     bool bOnly;
     bool bOpen;
+    unsigned int uSerial;
 };
 
 void Begin();
@@ -32,7 +33,6 @@ int Displayed(int iPlayer);
 unsigned int UnlockedCount(int iPlayer);
 
 bool CanSlice(unsigned int uHero, unsigned int uPlanet);
-unsigned int Options(unsigned int uHero, unsigned int uPlanet, SliceOption* pOut, unsigned int uMax);
 unsigned int TypeOptions(int iPlayer, FocDatabase::Object uType, unsigned int uPlanet, SliceOption* pOut,
                          unsigned int uMax);
 bool SliceUsable(const SliceOption& kOption, int iPlayer);

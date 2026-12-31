@@ -36,6 +36,8 @@ bool ZoomIn(int iPlanet, const float afPos[3], float fRadius);
 bool ZoomOut();
 bool Refocus(int iPlanet, const float afPos[3], float fRadius);
 void Position(int iPlanet, const float afPos[3], float fRadius);
+void PositionAt(const float afPos[2]);
+bool ForwardPoint(float afOut[2]);
 bool Advanced();
 State GetState();
 int Focus();

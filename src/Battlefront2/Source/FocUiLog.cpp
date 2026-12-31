@@ -10,6 +10,7 @@
 #include "FocDialog.h"
 #include "FocUiCard.h"
 #include "FocUiScore.h"
+#include "GalacticMarkers.h"
 #include "GalacticScene.h"
 #include "EawFL/FocCampaign.h"
 #include "EawFL/FocDatabase.h"
@@ -18,6 +19,7 @@
 #include "EawFL/GalacticClock.h"
 #include "EawFL/GalacticConflicts.h"
 #include "EawFL/GalacticEconomy.h"
+#include "EawFL/GalacticFog.h"
 #include "EawFL/GalacticSim.h"
 #include "EawFL/GalacticTypes.h"
 #include "EawFL/JsMath.h"
@@ -43,7 +45,6 @@ const unsigned int kDate = 32;
 const unsigned int kHintRgba = 0x00C15BFFu;
 const unsigned int kWarningRgba = 0xFF1827FFu;
 const unsigned int kControlRgba = 0x6DF7FFFFu;
-const unsigned int kFleetBits = 32u | 64u;
 
 struct Line
 {
@@ -413,7 +414,7 @@ void BattleLines(const GalacticConflicts::BattleRecord& k)
     const int iSide = k.kResult.kOutcome.iWinner;
     const int iWinner = iSide == 0 || iSide == 1 ? k.kBattle.aiOwner[iSide] : -1;
     const int iViewer = bInvolved ? iLocal : iWinner;
-    if (!bInvolved && !(FocUiCard::Intelligence(k.uPlanet) & kFleetBits))
+    if (!bInvolved && !GalacticFog::Know(k.uPlanet, iLocal).bFleetCount)
     {
         return;
     }
@@ -964,7 +965,7 @@ int FocUiLog::Dialog()
 bool FocUiLog::OpenPlanetInfo(unsigned int uPlanet)
 {
     if (siInfo >= 0 || !GalacticSim::Running() || uPlanet >= GalacticSim::Planets() ||
-        !FocCampaign::Discovered(GalacticSim::Start(), uPlanet))
+        !GalacticMarkers::Discovered(uPlanet))
     {
         return false;
     }

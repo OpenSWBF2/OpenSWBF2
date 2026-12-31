@@ -17,7 +17,6 @@
 #include "EawFL/FocText.h"
 #include "EawFL/GalacticClock.h"
 #include "EawFL/GalacticEconomy.h"
-#include "EawFL/GalacticFleets.h"
 #include "EawFL/GalacticProduction.h"
 #include "EawFL/GalacticSim.h"
 #include "EawFL/GalacticTech.h"
@@ -224,10 +223,7 @@ int AllegianceIndex(int iPlanet)
         return -1;
     }
     const FocCampaign::Start& kStart = GalacticSim::Start();
-    const char* const pcTrue = GalacticMarkers::Owner(kStart, (unsigned int)iPlanet);
-    const char* const pcOwner = FocCampaign::DisplayOwner(
-        kStart, (unsigned int)iPlanet, pcTrue,
-        GalacticFleets::OwnerKnown(kStart, (unsigned int)iPlanet, GalacticSim::Local(), pcTrue));
+    const char* const pcOwner = GalacticMarkers::DisplayOwner(kStart, (unsigned int)iPlanet);
     if (!pcOwner || !pcOwner[0])
     {
         return -1;
@@ -531,8 +527,9 @@ void FocUiBar::Update(float fSeconds)
     acText[0] = 0;
     if (bPlanet)
     {
-        _snwprintf(acText, kMaxText, L"$ %.0f",
-                   JsMath::RoundHalfAway((double)GalacticEconomy::PlanetIncome((unsigned int)iPlanet)));
+        bool bKnown = false;
+        const double dIncome = GalacticMarkers::VisibleIncome((unsigned int)iPlanet, &bKnown);
+        _snwprintf(acText, kMaxText, L"$ %.0f", JsMath::RoundHalfAway(dIncome));
         acText[kMaxText - 1] = 0;
     }
     SetReadout(kPlanetIncome, acText, bPlanet ? afInk : 0);

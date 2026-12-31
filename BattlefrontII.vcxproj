@@ -256,6 +256,8 @@
     <ClCompile Include="src\Battlefront2\Source\FocLuaScoring.cpp" />
     <ClCompile Include="src\Battlefront2\Source\FocUi.cpp" />
     <ClCompile Include="src\Battlefront2\Source\FocUiBar.cpp" />
+    <ClCompile Include="src\Battlefront2\Source\FocUiHeroBar.cpp" />
+    <ClCompile Include="src\Battlefront2\Source\FocUiRadar.cpp" />
     <ClCompile Include="src\Battlefront2\Source\FocUiSlice.cpp" />
     <ClCompile Include="src\Battlefront2\Source\FocUiStyle.cpp" />
     <ClCompile Include="src\Battlefront2\Source\FocUiSummary.cpp" />
@@ -838,6 +840,8 @@
     <ClInclude Include="src\Battlefront2\Source\FocLuaScoring.h" />
     <ClInclude Include="src\Battlefront2\Source\FocUi.h" />
     <ClInclude Include="src\Battlefront2\Source\FocUiCard.h" />
+    <ClInclude Include="src\Battlefront2\Source\FocUiHeroBar.h" />
+    <ClInclude Include="src\Battlefront2\Source\FocUiRadar.h" />
     <ClInclude Include="src\Battlefront2\Source\FocUiLog.h" />
     <ClInclude Include="src\Battlefront2\Source\FocUiMap.h" />
     <ClInclude Include="src\Battlefront2\Source\FocUiStyle.h" />
