@@ -33,8 +33,10 @@ struct DrawSub
 {
     RedTexture* pTexture;
     char acTexture[192];
+    char acMesh[48];
     bool bPlate;
     bool bAdditive;
+    float afScroll[2];
     unsigned int uFirst;
     unsigned int uTriangles;
     float fDepth;
@@ -88,6 +90,7 @@ unsigned char* spMask;
 unsigned int suMaskW;
 unsigned int suMaskH;
 float sfPlateH;
+float sfScrollClock;
 Widget EmptyWidget()
 {
     Widget k = {};
@@ -460,8 +463,8 @@ unsigned int MeshBounds(const FocAlo::Model& kModel, const FocAlo::Mesh& kMesh, 
     return pSub ? pSub->uVertices : 0;
 }
 
-unsigned int AddArt(const FocAlo::Model& kModel, const FocAlo::Mesh& kMesh, const double* m, float fDepth,
-                    float fArea, bool bPlate, unsigned int uAt)
+unsigned int AddArt(const FocAlo::Model& kModel, const FocAlo::Mesh& kMesh, const char* pcMesh, const double* m,
+                    float fDepth, float fArea, bool bPlate, unsigned int uAt)
 {
     const FocAlo::SubMesh* const pLast = LastSub(kModel, kMesh);
     if (pLast && SubUsable(*pLast) && suDraws >= kMaxDraws)
@@ -474,6 +477,15 @@ unsigned int AddArt(const FocAlo::Model& kModel, const FocAlo::Mesh& kMesh, cons
         DrawSub& d = saDraws[suDraws];
         d.pTexture = SubTexture(kModel, kSub);
         SubTextureName(kModel, kSub, d.acTexture, sizeof(d.acTexture));
+        strncpy(d.acMesh, pcMesh, sizeof(d.acMesh) - 1);
+        d.acMesh[sizeof(d.acMesh) - 1] = 0;
+        d.afScroll[0] = d.afScroll[1] = 0.0f;
+        const FocAlo::Param* const pScroll = SubParam(kModel, kSub, "UVScrollRate");
+        if (pScroll && pScroll->uType == FocAlo::ParamFloat4)
+        {
+            d.afScroll[0] = pScroll->afValue[0];
+            d.afScroll[1] = pScroll->afValue[1];
+        }
         d.bPlate = bPlate;
         d.bAdditive = GalacticMaterial::Additive(GalacticMaterial::Classify(kSub.kShader));
         d.uFirst = uAt;
@@ -696,6 +708,13 @@ int PickWidget(int iX, int iY, unsigned int uFirst, unsigned int uEnd)
     return -1;
 }
 
+void ScrollOf(const DrawSub& d, float afOut[2])
+{
+    const float afShift[2] = { d.afScroll[0] * sfScrollClock, d.afScroll[1] * sfScrollClock };
+    afOut[0] = afShift[0] - floorf(afShift[0]);
+    afOut[1] = afShift[1] - floorf(afShift[1]);
+}
+
 bool HitWidgets(int iX, int iY, int iButton, unsigned int uFirst, unsigned int uEnd)
 {
     const int iHit = PickWidget(iX, iY, uFirst, uEnd);
@@ -838,7 +857,7 @@ bool FocUi::Build(unsigned int uWidth, unsigned int uHeight, int iLocalPlayer)
         if (bArt)
         {
             const unsigned int uFirstDraw = suDraws;
-            uAt = AddArt(kModel, kMesh, m, fDepth, afRect[2] * afRect[3], bPlate, uAt);
+            uAt = AddArt(kModel, kMesh, acName, m, fDepth, afRect[2] * afRect[3], bPlate, uAt);
             if (suDraws > uFirstDraw)
             {
                 afShellMin[0] = fminf(afShellMin[0], afRect[0]);
@@ -989,6 +1008,19 @@ void FocUi::SetRecord(int iWidget, int iFleetSerial, int iOwner, unsigned int uS
     }
 }
 
+void FocUi::SetAbility(int iWidget, unsigned int uAbility, int iActor, bool bEnabled, const char* pcReason)
+{
+    if (iWidget >= 0 && (unsigned int)iWidget < suWidgets)
+    {
+        Widget& k = saWidgets[iWidget];
+        k.bAbility = true;
+        k.uAbility = uAbility;
+        k.iActor = iActor;
+        k.bAbilityEnabled = bEnabled;
+        k.pcAbilityReason = pcReason;
+    }
+}
+
 void FocUi::SetObjects(int iWidget, const char* pcObjects)
 {
     if (iWidget >= 0 && (unsigned int)iWidget < suWidgets)
@@ -1111,8 +1143,19 @@ void FocUi::Draw(unsigned int uWidth, unsigned int uHeight)
     for (unsigned int i = 0; i < suDraws; ++i)
     {
         const DrawSub& d = saDraws[i];
+        const bool bScroll = d.afScroll[0] != 0.0f || d.afScroll[1] != 0.0f;
+        if (bScroll)
+        {
+            float afOff[2];
+            ScrollOf(d, afOff);
+            for (unsigned int v = d.uFirst; v < d.uFirst + d.uTriangles * 3; ++v)
+            {
+                spScreen[v].afUv[0] = spGui[v].afUv[0] + afOff[0];
+                spScreen[v].afUv[1] = spGui[v].afUv[1] + afOff[1];
+            }
+        }
         GalacticMaterial::DrawPrims(d.bAdditive, false, GalacticMaterial::PrimLinear, kScreen, d.pTexture,
-                                    spScreen + d.uFirst, d.uTriangles);
+                                    spScreen + d.uFirst, d.uTriangles, false, bScroll);
     }
     if (!sbLogged)
     {
@@ -1289,6 +1332,27 @@ bool FocUi::HelpOrigin(float afOut[2])
 bool FocUi::Covers(int iX, int iY)
 {
     return sbBuilt && (PickWidget(iX, iY, 1, suWidgets) >= 0 || SolidAt(iX, iY));
+}
+
+void FocUi::SetScrollClock(float fSeconds)
+{
+    sfScrollClock = fSeconds;
+}
+
+bool FocUi::ScrollOffset(const char* pcMesh, float afOut[2], float afRate[2])
+{
+    for (unsigned int i = 0; i < suDraws; ++i)
+    {
+        const DrawSub& d = saDraws[i];
+        if (_stricmp(d.acMesh, pcMesh) == 0)
+        {
+            ScrollOf(d, afOut);
+            afRate[0] = d.afScroll[0];
+            afRate[1] = d.afScroll[1];
+            return true;
+        }
+    }
+    return false;
 }
 
 float FocUi::Scale()

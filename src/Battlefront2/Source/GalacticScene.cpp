@@ -13,6 +13,8 @@
 #include "EawFL/FocAlo.h"
 #include "EawFL/FocDatabase.h"
 #include "EawFL/FocVfs.h"
+#include "EawFL/GalacticClock.h"
+#include "EawFL/GalacticFog.h"
 #include "EawFL/GalacticSim.h"
 #include "RedEngineFL/Graphics/PC/pcRedRenderer.h"
 #include "RedEngineFL/Graphics/PC/pcRedTexture.h"
@@ -83,6 +85,9 @@ struct Instance
     bool bFadeExcluded;
     bool bBackground;
     bool bDiscovered;
+    bool bOwnerKnown;
+    int iApparentOwner;
+    bool bModelLogged;
     bool bMarker;
     bool bDestroyed;
     bool bAnimate;
@@ -101,6 +106,12 @@ struct Transparent
     const Matrix* pWorld;
     float fFade;
 };
+
+const unsigned int kMaxSkinBones = GalacticScene::kSkinBones;
+Bone sakSkinRest[kMaxSkinBones];
+Bone sakSkinPose[kMaxSkinBones];
+Matrix sakSkinRestWorld[kMaxSkinBones];
+Matrix sakSkinPoseWorld[kMaxSkinBones];
 
 Model* spModels;
 unsigned int suModels;
@@ -121,6 +132,7 @@ const FocCampaign::Start* spStart;
 GalacticScene::Stats skStats;
 bool sbBuilt;
 bool sbLogged;
+bool sbSynced;
 float safLightOut[3];
 float safLightIn[3];
 float sfLightLevel;
@@ -537,6 +549,80 @@ float DistanceFade(const Instance& kInstance, const float afEye[3])
     return 0.1f + 0.9f * t * t * (3.0f - 2.0f * t);
 }
 
+void SampleTrack(const FocAla::Track& t, unsigned int f0, unsigned int f1, float k, Bone& b)
+{
+    if (t.pTrans)
+    {
+        const unsigned int a0 = f0 * t.uTransStride + (unsigned int)t.iTransAt;
+        const unsigned int a1 = f1 * t.uTransStride + (unsigned int)t.iTransAt;
+        for (int c = 0; c < 3; ++c)
+        {
+            const float v0 = U16(t.pTrans, a0 + c), v1 = U16(t.pTrans, a1 + c);
+            b.afPos[c] = t.afOffset[c] + t.afScale[c] * (v0 + (v1 - v0) * k);
+        }
+    }
+    else
+    {
+        memcpy(b.afPos, t.afOffset, sizeof(b.afPos));
+    }
+    if (t.pRot)
+    {
+        const unsigned int a0 = f0 * t.uRotStride + (unsigned int)t.iRotAt;
+        const unsigned int a1 = f1 * t.uRotStride + (unsigned int)t.iRotAt;
+        float afQ0[4], afQ1[4];
+        for (int c = 0; c < 4; ++c)
+        {
+            afQ0[c] = (float)(short)U16(t.pRot, a0 + c);
+            afQ1[c] = (float)(short)U16(t.pRot, a1 + c);
+        }
+        NormalizeQuat(afQ0);
+        NormalizeQuat(afQ1);
+        Slerp(afQ0, afQ1, k, b.afQuat);
+    }
+    else if (t.bDefRot)
+    {
+        for (int c = 0; c < 4; ++c)
+        {
+            b.afQuat[c] = (float)t.asDefRot[c];
+        }
+        NormalizeQuat(b.afQuat);
+    }
+    if (t.pVis)
+    {
+        b.bVisible = ((t.pVis[f0 >> 3] >> (f0 & 7)) & 1) == 1;
+    }
+    Compose(b.afPos, b.afQuat, b.afScale, &b.kRest);
+}
+
+void InverseAffine(const Matrix& kM, Matrix* pOut)
+{
+    const float* m = kM.m;
+    const float c00 = m[5] * m[10] - m[6] * m[9];
+    const float c01 = m[6] * m[8] - m[4] * m[10];
+    const float c02 = m[4] * m[9] - m[5] * m[8];
+    const float fDet = m[0] * c00 + m[1] * c01 + m[2] * c02;
+    GalacticMath::Identity(pOut);
+    if (fDet == 0.0f)
+    {
+        return;
+    }
+    const float f = 1.0f / fDet;
+    float* o = pOut->m;
+    o[0] = c00 * f;
+    o[1] = (m[2] * m[9] - m[1] * m[10]) * f;
+    o[2] = (m[1] * m[6] - m[2] * m[5]) * f;
+    o[4] = c01 * f;
+    o[5] = (m[0] * m[10] - m[2] * m[8]) * f;
+    o[6] = (m[2] * m[4] - m[0] * m[6]) * f;
+    o[8] = c02 * f;
+    o[9] = (m[1] * m[8] - m[0] * m[9]) * f;
+    o[10] = (m[0] * m[5] - m[1] * m[4]) * f;
+    for (int r = 0; r < 3; ++r)
+    {
+        o[r * 4 + 3] = -(o[r * 4] * m[3] + o[r * 4 + 1] * m[7] + o[r * 4 + 2] * m[11]);
+    }
+}
+
 void Pose(Instance& kInstance)
 {
     const Model& kModel = *kInstance.pModel;
@@ -560,49 +646,7 @@ void Pose(Instance& kInstance)
             {
                 continue;
             }
-            const FocAla::Track& t = a.pTracks[i];
-            Bone& b = pLocal[iBone];
-            if (t.pTrans)
-            {
-                const unsigned int a0 = f0 * t.uTransStride + (unsigned int)t.iTransAt;
-                const unsigned int a1 = f1 * t.uTransStride + (unsigned int)t.iTransAt;
-                for (int c = 0; c < 3; ++c)
-                {
-                    const float v0 = U16(t.pTrans, a0 + c), v1 = U16(t.pTrans, a1 + c);
-                    b.afPos[c] = t.afOffset[c] + t.afScale[c] * (v0 + (v1 - v0) * k);
-                }
-            }
-            else
-            {
-                memcpy(b.afPos, t.afOffset, sizeof(b.afPos));
-            }
-            if (t.pRot)
-            {
-                const unsigned int a0 = f0 * t.uRotStride + (unsigned int)t.iRotAt;
-                const unsigned int a1 = f1 * t.uRotStride + (unsigned int)t.iRotAt;
-                float afQ0[4], afQ1[4];
-                for (int c = 0; c < 4; ++c)
-                {
-                    afQ0[c] = (float)(short)U16(t.pRot, a0 + c);
-                    afQ1[c] = (float)(short)U16(t.pRot, a1 + c);
-                }
-                NormalizeQuat(afQ0);
-                NormalizeQuat(afQ1);
-                Slerp(afQ0, afQ1, k, b.afQuat);
-            }
-            else if (t.bDefRot)
-            {
-                for (int c = 0; c < 4; ++c)
-                {
-                    b.afQuat[c] = (float)t.asDefRot[c];
-                }
-                NormalizeQuat(b.afQuat);
-            }
-            if (t.pVis)
-            {
-                b.bVisible = ((t.pVis[f0 >> 3] >> (f0 & 7)) & 1) == 1;
-            }
-            Compose(b.afPos, b.afQuat, b.afScale, &b.kRest);
+            SampleTrack(a.pTracks[i], f0, f1, k, pLocal[iBone]);
         }
     }
     memset(kInstance.pucDone, 0, kModel.uBones ? kModel.uBones : 1);
@@ -801,7 +845,51 @@ bool MeshShown(const Instance& kInstance, const Mesh& kMesh, int iState)
 
 bool SelectionShown()
 {
-    return siMarker >= 0 && spStart && siSelected >= 0 && FocCampaign::Discovered(*spStart, (unsigned int)siSelected);
+    return siMarker >= 0 && spStart && siSelected >= 0 && GalacticMarkers::Discovered((unsigned int)siSelected);
+}
+
+void SyncKnowledge()
+{
+    if (!GalacticFog::Running())
+    {
+        return;
+    }
+    bool bChanged = !sbSynced;
+    for (unsigned int i = 0; i < suInstances; ++i)
+    {
+        Instance& kInstance = spInstances[i];
+        if (kInstance.iPlanet < 0)
+        {
+            continue;
+        }
+        const unsigned int uPlanet = (unsigned int)kInstance.iPlanet;
+        const char* const pcPlanet = FocDatabase::Name(spStart->akPlanets[uPlanet].uType);
+        const bool bDiscovered = kInstance.bBackground || GalacticMarkers::Discovered(uPlanet);
+        const bool bOwnerKnown = GalacticMarkers::OwnerKnown(uPlanet);
+        const int iApparentOwner = GalacticMarkers::ApparentOwner(uPlanet);
+        if (!kInstance.bModelLogged && !bDiscovered && kInstance.pModel->abAlt[2])
+        {
+            kInstance.bModelLogged = true;
+            LOG(LogEaw, Inform, "scene: %s model alt2 %s", pcPlanet, kInstance.pModel->acName);
+        }
+        if (sbSynced && bDiscovered && !kInstance.bDiscovered)
+        {
+            LOG(LogEaw, Inform, "scene: %s model switch frame %u mode %u", pcPlanet, GalacticClock::SyncFrame(),
+                GalacticClock::ModeFrame());
+        }
+        bChanged = bChanged || bDiscovered != kInstance.bDiscovered || bOwnerKnown != kInstance.bOwnerKnown ||
+                   iApparentOwner != kInstance.iApparentOwner;
+        kInstance.bDiscovered = bDiscovered;
+        kInstance.bOwnerKnown = bOwnerKnown;
+        kInstance.iApparentOwner = iApparentOwner;
+    }
+    sbSynced = true;
+    if (bChanged)
+    {
+        LOG(LogEaw, Inform, "galactic knowledge changed (frame %u), refreshing the map colours",
+            GalacticClock::SyncFrame());
+        GalacticScene::RefreshOwners();
+    }
 }
 
 void OrientSelection(Instance& kInstance)
@@ -1288,6 +1376,7 @@ bool GalacticScene::Build(const FocCampaign::Start& kStart)
     sfClock = 0.0f;
     siSelected = -1;
     siMarker = -1;
+    sbSynced = false;
     spStart = &kStart;
     suModelCap = kStart.uPlanets + 1 + kExtraModels;
     spModels = new Model[suModelCap];
@@ -1479,6 +1568,7 @@ void GalacticScene::Update(float fDeltaSeconds)
     {
         return;
     }
+    SyncKnowledge();
     sfClock = fmodf(sfClock + fDeltaSeconds, kClockWrap);
     GalacticRoutes::Update(fDeltaSeconds);
     const float fAdvances = StationAdvance((double)fDeltaSeconds);
@@ -1574,6 +1664,18 @@ void GalacticScene::RefreshOwners()
     GalacticMarkers::Refresh();
     GalacticRoutes::Refresh(*spStart);
     TintSelection();
+}
+
+bool GalacticScene::HasAlt(unsigned int uPlanet, int iAlt)
+{
+    for (unsigned int i = 0; i < suInstances; ++i)
+    {
+        if (spInstances[i].iPlanet == (int)uPlanet)
+        {
+            return iAlt >= 0 && (unsigned int)iAlt < kAltStates && spInstances[i].pModel->abAlt[iAlt];
+        }
+    }
+    return false;
 }
 
 int GalacticScene::GetSelected()
@@ -1835,4 +1937,59 @@ RedTexture* GalacticScene::Portrait(unsigned int uPlanet, unsigned int uSize)
     k.bDrawn = false;
     k.bLogged = false;
     return pTexture;
+}
+
+bool GalacticScene::SkinPose(const FocAlo::Model& kAlo, const FocAla::Anim* pAnim, const int* aiTrackBones,
+                             float fSeconds, GalacticMath::Matrix* akSkin)
+{
+    if (kAlo.uBones > kMaxSkinBones)
+    {
+        return false;
+    }
+    for (unsigned int i = 0; i < kAlo.uBones; ++i)
+    {
+        Bone& b = sakSkinRest[i];
+        GalacticMath::Identity(&b.kRest);
+        memcpy(b.kRest.m, kAlo.pBones[i].afMatrix, sizeof(kAlo.pBones[i].afMatrix));
+        b.iParent = kAlo.pBones[i].iParent;
+        b.bVisible = kAlo.pBones[i].bVisible;
+        Decompose(b.kRest, b.afPos, b.afQuat, b.afScale);
+        sakSkinPose[i] = b;
+    }
+    if (pAnim && aiTrackBones && pAnim->uFrames && pAnim->fFps > 0.0f)
+    {
+        const float fLast = (float)(pAnim->uFrames - 1);
+        const float f = fminf(fmaxf(fSeconds * pAnim->fFps, 0.0f), fLast);
+        const unsigned int f0 = (unsigned int)floorf(f);
+        const unsigned int f1 = f0 + 1 < pAnim->uFrames ? f0 + 1 : f0;
+        const float k = f - floorf(f);
+        for (unsigned int i = 0; i < pAnim->uTracks; ++i)
+        {
+            const int iBone = aiTrackBones[i];
+            if (iBone >= 0 && (unsigned int)iBone < kAlo.uBones)
+            {
+                SampleTrack(pAnim->pTracks[i], f0, f1, k, sakSkinPose[iBone]);
+            }
+        }
+    }
+    Model kRest;
+    memset(&kRest, 0, sizeof(kRest));
+    kRest.uBones = kAlo.uBones;
+    Model kPosed = kRest;
+    kRest.pBones = sakSkinRest;
+    kPosed.pBones = sakSkinPose;
+    unsigned char aucRest[kMaxSkinBones] = {};
+    unsigned char aucPose[kMaxSkinBones] = {};
+    for (unsigned int i = 0; i < kAlo.uBones; ++i)
+    {
+        BindWorld(kRest, i, sakSkinRestWorld, aucRest);
+        BindWorld(kPosed, i, sakSkinPoseWorld, aucPose);
+    }
+    for (unsigned int i = 0; i < kAlo.uBones; ++i)
+    {
+        Matrix kInverse;
+        InverseAffine(sakSkinRestWorld[i], &kInverse);
+        GalacticMath::Multiply(sakSkinPoseWorld[i], kInverse, &akSkin[i]);
+    }
+    return true;
 }

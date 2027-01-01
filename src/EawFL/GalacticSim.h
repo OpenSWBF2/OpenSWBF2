@@ -35,6 +35,8 @@ enum CommandKind
     kCmdLaunch,
     kCmdLaunchHere,
     kCmdGroundLayout,
+    kCmdAbilityPrepare,
+    kCmdAbilityExecute,
     kCmdKinds
 };
 
@@ -87,7 +89,6 @@ struct SimObject
     unsigned int uPlanet;
     unsigned int uKind;
     bool bAlive;
-    int iReturnFrame;
     unsigned int uFleet;
     unsigned int uPrevMember;
     unsigned int uNextMember;

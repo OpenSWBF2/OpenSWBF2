@@ -5,6 +5,16 @@
 
 class RedTexture;
 
+namespace FocAlo
+{
+struct Model;
+}
+
+namespace FocAla
+{
+struct Anim;
+}
+
 namespace GalacticScene
 {
 struct Stats
@@ -25,6 +35,7 @@ const Stats& GetStats();
 
 void SetSelected(int iPlanet);
 void RefreshOwners();
+bool HasAlt(unsigned int uPlanet, int iAlt);
 int GetSelected();
 const GalacticMath::Matrix& ViewProjection();
 bool PlanetBounds(float afMin[2], float afMax[2]);
@@ -35,4 +46,7 @@ int AddModel(const char* pcName);
 void DrawModel(int iModel, const GalacticMath::Matrix& kRoot, const float afTeam[3]);
 float PlanetExtentX(unsigned int uPlanet);
 RedTexture* Portrait(unsigned int uPlanet, unsigned int uSize);
+const unsigned int kSkinBones = 32;
+bool SkinPose(const FocAlo::Model& kAlo, const FocAla::Anim* pAnim, const int* aiTrackBones, float fSeconds,
+              GalacticMath::Matrix* akSkin);
 }

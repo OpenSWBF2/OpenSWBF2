@@ -9,6 +9,8 @@
 #include "EawFL/GalacticClock.h"
 #include "EawFL/GalacticEconomy.h"
 #include "EawFL/GalacticFleets.h"
+#include "EawFL/GalacticFog.h"
+#include "EawFL/GalacticHeroes.h"
 #include "EawFL/GalacticProduction.h"
 #include "EawFL/GalacticScoring.h"
 #include "EawFL/GalacticSim.h"
@@ -24,7 +26,7 @@ using GalacticConflicts::kMaxConflicts;
 using GalacticConflicts::kMaxSettled;
 
 const char* const kapcLayers[] = {"space", "land"};
-const int kDefaultCorruption = 3;
+using GalacticTypes::kDefaultCorruption;
 const char* const kapcAdmissions[] = {"arrival", "production", "liftoff", "landing", "raid", "readmit"};
 
 struct Settled
@@ -715,12 +717,18 @@ void Die(unsigned int uObject, int iKiller, unsigned int uPlanet, bool bPaid)
     {
         PayBounty(uObject, iKiller, uPlanet);
     }
+    if (GalacticAutoResolve::NamedHero(uScoring))
+    {
+        EawLog("galactic hero killed %u %s", uObject, FocDatabase::Name(uScoring));
+        GalacticHeroes::Schedule(uObject, uPlanet, 0.0f, iKiller);
+    }
     kObject.bAlive = false;
     GalacticSim::DropLayout(uObject);
     if (kObject.uFleet != GalacticFleets::kNoFleet)
     {
         GalacticFleets::Remove(kObject.uFleet, uObject);
     }
+    GalacticFog::RemoveSourcesOf(uObject);
     if (kObject.uKind == FocCampaign::kForceGroundStructure)
     {
         GalacticSim::RefreshGroundBase(kObject.uPlanet);
@@ -731,11 +739,6 @@ void Die(unsigned int uObject, int iKiller, unsigned int uPlanet, bool bPaid)
     GalacticVictory::HeroKilled(uObject, iKiller);
     EawLog("galactic event story_defeat %s %s planet %s", FocDatabase::Name(kObject.uType), FocDatabase::Name(uScoring),
            GalacticSim::PlanetName(uPlanet));
-    if (GalacticAutoResolve::NamedHero(uScoring))
-    {
-        kObject.iReturnFrame = -1;
-        EawLog("galactic hero killed %u %s", uObject, FocDatabase::Name(uScoring));
-    }
     spState->bChanged = true;
 }
 
@@ -921,6 +924,7 @@ void SpaceOutcome(BattleRecord& kRecord, unsigned int uIndex)
             kFleet.iDest = -1;
             kFleet.iDestinationSlot = -1;
             kFleet.iPendingAbility = -1;
+            kFleet.iPendingSpot = -1;
         }
     }
     kRecord.iRetreating = kOutcome.bRetreat ? iLoser : -1;

@@ -706,6 +706,33 @@ void GalacticVictory::Superweapon(int iPlayer)
     Latch(kSuperweaponDestruction, iPlayer, 5);
 }
 
+void GalacticVictory::HeroReturned(unsigned int uObject)
+{
+    if (!spState || uObject >= GalacticSim::Objects())
+    {
+        return;
+    }
+    const GalacticSim::SimObject& kObject = GalacticSim::ObjectAt(uObject);
+    const Object uCompany = FactionType(kObject.iOwner, "Faction_Leader_Company");
+    const Object uLeader = uCompany != FocDatabase::kNone ? FirstListed(uCompany, "Company_Units") : FocDatabase::kNone;
+    const Object uGroup = kObject.uCarries != FocDatabase::kNone ? kObject.uCarries : kObject.uType;
+    if (uLeader == FocDatabase::kNone || (kObject.uType != uLeader && uGroup != uCompany))
+    {
+        return;
+    }
+    for (unsigned int i = 0; i < spState->uDead; ++i)
+    {
+        if (spState->akDead[i].uType == uLeader && spState->akDead[i].iOwner == kObject.iOwner)
+        {
+            memmove(&spState->akDead[i], &spState->akDead[i + 1], (spState->uDead - i - 1) * sizeof(DeadLeader));
+            --spState->uDead;
+            EawLog("galactic victory leader returned %s owner %s, dead leaders %u", FocDatabase::Name(uLeader),
+                   PlayerName(kObject.iOwner), spState->uDead);
+            return;
+        }
+    }
+}
+
 void GalacticVictory::HeroKilled(unsigned int uObject, int iKiller)
 {
     if (!spState || uObject >= GalacticSim::Objects())

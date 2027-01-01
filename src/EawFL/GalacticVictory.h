@@ -30,6 +30,7 @@ void Leader();
 void Credits(int iPlayer);
 void Superweapon(int iPlayer);
 void HeroKilled(unsigned int uObject, int iKiller);
+void HeroReturned(unsigned int uObject);
 void Latch(unsigned int uKind, int iPlayer, unsigned int uFrames);
 void Wait();
 void ReleaseWait(bool bEvaluate);

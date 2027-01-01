@@ -34,6 +34,9 @@ struct Spot
     unsigned int uIndex;
     int iFleet;
     float afRect[4];
+    bool bLocked;
+    unsigned int uActor;
+    const char* pcReason;
 };
 
 bool Build();

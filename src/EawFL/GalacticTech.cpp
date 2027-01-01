@@ -8,8 +8,12 @@
 #include "EawFL/EawCore.h"
 #include "EawFL/GalacticClock.h"
 #include "EawFL/GalacticEconomy.h"
+#include "EawFL/GalacticFleets.h"
+#include "EawFL/GalacticFog.h"
+#include "EawFL/GalacticHeroes.h"
 #include "EawFL/GalacticProduction.h"
 #include "EawFL/GalacticRandom.h"
+#include "EawFL/GalacticScoring.h"
 #include "EawFL/GalacticSim.h"
 #include "EawFL/GalacticTypes.h"
 #include "EawFL/JsMath.h"
@@ -351,13 +355,23 @@ bool Vigilant(unsigned int uPlanet, Object uType)
     return bGeneric;
 }
 
-void Leave(unsigned int uHero, float fSeconds)
+int Leave(unsigned int uHero, float fSeconds)
 {
+    const bool bScheduled = GalacticHeroes::Schedule(uHero, GalacticSim::ObjectAt(uHero).uPlanet, fSeconds, -1);
     GalacticSim::SimObject& kObject = GalacticSim::EditObject(uHero);
     kObject.bAlive = false;
     GalacticSim::DropLayout(uHero);
-    const long long iReturn = (long long)GalacticClock::ModeFrame() + GalacticProduction::Frames(fSeconds);
-    kObject.iReturnFrame = iReturn > 2147483647LL ? 2147483647 : (int)iReturn;
+    if (kObject.uFleet != GalacticFleets::kNoFleet)
+    {
+        GalacticFleets::Remove(kObject.uFleet, uHero);
+        GalacticFleets::Sweep();
+    }
+    GalacticFog::RemoveSourcesOf(uHero);
+    GalacticScoring::UnitDestroyed(uHero, kObject.uType, kObject.iOwner, -1, kObject.uPlanet);
+    const Object uScoring = kObject.uCarries != kNone ? kObject.uCarries : kObject.uType;
+    EawLog("galactic event story_defeat %s %s planet %s", FocDatabase::Name(kObject.uType), FocDatabase::Name(uScoring),
+           PlanetName(kObject.uPlanet));
+    return bScheduled ? GalacticHeroes::At(GalacticHeroes::Count() - 1).iDueFrame : -1;
 }
 
 Object SlicerTypeFor(int iPlayer)
@@ -484,12 +498,6 @@ bool GalacticTech::CanSlice(unsigned int uHero, unsigned int uPlanet)
     return ActorOf(uHero, &kActor) && CanSliceFor(kActor, uPlanet);
 }
 
-unsigned int GalacticTech::Options(unsigned int uHero, unsigned int uPlanet, SliceOption* pOut, unsigned int uMax)
-{
-    Actor kActor;
-    return ActorOf(uHero, &kActor) ? OptionsFor(kActor, uPlanet, pOut, uMax) : 0;
-}
-
 unsigned int GalacticTech::TypeOptions(int iPlayer, Object uType, unsigned int uPlanet, SliceOption* pOut,
                                        unsigned int uMax)
 {
@@ -532,6 +540,7 @@ bool GalacticTech::Prepare(int iPlayer, unsigned int uHero, unsigned int uPlanet
     kOffer.fRespawn = RespawnRoll(kActor.iOwner, SlicerAbility(kActor.uType));
     kOffer.bOnly = kOffer.uRows == 1;
     kOffer.bOpen = kOffer.uRows > 0;
+    ++kOffer.uSerial;
     EawLog("galactic slice open %s hero %u %s rows %u respawn %.9g only %d", PlayerName(kActor.iOwner), uHero,
            PlanetName(uPlanet), kOffer.uRows, kOffer.fRespawn, kOffer.bOnly ? 1 : 0);
     GalacticSim::Emit("slice_open");
@@ -569,9 +578,9 @@ bool GalacticTech::ExecuteSlice(int iIssuer, unsigned int uHero, unsigned int uP
     kOffer.bOpen = false;
     if (Vigilant(uPlanet, kActor.uType))
     {
-        Leave(uHero, 0.0f);
+        const int iReturn = Leave(uHero, 0.0f);
         EawLog("galactic slice %s hero %u %s %s vigilance return %d", PlayerName(iPlayer), uHero,
-               PlanetName(uPlanet), FocDatabase::Name(kRow.uType), GalacticSim::ObjectAt(uHero).iReturnFrame);
+               PlanetName(uPlanet), FocDatabase::Name(kRow.uType), iReturn);
         GalacticSim::Emit("slice");
         return false;
     }
@@ -599,10 +608,10 @@ bool GalacticTech::ExecuteSlice(int iIssuer, unsigned int uHero, unsigned int uP
             GalacticEconomy::AdjustCredits(iPlayer, -kRow.fCost);
         }
     }
-    Leave(uHero, fTime);
+    const int iReturn = Leave(uHero, fTime);
     EawLog("galactic slice %s hero %u %s %s %s kind %d credits %.9g return %d", PlayerName(iPlayer), uHero,
            PlanetName(uPlanet), FocDatabase::Name(kRow.uType), bSuccess ? "success" : "failure", iKind,
-           GalacticSim::Player((unsigned int)iPlayer).fCredits, GalacticSim::ObjectAt(uHero).iReturnFrame);
+           GalacticSim::Player((unsigned int)iPlayer).fCredits, iReturn);
     GalacticSim::Emit("slice");
     return bSuccess;
 }

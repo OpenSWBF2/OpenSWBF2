@@ -9,6 +9,7 @@
 #include "EawFL/GalacticClock.h"
 #include "EawFL/GalacticEconomy.h"
 #include "EawFL/GalacticFleets.h"
+#include "EawFL/GalacticFog.h"
 #include "EawFL/GalacticProduction.h"
 #include "EawFL/GalacticScoring.h"
 #include "EawFL/GalacticSim.h"
@@ -650,6 +651,8 @@ void GalacticPolitics::Service(unsigned int uPlanet)
         GalacticSim::ClearLayout(uPlanet);
         GalacticEconomy::Rebind(uPlanet, iOldOwner, kPlanet.iOwner);
         GalacticEconomy::RefreshCaps();
+        GalacticProduction::RefreshTechPrice(uPlanet, true, false);
+        GalacticFog::OwnerChanged(uPlanet, iOldOwner, kPlanet.iOwner);
         EawLog("galactic event story_conquer %s owner %s", PlanetName(uPlanet), PlayerName(kPlanet.iOwner));
         GalacticSim::OwnerChanged();
         EawLog("galactic owner %s %s -> %s sync %u mode %u", PlanetName(uPlanet), PlayerName(iOldOwner),

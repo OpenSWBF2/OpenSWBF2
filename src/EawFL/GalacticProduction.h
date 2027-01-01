@@ -77,6 +77,7 @@ Gate Admit(int iPlayer, unsigned int uPlanet, FocDatabase::Object uType, Domain 
 float Price(int iPlayer, unsigned int uPlanet, FocDatabase::Object uType);
 float Seconds(int iPlayer, unsigned int uPlanet, FocDatabase::Object uType);
 int Frames(float fSeconds);
+int PlaceObject(unsigned int uPlanet, int iOwner, FocDatabase::Object uType);
 int PopulationCap(int iPlayer);
 int PopulationUsed(int iPlayer);
 unsigned int Offers(int iPlayer, unsigned int uPlanet, Domain eDomain, Offer* pOut, unsigned int uMax);
@@ -99,6 +100,7 @@ bool PlanetRestricts(unsigned int uPlanet, FocDatabase::Object uType);
 bool IsStealth(FocDatabase::Object uType);
 bool IsBuiltOnGround(FocDatabase::Object uType);
 float TechPriceMultiplier(int iPlayer);
+void RefreshTechPrice(unsigned int uPlanet, bool bOwnership, bool bRemove);
 int GroundBaseLevel(unsigned int uPlanet, int iPlayer);
 
 bool Unlocked(int iPlayer, FocDatabase::Object uType);

@@ -27,6 +27,182 @@ struct Window
 
 Window skWindow;
 
+const unsigned int kMaxGambling = 256;
+const unsigned int kPlanetGamble = 0x80000000u;
+const unsigned int kMaxGambleFrames = 32767;
+const float kMaxGambleModifier = 65536.0f;
+
+struct Gamble
+{
+    unsigned int uSource;
+    unsigned int uPlanet;
+    Object uType;
+    unsigned int uDeadline;
+    int iPlanetOwner;
+    float fIncome;
+    bool bScheduled;
+};
+
+struct GambleData
+{
+    float fChance;
+    float fMin;
+    float fMax;
+    unsigned int uFrames;
+};
+
+struct Gambling
+{
+    unsigned int uRows;
+    unsigned int uRefused;
+    unsigned int uSamples;
+    bool bFull;
+    Gamble akRows[kMaxGambling];
+    Gamble akNext[kMaxGambling];
+};
+
+Gambling* spGambling;
+
+float BasicOf(const GalacticSim::SimPlanet& kPlanet)
+{
+    return FocDatabase::GetFloat(kPlanet.uType,
+                                 kPlanet.bDestroyed ? "Planet_Destroyed_Credit_Value" : "Planet_Credit_Value", 0.0f);
+}
+
+template <typename F>
+void ForEachGamble(unsigned int uPlanet, F fn)
+{
+    for (unsigned int i = 0; spGambling && i < spGambling->uRows; ++i)
+    {
+        if (spGambling->akRows[i].uPlanet == uPlanet)
+        {
+            fn(spGambling->akRows[i]);
+        }
+    }
+}
+
+bool AutomaticStyle(FocDatabase::Node uAbility)
+{
+    char acStyle[64];
+    const char* const pcStyle = GalacticTypes::NodeValue(uAbility, "Activation_Style");
+    FocNumbers::Trim(pcStyle ? pcStyle : "", acStyle, sizeof(acStyle));
+    return !acStyle[0] || GalacticTypes::SameName(acStyle, "Galactic_Automatic") ||
+           GalacticTypes::SameName(acStyle, "Global_Automatic");
+}
+
+bool GambleOf(Object uType, GambleData* pOut, bool bLog)
+{
+    bool bFound = false;
+    bool bRefused = false;
+    GalacticTypes::ForEachMemberAbility(uType, "Planet_Income_Gambling_Ability", true, [&](FocDatabase::Node uAbility) {
+        if (bFound || !FocNumbers::ParseBool(GalacticTypes::NodeValue(uAbility, "Initially_Enabled"), true) ||
+            !AutomaticStyle(uAbility))
+        {
+            return;
+        }
+        bFound = true;
+        const float fChance = GalacticTypes::NodeFloat(uAbility, "Chance_To_Win", 0.0f);
+        const float fMin = GalacticTypes::NodeFloat(uAbility, "Min_Income_Modifier", 0.0f);
+        const float fMax = GalacticTypes::NodeFloat(uAbility, "Max_Income_Modifier", 0.0f);
+        const float fSeconds = GalacticTypes::NodeFloat(uAbility, "Evaluation_Interval_In_Secs", 0.0f);
+        pOut->fChance = fChance >= 0.0f && fChance <= 1.0f ? fChance : 0.0f;
+        pOut->fMin = fMin >= -1.0f && fMin <= 0.0f ? fMin : 0.0f;
+        pOut->fMax = fMax >= 0.0f ? fMax : 0.0f;
+        const double dFrames = fSeconds > 0.0f ? JsMath::RoundHalfAway((double)fSeconds * GalacticClock::kLogicFps) : 0.0;
+        if (pOut->fMax > kMaxGambleModifier || dFrames > (double)kMaxGambleFrames)
+        {
+            bRefused = true;
+            if (bLog)
+            {
+                EawLog("galactic gambling: %s max modifier %.9g (limit %.9g) or interval %.9g s (limit %u frames) out "
+                       "of range, source ignored",
+                       FocDatabase::Name(uType), pOut->fMax, kMaxGambleModifier, fSeconds, kMaxGambleFrames);
+            }
+            return;
+        }
+        pOut->uFrames = (unsigned int)dFrames;
+    });
+    return bFound && !bRefused;
+}
+
+void Sample(Gamble& kRow, const GambleData& kData, unsigned int uMode)
+{
+    const GalacticSim::SimPlanet& kPlanet = GalacticSim::Planet(kRow.uPlanet);
+    const unsigned int uWin = GalacticRandom::Next();
+    const unsigned int uFactor = GalacticRandom::Next();
+    const double dUnit = (double)uWin / 32767.0;
+    const bool bWon = dUnit < (double)kData.fChance;
+    const float fLow = bWon ? 0.0f : kData.fMin;
+    const float fHigh = bWon ? kData.fMax : 0.0f;
+    const float fModifier = Fround(fLow + Fround(Fround(fHigh - fLow) * Fround((double)uFactor / 32767.0)));
+    const float fBasic = BasicOf(kPlanet);
+    kRow.fIncome = Fround(fBasic * fModifier);
+    ++spGambling->uSamples;
+    EawLog("galactic gambling sample %s %s source %u frame %u win %u factor %u unit %.9g chance %.9g %s modifier %.9g "
+           "basic %.9g income %.9g draws %u",
+           GalacticSim::PlanetName(kRow.uPlanet), FocDatabase::Name(kRow.uType), kRow.uSource, uMode, uWin, uFactor,
+           dUnit, kData.fChance, bWon ? "won" : "lost", fModifier, fBasic, kRow.fIncome, GalacticRandom::Draws());
+}
+
+void Gather(unsigned int uSource, unsigned int uPlanet, Object uType, int iSourceOwner, bool bPlanetSource,
+            const GambleData& kData, unsigned int uMode, unsigned int* puNext)
+{
+    if (*puNext >= kMaxGambling)
+    {
+        ++spGambling->uRefused;
+        if (!spGambling->bFull)
+        {
+            spGambling->bFull = true;
+            EawLog("galactic gambling: the source table is full (%u), %s at %s refused", kMaxGambling,
+                   FocDatabase::Name(uType), GalacticSim::PlanetName(uPlanet));
+        }
+        return;
+    }
+    const Gamble* pOld = 0;
+    for (unsigned int i = 0; i < spGambling->uRows && !pOld; ++i)
+    {
+        pOld = spGambling->akRows[i].uSource == uSource ? &spGambling->akRows[i] : 0;
+    }
+    Gamble kRow = {uSource, uPlanet, uType, 0xFFFFFFFFu, -1, 0.0f, false};
+    if (pOld)
+    {
+        kRow = *pOld;
+    }
+    else
+    {
+        EawLog("galactic gambling source %s %s source %u interval %u chance %.9g min %.9g max %.9g",
+               GalacticSim::PlanetName(uPlanet), FocDatabase::Name(uType), uSource, kData.uFrames, kData.fChance,
+               kData.fMin, kData.fMax);
+    }
+    const int iOwner = GalacticSim::Planet(uPlanet).iOwner;
+    if (pOld && !bPlanetSource && kRow.uPlanet == uPlanet && kRow.iPlanetOwner != iOwner &&
+        (kRow.iPlanetOwner < 0 || kRow.iPlanetOwner == iSourceOwner))
+    {
+        kRow.fIncome = 0.0f;
+    }
+    if (kRow.uPlanet != uPlanet)
+    {
+        kRow.fIncome = 0.0f;
+        kRow.uPlanet = uPlanet;
+    }
+    kRow.iPlanetOwner = iOwner;
+    kRow.uType = uType;
+    if (kData.uFrames && !kRow.bScheduled)
+    {
+        kRow.uDeadline = (unsigned int)GalacticRandom::Integer((double)uMode, (double)uMode + (double)kData.uFrames);
+        kRow.bScheduled = true;
+        EawLog("galactic gambling schedule %s %s source %u frame %u deadline %u draws %u",
+               GalacticSim::PlanetName(uPlanet), FocDatabase::Name(uType), uSource, uMode, kRow.uDeadline,
+               GalacticRandom::Draws());
+    }
+    if (kRow.bScheduled && uMode >= kRow.uDeadline)
+    {
+        Sample(kRow, kData, uMode);
+        kRow.uDeadline = uMode + kData.uFrames;
+    }
+    spGambling->akNext[(*puNext)++] = kRow;
+}
+
 bool Neutral(Object uFaction)
 {
     return uFaction != kNone && FocDatabase::GetBool(uFaction, "Is_Neutral", false);
@@ -43,11 +219,6 @@ Object FactionOf(int iPlayer)
     return iPlayer >= 0 && (unsigned int)iPlayer < GalacticSim::Players()
                ? GalacticSim::Player((unsigned int)iPlayer).uFaction
                : kNone;
-}
-
-float GamblingIncome(unsigned int, float)
-{
-    return 0.0f;
 }
 
 float SiphonedIncome(unsigned int, float)
@@ -89,12 +260,6 @@ float AlignmentIncome(Object uPlanetType, Object uFaction, float fBasic)
     return fPenalty > 0.0f ? -fPenalty : 0.0f;
 }
 
-float BasicOf(const GalacticSim::SimPlanet& kPlanet)
-{
-    return FocDatabase::GetFloat(kPlanet.uType,
-                                 kPlanet.bDestroyed ? "Planet_Destroyed_Credit_Value" : "Planet_Credit_Value", 0.0f);
-}
-
 int PoliticalOf(const GalacticSim::SimPlanet& kPlanet)
 {
     return kPlanet.iControlPlayer >= 0 ? kPlanet.iControlPlayer : kPlanet.iOwner;
@@ -102,7 +267,7 @@ int PoliticalOf(const GalacticSim::SimPlanet& kPlanet)
 
 float BaseIncome(unsigned int uPlanet, const GalacticSim::SimPlanet& kPlanet, float fBasic)
 {
-    return Fround(Fround(fBasic * kPlanet.fBlackMarket) + GamblingIncome(uPlanet, fBasic));
+    return Fround(fBasic * kPlanet.fBlackMarket);
 }
 
 float PoliticalIncome(const GalacticSim::SimPlanet& kPlanet, Object uPolitical, float fBasic)
@@ -174,16 +339,37 @@ float TradeIncome(unsigned int uPlanet, int iPolitical, float fBasic)
     return Fround(fBasic * fFactor);
 }
 
-float StructureIncome(unsigned int uPlanet, Object uPlanetType, float fBasic)
+template <typename F>
+void ForEachPlanetIncomeAbility(const GalacticSim::SimPlanet& kPlanet, F fn)
 {
-    const bool bMining = MiningColony(uPlanetType);
+    if (!kPlanet.bDestroyed)
+    {
+        GalacticTypes::ForEachOwnAbility(kPlanet.uType, "Planet_Income_Bonus_Ability", fn);
+    }
+}
+
+float StructureIncome(unsigned int uPlanet, const GalacticSim::SimPlanet& kPlanet, float fBasic)
+{
+    const bool bMining = MiningColony(kPlanet.uType);
     float fTotal = 0.0f;
+    ForEachPlanetIncomeAbility(kPlanet, [&](FocDatabase::Node uAbility) {
+        fTotal = Fround(fTotal + AbilityIncome(uAbility, fBasic, bMining));
+    });
     ForEachIncomeObject(uPlanet, [&](unsigned int, Object uType) {
         GalacticTypes::ForEachMemberAbility(uType, "Planet_Income_Bonus_Ability", true, [&](FocDatabase::Node uAbility) {
             fTotal = Fround(fTotal + AbilityIncome(uAbility, fBasic, bMining));
         });
     });
+    ForEachGamble(uPlanet, [&](const Gamble& kRow) { fTotal = Fround(fTotal + kRow.fIncome); });
     return fTotal;
+}
+
+bool FacilityText(FocDatabase::Node uAbility)
+{
+    const char* const pcSource = GalacticTypes::NodeValue(uAbility, "Specific_Mod_Source_Text");
+    char acSource[64];
+    FocNumbers::Trim(pcSource ? pcSource : "", acSource, sizeof(acSource));
+    return strcmp(acSource, "TEXT_ECONOMY_MINING_FACILITIES") == 0;
 }
 
 float PlanetGrossOf(unsigned int uPlanet, bool bCommit)
@@ -210,7 +396,7 @@ float PlanetGrossOf(unsigned int uPlanet, bool bCommit)
     }
     fTotal = Fround(fTotal + fPolitical);
     fTotal = Fround(fTotal + TradeIncome(uPlanet, iPolitical, fBasic));
-    fTotal = Fround(fTotal + StructureIncome(uPlanet, uType, fBasic));
+    fTotal = Fround(fTotal + StructureIncome(uPlanet, kPlanet, fBasic));
     return fTotal;
 }
 
@@ -267,8 +453,22 @@ void Reroll()
 }
 }
 
-void GalacticEconomy::Begin()
+bool GalacticEconomy::Begin()
 {
+    End();
+    spGambling = (Gambling*)EawAlloc(sizeof(Gambling));
+    if (!spGambling)
+    {
+        EawLog("galactic gambling: out of memory for the source table (%u bytes)", (unsigned int)sizeof(Gambling));
+        return false;
+    }
+    memset(spGambling, 0, sizeof(Gambling));
+    GambleData kData;
+    const unsigned int uTypes = FocDatabase::Count(FocDatabase::GameObjects);
+    for (unsigned int i = 0; i < uTypes; ++i)
+    {
+        GambleOf(FocDatabase::At(FocDatabase::GameObjects, i), &kData, true);
+    }
     const double dFrames =
         JsMath::RoundHalfAway((double)GalacticSim::TheConstants().fFiscalSeconds * GalacticClock::kLogicFps);
     skWindow.uFrames = dFrames < 1.0 ? 1u : (dFrames > 1.0e9 ? 1000000000u : (unsigned int)dFrames);
@@ -277,6 +477,66 @@ void GalacticEconomy::Begin()
     skWindow.uNumber = 1;
     EawLog("galactic fiscal window: %u frames, start %u end %u cycle %u, AI credit multiplier %.9g", skWindow.uFrames,
            skWindow.uStart, skWindow.uEnd, skWindow.uNumber, GalacticSim::Start().kDifficulty.fCreditMultiplier);
+    return true;
+}
+
+void GalacticEconomy::End()
+{
+    if (!spGambling)
+    {
+        return;
+    }
+    EawLog("galactic gambling end: sources %u/%u samples %u refused %u", spGambling->uRows, kMaxGambling,
+           spGambling->uSamples, spGambling->uRefused);
+    EawFree(spGambling);
+    spGambling = 0;
+}
+
+void GalacticEconomy::ServiceGambling()
+{
+    if (!spGambling)
+    {
+        return;
+    }
+    const unsigned int uMode = GalacticClock::ModeFrame();
+    unsigned int uNext = 0;
+    GambleData kData;
+    const unsigned int uObjects = GalacticSim::Objects();
+    const unsigned int uPlanets = GalacticSim::Planets();
+    for (unsigned int i = 0; i < uObjects; ++i)
+    {
+        const GalacticSim::SimObject& kObject = GalacticSim::ObjectAt(i);
+        const Object uType = kObject.uCarries != kNone ? kObject.uCarries : kObject.uType;
+        if (kObject.bAlive && kObject.uPlanet < uPlanets && GambleOf(uType, &kData, false))
+        {
+            Gather(i, kObject.uPlanet, uType, kObject.iOwner, false, kData, uMode, &uNext);
+        }
+    }
+    for (unsigned int p = 0; p < uPlanets; ++p)
+    {
+        const GalacticSim::SimPlanet& kPlanet = GalacticSim::Planet(p);
+        if (!kPlanet.bBackground && !kPlanet.bDestroyed && GambleOf(kPlanet.uType, &kData, false))
+        {
+            Gather(kPlanetGamble | p, p, kPlanet.uType, kPlanet.iOwner, true, kData, uMode, &uNext);
+        }
+    }
+    for (unsigned int i = 0; i < spGambling->uRows; ++i)
+    {
+        const Gamble& kOld = spGambling->akRows[i];
+        bool bKept = false;
+        for (unsigned int n = 0; n < uNext && !bKept; ++n)
+        {
+            bKept = spGambling->akNext[n].uSource == kOld.uSource;
+        }
+        if (!bKept)
+        {
+            EawLog("galactic gambling source ended %s %s source %u frame %u", GalacticSim::PlanetName(kOld.uPlanet),
+                   FocDatabase::Name(kOld.uType), kOld.uSource, uMode);
+        }
+    }
+    spGambling->bFull = uNext >= kMaxGambling && spGambling->bFull;
+    memcpy(spGambling->akRows, spGambling->akNext, uNext * sizeof(Gamble));
+    spGambling->uRows = uNext;
 }
 
 void GalacticEconomy::Fiscal()
@@ -360,11 +620,15 @@ unsigned int GalacticEconomy::PlanetTerms(unsigned int uPlanet, Term* pOut, unsi
     fnTerm("TEXT_INCOME_POLITICAL_CONTROL", kNone, PoliticalIncome(kPlanet, uPolitical, fBasic));
     fnTerm("TEXT_ECONOMY_TRADE_ROUTES", kNone, TradeIncome(uPlanet, iPolitical, fBasic));
     const bool bMining = MiningColony(uType);
+    ForEachPlanetIncomeAbility(kPlanet, [&](FocDatabase::Node uAbility) {
+        fnTerm(0, uType, AbilityIncome(uAbility, fBasic, bMining));
+    });
     ForEachIncomeObject(uPlanet, [&](unsigned int, Object uShown) {
         GalacticTypes::ForEachMemberAbility(uShown, "Planet_Income_Bonus_Ability", true, [&](FocDatabase::Node uAbility) {
             fnTerm(0, uShown, AbilityIncome(uAbility, fBasic, bMining));
         });
     });
+    ForEachGamble(uPlanet, [&](const Gamble& kRow) { fnTerm(0, kRow.uType, kRow.fIncome); });
     const float fGross = PlanetGrossOf(uPlanet, false);
     fnTerm("TEXT_INCOME_SMUGGLER", kNone, -SiphonedIncome(uPlanet, fGross));
     return uTerms;
@@ -387,13 +651,23 @@ bool GalacticEconomy::SummaryIncome(unsigned int uPlanet, float* pfBasic, float*
     *pfBasic = fBasic;
     *pfTrade = TradeIncome(uPlanet, PoliticalOf(kPlanet), fBasic);
     const bool bMining = MiningColony(kPlanet.uType);
+    unsigned int uPlanetAbility = 0;
+    ForEachPlanetIncomeAbility(kPlanet, [&](FocDatabase::Node uNode) {
+        if (*puSources < uMax)
+        {
+            Source& k = pOut[(*puSources)++];
+            k.uObject = GalacticEconomy::kPlanetSourceObject;
+            k.uType = kPlanet.uType;
+            k.uAbility = uPlanetAbility;
+            k.fIncome = AbilityIncome(uNode, fBasic, bMining);
+            k.bMining = FacilityText(uNode);
+        }
+        ++uPlanetAbility;
+    });
     ForEachIncomeObject(uPlanet, [&](unsigned int i, Object uShown) {
         bool bFacility = false;
         GalacticTypes::ForEachMemberAbility(uShown, "Planet_Income_Bonus_Ability", true, [&](FocDatabase::Node uAbility) {
-            const char* const pcSource = GalacticTypes::NodeValue(uAbility, "Specific_Mod_Source_Text");
-            char acSource[64];
-            FocNumbers::Trim(pcSource ? pcSource : "", acSource, sizeof(acSource));
-            bFacility = bFacility || strcmp(acSource, "TEXT_ECONOMY_MINING_FACILITIES") == 0;
+            bFacility = bFacility || FacilityText(uAbility);
         });
         unsigned int uAbility = 0;
         GalacticTypes::ForEachMemberAbility(uShown, "Planet_Income_Bonus_Ability", true, [&](FocDatabase::Node uNode) {
@@ -410,6 +684,24 @@ bool GalacticEconomy::SummaryIncome(unsigned int uPlanet, float* pfBasic, float*
         });
     });
     return true;
+}
+
+float GalacticEconomy::PlanetSourceIncome(unsigned int uPlanet, bool* pbFound)
+{
+    *pbFound = false;
+    if (uPlanet >= GalacticSim::Planets())
+    {
+        return 0.0f;
+    }
+    const GalacticSim::SimPlanet& kPlanet = GalacticSim::Planet(uPlanet);
+    const float fBasic = BasicOf(kPlanet);
+    const bool bMining = MiningColony(kPlanet.uType);
+    float fTotal = 0.0f;
+    ForEachPlanetIncomeAbility(kPlanet, [&](FocDatabase::Node uAbility) {
+        *pbFound = true;
+        fTotal = Fround(fTotal + AbilityIncome(uAbility, fBasic, bMining));
+    });
+    return fTotal;
 }
 
 float GalacticEconomy::PlanetIncome(unsigned int uPlanet)

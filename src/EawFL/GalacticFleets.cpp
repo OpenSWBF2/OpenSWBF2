@@ -10,11 +10,13 @@
 #include "EawFL/EawCore.h"
 #include "EawFL/FocAlo.h"
 #include "EawFL/FocDatabase.h"
+#include "EawFL/GalacticAbilities.h"
 #include "EawFL/GalacticAutoResolve.h"
 #include "EawFL/GalacticClock.h"
 #include "EawFL/GalacticConflicts.h"
 #include "EawFL/GalacticDestruction.h"
 #include "EawFL/GalacticEconomy.h"
+#include "EawFL/GalacticFog.h"
 #include "EawFL/GalacticPaths.h"
 #include "EawFL/GalacticProduction.h"
 #include "EawFL/GalacticTypes.h"
@@ -472,6 +474,20 @@ bool CanWithoutAbility(FocDatabase::Object uType)
     return uType != FocDatabase::kNone && FocDatabase::GetBool(uType, "Can_Hyperspace_Without_Activating_Ability", true);
 }
 
+bool CarriedCanWithoutAbility(FocDatabase::Object uCarried)
+{
+    if (FocDatabase::CountValues(uCarried, "Company_Units") == 0)
+    {
+        return CanWithoutAbility(uCarried);
+    }
+    bool bCan = false;
+    GalacticTypes::ForEachListItem(uCarried, "Company_Units", [&](const char* pcName) {
+        bCan = CanWithoutAbility(FocDatabase::Find(FocDatabase::GameObjects, pcName));
+        return !bCan;
+    });
+    return bCan;
+}
+
 unsigned int ArrivalSlot(const Fleet& kFleet, unsigned int uPlanet)
 {
     const unsigned int auTry[4] = {kFleet.iDepartSlot >= 0 ? (unsigned int)kFleet.iDepartSlot : 0u, 1u, 2u, 0u};
@@ -494,6 +510,7 @@ void Stop(unsigned int uFleet, unsigned int uPlanet, unsigned int uSlot)
     kFleet.iDestinationSlot = -1;
     kFleet.iRaid = -1;
     kFleet.iPendingAbility = -1;
+    kFleet.iPendingSpot = -1;
     GalacticFleets::LinkOrbit(uFleet, uPlanet, uSlot);
     SetMembersPlanet(kFleet, uPlanet);
     ClearMarks(kFleet);
@@ -698,6 +715,7 @@ int GalacticFleets::Create(int iOwner, unsigned int uPlanet, unsigned int uSlot)
     kFleet.iDestinationSlot = -1;
     kFleet.iRaid = -1;
     kFleet.iPendingAbility = -1;
+    kFleet.iPendingSpot = -1;
     kFleet.uHead = kNoFleet;
     kFleet.uTail = kNoFleet;
     spState->auLive[spState->uAlive++] = uIndex;
@@ -1046,7 +1064,7 @@ bool GalacticFleets::CanMoveWithoutAbility(unsigned int uFleet)
         bool bCan = false;
         if (IsTransport(kObject))
         {
-            bCan = CanWithoutAbility(kObject.uCarries);
+            bCan = CarriedCanWithoutAbility(kObject.uCarries);
         }
         else if (IsSquadron(kObject.uType))
         {
@@ -1067,7 +1085,7 @@ bool GalacticFleets::CanMoveWithoutAbility(unsigned int uFleet)
     return false;
 }
 
-bool GalacticFleets::Move(int iSender, unsigned int uFleet, unsigned int uTo, int iSlot)
+bool GalacticFleets::Move(int iSender, unsigned int uFleet, unsigned int uTo, int iSlot, bool bAbility)
 {
     if (GalacticClock::Paused())
     {
@@ -1094,7 +1112,7 @@ bool GalacticFleets::Move(int iSender, unsigned int uFleet, unsigned int uTo, in
     {
         return Refuse(uFleet, "no such slot");
     }
-    if (!CanMoveWithoutAbility(uFleet))
+    if (!bAbility && !CanMoveWithoutAbility(uFleet))
     {
         return Refuse(uFleet, "no member can hyperspace without its ability");
     }
@@ -1118,6 +1136,7 @@ bool GalacticFleets::Move(int iSender, unsigned int uFleet, unsigned int uTo, in
     }
     kFleet.iRaid = -1;
     kFleet.iPendingAbility = -1;
+    kFleet.iPendingSpot = -1;
     char acPath[1024];
     acPath[0] = 0;
     size_t uUsed = 0;
@@ -1223,6 +1242,7 @@ void GalacticFleets::Arrive(unsigned int uFleet)
             kFleet.iDestinationSlot = -1;
             kFleet.iRaid = -1;
             kFleet.iPendingAbility = -1;
+            kFleet.iPendingSpot = -1;
             EawLog("galactic bounce fleet %u %s -> %s frame %u", uFleet, GalacticSim::PlanetName(uPlanet),
                    GalacticSim::PlanetName(uBack), uFrame);
             EawLog("galactic event movement_bounced fleet %u", uFleet);
@@ -1265,9 +1285,11 @@ void GalacticFleets::Arrive(unsigned int uFleet)
         uFaction != FocDatabase::kNone && FocDatabase::GetBool(uFaction, "Benefits_From_Corruption", false);
     const bool bSkip = SkipsSpaceCombat(uFleet);
     const int iPending = bFinal ? kFleet.iPendingAbility : -1;
+    const int iSpot = bFinal ? kFleet.iPendingSpot : -1;
     if (bFinal)
     {
         kFleet.iPendingAbility = -1;
+        kFleet.iPendingSpot = -1;
     }
     if (PotentialConflict(uFleet, uPlanet) && !bSkip && (bFinal || !bBenefits))
     {
@@ -1276,6 +1298,7 @@ void GalacticFleets::Arrive(unsigned int uFleet)
         PullIn(uPlanet, uFleet);
         GalacticConflicts::Admit(uPlanet, GalacticConflicts::kSpace, GalacticConflicts::kArrival, kFleet.iOwner, uFleet);
         GalacticDestruction::Arrived(uFleet, uPlanet, iPending);
+        GalacticAbilities::Dropped(uFleet, uPlanet, iSpot, "the arrival is contested");
         GalacticSim::Emit("arrive");
         return;
     }
@@ -1319,6 +1342,7 @@ void GalacticFleets::Arrive(unsigned int uFleet)
         EawLog("galactic slot merge none fleet %u slot 0: slot 0 never auto-merges", uFleet);
     }
     GalacticDestruction::Arrived(uThere, uPlanet, iPending);
+    GalacticAbilities::Arrived(uFleet, uThere, uPlanet, iSpot);
     if (uThere == uFleet && Live(uFleet) && spState->akFleets[uFleet].bLandOnArrival)
     {
         spState->akFleets[uFleet].bLandOnArrival = false;
@@ -2290,122 +2314,6 @@ bool GalacticFleets::Sell(int iSender, unsigned int uObject)
 
 namespace
 {
-struct See
-{
-    const char* pcTag;
-    unsigned int uBits;
-};
-
-const See kakSees[] = {
-    {"See_Base_Levels", 0x6u},
-    {"See_Credit_Income", 0x8u},
-    {"See_Credit_Income_Breakdown", 0x8000u},
-    {"See_Num_Fleets", 0x30u},
-    {"See_Most_Powerful_Ship", 0x10000u},
-    {"See_Fleet_Contents", 0x40u},
-    {"See_Num_Ground_Companies", 0x80u},
-    {"See_Ground_Company_Contents", 0x100u},
-    {"See_Special_Structures", 0x200u},
-    {"See_Political_Control", 0x400u},
-    {"See_Political_Control_Breakdown", 0x800u},
-    {"See_Current_Production", 0x1000u},
-    {"See_Minor_Stealth_Heroes", 0x2000u},
-    {"See_Major_Stealth_Heroes", 0x4000u},
-    {"See_Force_Sensitive_Heroes", 0x20000u},
-    {"See_Super_Weapons", 0x40000u},
-};
-
-const unsigned int kSees = sizeof(kakSees) / sizeof(kakSees[0]);
-const unsigned int kaauNeeds[][2] = {{4, 3}, {5, 3}, {7, 6}, {10, 9}, {2, 1}};
-const unsigned int kMaxSpyDepth = 8;
-
-bool Yes(const char* pcValue)
-{
-    return pcValue && (GalacticTypes::SameName(pcValue, "yes") || GalacticTypes::SameName(pcValue, "true") ||
-                       GalacticTypes::SameName(pcValue, "1"));
-}
-
-bool NotNo(const char* pcValue)
-{
-    const char* const pcText = pcValue ? pcValue : "";
-    return !(GalacticTypes::SameName(pcText, "no") || GalacticTypes::SameName(pcText, "false") ||
-             GalacticTypes::SameName(pcText, "0"));
-}
-
-unsigned int AbilityMask(FocDatabase::Node uAbility)
-{
-    bool abOn[kSees];
-    for (unsigned int i = 0; i < kSees; ++i)
-    {
-        abOn[i] = Yes(GalacticTypes::NodeValue(uAbility, kakSees[i].pcTag));
-    }
-    for (unsigned int i = 0; i < sizeof(kaauNeeds) / sizeof(kaauNeeds[0]); ++i)
-    {
-        abOn[kaauNeeds[i][1]] = abOn[kaauNeeds[i][1]] || abOn[kaauNeeds[i][0]];
-    }
-    unsigned int uMask = 0;
-    for (unsigned int i = 0; i < kSees; ++i)
-    {
-        uMask |= abOn[i] ? kakSees[i].uBits : 0u;
-    }
-    return uMask;
-}
-
-bool Reaches(unsigned int uOrigin, unsigned int uPlanet, float fRange)
-{
-    if (fRange <= 0.0f)
-    {
-        return uOrigin == uPlanet;
-    }
-    const FocCampaign::Planet& kTarget = GalacticSim::Start().akPlanets[uPlanet];
-    const FocCampaign::Planet& kFrom = GalacticSim::Start().akPlanets[uOrigin];
-    double dSum = 0.0;
-    for (unsigned int i = 0; i < 3; ++i)
-    {
-        const double dDelta = (double)kTarget.afPos[i] - (double)kFrom.afPos[i];
-        dSum += dDelta * dDelta;
-    }
-    return !kTarget.bBackground && dSum < (double)fRange * (double)fRange;
-}
-
-void GrantSpies(FocDatabase::Object uType, unsigned int uOrigin, unsigned int uPlanet, unsigned int uDepth,
-                unsigned int& uMask)
-{
-    if (uType == FocDatabase::kNone)
-    {
-        return;
-    }
-    const float fRange = FocDatabase::GetFloat(uType, "Galactic_Influence_Range", 0.0f);
-    GalacticTypes::ForEachOwnAbility(uType, "System_Spy_Ability", [&](FocDatabase::Node uAbility) {
-        const char* const pcStyle = GalacticTypes::NodeValue(uAbility, "Activation_Style");
-        if (!NotNo(GalacticTypes::NodeValue(uAbility, "Initially_Enabled")) || !pcStyle ||
-            !GalacticTypes::SameName(pcStyle, "Galactic_Automatic") ||
-            GalacticTypes::NodeFloat(uAbility, "Duration_In_Secs", 30.0f) >= 0.0f)
-        {
-            return;
-        }
-        const unsigned int uBits = AbilityMask(uAbility);
-        if (uBits && Reaches(uOrigin, uPlanet, fRange))
-        {
-            uMask |= uBits;
-        }
-    });
-    if (uDepth >= kMaxSpyDepth)
-    {
-        return;
-    }
-    const auto fnMember = [&](const char* pcName) {
-        const FocDatabase::Object uChild = FocDatabase::Find(FocDatabase::GameObjects, pcName);
-        if (uChild != FocDatabase::kNone && uChild != uType)
-        {
-            GrantSpies(uChild, uOrigin, uPlanet, uDepth + 1, uMask);
-        }
-        return true;
-    };
-    GalacticTypes::ForEachListItem(uType, "Company_Units", fnMember);
-    GalacticTypes::ForEachListItem(uType, "Squadron_Units", fnMember);
-}
-
 bool Orbiting(const Fleet& kFleet)
 {
     return kFleet.bAlive && kFleet.uMembers > 0 && InOrbit(kFleet);
@@ -2471,56 +2379,6 @@ void GalacticFleets::NoteOrbits()
 unsigned int GalacticFleets::OrbitSerial()
 {
     return spState ? spState->uOrbitSerial : 0;
-}
-
-bool GalacticFleets::OwnerKnown(const FocCampaign::Start& kStart, unsigned int uPlanet, int iViewer,
-                                const char* pcOwner)
-{
-    if (FocCampaign::OwnerKnown(kStart, uPlanet, pcOwner))
-    {
-        return true;
-    }
-    if (!spState || iViewer < 0 || uPlanet >= kStart.uPlanets ||
-        FocDatabase::GetBool(kStart.akPlanets[uPlanet].uType, "Planet_Groundbase_Stealth", false))
-    {
-        return false;
-    }
-    for (unsigned int i = 0; i < spState->uFleets; ++i)
-    {
-        const Fleet& kFleet = spState->akFleets[i];
-        if (Orbiting(kFleet) && kFleet.uPlanet == uPlanet && kFleet.iOwner == iViewer)
-        {
-            return true;
-        }
-    }
-    return false;
-}
-
-unsigned int GalacticFleets::SpyMask(unsigned int uPlanet, int iViewer)
-{
-    unsigned int uMask = 0;
-    if (!spState || iViewer < 0 || uPlanet >= GalacticSim::Planets())
-    {
-        return 0;
-    }
-    for (unsigned int i = 0; i < spState->uFleets; ++i)
-    {
-        const Fleet& kFleet = spState->akFleets[i];
-        if (!Orbiting(kFleet) || kFleet.iOwner != iViewer || kFleet.uPlanet >= GalacticSim::Planets())
-        {
-            continue;
-        }
-        for (unsigned int u = kFleet.uHead; u != kNoFleet; u = GalacticSim::ObjectAt(u).uNextMember)
-        {
-            const GalacticSim::SimObject& kObject = GalacticSim::ObjectAt(u);
-            if (kObject.bAlive)
-            {
-                GrantSpies(kObject.uCarries != FocDatabase::kNone ? kObject.uCarries : kObject.uType, kFleet.uPlanet,
-                           uPlanet, 0, uMask);
-            }
-        }
-    }
-    return uMask;
 }
 
 namespace

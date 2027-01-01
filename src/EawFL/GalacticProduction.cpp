@@ -37,6 +37,7 @@ const int kMaxBaseLevel = 5;
 const unsigned int kMaxStealthDepth = 8;
 const unsigned int kMaxPlaceDepth = 64;
 const unsigned int kMaxStationOffers = 128;
+using GalacticTypes::kIntimidation;
 
 const char* const kapcGateNames[GalacticProduction::kGates] = {
     "none",
@@ -103,6 +104,8 @@ struct Tables
     unsigned char* pcAffiliated;
     unsigned char* pcUnlocked;
     unsigned char* pcLocked;
+    unsigned int uPlanets;
+    int* piTechHolder;
 };
 
 struct Request
@@ -736,8 +739,18 @@ bool ReductionApplies(FocDatabase::Node uAbility, Object uType)
            !CategoryMatch(uAbility, "Excluded_Unit_Categories", uType);
 }
 
-void VisitReductions(Object uSource, bool bPlanetSource, bool bLocal, bool bOwnerBuilds, Object uType, bool bPrice,
-                     Categories& kCategories, unsigned int uDepth)
+bool Intimidated(unsigned int uPlanet)
+{
+    return GalacticSim::Start().akPlanets[uPlanet].iCorruption == kIntimidation;
+}
+
+bool AbilityEnabled(FocDatabase::Node uAbility)
+{
+    return FocNumbers::ParseBool(GalacticTypes::NodeValue(uAbility, "Initially_Enabled"), true);
+}
+
+void VisitReductions(Object uSource, bool bPlanetSource, bool bIntimidated, bool bLocal, bool bOwnerBuilds, Object uType,
+                     bool bPrice, Categories& kCategories, unsigned int uDepth)
 {
     Kind eKind = kKindUnit;
     if (uDepth == 0 && !(Info(uSource, &eKind) & kInfoReducer))
@@ -747,15 +760,15 @@ void VisitReductions(Object uSource, bool bPlanetSource, bool bLocal, bool bOwne
     const char* const pcTag = bPrice ? "Reduce_Production_Price_Ability" : "Reduce_Production_Time_Ability";
     GalacticTypes::ForEachOwnAbility(uSource, pcTag, [&](FocDatabase::Node uAbility) {
         const bool bWide = FocNumbers::ParseBool(GalacticTypes::NodeValue(uAbility, "Galaxy_Wide"), false);
-        const bool bApplies = (bPlanetSource && bWide) ? bOwnerBuilds : bLocal;
-        if (!bApplies || !ReductionApplies(uAbility, uType))
+        const bool bApplies = (bPlanetSource && bWide) ? (!bIntimidated && bOwnerBuilds) : bLocal;
+        if (!bApplies || !AbilityEnabled(uAbility) || !ReductionApplies(uAbility, uType))
         {
             return;
         }
         const float fCategory = GalacticTypes::NodeFloat(uAbility, "Stacking_Category", 0.0f);
         const float fAmount = GalacticTypes::NodeFloat(
             uAbility, bPrice ? "Price_Reduction_Percentage" : "Time_Reduction_Percentage", 0.0f);
-        kCategories.Add((int)JsMath::Trunc(fCategory), fAmount);
+        kCategories.Add((int)JsMath::Trunc(fCategory), bPrice && fAmount > 1.0f ? 1.0f : fAmount);
     });
     if (uDepth >= kMaxVisitDepth)
     {
@@ -765,12 +778,26 @@ void VisitReductions(Object uSource, bool bPlanetSource, bool bLocal, bool bOwne
         const Object uMember = FocDatabase::Find(FocDatabase::GameObjects, pcName);
         if (uMember != kNone)
         {
-            VisitReductions(uMember, false, bLocal, bOwnerBuilds, uType, bPrice, kCategories, uDepth + 1);
+            VisitReductions(uMember, false, false, bLocal, bOwnerBuilds, uType, bPrice, kCategories, uDepth + 1);
         }
         return true;
     };
     GalacticTypes::ForEachListItem(uSource, "Company_Units", fnMember);
     GalacticTypes::ForEachListItem(uSource, "Squadron_Units", fnMember);
+}
+
+float Combined(const Categories& kCategories, bool bPrice)
+{
+    float fSum = 0.0f;
+    for (unsigned int i = 0; i < kCategories.uCount; ++i)
+    {
+        fSum = Fround(fSum + kCategories.afValue[i]);
+    }
+    if (bPrice && fSum >= 1.0f)
+    {
+        fSum = 0.999999f;
+    }
+    return Fround(1.0f - fSum);
 }
 
 float ReductionMultiplier(int iPlayer, unsigned int uPlanet, Object uType, bool bPrice)
@@ -785,14 +812,15 @@ float ReductionMultiplier(int iPlayer, unsigned int uPlanet, Object uType, bool 
             continue;
         }
         const bool bLocal = p == uPlanet;
-        VisitReductions(kPlanet.uType, true, bLocal, kPlanet.iOwner == iPlayer, uType, bPrice, kCategories, 0);
+        VisitReductions(kPlanet.uType, true, Intimidated(p), bLocal, kPlanet.iOwner == iPlayer, uType, bPrice, kCategories,
+                        0);
         if (!bLocal)
         {
             continue;
         }
         if (kPlanet.uStation != kNone && StationOwner(kPlanet) == kPlanet.iOwner)
         {
-            VisitReductions(kPlanet.uStation, false, true, false, uType, bPrice, kCategories, 0);
+            VisitReductions(kPlanet.uStation, false, false, true, false, uType, bPrice, kCategories, 0);
         }
         const unsigned int uObjects = GalacticSim::Objects();
         for (unsigned int i = 0; i < uObjects; ++i)
@@ -800,20 +828,11 @@ float ReductionMultiplier(int iPlayer, unsigned int uPlanet, Object uType, bool 
             const GalacticSim::SimObject& kObject = GalacticSim::ObjectAt(i);
             if (kObject.bAlive && kObject.uPlanet == p && kObject.iOwner == kPlanet.iOwner)
             {
-                VisitReductions(Shown(kObject), false, true, false, uType, bPrice, kCategories, 0);
+                VisitReductions(Shown(kObject), false, false, true, false, uType, bPrice, kCategories, 0);
             }
         }
     }
-    float fSum = 0.0f;
-    for (unsigned int i = 0; i < kCategories.uCount; ++i)
-    {
-        fSum = Fround(fSum + kCategories.afValue[i]);
-    }
-    if (bPrice && fSum >= 1.0f)
-    {
-        fSum = 0.999999f;
-    }
-    return Fround(1.0f - fSum);
+    return Combined(kCategories, bPrice);
 }
 
 float CorruptionMultiplier(int iPlayer, unsigned int uPlanet, const char* pcTag)
@@ -831,28 +850,75 @@ float CorruptionMultiplier(int iPlayer, unsigned int uPlanet, const char* pcTag)
     return fValue == fValue ? fValue : 1.0f;
 }
 
+bool TechReduction(unsigned int uPlanet, float* pfReduction)
+{
+    bool bFound = false;
+    float fReduction = 0.0f;
+    GalacticTypes::ForEachOwnAbility(GalacticSim::Planet(uPlanet).uType, "Reduce_Technology_Price_Ability",
+                                     [&](FocDatabase::Node uAbility) {
+                                         if (!AbilityEnabled(uAbility))
+                                         {
+                                             return;
+                                         }
+                                         const float f =
+                                             GalacticTypes::NodeFloat(uAbility, "Price_Reduction_Percentage", 0.0f);
+                                         fReduction = Fround(fReduction + (f < 1.0f ? f : 1.0f));
+                                         bFound = true;
+                                     });
+    *pfReduction = fReduction;
+    return bFound;
+}
+
 float TechPurchaseMultiplier(int iPlayer)
 {
     float fTotal = 1.0f;
-    const unsigned int uPlanets = GalacticSim::Planets();
-    for (unsigned int p = 0; p < uPlanets; ++p)
+    for (unsigned int p = 0; skTables.piTechHolder && p < skTables.uPlanets; ++p)
     {
-        const GalacticSim::SimPlanet& kPlanet = GalacticSim::Planet(p);
-        if (kPlanet.bBackground || kPlanet.bDestroyed || kPlanet.iOwner != iPlayer)
+        float fReduction = 0.0f;
+        if (skTables.piTechHolder[p] == iPlayer && TechReduction(p, &fReduction))
         {
-            continue;
+            fTotal = Fround(fTotal - fReduction);
         }
-        const auto fnAbility = [&](FocDatabase::Node uAbility) {
-            if (!FocNumbers::ParseBool(GalacticTypes::NodeValue(uAbility, "Initially_Enabled"), true))
-            {
-                return;
-            }
-            const float fReduction = GalacticTypes::NodeFloat(uAbility, "Price_Reduction_Percentage", 0.0f);
-            fTotal = Fround(fTotal - (fReduction < 1.0f ? fReduction : 1.0f));
-        };
-        GalacticTypes::ForEachOwnAbility(kPlanet.uType, "Reduce_Technology_Price_Ability", fnAbility);
     }
     return fTotal > 0.0f ? fTotal : 0.0001f;
+}
+
+float PlanetFactor(Object uPlanetType, bool bPrice, bool* pbWide, bool* pbFound)
+{
+    Categories kCategories = {};
+    const char* const pcTag = bPrice ? "Reduce_Production_Price_Ability" : "Reduce_Production_Time_Ability";
+    GalacticTypes::ForEachOwnAbility(uPlanetType, pcTag, [&](FocDatabase::Node uAbility) {
+        if (!AbilityEnabled(uAbility))
+        {
+            return;
+        }
+        *pbFound = true;
+        *pbWide = *pbWide || FocNumbers::ParseBool(GalacticTypes::NodeValue(uAbility, "Galaxy_Wide"), false);
+        const float fCategory = GalacticTypes::NodeFloat(uAbility, "Stacking_Category", 0.0f);
+        const float fAmount = GalacticTypes::NodeFloat(
+            uAbility, bPrice ? "Price_Reduction_Percentage" : "Time_Reduction_Percentage", 0.0f);
+        kCategories.Add((int)JsMath::Trunc(fCategory), bPrice && fAmount > 1.0f ? 1.0f : fAmount);
+    });
+    return Combined(kCategories, bPrice);
+}
+
+void LogPlanetAbilities(unsigned int uPlanet)
+{
+    const Object uType = GalacticSim::Planet(uPlanet).uType;
+    bool bWide = false;
+    bool bFound = false;
+    const float fPrice = PlanetFactor(uType, true, &bWide, &bFound);
+    const float fTime = PlanetFactor(uType, false, &bWide, &bFound);
+    float fTech = 0.0f;
+    const bool bTech = TechReduction(uPlanet, &fTech);
+    bool bIncome = false;
+    const float fIncome = GalacticEconomy::PlanetSourceIncome(uPlanet, &bIncome);
+    if (!bFound && !bTech && !bIncome)
+    {
+        return;
+    }
+    EawLog("ability: %s price %.9g time %.9g tech %.9g income %.9g galaxy_wide %d", GalacticSim::PlanetName(uPlanet),
+           fPrice, fTime, Fround(1.0f - fTech), fIncome, bWide ? 1 : 0);
 }
 
 int TypePopulation(Object uType)
@@ -1461,7 +1527,7 @@ int Place(unsigned int uPlanet, int iOwner, Object uType, Object* auSeen, unsign
         }
     }
     GalacticSim::SimPlanet& kPlanet = GalacticSim::EditPlanet(uPlanet);
-    const bool bOpen = FocDatabase::GetBool(kPlanet.uType, "Planet_Surface_Accessible", true);
+    const bool bOpen = !kPlanet.bDestroyed && FocDatabase::GetBool(kPlanet.uType, "Planet_Surface_Accessible", true);
     const bool bGroundStructure = HasBehavior(uType, "DUMMY_GROUND_STRUCTURE");
     if (HasBehavior(uType, "DUMMY_GROUND_BASE") || (!bOpen && bGroundStructure) || uDepth >= kMaxPlaceDepth)
     {
@@ -1698,8 +1764,10 @@ void GalacticProduction::Begin()
         bEntries = skQueues.ppEntries[q] != 0;
     }
     skQueues.puBuilt = (unsigned int*)EawAlloc((uSets ? uSets : 1) * sizeof(unsigned int));
+    skTables.uPlanets = GalacticSim::Planets();
+    skTables.piTechHolder = (int*)EawAlloc((skTables.uPlanets ? skTables.uPlanets : 1) * sizeof(int));
     if (!skTables.pcFlags || !skTables.pcInfo || !skTables.pcKind || !skTables.pcAffiliated || !skTables.pcUnlocked ||
-        !skTables.pcLocked || !bEntries || !skQueues.puLength || !skQueues.puBuilt)
+        !skTables.pcLocked || !bEntries || !skQueues.puLength || !skQueues.puBuilt || !skTables.piTechHolder)
     {
         EawLog("galactic production: out of memory for the type sets and queues (%u types, %u players, %u planets)",
                skTables.uTypes, skTables.uPlayers, skQueues.uPlanets);
@@ -1717,6 +1785,15 @@ void GalacticProduction::Begin()
     memset(skTables.pcUnlocked, 0, uSets);
     memset(skTables.pcLocked, 0, uSets);
     MarkMembers();
+    for (unsigned int p = 0; p < skTables.uPlanets; ++p)
+    {
+        skTables.piTechHolder[p] = -1;
+        if (!GalacticSim::Planet(p).bBackground)
+        {
+            GalacticProduction::RefreshTechPrice(p, false, false);
+            LogPlanetAbilities(p);
+        }
+    }
 }
 
 void GalacticProduction::End()
@@ -1735,6 +1812,7 @@ void GalacticProduction::End()
     EawFree(skQueues.puCapacity);
     EawFree(skQueues.puLength);
     EawFree(skQueues.puBuilt);
+    EawFree(skTables.piTechHolder);
     memset(&skTables, 0, sizeof(skTables));
     memset(&skQueues, 0, sizeof(skQueues));
 }
@@ -1842,6 +1920,16 @@ float GalacticProduction::Seconds(int iPlayer, unsigned int uPlanet, FocDatabase
         fSeconds = Fround(fSeconds / (float)(uFactories > 1 ? uFactories : 1));
     }
     return fSeconds;
+}
+
+int GalacticProduction::PlaceObject(unsigned int uPlanet, int iOwner, Object uType)
+{
+    if (uPlanet >= GalacticSim::Planets() || uType == kNone)
+    {
+        return -1;
+    }
+    Object auSeen[kMaxPlaceDepth];
+    return Place(uPlanet, iOwner, uType, auSeen, 0);
 }
 
 int GalacticProduction::Frames(float fSeconds)
@@ -2189,6 +2277,26 @@ bool GalacticProduction::IsBuiltOnGround(FocDatabase::Object uType)
 float GalacticProduction::TechPriceMultiplier(int iPlayer)
 {
     return TechPurchaseMultiplier(iPlayer);
+}
+
+void GalacticProduction::RefreshTechPrice(unsigned int uPlanet, bool bOwnership, bool bRemove)
+{
+    float fReduction = 0.0f;
+    if (!skTables.piTechHolder || uPlanet >= skTables.uPlanets || !TechReduction(uPlanet, &fReduction))
+    {
+        return;
+    }
+    const GalacticSim::SimPlanet& kPlanet = GalacticSim::Planet(uPlanet);
+    const bool bEnabled = !bRemove && !kPlanet.bDestroyed && (bOwnership || !Intimidated(uPlanet));
+    const int iHolder = bEnabled ? kPlanet.iOwner : -1;
+    if (iHolder == skTables.piTechHolder[uPlanet])
+    {
+        return;
+    }
+    EawLog("galactic tech price %s reduction %.9g holder %s -> %s (ownership %d remove %d)",
+           GalacticSim::PlanetName(uPlanet), fReduction, GalacticSim::PlayerName(skTables.piTechHolder[uPlanet]),
+           GalacticSim::PlayerName(iHolder), bOwnership ? 1 : 0, bRemove ? 1 : 0);
+    skTables.piTechHolder[uPlanet] = iHolder;
 }
 
 int GalacticProduction::GroundBaseLevel(unsigned int uPlanet, int iPlayer)

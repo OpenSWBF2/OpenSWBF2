@@ -121,8 +121,4 @@ void LogStart(const Start& kStart);
 unsigned int GroundLimit(int iMax);
 unsigned int RuntimeGroundLimit();
 float MoveRange();
-
-bool Discovered(const Start& kStart, unsigned int uPlanet);
-bool OwnerKnown(const Start& kStart, unsigned int uPlanet, const char* pcOwner);
-const char* DisplayOwner(const Start& kStart, unsigned int uPlanet, const char* pcOwner, bool bKnown);
 }

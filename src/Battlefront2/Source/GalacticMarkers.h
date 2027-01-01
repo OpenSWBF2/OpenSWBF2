@@ -15,6 +15,8 @@ struct Stats
     unsigned int uRingsDrawn;
     unsigned int uWeather;
     unsigned int uWeatherDrawn;
+    unsigned int uAbility;
+    unsigned int uAbilityDrawn;
     unsigned int uValues;
     unsigned int uValuesDrawn;
     unsigned int uPipPlanetsDrawn;
@@ -27,6 +29,10 @@ void Draw(const GalacticMath::Matrix& kViewProjection, unsigned int uWidth, unsi
           bool bSelectionShown);
 bool OwnerColor(const FocCampaign::Start& kStart, unsigned int uPlanet, float afRgb[3]);
 const char* Owner(const FocCampaign::Start& kStart, unsigned int uPlanet);
+bool Discovered(unsigned int uPlanet);
+bool OwnerKnown(unsigned int uPlanet);
+int ApparentOwner(unsigned int uPlanet);
+const char* DisplayOwner(const FocCampaign::Start& kStart, unsigned int uPlanet);
 void Refresh();
 const Stats& GetStats();
 FocDatabase::Node Component(const char* pcName);
@@ -38,6 +44,8 @@ void ScreenQuad(float fX, float fY, float fW, float fH, const float afUv[4], uns
                 GalacticMaterial::PrimVertex* pOut);
 int PickLabel(float fX, float fY);
 int PickWeather(float fX, float fY);
+int PickAbility(float fX, float fY);
+const char* AbilityIcon(unsigned int uPlanet, bool* pbDrawn);
 void Pips(unsigned int uPlanet, int aiCounts[2], int aiCaps[2]);
 void LevelsKnown(unsigned int uPlanet, bool* pbSpace, bool* pbGround);
 double VisibleIncome(unsigned int uPlanet, bool* pbKnown);

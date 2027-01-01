@@ -1231,42 +1231,6 @@ bool FocCampaign::FirstConquest(Start* pStart)
     return Build(uVariant != kNone ? uVariant : uFirst, pStart);
 }
 
-bool FocCampaign::Discovered(const Start& kStart, unsigned int uPlanet)
-{
-    return uPlanet < kStart.uPlanets && kStart.uLocal < kStart.uPlayers &&
-           kStart.akPlayers[kStart.uLocal].abDiscovered[uPlanet];
-}
-
-bool FocCampaign::OwnerKnown(const Start& kStart, unsigned int uPlanet, const char* pcOwner)
-{
-    if (uPlanet >= kStart.uPlanets || kStart.uLocal >= kStart.uPlayers)
-    {
-        return false;
-    }
-    const Planet& kPlanet = kStart.akPlanets[uPlanet];
-    const Object uViewer = kStart.akPlayers[kStart.uLocal].uFaction;
-    const char* const pcViewer = FocDatabase::Name(uViewer);
-    const Object uOwner = Faction(pcOwner);
-    const bool bCorrupted = kPlanet.iCorruption != -1 && FactionBool(uViewer, "Benefits_From_Corruption");
-    if (bCorrupted || (uOwner != kNone && uOwner == uViewer))
-    {
-        return true;
-    }
-    const bool bBaseline = SameNoCase(pcViewer, "Rebel") || SameNoCase(pcViewer, "Underworld");
-    return bBaseline && !FocDatabase::GetBool(kPlanet.uType, "Planet_Groundbase_Stealth", false) &&
-           !FocDatabase::GetBool(kPlanet.uType, "Planet_Starbase_Stealth", false);
-}
-
-const char* FocCampaign::DisplayOwner(const Start& kStart, unsigned int uPlanet, const char* pcOwner, bool bKnown)
-{
-    if (Discovered(kStart, uPlanet) && bKnown)
-    {
-        return pcOwner;
-    }
-    const Object uNeutral = Neutral();
-    return uNeutral != kNone ? FocDatabase::Name(uNeutral) : 0;
-}
-
 void FocCampaign::LogStart(const Start& kStart)
 {
     static const char* const kKinds[kForceKinds] = {"ground", "orbital", "garrison", "fleet"};

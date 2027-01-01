@@ -38,6 +38,10 @@ struct Fleet
     int iDestinationSlot;
     int iRaid;
     int iPendingAbility;
+    int iPendingSpot;
+    unsigned int uPendingCode;
+    unsigned int uPendingActor;
+    unsigned int uPendingSerial;
     bool bLandOnArrival;
     unsigned int uHead;
     unsigned int uTail;
@@ -71,7 +75,7 @@ unsigned int Next(unsigned int uObject);
 bool SlotTaken(int iOwner, unsigned int uPlanet, unsigned int uSlot);
 void LinkOrbit(unsigned int uFleet, unsigned int uPlanet, unsigned int uSlot);
 unsigned int Peak();
-bool Move(int iSender, unsigned int uFleet, unsigned int uTo, int iSlot);
+bool Move(int iSender, unsigned int uFleet, unsigned int uTo, int iSlot, bool bAbility = false);
 bool MergeCmd(int iSender, int iInto, unsigned int uFrom, unsigned int uSlot);
 bool Transfer(int iSender, unsigned int uObject, int iTarget, unsigned int uSlot);
 bool ZoomMerge(int iSender, unsigned int uPlanet);
@@ -112,8 +116,6 @@ void PullIn(unsigned int uPlanet, unsigned int uArriving);
 unsigned int OrbitOrder(unsigned int uPlanet, unsigned int* puOut, unsigned int uMax);
 void NoteOrbits();
 unsigned int OrbitSerial();
-bool OwnerKnown(const FocCampaign::Start& kStart, unsigned int uPlanet, int iViewer, const char* pcOwner);
-unsigned int SpyMask(unsigned int uPlanet, int iViewer);
 void LogSpeeds();
 void LogPeak();
 }

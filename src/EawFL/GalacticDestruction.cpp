@@ -5,7 +5,10 @@
 #include "EawFL/GalacticAutoResolve.h"
 #include "EawFL/GalacticClock.h"
 #include "EawFL/GalacticFleets.h"
+#include "EawFL/GalacticFog.h"
+#include "EawFL/GalacticHeroes.h"
 #include "EawFL/GalacticPaths.h"
+#include "EawFL/GalacticProduction.h"
 #include "EawFL/GalacticSim.h"
 #include "EawFL/GalacticTypes.h"
 #include "EawFL/GalacticVictory.h"
@@ -133,8 +136,7 @@ void DestroyTransports(unsigned int uPlanet)
         }
         if (GalacticAutoResolve::NamedHero(kObject.uType))
         {
-            EawLog("galactic destroy respawn %s owner %s planet none seconds 0", FocDatabase::Name(kObject.uType),
-                   GalacticSim::PlayerName(kObject.iOwner));
+            GalacticHeroes::Schedule(i, uPlanet, 0.0f, -1);
         }
         Remove(i, uPlanet);
     }
@@ -274,7 +276,12 @@ void GalacticDestruction::DestroyPlanet(unsigned int uPlanet, int iActor)
     EawLog("galactic event story_planet_destroyed %s", GalacticSim::PlanetName(uPlanet));
     DestroyTransports(uPlanet);
     ClearGround(uPlanet);
+    GalacticFog::RemoveSourcesOf(GalacticFog::kPlanetSource | uPlanet);
     GalacticSim::EditPlanet(uPlanet).bDestroyed = true;
+    GalacticProduction::RefreshTechPrice(uPlanet, false, true);
+    EawLog("galactic destroy planet abilities %s: spy sources detached, income and gambling ended, technology price "
+           "removed",
+           GalacticSim::PlanetName(uPlanet));
     EawLog("galactic destroy planet %s by %s frame %u", GalacticSim::PlanetName(uPlanet), GalacticSim::PlayerName(iActor),
            GalacticClock::ModeFrame());
     GalacticSim::OwnerChanged();

@@ -56,6 +56,11 @@ struct Widget
     char acFleets[48];
     char acGroups[160];
     char acObjects[160];
+    bool bAbility;
+    unsigned int uAbility;
+    int iActor;
+    bool bAbilityEnabled;
+    const char* pcAbilityReason;
 };
 
 typedef void (*Handler)(int iWidget, int iButton);
@@ -104,6 +109,8 @@ unsigned int Filters();
 void SetHandler(int iWidget, Handler pfnHandler);
 unsigned int Hits();
 int LastHit(bool* pbHandled);
+void SetScrollClock(float fSeconds);
+bool ScrollOffset(const char* pcMesh, float afOut[2], float afRate[2]);
 float Scale();
 float PanelScale();
 bool GuiOrigin(int iWidget, float afOut[2]);
@@ -117,6 +124,7 @@ void SetRecord(int iWidget, FocDatabase::Object uType, float fPrice, const char*
 void SetRecord(int iWidget, int iFleetSerial, int iOwner, unsigned int uSlot, const char* pcFleets, const char* pcGroups);
 void SetScreenRect(int iWidget, const float afRect[4]);
 void SetObjects(int iWidget, const char* pcObjects);
+void SetAbility(int iWidget, unsigned int uAbility, int iActor, bool bEnabled, const char* pcReason);
 }
 
 namespace FocUiTray
@@ -131,7 +139,7 @@ namespace FocUiSlice
 {
 void Build();
 void Release();
-bool OpenSlice(unsigned int uHero, unsigned int uPlanet);
+void Update();
 bool OpenSlice(int iPlayer, FocDatabase::Object uType, unsigned int uPlanet);
 bool OpenType(const char* pcType, const char* pcPlanet);
 void Close();

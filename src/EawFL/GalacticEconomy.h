@@ -20,9 +20,14 @@ struct Source
     bool bMining;
 };
 
-void Begin();
+const unsigned int kPlanetSourceObject = 0xFFFFFFFFu;
+
+bool Begin();
+void End();
+void ServiceGambling();
 void Fiscal();
 float PlanetIncome(unsigned int uPlanet);
+float PlanetSourceIncome(unsigned int uPlanet, bool* pbFound);
 float PlanetGross(unsigned int uPlanet);
 float SiphonedFrom(unsigned int uPlanet, int iPlayer);
 float PlayerIncome(int iPlayer);

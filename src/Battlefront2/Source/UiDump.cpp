@@ -23,6 +23,8 @@
 #include "CommandLine.h"
 #include "FocUi.h"
 #include "FocUiCard.h"
+#include "FocUiHeroBar.h"
+#include "FocUiRadar.h"
 #include "FocUiMap.h"
 #include "FocUiLog.h"
 #include "GalacticFleetView.h"
@@ -44,10 +46,13 @@
 #include "UiHud.h"
 #include "UiSystem.h"
 #include "Battlefront2/Platform/Pc/pcSpawnDisplay.h"
+#include "EawFL/GalacticAbilities.h"
 #include "EawFL/GalacticClock.h"
 #include "EawFL/GalacticConflicts.h"
 #include "EawFL/GalacticEconomy.h"
 #include "EawFL/GalacticFleets.h"
+#include "EawFL/GalacticHeroes.h"
+#include "EawFL/GalacticFog.h"
 #include "EawFL/GalacticHistory.h"
 #include "EawFL/GalacticPolitics.h"
 #include "EawFL/GalacticProduction.h"
@@ -3424,6 +3429,16 @@ void GalacticWidgets(const char* pcWhy, int iDump)
             fputs(",\"objects\":", pFile);
             Str(pFile, k.acObjects);
         }
+        if (k.bSpot || k.bAbility)
+        {
+            fputs(",\"ability\":{\"kind\":", pFile);
+            Str(pFile, k.bAbility ? GalacticAbilities::CodeName(k.uAbility) : "none");
+            fprintf(pFile, ",\"actor\":%d,\"enabled\":", k.bAbility ? k.iActor : -1);
+            Bool(pFile, k.bAbility && k.bAbilityEnabled);
+            fputs(",\"reason\":", pFile);
+            Str(pFile, k.bAbility && k.pcAbilityReason ? k.pcAbilityReason : "");
+            fputc('}', pFile);
+        }
         fputc('}', pFile);
     }
     const unsigned long long uCandidate = FocUiCard::Candidate();
@@ -3466,6 +3481,95 @@ void GalacticQueue(FILE* pFile, unsigned int uPlanet, GalacticProduction::Domain
         fprintf(pFile, ",\"full\":%d,\"remaining\":%d}", pQueue[i].iFull, pQueue[i].iRemaining);
     }
     fputc(']', pFile);
+}
+
+void RadarRecord(FILE* pFile)
+{
+    static const char* const kapcArt[3] = { "icon", "selected", "over" };
+    float afOffset[2] = { 0.0f, 0.0f };
+    float afRate[2] = { 0.0f, 0.0f };
+    const bool bScan = FocUiRadar::ScanOffset(afOffset, afRate);
+    fputs(",\"radar\":{\"scan\":", pFile);
+    Bool(pFile, bScan);
+    Num(pFile, "seconds", FocUiRadar::ScanSeconds());
+    fputs(",\"offset\":[", pFile);
+    Float(pFile, afOffset[0], "%.9g");
+    fputc(',', pFile);
+    Float(pFile, afOffset[1], "%.9g");
+    fputs("],\"rate\":[", pFile);
+    Float(pFile, afRate[0], "%.9g");
+    fputc(',', pFile);
+    Float(pFile, afRate[1], "%.9g");
+    fprintf(pFile, "],\"count\":%u,\"blips\":[", FocUiRadar::Blips());
+    for (unsigned int i = 0; i < FocUiRadar::Blips(); ++i)
+    {
+        const FocUiRadar::Blip& b = FocUiRadar::BlipAt(i);
+        Comma(pFile, (int)i);
+        fputs("{\"planet\":", pFile);
+        Str(pFile, GalacticSim::PlanetName(b.uPlanet));
+        fputs(",\"owner\":", pFile);
+        Str(pFile, GalacticMarkers::DisplayOwner(GalacticSim::Start(), b.uPlanet));
+        fputs(",\"known\":", pFile);
+        Bool(pFile, b.bKnown);
+        fputs(",\"rgb\":[", pFile);
+        for (int c = 0; c < 3; ++c)
+        {
+            Comma(pFile, c);
+            Float(pFile, b.afRgb[c], "%.9g");
+        }
+        fputc(']', pFile);
+        Num(pFile, "alpha", b.fAlpha);
+        fputs(",\"art\":", pFile);
+        Str(pFile, kapcArt[b.uArt < 3 ? b.uArt : 0]);
+        fprintf(pFile, ",\"flash\":%d,\"gui\":[", b.iFlash);
+        Float(pFile, b.afGui[0], "%.9g");
+        fputc(',', pFile);
+        Float(pFile, b.afGui[1], "%.9g");
+        fputs("]}", pFile);
+    }
+    const FocUiRadar::View& kView = FocUiRadar::GetView();
+    const float* const afLast = FocUiRadar::LastPosition();
+    fputs("],\"host\":", pFile);
+    Str(pFile, FocUiRadar::OnMap() ? "radar_galactic_adv_map" : "radar_galactic");
+    fprintf(pFile, ",\"positions\":%u,\"last_position\":[", FocUiRadar::Positions());
+    Float(pFile, afLast[0], "%.9g");
+    fputc(',', pFile);
+    Float(pFile, afLast[1], "%.9g");
+    fputs("],\"view\":{\"kind\":", pFile);
+    Str(pFile, kView.bLoaded ? "guide" : "none");
+    fputs(",\"centre\":[", pFile);
+    Float(pFile, kView.afCentre[0], "%.9g");
+    fputc(',', pFile);
+    Float(pFile, kView.afCentre[1], "%.9g");
+    fputs("],\"visible\":", pFile);
+    Bool(pFile, kView.bVisible);
+    fputs(",\"animation\":", pFile);
+    Str(pFile, FocUiRadar::AnimationName(kView.uAnimation));
+    Num(pFile, "time", kView.fTime);
+    Num(pFile, "speed", kView.fSpeed);
+    fputs("}}", pFile);
+}
+
+void HeroBarRecord(FILE* pFile)
+{
+    fputs(",\"herobar\":{\"visible\":", pFile);
+    Bool(pFile, FocUiHeroBar::Shown());
+    fprintf(pFile, ",\"variant\":%u,\"slots\":%u,\"entries\":[", FocUiHeroBar::Variant(), FocUiHeroBar::Slots());
+    for (unsigned int i = 0; i < FocUiHeroBar::Entries(); ++i)
+    {
+        const FocUiHeroBar::Entry& e = FocUiHeroBar::EntryAt(i);
+        Comma(pFile, (int)i);
+        fputs("{\"type\":", pFile);
+        Str(pFile, FocDatabase::Name(e.uType));
+        fputs(",\"planet\":", pFile);
+        Str(pFile, GalacticSim::PlanetName(e.uPlanet));
+        fputs(",\"scheduled\":", pFile);
+        Bool(pFile, e.bScheduled);
+        fprintf(pFile, ",\"start\":%d,\"due\":%d", e.iStart, e.iDue);
+        Num(pFile, "completion", e.fCompletion);
+        fprintf(pFile, ",\"rank\":%d,\"slot\":%u}", e.iRank, e.uSlot);
+    }
+    fputs("]}", pFile);
 }
 
 void GalacticRecord(const char* pcWhy)
@@ -3530,6 +3634,29 @@ void GalacticRecord(const char* pcWhy)
         fputs(",\"station\":", pFile);
         Str(pFile, kPlanet.uStation != FocDatabase::kNone ? FocDatabase::Name(kPlanet.uStation) : "");
         fprintf(pFile, ",\"stationLevel\":%d", kPlanet.iStationLevel);
+        const bool bDiscovered = GalacticMarkers::Discovered(i);
+        bool bSpaceKnown = false;
+        bool bGroundKnown = false;
+        GalacticMarkers::LevelsKnown(i, &bSpaceKnown, &bGroundKnown);
+        fputs(",\"model\":", pFile);
+        Str(pFile, !bDiscovered && GalacticScene::HasAlt(i, 2) ? "alt2" : "normal");
+        fputs(",\"discovered\":", pFile);
+        Bool(pFile, bDiscovered);
+        fputs(",\"known\":[", pFile);
+        Bool(pFile, bSpaceKnown);
+        fputc(',', pFile);
+        Bool(pFile, bGroundKnown);
+        fputc(']', pFile);
+        bool bAbilityDrawn = false;
+        const char* const pcAbilityIcon = GalacticMarkers::AbilityIcon(i, &bAbilityDrawn);
+        if (pcAbilityIcon)
+        {
+            fputs(",\"ability_icons\":[{\"icon\":", pFile);
+            Str(pFile, pcAbilityIcon);
+            fputs(",\"drawn\":", pFile);
+            Bool(pFile, bAbilityDrawn);
+            fputs("}]", pFile);
+        }
         GalacticQueue(pFile, i, GalacticProduction::kSpace);
         GalacticQueue(pFile, i, GalacticProduction::kGround);
         fputc('}', pFile);
@@ -3601,7 +3728,117 @@ void GalacticRecord(const char* pcWhy)
         Str(pFile, GalacticSim::PlanetName(kArrival.uPlanet));
         fprintf(pFile, ",\"frame\":%u}", kArrival.uFrame);
     }
-    fputs("],\"conflicts\":[", pFile);
+    fprintf(pFile, "],\"fog\":{\"threshold\":%u,\"players\":[", GalacticFog::Threshold());
+    for (unsigned int i = 0; i < GalacticSim::Players(); ++i)
+    {
+        Comma(pFile, (int)i);
+        fputs("{\"faction\":", pFile);
+        Str(pFile, GalacticSim::PlayerName((int)i));
+        fputs(",\"discovered\":[", pFile);
+        int iItem = 0;
+        for (unsigned int p = 0; p < GalacticSim::Planets(); ++p)
+        {
+            if (GalacticFog::RecordAt((int)i, p).bDiscovered)
+            {
+                Comma(pFile, iItem++);
+                Str(pFile, GalacticSim::PlanetName(p));
+            }
+        }
+        fputs("],\"records\":[", pFile);
+        iItem = 0;
+        for (unsigned int p = 0; p < GalacticSim::Planets(); ++p)
+        {
+            const GalacticFog::Record& kRecord = GalacticFog::RecordAt((int)i, p);
+            if (!kRecord.uCounter && !kRecord.uMask && kRecord.iApparentOwner < 0)
+            {
+                continue;
+            }
+            Comma(pFile, iItem++);
+            fputs("{\"planet\":", pFile);
+            Str(pFile, GalacticSim::PlanetName(p));
+            fprintf(pFile, ",\"counter\":%u,\"mask\":%u,\"refresh\":%u,\"apparentOwner\":", kRecord.uCounter,
+                    kRecord.uMask, kRecord.uRefresh);
+            Str(pFile, GalacticSim::PlayerName(kRecord.iApparentOwner));
+            Num(pFile, "apparentControl", kRecord.fApparentControl);
+            fputc('}', pFile);
+        }
+        fputs("]}", pFile);
+    }
+    fputs("],\"sources\":[", pFile);
+    for (unsigned int u = 0; u < GalacticFog::Sources(); ++u)
+    {
+        const GalacticFog::Source& kSource = GalacticFog::SourceAt(u);
+        Comma(pFile, (int)u);
+        fputs("{\"player\":", pFile);
+        Str(pFile, GalacticSim::PlayerName(kSource.iPlayer));
+        fputs(",\"planet\":", pFile);
+        Str(pFile, GalacticSim::PlanetName(kSource.uPlanet));
+        fputs(",\"source\":", pFile);
+        if (kSource.uSource & GalacticFog::kPlanetSource)
+        {
+            Str(pFile, GalacticSim::PlanetName(kSource.uSource & ~GalacticFog::kPlanetSource));
+        }
+        else
+        {
+            fprintf(pFile, "%u", kSource.uSource);
+        }
+        fprintf(pFile, ",\"ability\":%u,\"mask\":%u,\"final\":%lld}", kSource.uAbility, kSource.uMask,
+                kSource.uFinal == GalacticFog::kForever ? -1LL : (long long)kSource.uFinal);
+    }
+    fputs("]}", pFile);
+    fprintf(pFile, ",\"heroes\":{\"placed\":%u,\"refused\":%u,\"returns\":[", GalacticHeroes::Placed(),
+            GalacticHeroes::Refused());
+    for (unsigned int u = 0; u < GalacticHeroes::Count(); ++u)
+    {
+        const GalacticHeroes::Return& kReturn = GalacticHeroes::At(u);
+        Comma(pFile, (int)u);
+        fprintf(pFile, "{\"serial\":%u,\"object\":%u,\"type\":", kReturn.uSerial, kReturn.uObject);
+        Str(pFile, FocDatabase::Name(kReturn.uType));
+        fputs(",\"owner\":", pFile);
+        Str(pFile, GalacticSim::PlayerName(kReturn.iOwner));
+        fputs(",\"killer\":", pFile);
+        Str(pFile, GalacticSim::PlayerName(kReturn.iKiller));
+        fputs(",\"from\":", pFile);
+        Str(pFile, GalacticSim::PlanetName(kReturn.uFromPlanet));
+        fprintf(pFile, ",\"start\":%d,\"due\":%d}", kReturn.iStartFrame, kReturn.iDueFrame);
+    }
+    fputs("]}", pFile);
+    fprintf(pFile, ",\"abilities\":{\"profiles\":%u,\"results\":[", GalacticAbilities::Profiles());
+    for (unsigned int u = 0; u < GalacticAbilities::Results(); ++u)
+    {
+        const GalacticAbilities::Result& kResult = GalacticAbilities::ResultAt(u);
+        Comma(pFile, (int)u);
+        fprintf(pFile, "{\"serial\":%u,\"actor\":%u,\"type\":", kResult.uSerial, kResult.uActor);
+        Str(pFile, FocDatabase::Name(kResult.uType));
+        fputs(",\"kind\":", pFile);
+        Str(pFile, GalacticAbilities::CodeName(kResult.uCode));
+        fputs(",\"owner\":", pFile);
+        Str(pFile, GalacticSim::PlayerName(kResult.iOwner));
+        fputs(",\"planet\":", pFile);
+        Str(pFile, GalacticSim::PlanetName(kResult.uPlanet));
+        fprintf(pFile, ",\"frame\":%u,\"expiry\":%u,\"success\":%s}", kResult.uFrame, kResult.uExpiry,
+                kResult.bSuccess ? "true" : "false");
+    }
+    fputs("],\"pending\":[", pFile);
+    int iPending = 0;
+    for (unsigned int f = 0; f < GalacticFleets::Count(); ++f)
+    {
+        const GalacticFleets::Fleet& kFleet = GalacticFleets::At(f);
+        if (!kFleet.bAlive || kFleet.iPendingSpot < 0)
+        {
+            continue;
+        }
+        Comma(pFile, iPending++);
+        fprintf(pFile, "{\"fleet\":%u,\"actor\":%u,\"kind\":", f, kFleet.uPendingActor);
+        Str(pFile, GalacticAbilities::CodeName(kFleet.uPendingCode));
+        fputs(",\"planet\":", pFile);
+        Str(pFile, GalacticSim::PlanetName((unsigned int)kFleet.iPendingSpot));
+        fputc('}', pFile);
+    }
+    fputs("]}", pFile);
+    RadarRecord(pFile);
+    HeroBarRecord(pFile);
+    fputs(",\"conflicts\":[", pFile);
     for (unsigned int c = 0; c < GalacticConflicts::Count(); ++c)
     {
         const GalacticConflicts::Conflict& kConflict = GalacticConflicts::At(c);
