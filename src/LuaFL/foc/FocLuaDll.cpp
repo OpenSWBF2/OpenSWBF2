@@ -5,6 +5,7 @@
 #include "lauxlib.h"
 #include "lualib.h"
 #include "lstate.h"
+#include "ldo.h"
 
 #include "LuaFL/foc/FocLuaApi.h"
 
@@ -283,7 +284,7 @@ static void Traceback(FocLua_State* L, int iLevel, char* pcBuffer, size_t uSize)
         if (kAr.name)
         {
             size_t uHave = strlen(acLine);
-            _snprintf(acLine + uHave, sizeof(acLine) - uHave, " in function `%s'", kAr.name);
+            _snprintf(acLine + uHave, sizeof(acLine) - uHave, " in function `%.160s'", kAr.name);
             acLine[sizeof(acLine) - 1] = '\0';
         }
         else if (kAr.what && *kAr.what == 'm')
@@ -347,6 +348,59 @@ static void Charge(FocLua_State* L, size_t uUnits)
     lua_foccharge(ToLua(L), uUnits);
 }
 
+static int ChargeQuiet(FocLua_State* L, size_t uUnits)
+{
+    lua_State* const pL = ToLua(L);
+    luaD_chargequiet(pL, uUnits);
+    return G(pL)->budgetstop ? 0 : 1;
+}
+
+static FocLua_State* NewThread(FocLua_State* L)
+{
+    return ToFoc(lua_newthread(ToLua(L)));
+}
+
+static FocLua_State* ToThread(FocLua_State* L, int iIndex)
+{
+    return ToFoc(lua_tothread(ToLua(L), iIndex));
+}
+
+static void XMove(FocLua_State* pFrom, FocLua_State* pTo, int iCount)
+{
+    lua_xmove(ToLua(pFrom), ToLua(pTo), iCount);
+}
+
+static int Resume(FocLua_State* L, FocLua_State* pFrom, int iArgs, int iErrFunc)
+{
+    lua_State* const pL = ToLua(L);
+    lua_State* const pResumer = ToLua(pFrom);
+    if (pResumer->nCcalls >= LUA_MAXCCALLS)
+    {
+        lua_pushliteral(pResumer, "C stack overflow");
+        lua_xmove(pResumer, pL, 1);
+        return LUA_ERRRUN;
+    }
+    if (pL->ci == pL->base_ci)
+    {
+        pL->errfunc = iErrFunc ? savestack(pL, pL->base + (iErrFunc - 1)) : 0;
+    }
+    const unsigned short usCalls = pL->nCcalls;
+    pL->nCcalls = pResumer->nCcalls;
+    const int iStatus = lua_resume(pL, iArgs);
+    pL->nCcalls = usCalls;
+    return iStatus;
+}
+
+static int Finished(FocLua_State* L)
+{
+    return ToLua(L)->ci == ToLua(L)->base_ci ? 1 : 0;
+}
+
+static int IsCFunction(FocLua_State* L, int iIndex)
+{
+    return lua_iscfunction(ToLua(L), iIndex);
+}
+
 extern "C" const FocLuaApi* FocLuaGetApi(unsigned int uVersion, const FocLuaHost* pHost)
 {
     if (uVersion != FOCLUA_API_VERSION || !pHost || !pHost->pfnRealloc || !pHost->pfnLog)
@@ -406,5 +460,12 @@ extern "C" const FocLuaApi* FocLuaGetApi(unsigned int uVersion, const FocLuaHost
     sApi.setbudget = SetBudget;
     sApi.budget = Budget;
     sApi.charge = Charge;
+    sApi.chargequiet = ChargeQuiet;
+    sApi.newthread = NewThread;
+    sApi.tothread = ToThread;
+    sApi.xmove = XMove;
+    sApi.resume = Resume;
+    sApi.finished = Finished;
+    sApi.iscfunction = IsCFunction;
     return &sApi;
 }

@@ -6071,8 +6071,12 @@ bool RunGalacticStep()
         {
             if (_stricmp(FocDatabase::Name(GalacticSim::Planet(i).uType), pcArg) == 0)
             {
-                GalacticScene::SetSelected((int)i);
-                return GalacticNext(pcVerb);
+                if (GalacticScene::SetSelected((int)i))
+                {
+                    return GalacticNext(pcVerb);
+                }
+                GalacticFailed(pcVerb, "the planet is not discovered");
+                return false;
             }
         }
         GalacticFailed(pcVerb, "needs the XML name of a campaign planet");

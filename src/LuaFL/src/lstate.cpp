@@ -130,6 +130,12 @@ static void f_luaopen (lua_State *L, void *ud) {
   luaT_init(L);
   luaX_init(L);
   luaS_fix(luaS_newliteral(L, MEMERRMSG));
+#if LUAFL_FOC
+  luaS_fix(luaS_newliteral(L, "error in error handling"));
+  luaS_fix(luaS_newliteral(L, "cannot resume dead coroutine"));
+  luaS_fix(luaS_newliteral(L, "Lua function expected"));
+  luaS_fix(luaS_newliteral(L, "cannot resume non-suspended coroutine"));
+#endif
   g->GCthreshold = 4*G(L)->nblocks;
 }
 

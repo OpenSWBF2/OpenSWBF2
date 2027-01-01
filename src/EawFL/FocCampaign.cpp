@@ -8,6 +8,8 @@
 #include <math.h>
 #include <string.h>
 
+#include <algorithm>
+
 namespace
 {
 using FocDatabase::kNone;
@@ -20,6 +22,7 @@ const unsigned int kMaxForceDepth = 32;
 const int kMaxGroundLimit = 1024;
 const int kMaxRuntimeGroundLimit = 1000000;
 const size_t kTokenSize = 256;
+const float kMaxCoordinate = 100000.0f;
 
 enum TypeKind
 {
@@ -1031,7 +1034,9 @@ bool FocCampaign::Build(FocDatabase::Object uCampaign, Start* pStart)
         }
         for (unsigned int k = 0; k < 3; ++k)
         {
-            kPlanet.afPos[k] = (uPos == 3 && afPos[k] == afPos[k]) ? afPos[k] : 0.0f;
+            kPlanet.afPos[k] = (uPos == 3 && afPos[k] == afPos[k])
+                                   ? std::max(-kMaxCoordinate, std::min(afPos[k], kMaxCoordinate))
+                                   : 0.0f;
         }
         kPlanet.bSelectable = ListHas(uType, "Behavior", "SELECTABLE");
         kPlanet.iCorruption = -1;

@@ -157,6 +157,7 @@ struct Pad
     Icon kIcon;
     bool bWide;
     bool bTall;
+    bool bKnown;
     Icon akOver[kOverFrames];
 };
 
@@ -297,14 +298,16 @@ bool BigRect(FocDatabase::Object uType, float afSize[2])
     return acIcon[0] && HasIcon(acName, afSize);
 }
 
+void UnknownIcon(FocDatabase::Object uType, char* acOut, size_t uSize)
+{
+    char acIcon[96];
+    TypeIcon(uType, acIcon, sizeof(acIcon));
+    strncpy(acOut, acIcon[0] ? "i_button_unknown.tga" : "i_button_temporary.tga", uSize - 1);
+    acOut[uSize - 1] = 0;
+}
+
 void OverviewIcon(FocDatabase::Object uType, char* acOut, size_t uSize)
 {
-    if (uType == kNone)
-    {
-        strncpy(acOut, "i_button_unknown.tga", uSize - 1);
-        acOut[uSize - 1] = 0;
-        return;
-    }
     char acIcon[96];
     TypeIcon(uType, acIcon, sizeof(acIcon));
     const char* const apcForms[4] = { "%sbig_%s", "big_%s", "%s%s", "%s" };
@@ -523,12 +526,10 @@ void Collect(Panel& p, unsigned int uPlanet, int iLocal)
     p.uGroups = 0;
     const GalacticFog::Knowledge kKnow = GalacticFog::Know(uPlanet, iLocal);
     bool bFull = false;
-    bool bHidden = false;
     for (unsigned int f = 0; f < p.uFleets && !bFull; ++f)
     {
         const int iOwner = GalacticFleets::At(p.auFleets[f]).iOwner;
         const bool bKnown = iOwner < 0 || Friendly(iOwner, iLocal) || kKnow.bFleetContents;
-        bHidden = bHidden || !bKnown;
         for (unsigned int u = GalacticFleets::First(p.auFleets[f]); u < GalacticSim::Objects() && !bFull;
              u = GalacticFleets::Next(u))
         {
@@ -567,38 +568,10 @@ void Collect(Panel& p, unsigned int uPlanet, int iLocal)
             }
         }
     }
-    if (!bHidden || !p.uGroups)
-    {
-        return;
-    }
-    int iBest = -1;
-    float fBest = 0.0f;
     for (unsigned int g = 0; g < p.uGroups; ++g)
     {
-        const float fPower = FocDatabase::GetFloat(p.aGroups[g].uType, "AI_Combat_Power", 0.0f);
-        if (!p.aGroups[g].bKnown && (iBest < 0 || fPower > fBest))
-        {
-            iBest = (int)g;
-            fBest = fPower;
-        }
+        p.aGroups[g].bKnown = p.aGroups[g].bKnown || GalacticFog::ShipNamed(p.aGroups[g].auObjects[0], iLocal);
     }
-    unsigned int uKept = 0;
-    for (unsigned int g = 0; g < p.uGroups; ++g)
-    {
-        if (p.aGroups[g].bKnown ||
-            (kKnow.bFleetCount && GalacticFog::ObjectDetailsKnown(p.aGroups[g].auObjects[0], iLocal)))
-        {
-            p.aGroups[uKept++] = p.aGroups[g];
-        }
-        else if ((int)g == iBest)
-        {
-            Group& kKept = p.aGroups[uKept++];
-            kKept = p.aGroups[g];
-            kKept.uCount = 1;
-            kKept.uObjects = 1;
-        }
-    }
-    p.uGroups = uKept;
 }
 
 void AppendText(char* acOut, size_t uSize, size_t* puUsed, const char* pcFormat, const char* pcText, unsigned int uValue)
@@ -618,11 +591,16 @@ void AppendText(char* acOut, size_t uSize, size_t* puUsed, const char* pcFormat,
     *puUsed += (size_t)iWrote;
 }
 
+const char* GroupName(const Group& g)
+{
+    return g.bKnown ? FocDatabase::Name(g.uType) : "unknown";
+}
+
 void GroupText(const Group& g, char* acOut, size_t uSize)
 {
     acOut[0] = 0;
     size_t uUsed = 0;
-    AppendText(acOut, uSize, &uUsed, "%s:%u", FocDatabase::Name(g.uType), g.uCount);
+    AppendText(acOut, uSize, &uUsed, "%s:%u", GroupName(g), g.uCount);
 }
 
 void ObjectText(const Group& g, char* acOut, size_t uSize)
@@ -669,7 +647,7 @@ void FillPanel(Panel& p, unsigned int uIndex, unsigned int uPlanet, int iLocal, 
     for (unsigned int g = 0; g < p.uGroups; ++g)
     {
         AppendText(acGroups, sizeof(acGroups), &uGroupsUsed, g ? ",%s:%u" : "%s:%u",
-                   FocDatabase::Name(p.aGroups[g].uType), p.aGroups[g].uCount);
+                   GroupName(p.aGroups[g]), p.aGroups[g].uCount);
     }
     const int iSerial = p.uFleets ? (int)GalacticFleets::At(p.auFleets[0]).uSerial : -1;
     FocUi::SetRecord(p.iCard, iSerial, p.iOwner, uSlots, acFleets, acGroups);
@@ -711,7 +689,7 @@ void FillPanel(Panel& p, unsigned int uIndex, unsigned int uPlanet, int iLocal, 
         {
             const Group& g = p.aGroups[c.iGroup];
             char acIcon[160];
-            OverviewIcon(g.uType, acIcon, sizeof(acIcon));
+            (g.bKnown ? OverviewIcon : UnknownIcon)(g.uType, acIcon, sizeof(acIcon));
             FocUiStyle::LoadArtIcon(skArt, acIcon, &c.kIcon);
             const bool bBig = c.kIcon.bLoaded;
             c.fIconScale = bCompact && bBig && c.kIcon.afSize[0] >= kBig ? 0.5f : 1.0f;
@@ -723,7 +701,7 @@ void FillPanel(Panel& p, unsigned int uIndex, unsigned int uPlanet, int iLocal, 
                 acCount[15] = 0;
             }
             AppendText(acLog, uLogSize, puLog, " %s", c.acName, 0);
-            AppendText(acLog, uLogSize, puLog, "=%s", FocDatabase::Name(g.uType), 0);
+            AppendText(acLog, uLogSize, puLog, "=%s", GroupName(g), 0);
             AppendText(acLog, uLogSize, puLog, ":%u", 0, g.uCount);
             AppendText(acLog, uLogSize, puLog, "%s", c.bWide && c.bTall ? "(2x2)" : c.bWide ? "(2x1)" : c.bTall ? "(1x2)" : "", 0);
         }
@@ -1158,12 +1136,12 @@ bool PlanetOpen(const GalacticSim::SimPlanet& kPlanet)
     return !kPlanet.bDestroyed && FocDatabase::GetBool(kPlanet.uType, "Planet_Surface_Accessible", true);
 }
 
-void ObjectRecord(int iWidget, unsigned int uObject)
+void ObjectRecord(int iWidget, unsigned int uObject, bool bKnown = true)
 {
     const GalacticSim::SimObject& k = GalacticSim::ObjectAt(uObject);
     char acGroup[128];
     char acSerial[16];
-    _snprintf(acGroup, sizeof(acGroup), "%s:1", FocDatabase::Name(k.uType));
+    _snprintf(acGroup, sizeof(acGroup), "%s:1", bKnown ? FocDatabase::Name(k.uType) : "unknown");
     acGroup[sizeof(acGroup) - 1] = 0;
     _snprintf(acSerial, sizeof(acSerial), "%u", k.uSerial);
     acSerial[sizeof(acSerial) - 1] = 0;
@@ -1175,15 +1153,14 @@ void FillPads(unsigned int uPlanet, int iLocal)
 {
     const GalacticSim::SimPlanet& kPlanet = GalacticSim::Planet(uPlanet);
     const bool bOpen = PlanetOpen(kPlanet);
-    const bool bKnown = GalacticFog::Know(uPlanet, iLocal).bGroundCount;
+    const GalacticFog::Knowledge kKnow = GalacticFog::Know(uPlanet, iLocal);
     sbPadSource = kPlanet.iOwner == iLocal;
     unsigned int uUnits = 0;
     for (unsigned int u = 0; bOpen && u < GalacticSim::Objects(); ++u)
     {
         const GalacticSim::SimObject& k = GalacticSim::ObjectAt(u);
         if (k.bAlive && k.uKind == FocCampaign::kForceGarrison && k.uPlanet == uPlanet &&
-            (bKnown ? (k.iOwner == kPlanet.iOwner || Friendly(k.iOwner, kPlanet.iOwner)) : k.iOwner == iLocal) &&
-            GalacticFog::ObjectDetailsKnown(u, iLocal))
+            (kKnow.bGroundCount ? (k.iOwner == kPlanet.iOwner || Friendly(k.iOwner, kPlanet.iOwner)) : k.iOwner == iLocal))
         {
             sauUnits[uUnits++] = u;
         }
@@ -1206,12 +1183,13 @@ void FillPads(unsigned int uPlanet, int iLocal)
         }
         const GalacticSim::SimObject& k = GalacticSim::ObjectAt((unsigned int)d.iObject);
         char acIcon[160];
-        OverviewIcon(k.uType, acIcon, sizeof(acIcon));
+        d.bKnown = kKnow.bGroundContents || Friendly(k.iOwner, iLocal);
+        (d.bKnown ? OverviewIcon : UnknownIcon)(k.uType, acIcon, sizeof(acIcon));
         FocUiStyle::LoadArtIcon(skArt, acIcon, &d.kIcon);
         d.bWide = d.kIcon.bLoaded && d.kIcon.afSize[0] >= kBig;
         d.bTall = d.kIcon.bLoaded && d.kIcon.afSize[1] >= kBig;
-        ObjectRecord(d.iWidget, (unsigned int)d.iObject);
-        FocUi::SetRecord(d.iWidget, k.uCarries != kNone ? k.uCarries : k.uType, 0.0f, 0, 0.0f, 0);
+        ObjectRecord(d.iWidget, (unsigned int)d.iObject, d.bKnown);
+        FocUi::SetRecord(d.iWidget, !d.bKnown ? kNone : k.uCarries != kNone ? k.uCarries : k.uType, 0.0f, 0, 0.0f, 0);
         FocUi::SetVisible(d.iWidget, true);
     }
 }
@@ -1299,6 +1277,7 @@ void FillStructures(unsigned int uPlanet)
     bool bSpace = false;
     bool bGround = false;
     GalacticMarkers::LevelsKnown(uPlanet, &bSpace, &bGround);
+    bSpace = bSpace && GalacticMarkers::Discovered(uPlanet);
     const double dCapacity =
         bOpen ? JsMath::Trunc((double)FocDatabase::GetFloat(kPlanet.uType, "Special_Structures_Land", 3.0f)) : 0.0;
     const unsigned int uCount = dCapacity <= 0.0 ? 0 : dCapacity >= (double)suStructures ? suStructures : (unsigned int)dCapacity;
@@ -1864,7 +1843,7 @@ int LocalFleet(const Panel& p, int iLocal)
 int EmptySlot(unsigned int uPanel, int iLocal)
 {
     const Panel& kFirst = saPanels[0];
-    const bool bForeign = kFirst.uFleets > 0 && kFirst.iOwner != iLocal;
+    const bool bForeign = kFirst.iOwner >= 0 && kFirst.iOwner != iLocal;
     if (!bForeign)
     {
         return (int)uPanel;
@@ -2558,6 +2537,7 @@ void FocUiFleet::Update()
     const int iLocal = GalacticSim::Local();
     const GalacticFleetView::Icon* pIcons = 0;
     const unsigned int uIcons = GalacticFleetView::Icons(&pIcons);
+    const bool bSizeKnown = GalacticFog::Know((unsigned int)iFocus, iLocal).bFleetCount;
     for (unsigned int n = 0; n < kPanels; ++n)
     {
         saPanels[n].uFleets = 0;
@@ -2571,9 +2551,14 @@ void FocUiFleet::Update()
             continue;
         }
         Panel& p = saPanels[k.uIndex];
-        p.uFleets = k.uFleets < GalacticFleetView::kMaxIconFleets ? k.uFleets : GalacticFleetView::kMaxIconFleets;
-        memcpy(p.auFleets, k.auFleets, p.uFleets * sizeof(p.auFleets[0]));
         p.iOwner = GalacticFleets::At(k.auFleets[0]).iOwner;
+        for (unsigned int f = 0; f < k.uFleets && f < GalacticFleetView::kMaxIconFleets; ++f)
+        {
+            if (bSizeKnown || Friendly(GalacticFleets::At(k.auFleets[f]).iOwner, iLocal))
+            {
+                p.auFleets[p.uFleets++] = k.auFleets[f];
+            }
+        }
     }
     char acLog[2048];
     size_t uLog = 0;
@@ -2603,7 +2588,9 @@ void FocUiFleet::Update()
         {
             AppendText(acLog, sizeof(acLog), &uLog, " %s", saPads[i].acName, 0);
             AppendText(acLog, sizeof(acLog), &uLog, "=%s",
-                       FocDatabase::Name(GalacticSim::ObjectAt((unsigned int)saPads[i].iObject).uType), 0);
+                       saPads[i].bKnown ? FocDatabase::Name(GalacticSim::ObjectAt((unsigned int)saPads[i].iObject).uType)
+                                        : "unknown",
+                       0);
         }
     }
     for (unsigned int i = 0; i < suStructures + suSpace; ++i)
@@ -3038,7 +3025,7 @@ void FocUiFleet::Hover(int iWidget)
     {
         const int iSource = pCell->iAnchor >= 0 ? pCell->iAnchor : (int)(pCell - pPanel->aCells);
         const int iGroup = pPanel->aCells[iSource].iGroup;
-        if (iGroup >= 0)
+        if (iGroup >= 0 && pPanel->aGroups[iGroup].bKnown)
         {
             FocUiCard::Offer(FocUiCard::kOverview, (unsigned int)iWidget, pPanel->aGroups[iGroup].uType);
         }
@@ -3046,7 +3033,7 @@ void FocUiFleet::Hover(int iWidget)
     }
     for (unsigned int i = 0; i < suPads; ++i)
     {
-        if (saPads[i].iWidget == iWidget && saPads[i].iObject >= 0)
+        if (saPads[i].iWidget == iWidget && saPads[i].iObject >= 0 && saPads[i].bKnown)
         {
             const GalacticSim::SimObject& k = GalacticSim::ObjectAt((unsigned int)saPads[i].iObject);
             FocUiCard::Offer(FocUiCard::kPad, (unsigned int)iWidget, k.uCarries != kNone ? k.uCarries : k.uType);

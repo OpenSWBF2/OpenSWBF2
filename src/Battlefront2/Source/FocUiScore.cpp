@@ -31,6 +31,16 @@ bool sbEnterDown;
 bool sbSpaceDown;
 std::mt19937_64 skPresentation;
 
+struct Value
+{
+    bool bOk;
+    double dScore;
+    char acScore[256];
+};
+
+Value sakValues[kStats];
+unsigned int suValues;
+
 void Translate(const char* pcKey, wchar_t* pcOut, unsigned int uMax)
 {
     pcOut[0] = 0;
@@ -64,6 +74,26 @@ void OnQuit(int)
     LOG(LogEaw, Inform, "galactic score quit");
 }
 
+bool Gather()
+{
+    const int iLocal = GalacticSim::Local();
+    for (; suValues < kStats; ++suValues)
+    {
+        Value& rValue = sakValues[suValues];
+        memset(&rValue, 0, sizeof(rValue));
+        const FocLuaScoring::Stat eStat =
+            iLocal >= 0 ? FocLuaScoring::StatForControl(iLocal, kapcStats[suValues], &rValue.dScore, rValue.acScore,
+                                                        sizeof(rValue.acScore))
+                        : FocLuaScoring::kStatFailed;
+        if (eStat == FocLuaScoring::kStatLater)
+        {
+            return false;
+        }
+        rValue.bOk = eStat == FocLuaScoring::kStatOk;
+    }
+    return true;
+}
+
 void Fill()
 {
     const int iLocal = GalacticSim::Local();
@@ -84,15 +114,14 @@ void Fill()
     char acTitle[256] = "";
     for (unsigned int i = 0; i < kStats; ++i)
     {
-        double dScore = 0;
-        char acScore[256] = "";
-        const bool bOk =
-            iLocal >= 0 && FocLuaScoring::StatForControl(iLocal, kapcStats[i], &dScore, acScore, sizeof(acScore));
-        const bool bText = bOk && acScore[0] != 0;
+        const double dScore = sakValues[i].dScore;
+        const char* const pcScore = sakValues[i].acScore;
+        const bool bOk = sakValues[i].bOk;
+        const bool bText = bOk && pcScore[0] != 0;
         if (i == 0)
         {
-            Translate(bText ? acScore : "", acText, kMaxLabel);
-            strncpy(acTitle, bText ? acScore : "", sizeof(acTitle) - 1);
+            Translate(bText ? pcScore : "", acText, kMaxLabel);
+            strncpy(acTitle, bText ? pcScore : "", sizeof(acTitle) - 1);
             acTitle[sizeof(acTitle) - 1] = 0;
         }
         else if (bOk && !bText)
@@ -157,6 +186,10 @@ void FocUiScore::Update(bool bEnter, bool bSpace)
     {
         return;
     }
+    if (!Gather())
+    {
+        return;
+    }
     sbShown = true;
     siDialog = FocDialog::Open(kDialog);
     if (siDialog < 0)
@@ -187,6 +220,7 @@ void FocUiScore::Release()
         FocDialog::Close(siDialog);
     }
     siDialog = -1;
+    suValues = 0;
     sbShown = false;
     sbOpen = false;
     sbQuit = false;

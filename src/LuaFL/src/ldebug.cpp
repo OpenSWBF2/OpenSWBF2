@@ -179,6 +179,9 @@ static void funcinfo (lua_Debug *ar, StkId func) {
 static const char *travglobals (lua_State *L, const TObject *o) {
   Table *g = hvalue(gt(L));
   int i = sizenode(g);
+#if LUAFL_FOC
+  luaD_owed += cast(size_t, i);
+#endif
   while (i--) {
     Node *n = gnode(g, i);
     if (luaO_rawequalObj(o, gval(n)) && ttisstring(gkey(n)))
@@ -318,6 +321,9 @@ static Instruction luaG_symbexec (const Proto *pt, int lastpc, int reg, int *bad
   int last;
   if (badpc) *badpc = -1;
   last = pt->sizecode-1;
+#if LUAFL_FOC
+  luaD_owed += cast(size_t, lastpc);
+#endif
   check(precheck(pt));
   for (pc = 0; pc < lastpc; pc++) {
     const Instruction i = pt->code[pc];

@@ -9,6 +9,8 @@ namespace
 {
 const char kScript[] = "Data\\Scripts\\Library\\PGAICommands.lua";
 
+const size_t kChargePerName = GalacticAutoResolve::kMaxContrast + GalacticAutoResolve::kMaxCategories;
+
 struct Reading
 {
     bool bEnemyList;
@@ -39,6 +41,7 @@ bool ArrayLength(FocLua_State* L, int iTable, int* piLength)
     {
         return false;
     }
+    rApi.charge(L, (size_t)iKeys);
     for (int i = 1; i <= iKeys; ++i)
     {
         rApi.rawgeti(L, iTable, i);
@@ -55,7 +58,9 @@ bool ArrayLength(FocLua_State* L, int iTable, int* piLength)
 
 bool IsText(FocLua_State* L, int iIndex)
 {
-    const int iType = FocLua::Api().type(L, iIndex);
+    const FocLuaApi& rApi = FocLua::Api();
+    const int iType = rApi.type(L, iIndex);
+    rApi.charge(L, iType == FOCLUA_TSTRING ? rApi.strlen(L, iIndex) + kChargePerName : kChargePerName);
     return iType == FOCLUA_TSTRING || iType == FOCLUA_TNUMBER;
 }
 
@@ -89,7 +94,7 @@ void ReadNames(FocLua_State* L, const char* pcEnemy, int iList, const char* pcFi
 int ReadContrast(FocLua_State* L)
 {
     const FocLuaApi& rApi = FocLua::Api();
-    Reading& rReading = *static_cast<Reading*>(rApi.touserdata(L, 1));
+    Reading& rReading = *static_cast<Reading*>(FocLua::HostData());
     rApi.settop(L, 0);
     rApi.pushstring(L, "EnemyContrastTypes");
     rApi.rawget(L, FOCLUA_GLOBALSINDEX);
@@ -144,7 +149,7 @@ bool FocLuaContrast::Load()
         Finish();
         return false;
     }
-    const int iInstance = FocLua::NewInstance(kScript, "Data\\Scripts\\Library\\");
+    const int iInstance = FocLua::NewInstance(kScript, FocLua::kKindLibrary, "Data\\Scripts\\Library\\");
     if (!iInstance)
     {
         FocVfs::Free(pData);
@@ -179,7 +184,7 @@ bool FocLuaContrast::Load()
     Reading kReading = {};
     if (bOk)
     {
-        const int iStatus = FocLua::Api().cpcall(L, ReadContrast, &kReading);
+        const int iStatus = FocLua::ReadHost(iInstance, "contrast lists", ReadContrast, &kReading).iStatus;
         if (iStatus != 0 || !kReading.bEnemyList)
         {
             LOG(LogEaw, Error, "galactic contrast: EnemyContrastTypes is not a list (status %d)", iStatus);

@@ -1,3 +1,5 @@
 Test	Reason	Platforms	Configs
 Game::Crash::crash-delayload	Win32 delay-load case: it omits steam_api.dll; on x64 crash-delayload-x64 omits steam_api64.dll	Win64	
 Game::Crash::crash-delayload-x64	x64 delay-load case: it omits steam_api64.dll; on Win32 crash-delayload omits steam_api.dll	Win32	
+Unit::GalacticAiRun::The same seed gives the same conquest	Takes minutes: two conquests of 54000 frames; run by name when the AI changes		
+Unit::GalacticAiRun::The Rebel faction plays its part	Takes minutes: a conquest of 13500 frames; run by name when the AI changes		

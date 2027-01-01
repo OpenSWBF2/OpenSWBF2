@@ -72,6 +72,9 @@ int luaK_getlabel (FuncState *fs) {
 // LIBRARY: SWBF2 0x006abce0
 // luaK_getjump
 static int luaK_getjump (FuncState *fs, int pc) {
+#if LUAFL_FOC
+  luaD_owed++;
+#endif
   int offset = GETARG_sBx(fs->f->code[pc]);
   if (offset == NO_JUMP)
     return NO_JUMP;

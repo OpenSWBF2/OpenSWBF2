@@ -886,6 +886,12 @@ void SyncKnowledge()
         kInstance.iApparentOwner = iApparentOwner;
     }
     sbSynced = true;
+    if (siSelected >= 0 && !GalacticMarkers::Discovered((unsigned int)siSelected))
+    {
+        LOG(LogEaw, Inform, "galactic select none (%s is not discovered)",
+            FocDatabase::Name(spStart->akPlanets[siSelected].uType));
+        GalacticScene::SetSelected(-1);
+    }
     if (bChanged)
     {
         LOG(LogEaw, Inform, "galactic knowledge changed (frame %u), refreshing the map colours",
@@ -1674,14 +1680,19 @@ const GalacticScene::Stats& GalacticScene::GetStats()
     return skStats;
 }
 
-void GalacticScene::SetSelected(int iPlanet)
+bool GalacticScene::SetSelected(int iPlanet)
 {
+    if (iPlanet >= 0 && GalacticFog::Running() && !GalacticMarkers::Discovered((unsigned int)iPlanet))
+    {
+        return false;
+    }
     if (iPlanet != siSelected && siMarker >= 0)
     {
         spInstances[siMarker].fTime = 0.0f;
     }
     siSelected = iPlanet;
     TintSelection();
+    return true;
 }
 
 void GalacticScene::RefreshOwners()

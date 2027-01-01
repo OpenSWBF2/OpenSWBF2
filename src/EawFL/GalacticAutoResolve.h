@@ -118,9 +118,14 @@ bool FreezeContrast();
 unsigned int Contrasts();
 const char* ContrastName(unsigned int uRow);
 Mask ContrastMask(unsigned int uRow);
+double ContrastWeight(FocDatabase::Object uType, unsigned int uRow);
+double TerrainFactor(FocDatabase::Object uType, unsigned int uPlanet);
 
 Mask CategoryMask(const char* pcList);
 Mask CategoriesNamed(const char* pcPart);
+Mask TypeMask(FocDatabase::Object uType);
+unsigned int StartingSpawns(FocDatabase::Object uType, int iTech, Spawn* pOut, unsigned int uMax, int* piRow);
+bool Behaves(FocDatabase::Object uType, const char* pcFlag);
 
 void LogContrast();
 

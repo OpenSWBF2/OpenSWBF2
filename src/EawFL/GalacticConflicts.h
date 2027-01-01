@@ -123,6 +123,7 @@ struct Summary
     unsigned int auKinds[2];
     FocDatabase::Object aauTypes[2][kMaxSummaryKinds];
     unsigned int aauCounts[2][kMaxSummaryKinds];
+    bool bWaiting;
 };
 
 bool Begin();
@@ -145,4 +146,5 @@ float Bounty(int iPlayer);
 unsigned int Summaries();
 const Summary& SummaryAt(unsigned int uIndex);
 void SummaryClosed(unsigned int uBattle);
+void ReadLosses(unsigned int uBattle);
 }

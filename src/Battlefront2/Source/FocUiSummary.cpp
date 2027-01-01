@@ -352,7 +352,7 @@ void FocUiSummary::Update(bool bEnter, bool bSpace)
         return;
     }
     const GalacticConflicts::Summary& kSummary = GalacticConflicts::SummaryAt(0);
-    if (sbClosed && kSummary.uSerial == suClosed)
+    if (kSummary.bWaiting || (sbClosed && kSummary.uSerial == suClosed))
     {
         return;
     }

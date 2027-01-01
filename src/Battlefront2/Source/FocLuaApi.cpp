@@ -25,10 +25,6 @@ struct Entry
     FocLua_CFunction pfn;
 };
 
-const char kThreadValues[] = "openswbf2.threadvalues";
-int siThread = -1;
-bool sbExit = false;
-
 int StringCompare(FocLua_State* L)
 {
     const FocLuaApi& rApi = FocLua::Api();
@@ -52,105 +48,9 @@ int StringCompare(FocLua_State* L)
     return 1;
 }
 
-int ThreadId(FocLua_State* L)
-{
-    FocLua::Api().pushnumber(L, (FocLua_Number)siThread);
-    return 1;
-}
-
-bool PushSlotValues(FocLua_State* L, bool bCreate)
-{
-    const FocLuaApi& rApi = FocLua::Api();
-    rApi.pushstring(L, kThreadValues);
-    rApi.rawget(L, FOCLUA_REGISTRYINDEX);
-    if (rApi.type(L, -1) != FOCLUA_TTABLE)
-    {
-        rApi.settop(L, -2);
-        if (!bCreate)
-        {
-            return false;
-        }
-        rApi.newtable(L);
-        rApi.pushstring(L, kThreadValues);
-        rApi.pushvalue(L, -2);
-        rApi.rawset(L, FOCLUA_REGISTRYINDEX);
-    }
-    rApi.rawgeti(L, -1, siThread + 1);
-    if (rApi.type(L, -1) != FOCLUA_TTABLE)
-    {
-        rApi.settop(L, -2);
-        if (!bCreate)
-        {
-            rApi.settop(L, -2);
-            return false;
-        }
-        rApi.newtable(L);
-        rApi.pushvalue(L, -1);
-        rApi.rawseti(L, -3, siThread + 1);
-    }
-    rApi.remove(L, -2);
-    return true;
-}
-
-int ThreadValueGet(FocLua_State* L)
-{
-    const FocLuaApi& rApi = FocLua::Api();
-    if (rApi.gettop(L) != 1 || rApi.type(L, 1) != FOCLUA_TSTRING)
-    {
-        LOG(LogEaw, Warning, "foclua: ThreadValue expects one string");
-        return 0;
-    }
-    if (siThread < 0 || !PushSlotValues(L, false))
-    {
-        return 0;
-    }
-    rApi.pushvalue(L, 1);
-    rApi.rawget(L, -2);
-    return rApi.type(L, -1) == FOCLUA_TNIL ? 0 : 1;
-}
-
-int ThreadValueCall(FocLua_State* L)
-{
-    FocLua::Api().remove(L, 1);
-    return ThreadValueGet(L);
-}
-
-int ThreadValueSet(FocLua_State* L)
-{
-    const FocLuaApi& rApi = FocLua::Api();
-    if (rApi.gettop(L) != 2 || rApi.type(L, 1) != FOCLUA_TSTRING)
-    {
-        LOG(LogEaw, Warning, "foclua: ThreadValue.Set expects a string and a value");
-        return 0;
-    }
-    if (siThread < 0)
-    {
-        return 0;
-    }
-    PushSlotValues(L, true);
-    rApi.pushvalue(L, 1);
-    rApi.pushvalue(L, 2);
-    rApi.rawset(L, -3);
-    return 0;
-}
-
-int ThreadValueReset(FocLua_State* L)
-{
-    const FocLuaApi& rApi = FocLua::Api();
-    rApi.pushstring(L, kThreadValues);
-    rApi.pushnil(L);
-    rApi.rawset(L, FOCLUA_REGISTRYINDEX);
-    return 0;
-}
-
-int NoEvent(FocLua_State*)
-{
-    return 0;
-}
-
 int ScriptExit(FocLua_State*)
 {
-    sbExit = true;
+    FocLua::RequestExit();
     return 0;
 }
 
@@ -196,7 +96,6 @@ const Entry skaEntries[] = {
     { "Create_Cinematic_Transport", "tactical_object", kCall, 0 },
     { "Create_Generic_Object", "galactic_story", kCall, 0 },
     { "Create_Position", "scoring", kCall, 0 },
-    { "Create_Thread", "galactic_story", kBoth, 0 },
     { "DeathStarForce", "galactic_ai", kTable, 0 },
     { "DiscreteDistribution", "galactic_ai", kTable, 0 },
     { "Do_End_Cinematic_Cleanup", "tactical_story", kCall, 0 },
@@ -293,7 +192,6 @@ const Entry skaEntries[] = {
     { "StructureForce", "galactic_ai", kTable, 0 },
     { "Suspend_AI", "galactic_object", kCall, 0 },
     { "TechForce", "galactic_ai", kTable, 0 },
-    { "Thread", "galactic_story", kTable, 0 },
     { "Transition_Cinematic_Camera_Key", "galactic_object", kCall, 0 },
     { "Transition_Cinematic_Target_Key", "galactic_object", kCall, 0 },
     { "Transition_To_Tactical_Camera", "galactic_object", kCall, 0 },
@@ -431,6 +329,7 @@ void AddWeighted(FocLua_State* L, int iObject, int iName, int iWeight)
     }
     rApi.pushvalue(L, iName);
     const char* const pcName = rApi.tostring(L, -1);
+    rApi.charge(L, rApi.strlen(L, -1) + 1);
     const bool bType = FocDatabase::Find(FocDatabase::GameObjects, pcName) != FocDatabase::kNone;
     const int iCopy = rApi.gettop(L);
     rApi.pushstring(L, bType ? "types" : "kinds");
@@ -444,6 +343,7 @@ void AddWeighted(FocLua_State* L, int iObject, int iName, int iWeight)
     int n = 0;
     for (;;)
     {
+        rApi.charge(L, FocLua::kChargePerItemLookedAt);
         rApi.rawgeti(L, iList, n + 1);
         const bool bEnd = rApi.type(L, -1) == FOCLUA_TNIL;
         rApi.settop(L, iList);
@@ -453,7 +353,6 @@ void AddWeighted(FocLua_State* L, int iObject, int iName, int iWeight)
         }
         ++n;
     }
-    rApi.charge(L, (size_t)n + 1);
     rApi.newtable(L);
     rApi.pushvalue(L, iCopy);
     rApi.rawseti(L, -2, 1);
@@ -474,6 +373,7 @@ int WeightedParse(FocLua_State* L)
     {
         for (int i = 1;; ++i)
         {
+            rApi.charge(L, FocLua::kChargePerItemLookedAt);
             rApi.rawgeti(L, 1, i);
             if (rApi.type(L, -1) == FOCLUA_TNIL)
             {
@@ -498,9 +398,11 @@ int WeightedParse(FocLua_State* L)
     {
         rApi.pushvalue(L, 1);
         pcText = rApi.tostring(L, -1);
+        rApi.charge(L, rApi.strlen(L, -1) + 1);
     }
     const int iBase = rApi.gettop(L);
     const char* p = pcText;
+    int iPart = 0;
     for (;;)
     {
         const char* pcEnd = strchr(p, ',');
@@ -517,28 +419,20 @@ int WeightedParse(FocLua_State* L)
         }
         rApi.charge(L, (size_t)(b - a) + 1);
         rApi.pushlstring(L, a, (size_t)(b - a));
+        if (bWeights)
+        {
+            rApi.rawgeti(L, 2, ++iPart);
+        }
+        if (rApi.gettop(L) == iBase + 2)
+        {
+            AddWeighted(L, iObject, iBase + 1, iBase + 2);
+            rApi.settop(L, iBase);
+        }
         if (!pcEnd)
         {
             break;
         }
         p = pcEnd + 1;
-    }
-    const int iParts = rApi.gettop(L) - iBase;
-    if (bWeights)
-    {
-        for (int i = 0; i < iParts; ++i)
-        {
-            rApi.rawgeti(L, 2, i + 1);
-            AddWeighted(L, iObject, iBase + 1 + i, rApi.gettop(L));
-            rApi.settop(L, iBase + iParts);
-        }
-    }
-    else
-    {
-        for (int i = 0; i + 1 < iParts; i += 2)
-        {
-            AddWeighted(L, iObject, iBase + 1 + i, iBase + 2 + i);
-        }
     }
     return 0;
 }
@@ -569,17 +463,6 @@ struct Binding
 
 const Binding skaBindings[] = {
     { "WeightedTypeList", "Create", WeightedCreate },
-};
-
-const FocLuaRegistry::Member skaEventMembers[] = {
-    { "Params", NoEvent },
-    { "Reset", NoEvent },
-};
-
-const FocLuaRegistry::Member skaThreadValueMembers[] = {
-    { "Get", ThreadValueGet },
-    { "Set", ThreadValueSet },
-    { "Reset", ThreadValueReset },
 };
 
 const FocLuaRegistry::Member skaTimeMembers[] = {
@@ -647,10 +530,6 @@ void Register(FocLua_State* L)
         rApi.rawset(L, -3);
         rApi.settop(L, -2);
     }
-    SetObject(L, "GetThreadID", ThreadId, 0, 0);
-    SetObject(L, "GetEvent", NoEvent, skaEventMembers, sizeof(skaEventMembers) / sizeof(skaEventMembers[0]));
-    SetObject(L, "ThreadValue", ThreadValueCall, skaThreadValueMembers,
-              sizeof(skaThreadValueMembers) / sizeof(skaThreadValueMembers[0]));
     SetObject(L, "_ScriptExit", ScriptExit, 0, 0);
     SetObject(L, "GetCurrentTime", CurrentTimeCall, skaTimeMembers, sizeof(skaTimeMembers) / sizeof(skaTimeMembers[0]));
 }
@@ -688,21 +567,6 @@ void SetObject(FocLua_State* L, const char* pcName, FocLua_CFunction pfnCall, co
     rApi.rawset(L, -3);
     rApi.setmetatable(L, -2);
     rApi.settable(L, FOCLUA_GLOBALSINDEX);
-}
-
-void SetThread(int iThread)
-{
-    siThread = iThread;
-}
-
-void ClearExit()
-{
-    sbExit = false;
-}
-
-bool ExitRequested()
-{
-    return sbExit;
 }
 
 void LogCounts(const char* pcTag)

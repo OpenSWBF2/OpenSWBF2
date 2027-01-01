@@ -61,6 +61,11 @@ void GalacticScoring::Service()
     }
 }
 
+bool GalacticScoring::LossesReady(unsigned int uBattle)
+{
+    return !spHooks || !spHooks->pfnLosses || spHooks->pfnLosses(uBattle);
+}
+
 unsigned int GalacticScoring::Kills(int iVictimOwner, FocDatabase::Object* puTypes, unsigned int* puCounts,
                                     unsigned int uMax)
 {

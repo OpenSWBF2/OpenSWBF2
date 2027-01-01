@@ -144,6 +144,9 @@ static void traversetable (GCState *st, Table *h) {
   int weakvalue = 0;
   const TObject *mode;
   markvalue(st, h->metatable);
+#if LUAFL_FOC
+  st->g->nmarked += cast(lu_mem, h->sizearray) + cast(lu_mem, sizenode(h));
+#endif
   lua_assert(h->lsizenode || h->node == st->g->dummynode);
   mode = gfasttm(st->g, h->metatable, TM_MODE);
   if (mode && ttisstring(mode)) {
@@ -187,6 +190,10 @@ static void traversetable (GCState *st, Table *h) {
 static void traverseproto (GCState *st, Proto *f) {
   int i;
   stringmark(f->source);
+#if LUAFL_FOC
+  st->g->nmarked += cast(lu_mem, f->sizek) + cast(lu_mem, f->sizeupvalues) +
+                    cast(lu_mem, f->sizep) + cast(lu_mem, f->sizelocvars);
+#endif
   for (i=0; i<f->sizek; i++) {
     if (ttisstring(f->k+i))
       stringmark(tsvalue(f->k+i));
@@ -203,6 +210,9 @@ static void traverseproto (GCState *st, Proto *f) {
 // LIBRARY: SWBF2 0x006a4230
 // traverseclosure
 static void traverseclosure (GCState *st, Closure *cl) {
+#if LUAFL_FOC
+  st->g->nmarked += cl->c.nupvalues;
+#endif
   if (cl->c.isC) {
     int i;
     for (i=0; i<cl->c.nupvalues; i++)
@@ -249,6 +259,9 @@ static void traversestack (GCState *st, lua_State *L1) {
     if (lim < ci->top)
       lim = ci->top;
   }
+#if LUAFL_FOC
+  st->g->nmarked += cast(lu_mem, lim - L1->stack);
+#endif
   for (o = L1->stack; o < L1->top; o++)
     markobject(st, o);
   for (; o <= lim; o++)

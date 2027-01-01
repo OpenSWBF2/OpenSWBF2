@@ -1223,6 +1223,20 @@ unsigned int MergeKills(int iOwner, FocDatabase::Object* puTypes, unsigned int* 
     return uCount;
 }
 
+void FillLosses(GalacticConflicts::Summary& rSummary)
+{
+    const int iLocal = GalacticSim::Local();
+    rSummary.auKinds[0] = MergeKills(iLocal, rSummary.aauTypes[0], rSummary.aauCounts[0], 0);
+    for (unsigned int p = 0; p < GalacticSim::Players(); ++p)
+    {
+        if (!Allied(iLocal, (int)p))
+        {
+            rSummary.auKinds[1] = MergeKills((int)p, rSummary.aauTypes[1], rSummary.aauCounts[1], rSummary.auKinds[1]);
+        }
+    }
+    rSummary.bWaiting = false;
+}
+
 void QueueSummary(const BattleRecord& kRecord)
 {
     const int iLocal = GalacticSim::Local();
@@ -1254,13 +1268,10 @@ void QueueSummary(const BattleRecord& kRecord)
                            : -1;
     kSummary.bWon = Allied(iLocal, kSummary.iWinner);
     kSummary.fBounty = GalacticConflicts::Bounty(iLocal);
-    kSummary.auKinds[0] = MergeKills(iLocal, kSummary.aauTypes[0], kSummary.aauCounts[0], 0);
-    for (unsigned int p = 0; p < GalacticSim::Players(); ++p)
+    kSummary.bWaiting = !GalacticScoring::LossesReady(kSummary.uSerial);
+    if (!kSummary.bWaiting)
     {
-        if (!Allied(iLocal, (int)p))
-        {
-            kSummary.auKinds[1] = MergeKills((int)p, kSummary.aauTypes[1], kSummary.aauCounts[1], kSummary.auKinds[1]);
-        }
+        FillLosses(kSummary);
     }
     spState->uSummaryPeak = spState->uSummaries > spState->uSummaryPeak ? spState->uSummaries : spState->uSummaryPeak;
     EawLog("galactic summary queued %u planet %s frame %u winner %s won %d bounty %.9g kinds %u %u", kSummary.uSerial,
@@ -1732,6 +1743,19 @@ const GalacticConflicts::Summary& GalacticConflicts::SummaryAt(unsigned int uInd
     return spState->akSummaries[uIndex < spState->uSummaries ? uIndex : 0];
 }
 
+void GalacticConflicts::ReadLosses(unsigned int uBattle)
+{
+    for (unsigned int i = 0; spState && i < spState->uSummaries; ++i)
+    {
+        Summary& rSummary = spState->akSummaries[i];
+        if (rSummary.uSerial == uBattle && rSummary.bWaiting)
+        {
+            FillLosses(rSummary);
+            EawLog("galactic summary losses %u kinds %u %u", uBattle, rSummary.auKinds[0], rSummary.auKinds[1]);
+        }
+    }
+}
+
 void GalacticConflicts::SummaryClosed(unsigned int uBattle)
 {
     if (!spState)
@@ -1742,6 +1766,11 @@ void GalacticConflicts::SummaryClosed(unsigned int uBattle)
     {
         EawLog("galactic summary close %u ignored: the queue head is %d", uBattle,
                spState->uSummaries ? (int)spState->akSummaries[0].uSerial : -1);
+        return;
+    }
+    if (spState->akSummaries[0].bWaiting)
+    {
+        EawLog("galactic summary close %u ignored: its losses are not read yet", uBattle);
         return;
     }
     const unsigned int uPlanet = spState->akSummaries[0].uPlanet;

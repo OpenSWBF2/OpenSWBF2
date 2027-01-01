@@ -44,6 +44,7 @@ struct Fleet
     unsigned int uPendingActor;
     unsigned int uPendingSerial;
     bool bLandOnArrival;
+    bool bFriendly;
     unsigned int uHead;
     unsigned int uTail;
     unsigned int uMembers;
@@ -91,6 +92,12 @@ float BribeQuote(unsigned int uFleet, const unsigned int* auPath, unsigned int u
 unsigned int Bribes();
 const Bribe& BribeAt(unsigned int uIndex);
 bool Move(int iSender, unsigned int uFleet, unsigned int uTo, int iSlot, bool bAbility = false);
+bool FriendlyWay(int iOwner, unsigned int uFrom, unsigned int uTo);
+bool MoveFriendly(int iSender, unsigned int uFleet, unsigned int uTo);
+int Single(int iSender, unsigned int uObject);
+bool Transport(unsigned int uObject);
+bool SurfaceOpen(unsigned int uPlanet);
+bool Allied(int iA, int iB);
 bool MergeCmd(int iSender, int iInto, unsigned int uFrom, unsigned int uSlot);
 bool Transfer(int iSender, unsigned int uObject, int iTarget, unsigned int uSlot);
 bool ZoomMerge(int iSender, unsigned int uPlanet);
@@ -118,6 +125,7 @@ bool StartLeg(unsigned int uFleet, unsigned int uA, unsigned int uB);
 int RetreatDestination(unsigned int uFrom, int iOwner, bool bLand);
 bool Retreat(unsigned int uFleet, unsigned int uTo);
 bool CanMoveWithoutAbility(unsigned int uFleet);
+bool UnitCanMove(unsigned int uObject);
 float LegOffset(unsigned int uPlanet);
 void Service();
 bool Step(unsigned int uFleet);

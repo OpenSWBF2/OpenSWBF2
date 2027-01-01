@@ -51,6 +51,18 @@ int LogCapture::Count(const char* pcText) const
     return iCount;
 }
 
+int LogCapture::IndexOf(const char* pcText) const
+{
+    for (size_t i = 0; i < sLines.size(); ++i)
+    {
+        if (sLines[i].find(pcText) != std::string::npos)
+        {
+            return (int)i;
+        }
+    }
+    return -1;
+}
+
 void __cdecl LogCapture::Sink(char const* pcLine, ...)
 {
     sLines.push_back(pcLine);

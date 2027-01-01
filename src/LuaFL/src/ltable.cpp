@@ -232,6 +232,9 @@ static void numuse (const Table *t, int *narray, int *nhash) {
 // setarrayvector
 static void setarrayvector (lua_State *L, Table *t, int size) {
   int i;
+#if LUAFL_FOC
+  luaD_owed += cast(size_t, size);
+#endif
   luaM_reallocvector(L, t->array, t->sizearray, size, TObject);
   for (i=t->sizearray; i<size; i++)
      setnilvalue(&t->array[i]);
@@ -256,6 +259,9 @@ static void setnodevector (lua_State *L, Table *t, int lsize) {
 #endif
   }
   else {
+#if LUAFL_FOC
+    luaD_owed += cast(size_t, size);
+#endif
     t->node = luaM_newvector(L, size, Node);
     for (i=0; i<size; i++) {
       t->node[i].next = NULL;
@@ -305,6 +311,9 @@ static void resize (lua_State *L, Table *t, int nasize, int nhsize) {
     setarrayvector(L, t, nasize);
 
   setnodevector(L, t, nhsize);
+#if LUAFL_FOC
+  luaD_chargequiet(L, 0);
+#endif
 #if !LUAFL_FOC
   t->firstadded = t->lastadded = NULL;
 #endif
@@ -313,6 +322,10 @@ static void resize (lua_State *L, Table *t, int nasize, int nhsize) {
     t->sizearray = nasize;
 
     for (i=nasize; i<oldasize; i++) {
+#if LUAFL_FOC
+      luaD_chargequiet(L, 0);
+      if (G(L)->budgetstop) break;
+#endif
       if (!ttisnil(&t->array[i]))
         setobjt2t(luaH_setnum(L, t, i+1), &t->array[i]);
     }
@@ -323,6 +336,8 @@ static void resize (lua_State *L, Table *t, int nasize, int nhsize) {
 #if LUAFL_FOC
   for (i = twoto(oldhsize) - 1; i >= 0; i--) {
     Node *old = nold+i;
+    luaD_chargequiet(L, 0);
+    if (G(L)->budgetstop) break;
     if (!ttisnil(gval(old)))
       setobjt2t(luaH_set(L, t, gkey(old)), gval(old));
   }
@@ -341,6 +356,9 @@ static void resize (lua_State *L, Table *t, int nasize, int nhsize) {
 // rehash
 static void rehash (lua_State *L, Table *t) {
   int nasize, nhsize;
+#if LUAFL_FOC
+  luaD_owed += cast(size_t, t->sizearray) + (cast(size_t, 1) << t->lsizenode);
+#endif
   numuse(t, &nasize, &nhsize);
   resize(L, t, nasize, luaO_log2(nhsize)+1);
 }
@@ -396,13 +414,27 @@ void luaH_remove (Table *t, Node *e) {
 // newkey
 static TObject *newkey (lua_State *L, Table *t, const TObject *key) {
   TObject *val;
+#if LUAFL_FOC
+  if (t->lsizenode && t->firstfree == t->node && !ttisnil(gkey(t->firstfree))) {
+    rehash(L, t);
+    luaD_charge(L, 0);
+    return luaH_set(L, t, key);
+  }
+#endif
   Node *mp = luaH_mainposition(t, key);
   if (!ttisnil(gval(mp))) {
     Node *othern = luaH_mainposition(t, gkey(mp));
     Node *n = t->firstfree;
     if (othern != mp) {
 
+#if LUAFL_FOC
+      while (othern->next != mp) {
+        othern = othern->next;
+        luaD_owed++;
+      }
+#else
       while (othern->next != mp) othern = othern->next;
+#endif
       othern->next = n;
       *n = *mp;
 #if !LUAFL_FOC
@@ -448,6 +480,9 @@ static TObject *newkey (lua_State *L, Table *t, const TObject *key) {
 
   setbvalue(gval(mp), 0);
   rehash(L, t);
+#if LUAFL_FOC
+  luaD_charge(L, 0);
+#endif
   val = cast(TObject *, luaH_get(t, key));
   lua_assert(ttisboolean(val));
   setnilvalue(val);
@@ -463,6 +498,9 @@ static const TObject *luaH_getany (Table *t, const TObject *key) {
     do {
       if (luaO_rawequalObj(gkey(n), key)) return gval(n);
       else n = n->next;
+#if LUAFL_FOC
+      luaD_owed++;
+#endif
     } while (n);
     return &luaO_nilobject;
   }
@@ -480,6 +518,9 @@ const TObject *luaH_getnum (Table *t, int key) {
       if (ttisnumber(gkey(n)) && nvalue(gkey(n)) == nk)
         return gval(n);
       else n = n->next;
+#if LUAFL_FOC
+      luaD_owed++;
+#endif
     } while (n);
     return &luaO_nilobject;
   }
@@ -493,6 +534,9 @@ const TObject *luaH_getstr (Table *t, TString *key) {
     if (ttisstring(gkey(n)) && tsvalue(gkey(n)) == key)
       return gval(n);
     else n = n->next;
+#if LUAFL_FOC
+    luaD_owed++;
+#endif
   } while (n);
   return &luaO_nilobject;
 }

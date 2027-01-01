@@ -16,6 +16,7 @@ struct Hooks
     void (*pfnService)();
     unsigned int (*pfnKills)(int iVictimOwner, FocDatabase::Object* puTypes, unsigned int* puCounts,
                              unsigned int uMax);
+    bool (*pfnLosses)(unsigned int uBattle);
 };
 
 void SetHooks(const Hooks* pHooks);
@@ -25,5 +26,6 @@ void StarbaseLevelChange(unsigned int uPlanet, FocDatabase::Object uOld, FocData
 void PlanetFactionChange(unsigned int uPlanet, int iNew, int iOld);
 void Production(unsigned int uEvent, unsigned int uPlanet, FocDatabase::Object uType, unsigned int uObject);
 void Service();
+bool LossesReady(unsigned int uBattle);
 unsigned int Kills(int iVictimOwner, FocDatabase::Object* puTypes, unsigned int* puCounts, unsigned int uMax);
 }

@@ -193,8 +193,15 @@ static const char *luaI_classend (MatchState *ms, const char *p) {
       return p+1;
     }
     case '[': {
+#if LUAFL_FOC
+      const char *first = p;
+#endif
       if (*p == '^') p++;
       do {
+#if LUAFL_FOC
+        if (*p == '\0')
+          lua_foccharge(ms->L, (size_t)(p - first));
+#endif
         if (*p == '\0')
           luaL_error(ms->L, "malformed pattern (missing `]')");
         if (*(p++) == ESC && *p != '\0')
@@ -302,10 +309,16 @@ static const char *matchbalance (MatchState *ms, const char *s,
 static const char *max_expand (MatchState *ms, const char *s,
                                  const char *p, const char *ep) {
   sint32 i = 0;
+#if LUAFL_FOC
+  for (;;) {
+    lua_foccharge(ms->L, (size_t)(ep - p));
+    if ((s+i)>=ms->src_end || !luaI_singlematch(uchar(*(s+i)), p, ep))
+      break;
+    i++;
+  }
+#else
   while ((s+i)<ms->src_end && luaI_singlematch(uchar(*(s+i)), p, ep))
     i++;
-#if LUAFL_FOC
-  lua_foccharge(ms->L, (size_t)(i + 1) * (size_t)(ep - p));
 #endif
 
   while (i>=0) {
@@ -752,7 +765,12 @@ static void luaI_addquoted (lua_State *L, luaL_Buffer *b, int arg) {
 static const char *scanformat (lua_State *L, const char *strfrmt,
                                  char *form, int *hasprecision) {
   const char *p = strfrmt;
+#if LUAFL_FOC
+  while (*p != '\0' && strchr("-+ #0", *p)) p++;
+  lua_foccharge(L, (size_t)(p - strfrmt));
+#else
   while (strchr("-+ #0", *p)) p++;
+#endif
   if (isdigit(uchar(*p))) p++;
   if (isdigit(uchar(*p))) p++;
   if (*p == '.') {

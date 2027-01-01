@@ -39,6 +39,7 @@ public:
     ~LogCapture();
     bool Contains(const char* pcText) const;
     int Count(const char* pcText) const;
+    int IndexOf(const char* pcText) const;
 
 private:
     static void __cdecl Sink(char const* pcLine, ...);

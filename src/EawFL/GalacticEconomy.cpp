@@ -4,6 +4,7 @@
 
 #include "EawFL/EawCore.h"
 #include "EawFL/FocNumbers.h"
+#include "EawFL/GalacticAi.h"
 #include "EawFL/GalacticClock.h"
 #include "EawFL/GalacticCorruption.h"
 #include "EawFL/GalacticRandom.h"
@@ -731,12 +732,12 @@ void GalacticEconomy::ServiceGambling()
     spGambling->uRows = uNext;
 }
 
-void GalacticEconomy::Fiscal()
+bool GalacticEconomy::Fiscal(float* pfPaid)
 {
     const unsigned int uMode = GalacticClock::ModeFrame();
     if (uMode < skWindow.uEnd)
     {
-        return;
+        return false;
     }
     if (spLedger)
     {
@@ -747,11 +748,12 @@ void GalacticEconomy::Fiscal()
     for (unsigned int p = 0; p < uPlayers; ++p)
     {
         const float fIncome = PlayerIncomeOf((int)p, true);
+        pfPaid[p] = fIncome;
         if (fIncome == 0.0f)
         {
             continue;
         }
-        AdjustCredits((int)p, fIncome);
+        AdjustCredits((int)p, fIncome, false);
         EawLog("galactic fiscal %u cycle %u %s %+.9g = %.9g", uMode, skWindow.uNumber,
                FocDatabase::Name(GalacticSim::Player(p).uFaction), fIncome, GalacticSim::Player(p).fCredits);
     }
@@ -761,6 +763,7 @@ void GalacticEconomy::Fiscal()
     ++skWindow.uNumber;
     GalacticVictory::Fiscal();
     GalacticSim::Emit("fiscal");
+    return true;
 }
 
 float GalacticEconomy::Curve(float fControl)
@@ -943,7 +946,7 @@ float GalacticEconomy::Cap(int iPlayer)
     return Fround((float)(uOwned > 1 ? uOwned : 1) * fPerPlanet);
 }
 
-void GalacticEconomy::AdjustCredits(int iPlayer, float fAmount)
+void GalacticEconomy::AdjustCredits(int iPlayer, float fAmount, bool bWindfall)
 {
     if (iPlayer < 0 || (unsigned int)iPlayer >= GalacticSim::Players())
     {
@@ -954,13 +957,18 @@ void GalacticEconomy::AdjustCredits(int iPlayer, float fAmount)
     {
         fAmount = Fround(fAmount * GalacticSim::Start().kDifficulty.fCreditMultiplier);
     }
-    float fCredits = Fround(kPlayer.fCredits + fAmount);
+    const float fBefore = kPlayer.fCredits;
+    float fCredits = Fround(fBefore + fAmount);
     const float fCap = Cap(iPlayer);
     if (fCap >= 0.0f && fCredits > fCap)
     {
         fCredits = fCap;
     }
     kPlayer.fCredits = fCredits > 0.0f ? fCredits : 0.0f;
+    if (bWindfall)
+    {
+        GalacticAi::Windfall(iPlayer, Fround(kPlayer.fCredits - fBefore));
+    }
     GalacticVictory::Credits(iPlayer);
     if (fAmount != 0.0f)
     {

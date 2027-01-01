@@ -6,6 +6,9 @@
 
 #include "lcode.h"
 #include "ldebug.h"
+#if LUAFL_FOC
+#include "ldo.h"
+#endif
 #include "lfunc.h"
 #include "llex.h"
 #include "lmem.h"
@@ -195,6 +198,9 @@ static int indexupvalue (FuncState *fs, TString *name, expdesc *v) {
 // searchvar
 static int searchvar (FuncState *fs, TString *n) {
   int i;
+#if LUAFL_FOC
+  luaD_owed += cast(size_t, fs->nactvar) + 1;
+#endif
   for (i=fs->nactvar-1; i >= 0; i--) {
     if (n == getlocvar(fs, i).varname)
       return i;

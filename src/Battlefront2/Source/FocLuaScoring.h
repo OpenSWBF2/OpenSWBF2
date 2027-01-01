@@ -4,8 +4,17 @@
 
 namespace FocLuaScoring
 {
-bool Open(const char* pcCampaign, unsigned int uSeed);
+const unsigned int kMaxWaiting = 4096;
+
+enum Stat
+{
+    kStatOk,
+    kStatFailed,
+    kStatLater
+};
+
+bool Open(const char* pcCampaign);
 void Close();
-bool StatForControl(int iPlayer, const char* pcControl, double* pdValue, char* pcText, unsigned int uText);
+Stat StatForControl(int iPlayer, const char* pcControl, double* pdValue, char* pcText, unsigned int uText);
 unsigned int Kills(int iVictimOwner, FocDatabase::Object* puTypes, unsigned int* puCounts, unsigned int uMax);
 }

@@ -450,20 +450,23 @@ Mask GalacticAutoResolve::ContrastMask(unsigned int uRow)
     return pRow ? pRow->uMask : 0;
 }
 
-namespace
-{
-Mask TypeMask(FocDatabase::Object uType)
+Mask GalacticAutoResolve::TypeMask(FocDatabase::Object uType)
 {
     const Fold kFold = TypeFold(uType);
     return kFold.bKnown ? kFold.uMask : 0;
 }
 
+namespace
+{
+using GalacticAutoResolve::TypeMask;
+
 bool Matches(FocDatabase::Object uType, Mask uMask)
 {
     return (TypeMask(uType) & uMask) != 0;
 }
+}
 
-double ContrastWeight(FocDatabase::Object uType, unsigned int uRow)
+double GalacticAutoResolve::ContrastWeight(FocDatabase::Object uType, unsigned int uRow)
 {
     const Row* const pRow = OrderedRow(uRow);
     if (!pRow)
@@ -497,6 +500,8 @@ double ContrastWeight(FocDatabase::Object uType, unsigned int uRow)
     return uCount ? dSum / uCount : (bMatched ? 1.0 : 0.0);
 }
 
+namespace
+{
 bool ContrastGround(unsigned int uRow)
 {
     const Row* const pRow = OrderedRow(uRow);
@@ -533,9 +538,7 @@ Mask GalacticAutoResolve::CategoriesNamed(const char* pcPart)
     return uMask;
 }
 
-namespace
-{
-double TerrainFactor(FocDatabase::Object uType, unsigned int uPlanet)
+double GalacticAutoResolve::TerrainFactor(FocDatabase::Object uType, unsigned int uPlanet)
 {
     if (!spState || spState->uTerrain == FocDatabase::kNone || uPlanet >= GalacticSim::Planets() ||
         uType == FocDatabase::kNone)
@@ -577,7 +580,6 @@ double TerrainFactor(FocDatabase::Object uType, unsigned int uPlanet)
     }
     return dFactor;
 }
-}
 
 void GalacticAutoResolve::LogContrast()
 {
@@ -603,6 +605,8 @@ void GalacticAutoResolve::LogContrast()
 namespace
 {
 using GalacticAutoResolve::Battle;
+using GalacticAutoResolve::ContrastWeight;
+using GalacticAutoResolve::TerrainFactor;
 using GalacticAutoResolve::Combatant;
 using GalacticAutoResolve::Spawn;
 using GalacticAutoResolve::kFirstCategory;
@@ -744,7 +748,9 @@ FocDatabase::Object ResolveType(FocDatabase::Object uOriginal, FocDatabase::Obje
     return uUnique != FocDatabase::kNone ? uUnique : uChosen;
 }
 
-bool Behaves(FocDatabase::Object uType, const char* pcFlag)
+}
+
+bool GalacticAutoResolve::Behaves(FocDatabase::Object uType, const char* pcFlag)
 {
     static const char* const kapcTags[] = {"Behavior", "SpaceBehavior", "LandBehavior"};
     bool bFound = false;
@@ -757,6 +763,10 @@ bool Behaves(FocDatabase::Object uType, const char* pcFlag)
     }
     return bFound;
 }
+
+namespace
+{
+using GalacticAutoResolve::Behaves;
 
 bool GroundAttack(FocDatabase::Object uType)
 {
@@ -775,8 +785,10 @@ void AddBucket(const Battle& kBattle, FocDatabase::Object uType, double dPower, 
         }
     }
 }
+}
 
-unsigned int StartingSpawns(FocDatabase::Object uType, int iTech, Spawn* pOut, unsigned int uMax)
+unsigned int GalacticAutoResolve::StartingSpawns(FocDatabase::Object uType, int iTech, Spawn* pOut, unsigned int uMax,
+                                                 int* piRow)
 {
     if (uType == FocDatabase::kNone || iTech < 0 || iTech > (int)kMaxTech)
     {
@@ -825,11 +837,14 @@ unsigned int StartingSpawns(FocDatabase::Object uType, int iTech, Spawn* pOut, u
         });
         if (bRow)
         {
+            if (piRow)
+            {
+                *piRow = i;
+            }
             return uFound;
         }
     }
     return 0;
-}
 }
 
 float GalacticAutoResolve::StrategicPower(FocDatabase::Object uType)
@@ -897,7 +912,7 @@ bool GalacticAutoResolve::AutoCombatant(Battle& kBattle, unsigned int uSide, uns
     if (bAttacks && iTech >= 0)
     {
         Spawn akFound[kMaxSpawns];
-        const unsigned int uFound = StartingSpawns(uResolved, iTech, akFound, kMaxSpawns);
+        const unsigned int uFound = GalacticAutoResolve::StartingSpawns(uResolved, iTech, akFound, kMaxSpawns, 0);
         for (unsigned int i = 0; i < uFound && i < kMaxSpawns; ++i)
         {
             if (akFound[i].uCount > 0)
