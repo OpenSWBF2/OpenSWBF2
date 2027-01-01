@@ -2310,13 +2310,18 @@ TEST_CASE_NAMED(FFocLuaPlansHostile, "Unit::FocLuaPlans::A hostile plan script i
     {
         WriteEquations(kOverlay, Equation("T_One", "Variable_Target.Markup + 1"));
         WriteEconomyPlan(kOverlay,
-                         "function StructureForce_Thread() while true do EvaluatePerception('T_One', PlayerObject)\n"
-                         "FindTarget.Reachable_Target(PlayerObject, 'T_One', 'Friendly', 'Any', 1.0) end end\n");
+                         "function StructureForce_Thread() local place = FindPlanet('Kuat') while true do\n"
+                         "assert(EvaluatePerception('T_One', PlayerObject, place) >= 1)\n"
+                         "assert(FindTarget.Reachable_Target(PlayerObject, 'T_One', 'Friendly', 'Any', 1.0)) end end\n");
         fnBegin();
+        LogCapture kLog;
         GameHost kHost;
         const unsigned int uDraws = GalacticRandom::Draws();
         Survives();
         CHECK(fnEmpire().uStopped > 0);
+        CHECK(fnEmpire().uErrors == 0);
+        CHECK(kLog.Count("foclua budget: BUILDECONOMICSTRUCTUREPLAN") == (int)fnEmpire().uStopped);
+        CHECK(kLog.Count("a call was rejected") == 0);
         CHECK(GalacticRandom::Draws() - uDraws < 10000);
     }
     SUBCASE("production without end")
@@ -2338,6 +2343,8 @@ TEST_CASE_NAMED(FFocLuaPlansHostile, "Unit::FocLuaPlans::A hostile plan script i
         kOverlay.Write("T_Eval.lua",
                        "function Evaluate(text) return (EvaluatePerception('T_Desire', PlayerObject, Target) or 0) + 1 end\n",
                        "Scripts\\Evaluators");
+        AddExpectedErrorPlain("foclua: T_EVAL ends, a call was rejected: EvaluatePerception: T_Desire has no value",
+                              EAutomationExpectedMessageFlags::Contains, 0);
         fnBegin();
         GameHost kHost;
         Survives();
@@ -2427,6 +2434,8 @@ TEST_CASE_NAMED(FFocLuaPlansHostile, "Unit::FocLuaPlans::A hostile plan script i
                        "coroutine.yield(true) end end\n"
                        "function On_Unit_Added(u) last = u end\n",
                        "Scripts\\FreeStore");
+        AddExpectedErrorPlain(
+            "foclua: GalacticFreeStore ends, a call was rejected: Move_Object expects an object and a planet");
         fnBegin();
         GameHost kHost;
         const unsigned int uRebel = PlayerOf("Rebel");
@@ -2453,6 +2462,10 @@ TEST_CASE_NAMED(FFocLuaPlansHostile, "Unit::FocLuaPlans::A hostile plan script i
                        "function None() PlayerObject.Give_Money(0 / 0) end\n"
                        "function Else() Find_Player('REBEL').Give_Money(1000) end\n",
                        "Scripts\\AI");
+        AddExpectedErrorPlain("foclua: T_CASE ends, a call was rejected: Give_Money expects one finite number",
+                              EAutomationExpectedMessageFlags::Contains, 2);
+        AddExpectedErrorPlain(
+            "foclua: T_CASE ends, a call was rejected: Give_Money reaches the player of the script only");
         fnBegin();
         GameHost kHost;
         const unsigned int uEmpire = PlayerOf("Empire");
