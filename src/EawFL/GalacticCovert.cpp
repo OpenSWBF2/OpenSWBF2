@@ -728,7 +728,7 @@ bool GalacticCovert::PrepareSabotage(int iSender, unsigned int uActor, unsigned 
     }
     if (!GalacticSim::Player((unsigned int)iSender).bHuman)
     {
-        return Reject(iSender, uActor, uPlanet, pcWhat, "the AI sabotage choice is Phase 88");
+        return Reject(iSender, uActor, uPlanet, pcWhat, "the AI sabotage choice is Phase 88.1");
     }
     if (Captures(kActor, uPlanet) && AnyStructure(uPlanet))
     {
@@ -913,7 +913,7 @@ bool GalacticCovert::PrepareNeutralize(int iSender, unsigned int uActor, unsigne
     }
     if (!GalacticSim::Player((unsigned int)iSender).bHuman)
     {
-        return Reject(iSender, uActor, uPlanet, pcWhat, "the AI neutralize choice is Phase 88");
+        return Reject(iSender, uActor, uPlanet, pcWhat, "the AI neutralize choice is Phase 88.1");
     }
     const bool bActorNamed = MemberFlag(uType, "Is_Named_Hero");
     NeutralizeOffer kOffer;
@@ -1135,7 +1135,7 @@ bool GalacticCovert::PrepareHack(int iSender, unsigned int uActor, unsigned int 
     }
     if (!GalacticSim::Player((unsigned int)iSender).bHuman)
     {
-        return Reject(iSender, uActor, uPlanet, pcWhat, "the AI hack is Phase 88");
+        return Reject(iSender, uActor, uPlanet, pcWhat, "the AI hack is Phase 88.1");
     }
     const float fPrice = FocDatabase::GetFloat(FocDatabase::TheConstants(), "Hack_Super_Weapon_Cost", 0.0f);
     if (!JsMath::Finite(fPrice) || fPrice < 0.0f)

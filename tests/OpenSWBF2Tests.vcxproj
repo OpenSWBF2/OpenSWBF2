@@ -155,6 +155,15 @@
     <ClCompile Include="..\src\Battlefront2\Source\NetWire.cpp" />
     <ClCompile Include="..\src\Battlefront2\Source\MemFailLog.cpp" />
     <ClCompile Include="..\src\Battlefront2\Source\OdfValue.cpp" />
+    <ClCompile Include="..\src\Battlefront2\Source\FocLua.cpp" />
+    <ClCompile Include="..\src\Battlefront2\Source\FocLuaApi.cpp" />
+    <ClCompile Include="..\src\Battlefront2\Source\FocLuaContrast.cpp" />
+    <ClCompile Include="..\src\Battlefront2\Source\FocLuaScoring.cpp" />
+    <ClCompile Include="..\src\Battlefront2\Source\FocLuaStory.cpp" />
+    <ClCompile Include="..\src\Battlefront2\Source\FocLuaPlans.cpp" />
+    <ClCompile Include="..\src\Battlefront2\Source\FocLuaFreeStore.cpp" />
+    <ClCompile Include="..\src\Battlefront2\Source\FocLuaObjects.cpp" />
+    <ClCompile Include="..\src\Battlefront2\Source\FocLuaThreads.cpp" />
     <ClCompile Include="..\src\LuaFL\src\lapi.cpp" />
     <ClCompile Include="..\src\LuaFL\src\lcode.cpp" />
     <ClCompile Include="..\src\LuaFL\src\ldebug.cpp" />
@@ -261,6 +270,11 @@
       <Project>{E045B1C1-7946-4104-B42E-412FFBAD3948}</Project>
       <LinkLibraryDependencies>true</LinkLibraryDependencies>
     </ProjectReference>
+    <ProjectReference Include="..\src\LuaFL\FocLuaFL.vcxproj">
+      <Project>{ED6E5C24-A3CF-4CC7-82DE-CCF7510513D7}</Project>
+      <LinkLibraryDependencies>false</LinkLibraryDependencies>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <Import Project="..\OpenSWBF2.Shaders.props" />
@@ -270,5 +284,8 @@
   <Target Name="StageTestsFFmpeg" AfterTargets="Build">
     <Delete Files="$(OutDir)d3dx9_43.dll" />
     <Copy SourceFiles="$(MSBuildThisFileDirectory)..\bin\$(OpenSWBF2PlatformDir)\$(Configuration)\openswbf2-ffmpeg.dll;$(MSBuildThisFileDirectory)..\src\FFmpegFL\COPYING.LGPLv2.1;$(MSBuildThisFileDirectory)..\src\FFmpegFL\NOTICE.txt" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
+  <Target Name="StageTestsFocLua" AfterTargets="Build">
+    <Copy SourceFiles="$(MSBuildThisFileDirectory)..\bin\$(OpenSWBF2PlatformDir)\$(Configuration)\openswbf2-foclua.dll" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
   </Target>
 </Project>

@@ -33,7 +33,7 @@ void Update(float fDeltaSeconds);
 void Draw(unsigned int uWidth, unsigned int uHeight);
 const Stats& GetStats();
 
-void SetSelected(int iPlanet);
+bool SetSelected(int iPlanet);
 void RefreshOwners();
 bool HasAlt(unsigned int uPlanet, int iAlt);
 int GetSelected();

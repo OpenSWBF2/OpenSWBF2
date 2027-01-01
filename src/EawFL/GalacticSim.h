@@ -148,15 +148,19 @@ struct LayoutEntry
 
 typedef void (*Observer)(const char* pcWhy);
 typedef void (*LayoutObserver)(unsigned int uPlanet);
+typedef void (*StepObserver)(const char* pcStep);
 
 bool Begin(const FocCampaign::Start* pStart, unsigned int uSeed, unsigned int uSpeed, bool bVerbose);
 bool Verbose();
+unsigned int Seed();
 void End();
 bool Push(const Command& kCommand);
 unsigned int CommandRoom();
 bool Update(long long iMicroseconds);
 void SetObserver(Observer pfnObserver);
 void SetLayoutObserver(LayoutObserver pfnObserver);
+void SetStepObserver(StepObserver pfnObserver);
+void EnterStep(const char* pcStep);
 bool PushLayout(int iPlayer, unsigned int uPlanet, const LayoutEntry* pEntries, unsigned int uEntries);
 unsigned int GroundLayout(unsigned int uPlanet, const LayoutEntry** ppOut);
 void DropLayout(unsigned int uObject);

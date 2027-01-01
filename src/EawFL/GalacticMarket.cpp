@@ -254,7 +254,7 @@ bool GalacticMarket::Prepare(int iSender, unsigned int uActor, unsigned int uPla
     }
     if (!GalacticSim::Player((unsigned int)iSender).bHuman)
     {
-        return Reject(iSender, uActor, uPlanet, pcWhat, "the AI market choice is Phase 88");
+        return Reject(iSender, uActor, uPlanet, pcWhat, "the AI market choice is Phase 88.1");
     }
     const Object uSeller = FactionOf(GalacticSim::Planet(uPlanet).iOwner);
     Offer kOffer;

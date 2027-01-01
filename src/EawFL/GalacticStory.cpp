@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include <algorithm>
 #include <charconv>
 
 #include "EawFL/EawCore.h"
@@ -37,6 +38,8 @@ using GalacticStory::Token;
 const char* const kapcWhys[GalacticStory::kWhys] = {"event", "reward", "prerequisite", "inactivity"};
 
 Tables* spTables;
+const GalacticStory::ScriptHooks* spScripts;
+const int kNoScript = -1;
 
 bool Alive(const Event& kEvent)
 {
@@ -153,7 +156,8 @@ void WalkEvents(unsigned int uPlot, Fn fnEvent)
 
 void TriggerNamed(const Event& kEvent)
 {
-    const char* const pcName = Token(kEvent.akRewards[0], 0);
+    char pcName[kNameSize];
+    strcpy_s(pcName, Token(kEvent.akRewards[0], 0));
     bool bFound = false;
     WalkPlots([&](const Plot& kPlot) {
         const unsigned int uFound = pcName[0] ? GalacticStory::FindEvent(kPlot, pcName) : kNone;
@@ -433,7 +437,11 @@ void ShowText(const Event& kEvent)
 {
     GalacticStory::TextRequest& kRequest =
         spTables->akTextRequests[spTables->uTextRequests % GalacticStory::kTextRequests];
-    GalacticStory::ReadScreenText(spTables->acText, kEvent, &kRequest);
+    if (const char* const pcWhy = GalacticStory::ReadScreenText(spTables->acText, kEvent, &kRequest))
+    {
+        Complain(kEvent, "is refused,", pcWhy);
+        return;
+    }
     kRequest.uSerial = ++spTables->uTextRequests;
     EawLog("galactic story screen text %u %s %s %.9g", GalacticClock::ModeFrame(), kRequest.acText,
            kRequest.bRemove ? "goes" : "shows", kRequest.fSeconds);
@@ -647,6 +655,58 @@ void ChangeTech(const Event& kEvent)
     }
 }
 
+unsigned int FindAiFlag(int iPlayer, int iPlanet, const char* pcName)
+{
+    unsigned int i = 0;
+    while (i < spTables->uAiFlags &&
+           (spTables->akAiFlags[i].iPlayer != iPlayer || spTables->akAiFlags[i].iPlanet != iPlanet ||
+            _stricmp(spTables->akAiFlags[i].acName, pcName) != 0))
+    {
+        ++i;
+    }
+    return i;
+}
+
+void RaiseAiFlag(const Event& kEvent)
+{
+    const char* const pcName = Token(kEvent.akRewards[0], 0);
+    const char* const pcFaction = Token(kEvent.akRewards[1], 0);
+    const char* const pcPlanet = Token(kEvent.akRewards[2], 0);
+    if (!pcName[0] || !pcFaction[0])
+    {
+        Complain(kEvent, "needs a name and a faction", pcName);
+        return;
+    }
+    unsigned int uPlayer = 0;
+    while (uPlayer < GalacticSim::Players() && _stricmp(GalacticSim::PlayerName((int)uPlayer), pcFaction) != 0)
+    {
+        ++uPlayer;
+    }
+    unsigned int uPlanet = 0;
+    while (pcPlanet[0] && uPlanet < GalacticSim::Planets() &&
+           _stricmp(GalacticSim::PlanetName(uPlanet), pcPlanet) != 0)
+    {
+        ++uPlanet;
+    }
+    if (uPlayer == GalacticSim::Players() || (pcPlanet[0] && uPlanet == GalacticSim::Planets()))
+    {
+        Complain(kEvent, "finds no player or planet", uPlayer == GalacticSim::Players() ? pcFaction : pcPlanet);
+        return;
+    }
+    const int iPlanet = pcPlanet[0] ? (int)uPlanet : -1;
+    const unsigned int uFlag = FindAiFlag((int)uPlayer, iPlanet, pcName);
+    if (uFlag >= GalacticStory::kMaxAiFlags)
+    {
+        Complain(kEvent, "is refused, the flag table is full:", pcName);
+        return;
+    }
+    GalacticStory::AiFlag& kFlag = spTables->akAiFlags[uFlag];
+    strcpy_s(kFlag.acName, pcName);
+    kFlag.iPlayer = (int)uPlayer;
+    kFlag.iPlanet = iPlanet;
+    spTables->uAiFlags += uFlag == spTables->uAiFlags ? 1 : 0;
+}
+
 void DropStaleGoal()
 {
     for (unsigned int i = spTables->uGoals; i-- > 0;)
@@ -843,6 +903,9 @@ void ApplyReward(const Event& kEvent)
     case GalacticStory::kRewardRandomStory:
         StartRandom(kEvent);
         break;
+    case GalacticStory::kRewardTriggerAi:
+        RaiseAiFlag(kEvent);
+        break;
     default:
         if (!spTables->abRewardLogged[kEvent.uReward])
         {
@@ -977,8 +1040,8 @@ void CheckFlags(unsigned int uEvent)
         return;
     }
     const unsigned int uSerial = spTables->akPlots[kEvent.uPlot].uSerial;
-    const Slot kNames = kEvent.akParams[0];
-    for (unsigned int i = 0; i < kNames.uCount && spTables->akPlots[kEvent.uPlot].uSerial == uSerial; ++i)
+    const Slot& kNames = kEvent.akParams[0];
+    for (unsigned int i = 0; spTables->akPlots[kEvent.uPlot].uSerial == uSerial && i < kNames.uCount; ++i)
     {
         const Flag* const pFlag = GalacticStory::FindFlag(Token(kNames, i));
         if (pFlag && Compares(pFlag->iValue, kEvent.iValue, Token(kEvent.akParams[2], 0)))
@@ -1399,6 +1462,160 @@ void NoticeBases()
 }
 }
 
+namespace
+{
+void DropCalls(const Plot& kPlot)
+{
+    for (unsigned int e = kPlot.uFirst; e < kPlot.uFirst + kPlot.uEvents; ++e)
+    {
+        spTables->uCallsWaiting -= spTables->akEvents[e].bCallWaits ? 1 : 0;
+        spTables->akEvents[e].bCallWaits = false;
+    }
+}
+
+void EndCalls(Plot& kPlot)
+{
+    kPlot.iScript = kNoScript;
+    DropCalls(kPlot);
+}
+
+void MakeCallWait(Event& kEvent, unsigned int uOrder)
+{
+    if (!kEvent.bCallWaits)
+    {
+        kEvent.bCallWaits = true;
+        kEvent.uCallOrder = uOrder;
+        ++spTables->uCallsWaiting;
+    }
+}
+
+bool CallEvent(Event& kEvent, unsigned int uOrder)
+{
+    Plot& kPlot = spTables->akPlots[kEvent.uPlot];
+    switch (spScripts->pfnTrigger(kPlot.iScript, Text(kEvent.uName)))
+    {
+    case GalacticStory::kScriptWaits:
+        MakeCallWait(kEvent, uOrder);
+        return false;
+    case GalacticStory::kScriptEnded:
+        EndCalls(kPlot);
+        break;
+    default:
+        break;
+    }
+    return true;
+}
+
+void RunCalls()
+{
+    if (!spScripts || !spTables->uCallsWaiting || spTables->bCalling)
+    {
+        return;
+    }
+    static unsigned int sauCalls[GalacticStory::kMaxEvents];
+    unsigned int uCalls = 0;
+    for (unsigned int w = 0; w < spTables->uWalk; ++w)
+    {
+        const Plot& kPlot = spTables->akPlots[spTables->auWalk[w]];
+        for (unsigned int e = kPlot.uFirst; kPlot.iScript > 0 && e < kPlot.uFirst + kPlot.uEvents; ++e)
+        {
+            if (spTables->akEvents[e].bCallWaits)
+            {
+                sauCalls[uCalls++] = e;
+            }
+        }
+    }
+    std::sort(sauCalls, sauCalls + uCalls, [](unsigned int uLeft, unsigned int uRight) {
+        return spTables->akEvents[uLeft].uCallOrder < spTables->akEvents[uRight].uCallOrder;
+    });
+    spTables->bCalling = true;
+    for (unsigned int i = 0; i < uCalls; ++i)
+    {
+        Event& kEvent = spTables->akEvents[sauCalls[i]];
+        if (!kEvent.bCallWaits)
+        {
+            continue;
+        }
+        kEvent.bCallWaits = false;
+        --spTables->uCallsWaiting;
+        if (!CallEvent(kEvent, kEvent.uCallOrder))
+        {
+            break;
+        }
+    }
+    spTables->bCalling = false;
+}
+
+void TellScript(Event& kEvent)
+{
+    const Plot& kPlot = spTables->akPlots[kEvent.uPlot];
+    if (!spScripts || !kPlot.acScript[0] || kPlot.iScript == kNoScript)
+    {
+        return;
+    }
+    const unsigned int uOrder = ++spTables->uCalls;
+    if (spTables->uCallsWaiting || !kPlot.iScript)
+    {
+        MakeCallWait(kEvent, uOrder);
+        return;
+    }
+    if (CallEvent(kEvent, uOrder))
+    {
+        RunCalls();
+    }
+}
+
+bool HasCall(const Plot& kPlot)
+{
+    bool bFound = false;
+    for (unsigned int e = kPlot.uFirst; spTables->uCallsWaiting && !bFound && e < kPlot.uFirst + kPlot.uEvents; ++e)
+    {
+        bFound = spTables->akEvents[e].bCallWaits;
+    }
+    return bFound;
+}
+
+void Attach(Plot& kPlot)
+{
+    if (kPlot.acScript[0] && !kPlot.iScript)
+    {
+        kPlot.iScript = spScripts->pfnAttach(kPlot.acName, kPlot.acScript);
+        if (kPlot.iScript == kNoScript)
+        {
+            DropCalls(kPlot);
+        }
+    }
+}
+
+void ServiceScript(Plot& kPlot)
+{
+    if (!spScripts)
+    {
+        return;
+    }
+    Attach(kPlot);
+    if (kPlot.iScript <= 0 || HasCall(kPlot))
+    {
+        return;
+    }
+    if (spScripts->pfnPump(kPlot.iScript) == GalacticStory::kScriptEnded)
+    {
+        EndCalls(kPlot);
+    }
+    RunCalls();
+}
+
+bool Notified(const Event& kEvent, const char* pcName)
+{
+    bool bFound = false;
+    for (unsigned int i = 1; i < GalacticStory::kEventParams && !bFound; ++i)
+    {
+        bFound = Listed(kEvent.akParams[i], pcName);
+    }
+    return bFound;
+}
+}
+
 bool GalacticStory::Begin(const FocCampaign::Start& kStart)
 {
     End();
@@ -1443,11 +1660,13 @@ void GalacticStory::Service()
             TechChanged((int)i, GalacticSim::Player(i).iTech);
         }
     }
+    RunCalls();
     NoticeBases();
     Deliver(0, 0);
     spTables->bRingLogged = false;
     WalkActive(CheckElapsed);
-    WalkPlots([](const Plot& kPlot) {
+    WalkPlots([](Plot& kPlot) {
+        ServiceScript(kPlot);
         if (kPlot.bActive)
         {
             const unsigned int uPlot = (unsigned int)(&kPlot - spTables->akPlots);
@@ -1499,10 +1718,17 @@ void GalacticStory::Trigger(unsigned int uEvent, Why eWhy)
     }
     const Plot& kPlot = spTables->akPlots[kEvent.uPlot];
     const unsigned int uSerial = kPlot.uSerial;
+    ++spTables->uDepth;
+    TellScript(kEvent);
+    if (kPlot.uSerial != uSerial)
+    {
+        --spTables->uDepth;
+        EawMuteLog(bMuted);
+        return;
+    }
     kEvent.bTriggered = true;
     EawMuteLog(!FirstOrDoubling(kEvent.uFired));
     Remember(kEvent, eWhy);
-    ++spTables->uDepth;
     const unsigned int uNotices = spTables->uNotices;
     const unsigned int uNoticeTypes = spTables->uNoticeTypes;
     ApplyReward(kEvent);
@@ -1679,6 +1905,100 @@ const GalacticStory::Flag* GalacticStory::FindFlag(const char* pcName)
         }
     }
     return 0;
+}
+
+void GalacticStory::SetScripts(const ScriptHooks* pHooks)
+{
+    for (unsigned int p = 0; spTables && p < spTables->uPlots; ++p)
+    {
+        Plot& kPlot = spTables->akPlots[p];
+        if (spScripts && kPlot.iScript > 0)
+        {
+            spScripts->pfnDetach(kPlot.iScript);
+        }
+        DropCalls(kPlot);
+        kPlot.iScript = 0;
+    }
+    spScripts = pHooks;
+    for (unsigned int p = 0; spTables && spScripts && p < spTables->uPlots; ++p)
+    {
+        Attach(spTables->akPlots[p]);
+    }
+}
+
+void GalacticStory::AiNotice(const char* pcName)
+{
+    if (!Hears(kEventAiNotification))
+    {
+        return;
+    }
+    WalkActive([&](unsigned int uEvent) {
+        const Event& kEvent = spTables->akEvents[uEvent];
+        if (kEvent.uKind == kEventAiNotification && Alive(kEvent) && Notified(kEvent, pcName))
+        {
+            Trigger(uEvent, kWhyEvent);
+        }
+    });
+}
+
+const GalacticStory::Plot* GalacticStory::PlotNamed(const char* pcName)
+{
+    for (unsigned int p = 0; spTables && p < spTables->uPlots; ++p)
+    {
+        if (spTables->akPlots[p].uSerial && strcmp(spTables->akPlots[p].acName, pcName) == 0)
+        {
+            return &spTables->akPlots[p];
+        }
+    }
+    return 0;
+}
+
+const GalacticStory::Plot* GalacticStory::PlotOf(unsigned int uSerial)
+{
+    const unsigned int uSlot = spTables && uSerial ? SlotOf(uSerial) : kNone;
+    return uSlot != kNone ? &spTables->akPlots[uSlot] : 0;
+}
+
+void GalacticStory::SwitchPlot(unsigned int uSerial, bool bActive)
+{
+    if (const Plot* const pPlot = PlotOf(uSerial))
+    {
+        spTables->akPlots[pPlot - spTables->akPlots].bActive = bActive;
+    }
+}
+
+void GalacticStory::ResetPlot(unsigned int uSerial)
+{
+    if (const Plot* const pPlot = PlotOf(uSerial))
+    {
+        WalkEvents((unsigned int)(pPlot - spTables->akPlots),
+                   [](unsigned int uEvent) { ResetEvent(spTables->akEvents[uEvent]); });
+    }
+}
+
+const char* GalacticStory::SetParameter(unsigned int uEvent, bool bReward, unsigned int uParam, const char* pcTokens,
+                                        unsigned int uTokens, unsigned int uSize)
+{
+    return EditParameter(*spTables, uEvent, bReward, uParam, pcTokens, uTokens, uSize);
+}
+
+bool GalacticStory::SetReward(unsigned int uEvent, const char* pcReward)
+{
+    return EditReward(*spTables, uEvent, pcReward);
+}
+
+bool GalacticStory::TakeAiFlag(int iPlayer, int iPlanet, const char* pcName, bool bClear)
+{
+    const unsigned int uFlag = spTables ? FindAiFlag(iPlayer, iPlanet, pcName) : 0;
+    if (!spTables || uFlag == spTables->uAiFlags)
+    {
+        return false;
+    }
+    if (bClear)
+    {
+        spTables->akAiFlags[uFlag] = spTables->akAiFlags[--spTables->uAiFlags];
+    }
+    return true;
 }
 
 unsigned int GalacticStory::Plots()

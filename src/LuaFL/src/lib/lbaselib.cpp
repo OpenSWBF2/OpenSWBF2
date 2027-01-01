@@ -12,6 +12,7 @@
 #include "lundump.h"
 
 #if LUAFL_FOC
+#include "ldo.h"
 #include "lmem.h"
 #include "lstate.h"
 #else
@@ -40,6 +41,7 @@ static int luaB_print (lua_State *L) {
       luaL_putchar(&b, '\t');
   }
   luaL_pushresult(&b);
+  lua_foccharge(L, lua_strlen(L, -1));
   gpFocLuaHost->pfnLog(lua_tostring(L, -1));
   return 0;
 #else
@@ -326,6 +328,9 @@ static int luaB_loadstring (lua_State *L) {
   size_t l;
   const char *s = luaL_checklstring(L, 1, &l);
   const char *chunkname = luaL_optstring(L, 2, s);
+#if LUAFL_FOC
+  lua_foccharge(L, strlen(chunkname));
+#endif
   if (l > 0 && s[0] == LUA_SIGNATURE[0]) {
     lua_pushnil(L);
     lua_pushliteral(L, "binary chunks are not accepted");
@@ -418,6 +423,17 @@ static int luaB_tostring (lua_State *L) {
     case LUA_TBOOLEAN:
       lua_pushstring(L, (lua_toboolean(L, 1) ? "true" : "false"));
       return 1;
+#if LUAFL_FOC
+    case LUA_TTABLE:
+    case LUA_TFUNCTION:
+    case LUA_TUSERDATA:
+    case LUA_TTHREAD:
+      sprintf(buff, "%s: %08X", lua_typename(L, lua_type(L, 1)), gcvalue(L->base)->gch.serial);
+      break;
+    case LUA_TLIGHTUSERDATA:
+      lua_pushliteral(L, "userdata");
+      return 1;
+#else
     case LUA_TTABLE:
       sprintf(buff, "table: %p", lua_topointer(L, 1));
       break;
@@ -431,6 +447,7 @@ static int luaB_tostring (lua_State *L) {
     case LUA_TTHREAD:
       sprintf(buff, "thread: %p", (void *)lua_tothread(L, 1));
       break;
+#endif
     case LUA_TNIL:
       lua_pushliteral(L, "nil");
       return 1;
@@ -630,18 +647,24 @@ static const luaL_reg base_funcs[] = {
 static int auxresume (lua_State *L, lua_State *co, int narg) {
   int status;
 #if LUAFL_FOC
+  unsigned short oldnCcalls = co->nCcalls;
   if (L->nCcalls >= LUA_MAXCCALLS) {
     lua_pushliteral(L, "C stack overflow");
     return -1;
   }
-#endif
+  if (!luaD_growother(L, co, narg))
+#else
   if (!lua_checkstack(co, narg))
+#endif
     luaL_error(L, "too many arguments to resume");
   lua_xmove(L, co, narg);
 #if LUAFL_FOC
   co->nCcalls = L->nCcalls;
 #endif
   status = lua_resume(co, narg);
+#if LUAFL_FOC
+  co->nCcalls = oldnCcalls;
+#endif
   if (status == 0) {
     int nres = lua_gettop(co);
     if (!lua_checkstack(L, nres))

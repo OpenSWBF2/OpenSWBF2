@@ -4,6 +4,9 @@
 
 #include "lua.h"
 
+#if LUAFL_FOC
+#include "ldo.h"
+#endif
 #include "lfunc.h"
 #include "lgc.h"
 #include "lmem.h"
@@ -46,6 +49,9 @@ UpVal *luaF_findupval (lua_State *L, StkId level) {
   while ((p = ngcotouv(*pp)) != NULL && p->v >= level) {
     if (p->v == level) return p;
     pp = &p->next;
+#if LUAFL_FOC
+    luaD_owed++;
+#endif
   }
   v = luaM_new(L, UpVal);
   v->tt = LUA_TUPVAL;
@@ -122,6 +128,9 @@ void luaF_freeclosure (lua_State *L, Closure *c) {
 const char *luaF_getlocalname (const Proto *f, int local_number, int pc) {
   int i;
   for (i = 0; i<f->sizelocvars && f->locvars[i].startpc <= pc; i++) {
+#if LUAFL_FOC
+    luaD_owed++;
+#endif
     if (pc < f->locvars[i].endpc) {
       local_number--;
       if (local_number == 0)

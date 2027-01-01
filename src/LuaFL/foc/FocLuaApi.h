@@ -2,7 +2,7 @@
 
 #include <stddef.h>
 
-#define FOCLUA_API_VERSION 2
+#define FOCLUA_API_VERSION 3
 
 #define FOCLUA_REGISTRYINDEX (-10000)
 #define FOCLUA_GLOBALSINDEX (-10001)
@@ -95,6 +95,14 @@ typedef struct FocLuaApi
     void (*setbudget)(FocLua_State* L, size_t uUnits);
     size_t (*budget)(FocLua_State* L, int* pbStopped);
     void (*charge)(FocLua_State* L, size_t uUnits);
+    int (*chargequiet)(FocLua_State* L, size_t uUnits);
+
+    FocLua_State* (*newthread)(FocLua_State* L);
+    FocLua_State* (*tothread)(FocLua_State* L, int iIndex);
+    void (*xmove)(FocLua_State* pFrom, FocLua_State* pTo, int iCount);
+    int (*resume)(FocLua_State* L, FocLua_State* pFrom, int iArgs, int iErrFunc);
+    int (*finished)(FocLua_State* L);
+    int (*iscfunction)(FocLua_State* L, int iIndex);
 } FocLuaApi;
 
 #ifdef __cplusplus

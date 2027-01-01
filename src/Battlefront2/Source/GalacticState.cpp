@@ -13,7 +13,9 @@
 #include "FocUiSummary.h"
 #include "FocLua.h"
 #include "FocLuaContrast.h"
+#include "FocLuaPlans.h"
 #include "FocLuaScoring.h"
+#include "FocLuaStory.h"
 #include "FocUi.h"
 #include "FocUiCard.h"
 #include "FocUiHeroBar.h"
@@ -211,14 +213,29 @@ const char* PlanetName(int iPlanet)
     return iPlanet >= 0 ? FocDatabase::Name(spStart->akPlanets[iPlanet].uType) : "none";
 }
 
-void Select(int iPlanet, const char* pcWhy)
+bool Select(int iPlanet, const char* pcWhy)
 {
     if (iPlanet == GalacticScene::GetSelected())
     {
-        return;
+        return true;
     }
-    GalacticScene::SetSelected(iPlanet);
-    LOG(LogEaw, Inform, "galactic select %s (%s)", PlanetName(iPlanet), pcWhy);
+    const bool bSelected = GalacticScene::SetSelected(iPlanet);
+    LOG(LogEaw, Inform, "galactic select %s (%s)%s", PlanetName(iPlanet), pcWhy,
+        bSelected ? "" : " refused, it is not discovered");
+    return bSelected;
+}
+
+void Visit(int iPlanet, const char* pcWhy)
+{
+    const float* const afPos = spStart->akPlanets[iPlanet].afPos;
+    if (Select(iPlanet, pcWhy))
+    {
+        GalacticCamera::Position(iPlanet, afPos, GalacticScene::FocusRadius(iPlanet));
+    }
+    else
+    {
+        GalacticCamera::PositionAt(afPos);
+    }
 }
 
 void Click(int iPicked)
@@ -232,8 +249,8 @@ void Click(int iPicked)
         }
         return;
     }
-    Select(iPicked, "click");
-    if (GalacticCamera::Refocus(iPicked, spStart->akPlanets[iPicked].afPos, GalacticScene::FocusRadius(iPicked)))
+    if (Select(iPicked, "click") &&
+        GalacticCamera::Refocus(iPicked, spStart->akPlanets[iPicked].afPos, GalacticScene::FocusRadius(iPicked)))
     {
         LOG(LogEaw, Inform, "galactic camera refocus %s", PlanetName(iPicked));
     }
@@ -287,8 +304,7 @@ void GoHome()
         LOG(LogEaw, Inform, "galactic home key: no home planet");
         return;
     }
-    Select(siHome, "home key");
-    GalacticCamera::Position(siHome, spStart->akPlanets[siHome].afPos, GalacticScene::FocusRadius(siHome));
+    Visit(siHome, "home key");
     LOG(LogEaw, Inform, "galactic camera home %s (%s)", PlanetName(siHome),
         GalacticCamera::GetState() == GalacticCamera::StateFocused ? "close-up" : "overview");
 }
@@ -304,8 +320,8 @@ void RadarPress(float fX, float fY)
     const GalacticCamera::State eState = GalacticCamera::GetState();
     if (iPlanet >= 0 && !FocUiRadar::OnMap())
     {
-        Select(iPlanet, "radar");
-        if (eState == GalacticCamera::StateFocused || eState == GalacticCamera::StateInward)
+        if (Select(iPlanet, "radar") &&
+            (eState == GalacticCamera::StateFocused || eState == GalacticCamera::StateInward))
         {
             GalacticCamera::Refocus(iPlanet, spStart->akPlanets[iPlanet].afPos, GalacticScene::FocusRadius(iPlanet));
         }
@@ -345,8 +361,7 @@ void OnHeroSlot(int iWidget, int iButton)
         LOG(LogEaw, Inform, "galactic hero bar: %s has no planet", FocDatabase::Name(uType));
         return;
     }
-    Select(iPlanet, "hero bar");
-    GalacticCamera::Position(iPlanet, spStart->akPlanets[iPlanet].afPos, GalacticScene::FocusRadius(iPlanet));
+    Visit(iPlanet, "hero bar");
     LOG(LogEaw, Inform, "galactic camera hero %s at %s (%s)", FocDatabase::Name(uType), PlanetName(iPlanet),
         GalacticCamera::GetState() == GalacticCamera::StateFocused ? "close-up" : "overview");
 }
@@ -1073,7 +1088,12 @@ void BeginSim()
         Fail(5);
         return;
     }
-    FocLuaScoring::Open(sacCampaign, uSeed);
+    FocLuaScoring::Open(sacCampaign);
+    FocLuaStory::Open();
+    if (!FocLuaPlans::Open(spStart))
+    {
+        LOG(LogEaw, Warning, "the AI scripts cannot run, the computer factions stay passive");
+    }
     FocUiScore::Seed(gSeedSet, uSeed);
     if (UiDump::GalacticDriving())
     {
@@ -1088,6 +1108,8 @@ void BeginSim()
 
 void FreeData()
 {
+    FocLuaPlans::Close();
+    FocLuaStory::Close();
     FocLuaScoring::Close();
     GalacticSim::End();
     GalacticAutoResolve::EndContrast();

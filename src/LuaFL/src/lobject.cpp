@@ -164,6 +164,9 @@ void luaO_chunkid (char *out, const char *source, int bufflen) {
       source++;
       bufflen -= sizeof(" `...' ");
       l = strlen(source);
+#if LUAFL_FOC
+      luaD_owed += cast(size_t, l);
+#endif
       strcpy(out, "");
       if (l>bufflen) {
         source += (l-bufflen);
@@ -173,6 +176,9 @@ void luaO_chunkid (char *out, const char *source, int bufflen) {
     }
     else {
       int len = strcspn(source, "\n");
+#if LUAFL_FOC
+      luaD_owed += cast(size_t, len);
+#endif
       bufflen -= sizeof(" [string \"...\"] ");
       if (len > bufflen) len = bufflen;
       strcpy(out, "[string \"");

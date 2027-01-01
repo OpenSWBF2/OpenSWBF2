@@ -307,6 +307,9 @@ static void read_string (LexState *LS, int del, SemInfo *seminfo) {
 // LIBRARY: SWBF2 0x006a7330
 // luaX_lex
 int luaX_lex (LexState *LS, SemInfo *seminfo) {
+#if LUAFL_FOC
+  luaD_charge(LS->L, 0);
+#endif
   for (;;) {
     switch (LS->current) {
 

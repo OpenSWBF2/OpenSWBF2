@@ -7,10 +7,12 @@
 
 #include "FocLua.h"
 #include "FocLuaApi.h"
+#include "FocLuaObjects.h"
+#include "FocLuaThreads.h"
 #include "EawFL/FocCampaign.h"
 #include "EawFL/FocNumbers.h"
 #include "EawFL/FocVfs.h"
-#include "EawFL/GalacticClock.h"
+#include "EawFL/GalacticConflicts.h"
 #include "EawFL/GalacticProduction.h"
 #include "EawFL/GalacticScoring.h"
 #include "EawFL/GalacticSim.h"
@@ -20,22 +22,9 @@
 namespace
 {
 const char kFolder[] = "Data\\Scripts\\Miscellaneous\\";
-const char kDirectories[] = "Data\\Scripts\\Library\\;Data\\Scripts\\Miscellaneous\\";
-const char kCacheKey[] = "openswbf2.scoring";
-const char kMainKey[] = "openswbf2.main";
-const char kThreadKey[] = "openswbf2.mainthread";
-const char kGlobalKey[] = "openswbf2.globalvalue";
-const unsigned long long kScoringStream = 0x73636f72696e6721ull;
 const unsigned int kMaxModule = 64;
 const unsigned int kMaxLogKills = 64;
-
-enum Kind
-{
-    kPlayers = 1,
-    kTypes,
-    kObjects,
-    kPlanets
-};
+const unsigned int kMaxKillRows = 4096;
 
 enum Function
 {
@@ -50,7 +39,9 @@ enum Function
     kFnEnd,
     kFnService,
     kFnStat,
-    kFunctions
+    kFunctions,
+    kReadLosses,
+    kLogLosses
 };
 
 const char* const kapcFunctions[kFunctions] = {
@@ -67,26 +58,31 @@ const char* const kapcFunctions[kFunctions] = {
     "Get_Game_Stat_For_Control_ID",
 };
 
-struct Dying
+struct Record
 {
-    bool bOn;
-    unsigned int uObject;
-    unsigned int uSerial;
+    unsigned int uCall;
+    unsigned int uPlanet;
     FocDatabase::Object uType;
-    int iOwner;
+    FocDatabase::Object uOther;
+    int iFirst;
+    int iSecond;
+    unsigned int uBattle;
+    FocLuaObjects::Facts kFacts;
 };
 
+const unsigned int kQueueRoom = FocLuaScoring::kMaxWaiting + GalacticConflicts::kMaxConflicts;
+
 int siInstance;
+Record sakWaiting[kQueueRoom];
+unsigned int suFirst;
+unsigned int suWaiting;
+unsigned int suDropped;
+bool sbDraining;
 unsigned int suErrors;
 char sacScript[sizeof(kFolder) + kMaxModule + 4];
-unsigned long long suSeed;
-unsigned int suRandomFrame;
-unsigned int suDraws;
-bool sbThreadErrorLogged;
 unsigned int suPumps;
 unsigned int suBattles;
 bool sbBattlePending;
-Dying skDying;
 int saiFinalBlow[FocCampaign::kMaxPlanets];
 
 const FocLuaApi& Api()
@@ -94,153 +90,9 @@ const FocLuaApi& Api()
     return FocLua::Api();
 }
 
-unsigned int Up(FocLua_State* L, int i)
-{
-    return (unsigned int)Api().tonumber(L, foclua_upvalueindex(i));
-}
-
-void PushUpper(FocLua_State* L, const char* pcText)
-{
-    char acText[256];
-    size_t u = 0;
-    for (; u < sizeof(acText) && pcText[u]; ++u)
-    {
-        const char ch = pcText[u];
-        acText[u] = ch >= 'a' && ch <= 'z' ? (char)(ch - 'a' + 'A') : ch;
-    }
-    Api().pushlstring(L, acText, u);
-}
-
-int Neutral()
-{
-    for (unsigned int i = 0; i < GalacticSim::Players(); ++i)
-    {
-        if (FocDatabase::GetBool(GalacticSim::Player(i).uFaction, "Is_Neutral", false))
-        {
-            return (int)i;
-        }
-    }
-    return -1;
-}
-
-int FactionIndex(FocDatabase::Object uFaction)
-{
-    for (unsigned int i = 0; i < FocDatabase::Count(FocDatabase::Factions); ++i)
-    {
-        if (FocDatabase::At(FocDatabase::Factions, i) == uFaction)
-        {
-            return (int)i;
-        }
-    }
-    return -1;
-}
-
 bool ValidPlayer(int iPlayer)
 {
-    return iPlayer >= 0 && (unsigned int)iPlayer < GalacticSim::Players();
-}
-
-void PushCache(FocLua_State* L, int iKind)
-{
-    const FocLuaApi& rApi = Api();
-    rApi.pushstring(L, kCacheKey);
-    rApi.rawget(L, FOCLUA_REGISTRYINDEX);
-    if (rApi.type(L, -1) != FOCLUA_TTABLE)
-    {
-        rApi.settop(L, -2);
-        rApi.newtable(L);
-        rApi.pushstring(L, kCacheKey);
-        rApi.pushvalue(L, -2);
-        rApi.rawset(L, FOCLUA_REGISTRYINDEX);
-    }
-    rApi.rawgeti(L, -1, iKind);
-    if (rApi.type(L, -1) != FOCLUA_TTABLE)
-    {
-        rApi.settop(L, -2);
-        rApi.newtable(L);
-        rApi.pushvalue(L, -1);
-        rApi.rawseti(L, -3, iKind);
-    }
-    rApi.remove(L, -2);
-}
-
-void Method(FocLua_State* L, int iTable, const char* pcName, FocLua_CFunction pfn, unsigned int uA, unsigned int uB)
-{
-    const FocLuaApi& rApi = Api();
-    rApi.pushstring(L, pcName);
-    rApi.pushnumber(L, (FocLua_Number)uA);
-    rApi.pushnumber(L, (FocLua_Number)uB);
-    rApi.pushcclosure(L, pfn, 2);
-    rApi.rawset(L, iTable);
-}
-
-typedef void (*Fill)(FocLua_State* L, int iTable, unsigned int uA, unsigned int uB);
-
-void PushWrapper(FocLua_State* L, int iKind, unsigned int uKey, unsigned int uB, Fill pfnFill)
-{
-    const FocLuaApi& rApi = Api();
-    PushCache(L, iKind);
-    const int iCache = rApi.gettop(L);
-    rApi.pushnumber(L, (FocLua_Number)uKey);
-    rApi.rawget(L, iCache);
-    if (rApi.type(L, -1) != FOCLUA_TTABLE)
-    {
-        rApi.settop(L, iCache);
-        rApi.newtable(L);
-        const int iWrapper = rApi.gettop(L);
-        pfnFill(L, iWrapper, uKey, uB);
-        rApi.pushnumber(L, (FocLua_Number)uKey);
-        rApi.pushvalue(L, iWrapper);
-        rApi.rawset(L, iCache);
-    }
-    rApi.remove(L, iCache);
-}
-
-int True(FocLua_State* L)
-{
-    Api().pushboolean(L, 1);
-    return 1;
-}
-
-int PlayerId(FocLua_State* L)
-{
-    const int iPlayer = (int)Up(L, 1);
-    if (!ValidPlayer(iPlayer))
-    {
-        return 0;
-    }
-    Api().pushnumber(L, (FocLua_Number)FactionIndex(GalacticSim::Player(iPlayer).uFaction));
-    return 1;
-}
-
-int PlayerName(FocLua_State* L)
-{
-    const int iPlayer = (int)Up(L, 1);
-    PushUpper(L, ValidPlayer(iPlayer) ? FocDatabase::Name(GalacticSim::Player(iPlayer).uFaction) : "NEUTRAL");
-    return 1;
-}
-
-void FillPlayer(FocLua_State* L, int iTable, unsigned int uPlayer, unsigned int)
-{
-    Method(L, iTable, "Is_Valid", True, uPlayer, 0);
-    Method(L, iTable, "Get_ID", PlayerId, uPlayer, 0);
-    Method(L, iTable, "Get_Name", PlayerName, uPlayer, 0);
-    Method(L, iTable, "Get_Faction_Name", PlayerName, uPlayer, 0);
-}
-
-void PushPlayer(FocLua_State* L, int iPlayer)
-{
-    if (!ValidPlayer(iPlayer))
-    {
-        Api().pushnil(L);
-        return;
-    }
-    PushWrapper(L, kPlayers, (unsigned int)iPlayer, 0, FillPlayer);
-}
-
-void PushOwner(FocLua_State* L, int iOwner)
-{
-    PushPlayer(L, iOwner < 0 ? Neutral() : iOwner);
+    return GalacticSim::ValidPlayer(iPlayer);
 }
 
 bool AuthoredFixed(FocDatabase::Object uObject, const char* pcTag, double* pdValue)
@@ -319,10 +171,12 @@ double Authored(FocDatabase::Object uObject, const char* pcTag)
 
 double CombatRating(FocDatabase::Object uType)
 {
+    FocLua::Charge(4 * FocLua::kChargePerTagRead);
     double dPower = Authored(uType, "AI_Combat_Power");
     FocDatabase::Object uFirst = FocDatabase::kNone;
     unsigned int uMembers = 0;
     GalacticTypes::ForEachListItem(uType, "Squadron_Units", [&](const char* pcName) {
+        FocLua::Charge(FocLua::kChargePerItemLookedAt);
         if (uMembers++ == 0)
         {
             uFirst = FocDatabase::Find(FocDatabase::GameObjects, pcName);
@@ -344,202 +198,94 @@ double CombatRating(FocDatabase::Object uType)
     return dPower;
 }
 
-int TypeName(FocLua_State* L)
+bool SelfType(FocLua_State* L, FocDatabase::Object* puType)
 {
-    Api().pushstring(L, FocDatabase::Name(Up(L, 1)));
+    FocLuaObjects::Handle kHandle;
+    if (!FocLuaObjects::Self(L, FocLuaObjects::kType, &kHandle))
+    {
+        return false;
+    }
+    *puType = kHandle.uIndex;
+    return true;
+}
+
+int TypeTag(FocLua_State* L, const char* pcTag)
+{
+    FocDatabase::Object uType;
+    if (!SelfType(L, &uType))
+    {
+        return 0;
+    }
+    Api().charge(L, FocLua::kChargePerTagRead);
+    Api().pushnumber(L, (FocLua_Number)Authored(uType, pcTag));
     return 1;
 }
 
 int TypeCombat(FocLua_State* L)
 {
-    Api().pushnumber(L, (FocLua_Number)CombatRating(Up(L, 1)));
+    FocDatabase::Object uType;
+    if (!SelfType(L, &uType))
+    {
+        return 0;
+    }
+    Api().pushnumber(L, (FocLua_Number)CombatRating(uType));
     return 1;
 }
 
 int TypeScore(FocLua_State* L)
 {
-    Api().pushnumber(L, (FocLua_Number)Authored(Up(L, 1), "Score_Cost_Credits"));
-    return 1;
+    return TypeTag(L, "Score_Cost_Credits");
 }
 
 int TypeBuild(FocLua_State* L)
 {
-    Api().pushnumber(L, (FocLua_Number)Authored(Up(L, 1), "Build_Cost_Credits"));
-    return 1;
+    return TypeTag(L, "Build_Cost_Credits");
 }
 
 int TypeTactical(FocLua_State* L)
 {
-    Api().pushnumber(L, (FocLua_Number)Authored(Up(L, 1), "Tactical_Build_Cost_Multiplayer"));
-    return 1;
-}
-
-void FillType(FocLua_State* L, int iTable, unsigned int uType, unsigned int)
-{
-    const FocLuaApi& rApi = Api();
-    rApi.pushstring(L, "__type");
-    rApi.pushnumber(L, (FocLua_Number)uType);
-    rApi.rawset(L, iTable);
-    Method(L, iTable, "Is_Valid", True, uType, 0);
-    Method(L, iTable, "Get_Name", TypeName, uType, 0);
-    Method(L, iTable, "Get_Combat_Rating", TypeCombat, uType, 0);
-    Method(L, iTable, "Get_Score_Cost_Credits", TypeScore, uType, 0);
-    Method(L, iTable, "Get_Build_Cost", TypeBuild, uType, 0);
-    Method(L, iTable, "Get_Tactical_Build_Cost", TypeTactical, uType, 0);
-}
-
-void PushType(FocLua_State* L, FocDatabase::Object uType)
-{
-    if (uType == FocDatabase::kNone || uType >= FocDatabase::ObjectCount())
-    {
-        Api().pushnil(L);
-        return;
-    }
-    PushWrapper(L, kTypes, uType, 0, FillType);
-}
-
-const GalacticSim::SimObject* Live(unsigned int uSerial, unsigned int uObject)
-{
-    if (uObject >= GalacticSim::Objects())
-    {
-        return 0;
-    }
-    const GalacticSim::SimObject& kObject = GalacticSim::ObjectAt(uObject);
-    return kObject.uSerial == uSerial ? &kObject : 0;
-}
-
-bool IsDying(unsigned int uSerial, unsigned int uObject)
-{
-    return skDying.bOn && skDying.uSerial == uSerial && skDying.uObject == uObject;
-}
-
-int ObjectValid(FocLua_State* L)
-{
-    const unsigned int uSerial = Up(L, 1);
-    const unsigned int uObject = Up(L, 2);
-    const GalacticSim::SimObject* pObject = Live(uSerial, uObject);
-    Api().pushboolean(L, IsDying(uSerial, uObject) || (pObject && pObject->bAlive) ? 1 : 0);
-    return 1;
-}
-
-int ObjectType(FocLua_State* L)
-{
-    const unsigned int uSerial = Up(L, 1);
-    const unsigned int uObject = Up(L, 2);
-    const GalacticSim::SimObject* pObject = Live(uSerial, uObject);
-    PushType(L, IsDying(uSerial, uObject) ? skDying.uType : pObject ? pObject->uType : FocDatabase::kNone);
-    return 1;
+    return TypeTag(L, "Tactical_Build_Cost_Multiplayer");
 }
 
 int ObjectScoringType(FocLua_State* L)
 {
-    const unsigned int uSerial = Up(L, 1);
-    const unsigned int uObject = Up(L, 2);
-    const GalacticSim::SimObject* pObject = Live(uSerial, uObject);
-    FocDatabase::Object uType = FocDatabase::kNone;
-    if (IsDying(uSerial, uObject))
-    {
-        uType = skDying.uType;
-    }
-    else if (pObject)
-    {
-        uType = pObject->uType;
-    }
-    if (pObject && pObject->uCarries != FocDatabase::kNone)
-    {
-        uType = pObject->uCarries;
-    }
-    PushType(L, uType);
-    return 1;
-}
-
-int ObjectOwner(FocLua_State* L)
-{
-    const unsigned int uSerial = Up(L, 1);
-    const unsigned int uObject = Up(L, 2);
-    const GalacticSim::SimObject* pObject = Live(uSerial, uObject);
-    if (IsDying(uSerial, uObject))
-    {
-        PushOwner(L, skDying.iOwner);
-    }
-    else if (pObject)
-    {
-        PushOwner(L, pObject->iOwner);
-    }
-    else
-    {
-        Api().pushnil(L);
-    }
-    return 1;
-}
-
-void FillObject(FocLua_State* L, int iTable, unsigned int uSerial, unsigned int uObject)
-{
-    Method(L, iTable, "Is_Valid", ObjectValid, uSerial, uObject);
-    Method(L, iTable, "Get_Type", ObjectType, uSerial, uObject);
-    Method(L, iTable, "Get_Game_Scoring_Type", ObjectScoringType, uSerial, uObject);
-    Method(L, iTable, "Get_Owner", ObjectOwner, uSerial, uObject);
-}
-
-void PushObject(FocLua_State* L, unsigned int uObject)
-{
-    if (uObject >= GalacticSim::Objects())
-    {
-        Api().pushnil(L);
-        return;
-    }
-    PushWrapper(L, kObjects, GalacticSim::ObjectAt(uObject).uSerial, uObject, FillObject);
-}
-
-int PlanetType(FocLua_State* L)
-{
-    const unsigned int uPlanet = Up(L, 1);
-    if (uPlanet >= GalacticSim::Planets())
+    FocLuaObjects::Handle kHandle;
+    if (!FocLuaObjects::Self(L, FocLuaObjects::kObject, &kHandle))
     {
         return 0;
     }
-    PushType(L, GalacticSim::Planet(uPlanet).uType);
-    return 1;
-}
-
-int PlanetOwner(FocLua_State* L)
-{
-    const unsigned int uPlanet = Up(L, 1);
-    if (uPlanet >= GalacticSim::Planets())
-    {
-        return 0;
-    }
-    PushOwner(L, GalacticSim::Planet(uPlanet).iOwner);
+    const FocLuaObjects::Facts* const pFacts = FocLuaObjects::FactsOf(kHandle);
+    const GalacticSim::SimObject& kObject = GalacticSim::ObjectAt(kHandle.uIndex);
+    const FocDatabase::Object uCarries = pFacts ? pFacts->uCarries : kObject.uCarries;
+    FocLuaObjects::PushType(L, uCarries != FocDatabase::kNone ? uCarries : pFacts ? pFacts->uType : kObject.uType);
     return 1;
 }
 
 int PlanetFinalBlow(FocLua_State* L)
 {
-    const unsigned int uPlanet = Up(L, 1);
-    if (uPlanet >= GalacticSim::Planets() || uPlanet >= FocCampaign::kMaxPlanets)
+    FocLuaObjects::Handle kHandle;
+    if (!FocLuaObjects::Self(L, FocLuaObjects::kPlanet, &kHandle) || kHandle.uIndex >= FocCampaign::kMaxPlanets)
     {
         return 0;
     }
-    PushOwner(L, saiFinalBlow[uPlanet]);
+    FocLuaObjects::PushOwner(L, saiFinalBlow[kHandle.uIndex]);
     return 1;
 }
 
-void FillPlanet(FocLua_State* L, int iTable, unsigned int uPlanet, unsigned int)
-{
-    Method(L, iTable, "Get_Type", PlanetType, uPlanet, 0);
-    Method(L, iTable, "Get_Owner", PlanetOwner, uPlanet, 0);
-    Method(L, iTable, "Get_Final_Blow_Player", PlanetFinalBlow, uPlanet, 0);
-}
+const FocLuaRegistry::Member skaTypeMembers[] = {
+    { "Get_Combat_Rating", TypeCombat },
+    { "Get_Score_Cost_Credits", TypeScore },
+    { "Get_Build_Cost", TypeBuild },
+    { "Get_Tactical_Build_Cost", TypeTactical },
+};
 
-void PushPlanet(FocLua_State* L, unsigned int uPlanet)
-{
-    if (uPlanet >= GalacticSim::Planets())
-    {
-        Api().pushnil(L);
-        return;
-    }
-    PushWrapper(L, kPlanets, uPlanet, 0, FillPlanet);
-}
+const FocLuaRegistry::Member skaObjectMembers[] = {
+    { "Get_Game_Scoring_Type", ObjectScoringType },
+};
+
+const FocLuaRegistry::Member skaPlanetMembers[] = {
+    { "Get_Final_Blow_Player", PlanetFinalBlow },
+};
 
 struct Args
 {
@@ -562,61 +308,65 @@ int PushModeStart(FocLua_State* L, void* pUd)
 {
     const Args& kArgs = *static_cast<const Args*>(pUd);
     Api().pushstring(L, kArgs.pcText);
-    PushUpper(L, kArgs.pcOther);
+    FocLuaObjects::PushUpper(L, kArgs.pcOther);
     return 2;
 }
 
 int PushDestroyed(FocLua_State* L, void* pUd)
 {
     const Args& kArgs = *static_cast<const Args*>(pUd);
-    PushObject(L, kArgs.uObject);
-    PushOwner(L, kArgs.iFirst);
+    FocLuaObjects::PushObject(L, kArgs.uObject);
+    FocLuaObjects::PushOwner(L, kArgs.iFirst);
     return 2;
 }
 
 int PushStarbase(FocLua_State* L, void* pUd)
 {
     const Args& kArgs = *static_cast<const Args*>(pUd);
-    PushPlanet(L, kArgs.uPlanet);
-    PushType(L, kArgs.uType);
-    PushType(L, kArgs.uOther);
+    FocLuaObjects::PushPlanet(L, kArgs.uPlanet);
+    FocLuaObjects::PushType(L, kArgs.uType);
+    FocLuaObjects::PushType(L, kArgs.uOther);
     return 3;
 }
 
 int PushFaction(FocLua_State* L, void* pUd)
 {
     const Args& kArgs = *static_cast<const Args*>(pUd);
-    PushPlanet(L, kArgs.uPlanet);
-    PushOwner(L, kArgs.iFirst);
-    PushOwner(L, kArgs.iSecond);
+    FocLuaObjects::PushPlanet(L, kArgs.uPlanet);
+    FocLuaObjects::PushOwner(L, kArgs.iFirst);
+    FocLuaObjects::PushOwner(L, kArgs.iSecond);
     return 3;
 }
 
 int PushPlanetType(FocLua_State* L, void* pUd)
 {
     const Args& kArgs = *static_cast<const Args*>(pUd);
-    PushPlanet(L, kArgs.uPlanet);
-    PushType(L, kArgs.uType);
+    FocLuaObjects::PushPlanet(L, kArgs.uPlanet);
+    FocLuaObjects::PushType(L, kArgs.uType);
     return 2;
 }
 
 int PushProduced(FocLua_State* L, void* pUd)
 {
     const Args& kArgs = *static_cast<const Args*>(pUd);
-    PushPlanet(L, kArgs.uPlanet);
+    FocLuaObjects::PushPlanet(L, kArgs.uPlanet);
     if (kArgs.uObject < GalacticSim::Objects())
     {
-        PushObject(L, kArgs.uObject);
+        FocLuaObjects::PushObject(L, kArgs.uObject);
     }
     else
     {
-        PushType(L, kArgs.uType);
+        FocLuaObjects::PushType(L, kArgs.uType);
     }
     return 2;
 }
 
 void EndScript()
 {
+    if (!siInstance)
+    {
+        return;
+    }
     LOG(LogEaw, Inform, "focscoring: the scoring script has ended");
     FocLuaScoring::Close();
 }
@@ -638,7 +388,7 @@ bool Invoke(Function eFunction, int (*pfnPush)(FocLua_State*, void*), void* pUd,
     kCall.pcError = acError;
     kCall.uError = sizeof(acError);
     const FocLua::Result kResult = FocLua::CallWith(siInstance, kCall);
-    if (FocLuaRegistry::ExitRequested())
+    if (kResult.bExit || kResult.bBudget)
     {
         EndScript();
     }
@@ -712,18 +462,22 @@ int ReadKills(FocLua_State* L)
     {
         return 0;
     }
+    unsigned int uRows = 0;
     rApi.pushnil(L);
     while (rApi.next(L, 4))
     {
-        if (rApi.type(L, 5) == FOCLUA_TTABLE && rApi.type(L, 6) == FOCLUA_TTABLE)
+        FocLuaObjects::Handle kType;
+        if (++uRows > kMaxKillRows)
         {
-            rApi.pushstring(L, "__type");
-            rApi.rawget(L, 5);
+            return 0;
+        }
+        if (FocLuaObjects::Read(L, 5, &kType) && kType.uKind == FocLuaObjects::kType && rApi.type(L, 6) == FOCLUA_TTABLE)
+        {
             rApi.pushstring(L, "kills");
             rApi.rawget(L, 6);
-            if (rApi.type(L, 7) == FOCLUA_TNUMBER && rApi.type(L, 8) == FOCLUA_TNUMBER)
+            if (rApi.type(L, 7) == FOCLUA_TNUMBER)
             {
-                const FocLua_Number dKills = rApi.tonumber(L, 8);
+                const FocLua_Number dKills = rApi.tonumber(L, 7);
                 unsigned int uKills = 0;
                 if (dKills >= 4294967295.0)
                 {
@@ -733,7 +487,8 @@ int ReadKills(FocLua_State* L)
                 {
                     uKills = (unsigned int)dKills;
                 }
-                AddKill(rRead, (FocDatabase::Object)rApi.tonumber(L, 7), uKills);
+                rApi.charge(L, rRead.uCount + 1);
+                AddKill(rRead, kType.uIndex, uKills);
             }
         }
         rApi.settop(L, 5);
@@ -753,12 +508,11 @@ void Append(char* pcLine, size_t uSize, int* piAt, const char* pcFormat, const c
     pcLine[uSize - 1] = '\0';
 }
 
-void LogBattle()
+void LogBattle(unsigned int uBattle)
 {
-    sbBattlePending = false;
     char acLine[2048];
     int iAt = 0;
-    Append(acLine, sizeof(acLine), &iAt, "focscoring battle %u", 0, suBattles - 1);
+    Append(acLine, sizeof(acLine), &iAt, "focscoring battle %u", 0, uBattle);
     for (unsigned int i = 0; i < GalacticSim::Players(); ++i)
     {
         FocDatabase::Object auTypes[kMaxLogKills];
@@ -776,33 +530,154 @@ void LogBattle()
     LOG(LogEaw, Inform, "%s", acLine);
 }
 
-void OnBattleStart(unsigned int)
+void RunRecord(const Record& kRecord)
+{
+    Args kArgs = {};
+    kArgs.uPlanet = kRecord.uPlanet;
+    kArgs.uObject = kRecord.kFacts.bObject ? kRecord.kFacts.uObject : GalacticSim::kNoMarker;
+    kArgs.uType = kRecord.uType;
+    kArgs.uOther = kRecord.uOther;
+    kArgs.iFirst = kRecord.iFirst;
+    kArgs.iSecond = kRecord.iSecond;
+    FocLuaObjects::SetFacts(&kRecord.kFacts);
+    switch (kRecord.uCall)
+    {
+        case kFnReset:
+            Invoke(kFnReset, PushNone, 0);
+            break;
+        case kFnDestroyed:
+            Invoke(kFnDestroyed, PushDestroyed, &kArgs);
+            break;
+        case kFnStarbase:
+            saiFinalBlow[kRecord.uPlanet] = kRecord.iFirst;
+            Invoke(kFnStarbase, PushStarbase, &kArgs);
+            break;
+        case kFnFaction:
+            Invoke(kFnFaction, PushFaction, &kArgs);
+            break;
+        case kFnBegin:
+        case kFnCanceled:
+            Invoke((Function)kRecord.uCall, PushPlanetType, &kArgs);
+            break;
+        case kFnEnd:
+            Invoke(kFnEnd, PushProduced, &kArgs);
+            break;
+        case kReadLosses:
+            GalacticConflicts::ReadLosses(kRecord.uBattle);
+            break;
+        case kLogLosses:
+            LogBattle(kRecord.uBattle);
+            break;
+    }
+    FocLuaObjects::SetFacts(0);
+}
+
+bool ScoringOpen()
+{
+    return !FocLua::Running() && FocLua::FrameOpen(FocLua::kShareScoring);
+}
+
+void Drain()
+{
+    if (sbDraining)
+    {
+        return;
+    }
+    sbDraining = true;
+    while (siInstance && suWaiting && ScoringOpen())
+    {
+        const Record kRecord = sakWaiting[suFirst];
+        suFirst = (suFirst + 1) % kQueueRoom;
+        --suWaiting;
+        RunRecord(kRecord);
+    }
+    sbDraining = false;
+}
+
+bool Waits(const Record& kRecord)
+{
+    if (!suWaiting && ScoringOpen())
+    {
+        return false;
+    }
+    if (suWaiting >= (kRecord.uCall == kReadLosses ? kQueueRoom : FocLuaScoring::kMaxWaiting))
+    {
+        if (!suDropped++)
+        {
+            LOG(LogEaw, Error, "focscoring: %u calls wait, later ones are dropped", suWaiting);
+        }
+        return true;
+    }
+    sakWaiting[(suFirst + suWaiting) % kQueueRoom] = kRecord;
+    ++suWaiting;
+    FocLua::Peaks& rPeaks = FocLua::EditPeaks();
+    rPeaks.uScoringCalls = suWaiting > rPeaks.uScoringCalls ? suWaiting : rPeaks.uScoringCalls;
+    return true;
+}
+
+void Submit(const Record& kRecord)
+{
+    if (siInstance && !Waits(kRecord))
+    {
+        RunRecord(kRecord);
+    }
+}
+
+Record NewRecord(unsigned int uCall, unsigned int uPlanet)
+{
+    Record kRecord = {};
+    kRecord.uCall = uCall;
+    kRecord.uPlanet = uPlanet;
+    if (uPlanet < GalacticSim::Planets())
+    {
+        kRecord.kFacts.bPlanet = true;
+        kRecord.kFacts.uPlanet = uPlanet;
+        kRecord.kFacts.iPlanetOwner = GalacticSim::Planet(uPlanet).iOwner;
+    }
+    return kRecord;
+}
+
+void SetObject(Record& rRecord, unsigned int uObject, FocDatabase::Object uType, int iOwner)
+{
+    const GalacticSim::SimObject& kObject = GalacticSim::ObjectAt(uObject);
+    rRecord.kFacts.bObject = true;
+    rRecord.kFacts.uObject = uObject;
+    rRecord.kFacts.uSerial = kObject.uSerial;
+    rRecord.kFacts.uType = uType;
+    rRecord.kFacts.uCarries = kObject.uCarries;
+    rRecord.kFacts.iOwner = iOwner;
+}
+
+void SubmitLog()
 {
     if (sbBattlePending)
     {
-        LogBattle();
+        sbBattlePending = false;
+        Record kRecord = {};
+        kRecord.uCall = kLogLosses;
+        kRecord.uBattle = suBattles - 1;
+        Submit(kRecord);
     }
-    ++suBattles;
-    sbBattlePending = true;
-    Invoke(kFnReset, PushNone, 0);
 }
 
-void OnUnitDestroyed(unsigned int uObject, FocDatabase::Object uType, int iOwner, int iKiller, unsigned int)
+void OnBattleStart(unsigned int uPlanet)
+{
+    SubmitLog();
+    ++suBattles;
+    sbBattlePending = true;
+    Submit(NewRecord(kFnReset, uPlanet));
+}
+
+void OnUnitDestroyed(unsigned int uObject, FocDatabase::Object uType, int iOwner, int iKiller, unsigned int uPlanet)
 {
     if (uObject >= GalacticSim::Objects())
     {
         return;
     }
-    Args kArgs = {};
-    kArgs.uObject = uObject;
-    kArgs.iFirst = iKiller;
-    skDying.bOn = true;
-    skDying.uObject = uObject;
-    skDying.uSerial = GalacticSim::ObjectAt(uObject).uSerial;
-    skDying.uType = uType;
-    skDying.iOwner = iOwner;
-    Invoke(kFnDestroyed, PushDestroyed, &kArgs);
-    skDying.bOn = false;
+    Record kRecord = NewRecord(kFnDestroyed, uPlanet);
+    SetObject(kRecord, uObject, uType, iOwner);
+    kRecord.iFirst = iKiller;
+    Submit(kRecord);
 }
 
 void OnStarbaseLevel(unsigned int uPlanet, FocDatabase::Object uOld, FocDatabase::Object uNew, int iKiller)
@@ -811,12 +686,11 @@ void OnStarbaseLevel(unsigned int uPlanet, FocDatabase::Object uOld, FocDatabase
     {
         return;
     }
-    saiFinalBlow[uPlanet] = iKiller;
-    Args kArgs = {};
-    kArgs.uPlanet = uPlanet;
-    kArgs.uType = uOld;
-    kArgs.uOther = uNew;
-    Invoke(kFnStarbase, PushStarbase, &kArgs);
+    Record kRecord = NewRecord(kFnStarbase, uPlanet);
+    kRecord.uType = uOld;
+    kRecord.uOther = uNew;
+    kRecord.iFirst = iKiller;
+    Submit(kRecord);
 }
 
 void OnPlanetFaction(unsigned int uPlanet, int iNew, int iOld)
@@ -825,183 +699,60 @@ void OnPlanetFaction(unsigned int uPlanet, int iNew, int iOld)
     {
         return;
     }
-    Args kArgs = {};
-    kArgs.uPlanet = uPlanet;
-    kArgs.iFirst = iNew;
-    kArgs.iSecond = iOld;
-    Invoke(kFnFaction, PushFaction, &kArgs);
+    Record kRecord = NewRecord(kFnFaction, uPlanet);
+    kRecord.iFirst = iNew;
+    kRecord.iSecond = iOld;
+    Submit(kRecord);
 }
 
 void OnProduction(unsigned int uEvent, unsigned int uPlanet, FocDatabase::Object uType, unsigned int uObject)
 {
-    Args kArgs = {};
-    kArgs.uPlanet = uPlanet;
-    kArgs.uType = uType;
-    kArgs.uObject = uObject;
-    if (uEvent == GalacticProduction::kEventBuild)
+    const unsigned int uCall = uEvent == GalacticProduction::kEventBuild    ? kFnBegin
+                               : uEvent == GalacticProduction::kEventCancel ? kFnCanceled
+                               : uEvent == GalacticProduction::kEventComplete ||
+                                       uEvent == GalacticProduction::kEventStation
+                                   ? kFnEnd
+                                   : kFunctions;
+    if (uCall == kFunctions)
     {
-        Invoke(kFnBegin, PushPlanetType, &kArgs);
-    }
-    else if (uEvent == GalacticProduction::kEventCancel)
-    {
-        Invoke(kFnCanceled, PushPlanetType, &kArgs);
-    }
-    else if (uEvent == GalacticProduction::kEventComplete || uEvent == GalacticProduction::kEventStation)
-    {
-        Invoke(kFnEnd, PushProduced, &kArgs);
-    }
-}
-
-double ModeSeconds(unsigned int uFrame)
-{
-    const float fSeconds = (float)uFrame * (1.0f / 30.0f);
-    return (double)fSeconds;
-}
-
-void EndMain(FocLua_State* L)
-{
-    const FocLuaApi& rApi = Api();
-    rApi.pushstring(L, kMainKey);
-    rApi.pushnil(L);
-    rApi.rawset(L, FOCLUA_REGISTRYINDEX);
-    rApi.pushstring(L, kThreadKey);
-    rApi.pushnil(L);
-    rApi.rawset(L, FOCLUA_REGISTRYINDEX);
-}
-
-void PushCoroutine(FocLua_State* L, const char* pcField)
-{
-    const FocLuaApi& rApi = Api();
-    rApi.pushstring(L, "coroutine");
-    rApi.rawget(L, FOCLUA_GLOBALSINDEX);
-    rApi.pushstring(L, pcField);
-    rApi.rawget(L, -2);
-    rApi.remove(L, -2);
-}
-
-void ResumeMain(FocLua_State* L)
-{
-    const FocLuaApi& rApi = Api();
-    rApi.pushstring(L, kThreadKey);
-    rApi.rawget(L, FOCLUA_REGISTRYINDEX);
-    if (rApi.type(L, -1) != FOCLUA_TTHREAD)
-    {
-        rApi.settop(L, -2);
-        PushCoroutine(L, "create");
-        rApi.pushstring(L, kMainKey);
-        rApi.rawget(L, FOCLUA_REGISTRYINDEX);
-        rApi.call(L, 1, 1);
-        rApi.pushstring(L, kThreadKey);
-        rApi.pushvalue(L, -2);
-        rApi.rawset(L, FOCLUA_REGISTRYINDEX);
-    }
-    const int iThread = rApi.gettop(L);
-    PushCoroutine(L, "resume");
-    rApi.pushvalue(L, iThread);
-    FocLuaRegistry::SetThread(0);
-    rApi.call(L, 1, FOCLUA_MULTRET);
-    FocLuaRegistry::SetThread(-1);
-    const int iTop = rApi.gettop(L);
-    if (!rApi.toboolean(L, iThread + 1))
-    {
-        if (!sbThreadErrorLogged)
-        {
-            sbThreadErrorLogged = true;
-            LOG(LogEaw, Error, "focscoring: thread 0: %s",
-                rApi.type(L, iThread + 2) == FOCLUA_TSTRING ? rApi.tostring(L, iThread + 2) : "(no message)");
-        }
-        EndMain(L);
         return;
     }
-    const bool bLive = iTop >= iThread + 2 && rApi.type(L, iTop) == FOCLUA_TBOOLEAN && rApi.toboolean(L, iTop);
-    if (!bLive)
+    Record kRecord = NewRecord(uCall, uPlanet);
+    kRecord.uType = uType;
+    if (uCall == kFnEnd && uObject < GalacticSim::Objects())
     {
-        EndMain(L);
-        return;
+        SetObject(kRecord, uObject, GalacticSim::ObjectAt(uObject).uType, GalacticSim::ObjectAt(uObject).iOwner);
     }
-    PushCoroutine(L, "status");
-    rApi.pushvalue(L, iThread);
-    rApi.call(L, 1, 1);
-    const char* const pcStatus = rApi.type(L, -1) == FOCLUA_TSTRING ? rApi.tostring(L, -1) : "";
-    if (strcmp(pcStatus, "dead") == 0)
-    {
-        rApi.pushstring(L, kThreadKey);
-        rApi.pushnil(L);
-        rApi.rawset(L, FOCLUA_REGISTRYINDEX);
-    }
+    Submit(kRecord);
 }
 
-int Pump(FocLua_State* L)
+bool OnLosses(unsigned int uBattle)
 {
-    const FocLuaApi& rApi = Api();
-    rApi.pushstring(L, kMainKey);
-    rApi.rawget(L, FOCLUA_REGISTRYINDEX);
-    const bool bLive = rApi.type(L, -1) == FOCLUA_TFUNCTION;
-    rApi.settop(L, 0);
-    if (!bLive)
-    {
-        return 0;
-    }
-    rApi.pushstring(L, "ServiceRate");
-    rApi.rawget(L, FOCLUA_GLOBALSINDEX);
-    rApi.pushstring(L, "LastService");
-    rApi.rawget(L, FOCLUA_GLOBALSINDEX);
-    const double dNow = ModeSeconds(GalacticClock::ModeFrame());
-    const bool bRate = rApi.type(L, 1) == FOCLUA_TNUMBER;
-    const bool bStamp = rApi.type(L, 2) == FOCLUA_TNUMBER;
-    const bool bDue = bRate && (!bStamp || rApi.tonumber(L, 1) < dNow - rApi.tonumber(L, 2));
-    rApi.settop(L, 0);
-    if (!bDue)
-    {
-        return 0;
-    }
-    ++suPumps;
-    ResumeMain(L);
-    if (FocLuaRegistry::ExitRequested())
-    {
-        return 0;
-    }
-    rApi.settop(L, 0);
-    rApi.pushstring(L, "LastService");
-    rApi.pushnumber(L, (FocLua_Number)dNow);
-    rApi.rawset(L, FOCLUA_GLOBALSINDEX);
-    return 0;
-}
-
-int StartMain(FocLua_State* L)
-{
-    const FocLuaApi& rApi = Api();
-    rApi.pushstring(L, "main");
-    rApi.rawget(L, FOCLUA_GLOBALSINDEX);
-    if (rApi.type(L, -1) != FOCLUA_TFUNCTION)
-    {
-        return rApi.error_str(L, "start thread main: main is not a function");
-    }
-    rApi.pushstring(L, kMainKey);
-    rApi.insert(L, -2);
-    rApi.rawset(L, FOCLUA_REGISTRYINDEX);
-    return 0;
+    Record kRecord = {};
+    kRecord.uCall = kReadLosses;
+    kRecord.uBattle = uBattle;
+    return !siInstance || !Waits(kRecord);
 }
 
 void OnService()
 {
-    if (sbBattlePending)
-    {
-        LogBattle();
-    }
-    if (!siInstance)
+    SubmitLog();
+    Drain();
+    if (!siInstance || suWaiting)
     {
         return;
     }
-    FocLua::CallHost(siInstance, "main", Pump, 0);
-    if (FocLuaRegistry::ExitRequested())
+    const FocLuaThreads::Pumped ePumped = FocLuaThreads::Service(siInstance);
+    suPumps += ePumped == FocLuaThreads::kRan || ePumped == FocLuaThreads::kEnded ? 1 : 0;
+    if (ePumped == FocLuaThreads::kEnded)
     {
         EndScript();
     }
 }
 
 const GalacticScoring::Hooks skHooks = {
-    OnBattleStart, OnUnitDestroyed, OnStarbaseLevel, OnPlanetFaction, OnProduction, OnService, FocLuaScoring::Kills,
+    OnBattleStart, OnUnitDestroyed, OnStarbaseLevel,       OnPlanetFaction,
+    OnProduction,  OnService,       FocLuaScoring::Kills, OnLosses,
 };
 
 int ReadCampaign(FocLua_State* L)
@@ -1011,211 +762,6 @@ int ReadCampaign(FocLua_State* L)
     rApi.rawget(L, FOCLUA_GLOBALSINDEX);
     *static_cast<bool*>(FocLua::HostData()) = rApi.toboolean(L, -1) != 0;
     return 0;
-}
-
-unsigned long long Mix(unsigned long long uValue)
-{
-    uValue = (uValue ^ (uValue >> 30)) * 0xBF58476D1CE4E5B9ull;
-    uValue = (uValue ^ (uValue >> 27)) * 0x94D049BB133111EBull;
-    return uValue ^ (uValue >> 31);
-}
-
-unsigned int RandomStep()
-{
-    const unsigned int uFrame = GalacticClock::ModeFrame();
-    if (uFrame != suRandomFrame)
-    {
-        suRandomFrame = uFrame;
-        suDraws = 0;
-    }
-    unsigned long long uState = Mix(suSeed ^ 0x6A09E667F3BCC909ull);
-    uState = Mix(uState + (unsigned long long)uFrame * 0x9E3779B97F4A7C15ull);
-    uState = Mix(uState ^ (1ull * 0xD1B54A32D192ED03ull));
-    const unsigned long long uWord = Mix(uState + (unsigned long long)suDraws++ * 0xABC98388FB8FAC03ull);
-    return (unsigned int)(uWord >> 49);
-}
-
-long long SpanDraw(long long iSpan)
-{
-    unsigned int uMask = 1;
-    while (uMask < (unsigned long long)iSpan)
-    {
-        uMask = (uMask << 1) | 1u;
-    }
-    for (;;)
-    {
-        const unsigned int uCandidate = RandomStep() & uMask;
-        if (uCandidate <= (unsigned long long)iSpan)
-        {
-            return uCandidate;
-        }
-    }
-}
-
-long long Truncated(FocLua_Number dValue)
-{
-    if (!(dValue > -2147483649.0 && dValue < 2147483648.0))
-    {
-        return -2147483647ll - 1;
-    }
-    return (long long)(int)dValue;
-}
-
-int RandomDraw(FocLua_State* L)
-{
-    const FocLuaApi& rApi = Api();
-    const int iArgs = rApi.gettop(L);
-    long long iValue = 0;
-    if (iArgs == 0)
-    {
-        iValue = SpanDraw(32766);
-    }
-    else if (rApi.type(L, 1) != FOCLUA_TNUMBER)
-    {
-        LOG(LogEaw, Warning, "focscoring: GameRandom expects numbers; the first argument is not a number");
-        iValue = SpanDraw(32766);
-    }
-    else
-    {
-        const bool bSecond = iArgs >= 2 && rApi.type(L, 2) == FOCLUA_TNUMBER;
-        if (iArgs >= 2 && !bSecond)
-        {
-            LOG(LogEaw, Warning, "focscoring: GameRandom expects numbers; the second argument is not a number");
-        }
-        long long iLow = bSecond ? Truncated(rApi.tonumber(L, 1)) : 0;
-        long long iHigh = bSecond ? Truncated(rApi.tonumber(L, 2)) : Truncated(rApi.tonumber(L, 1));
-        if (iHigh < iLow)
-        {
-            const long long iSwap = iLow;
-            iLow = iHigh;
-            iHigh = iSwap;
-        }
-        iValue = iLow;
-        if (iLow != iHigh)
-        {
-            long long iSpan = iHigh - iLow;
-            if (iSpan > 32766)
-            {
-                LOG(LogEaw, Warning, "focscoring: GameRandom range exceeds 32766 steps; clamped");
-                iSpan = 32766;
-            }
-            iValue = iLow + SpanDraw(iSpan);
-        }
-    }
-    rApi.pushnumber(L, (FocLua_Number)iValue);
-    return 1;
-}
-
-int RandomCall(FocLua_State* L)
-{
-    Api().remove(L, 1);
-    return RandomDraw(L);
-}
-
-int RandomFloat(FocLua_State* L)
-{
-    const FocLuaApi& rApi = Api();
-    const int iArgs = rApi.gettop(L);
-    if (iArgs > 2)
-    {
-        return rApi.error_str(L, "GameRandom.Get_Float expects zero, one or two numbers");
-    }
-    FocLua_Number dLow = 0;
-    FocLua_Number dHigh = 1;
-    bool bInvalid = false;
-    for (int i = 1; i <= iArgs; ++i)
-    {
-        const bool bNumber = rApi.type(L, i) == FOCLUA_TNUMBER;
-        if (!bNumber)
-        {
-            LOG(LogEaw, Warning, "focscoring: GameRandom.Get_Float expects numbers");
-            bInvalid = true;
-        }
-        const FocLua_Number dBound = bNumber ? rApi.tonumber(L, i) : 0;
-        if (iArgs == 2 && i == 1)
-        {
-            dLow = dBound;
-        }
-        else
-        {
-            dHigh = dBound;
-        }
-    }
-    if (iArgs && rApi.type(L, 1) != FOCLUA_TNUMBER)
-    {
-        dLow = 0;
-        dHigh = 1;
-    }
-    if (dHigh < dLow)
-    {
-        const FocLua_Number dSwap = dLow;
-        dLow = dHigh;
-        dHigh = dSwap;
-    }
-    if (dLow == dHigh && !bInvalid)
-    {
-        rApi.pushnumber(L, dLow);
-        return 1;
-    }
-    rApi.pushnumber(L, dLow + (dHigh - dLow) * (FocLua_Number)RandomStep() / (FocLua_Number)32767);
-    return 1;
-}
-
-void PushGlobalValues(FocLua_State* L)
-{
-    const FocLuaApi& rApi = Api();
-    rApi.pushstring(L, kGlobalKey);
-    rApi.rawget(L, FOCLUA_REGISTRYINDEX);
-    if (rApi.type(L, -1) != FOCLUA_TTABLE)
-    {
-        rApi.settop(L, -2);
-        rApi.newtable(L);
-        rApi.pushstring(L, kGlobalKey);
-        rApi.pushvalue(L, -2);
-        rApi.rawset(L, FOCLUA_REGISTRYINDEX);
-    }
-}
-
-int GlobalGet(FocLua_State* L)
-{
-    const FocLuaApi& rApi = Api();
-    if (rApi.gettop(L) < 1 || rApi.type(L, 1) != FOCLUA_TSTRING)
-    {
-        return 0;
-    }
-    PushGlobalValues(L);
-    rApi.pushvalue(L, 1);
-    rApi.rawget(L, -2);
-    return rApi.type(L, -1) == FOCLUA_TNIL ? 0 : 1;
-}
-
-int GlobalSet(FocLua_State* L)
-{
-    const FocLuaApi& rApi = Api();
-    if (rApi.gettop(L) != 2 || rApi.type(L, 1) != FOCLUA_TSTRING)
-    {
-        return rApi.error_str(L, "GlobalValue.Set expects a name and a value");
-    }
-    const int iType = rApi.type(L, 2);
-    if (iType == FOCLUA_TTABLE)
-    {
-        return rApi.error_str(L, "GlobalValue.Set: tables and engine objects are not supported");
-    }
-    if (iType != FOCLUA_TNIL && iType != FOCLUA_TBOOLEAN && iType != FOCLUA_TNUMBER && iType != FOCLUA_TSTRING)
-    {
-        return rApi.error_str(L, "GlobalValue.Set: the value does not cross the binding boundary");
-    }
-    PushGlobalValues(L);
-    rApi.pushvalue(L, 1);
-    rApi.pushvalue(L, 2);
-    rApi.rawset(L, -3);
-    return 0;
-}
-
-int GameMode(FocLua_State* L)
-{
-    Api().pushstring(L, "Galactic");
-    return 1;
 }
 
 int Nothing(FocLua_State*)
@@ -1233,87 +779,16 @@ int Refuse(FocLua_State* L)
     return rApi.error_str(L, acMessage);
 }
 
-bool Untrimmed(FocLua_State* L, int iIndex)
-{
-    const FocLuaApi& rApi = Api();
-    const size_t uLen = rApi.strlen(L, iIndex);
-    const char* const pcText = rApi.tostring(L, iIndex);
-    return uLen == 0 || (!FocNumbers::IsSpace(pcText[0]) && !FocNumbers::IsSpace(pcText[uLen - 1]) &&
-                         !memchr(pcText, 0, uLen));
-}
-
-int FindObjectType(FocLua_State* L)
-{
-    const FocLuaApi& rApi = Api();
-    if (rApi.gettop(L) != 1 || rApi.type(L, 1) != FOCLUA_TSTRING)
-    {
-        return rApi.error_str(L, "Find_Object_Type expects a name");
-    }
-    if (!Untrimmed(L, 1))
-    {
-        return 0;
-    }
-    const FocDatabase::Object uType = FocDatabase::Find(FocDatabase::GameObjects, rApi.tostring(L, 1));
-    if (uType == FocDatabase::kNone)
-    {
-        return 0;
-    }
-    PushType(L, uType);
-    return 1;
-}
-
-int FindPlayer(FocLua_State* L)
-{
-    const FocLuaApi& rApi = Api();
-    if (rApi.gettop(L) != 1 || rApi.type(L, 1) != FOCLUA_TSTRING)
-    {
-        return rApi.error_str(L, "Find_Player expects a faction name");
-    }
-    const char* const pcName = rApi.tostring(L, 1);
-    if (memchr(pcName, 0, rApi.strlen(L, 1)))
-    {
-        return 0;
-    }
-    if (_stricmp(pcName, "LOCAL") == 0)
-    {
-        if (!ValidPlayer(GalacticSim::Local()))
-        {
-            return 0;
-        }
-        PushPlayer(L, GalacticSim::Local());
-        return 1;
-    }
-    for (unsigned int i = 0; i < GalacticSim::Players(); ++i)
-    {
-        if (_stricmp(FocDatabase::Name(GalacticSim::Player(i).uFaction), pcName) == 0)
-        {
-            PushPlayer(L, (int)i);
-            return 1;
-        }
-    }
-    return 0;
-}
-
-const FocLuaRegistry::Member skaGlobalMembers[] = {
-    { "Get", GlobalGet },
-    { "Set", GlobalSet },
-};
-
-const FocLuaRegistry::Member skaRandomMembers[] = {
-    { "Get_Float", RandomFloat },
-    { "Free_Random", RandomDraw },
-};
-
 int BindEnvironment(FocLua_State* L)
 {
     const FocLuaApi& rApi = Api();
-    FocLuaRegistry::SetObject(L, "GlobalValue", 0, skaGlobalMembers,
-                              sizeof(skaGlobalMembers) / sizeof(skaGlobalMembers[0]));
-    FocLuaRegistry::SetObject(L, "Find_Object_Type", FindObjectType, 0, 0);
-    FocLuaRegistry::SetObject(L, "Find_Player", FindPlayer, 0, 0);
-    FocLuaRegistry::SetObject(L, "Get_Game_Mode", GameMode, 0, 0);
-    FocLuaRegistry::SetObject(L, "GameRandom", RandomCall, skaRandomMembers,
-                              sizeof(skaRandomMembers) / sizeof(skaRandomMembers[0]));
+    const unsigned int uScoring = FocLuaObjects::ScriptBit(FocLua::kKindScoring);
+    FocLuaObjects::AddMembers(FocLuaObjects::kType, uScoring, skaTypeMembers,
+                              sizeof(skaTypeMembers) / sizeof(skaTypeMembers[0]));
+    FocLuaObjects::AddMembers(FocLuaObjects::kObject, uScoring, skaObjectMembers,
+                              sizeof(skaObjectMembers) / sizeof(skaObjectMembers[0]));
+    FocLuaObjects::AddMembers(FocLuaObjects::kPlanet, uScoring, skaPlanetMembers,
+                              sizeof(skaPlanetMembers) / sizeof(skaPlanetMembers[0]));
     const char* const apcNothing[] = { "GUI_Component_Enable", "GUI_Component_Visibility", "_ScriptMessage",
                                        "_OuputDebug" };
     for (unsigned int i = 0; i < sizeof(apcNothing) / sizeof(apcNothing[0]); ++i)
@@ -1370,7 +845,7 @@ struct StatCall
 int PushStat(FocLua_State* L, void* pUd)
 {
     const StatCall& kCall = *static_cast<const StatCall*>(pUd);
-    PushOwner(L, kCall.iPlayer);
+    FocLuaObjects::PushOwner(L, kCall.iPlayer);
     Api().pushstring(L, kCall.pcControl);
     Api().pushboolean(L, 0);
     return 3;
@@ -1394,7 +869,7 @@ void ReadStat(FocLua_State* L, void* pUd, int)
 }
 }
 
-bool FocLuaScoring::Open(const char* pcCampaign, unsigned int uSeed)
+bool FocLuaScoring::Open(const char* pcCampaign)
 {
     Close();
     char acModule[256];
@@ -1414,23 +889,19 @@ bool FocLuaScoring::Open(const char* pcCampaign, unsigned int uSeed)
         LOG(LogEaw, Inform, "focscoring: %s was not found, no scoring", sacScript);
         return false;
     }
-    siInstance = FocLua::NewInstance(sacScript, kDirectories);
+    siInstance = FocLua::NewInstance(sacScript, FocLua::kKindScoring);
     if (!siInstance)
     {
         LOG(LogEaw, Error, "focscoring: no FoC Lua instance for %s", sacScript);
         return false;
     }
-    suSeed = (unsigned long long)uSeed ^ kScoringStream;
-    suRandomFrame = 0;
-    suDraws = 0;
-    sbThreadErrorLogged = false;
     const FocLua::Result kBind = FocLua::CallHost(siInstance, "scoring environment", BindEnvironment, 0);
     char acAdapter[kMaxModule + 16];
     _snprintf(acAdapter, sizeof(acAdapter) - 1, "require(\"%s\")", acModule);
     acAdapter[sizeof(acAdapter) - 1] = '\0';
     const FocLua::Result kRun =
         kBind.iStatus == 0 ? FocLua::RunChunk(siInstance, sacScript, acAdapter, strlen(acAdapter)) : kBind;
-    if (!kRun.bCompiled || kRun.iStatus != 0 || FocLuaRegistry::ExitRequested())
+    if (!kRun.bCompiled || kRun.iStatus != 0 || kRun.bExit)
     {
         LOG(LogEaw, Error, "focscoring: main chunk: %s did not run (status %d%s%s)", sacScript, kRun.iStatus,
             kRun.bRefused ? ", refused" : "", kRun.bBudget ? ", budget" : "");
@@ -1443,14 +914,11 @@ bool FocLuaScoring::Open(const char* pcCampaign, unsigned int uSeed)
     kArgs.pcText = "Galactic";
     kArgs.pcOther = pcCampaign ? pcCampaign : "";
     const bool bStarted = Invoke(kFnModeStart, PushModeStart, &kArgs);
-    if (siInstance)
-    {
-        FocLua::CallHost(siInstance, "start thread main", StartMain, 0);
-    }
     if (!siInstance)
     {
         return false;
     }
+    FocLuaThreads::Create(siInstance, "main");
     bool bCampaign = false;
     FocLua::CallHost(siInstance, "CampaignGame", ReadCampaign, &bCampaign);
     for (unsigned int i = 0; i < FocCampaign::kMaxPlanets; ++i)
@@ -1458,6 +926,7 @@ bool FocLuaScoring::Open(const char* pcCampaign, unsigned int uSeed)
         saiFinalBlow[i] = -1;
     }
     GalacticScoring::SetHooks(&skHooks);
+    FocLua::SetIdle(Drain);
     LOG(LogEaw, Inform, "focscoring: open %s", sacScript);
     LOG(LogEaw, Inform, "focscoring: Game_Mode_Starting_Event Galactic %s %s, CampaignGame %d", kArgs.pcOther,
         bStarted ? "called" : "not called", bCampaign ? 1 : 0);
@@ -1467,12 +936,26 @@ bool FocLuaScoring::Open(const char* pcCampaign, unsigned int uSeed)
 void FocLuaScoring::Close()
 {
     GalacticScoring::SetHooks(0);
-    if (sbBattlePending && siInstance)
+    if (sbBattlePending && siInstance && !suWaiting)
     {
-        LogBattle();
+        LogBattle(suBattles - 1);
     }
+    for (; suWaiting; --suWaiting, suFirst = (suFirst + 1) % kQueueRoom)
+    {
+        if (sakWaiting[suFirst].uCall == kReadLosses)
+        {
+            GalacticConflicts::ReadLosses(sakWaiting[suFirst].uBattle);
+        }
+    }
+    suFirst = 0;
+    if (suDropped)
+    {
+        LOG(LogEaw, Error, "focscoring: %u calls were dropped", suDropped);
+    }
+    suDropped = 0;
     if (siInstance)
     {
+        FocLua::SetIdle(0);
         FocLua::CloseInstance(siInstance);
         LOG(LogEaw, Inform, "focscoring: close after %u battles, %u pumps of main", suBattles, suPumps);
     }
@@ -1481,20 +964,23 @@ void FocLuaScoring::Close()
     suPumps = 0;
     suBattles = 0;
     sbBattlePending = false;
-    skDying.bOn = false;
 }
 
-bool FocLuaScoring::StatForControl(int iPlayer, const char* pcControl, double* pdValue, char* pcText,
-                                   unsigned int uText)
+FocLuaScoring::Stat FocLuaScoring::StatForControl(int iPlayer, const char* pcControl, double* pdValue, char* pcText,
+                                                  unsigned int uText)
 {
     *pdValue = 0;
     if (uText)
     {
         pcText[0] = '\0';
     }
+    if (siInstance && (suWaiting || !ScoringOpen()))
+    {
+        return kStatLater;
+    }
     StatOut kOut = {pdValue, pcText, uText, false};
     StatCall kCall = {iPlayer, pcControl, &kOut};
-    return Invoke(kFnStat, PushStat, &kCall, ReadStat, 1) && kOut.bOk;
+    return Invoke(kFnStat, PushStat, &kCall, ReadStat, 1) && kOut.bOk ? kStatOk : kStatFailed;
 }
 
 unsigned int FocLuaScoring::Kills(int iVictimOwner, FocDatabase::Object* puTypes, unsigned int* puCounts,
@@ -1505,12 +991,12 @@ unsigned int FocLuaScoring::Kills(int iVictimOwner, FocDatabase::Object* puTypes
         return 0;
     }
     KillRead kRead;
-    kRead.dId = (FocLua_Number)FactionIndex(GalacticSim::Player(iVictimOwner).uFaction);
+    kRead.dId = (FocLua_Number)FocLuaObjects::PlayerId(GalacticSim::Player(iVictimOwner).uFaction);
     kRead.puTypes = puTypes;
     kRead.puCounts = puCounts;
     kRead.uMax = uMax;
     kRead.uCount = 0;
-    if (FocLua::CallHost(siInstance, "kills", ReadKills, &kRead).iStatus != 0)
+    if (FocLua::ReadHost(siInstance, "kills", ReadKills, &kRead).iStatus != 0)
     {
         return 0;
     }

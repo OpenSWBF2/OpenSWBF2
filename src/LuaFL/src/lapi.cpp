@@ -831,6 +831,7 @@ LUA_API void lua_focsetbudget (lua_State *L, size_t units) {
   global_State *g;
   lua_lock(L);
   g = G(L);
+  luaD_owed = 0;
   g->budget = units;
   g->budgetlimit = units;
   g->budgeton = cast(lu_byte, units > 0);
@@ -841,6 +842,7 @@ LUA_API void lua_focsetbudget (lua_State *L, size_t units) {
 LUA_API size_t lua_focbudget (lua_State *L, int *stopped) {
   size_t used;
   lua_lock(L);
+  luaD_chargequiet(L, 0);
   if (stopped)
     *stopped = G(L)->budgetstop;
   used = G(L)->budgetlimit - G(L)->budget;

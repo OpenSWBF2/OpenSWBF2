@@ -71,17 +71,21 @@ void luaD_throw (lua_State *L, int errcode) {
 }
 
 #if LUAFL_FOC
+size_t luaD_owed = 0;
+
 static int chargeunits (global_State *g, size_t units) {
+  size_t owed = luaD_owed;
+  luaD_owed = 0;
   if (!g->budgeton)
     return 0;
   if (g->budgetstop)
     return 1;
-  if (units > g->budget) {
+  if (owed > g->budget || units > g->budget - owed) {
     g->budget = 0;
     g->budgetstop = 1;
     return 1;
   }
-  g->budget -= units;
+  g->budget -= owed + units;
   return 0;
 }
 
@@ -125,6 +129,19 @@ int luaD_rawrunprotected (lua_State *L, Pfunc f, void *ud) {
 #endif
   return lj.status;
 }
+
+#if LUAFL_FOC
+static void growstackof (lua_State *L, void *ud) {
+  int *n = cast(int *, ud);
+  *n = lua_checkstack(L, *n);
+}
+
+int luaD_growother (lua_State *L, lua_State *co, int n) {
+  if (luaD_rawrunprotected(co, growstackof, &n) != 0)
+    luaD_throw(L, LUA_ERRMEM);
+  return n;
+}
+#endif
 
 // LIBRARY: SWBF2 0x006a3560
 // restore_stack_limit
@@ -325,6 +342,10 @@ void luaD_poscall (lua_State *L, int wanted, StkId firstResult) {
   res = L->base - 1;
   L->ci--;
   L->base = L->ci->base;
+#if LUAFL_FOC
+  if (wanted == LUA_MULTRET)
+    luaD_owed += cast(size_t, L->top - firstResult);
+#endif
 
   while (wanted != 0 && firstResult < L->top) {
     setobjs2s(res++, firstResult++);
@@ -404,6 +425,11 @@ LUA_API int lua_resume (lua_State *L, int nargs) {
   if (L->ci == L->base_ci) {
     if (nargs >= L->top - L->base)
       return resume_error(L, "cannot resume dead coroutine");
+#if LUAFL_FOC
+    if (!ttisfunction(L->top - (nargs + 1)) ||
+        clvalue(L->top - (nargs + 1))->c.isC)
+      return resume_error(L, "Lua function expected");
+#endif
   }
   else if (!(L->ci->state & CI_YIELD))
     return resume_error(L, "cannot resume non-suspended coroutine");

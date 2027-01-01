@@ -9,6 +9,7 @@
 #include "EawFL/GalacticClock.h"
 #include "EawFL/GalacticCorruption.h"
 #include "EawFL/GalacticFleets.h"
+#include "EawFL/GalacticPaths.h"
 #include "EawFL/GalacticProduction.h"
 #include "EawFL/GalacticSim.h"
 #include "EawFL/GalacticTypes.h"
@@ -250,6 +251,32 @@ bool FleetSuperweapon(unsigned int uFleet)
         }
     }
     return false;
+}
+
+FocDatabase::Object StrongestShip(unsigned int uPlanet, int iViewer)
+{
+    FocDatabase::Object uBest = FocDatabase::kNone;
+    float fBest = -1.0f;
+    for (unsigned int i = 0; i < GalacticFleets::Count(); ++i)
+    {
+        const GalacticFleets::Fleet& kFleet = GalacticFleets::At(i);
+        if (!kFleet.bAlive || kFleet.bOnLeg || kFleet.uPlanet != uPlanet || Allied(iViewer, kFleet.iOwner) ||
+            GalacticPaths::AllStealth(i))
+        {
+            continue;
+        }
+        for (unsigned int u = GalacticFleets::First(i); u < GalacticSim::Objects(); u = GalacticFleets::Next(u))
+        {
+            const GalacticSim::SimObject& kObject = GalacticSim::ObjectAt(u);
+            const float fDamage = kObject.bAlive ? FocDatabase::GetFloat(kObject.uType, "Damage", 0.0f) : -1.0f;
+            if (fDamage > fBest)
+            {
+                fBest = fDamage;
+                uBest = TrueType(kObject);
+            }
+        }
+    }
+    return uBest;
 }
 
 bool SuperweaponAt(unsigned int uPlanet)
@@ -962,6 +989,11 @@ void GalacticFog::OwnerChanged(unsigned int uPlanet, int iOldOwner, int iNewOwne
     }
 }
 
+bool GalacticFog::AutoReveals(unsigned int uPlanet)
+{
+    return spState && uPlanet < spState->uPlanets && spState->akPlanets[uPlanet].bAutoReveal;
+}
+
 bool GalacticFog::Discovered(unsigned int uPlanet, int iPlayer)
 {
     return spState && uPlanet < spState->uPlanets && iPlayer >= 0 && (unsigned int)iPlayer < spState->uPlayers &&
@@ -1068,6 +1100,28 @@ bool GalacticFog::ObjectDetailsKnown(unsigned int uObject, int iViewer)
         return k.bFleetContents;
     }
     return kObject.uKind == FocCampaign::kForceGarrison ? k.bGroundContents : false;
+}
+
+bool GalacticFog::ShipNamed(unsigned int uObject, int iViewer)
+{
+    if (!spState || uObject >= GalacticSim::Objects())
+    {
+        return false;
+    }
+    const GalacticSim::SimObject& kObject = GalacticSim::ObjectAt(uObject);
+    if (Allied(iViewer, kObject.iOwner))
+    {
+        return true;
+    }
+    if (kObject.uFleet >= GalacticFleets::Count() || GalacticFleets::At(kObject.uFleet).bOnLeg)
+    {
+        return false;
+    }
+    const unsigned int uPlanet = GalacticFleets::At(kObject.uFleet).uPlanet;
+    const Knowledge k = Know(uPlanet, iViewer);
+    return k.bFleetContents ||
+           (k.bFleetCount && (Superweapon(kObject.uType) || Superweapon(kObject.uCarries) ||
+                              (k.bStrongestShip && StrongestShip(uPlanet, iViewer) == TrueType(kObject))));
 }
 
 bool GalacticFog::FleetVisible(unsigned int uFleet, int iViewer)

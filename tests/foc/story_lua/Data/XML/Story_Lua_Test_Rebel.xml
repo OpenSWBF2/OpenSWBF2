@@ -1,0 +1,17 @@
+<?xml version="1.0" ?>
+
+<Story>
+
+	<Event Name="Opening">
+		<Event_Type>STORY_ELAPSED</Event_Type>
+		<Event_Param1>1</Event_Param1>
+	</Event>
+
+	<Event Name="Gift">
+		<Event_Type>STORY_AI_NOTIFICATION</Event_Type>
+		<Event_Param2>OPENING_SEEN</Event_Param2>
+		<Reward_Type>CREDITS</Reward_Type>
+		<Reward_Param1>1</Reward_Param1>
+	</Event>
+
+</Story>

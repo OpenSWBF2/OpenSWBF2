@@ -254,6 +254,11 @@
     <ClCompile Include="src\Battlefront2\Source\FocLuaApi.cpp" />
     <ClCompile Include="src\Battlefront2\Source\FocLuaContrast.cpp" />
     <ClCompile Include="src\Battlefront2\Source\FocLuaScoring.cpp" />
+    <ClCompile Include="src\Battlefront2\Source\FocLuaStory.cpp" />
+    <ClCompile Include="src\Battlefront2\Source\FocLuaPlans.cpp" />
+    <ClCompile Include="src\Battlefront2\Source\FocLuaFreeStore.cpp" />
+    <ClCompile Include="src\Battlefront2\Source\FocLuaObjects.cpp" />
+    <ClCompile Include="src\Battlefront2\Source\FocLuaThreads.cpp" />
     <ClCompile Include="src\Battlefront2\Source\FocUi.cpp" />
     <ClCompile Include="src\Battlefront2\Source\FocUiBar.cpp" />
     <ClCompile Include="src\Battlefront2\Source\FocUiHeroBar.cpp" />
@@ -843,6 +848,11 @@
     <ClInclude Include="src\Battlefront2\Source\FocLuaApi.h" />
     <ClInclude Include="src\Battlefront2\Source\FocLuaContrast.h" />
     <ClInclude Include="src\Battlefront2\Source\FocLuaScoring.h" />
+    <ClInclude Include="src\Battlefront2\Source\FocLuaStory.h" />
+    <ClInclude Include="src\Battlefront2\Source\FocLuaPlans.h" />
+    <ClInclude Include="src\Battlefront2\Source\FocLuaFreeStore.h" />
+    <ClInclude Include="src\Battlefront2\Source\FocLuaObjects.h" />
+    <ClInclude Include="src\Battlefront2\Source\FocLuaThreads.h" />
     <ClInclude Include="src\Battlefront2\Source\FocUi.h" />
     <ClInclude Include="src\Battlefront2\Source\FocUiCard.h" />
     <ClInclude Include="src\Battlefront2\Source\FocUiHeroBar.h" />

@@ -7,6 +7,7 @@
 
 #include "EawFL/EawCore.h"
 #include "EawFL/GalacticAbilities.h"
+#include "EawFL/GalacticAi.h"
 #include "EawFL/GalacticAutoResolve.h"
 #include "EawFL/GalacticClock.h"
 #include "EawFL/GalacticConflicts.h"
@@ -68,6 +69,7 @@ struct Layout
 struct State
 {
     const FocCampaign::Start* pStart;
+    unsigned int uSeed;
     unsigned int uCommands;
     unsigned int uSerial;
     unsigned int uServices;
@@ -94,6 +96,7 @@ State* spState;
 bool sbVerbose;
 GalacticSim::Observer spfnObserver;
 GalacticSim::LayoutObserver spfnLayoutObserver;
+GalacticSim::StepObserver spfnStepObserver;
 
 void Record(const char* pcWhy)
 {
@@ -246,6 +249,13 @@ void Execute(const GalacticSim::Command& kCommand)
         GalacticClock::SetFastForward(kCommand.aiArg[0] != 0);
         break;
     case GalacticSim::kCmdBuy:
+        if ((unsigned int)kCommand.aiArg[3] < GalacticSim::Players() &&
+            !GalacticSim::Player((unsigned int)kCommand.aiArg[3]).bHuman)
+        {
+            EawLog("galactic refuse %s: player %d is no human, its orders do not come as commands", kCommand.acName,
+                   kCommand.aiArg[3]);
+            break;
+        }
         GalacticProduction::Buy(kCommand.aiArg[3], (unsigned int)kCommand.aiArg[0],
                                 (GalacticProduction::Domain)kCommand.aiArg[1],
                                 FocDatabase::Find(FocDatabase::GameObjects, kCommand.acName));
@@ -369,11 +379,15 @@ void ServiceDiscovery()
 
 void ServicePlanet(unsigned int uPlanet)
 {
+    GalacticSim::EnterStep("politics");
     GalacticPolitics::Service(uPlanet);
 }
 
 void ServiceProduction(unsigned int uPlanet)
 {
+    GalacticSim::EnterStep("ai queues");
+    GalacticAi::ServicePlanet(uPlanet);
+    GalacticSim::EnterStep("production");
     GalacticProduction::Service(uPlanet);
 }
 
@@ -383,7 +397,19 @@ void ServiceCinematic()
 
 void ServiceFiscal()
 {
-    GalacticEconomy::Fiscal();
+    float afPaid[FocCampaign::kMaxPlayers] = {};
+    if (!GalacticEconomy::Fiscal(afPaid))
+    {
+        return;
+    }
+    const float fSeconds = (float)GalacticEconomy::CycleFrames() / (float)GalacticClock::kLogicFps;
+    for (unsigned int i = 0; i < GalacticSim::Players(); ++i)
+    {
+        if (afPaid[i] != 0.0f)
+        {
+            GalacticAi::Fiscal((int)i, afPaid[i], fSeconds);
+        }
+    }
 }
 
 void ServiceLeader(unsigned int uMode)
@@ -396,6 +422,7 @@ void ServiceLeader(unsigned int uMode)
 
 void ServicePlayers()
 {
+    GalacticAi::Service();
 }
 
 void ServiceStory()
@@ -410,8 +437,11 @@ void ServiceVictory()
 
 void ServiceObjects(unsigned int uMode)
 {
+    GalacticSim::EnterStep("fog expiry");
     GalacticFog::ServiceExpiry();
+    GalacticSim::EnterStep("fleets");
     GalacticFleets::Service();
+    GalacticSim::EnterStep("corruption");
     GalacticCorruption::Service();
     GalacticEconomy::ServiceGambling();
     for (unsigned int i = 0; i < spState->uServices; ++i)
@@ -435,6 +465,7 @@ void ServiceObjects(unsigned int uMode)
 
 void ServiceMode()
 {
+    GalacticSim::EnterStep("discovery");
     ServiceDiscovery();
     if (GalacticClock::Paused())
     {
@@ -442,12 +473,18 @@ void ServiceMode()
     }
     const unsigned int uMode = GalacticClock::ModeFrame();
     ServiceObjects(uMode);
+    GalacticSim::EnterStep("heroes");
     GalacticHeroes::Service();
+    GalacticSim::EnterStep("conflicts");
     GalacticConflicts::Service();
     ServiceCinematic();
+    GalacticSim::EnterStep("fiscal");
     ServiceFiscal();
+    GalacticSim::EnterStep("leader");
     ServiceLeader(uMode);
+    GalacticSim::EnterStep("orbits");
     GalacticFleets::NoteOrbits();
+    GalacticSim::EnterStep("spies");
     GalacticFog::ServiceSpies();
 }
 
@@ -659,6 +696,7 @@ bool GalacticSim::Begin(const FocCampaign::Start* pStart, unsigned int uSeed, un
     }
     memset(spState, 0, sizeof(State));
     spState->pStart = pStart;
+    spState->uSeed = uSeed;
     sbVerbose = bVerbose;
     ReadConstants(spState->kConstants);
     BuildTables(*pStart);
@@ -720,6 +758,11 @@ bool GalacticSim::Verbose()
     return sbVerbose;
 }
 
+unsigned int GalacticSim::Seed()
+{
+    return spState ? spState->uSeed : 0;
+}
+
 void GalacticSim::End()
 {
     if (!spState)
@@ -728,6 +771,7 @@ void GalacticSim::End()
     }
     EawLog("galactic sim end: sync %u mode %u draws %u fed %llu us", GalacticClock::SyncFrame(),
            GalacticClock::ModeFrame(), GalacticRandom::Draws(), GalacticClock::FedMicroseconds());
+    GalacticAi::End();
     GalacticStory::End();
     GalacticMarket::End();
     GalacticCovert::End();
@@ -747,6 +791,7 @@ void GalacticSim::End()
     spState = 0;
     spfnObserver = 0;
     spfnLayoutObserver = 0;
+    spfnStepObserver = 0;
     sbVerbose = false;
 }
 
@@ -783,12 +828,18 @@ bool GalacticSim::Update(long long iMicroseconds)
     {
         return false;
     }
+    EnterStep("commands");
     RunCommands();
+    EnterStep("scoring");
     ServiceScoring();
     ServiceMode();
+    EnterStep("players");
     ServicePlayers();
+    EnterStep("story");
     ServiceStory();
+    EnterStep("victory");
     ServiceVictory();
+    EnterStep("frame end");
     const unsigned int uMode = GalacticClock::ModeFrame();
     GalacticClock::EndFrame();
     if (GalacticClock::ModeFrame() != uMode)
@@ -810,6 +861,19 @@ void GalacticSim::SetObserver(Observer pfnObserver)
 void GalacticSim::SetLayoutObserver(LayoutObserver pfnObserver)
 {
     spfnLayoutObserver = pfnObserver;
+}
+
+void GalacticSim::SetStepObserver(StepObserver pfnObserver)
+{
+    spfnStepObserver = pfnObserver;
+}
+
+void GalacticSim::EnterStep(const char* pcStep)
+{
+    if (spfnStepObserver)
+    {
+        spfnStepObserver(pcStep);
+    }
 }
 
 bool GalacticSim::PushLayout(int iPlayer, unsigned int uPlanet, const LayoutEntry* pEntries, unsigned int uEntries)

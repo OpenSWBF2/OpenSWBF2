@@ -857,7 +857,11 @@ void Choose(unsigned int uRow)
     }
     const unsigned int uPlanet = sakPlanets[suOffset + uRow].uPlanet;
     LOG(LogEaw, Inform, "focui summary: row %u chooses %s", uRow, FocDatabase::Name(GalacticSim::Planet(uPlanet).uType));
-    GalacticScene::SetSelected((int)uPlanet);
+    if (!GalacticScene::SetSelected((int)uPlanet))
+    {
+        LOG(LogEaw, Inform, "focui summary: the planet is not discovered");
+        return;
+    }
     GalacticCamera::Position((int)uPlanet, GalacticSim::Start().akPlanets[uPlanet].afPos,
                              GalacticScene::FocusRadius((int)uPlanet));
     FocUiLog::Close();

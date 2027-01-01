@@ -150,6 +150,9 @@ const TObject *luaV_gettable (lua_State *L, const TObject *t, TObject *key,
                               int loop) {
   if (loop > MAXTAGLOOP)
     luaG_runerror(L, "loop in gettable");
+#if LUAFL_FOC
+  luaD_owed += loop > 0;
+#endif
   if (ttistable(t)) {
     Table *h = hvalue(t);
     const TObject *v = luaH_get(h, key);
@@ -182,6 +185,9 @@ void luaV_settable (lua_State *L, const TObject *t, TObject *key, StkId val) {
       return;
     }
     t = tm;
+#if LUAFL_FOC
+    luaD_owed++;
+#endif
   } while (++loop <= MAXTAGLOOP);
   luaG_runerror(L, "loop in settable");
 }
@@ -445,6 +451,8 @@ StkId luaV_execute (lua_State *L) {
     StkId base, ra;
 #if LUAFL_FOC
     if (G(L)->budgeton) {
+      if (luaD_owed)
+        luaD_chargequiet(L, 0);
       if (G(L)->budgetstop || G(L)->budget == 0)
         luaD_budgetstop(L);
       G(L)->budget--;

@@ -5,10 +5,14 @@
 
 #include "FocLua.h"
 #include "FocLuaApi.h"
+#include "FocLuaObjects.h"
+#include "FocLuaPlans.h"
+#include "FocLuaThreads.h"
 
 #include "GameMemory.h"
 #include "pcCrash.h"
 #include "EawFL/FocVfs.h"
+#include "EawFL/GalacticClock.h"
 #include "RedEngineFL/Memory/RedMemory.h"
 #include "RedEngineFL/Util/RedLog.h"
 
@@ -18,7 +22,7 @@ namespace FocLua
 namespace
 {
 
-const int kInstances = 64;
+const unsigned int kNoSlot = 0xFFFFFFFFu;
 const size_t kKeyMax = 260;
 const unsigned int kEntryLines = 100;
 
@@ -26,6 +30,11 @@ struct Instance
 {
     FocLua_State* L;
     unsigned int uGen;
+    Kind eKind;
+    unsigned int uEntries;
+    unsigned int uRefusals;
+    unsigned int uErrors;
+    bool bEnded;
     char acScript[kKeyMax];
     char acDirectories[kKeyMax];
 };
@@ -39,7 +48,23 @@ struct Entry
     const Call* pCall;
     FocLua_CFunction pfnHost;
     void* pHostUd;
+    bool bReadOnly;
+    size_t uBudget;
+    size_t uUsed;
     Result kResult;
+};
+
+struct Frame
+{
+    Instance* pInstance;
+    bool bStopped;
+    bool bExit;
+    int iThread;
+    unsigned int uLines;
+    unsigned int uSuppressed;
+    size_t uBudget;
+    void* pHostUd;
+    char acTraceback[2048];
 };
 
 struct Chunk
@@ -52,18 +77,27 @@ HMODULE shDll = 0;
 FocLuaApi sApi;
 char sacCause[160];
 bool sbOpen = false;
-Instance saInstances[kInstances];
+Instance saInstances[kMaxInstances];
 unsigned int suGen = 0;
-const Instance* spCurrent = 0;
-bool sbInEntry = false;
-unsigned int suEntryLines = 0;
-unsigned int suEntrySuppressed = 0;
-size_t suBudgetPeak = 0;
-bool sbBudget = false;
-char sacTraceback[2048];
-void* spHostUd = 0;
+Frame skFrame;
+unsigned int suDepth = 0;
+Peaks skPeaks;
+size_t sauShare[kShares];
+size_t suLoad = 0;
+unsigned int suShareFrame = 0;
+bool sbLoadRefused = false;
+void (*spfnIdle)() = 0;
 const char kDefaultDirectories[] = "Data\\Scripts\\Library\\;Data\\Scripts\\GameObject\\;Data\\Scripts\\FreeStore\\;"
                                    "Data\\Scripts\\Miscellaneous\\;Data\\Scripts\\Story\\";
+const char* const kapcFolders[kKinds] = {
+    0,
+    "Data\\Scripts\\Miscellaneous\\",
+    "Data\\Scripts\\Story\\",
+    "Data\\Scripts\\AI\\",
+    "Data\\Scripts\\Evaluators\\",
+    "Data\\Scripts\\FreeStore\\",
+};
+const Share kaeShares[kKinds] = { kShareNone, kShareScoring, kShareStory, kShareAi, kShareAi, kShareAi };
 
 void* Realloc(void* pBlock, size_t uOld, size_t uNew)
 {
@@ -75,8 +109,9 @@ void* Realloc(void* pBlock, size_t uOld, size_t uNew)
         }
         return 0;
     }
-    return pBlock ? RedTryReallocInHeap(GameMemory::FocLuaHeap, pBlock, uOld, uNew)
-                  : RedTryAllocFromHeap(GameMemory::FocLuaHeap, uNew);
+    void* const pNew = pBlock ? RedTryReallocInHeap(GameMemory::FocLuaHeap, pBlock, uOld, uNew)
+                              : RedTryAllocFromHeap(GameMemory::FocLuaHeap, uNew);
+    return !pNew && uNew <= uOld ? pBlock : pNew;
 }
 
 void SetCause(const char* pcFormat, ...)
@@ -90,16 +125,16 @@ void SetCause(const char* pcFormat, ...)
 
 bool TakeScriptLine()
 {
-    if (!sbInEntry)
+    if (!suDepth)
     {
         return true;
     }
-    if (suEntryLines < kEntryLines)
+    if (skFrame.uLines < kEntryLines)
     {
-        ++suEntryLines;
+        ++skFrame.uLines;
         return true;
     }
-    ++suEntrySuppressed;
+    ++skFrame.uSuppressed;
     return false;
 }
 
@@ -116,20 +151,11 @@ int Panic(FocLua_State* L)
     static char sacMessage[300];
     const char* pcMessage = sApi.type(L, -1) == FOCLUA_TSTRING ? sApi.tostring(L, -1) : 0;
     _snprintf(sacMessage, sizeof(sacMessage) - 1, "FoC Lua panic in %s: %.200s",
-              spCurrent ? spCurrent->acScript : "setup", pcMessage ? pcMessage : "no message");
+              skFrame.pInstance ? skFrame.pInstance->acScript : "setup", pcMessage ? pcMessage : "no message");
     sacMessage[sizeof(sacMessage) - 1] = '\0';
     LOG(LogEaw, Error, "%s", sacMessage);
     pcCrash::FatalMessageExit(sacMessage);
     return 0;
-}
-
-int ErrorFunc(FocLua_State* L)
-{
-    if (sacTraceback[0] == '\0')
-    {
-        sApi.traceback(L, 1, sacTraceback, sizeof(sacTraceback));
-    }
-    return 1;
 }
 
 const char* ReadChunk(FocLua_State*, void* pUd, size_t* puSize)
@@ -232,21 +258,26 @@ bool NameArg(FocLua_State* L, const char* pcFunction, char* acName, bool bStrict
     return true;
 }
 
-int FindModule(FocLua_State* L, const char* pcName, const char** ppcRefusal)
+int FindFile(FocLua_State* L, const char* pcName, const char* pcSuffix, const char** ppcRefusal)
 {
-    const char* pcDirectories = spCurrent ? spCurrent->acDirectories : kDefaultDirectories;
+    if (!BareName(pcName))
+    {
+        return -1;
+    }
+    const char* pcDirectories = skFrame.pInstance ? skFrame.pInstance->acDirectories : kDefaultDirectories;
     const size_t uName = strlen(pcName);
+    const size_t uSuffix = strlen(pcSuffix);
     for (const char* p = pcDirectories; *p;)
     {
         const char* pcEnd = strchr(p, ';');
         const size_t uDirectory = pcEnd ? (size_t)(pcEnd - p) : strlen(p);
         char acKey[kKeyMax];
-        sApi.charge(L, uDirectory + uName + 4);
-        if (uDirectory + uName + 4 < sizeof(acKey))
+        sApi.charge(L, uDirectory + uName + uSuffix);
+        if (uDirectory + uName + uSuffix < sizeof(acKey))
         {
             memcpy(acKey, p, uDirectory);
             memcpy(acKey + uDirectory, pcName, uName);
-            memcpy(acKey + uDirectory + uName, ".lua", 5);
+            memcpy(acKey + uDirectory + uName, pcSuffix, uSuffix + 1);
             const int iStatus = LoadKey(L, acKey, ppcRefusal);
             if (iStatus != -1)
             {
@@ -284,7 +315,7 @@ int Require(FocLua_State* L)
     }
     sApi.settop(L, 2);
     const char* pcRefusal = 0;
-    const int iStatus = FindModule(L, acName, &pcRefusal);
+    const int iStatus = FindFile(L, acName, ".lua", &pcRefusal);
     if (iStatus == -1)
     {
         return RaiseFormatted(L, "module '%s' not found", acName, 0);
@@ -329,7 +360,7 @@ int LoadFile(FocLua_State* L)
     const bool bName = NameArg(L, "loadfile", acName, false);
     sApi.settop(L, 1);
     const char* pcRefusal = 0;
-    const int iStatus = bName ? LoadKey(L, acName, &pcRefusal) : -1;
+    const int iStatus = bName ? FindFile(L, acName, "", &pcRefusal) : -1;
     if (iStatus == 0)
     {
         return 1;
@@ -362,7 +393,7 @@ int DoFile(FocLua_State* L)
     const bool bName = NameArg(L, "dofile", acName, false);
     sApi.settop(L, 1);
     const char* pcRefusal = 0;
-    const int iStatus = bName ? LoadKey(L, acName, &pcRefusal) : -1;
+    const int iStatus = bName ? FindFile(L, acName, "", &pcRefusal) : -1;
     if (iStatus == -1)
     {
         return RaiseFormatted(L, "cannot read %.255s%s", sApi.tostring(L, 1), 0);
@@ -388,48 +419,71 @@ void SetGlobal(FocLua_State* L, const char* pcName, FocLua_CFunction pfn)
 
 int SetupInstance(FocLua_State* L)
 {
+    const Instance& rInstance = *static_cast<const Instance*>(sApi.touserdata(L, 1));
     sApi.openlibs(L);
     SetGlobal(L, "require", Require);
     SetGlobal(L, "loadfile", LoadFile);
     SetGlobal(L, "dofile", DoFile);
     FocLuaRegistry::Register(L);
+    FocLuaThreads::Bind(L);
+    if (rInstance.eKind != kKindLibrary)
+    {
+        FocLuaObjects::Bind(L);
+    }
     sApi.settop(L, 0);
     return 0;
 }
 
 Instance* Find(int iInstance)
 {
-    const int iSlot = iInstance & 0xFF;
-    if (iInstance <= 0 || iSlot >= kInstances)
+    const unsigned int uSlot = (unsigned int)iInstance & 0xFF;
+    if (iInstance <= 0 || uSlot >= kMaxInstances)
     {
         return 0;
     }
-    Instance& rInstance = saInstances[iSlot];
+    Instance& rInstance = saInstances[uSlot];
     return rInstance.L && rInstance.uGen == ((unsigned int)iInstance >> 8) ? &rInstance : 0;
 }
 
-void LogFailure(const Instance& rInstance, const char* pcFunction, int iStatus, const char* pcMessage)
+void LogFailure(Instance& rInstance, const char* pcFunction, int iStatus, const char* pcMessage)
 {
-    if (sbBudget)
+    if (skFrame.bStopped)
     {
         LOG(LogEaw, Warning, "foclua budget: %s %s", rInstance.acScript, pcFunction);
         return;
     }
-    LOG(LogEaw, Error, "foclua error: %s %s status %d: %s%s", rInstance.acScript, pcFunction, iStatus,
-        pcMessage ? pcMessage : "(no message)", sacTraceback);
+    ++rInstance.uErrors;
+    LOG(LogEaw, Error, "foclua error: %s %s status %d: %.1023s%s", rInstance.acScript, pcFunction, iStatus,
+        pcMessage ? pcMessage : "(no message)", skFrame.acTraceback);
+}
+
+void StartBudget(FocLua_State* L, const Entry& rEntry)
+{
+    skFrame.uBudget = rEntry.uBudget;
+    sApi.setbudget(L, rEntry.uBudget);
+}
+
+void StopBudget(FocLua_State* L, Entry& rEntry)
+{
+    int iStopped = 0;
+    const size_t uUsed = sApi.budget(L, &iStopped);
+    sApi.setbudget(L, 0);
+    rEntry.uUsed += uUsed;
+    skFrame.bStopped = skFrame.bStopped || iStopped != 0;
+    rEntry.kResult.bBudget = skFrame.bStopped;
+    skPeaks.uEntry = rEntry.uUsed > skPeaks.uEntry ? rEntry.uUsed : skPeaks.uEntry;
 }
 
 int RunEntry(FocLua_State* L)
 {
     Entry* pEntry = static_cast<Entry*>(sApi.touserdata(L, 1));
     sApi.settop(L, 0);
-    sApi.pushcclosure(L, ErrorFunc, 0);
-    sbBudget = false;
-    sacTraceback[0] = '\0';
+    sApi.pushcclosure(L, TracebackHandler, 0);
     int iStatus = 0;
+    const bool bChunk = !pEntry->pfnHost && !pEntry->pcFunction;
     if (pEntry->pfnHost)
     {
-        spHostUd = pEntry->pHostUd;
+        skFrame.pHostUd = pEntry->pHostUd;
         sApi.pushcclosure(L, pEntry->pfnHost, 0);
     }
     else if (pEntry->pcFunction)
@@ -445,6 +499,7 @@ int RunEntry(FocLua_State* L)
     }
     else
     {
+        StartBudget(L, *pEntry);
         iStatus = Load(L, pEntry->pcName, pEntry->pData, pEntry->uSize);
     }
     const Call* const pCall = pEntry->pCall;
@@ -453,17 +508,16 @@ int RunEntry(FocLua_State* L)
     if (iStatus == 0)
     {
         pEntry->kResult.bCompiled = true;
-        sApi.setbudget(L, kBudget);
-        iStatus = sApi.pcall(L, iArgs, iResults, 1);
-        int iStopped = 0;
-        const size_t uUsed = sApi.budget(L, &iStopped);
-        sApi.setbudget(L, 0);
-        sbBudget = iStopped != 0;
-        pEntry->kResult.bBudget = sbBudget;
-        if (uUsed > suBudgetPeak)
+        if (!bChunk)
         {
-            suBudgetPeak = uUsed;
+            StartBudget(L, *pEntry);
         }
+        iStatus = sApi.pcall(L, iArgs, iResults, 1);
+    }
+    StopBudget(L, *pEntry);
+    if (skFrame.bStopped && iStatus == 0)
+    {
+        iStatus = FOCLUA_ERRRUN;
     }
     pEntry->kResult.iStatus = iStatus;
     if (iStatus == 0 && pCall && pCall->pfnRead)
@@ -472,18 +526,18 @@ int RunEntry(FocLua_State* L)
     }
     if (iStatus != 0 && pCall && pCall->pcError && pCall->uError)
     {
-        const char* const pcMessage = sbBudget                              ? "budget"
+        const char* const pcMessage = skFrame.bStopped                     ? "budget"
                                       : sApi.type(L, -1) == FOCLUA_TSTRING ? sApi.tostring(L, -1)
                                                                             : "(no message)";
-        _snprintf(pCall->pcError, pCall->uError - 1, "%s%s", pcMessage, sacTraceback);
+        _snprintf(pCall->pcError, pCall->uError - 1, "%.1023s%s", pcMessage, skFrame.acTraceback);
         pCall->pcError[pCall->uError - 1] = '\0';
     }
     else if (iStatus != 0)
     {
-        LogFailure(*spCurrent, pEntry->pcFunction || pEntry->pfnHost ? pEntry->pcName : "main chunk", iStatus,
+        LogFailure(*skFrame.pInstance, pEntry->pcFunction || pEntry->pfnHost ? pEntry->pcName : "main chunk", iStatus,
                    sApi.type(L, -1) == FOCLUA_TSTRING ? sApi.tostring(L, -1) : 0);
     }
-    spHostUd = 0;
+    skFrame.pHostUd = 0;
     sApi.settop(L, 0);
     if (iStatus == FOCLUA_ERRMEM)
     {
@@ -492,53 +546,156 @@ int RunEntry(FocLua_State* L)
     return 0;
 }
 
+void SyncShares()
+{
+    const unsigned int uFrame = GalacticClock::SyncFrame();
+    if (uFrame == suShareFrame)
+    {
+        return;
+    }
+    suShareFrame = uFrame;
+    memset(sauShare, 0, sizeof(sauShare));
+    if (uFrame == 0)
+    {
+        suLoad = 0;
+        sbLoadRefused = false;
+    }
+}
+
+size_t OuterRoom()
+{
+    int iStopped = 0;
+    const size_t uUsed = sApi.budget(skFrame.pInstance->L, &iStopped);
+    return iStopped || uUsed >= skFrame.uBudget ? 0 : skFrame.uBudget - uUsed;
+}
+
+void AddUsed(Share eShare, size_t uUsed)
+{
+    if (eShare == kShareNone)
+    {
+        return;
+    }
+    size_t& rUsed = suShareFrame == 0 ? suLoad : sauShare[eShare];
+    size_t& rPeak = suShareFrame == 0 ? skPeaks.uLoad : skPeaks.auShare[eShare];
+    rUsed += uUsed;
+    rPeak = rUsed > rPeak ? rUsed : rPeak;
+}
+
+bool ShareRefused(const Instance& rInstance, const char* pcWhat)
+{
+    const Share eShare = kaeShares[rInstance.eKind];
+    if (FrameOpen(eShare))
+    {
+        return false;
+    }
+    if (suShareFrame != 0)
+    {
+        LOG(LogEaw, Error, "foclua: %s of %s refused, its share of frame %u is used up (%u units)", pcWhat,
+            rInstance.acScript, suShareFrame, (unsigned int)sauShare[eShare]);
+    }
+    else if (!sbLoadRefused)
+    {
+        sbLoadRefused = true;
+        LOG(LogEaw, Error, "foclua: %s of %s and every later script refused, loading has used %u of %u units", pcWhat,
+            rInstance.acScript, (unsigned int)suLoad, (unsigned int)kLoadBudget);
+    }
+    return true;
+}
+
 Result Run(int iInstance, Entry& rEntry)
 {
-    rEntry.kResult.iStatus = 0;
-    rEntry.kResult.bBudget = false;
-    rEntry.kResult.bMissing = false;
-    rEntry.kResult.bRefused = false;
-    rEntry.kResult.bCompiled = false;
+    memset(&rEntry.kResult, 0, sizeof(rEntry.kResult));
+    rEntry.uUsed = 0;
     const char* const pcWhat = rEntry.pcFunction || rEntry.pfnHost ? rEntry.pcName : "main chunk";
-    if (sbInEntry)
-    {
-        LOG(LogEaw, Error, "foclua: %s refused, an entry of %s is running", pcWhat, spCurrent->acScript);
-        rEntry.kResult.iStatus = FOCLUA_ERRRUN;
-        return rEntry.kResult;
-    }
-    Instance* pInstance = Find(iInstance);
+    Instance* const pInstance = Find(iInstance);
     if (!pInstance)
     {
         LOG(LogEaw, Error, "foclua: instance %d is not live", iInstance);
         rEntry.kResult.iStatus = FOCLUA_ERRRUN;
         return rEntry.kResult;
     }
-    spCurrent = pInstance;
-    sbInEntry = true;
-    FocLuaRegistry::ClearExit();
-    FocLuaRegistry::SetThread(-1);
-    suEntryLines = 0;
-    suEntrySuppressed = 0;
+    if (pInstance->bEnded && !rEntry.bReadOnly)
+    {
+        rEntry.kResult.iStatus = FOCLUA_ERRRUN;
+        rEntry.kResult.bExit = true;
+        return rEntry.kResult;
+    }
+    const bool bNested = suDepth != 0;
+    const size_t uRoom = bNested ? OuterRoom() : kBudget;
+    if (bNested && (suDepth >= kMaxNested || pInstance->eKind != kKindEvaluator || pInstance->uEntries || !uRoom))
+    {
+        if (TakeScriptLine())
+        {
+            LOG(LogEaw, Error, "foclua: %s refused, an entry of %s is running", pcWhat, skFrame.pInstance->acScript);
+        }
+        rEntry.kResult.iStatus = FOCLUA_ERRRUN;
+        return rEntry.kResult;
+    }
+    if (!bNested && !rEntry.bReadOnly && ShareRefused(*pInstance, pcWhat))
+    {
+        rEntry.kResult.iStatus = FOCLUA_ERRRUN;
+        rEntry.kResult.bWaits = true;
+        return rEntry.kResult;
+    }
+    const Frame kOuter = skFrame;
+    memset(&skFrame, 0, sizeof(skFrame));
+    skFrame.pInstance = pInstance;
+    skFrame.iThread = -1;
+    skFrame.uLines = bNested ? kOuter.uLines : 0;
+    rEntry.uBudget = uRoom;
+    ++pInstance->uEntries;
+    ++suDepth;
+    skPeaks.uNested = suDepth > skPeaks.uNested ? suDepth : skPeaks.uNested;
     const int iStatus = sApi.cpcall(pInstance->L, RunEntry, &rEntry);
-    sbInEntry = false;
+    --suDepth;
+    --pInstance->uEntries;
     if (iStatus != 0)
     {
         LOG(LogEaw, Error, "foclua error: %s host entry status %d", pInstance->acScript, iStatus);
         rEntry.kResult.iStatus = iStatus;
+        StopBudget(pInstance->L, rEntry);
         sApi.settop(pInstance->L, 0);
     }
-    if (suEntrySuppressed)
+    if (skFrame.uSuppressed)
     {
         LOG(LogEaw, Warning, "foclua: %s %s: %u further script lines suppressed", pInstance->acScript, pcWhat,
-            suEntrySuppressed);
+            skFrame.uSuppressed);
     }
-    spCurrent = 0;
+    rEntry.kResult.bExit = skFrame.bExit;
+    pInstance->bEnded =
+        pInstance->bEnded || (pInstance->eKind != kKindLibrary && (skFrame.bExit || skFrame.bStopped));
+    const unsigned int uLines = skFrame.uLines;
+    skFrame = kOuter;
+    if (bNested)
+    {
+        skFrame.uLines = uLines;
+        Charge(rEntry.uUsed);
+        return rEntry.kResult;
+    }
+    if (!rEntry.bReadOnly)
+    {
+        AddUsed(kaeShares[pInstance->eKind], rEntry.uUsed);
+    }
+    if (spfnIdle)
+    {
+        spfnIdle();
+    }
     return rEntry.kResult;
+}
+
+Entry HostEntry(const char* pcWhat, FocLua_CFunction pfnHost, void* pUd, bool bReadOnly)
+{
+    Entry kEntry = {};
+    kEntry.pcName = pcWhat;
+    kEntry.pfnHost = pfnHost;
+    kEntry.pHostUd = pUd;
+    kEntry.bReadOnly = bReadOnly;
+    return kEntry;
 }
 
 void Teardown(bool bReport)
 {
-    for (int i = 0; i < kInstances; ++i)
+    for (unsigned int i = 0; i < kMaxInstances; ++i)
     {
         if (saInstances[i].L)
         {
@@ -546,7 +703,9 @@ void Teardown(bool bReport)
             saInstances[i].L = 0;
             saInstances[i].uGen = 0;
         }
+        FocLuaThreads::Release(i);
     }
+    FocLuaObjects::Reset();
     GameMemory::DestroyFocLuaHeap(bReport);
     if (shDll)
     {
@@ -591,7 +750,14 @@ bool Open()
     }
     sApi = *pApi;
     FocLuaRegistry::Reset();
-    suBudgetPeak = 0;
+    memset(&skPeaks, 0, sizeof(skPeaks));
+    memset(&skFrame, 0, sizeof(skFrame));
+    skFrame.iThread = -1;
+    memset(sauShare, 0, sizeof(sauShare));
+    suLoad = 0;
+    suShareFrame = GalacticClock::SyncFrame();
+    sbLoadRefused = false;
+    spfnIdle = 0;
     sbOpen = true;
     RedHeapStats kStats = {};
     RedGetHeapStats(GameMemory::FocLuaHeap, &kStats);
@@ -605,14 +771,24 @@ void Close()
     {
         return;
     }
-    if (sbInEntry)
+    if (suDepth)
     {
-        LOG(LogEaw, Error, "foclua: close refused, an entry of %s is running", spCurrent->acScript);
+        LOG(LogEaw, Error, "foclua: close refused, an entry of %s is running", skFrame.pInstance->acScript);
         return;
     }
     FocLuaRegistry::LogCounts("close");
-    LOG(LogEaw, Inform, "foclua: close, budget peak %u of %u units per entry", (unsigned int)suBudgetPeak,
+    LOG(LogEaw, Inform, "foclua: close, budget peak %u of %u units per entry", (unsigned int)skPeaks.uEntry,
         (unsigned int)kBudget);
+    LOG(LogEaw, Inform,
+        "foclua peaks: frame scoring %u story %u ai %u of %u, loading %u of %u, instances %u, nested %u, threads %u, "
+        "events %u, handles %u",
+        (unsigned int)skPeaks.auShare[kShareScoring], (unsigned int)skPeaks.auShare[kShareStory],
+        (unsigned int)skPeaks.auShare[kShareAi], (unsigned int)kShareBudget, (unsigned int)skPeaks.uLoad,
+        (unsigned int)kLoadBudget, skPeaks.uInstances, skPeaks.uNested, skPeaks.uThreads, skPeaks.uEvents,
+        skPeaks.uHandles);
+    LOG(LogEaw, Inform, "foclua peaks: shared keys %u depth %u entries %u bytes %u, waiting scoring calls %u",
+        skPeaks.uSharedKeys, skPeaks.uSharedDepth, skPeaks.uSharedEntries, (unsigned int)skPeaks.uSharedBytes,
+        skPeaks.uScoringCalls);
     Teardown(true);
 }
 
@@ -631,49 +807,88 @@ const FocLuaApi& Api()
     return sApi;
 }
 
-int NewInstance(const char* pcScript, const char* pcDirectories)
+void* Reallocate(void* pBlock, size_t uOld, size_t uNew)
+{
+    return Realloc(pBlock, uOld, uNew);
+}
+
+bool BareName(const char* pcName)
+{
+    return pcName[0] && !strpbrk(pcName, "\\/:") && !strstr(pcName, "..");
+}
+
+bool ScriptKey(Kind eKind, const char* pcName, char* acKey, size_t uSize)
+{
+    const char* const pcFolder = kapcFolders[eKind];
+    if (!pcFolder || !BareName(pcName) || strlen(pcFolder) + strlen(pcName) + 5 > uSize)
+    {
+        return false;
+    }
+    sprintf(acKey, "%s%s.lua", pcFolder, pcName);
+    return FocVfs::ValidKey(acKey) && FocVfs::Exists(acKey);
+}
+
+int NewInstance(const char* pcScript, Kind eKind, const char* pcDirectories)
 {
     if (!sbOpen)
     {
         return 0;
     }
-    int iSlot = -1;
-    for (int i = 0; i < kInstances && iSlot < 0; ++i)
+    unsigned int uSlot = kNoSlot;
+    unsigned int uLive = 1;
+    for (unsigned int i = 0; i < kMaxInstances; ++i)
     {
-        if (!saInstances[i].L)
+        if (saInstances[i].L)
         {
-            iSlot = i;
+            ++uLive;
+        }
+        else if (uSlot == kNoSlot)
+        {
+            uSlot = i;
         }
     }
-    if (iSlot < 0)
+    if (uSlot == kNoSlot)
     {
         LOG(LogEaw, Error, "foclua: no free instance for %s", pcScript);
         return 0;
     }
-    Instance& rInstance = saInstances[iSlot];
+    Instance& rInstance = saInstances[uSlot];
+    rInstance.eKind = eKind;
+    rInstance.uEntries = 0;
+    rInstance.uRefusals = 0;
+    rInstance.uErrors = 0;
+    rInstance.bEnded = false;
     strncpy(rInstance.acScript, pcScript, sizeof(rInstance.acScript) - 1);
     rInstance.acScript[sizeof(rInstance.acScript) - 1] = '\0';
-    strncpy(rInstance.acDirectories, pcDirectories ? pcDirectories : kDefaultDirectories,
-            sizeof(rInstance.acDirectories) - 1);
+    if (!pcDirectories && kapcFolders[eKind])
+    {
+        _snprintf(rInstance.acDirectories, sizeof(rInstance.acDirectories) - 1, "Data\\Scripts\\Library\\;%s",
+                  kapcFolders[eKind]);
+    }
+    else
+    {
+        strncpy(rInstance.acDirectories, pcDirectories ? pcDirectories : kDefaultDirectories,
+                sizeof(rInstance.acDirectories) - 1);
+    }
     rInstance.acDirectories[sizeof(rInstance.acDirectories) - 1] = '\0';
-    const Instance* const pOuter = spCurrent;
-    spCurrent = &rInstance;
+    Instance* const pOuter = skFrame.pInstance;
+    skFrame.pInstance = &rInstance;
     FocLua_State* L = sApi.open();
     if (!L)
     {
         LOG(LogEaw, Error, "foclua: no memory for a state for %s", pcScript);
-        spCurrent = pOuter;
+        skFrame.pInstance = pOuter;
         return 0;
     }
     sApi.atpanic(L, Panic);
-    if (sApi.cpcall(L, SetupInstance, 0) != 0)
+    if (sApi.cpcall(L, SetupInstance, &rInstance) != 0)
     {
         LOG(LogEaw, Error, "foclua: the libraries for %s could not be opened", pcScript);
         sApi.close(L);
-        spCurrent = pOuter;
+        skFrame.pInstance = pOuter;
         return 0;
     }
-    spCurrent = pOuter;
+    skFrame.pInstance = pOuter;
     suGen = (suGen + 1) & 0x7FFFFFu;
     if (suGen == 0)
     {
@@ -681,13 +896,14 @@ int NewInstance(const char* pcScript, const char* pcDirectories)
     }
     rInstance.uGen = suGen;
     rInstance.L = L;
-    return (int)((suGen << 8) | (unsigned int)iSlot);
+    skPeaks.uInstances = uLive > skPeaks.uInstances ? uLive : skPeaks.uInstances;
+    return (int)((suGen << 8) | uSlot);
 }
 
 void CloseInstance(int iInstance)
 {
     Instance* pInstance = Find(iInstance);
-    if (pInstance && sbInEntry && pInstance == spCurrent)
+    if (pInstance && pInstance->uEntries)
     {
         LOG(LogEaw, Error, "foclua: close of %s refused, its entry is running", pInstance->acScript);
         return;
@@ -696,7 +912,9 @@ void CloseInstance(int iInstance)
     {
         sApi.close(pInstance->L);
         pInstance->L = 0;
-        pInstance->uGen = 0;
+        FocLuaThreads::Release((unsigned int)(pInstance - saInstances));
+        FocLuaObjects::Release((unsigned int)(pInstance - saInstances));
+        FocLuaPlans::Release((unsigned int)(pInstance - saInstances));
     }
 }
 
@@ -706,23 +924,60 @@ FocLua_State* State(int iInstance)
     return pInstance ? pInstance->L : 0;
 }
 
+const char* ScriptName(int iInstance)
+{
+    const Instance* const pInstance = Find(iInstance);
+    return pInstance ? pInstance->acScript : "";
+}
+
+unsigned int SlotOf(int iInstance)
+{
+    const Instance* const pInstance = Find(iInstance);
+    return pInstance ? (unsigned int)(pInstance - saInstances) : kNoSlot;
+}
+
+Share ShareOf(int iInstance)
+{
+    const Instance* const pInstance = Find(iInstance);
+    return pInstance ? kaeShares[pInstance->eKind] : kShareNone;
+}
+
+size_t FrameUsed(Share eShare)
+{
+    SyncShares();
+    return eShare == kShareNone ? 0 : suShareFrame == 0 ? suLoad : sauShare[eShare];
+}
+
+bool FrameOpen(Share eShare)
+{
+    SyncShares();
+    if (eShare == kShareNone)
+    {
+        return true;
+    }
+    return suShareFrame == 0 ? suLoad + kBudget <= kLoadBudget : sauShare[eShare] + kBudget <= kShareBudget;
+}
+
+bool Running()
+{
+    return suDepth != 0;
+}
+
+void SetIdle(void (*pfnIdle)())
+{
+    spfnIdle = pfnIdle;
+}
+
 Result RunChunk(int iInstance, const char* pcName, const void* pData, size_t uSize)
 {
-    Entry kEntry;
-    kEntry.pfnHost = 0;
-    kEntry.pHostUd = 0;
+    Entry kEntry = {};
     kEntry.pcName = pcName;
     kEntry.pData = pData;
     kEntry.uSize = uSize;
-    kEntry.pcFunction = 0;
-    kEntry.pCall = 0;
     if (Refusal(pcName, pData, uSize))
     {
         kEntry.kResult.iStatus = FOCLUA_ERRSYNTAX;
-        kEntry.kResult.bBudget = false;
-        kEntry.kResult.bMissing = false;
         kEntry.kResult.bRefused = true;
-        kEntry.kResult.bCompiled = false;
         return kEntry.kResult;
     }
     return Run(iInstance, kEntry);
@@ -730,25 +985,16 @@ Result RunChunk(int iInstance, const char* pcName, const void* pData, size_t uSi
 
 Result CallGlobal(int iInstance, const char* pcFunction)
 {
-    Entry kEntry;
-    kEntry.pfnHost = 0;
-    kEntry.pHostUd = 0;
+    Entry kEntry = {};
     kEntry.pcName = pcFunction;
-    kEntry.pData = 0;
-    kEntry.uSize = 0;
     kEntry.pcFunction = pcFunction;
-    kEntry.pCall = 0;
     return Run(iInstance, kEntry);
 }
 
 Result CallWith(int iInstance, const Call& kCall)
 {
-    Entry kEntry;
-    kEntry.pfnHost = 0;
-    kEntry.pHostUd = 0;
+    Entry kEntry = {};
     kEntry.pcName = kCall.pcFunction;
-    kEntry.pData = 0;
-    kEntry.uSize = 0;
     kEntry.pcFunction = kCall.pcFunction;
     kEntry.pCall = &kCall;
     if (kCall.pcError && kCall.uError)
@@ -760,20 +1006,129 @@ Result CallWith(int iInstance, const Call& kCall)
 
 Result CallHost(int iInstance, const char* pcWhat, FocLua_CFunction pfnHost, void* pUd)
 {
-    Entry kEntry;
-    kEntry.pcName = pcWhat;
-    kEntry.pData = 0;
-    kEntry.uSize = 0;
-    kEntry.pcFunction = 0;
-    kEntry.pCall = 0;
-    kEntry.pfnHost = pfnHost;
-    kEntry.pHostUd = pUd;
+    Entry kEntry = HostEntry(pcWhat, pfnHost, pUd, false);
+    return Run(iInstance, kEntry);
+}
+
+Result ReadHost(int iInstance, const char* pcWhat, FocLua_CFunction pfnHost, void* pUd)
+{
+    Entry kEntry = HostEntry(pcWhat, pfnHost, pUd, true);
     return Run(iInstance, kEntry);
 }
 
 void* HostData()
 {
-    return spHostUd;
+    return skFrame.pHostUd;
+}
+
+unsigned int CurrentSlot()
+{
+    return skFrame.pInstance ? (unsigned int)(skFrame.pInstance - saInstances) : kNoSlot;
+}
+
+Kind CurrentKind()
+{
+    return skFrame.pInstance ? skFrame.pInstance->eKind : kKindLibrary;
+}
+
+const char* CurrentScript()
+{
+    return skFrame.pInstance ? skFrame.pInstance->acScript : "";
+}
+
+int CurrentThread()
+{
+    return skFrame.iThread;
+}
+
+void SetThread(int iThread)
+{
+    skFrame.iThread = iThread;
+    skFrame.acTraceback[0] = '\0';
+}
+
+void RequestExit()
+{
+    skFrame.bExit = true;
+}
+
+bool ExitRequested()
+{
+    return skFrame.bExit;
+}
+
+bool Charge(size_t uUnits)
+{
+    return !suDepth || sApi.chargequiet(skFrame.pInstance->L, uUnits) != 0;
+}
+
+bool Stopped()
+{
+    return !Charge(0);
+}
+
+bool FirstRefusal(unsigned int uSlot, unsigned int uRefusal)
+{
+    if (uSlot >= kMaxInstances || (saInstances[uSlot].uRefusals & uRefusal))
+    {
+        return false;
+    }
+    saInstances[uSlot].uRefusals |= uRefusal;
+    return true;
+}
+
+int Reject(const char* pcFormat, ...)
+{
+    RequestExit();
+    ++skFrame.pInstance->uErrors;
+    if (FirstRefusal(CurrentSlot(), kRefusedCall))
+    {
+        char acText[256];
+        va_list kArgs;
+        va_start(kArgs, pcFormat);
+        _vsnprintf(acText, sizeof(acText) - 1, pcFormat, kArgs);
+        va_end(kArgs);
+        acText[sizeof(acText) - 1] = '\0';
+        LOG(LogEaw, Error, "foclua: %s ends, a call was rejected: %s", skFrame.pInstance->acScript, acText);
+    }
+    return 0;
+}
+
+int TracebackHandler(FocLua_State* L)
+{
+    if (skFrame.acTraceback[0] == '\0')
+    {
+        sApi.traceback(L, 1, skFrame.acTraceback, sizeof(skFrame.acTraceback));
+    }
+    return 1;
+}
+
+void LogThreadError(const char* pcFunction, const char* pcMessage)
+{
+    ++skFrame.pInstance->uErrors;
+    if (TakeScriptLine())
+    {
+        LOG(LogEaw, Error, "foclua error: %s thread %d %s: %.1023s%s", skFrame.pInstance->acScript, skFrame.iThread,
+            pcFunction, pcMessage, skFrame.acTraceback);
+    }
+}
+
+unsigned int Errors(int iInstance)
+{
+    const unsigned int uSlot = (unsigned int)iInstance & 0xFF;
+    return iInstance > 0 && uSlot < kMaxInstances && saInstances[uSlot].uGen == ((unsigned int)iInstance >> 8)
+               ? saInstances[uSlot].uErrors
+               : 0;
+}
+
+Peaks& EditPeaks()
+{
+    return skPeaks;
+}
+
+const Peaks& GetPeaks()
+{
+    return skPeaks;
 }
 
 }

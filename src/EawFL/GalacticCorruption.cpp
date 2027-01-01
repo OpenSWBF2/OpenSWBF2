@@ -1350,7 +1350,7 @@ bool GalacticCorruption::PrepareCorruption(int iSender, unsigned int uActor, uns
     }
     if (!GalacticSim::Player((unsigned int)iSender).bHuman)
     {
-        return Reject(iSender, uActor, uPlanet, pcWhat, "the AI corruption choice is Phase 88");
+        return Reject(iSender, uActor, uPlanet, pcWhat, "the AI corruption choice is Phase 88.1");
     }
     kOffer.bOpen = true;
     kOffer.uSerial = GalacticAbilities::NextOffer();

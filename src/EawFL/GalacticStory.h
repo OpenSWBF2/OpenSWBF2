@@ -16,6 +16,7 @@ const unsigned int kMaxLines = 16;
 const unsigned int kMaxLineNames = 16;
 const unsigned int kMaxTokens = 64;
 const unsigned int kMaxFlags = 256;
+const unsigned int kMaxAiFlags = 256;
 const unsigned int kMaxGoals = 64;
 const unsigned int kMaxFileSize = 1024 * 1024;
 const unsigned int kMaxDepth = 128;
@@ -68,6 +69,7 @@ enum EventKind
     kEventDestroyBase,
     kEventWinBattles,
     kEventDefeatHero,
+    kEventAiNotification,
     kEventsBuilt
 };
 
@@ -97,7 +99,8 @@ enum RewardKind
     kRewardUpdateObjective,
     kRewardRemoveObjectives,
     kRewardShowObjectives,
-    kRewardScreenText
+    kRewardScreenText,
+    kRewardTriggerAi
 };
 
 enum ObjectiveStatus
@@ -152,7 +155,8 @@ enum StepKind
 struct Slot
 {
     unsigned int uFirst;
-    unsigned int uCount;
+    unsigned short uCount;
+    unsigned short uRoom;
 };
 
 struct Event
@@ -193,6 +197,8 @@ struct Event
     bool bTechKnown;
     bool bCounted;
     bool bDeepLogged;
+    bool bCallWaits;
+    unsigned int uCallOrder;
     unsigned int uElapsed;
     unsigned int uLast;
     unsigned int uIdle;
@@ -210,12 +216,36 @@ struct Plot
     unsigned int uSerial;
     unsigned int uFirst;
     unsigned int uEvents;
+    char acScript[kNameSize];
+    int iScript;
+};
+
+enum ScriptAnswer
+{
+    kScriptDone,
+    kScriptWaits,
+    kScriptEnded
+};
+
+struct ScriptHooks
+{
+    int (*pfnAttach)(const char* pcPlot, const char* pcScript);
+    void (*pfnDetach)(int iScript);
+    ScriptAnswer (*pfnPump)(int iScript);
+    ScriptAnswer (*pfnTrigger)(int iScript, const char* pcEvent);
 };
 
 struct Flag
 {
     char acName[kNameSize];
     int iValue;
+};
+
+struct AiFlag
+{
+    char acName[kNameSize];
+    int iPlayer;
+    int iPlanet;
 };
 
 struct Goal
@@ -335,6 +365,10 @@ struct Tables
     unsigned int uLoads;
     unsigned int uEvents;
     unsigned int uFlags;
+    unsigned int uAiFlags;
+    unsigned int uCallsWaiting;
+    unsigned int uCalls;
+    bool bCalling;
     unsigned int uGoals;
     unsigned int uTriggered;
     unsigned int uArrivals;
@@ -360,6 +394,7 @@ struct Tables
     Plot akPlots[kMaxPlots];
     Event akEvents[kMaxEvents];
     Flag akFlags[kMaxFlags];
+    AiFlag akAiFlags[kMaxAiFlags];
     Goal akGoals[kMaxGoals];
     Triggered akTriggered[kHistory];
     Arrival akArrivals[kArrivals];
@@ -381,6 +416,16 @@ bool FirstOrDoubling(unsigned int& uCount, unsigned int uFirst = kShownRepeats);
 int WholeCredits(float fCredits);
 bool SetFlag(const char* pcName, int iValue);
 const Flag* FindFlag(const char* pcName);
+void SetScripts(const ScriptHooks* pHooks);
+void AiNotice(const char* pcName);
+const Plot* PlotNamed(const char* pcName);
+const Plot* PlotOf(unsigned int uSerial);
+void SwitchPlot(unsigned int uSerial, bool bActive);
+void ResetPlot(unsigned int uSerial);
+const char* SetParameter(unsigned int uEvent, bool bReward, unsigned int uParam, const char* pcTokens,
+                         unsigned int uTokens, unsigned int uSize);
+bool SetReward(unsigned int uEvent, const char* pcReward);
+bool TakeAiFlag(int iPlayer, int iPlanet, const char* pcName, bool bClear);
 
 void FleetLinked(unsigned int uFleet, unsigned int uPlanet);
 void TransportLanded(unsigned int uFleet, unsigned int uObject, unsigned int uPlanet);
@@ -431,6 +476,10 @@ const char* GoalLine(const Goal& kGoal, const Chapter& kChapter);
 const char* StepName(unsigned int uKind);
 
 unsigned int NameKey(const char* pcName);
+typedef bool (*Before)(unsigned int uA, unsigned int uB, const void* pUser);
+unsigned int MixHash(unsigned int uValue);
+void TableWalk(const unsigned int* puHashes, unsigned int uCount, Before pfnBefore, const void* pUser,
+               unsigned int* puOrder, unsigned int* puWork);
 unsigned int WalkOrder(const unsigned int* puKeys, unsigned int uKeys, unsigned int* puOrder);
 void LoadPlots(Tables& kTables, const FocCampaign::Start& kStart);
 void OrderPlots(Tables& kTables);
@@ -439,6 +488,9 @@ void RemovePlot(Tables& kTables, unsigned int uPlot);
 void CheckRandom(Tables& kTables);
 int MakeRandomPlot(Tables& kTables);
 int DrawBetween(int iLow, int iHigh);
+const char* EditParameter(Tables& kTables, unsigned int uEvent, bool bReward, unsigned int uParam,
+                          const char* pcTokens, unsigned int uTokens, unsigned int uSize);
+bool EditReward(Tables& kTables, unsigned int uEvent, const char* pcReward);
 const char* ReadScreenText(const char* pcTexts, const Event& kEvent, TextRequest* pOut);
 bool ReadShown(const char* pcTexts, const Event& kEvent, bool* pbOut);
 void Upper(const char* pcIn, char* acOut, size_t uSize);

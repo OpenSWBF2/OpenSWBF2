@@ -6,6 +6,7 @@
 #include <algorithm>
 
 #include "EawFL/EawCore.h"
+#include "EawFL/GalacticAi.h"
 #include "EawFL/GalacticClock.h"
 #include "EawFL/GalacticConflicts.h"
 #include "EawFL/GalacticCorruption.h"
@@ -1011,6 +1012,28 @@ bool Affiliated(Object uType, int iPlayer)
     return bAffiliated;
 }
 
+unsigned int SlotsUsed(unsigned int uPlanet, bool bGround)
+{
+    unsigned int uUsed = 0;
+    for (unsigned int i = 0; i < GalacticSim::Objects(); ++i)
+    {
+        const GalacticSim::SimObject& kObject = GalacticSim::ObjectAt(i);
+        uUsed += (kObject.bAlive && kObject.uPlanet == uPlanet &&
+                  kObject.uKind == (bGround ? FocCampaign::kForceGroundStructure : FocCampaign::kForceOrbitalStructure))
+                     ? 1
+                     : 0;
+    }
+    return uUsed;
+}
+
+bool SlotsFull(unsigned int uPlanet, bool bGround, unsigned int uQueued)
+{
+    const GalacticSim::SimPlanet& kPlanet = GalacticSim::Planet(uPlanet);
+    const int iCapacity = bGround ? (kPlanet.bDestroyed ? 0 : Integer(kPlanet.uType, "Special_Structures_Land", 3))
+                                  : Integer(kPlanet.uType, "Special_Structures_Space", 3);
+    return iCapacity < 0 || uQueued + SlotsUsed(uPlanet, bGround) >= (unsigned int)iCapacity;
+}
+
 Gate Check(const Request& kRequest)
 {
     const int iPlayer = kRequest.iPlayer;
@@ -1075,20 +1098,8 @@ Gate Check(const Request& kRequest)
     if (eKind == kKindStructure)
     {
         const bool bGround = eDomain == GalacticProduction::kGround;
-        unsigned int uUsed = kRequest.bIgnoreQueue ? 0 : QueuedMatching(uPlanet, eDomain, kNone, kKindStructure);
-        const unsigned int uObjects = GalacticSim::Objects();
-        for (unsigned int i = 0; i < uObjects; ++i)
-        {
-            const GalacticSim::SimObject& kObject = GalacticSim::ObjectAt(i);
-            uUsed += (kObject.bAlive && kObject.uPlanet == uPlanet &&
-                      kObject.uKind == (bGround ? FocCampaign::kForceGroundStructure
-                                                : FocCampaign::kForceOrbitalStructure))
-                         ? 1
-                         : 0;
-        }
-        const int iCapacity = bGround ? (kPlanet.bDestroyed ? 0 : Integer(uPlanetType, "Special_Structures_Land", 3))
-                                      : Integer(uPlanetType, "Special_Structures_Space", 3);
-        if (iCapacity < 0 || uUsed >= (unsigned int)iCapacity)
+        if (SlotsFull(uPlanet, bGround,
+                      kRequest.bIgnoreQueue ? 0 : QueuedMatching(uPlanet, eDomain, kNone, kKindStructure)))
         {
             return GalacticProduction::kGateSlots;
         }
@@ -1289,6 +1300,7 @@ void Tell(GalacticProduction::Event eEvent, unsigned int uPlanet, Domain eDomain
     if (eEvent != GalacticProduction::kEventStation)
     {
         GalacticScoring::Production(eEvent, uPlanet, kEntry.uType, uObject);
+        GalacticAi::Produced(eEvent, kEntry, uObject);
     }
     GalacticSim::Emit(kapcEventNames[eEvent]);
 }
@@ -1605,6 +1617,10 @@ void ClearOrbitalStructures(unsigned int uPlanet)
 
 void LogKindOffers(unsigned int uPlanet, int iPlayer, Domain eDomain, Kind eKind, const char* pcLabel)
 {
+    if (!GalacticSim::Verbose())
+    {
+        return;
+    }
     GalacticProduction::Offer akOffers[kMaxStationOffers];
     const unsigned int uOffers = GalacticProduction::Offers(iPlayer, uPlanet, eDomain, akOffers, kMaxStationOffers);
     char acList[256];
@@ -1686,10 +1702,6 @@ void Complete(unsigned int uPlanet, Domain eDomain, const Entry& kEntry)
          iRecord >= 0 ? (unsigned int)iRecord : GalacticAutoResolve::kNoObject);
 }
 
-void AiQueues(unsigned int)
-{
-}
-
 bool ServiceFront(unsigned int uPlanet, Domain eDomain, bool bStarbaseBlocked)
 {
     unsigned int* puLength = 0;
@@ -1736,13 +1748,15 @@ bool ServiceFront(unsigned int uPlanet, Domain eDomain, bool bStarbaseBlocked)
     {
         const float fElapsed = kFront.fLast > fCurrent ? Fround(kFront.fLast - fCurrent) : 0.0f;
         const float fDue = Fround(kFront.fPrice * Fround(fElapsed / kFront.fSeconds));
-        if (!(GalacticSim::Player((unsigned int)kFront.iPlayer).fCredits >= fDue))
+        float fPay = fDue;
+        if (Human(kFront.iPlayer) ? !(GalacticSim::Player((unsigned int)kFront.iPlayer).fCredits >= fDue)
+                                  : !GalacticAi::Bill(kFront, fDue, &fPay))
         {
             kFront.uStart = GalacticClock::ModeFrame();
             kFront.iCount = GalacticProduction::Frames(kFront.fLast);
             return true;
         }
-        GalacticEconomy::AdjustCredits(kFront.iPlayer, -fDue);
+        GalacticEconomy::AdjustCredits(kFront.iPlayer, -fPay, false);
     }
     kFront.fLast = fCurrent;
     kFront.iRemaining = iRemaining;
@@ -1998,6 +2012,35 @@ int GalacticProduction::PopulationUsed(int iPlayer)
     return OwnedPopulation(iPlayer) + QueuedPopulation(iPlayer);
 }
 
+bool GalacticProduction::PopulationRoom(int iPlayer, int* piRoom)
+{
+    *piRoom = 0;
+    if (!ValidPlayer(iPlayer) || !UsesCap(iPlayer))
+    {
+        return false;
+    }
+    *piRoom = PopulationCap(iPlayer) - OwnedPopulation(iPlayer);
+    return true;
+}
+
+bool GalacticProduction::StillFits(int iPlayer, int iPlanet, FocDatabase::Object uType)
+{
+    int iRoom = 0;
+    Domain eDomain = kSpace;
+    if (!TypeDomain(uType, &eDomain) ||
+        (PopulationRoom(iPlayer, &iRoom) && TypePopulation(uType) > (iRoom > 0 ? iRoom : 0)))
+    {
+        return false;
+    }
+    return iPlanet < 0 || CachedKind(uType) != kKindStructure ||
+           !SlotsFull((unsigned int)iPlanet, eDomain == kGround, 0);
+}
+
+bool GalacticProduction::IsTech(FocDatabase::Object uType)
+{
+    return Advances(uType) > 0;
+}
+
 unsigned int GalacticProduction::Offers(int iPlayer, unsigned int uPlanet, Domain eDomain, Offer* pOut,
                                         unsigned int uMax)
 {
@@ -2138,7 +2181,8 @@ const char* GalacticProduction::EventName(Event eEvent)
     return (unsigned int)eEvent < kEvents ? kapcEventNames[eEvent] : "?";
 }
 
-bool GalacticProduction::Buy(int iPlayer, unsigned int uPlanet, Domain eDomain, FocDatabase::Object uType)
+bool GalacticProduction::Buy(int iPlayer, unsigned int uPlanet, Domain eDomain, FocDatabase::Object uType,
+                             unsigned int* puSerial)
 {
     unsigned int* puLength = 0;
     Entry* pQueue = ValidPlayer(iPlayer) && uType != kNone ? QueueSlot(uPlanet, eDomain, &puLength) : 0;
@@ -2146,12 +2190,6 @@ bool GalacticProduction::Buy(int iPlayer, unsigned int uPlanet, Domain eDomain, 
     {
         EawLog("galactic refuse: buy needs a player, a planet, a domain and a type (player %d planet %u domain %d)",
                iPlayer, uPlanet, (int)eDomain);
-        return false;
-    }
-    if (!Human(iPlayer))
-    {
-        EawLog("galactic refuse %s %s %s: passive factions place no orders", PlanetName(uPlanet),
-               FocDatabase::Name(uType), PlayerName(iPlayer));
         return false;
     }
     const Gate eGate = Admit(iPlayer, uPlanet, uType, eDomain);
@@ -2181,12 +2219,16 @@ bool GalacticProduction::Buy(int iPlayer, unsigned int uPlanet, Domain eDomain, 
     StartFront(kEntry);
     if (!kEntry.bPayAsYouGo)
     {
-        GalacticEconomy::AdjustCredits(iPlayer, -kEntry.fPrice);
+        GalacticEconomy::AdjustCredits(iPlayer, -kEntry.fPrice, false);
     }
     ++*puLength;
     char acDetail[96];
     snprintf(acDetail, sizeof(acDetail), " index %u seconds %.9g credits %.9g", *puLength - 1, kEntry.fSeconds,
              GalacticSim::Player((unsigned int)iPlayer).fCredits);
+    if (puSerial)
+    {
+        *puSerial = kEntry.uSerial;
+    }
     Tell(kEventBuild, uPlanet, eDomain, kEntry, acDetail);
     return true;
 }
@@ -2240,7 +2282,6 @@ void GalacticProduction::Service(unsigned int uPlanet)
     {
         bStarbaseBlocked = StarbaseBlocked(uPlanet, pSpace[0].iPlayer);
     }
-    AiQueues(uPlanet);
     for (unsigned int d = 0; d < kDomains; ++d)
     {
         if (!ServiceFront(uPlanet, aeOrder[d], bStarbaseBlocked))
@@ -2318,6 +2359,21 @@ void GalacticProduction::RefreshTechPrice(unsigned int uPlanet, bool bOwnership,
 int GalacticProduction::GroundBaseLevel(unsigned int uPlanet, int iPlayer)
 {
     return uPlanet < GalacticSim::Planets() ? GroundLevelFor(uPlanet, iPlayer) : 0;
+}
+
+int GalacticProduction::StationLevel(unsigned int uPlanet, int iPlayer)
+{
+    return uPlanet < GalacticSim::Planets() ? StationLevelFor(uPlanet, iPlayer) : 0;
+}
+
+void GalacticProduction::RequiredBases(FocDatabase::Object uType, int* piGround, int* piStar)
+{
+    RequiredLevels(uType, piGround, piStar);
+}
+
+bool GalacticProduction::IsMember(FocDatabase::Object uType)
+{
+    return Member(uType);
 }
 
 bool GalacticProduction::Unlocked(int iPlayer, FocDatabase::Object uType)

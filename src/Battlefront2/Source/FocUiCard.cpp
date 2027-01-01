@@ -783,16 +783,6 @@ bool SameFaction(int iA, int iB)
     return iA >= 0 && iB >= 0 && GalacticTypes::SameName(FocDatabase::Name(FactionOf(iA)), FocDatabase::Name(FactionOf(iB)));
 }
 
-bool IsSuper(Object uType)
-{
-    bool bSuper = false;
-    GalacticTypes::ForEachListItem(uType, "CategoryMask", [&](const char* pcItem) {
-        bSuper = GalacticTypes::SameName(pcItem, "Super");
-        return !bSuper;
-    });
-    return bSuper;
-}
-
 Object Shown(const GalacticSim::SimObject& kObject)
 {
     return kObject.uCarries != kNone ? kObject.uCarries : kObject.uType;
@@ -850,7 +840,6 @@ bool ShowFleet(const GalacticFleetView::Spot& kSpot, bool bBuild)
     const bool bCountOnly = bArmy ? kKnow.bGroundCount : kKnow.bFleetCount;
     Cell akCells[kMaxCells];
     unsigned int uCells = 0;
-    bool bCount = false;
     bool bAllStealth = true;
     bool bAllRaid = !bArmy;
     const auto fnAdd = [&](unsigned int uObject, int iOwner, bool bRevealed) {
@@ -892,7 +881,6 @@ bool ShowFleet(const GalacticFleetView::Spot& kSpot, bool bBuild)
         {
             bListed = !bStealth && (bContents || bCountOnly);
             bReveal = bListed && bContents;
-            bCount = bListed && !bContents;
         }
         for (unsigned int i = 0; bListed && i < uUnits; ++i)
         {
@@ -914,7 +902,6 @@ bool ShowFleet(const GalacticFleetView::Spot& kSpot, bool bBuild)
                 {
                     continue;
                 }
-                bCount = bCount || !bContents;
             }
             for (unsigned int u = GalacticFleets::First(auFleets[f]); u < GalacticSim::Objects(); u = GalacticFleets::Next(u))
             {
@@ -938,27 +925,11 @@ bool ShowFleet(const GalacticFleetView::Spot& kSpot, bool bBuild)
             akCells[j - 1] = kSwap;
         }
     }
-    int iStrongest = -1;
-    if (bCount && kKnow.bStrongestShip)
-    {
-        for (unsigned int c = 0; c < uCells; ++c)
-        {
-            if (akCells[c].bKnown)
-            {
-                continue;
-            }
-            if (iStrongest < 0 || FocDatabase::GetFloat(akCells[c].uType, "Damage", 0.0f) >
-                                      FocDatabase::GetFloat(akCells[iStrongest].uType, "Damage", 0.0f))
-            {
-                iStrongest = (int)c;
-            }
-        }
-    }
     float fPop = 0.0f;
     for (unsigned int c = 0; c < uCells; ++c)
     {
         Cell& k = akCells[c];
-        k.bKnown = k.bKnown || (int)c == iStrongest || IsSuper(k.uType) || GalacticFog::ObjectDetailsKnown(k.uObject, iLocal);
+        k.bKnown = k.bKnown || (!bArmy && GalacticFog::ShipNamed(k.uObject, iLocal));
         fPop += FocDatabase::GetFloat(k.uType, "Population_Value", 0.0f) * (float)k.uCount;
     }
     if (!bBuild)
@@ -1048,7 +1019,7 @@ bool ShowFleet(const GalacticFleetView::Spot& kSpot, bool bBuild)
         char acIcon[96];
         FirstToken(FocDatabase::Get(k.uType, "Icon_Name"), acIcon, sizeof(acIcon));
         Item* const pIcon =
-            Image(k.bKnown ? (acIcon[0] ? acIcon : "i_button_temporary.tga") : "i_button_unknown.tga", fX, 0.0f, false,
+            Image(!acIcon[0] ? "i_button_temporary.tga" : k.bKnown ? acIcon : "i_button_unknown.tga", fX, 0.0f, false,
                   false, 1.0f, 0);
         const float fIconH = pIcon ? pIcon->fH : (float)iStep;
         if (k.bKnown && GalacticProduction::IsStealth(k.uType))

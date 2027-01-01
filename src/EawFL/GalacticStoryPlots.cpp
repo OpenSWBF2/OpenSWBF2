@@ -29,7 +29,6 @@ struct Known
     const char* pcOwner;
 };
 
-const char* const kpcLua = "phase 88";
 const char* const kpcSound = "phase 89";
 const char* const kpcCampaign = "todo 2026-12-31-full-story-campaign-support";
 
@@ -50,8 +49,8 @@ const Known kakEvents[] = {
     {"STORY_DESTROY_BASE", 0},
     {"STORY_WIN_BATTLES", 0},
     {"STORY_DEFEAT_HERO", 0},
-    {"STORY_GENERIC", kpcLua},
-    {"STORY_AI_NOTIFICATION", kpcLua},
+    {"STORY_AI_NOTIFICATION", 0},
+    {"STORY_GENERIC", kpcCampaign},
     {"STORY_SPEECH_DONE", kpcSound},
     {"STORY_MOVIE_DONE", kpcSound},
     {"STORY_FLEET_BOUNCED", kpcCampaign},
@@ -122,7 +121,7 @@ const Known kakRewards[] = {
     {"REMOVE_ALL_OBJECTIVES", 0},
     {"ENABLE_OBJECTIVE_DISPLAY", 0},
     {"SCREEN_TEXT", 0},
-    {"TRIGGER_AI", kpcLua},
+    {"TRIGGER_AI", 0},
     {"MULTIMEDIA", kpcSound},
     {"SPEECH", kpcSound},
     {"COMMANDBAR_MOVIE", kpcSound},
@@ -636,6 +635,14 @@ bool Evaluated(const Loader& kLoader, const Event& kEvent)
     return true;
 }
 
+bool ReadCredits(const Tables& kTables, Event& kEvent)
+{
+    const Slot& kAmount = kEvent.akRewards[0];
+    kEvent.fCredits = 0.0f;
+    return FocNumbers::ParseFloat(kAmount.uCount ? kTables.acText + kAmount.uFirst : "", &kEvent.fCredits) &&
+           fabsf(kEvent.fCredits) <= GalacticStory::kMaxCredits;
+}
+
 bool ReadEvent(Loader& kLoader, const pugi::xml_node& kNode, Event& kEvent)
 {
     Tables& kTables = *kLoader.pTables;
@@ -692,12 +699,10 @@ bool ReadEvent(Loader& kLoader, const pugi::xml_node& kNode, Event& kEvent)
     }
     if (kEvent.uReward == GalacticStory::kRewardCredits)
     {
-        const Slot& kAmount = kEvent.akRewards[0];
-        const char* const pcAmount = kAmount.uCount ? kTables.acText + kAmount.uFirst : "";
-        if (!FocNumbers::ParseFloat(pcAmount, &kEvent.fCredits) ||
-            !(fabsf(kEvent.fCredits) <= GalacticStory::kMaxCredits))
+        if (!ReadCredits(kTables, kEvent))
         {
-            EawLog("galactic story %s: event %s credits '%s' refused, no reward", kLoader.pcFile, acName, pcAmount);
+            EawLog("galactic story %s: event %s credits '%s' refused, no reward", kLoader.pcFile, acName,
+                   kEvent.akRewards[0].uCount ? kTables.acText + kEvent.akRewards[0].uFirst : "");
             kEvent.uReward = kNone;
         }
     }
@@ -1119,10 +1124,7 @@ void LoadSubPlot(Loader& kLoader, int iPlayer, const char* pcFile, bool bActive,
     kPlot.uSerial = ++kTables.uSerial;
     kPlot.uFirst = uFirst;
     kPlot.uEvents = uEvents;
-    if (pcScript[0])
-    {
-        EawLog("galactic story %s: the script %s is not run (phase 88)", pcFile, pcScript);
-    }
+    strcpy_s(kPlot.acScript, pcScript);
     EawLog("galactic story %s: player %d %s events %u", pcFile, iPlayer, bActive ? "active" : "suspended", uEvents);
 }
 
@@ -1146,7 +1148,11 @@ void LoadManifest(Loader& kLoader, int iPlayer, const char* pcFile)
         const bool bFits = TrimName(ValueOf(kNode), acValue);
         if (_stricmp(kNode.name(), "Lua_Script") == 0)
         {
-            strcpy_s(acScript, acValue);
+            if (!bFits)
+            {
+                EawLog("galactic story %s: a script name is longer than 127 characters, refused", pcFile);
+            }
+            strcpy_s(acScript, bFits ? acValue : "");
             continue;
         }
         const bool bActive = _stricmp(kNode.name(), "Active_Plot") == 0;
@@ -1178,33 +1184,29 @@ void LoadManifest(Loader& kLoader, int iPlayer, const char* pcFile)
     }
 }
 
-unsigned int Bucket(unsigned int uKey, unsigned int uBuckets)
+void Chain(const unsigned int* puHashes, GalacticStory::Before pfnBefore, const void* pUser, unsigned int uEntry,
+           unsigned int uBuckets, unsigned int* puChain, unsigned int& uChain)
 {
-    const long long iKey = (uKey ^ 0xDEADBEEFu) & 0x7FFFFFFFu;
-    long long iValue = 16807 * (iKey % 127773) - 2836 * (iKey / 127773);
-    if (iValue < 0)
-    {
-        iValue += 0x7FFFFFFF;
-    }
-    return (unsigned int)iValue & (uBuckets - 1);
-}
-
-void Chain(const unsigned int* puKeys, unsigned int uEntry, unsigned int uBuckets, unsigned int* puChain,
-           unsigned int& uChain)
-{
-    const unsigned int uBucket = Bucket(puKeys[uEntry], uBuckets);
+    const unsigned int uMask = uBuckets - 1;
+    const unsigned int uBucket = puHashes[uEntry] & uMask;
     unsigned int uAt = 0;
-    while (uAt < uChain && Bucket(puKeys[puChain[uAt]], uBuckets) != uBucket)
+    while (uAt < uChain && (puHashes[puChain[uAt]] & uMask) != uBucket)
     {
         ++uAt;
     }
-    while (uAt < uChain && Bucket(puKeys[puChain[uAt]], uBuckets) == uBucket && puKeys[puChain[uAt]] < puKeys[uEntry])
+    while (uAt < uChain && (puHashes[puChain[uAt]] & uMask) == uBucket && pfnBefore(puChain[uAt], uEntry, pUser))
     {
         ++uAt;
     }
     memmove(puChain + uAt + 1, puChain + uAt, (uChain - uAt) * sizeof(puChain[0]));
     puChain[uAt] = uEntry;
     ++uChain;
+}
+
+bool KeyBefore(unsigned int uA, unsigned int uB, const void* pUser)
+{
+    const unsigned int* const puKeys = (const unsigned int*)pUser;
+    return puKeys[uA] < puKeys[uB];
 }
 }
 
@@ -1290,36 +1292,66 @@ unsigned int GalacticStory::NameKey(const char* pcName)
     return ~uCrc;
 }
 
-unsigned int GalacticStory::WalkOrder(const unsigned int* puKeys, unsigned int uKeys, unsigned int* puOrder)
+unsigned int GalacticStory::MixHash(unsigned int uValue)
 {
-    unsigned int auOld[kMaxPlotEvents];
+    const long long iKey = uValue & 0x7FFFFFFFu;
+    long long iValue = 16807 * (iKey % 127773) - 2836 * (iKey / 127773);
+    if (iValue < 0)
+    {
+        iValue += 0x7FFFFFFF;
+    }
+    return (unsigned int)iValue;
+}
+
+void GalacticStory::TableWalk(const unsigned int* puHashes, unsigned int uCount, Before pfnBefore, const void* pUser,
+                              unsigned int* puOrder, unsigned int* puWork)
+{
     unsigned int uBuckets = 8;
     unsigned int uChain = 0;
-    for (unsigned int i = 0; i < uKeys && uChain < kMaxPlotEvents; ++i)
+    for (unsigned int i = 0; i < uCount; ++i)
     {
-        bool bKnown = false;
-        for (unsigned int j = 0; j < uChain && !bKnown; ++j)
-        {
-            bKnown = puKeys[puOrder[j]] == puKeys[i];
-        }
-        if (bKnown)
-        {
-            continue;
-        }
         if (uChain + 1 > uBuckets)
         {
             uBuckets *= uBuckets < 512 ? 8 : 2;
             const unsigned int uOld = uChain;
-            memcpy(auOld, puOrder, uOld * sizeof(auOld[0]));
+            memcpy(puWork, puOrder, uOld * sizeof(puWork[0]));
             uChain = 0;
             for (unsigned int j = 0; j < uOld; ++j)
             {
-                Chain(puKeys, auOld[j], uBuckets, puOrder, uChain);
+                Chain(puHashes, pfnBefore, pUser, puWork[j], uBuckets, puOrder, uChain);
             }
         }
-        Chain(puKeys, i, uBuckets, puOrder, uChain);
+        Chain(puHashes, pfnBefore, pUser, i, uBuckets, puOrder, uChain);
     }
-    return uChain;
+}
+
+unsigned int GalacticStory::WalkOrder(const unsigned int* puKeys, unsigned int uKeys, unsigned int* puOrder)
+{
+    unsigned int auEntries[kMaxPlotEvents];
+    unsigned int auKeys[kMaxPlotEvents];
+    unsigned int auHashes[kMaxPlotEvents];
+    unsigned int auWork[kMaxPlotEvents];
+    unsigned int uCount = 0;
+    for (unsigned int i = 0; i < uKeys && uCount < kMaxPlotEvents; ++i)
+    {
+        bool bKnown = false;
+        for (unsigned int j = 0; j < uCount && !bKnown; ++j)
+        {
+            bKnown = auKeys[j] == puKeys[i];
+        }
+        if (!bKnown)
+        {
+            auEntries[uCount] = i;
+            auKeys[uCount] = puKeys[i];
+            auHashes[uCount++] = MixHash(puKeys[i] ^ 0xDEADBEEFu);
+        }
+    }
+    TableWalk(auHashes, uCount, KeyBefore, auKeys, puOrder, auWork);
+    for (unsigned int i = 0; i < uCount; ++i)
+    {
+        puOrder[i] = auEntries[puOrder[i]];
+    }
+    return uCount;
 }
 
 void GalacticStory::Upper(const char* pcIn, char* acOut, size_t uSize)
@@ -1456,6 +1488,74 @@ void GalacticStory::RemovePlot(Tables& kTables, unsigned int uPlot)
 {
     memset(&kTables.akPlots[uPlot], 0, sizeof(Plot));
     OrderPlots(kTables);
+}
+
+const char* GalacticStory::EditParameter(Tables& kTables, unsigned int uEvent, bool bReward, unsigned int uParam,
+                                         const char* pcTokens, unsigned int uTokens, unsigned int uSize)
+{
+    const unsigned int uGenerated =
+        (kTables.uPlots - kTables.uFilePlots) * (2 * kTables.uRandomSteps + 1) * kGeneratedText;
+    const unsigned int uFree = kTextSize - kTables.uText - uGenerated;
+    unsigned int uRoom = 32;
+    while (uRoom < uSize)
+    {
+        uRoom *= 2;
+    }
+    if (uTokens > kMaxTokens || uRoom > uFree)
+    {
+        return uTokens > kMaxTokens ? "it has too many values" : "the text table is full";
+    }
+    Event kNew = kTables.akEvents[uEvent];
+    Slot& kSlot = bReward ? kNew.akRewards[uParam] : kNew.akParams[uParam];
+    const unsigned int uOld = kSlot.uFirst;
+    char* const pcScratch = kTables.acText + kTables.uText;
+    memcpy(pcScratch, pcTokens, uSize);
+    kSlot.uFirst = kTables.uText;
+    kSlot.uCount = (unsigned short)uTokens;
+    if (!bReward)
+    {
+        Loader kLoader = {};
+        kLoader.pTables = &kTables;
+        kLoader.pcFile = "";
+        kLoader.pcEvent = "";
+        kNew.iValue = 0;
+        kNew.uDuration = 0;
+        kNew.bCounted = false;
+        const bool bMuted = EawMuteLog(true);
+        const bool bFits = ReadValues(kLoader, kNew) && ReadNumbers(kLoader, kNew) && Evaluated(kLoader, kNew);
+        EawMuteLog(bMuted);
+        if (!bFits)
+        {
+            return "the event type cannot take it";
+        }
+    }
+    else if (!uParam && kNew.uReward == kRewardCredits && !ReadCredits(kTables, kNew))
+    {
+        return "the credits are no number in range";
+    }
+    if (uSize <= kSlot.uRoom)
+    {
+        memcpy(kTables.acText + uOld, pcScratch, uSize);
+        kSlot.uFirst = uOld;
+    }
+    else
+    {
+        kSlot.uRoom = (unsigned short)uRoom;
+        kTables.uText += uRoom;
+    }
+    kTables.akEvents[uEvent] = kNew;
+    return 0;
+}
+
+bool GalacticStory::EditReward(Tables& kTables, unsigned int uEvent, const char* pcReward)
+{
+    Event& kEvent = kTables.akEvents[uEvent];
+    kEvent.uReward = KindOf(kakRewards, kRewardKinds, pcReward);
+    if (kEvent.uReward == kRewardCredits && !ReadCredits(kTables, kEvent))
+    {
+        kEvent.fCredits = 0.0f;
+    }
+    return kEvent.uReward != kNone;
 }
 
 void GalacticStory::LoadPlots(Tables& kTables, const FocCampaign::Start& kStart)

@@ -726,7 +726,7 @@ TEST_CASE_NAMED(FGalacticStoryHostile, "Unit::GalacticStory::hostile plots are r
         CHECK(Logged("Huge.xml: the file is larger than") == 1);
         CHECK(Logged("Many.xml: the event table is full") == 1);
         CHECK(Logged("unexpected key 'Unknown_Key'") == 1);
-        CHECK(Logged("Test.xml: the script Story_Test is not run") == 1);
+        CHECK(std::string(GalacticStory::PlotNamed("Test.xml")->acScript) == "Story_Test");
         CHECK(Logged("its name is longer than 127 characters") == 1);
         CHECK(Logged("event NAN_TIME refused") == 1);
         CHECK(Logged("event INF_TIME refused") == 1);

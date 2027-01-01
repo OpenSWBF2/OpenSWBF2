@@ -42,9 +42,12 @@ void luaD_throw (lua_State *L, int errcode);
 int luaD_rawrunprotected (lua_State *L, Pfunc f, void *ud);
 
 #if LUAFL_FOC
+extern size_t luaD_owed;
+
 void luaD_budgetstop (lua_State *L);
 void luaD_charge (lua_State *L, size_t units);
 void luaD_chargequiet (lua_State *L, size_t units);
+int luaD_growother (lua_State *L, lua_State *co, int n);
 #endif
 
 #endif

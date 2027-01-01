@@ -7,10 +7,15 @@
 #include "lmem.h"
 #if LUAFL_FOC
 #include "ldebug.h"
+#include "ldo.h"
 #endif
 #include "lobject.h"
 #include "lstate.h"
 #include "lstring.h"
+
+#if LUAFL_FOC
+static const int kFreeChainSteps = 16;
+#endif
 
 // LIBRARY: SWBF2 0x006a45d0
 // luaS_freeall
@@ -82,6 +87,21 @@ TString *luaS_newlstr (lua_State *L, const char *str, size_t l) {
   size_t l1;
   for (l1=l; l1>=step; l1-=step)
     h = h ^ ((h<<5)+(h>>2)+(unsigned char)(str[l1-1]));
+#if LUAFL_FOC
+  int steps = 0;
+  for (o = G(L)->strt.hash[lmod(h, G(L)->strt.size)];
+       o != NULL;
+       o = o->gch.next) {
+    TString *ts = gcotots(o);
+    if (++steps > kFreeChainSteps)
+      luaD_owed++;
+    if (ts->tsv.len == l && ts->tsv.hash == h) {
+      if (memcmp(str, getstr(ts), l) == 0)
+        return ts;
+      luaD_owed += l;
+    }
+  }
+#else
   for (o = G(L)->strt.hash[lmod(h, G(L)->strt.size)];
        o != NULL;
        o = o->gch.next) {
@@ -89,6 +109,7 @@ TString *luaS_newlstr (lua_State *L, const char *str, size_t l) {
     if (ts->tsv.len == l && (memcmp(str, getstr(ts), l) == 0))
       return ts;
   }
+#endif
   return newlstr(L, str, l, h);
 }
 

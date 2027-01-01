@@ -4,6 +4,8 @@
 #include <stdio.h>
 #include <string.h>
 
+#include <algorithm>
+
 #include "EawFL/EawCore.h"
 #include "EawFL/GalacticCorruption.h"
 #include "EawFL/GalacticFleets.h"
@@ -19,6 +21,7 @@ using GalacticPaths::Link;
 using GalacticPaths::kMaxLinks;
 
 const unsigned int kMaxPlanets = FocCampaign::kMaxPlanets;
+const float kMaxLinkCost = 800000.0f;
 
 struct State
 {
@@ -102,7 +105,7 @@ void ForEachPair(const FocCampaign::Start& kStart, Fn fnPair)
             const float fCost = iRoute >= 0
                                     ? JsMath::Fround(fDistance / TypeFactor(kStart.akRoutes[iRoute].uType))
                                     : fDistance;
-            fnPair(i, j, iRoute, fCost);
+            fnPair(i, j, iRoute, std::min(fCost, kMaxLinkCost));
         }
     }
 }
