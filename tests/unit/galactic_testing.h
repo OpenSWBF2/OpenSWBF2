@@ -1,0 +1,48 @@
+#pragma once
+
+#include <string>
+
+#include "third_party/doctest/doctest.h"
+#include "harness/tags.h"
+#include "testutil.h"
+
+#include "EawFL/FocCampaign.h"
+#include "EawFL/GalacticAbilities.h"
+#include "EawFL/GalacticSim.h"
+
+namespace GalacticTesting
+{
+class Overlay
+{
+public:
+    Overlay();
+    ~Overlay();
+    std::string Retail(const char* pcFile) const;
+    void Write(const char* pcFile, const std::string& sText);
+};
+
+class Conquest
+{
+public:
+    explicit Conquest(const char* pcCampaign);
+    ~Conquest();
+    void Discover(const char* pcFaction, const char* pcPlanet);
+    void Begin();
+};
+
+unsigned int PlanetOf(const char* pcName);
+unsigned int PlayerOf(const char* pcFaction);
+FocDatabase::Object TypeOf(const char* pcName);
+unsigned int Place(unsigned int uPlanet, unsigned int uPlayer, const char* pcType);
+void Step(unsigned int uFrames = 1);
+void StepCycle();
+unsigned int Detach(unsigned int uObject);
+void Move(unsigned int uFleet, unsigned int uPlanet);
+void Corrupt(unsigned int uPlanet, int iType);
+void Order(unsigned int uActor, unsigned int uPlanet, unsigned int uCode);
+unsigned int OfferOf(unsigned int uActor);
+void Answer(unsigned int uCommand, unsigned int uActor, unsigned int uOffer, unsigned int uChoice);
+void Choose(unsigned int uActor, unsigned int uChoice);
+void SetCredits(unsigned int uPlayer, float fCredits);
+float Credits(unsigned int uPlayer);
+}

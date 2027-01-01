@@ -14,6 +14,7 @@
 #include "EawFL/FocMtd.h"
 #include "EawFL/FocNumbers.h"
 #include "EawFL/FocText.h"
+#include "EawFL/GalacticCorruption.h"
 #include "EawFL/GalacticEconomy.h"
 #include "EawFL/GalacticFog.h"
 #include "EawFL/GalacticSim.h"
@@ -97,7 +98,24 @@ struct Mark
     float afAbilitySize[2];
     float afAbilityRect[4];
     bool bAbilityDrawn;
+    int iCorrupt;
+    float afCorruptRect[4];
+    bool bCorruptDrawn;
+    float afSiphonAt[2];
+    bool bSiphonDrawn;
+    int iPercent;
+    bool bPercent;
+    GalacticText::Label kPercent;
 };
+
+struct CorruptIcon
+{
+    float afUv[4];
+    float afSize[2];
+    bool bHave;
+};
+
+const unsigned int kCorruptIcons = GalacticCorruption::kTypes + 1;
 
 Mark* spMarks;
 unsigned int suMarks;
@@ -123,6 +141,16 @@ PipStyle skPips[2];
 unsigned int suValuePixels;
 unsigned int suValueLogged = ~0u;
 unsigned int suPipsLogged = ~0u;
+float safStatusStart[2];
+float sfStatusValue;
+float sfStatusGround;
+float sfCorruptScale;
+CorruptIcon sakCorrupt[kCorruptIcons];
+CorruptIcon sakSiphon[2];
+float safSiphonScale[2];
+unsigned int suCorruptLogged = ~0u;
+unsigned int suSiphonLogged;
+unsigned int suPercentPixels;
 
 FocDatabase::Node FindIn(const char* pcFile, const char* pcName, FocDatabase::Node uFound)
 {
@@ -208,6 +236,35 @@ void Pair(FocDatabase::Node uComponent, const char* pcTag, float fX, float fY, f
     }
     afOut[0] = fX;
     afOut[1] = fY;
+}
+
+void LastPair(FocDatabase::Node uComponent, const char* pcTag, float fX, float fY, float afOut[2])
+{
+    afOut[0] = fX;
+    afOut[1] = fY;
+    const char* pcLast = 0;
+    for (FocDatabase::Node n = uComponent != FocDatabase::kNone ? FocDatabase::FirstChild(uComponent) : FocDatabase::kNone;
+         n != FocDatabase::kNone; n = FocDatabase::NextSibling(n))
+    {
+        char acText[64];
+        if (_stricmp(FocDatabase::NodeTag(n), pcTag) == 0 &&
+            (FocNumbers::Trim(FocDatabase::NodeText(n), acText, sizeof(acText)), acText[0]))
+        {
+            pcLast = FocDatabase::NodeText(n);
+        }
+    }
+    float af[8];
+    const unsigned int uCount = pcLast ? FocNumbers::ParseFloatList(pcLast, af, 8) : 0;
+    bool bFinite = uCount >= 2;
+    for (unsigned int i = 0; i < uCount; ++i)
+    {
+        bFinite = bFinite && _finite(af[i]);
+    }
+    if (bFinite)
+    {
+        afOut[0] = af[0];
+        afOut[1] = af[1];
+    }
 }
 
 float Number(FocDatabase::Node uComponent, const char* pcTag, float fDefault)
@@ -319,12 +376,70 @@ void LoadWeather(const FocCampaign::Start& kStart)
     const FocDatabase::Node uAbility = GalacticMarkers::Component("g_planet_ability");
     Pair(uAbility, "Offset", 0.0f, -34.0f, safAbilityOffset);
     sfAbilityScale = Number(uAbility, "Scale", 1.0f);
+    float afValue[2];
+    float afGround[2];
+    LastPair(GalacticMarkers::Component("g_conflict"), "Offset", 30.0f, -16.0f, safStatusStart);
+    LastPair(GalacticMarkers::Component("g_planet_value"), "Offset", 30.0f, -11.0f, afValue);
+    LastPair(GalacticMarkers::Component("g_ground_icon"), "Default_Offset", 34.0f, -26.0f, afGround);
+    sfStatusValue = afValue[1];
+    sfStatusGround = afGround[1];
+    sfCorruptScale = Number(GalacticMarkers::Component("g_corruption_icon"), "Scale", 1.0f);
     FocMtd::Atlas kAtlas;
     if (!spIcons || !FocMtd::Load(kAtlasKey, &kAtlas))
     {
         LOG(LogEaw, Error, "galactic markers: no icon atlas for the weather icons");
         return;
     }
+    char acCorrupt[96];
+    unsigned int uCorrupt = 0;
+    const char* pcList = FocDatabase::Get(FocDatabase::TheConstants(), "Corruption_Planet_Icon");
+    while (uCorrupt < kCorruptIcons &&
+           (pcList = pcList ? FocNumbers::NextToken(pcList, " ,\t\r\n", acCorrupt, sizeof(acCorrupt)) : 0) != 0)
+    {
+        if (!acCorrupt[0])
+        {
+            continue;
+        }
+        CorruptIcon& k = sakCorrupt[uCorrupt++];
+        const FocMtd::Entry* const pEntry = FocMtd::Find(kAtlas, acCorrupt);
+        k.bHave = pEntry != 0;
+        if (pEntry)
+        {
+            FocMtd::Uv(*pEntry, spIcons->GetWidth(), spIcons->GetHeight(), k.afUv);
+            k.afSize[0] = (float)pEntry->uWidth;
+            k.afSize[1] = (float)pEntry->uHeight;
+        }
+        else
+        {
+            LOG(LogEaw, Warning, "galactic markers: corruption icon %s is not in %s", acCorrupt, kAtlasKey);
+        }
+    }
+    const char* const apcSiphon[2] = { "g_smuggler", "g_smuggled" };
+    for (unsigned int i = 0; i < 2; ++i)
+    {
+        const FocDatabase::Node uSiphon = GalacticMarkers::Component(apcSiphon[i]);
+        safSiphonScale[i] = Number(uSiphon, "Scale", 1.0f);
+        sakSiphon[i].bHave = false;
+        const FocDatabase::Node uIcon =
+            uSiphon != FocDatabase::kNone ? FocDatabase::NodeChild(uSiphon, "Icon_Texture_Name") : FocDatabase::kNone;
+        char acSiphon[96] = "";
+        FocNumbers::Trim(uIcon != FocDatabase::kNone ? FocDatabase::NodeText(uIcon) : 0, acSiphon, sizeof(acSiphon));
+        const FocMtd::Entry* const pEntry = acSiphon[0] ? FocMtd::Find(kAtlas, acSiphon) : 0;
+        if (pEntry)
+        {
+            FocMtd::Uv(*pEntry, spIcons->GetWidth(), spIcons->GetHeight(), sakSiphon[i].afUv);
+            sakSiphon[i].afSize[0] = (float)pEntry->uWidth;
+            sakSiphon[i].afSize[1] = (float)pEntry->uHeight;
+            sakSiphon[i].bHave = true;
+        }
+        else
+        {
+            LOG(LogEaw, Warning, "galactic markers: siphon icon '%s' of %s is not in %s", acSiphon, apcSiphon[i],
+                kAtlasKey);
+        }
+    }
+    LOG(LogEaw, Inform, "galactic markers: corruption icons %u, status row %g %g value %g ground %g scale %g", uCorrupt,
+        safStatusStart[0], safStatusStart[1], sfStatusValue, sfStatusGround, sfCorruptScale);
     unsigned int uMissing = 0;
     unsigned int uAbilityMissing = 0;
     for (unsigned int i = 0; i < suMarks; ++i)
@@ -607,6 +722,64 @@ const char* LabelFace(unsigned int uLevel)
     return uLevel < skName.uFonts && skName.aacFonts[uLevel][0] ? skName.aacFonts[uLevel] : skName.acFont;
 }
 
+int Percent(unsigned int uPlanet)
+{
+    if (!GalacticSim::Running() || !GalacticCorruption::Transitioning(uPlanet) || !GalacticMarkers::Discovered(uPlanet))
+    {
+        return -1;
+    }
+    const float f = GalacticCorruption::Progress(uPlanet);
+    return (int)(f < 0.0f ? 0.0f : f > 1.0f ? 100.0f : f * 100.0f);
+}
+
+unsigned int PercentText(unsigned int uPlanet, int iPercent, wchar_t* acOut, unsigned int uMax)
+{
+    const GalacticCorruption::Site* const pSite = GalacticCorruption::SiteOf(uPlanet);
+    unsigned int uLength = 0;
+    const wchar_t* const pc =
+        FocText::Find(pSite && pSite->bDecreasing ? "TEXT_CORRUPTION_REMOVE_PERCENT" : "TEXT_CORRUPTION_PERCENT",
+                      &uLength);
+    wchar_t acNumber[16];
+    const unsigned int uNumber = (unsigned int)swprintf(acNumber, 16, L"%d", iPercent);
+    unsigned int uOut = 0;
+    bool bDone = false;
+    for (unsigned int i = 0; pc && i < uLength && uOut + 1 < uMax; ++i)
+    {
+        if (!bDone && pc[i] == L'%' && i + 1 < uLength && pc[i + 1] == L'd')
+        {
+            for (unsigned int c = 0; c < uNumber && uOut + 1 < uMax; ++c)
+            {
+                acOut[uOut++] = acNumber[c];
+            }
+            bDone = true;
+            ++i;
+            if (i + 2 < uLength && pc[i + 1] == L'%' && pc[i + 2] == L'%' && uOut + 1 < uMax)
+            {
+                acOut[uOut++] = L'%';
+                i += 2;
+            }
+            continue;
+        }
+        acOut[uOut++] = pc[i];
+    }
+    acOut[uOut] = 0;
+    return uOut;
+}
+
+int CorruptItem(unsigned int uPlanet, bool bStatus)
+{
+    if (!GalacticSim::Running() || !GalacticMarkers::Discovered(uPlanet))
+    {
+        return -2;
+    }
+    const int iType = GalacticCorruption::Current(uPlanet);
+    if (iType == GalacticCorruption::kNone)
+    {
+        return GalacticCorruption::Benefits(GalacticSim::Local()) && sakCorrupt[kCorruptIcons - 1].bHave ? -1 : -2;
+    }
+    return bStatus && iType >= 0 && iType < GalacticCorruption::kTypes && sakCorrupt[iType].bHave ? iType : -2;
+}
+
 void BuildLabels(unsigned int uPixels, unsigned int uValuePixels)
 {
     suPixels = uPixels;
@@ -642,6 +815,16 @@ void BuildLabels(unsigned int uPixels, unsigned int uValuePixels)
         kMark.bValue = bText && GalacticText::Add(acWide, uValue, skValue.acFont, uValuePixels, skValue.bOutline, afRgb,
                                                   &kMark.kValue);
         skStats.uValues += kMark.bValue ? 1 : 0;
+        kMark.iPercent = Percent(i);
+        kMark.bPercent = false;
+        if (bText && kMark.iPercent >= 0)
+        {
+            wchar_t acPercent[128];
+            const unsigned int uPercent = PercentText(i, kMark.iPercent, acPercent, 128);
+            const float afYellow[3] = { 1.0f, 242.0f / 255.0f, 0.0f };
+            kMark.bPercent = uPercent && GalacticText::Add(acPercent, uPercent, "EmpireAtWar-Medium", suPercentPixels,
+                                                           true, afYellow, &kMark.kPercent);
+        }
     }
     if (bText)
     {
@@ -708,6 +891,21 @@ int GalacticMarkers::PickAbility(float fX, float fY)
         if (spMarks[i].bAbilityDrawn && fabsf(r[0] + r[2] * 0.5f - fX) <= r[2] * 0.5f &&
             fabsf(r[1] + r[3] * 0.5f - fY) <= r[3] * 0.5f)
         {
+            return (int)i;
+        }
+    }
+    return -1;
+}
+
+int GalacticMarkers::PickCorruption(float fX, float fY, int* piType)
+{
+    for (unsigned int i = 0; i < suMarks; ++i)
+    {
+        const float* const r = spMarks[i].afCorruptRect;
+        if (spMarks[i].bCorruptDrawn && fabsf(r[0] + r[2] * 0.5f - fX) <= r[2] * 0.5f &&
+            fabsf(r[1] + r[3] * 0.5f - fY) <= r[3] * 0.5f)
+        {
+            *piType = spMarks[i].iCorrupt;
             return (int)i;
         }
     }
@@ -912,13 +1110,19 @@ void GalacticMarkers::Draw(const GalacticMath::Matrix& kViewProjection, unsigned
     {
         bool bIncome = false;
         bStale = spMarks[i].bShow && ((bCredits && CreditValue(*spStart, i, &bIncome) != spMarks[i].dValue) ||
-                                      LabelLevel(i) != spMarks[i].uLevel);
+                                      LabelLevel(i) != spMarks[i].uLevel || Percent(i) != spMarks[i].iPercent);
     }
-    if (spStart && (uPixels != suPixels || uValuePixels != suValuePixels || bStale))
+    const unsigned int uPercentPixels = GalacticText::FontPixels(uWidth, uHeight, 6.0f);
+    const bool bResized = uPixels != suPixels || uValuePixels != suValuePixels || uPercentPixels != suPercentPixels;
+    if (spStart && (bResized || bStale))
     {
+        suPercentPixels = uPercentPixels;
         BuildLabels(uPixels, uValuePixels);
-        LOG(LogEaw, Inform, "galactic markers: labels %u values %u rebuilt at %u/%u px for %ux%u", skStats.uLabels,
-            skStats.uValues, uPixels, uValuePixels, uWidth, uHeight);
+        if (bResized)
+        {
+            LOG(LogEaw, Inform, "galactic markers: labels %u values %u rebuilt at %u/%u px for %ux%u", skStats.uLabels,
+                skStats.uValues, uPixels, uValuePixels, uWidth, uHeight);
+        }
     }
     skStats.uLabelsDrawn = 0;
     skStats.uRingsDrawn = 0;
@@ -932,12 +1136,17 @@ void GalacticMarkers::Draw(const GalacticMath::Matrix& kViewProjection, unsigned
     const float fUi = fminf((float)uWidth / 1024.0f, (float)uHeight / 768.0f);
     RedTexture* const pText = spLabels;
     const float fAtlas = (float)GalacticText::kAtlasSize;
+    unsigned int uCorruptDrawn = 0;
+    unsigned int uPercentDrawn = 0;
+    unsigned int uSiphonDrawn = 0;
     for (unsigned int i = 0; i < suMarks; ++i)
     {
         Mark& kMark = spMarks[i];
         kMark.bLabelDrawn = false;
         kMark.bWeatherDrawn = false;
         kMark.bAbilityDrawn = false;
+        kMark.bCorruptDrawn = false;
+        kMark.bSiphonDrawn = false;
         float afPoint[2];
         if (!kMark.bShow || !Project(kViewProjection, kMark.afPos, uWidth, uHeight, afPoint))
         {
@@ -1066,6 +1275,95 @@ void GalacticMarkers::Draw(const GalacticMath::Matrix& kViewProjection, unsigned
             kMark.afAbilityRect[2] = fW;
             kMark.afAbilityRect[3] = fH;
             kMark.bAbilityDrawn = true;
+        }
+        const float fRow = safStatusStart[1] + (bCredits ? sfStatusValue : 0.0f) + (bLevels ? sfStatusGround : 0.0f);
+        const float cy = afPoint[1] - fRow * fUi;
+        float fStatusX = afPoint[0] + safStatusStart[0] * fUi;
+        const int iSiphon =
+            spIcons && GalacticSim::Running() && GalacticMarkers::Discovered(i) ? GalacticCorruption::SiphonTo(i) : -1;
+        const unsigned int uSiphon = iSiphon == GalacticSim::Local() ? 0 : 1;
+        if (iSiphon >= 0 && sakSiphon[uSiphon].bHave && safSiphonScale[uSiphon] > 0.0f)
+        {
+            const CorruptIcon& k = sakSiphon[uSiphon];
+            const float fW = k.afSize[0] * fUi * safSiphonScale[uSiphon];
+            const float fH = k.afSize[1] * fUi * safSiphonScale[uSiphon];
+            Quad(fStatusX, cy - fH * 0.5f, fW, fH, k.afUv, 0xFFFFFFFFu, akQuad);
+            GalacticMaterial::DrawPrims(false, false, GalacticMaterial::PrimLinear, kScreen, spIcons, akQuad, 2);
+            kMark.afSiphonAt[0] = fStatusX + fW * 0.5f;
+            kMark.afSiphonAt[1] = cy;
+            kMark.bSiphonDrawn = true;
+            fStatusX += fW;
+            ++uSiphonDrawn;
+        }
+        const int iCorrupt = spIcons ? CorruptItem(i, bWeather) : -2;
+        if (iCorrupt >= -1)
+        {
+            const CorruptIcon& k = sakCorrupt[iCorrupt < 0 ? kCorruptIcons - 1 : (unsigned int)iCorrupt];
+            const float z = fUi * sfCorruptScale;
+            const float fW = k.afSize[0] * z;
+            const float fH = k.afSize[1] * z;
+            const float cx = fStatusX + fW * 0.5f;
+            if (z > 0.0f)
+            {
+                Quad(cx - fW * 0.5f, cy - fH * 0.5f, fW, fH, k.afUv, 0xFFFFFFFFu, akQuad);
+                GalacticMaterial::DrawPrims(false, false, GalacticMaterial::PrimLinear, kScreen, spIcons, akQuad, 2);
+                ++uCorruptDrawn;
+                kMark.iCorrupt = iCorrupt;
+                kMark.afCorruptRect[0] = cx - fW * 0.5f;
+                kMark.afCorruptRect[1] = cy - fH * 0.5f;
+                kMark.afCorruptRect[2] = fW;
+                kMark.afCorruptRect[3] = fH;
+                kMark.bCorruptDrawn = true;
+            }
+        }
+        if (kMark.bPercent && pText)
+        {
+            const GalacticText::Label& k = kMark.kPercent;
+            const float fW = (float)k.uWidth;
+            const float fH = (float)k.uHeight;
+            const float fX = floorf(afPoint[0] + 30.0f * fUi + 0.5f) + (float)(uWidth % 2) * 0.5f;
+            const float fY = floorf(afPoint[1] - 15.0f * fUi - fH * 0.5f + 0.5f) + (float)(uHeight % 2) * 0.5f;
+            const float afUv[4] = { k.uX / fAtlas, k.uY / fAtlas, (k.uX + k.uWidth) / fAtlas,
+                                    (k.uY + k.uHeight) / fAtlas };
+            Quad(fX, fY, fW, fH, afUv, 0xFFFFFFFFu, akQuad);
+            GalacticMaterial::DrawPrims(false, false, GalacticMaterial::PrimLinear, kScreen, pText, akQuad, 2);
+            ++uPercentDrawn;
+        }
+    }
+    if (uCorruptDrawn + (uPercentDrawn << 16) != suCorruptLogged)
+    {
+        suCorruptLogged = uCorruptDrawn + (uPercentDrawn << 16);
+        char acList[1024];
+        size_t uUsed = 0;
+        acList[0] = 0;
+        for (unsigned int i = 0; i < suMarks && uUsed < sizeof(acList); ++i)
+        {
+            if (spMarks[i].bCorruptDrawn)
+            {
+                const float* const r = spMarks[i].afCorruptRect;
+                const int iWritten = snprintf(acList + uUsed, sizeof(acList) - uUsed, " %s:%s@%.0f,%.0f",
+                                              FocDatabase::Name(spStart->akPlanets[i].uType),
+                                              spMarks[i].iCorrupt < 0 ? "info"
+                                                                      : GalacticCorruption::TypeName(spMarks[i].iCorrupt),
+                                              r[0] + r[2] * 0.5f, r[1] + r[3] * 0.5f);
+                uUsed += iWritten > 0 ? (size_t)iWritten : 0;
+            }
+        }
+        LOG(LogEaw, Inform, "corrupt: icons %u percent %u (filters %u):%s", uCorruptDrawn, uPercentDrawn, uFilters,
+            acList);
+    }
+    if (uSiphonDrawn != suSiphonLogged)
+    {
+        suSiphonLogged = uSiphonDrawn;
+        LOG(LogEaw, Inform, "siphon: icons %u", uSiphonDrawn);
+        for (unsigned int i = 0; i < suMarks; ++i)
+        {
+            if (spMarks[i].bSiphonDrawn)
+            {
+                LOG(LogEaw, Inform, "siphon: %s at %.0f,%.0f, corruption icon %s",
+                    FocDatabase::Name(spStart->akPlanets[i].uType), spMarks[i].afSiphonAt[0], spMarks[i].afSiphonAt[1],
+                    spMarks[i].bCorruptDrawn ? "after it" : "none");
+            }
         }
     }
     if (skStats.uAbilityDrawn != suAbilityLogged)

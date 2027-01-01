@@ -9,6 +9,11 @@ inline float Fround(double d)
     return (float)d;
 }
 
+inline bool Finite(double d)
+{
+    return d - d == 0.0;
+}
+
 inline double Trunc(double d)
 {
     return d < 0.0 ? ceil(d) : floor(d);

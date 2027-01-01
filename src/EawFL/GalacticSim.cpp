@@ -10,12 +10,15 @@
 #include "EawFL/GalacticAutoResolve.h"
 #include "EawFL/GalacticClock.h"
 #include "EawFL/GalacticConflicts.h"
+#include "EawFL/GalacticCorruption.h"
+#include "EawFL/GalacticCovert.h"
 #include "EawFL/GalacticDestruction.h"
 #include "EawFL/GalacticEconomy.h"
 #include "EawFL/GalacticFleets.h"
 #include "EawFL/GalacticFog.h"
 #include "EawFL/GalacticHeroes.h"
 #include "EawFL/GalacticHistory.h"
+#include "EawFL/GalacticMarket.h"
 #include "EawFL/GalacticPaths.h"
 #include "EawFL/GalacticPolitics.h"
 #include "EawFL/GalacticProduction.h"
@@ -37,11 +40,12 @@ enum ServiceKind
 };
 
 const char* const kapcCommandNames[GalacticSim::kCmdKinds] = {"user_pause", "fast_forward", "buy", "cancel",
-                                                                   "slice_open", "slice", "move", "merge",
+                                                                   "move", "merge",
                                                                    "transfer", "zoommerge", "land", "embark", "sell",
                                                                    "summary_closed", "raid", "destroy_planet",
                                                                    "land_unit", "launch", "launch_here", "ground_layout",
-                                                                   "ability_prepare", "ability_execute"};
+                                                                   "ability_prepare", "ability_execute",
+                                                                   "ability_cancel"};
 const char* const kapcServiceNames[] = {"planet", "production"};
 
 struct Service
@@ -248,13 +252,6 @@ void Execute(const GalacticSim::Command& kCommand)
                                    (GalacticProduction::Domain)kCommand.aiArg[1], (unsigned int)kCommand.aiArg[2],
                                    FocDatabase::Find(FocDatabase::GameObjects, kCommand.acName));
         break;
-    case GalacticSim::kCmdSliceOpen:
-        GalacticTech::Prepare(kCommand.aiArg[3], (unsigned int)kCommand.aiArg[0], (unsigned int)kCommand.aiArg[1]);
-        break;
-    case GalacticSim::kCmdSlice:
-        GalacticTech::ExecuteSlice(kCommand.aiArg[3], (unsigned int)kCommand.aiArg[0],
-                                   (unsigned int)kCommand.aiArg[1], (unsigned int)kCommand.aiArg[2]);
-        break;
     case GalacticSim::kCmdMove:
         GalacticFleets::Move(kCommand.aiArg[3], (unsigned int)kCommand.aiArg[0], (unsigned int)kCommand.aiArg[1],
                              kCommand.aiArg[2]);
@@ -294,6 +291,9 @@ void Execute(const GalacticSim::Command& kCommand)
         break;
     case GalacticSim::kCmdAbilityExecute:
         GalacticAbilities::Execute(kCommand);
+        break;
+    case GalacticSim::kCmdAbilityCancel:
+        GalacticAbilities::Cancel(kCommand);
         break;
     case GalacticSim::kCmdLandUnit:
         GalacticFleets::LandUnit(kCommand.aiArg[3], (unsigned int)kCommand.aiArg[0], (unsigned int)kCommand.aiArg[1],
@@ -393,6 +393,7 @@ void ServiceObjects(unsigned int uMode)
 {
     GalacticFog::ServiceExpiry();
     GalacticFleets::Service();
+    GalacticCorruption::Service();
     GalacticEconomy::ServiceGambling();
     for (unsigned int i = 0; i < spState->uServices; ++i)
     {
@@ -659,7 +660,7 @@ bool GalacticSim::Begin(const FocCampaign::Start* pStart, unsigned int uSeed, un
     StartControl(*pStart);
     GalacticRandom::Seed(uSeed);
     GalacticClock::Reset(uSpeed);
-    if (!GalacticEconomy::Begin())
+    if (!GalacticEconomy::Begin() || !GalacticCorruption::Begin())
     {
         End();
         return false;
@@ -667,7 +668,8 @@ bool GalacticSim::Begin(const FocCampaign::Start* pStart, unsigned int uSeed, un
     GalacticProduction::Begin();
     GalacticTech::Begin();
     if (!GalacticHistory::Reset() || !GalacticVictory::Begin() || !GalacticFog::Begin() ||
-        !GalacticHeroes::Begin() || !GalacticAbilities::Begin())
+        !GalacticHeroes::Begin() || !GalacticAbilities::Begin() || !GalacticCovert::Begin() ||
+        !GalacticMarket::Begin())
     {
         End();
         return false;
@@ -707,6 +709,8 @@ void GalacticSim::End()
     }
     EawLog("galactic sim end: sync %u mode %u draws %u fed %llu us", GalacticClock::SyncFrame(),
            GalacticClock::ModeFrame(), GalacticRandom::Draws(), GalacticClock::FedMicroseconds());
+    GalacticMarket::End();
+    GalacticCovert::End();
     GalacticAbilities::End();
     GalacticHeroes::End();
     GalacticFog::End();
@@ -714,6 +718,7 @@ void GalacticSim::End()
     GalacticHistory::End();
     GalacticTech::End();
     GalacticProduction::End();
+    GalacticCorruption::End();
     GalacticEconomy::End();
     GalacticConflicts::End();
     GalacticFleets::End();
@@ -1004,6 +1009,26 @@ unsigned int GalacticSim::Objects()
 const GalacticSim::SimObject& GalacticSim::ObjectAt(unsigned int uObject)
 {
     return spState->akObjects[uObject];
+}
+
+bool GalacticSim::Live(unsigned int uObject)
+{
+    return uObject < Objects() && ObjectAt(uObject).bAlive;
+}
+
+FocDatabase::Object GalacticSim::HeldType(const SimObject& kObject)
+{
+    return kObject.uCarries != FocDatabase::kNone ? kObject.uCarries : kObject.uType;
+}
+
+bool GalacticSim::ValidPlayer(int iPlayer)
+{
+    return iPlayer >= 0 && (unsigned int)iPlayer < Players();
+}
+
+FocDatabase::Object GalacticSim::FactionOf(int iPlayer)
+{
+    return ValidPlayer(iPlayer) ? Player((unsigned int)iPlayer).uFaction : FocDatabase::kNone;
 }
 
 GalacticSim::SimObject& GalacticSim::EditObject(unsigned int uObject)

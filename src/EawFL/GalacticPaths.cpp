@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "EawFL/EawCore.h"
+#include "EawFL/GalacticCorruption.h"
 #include "EawFL/GalacticFleets.h"
 #include "EawFL/GalacticFog.h"
 #include "EawFL/GalacticProduction.h"
@@ -430,7 +431,7 @@ bool Benefits(FocDatabase::Object uFaction)
 
 bool Corrupted(unsigned int uPlanet)
 {
-    return GalacticSim::Start().akPlanets[uPlanet].iCorruption != -1;
+    return GalacticCorruption::Corrupted(uPlanet);
 }
 
 float Strength(const GalacticSim::SimPlanet& kPlanet)

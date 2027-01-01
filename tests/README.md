@@ -31,4 +31,6 @@ The tests exe also holds one tool: `OpenSWBF2Tests.exe --shader-census --core=<c
 
 Unit tests use `TEST_CASE_NAMED` from `harness\tags.h` and run each in their own process. Game-run tests in `tests\game\` declare a `GameRun`, add arguments and expectations, then `Start()` and `Wait()`. `tests\excluded.tsv` lists tests that must not run on a platform or configuration.
 
+The galactic cases (`unit\galactic_*.cpp`) call `EawFL` directly on the data of a Forces of Corruption install and skip when none is found.
+
 Add a test only for a real bug it would catch.

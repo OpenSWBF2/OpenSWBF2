@@ -15,7 +15,7 @@ struct SliceOption
 
 struct SliceOffer
 {
-    unsigned int uHero;
+    unsigned int uActor;
     unsigned int uPlanet;
     SliceOption akRows[kMaxSliceRows];
     unsigned int uRows;
@@ -37,7 +37,8 @@ unsigned int TypeOptions(int iPlayer, FocDatabase::Object uType, unsigned int uP
                          unsigned int uMax);
 bool SliceUsable(const SliceOption& kOption, int iPlayer);
 bool Prepare(int iPlayer, unsigned int uHero, unsigned int uPlanet);
-const SliceOffer* Offer(int iPlayer);
+const SliceOffer* OfferOf(int iPlayer);
+void CloseOffer(int iPlayer);
 bool ExecuteSlice(int iIssuer, unsigned int uHero, unsigned int uPlanet, unsigned int uOption);
 void LogSlices();
 }

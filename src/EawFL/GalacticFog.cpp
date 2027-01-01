@@ -7,6 +7,7 @@
 #include "EawFL/FocDatabase.h"
 #include "EawFL/GalacticAutoResolve.h"
 #include "EawFL/GalacticClock.h"
+#include "EawFL/GalacticCorruption.h"
 #include "EawFL/GalacticFleets.h"
 #include "EawFL/GalacticProduction.h"
 #include "EawFL/GalacticSim.h"
@@ -172,7 +173,7 @@ bool Allied(int iPlayer, int iOther)
 
 bool Corrupted(unsigned int uPlanet)
 {
-    return GalacticSim::Start().akPlanets[uPlanet].iCorruption != -1;
+    return GalacticCorruption::Corrupted(uPlanet);
 }
 
 const float* Position(unsigned int uPlanet)
@@ -542,8 +543,8 @@ bool RangeReveals(const GalacticFleets::Fleet& kTarget, int iViewer)
     const float fBribery = FocDatabase::GetFloat(FocDatabase::TheConstants(), "Bribery_Fleet_Reveal_Range", 0.0f);
     for (unsigned int p = 0; p < spState->uPlanets; ++p)
     {
-        const int iCorruption = GalacticSim::Start().akPlanets[p].iCorruption;
-        if (iCorruption == kIntimidation)
+        const int iType = GalacticCorruption::Current(p);
+        if (iType == kIntimidation)
         {
             continue;
         }
@@ -552,7 +553,7 @@ bool RangeReveals(const GalacticFleets::Fleet& kTarget, int iViewer)
         {
             return true;
         }
-        if (bCorruptPlayer && iCorruption == kBribery && InRange(Position(p), pfAt, fBribery))
+        if (bCorruptPlayer && iType == kBribery && InRange(Position(p), pfAt, fBribery))
         {
             return true;
         }
@@ -849,17 +850,12 @@ void GalacticFog::ServiceExpiry()
     }
 }
 
-void GalacticFog::ServiceSpies()
+namespace
 {
-    if (!spState)
-    {
-        return;
-    }
-    const unsigned int uFrame = GalacticClock::ModeFrame();
-    ClearTouched();
+void SpyObject(unsigned int o)
+{
     bool abWanted[kMaxPlanets];
     bool abHas[kMaxPlanets];
-    for (unsigned int o = 0; o < GalacticSim::Objects(); ++o)
     {
         const GalacticSim::SimObject& kObject = GalacticSim::ObjectAt(o);
         unsigned char& ucKind = spState->aucSpies[o];
@@ -872,7 +868,7 @@ void GalacticFog::ServiceSpies()
         }
         if (ucKind != kSpyAutomatic)
         {
-            continue;
+            return;
         }
         unsigned int uCenter = GalacticFleets::kNoPlanet;
         if (kObject.bAlive && kObject.uPlanet < spState->uPlanets)
@@ -894,7 +890,7 @@ void GalacticFog::ServiceSpies()
                 abWanted[t] = uCenter < spState->uPlanets && kObject.iOwner >= 0 && SpyReaches(uCenter, t, fRange);
                 abHas[t] = false;
             }
-            RemoveIf([&](const Source& k) {
+            RemoveIf([&](const GalacticFog::Source& k) {
                 if (k.uSource != o || k.uAbility != uAbility)
                 {
                     return false;
@@ -910,10 +906,41 @@ void GalacticFog::ServiceSpies()
             {
                 if (abWanted[t] && !abHas[t])
                 {
-                    Append(kObject.iOwner, t, o, uAbility, uMask, kForever);
+                    Append(kObject.iOwner, t, o, uAbility, uMask, GalacticFog::kForever);
                 }
             }
         });
+    }
+}
+}
+
+void GalacticFog::ServiceSpies()
+{
+    if (!spState)
+    {
+        return;
+    }
+    const unsigned int uFrame = GalacticClock::ModeFrame();
+    ClearTouched();
+    for (unsigned int o = 0; o < GalacticSim::Objects(); ++o)
+    {
+        SpyObject(o);
+    }
+    RefreshTouched(uFrame);
+}
+
+void GalacticFog::RefreshFleetSpies(unsigned int uFleet)
+{
+    if (!spState || uFleet >= GalacticFleets::Count())
+    {
+        return;
+    }
+    const unsigned int uFrame = GalacticClock::ModeFrame();
+    ClearTouched();
+    for (unsigned int o = GalacticFleets::At(uFleet).uHead; o < GalacticSim::Objects();
+         o = GalacticSim::ObjectAt(o).uNextMember)
+    {
+        SpyObject(o);
     }
     RefreshTouched(uFrame);
 }

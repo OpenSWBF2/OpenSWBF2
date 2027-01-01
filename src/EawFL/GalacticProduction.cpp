@@ -8,6 +8,7 @@
 #include "EawFL/EawCore.h"
 #include "EawFL/GalacticClock.h"
 #include "EawFL/GalacticConflicts.h"
+#include "EawFL/GalacticCorruption.h"
 #include "EawFL/GalacticEconomy.h"
 #include "EawFL/GalacticFleets.h"
 #include "EawFL/GalacticScoring.h"
@@ -741,7 +742,7 @@ bool ReductionApplies(FocDatabase::Node uAbility, Object uType)
 
 bool Intimidated(unsigned int uPlanet)
 {
-    return GalacticSim::Start().akPlanets[uPlanet].iCorruption == kIntimidation;
+    return GalacticCorruption::Current(uPlanet) == kIntimidation;
 }
 
 bool AbilityEnabled(FocDatabase::Node uAbility)
@@ -844,7 +845,7 @@ float CorruptionMultiplier(int iPlayer, unsigned int uPlanet, const char* pcTag)
     }
     float afValues[2] = {1.0f, 1.0f};
     const unsigned int uValues = FocDatabase::GetFloatList(uFaction, pcTag, afValues, 2);
-    const bool bCorrupted = GalacticSim::Start().akPlanets[uPlanet].iCorruption != -1;
+    const bool bCorrupted = GalacticCorruption::Corrupted(uPlanet);
     const unsigned int uIndex = bCorrupted ? 1u : 0u;
     const float fValue = uIndex < uValues ? afValues[uIndex] : 1.0f;
     return fValue == fValue ? fValue : 1.0f;
@@ -1044,7 +1045,8 @@ Gate Check(const Request& kRequest)
         return GalacticProduction::kGateTech;
     }
     if (GalacticProduction::Locked(iPlayer, uType) ||
-        (FocDatabase::GetBool(uType, "Build_Initially_Locked", false) && !GalacticProduction::Unlocked(iPlayer, uType)))
+        (FocDatabase::GetBool(uType, "Build_Initially_Locked", false) && !GalacticProduction::Unlocked(iPlayer, uType) &&
+         !GalacticCorruption::BuildUnlocked(iPlayer, uType)))
     {
         return GalacticProduction::kGateTech;
     }

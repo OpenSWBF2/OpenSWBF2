@@ -16,6 +16,8 @@
 #include "EawFL/FocAlo.h"
 #include "EawFL/FocDatabase.h"
 #include "EawFL/FocNumbers.h"
+#include "EawFL/GalacticAbilities.h"
+#include "EawFL/GalacticCovert.h"
 #include "EawFL/GalacticProduction.h"
 #include "EawFL/GalacticSim.h"
 #include "EawFL/GalacticTech.h"
@@ -189,9 +191,15 @@ int siFrame;
 float sfShift;
 int siPlayer = -1;
 unsigned int suHero;
+unsigned int suOffer;
 bool sbHero;
 unsigned int suOfferSeen;
 unsigned int suPlanet;
+bool sbNeutralize;
+unsigned int suNeutralizeSeen;
+unsigned int sauKey[GalacticTech::kMaxSliceRows];
+unsigned int suNeutralizeOptions;
+unsigned int suNeutralizeValid;
 unsigned int suDrawWidth;
 unsigned int suDrawHeight;
 
@@ -408,7 +416,7 @@ void Lines()
 {
     suLines = 0;
     wchar_t acText[kLineText];
-    LocalizedCopy("TEXT_SLICE_DIALOG_TITLE", acText, kLineText);
+    LocalizedCopy(sbNeutralize ? "TEXT_NEUTRALIZE_HERO_DIALOG_TITLE" : "TEXT_SLICE_DIALOG_TITLE", acText, kLineText);
     TextAt(spcTitle, acText, 0);
     FocUi::SetText(FindSlice(spcTitle), acText);
     const float afWhite[3] = { 1.0f, 1.0f, 1.0f };
@@ -455,7 +463,8 @@ void Lines()
         const float fStep = _finite(afSize[1]) ? (float)JsMath::Trunc(afSize[1]) : 0.0f;
         wchar_t acDescription[kMaxDescription + 2];
         const unsigned int uLength =
-            LocalizedCopy("TEXT_SLICE_DIALOG_DESCRIPTION", acDescription, sizeof(acDescription) / sizeof(wchar_t));
+            LocalizedCopy(sbNeutralize ? "TEXT_NEUTRALIZE_HERO_DIALOG_DESCRIPTION" : "TEXT_SLICE_DIALOG_DESCRIPTION",
+                          acDescription, sizeof(acDescription) / sizeof(wchar_t));
         FocUi::SetText(siHero, acDescription);
         if (uLength <= kMaxDescription)
         {
@@ -755,11 +764,24 @@ void PlaceShifted()
     FocUi::Place(RedRenderer::m_d3dpp.BackBufferWidth, RedRenderer::m_d3dpp.BackBufferHeight);
 }
 
+bool RowUsable(unsigned int i, int iPlayer)
+{
+    if (!sbNeutralize)
+    {
+        return GalacticTech::SliceUsable(sakRows[i], iPlayer);
+    }
+    const double dCredits = iPlayer >= 0 && (unsigned int)iPlayer < GalacticSim::Players()
+                                ? (double)GalacticSim::Player((unsigned int)iPlayer).fCredits
+                                : 0.0;
+    return GalacticCovert::RowLive(iPlayer, GalacticAbilities::kNeutralize, sauKey[i]) &&
+           JsMath::Trunc(dCredits + 0.5) >= JsMath::Trunc((double)sakRows[i].fCost + 0.5);
+}
+
 void RefreshUsable()
 {
     for (unsigned int i = 0; i < suRows; ++i)
     {
-        const bool bUsable = GalacticTech::SliceUsable(sakRows[i], siPlayer);
+        const bool bUsable = RowUsable(i, siPlayer);
         if (bUsable != sabUsable[i])
         {
             sabUsable[i] = bUsable;
@@ -782,6 +804,11 @@ bool Open(int iPlayer, const GalacticTech::SliceOption* pRows, unsigned int uRow
             suSlots, uRows);
         return false;
     }
+    if (FocUi::PanelBlocked())
+    {
+        LOG(LogEaw, Inform, "focui slice: not opened, another covert panel or the map is open");
+        return false;
+    }
     suRows = uRows < suSlots ? uRows : suSlots;
     memcpy(sakRows, pRows, suRows * sizeof(sakRows[0]));
     siPlayer = iPlayer;
@@ -792,7 +819,7 @@ bool Open(int iPlayer, const GalacticTech::SliceOption* pRows, unsigned int uRow
     acRows[0] = 0;
     for (unsigned int i = 0; i < suRows; ++i)
     {
-        sabUsable[i] = GalacticTech::SliceUsable(sakRows[i], iPlayer);
+        sabUsable[i] = RowUsable(i, iPlayer);
         char acIcon[96];
         FocNumbers::Trim(FocDatabase::Get(sakRows[i].uType, "Icon_Name"), acIcon, sizeof(acIcon));
         FocUiStyle::LoadArtIcon(skArt, acIcon[0] ? acIcon : "i_button_temporary.tga", &sakRowIcons[i]);
@@ -810,9 +837,49 @@ bool Open(int iPlayer, const GalacticTech::SliceOption* pRows, unsigned int uRow
     sbDirty = true;
     PlaceShifted();
     ShowWidgets();
-    LOG(LogEaw, Inform, "focui slice: open for player %d, %u rows, frame_ALT%d of %d, shift %g, columns %u:%s",
-        iPlayer, suRows, siFrame, siLastFrame, sfShift, suColumns, acRows);
+    LOG(LogEaw, Inform, "focui slice: open %s for player %d, %u rows, frame_ALT%d of %d, shift %g, columns %u:%s",
+        sbNeutralize ? "neutralize" : "slice", iPlayer, suRows, siFrame, siLastFrame, sfShift, suColumns, acRows);
     return true;
+}
+
+void OpenNeutralize(const GalacticCovert::NeutralizeOffer& kOffer)
+{
+    GalacticTech::SliceOption akRows[GalacticCovert::kMaxNeutralizeRows];
+    unsigned int uShown = 0;
+    for (unsigned int r = 0; r < kOffer.uRows; ++r)
+    {
+        const GalacticCovert::NeutralizeRow& k = kOffer.akRows[r];
+        LOG(LogEaw, Inform, "neutralize: option %u %s price %.9g absences %.9g %.9g %s%s", r, FocDatabase::Name(k.uType),
+            k.fPrice, k.fActorAbsence, k.fTargetAbsence, k.bValid ? "valid" : "invalid: ",
+            k.bValid ? "" : (k.pcWhy ? k.pcWhy : ""));
+        if (k.bValid && uShown < suSlots)
+        {
+            akRows[uShown].uType = k.uType;
+            akRows[uShown].fCost = k.fPrice;
+            akRows[uShown].fChance = 1.0f;
+            sauKey[uShown++] = r;
+        }
+    }
+    LOG(LogEaw, Inform, "neutralize: panel %s options %u valid %u", GalacticSim::PlanetName(kOffer.uPlanet),
+        kOffer.uRows, uShown);
+    if (!uShown)
+    {
+        LOG(LogEaw, Inform, "neutralize: offer %u has no valid option, no panel", kOffer.uSerial);
+        return;
+    }
+    sbNeutralize = true;
+    if (!Open(GalacticSim::Local(), akRows, uShown))
+    {
+        sbNeutralize = false;
+        LOG(LogEaw, Warning, "neutralize: offer %u could not be shown, it stays open with no panel", kOffer.uSerial);
+        return;
+    }
+    sbHero = true;
+    suHero = kOffer.uActor;
+    suOffer = kOffer.uSerial;
+    suPlanet = kOffer.uPlanet;
+    suNeutralizeOptions = kOffer.uRows;
+    suNeutralizeValid = uShown;
 }
 }
 
@@ -1137,19 +1204,39 @@ void FocUiSlice::Release()
     sbDirty = false;
     sbHero = false;
     suOfferSeen = 0;
+    sbNeutralize = false;
+    suNeutralizeSeen = 0;
+    suNeutralizeOptions = suNeutralizeValid = 0;
     siPlayer = -1;
     suDrawWidth = suDrawHeight = 0;
 }
 
 void FocUiSlice::Update()
 {
-    const GalacticTech::SliceOffer* const pOffer = GalacticSim::Running() ? GalacticTech::Offer(GalacticSim::Local()) : 0;
-    if (!pOffer || pOffer->uSerial == suOfferSeen || sbOpen)
+    if (sbOpen && (sbHero ? !GalacticAbilities::OfferLive(siPlayer, suHero, suOffer)
+                          : GalacticSim::Planet(suPlanet).bDestroyed))
+    {
+        LOG(LogEaw, Inform, "focui slice: closed, offer %u is stale", sbHero ? suOffer : 0);
+        Close();
+    }
+    if (sbOpen)
+    {
+        RefreshUsable();
+    }
+    const GalacticCovert::NeutralizeOffer* const pNeutralize =
+        GalacticSim::Running() ? GalacticCovert::NeutralizeOfferOf(GalacticSim::Local()) : 0;
+    if (pNeutralize && pNeutralize->uSerial != suNeutralizeSeen && !FocUi::PanelBlocked())
+    {
+        suNeutralizeSeen = pNeutralize->uSerial;
+        OpenNeutralize(*pNeutralize);
+    }
+    const GalacticTech::SliceOffer* const pOffer = GalacticSim::Running() ? GalacticTech::OfferOf(GalacticSim::Local()) : 0;
+    if (!pOffer || pOffer->uSerial == suOfferSeen || FocUi::PanelBlocked())
     {
         return;
     }
     suOfferSeen = pOffer->uSerial;
-    LOG(LogEaw, Inform, "focui slice: offer %u opens for hero %u at %s", pOffer->uSerial, pOffer->uHero,
+    LOG(LogEaw, Inform, "focui slice: offer %u opens for hero %u at %s", pOffer->uSerial, pOffer->uActor,
         GalacticSim::PlanetName(pOffer->uPlanet));
     if (!Open(GalacticSim::Local(), pOffer->akRows, pOffer->uRows))
     {
@@ -1157,7 +1244,8 @@ void FocUiSlice::Update()
         return;
     }
     sbHero = true;
-    suHero = pOffer->uHero;
+    suHero = pOffer->uActor;
+    suOffer = pOffer->uSerial;
     suPlanet = pOffer->uPlanet;
 }
 
@@ -1191,7 +1279,8 @@ void FocUiSlice::Close()
     sbOpen = false;
     suRows = 0;
     ShowWidgets();
-    LOG(LogEaw, Inform, "focui slice: closed");
+    LOG(LogEaw, Inform, "focui slice: closed%s", sbNeutralize ? " (neutralize)" : "");
+    sbNeutralize = false;
 }
 
 bool FocUiSlice::IsOpen()
@@ -1205,7 +1294,6 @@ void FocUiSlice::Draw(unsigned int uWidth, unsigned int uHeight)
     {
         return;
     }
-    RefreshUsable();
     if (sbDirty || uWidth != suDrawWidth || uHeight != suDrawHeight)
     {
         suDrawWidth = uWidth;
@@ -1271,6 +1359,10 @@ bool FocUiSlice::HitTest(int iX, int iY, int iButton, int* piWidget, bool* pbHan
         *piWidget = siClose;
         *pbHandled = true;
         Close();
+        if (sbHero)
+        {
+            FocUi::AnswerOffer(GalacticSim::kCmdAbilityCancel, suHero, suOffer, 0);
+        }
         return true;
     }
     for (unsigned int i = 0; i < suRows && i < suSlots; ++i)
@@ -1285,23 +1377,12 @@ bool FocUiSlice::HitTest(int iX, int iY, int iButton, int* piWidget, bool* pbHan
                 return true;
             }
             const GalacticTech::SliceOption kRow = sakRows[i];
-            const bool bHero = sbHero;
-            const unsigned int uHero = suHero;
-            const unsigned int uPlanet = suPlanet;
-            LOG(LogEaw, Inform, "focui slice: chose row %u %s", i, FocDatabase::Name(kRow.uType));
+            const int iChoice = sbNeutralize ? (int)sauKey[i] : (int)i;
+            LOG(LogEaw, Inform, "focui slice: chose row %u %s choice %d", i, FocDatabase::Name(kRow.uType), iChoice);
             Close();
-            if (bHero)
+            if (sbHero)
             {
-                GalacticSim::Command kCommand = {};
-                kCommand.uKind = GalacticSim::kCmdAbilityExecute;
-                kCommand.aiArg[0] = (int)uHero;
-                kCommand.aiArg[1] = (int)uPlanet;
-                kCommand.aiArg[2] = (int)i;
-                kCommand.aiArg[3] = GalacticSim::Local();
-                if (!GalacticSim::Push(kCommand))
-                {
-                    LOG(LogEaw, Warning, "focui slice: the command queue refused the slice choice");
-                }
+                FocUi::AnswerOffer(GalacticSim::kCmdAbilityExecute, suHero, suOffer, (unsigned int)iChoice);
             }
             return true;
         }
@@ -1331,6 +1412,15 @@ int FocUiSlice::HoverRow(int iX, int iY, int* piWidget)
         }
     }
     return -1;
+}
+
+bool FocUiSlice::NeutralizeState(unsigned int* puPlanet, unsigned int* puOptions, unsigned int* puShown)
+{
+    const bool bOpen = sbOpen && sbNeutralize;
+    *puPlanet = suPlanet;
+    *puOptions = bOpen ? suNeutralizeOptions : 0;
+    *puShown = bOpen ? suRows : 0;
+    return bOpen;
 }
 
 unsigned int FocUiSlice::Rows()

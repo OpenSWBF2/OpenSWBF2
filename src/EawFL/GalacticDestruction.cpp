@@ -2,11 +2,12 @@
 
 #include "EawFL/EawCore.h"
 #include "EawFL/FocNumbers.h"
+#include "EawFL/GalacticAbilities.h"
 #include "EawFL/GalacticAutoResolve.h"
 #include "EawFL/GalacticClock.h"
+#include "EawFL/GalacticCorruption.h"
 #include "EawFL/GalacticFleets.h"
 #include "EawFL/GalacticFog.h"
-#include "EawFL/GalacticHeroes.h"
 #include "EawFL/GalacticPaths.h"
 #include "EawFL/GalacticProduction.h"
 #include "EawFL/GalacticSim.h"
@@ -16,16 +17,10 @@
 namespace
 {
 using FocDatabase::Object;
+using GalacticSim::FactionOf;
 using GalacticTypes::SameName;
 
 const unsigned int kLeaderFrames = 30;
-
-Object FactionOf(int iPlayer)
-{
-    return iPlayer >= 0 && (unsigned int)iPlayer < GalacticSim::Players()
-               ? GalacticSim::Player((unsigned int)iPlayer).uFaction
-               : FocDatabase::kNone;
-}
 
 bool AlliedPlayers(int iA, int iB)
 {
@@ -134,11 +129,7 @@ void DestroyTransports(unsigned int uPlanet)
         {
             continue;
         }
-        if (GalacticAutoResolve::NamedHero(kObject.uType))
-        {
-            GalacticHeroes::Schedule(i, uPlanet, 0.0f, -1);
-        }
-        Remove(i, uPlanet);
+        GalacticAbilities::Consume(i, uPlanet, 0.0f, -1, GalacticAutoResolve::NamedHero(kObject.uType));
     }
 }
 
@@ -274,8 +265,14 @@ void GalacticDestruction::DestroyPlanet(unsigned int uPlanet, int iActor)
         return;
     }
     EawLog("galactic event story_planet_destroyed %s", GalacticSim::PlanetName(uPlanet));
+    if (GalacticCorruption::SiphonTo(uPlanet) >= 0)
+    {
+        EawLog("galactic siphon ended %s by ruins", GalacticSim::PlanetName(uPlanet));
+        GalacticCorruption::ClearSiphon(uPlanet);
+    }
     DestroyTransports(uPlanet);
     ClearGround(uPlanet);
+    GalacticCorruption::Ruin(uPlanet);
     GalacticFog::RemoveSourcesOf(GalacticFog::kPlanetSource | uPlanet);
     GalacticSim::EditPlanet(uPlanet).bDestroyed = true;
     GalacticProduction::RefreshTechPrice(uPlanet, false, true);

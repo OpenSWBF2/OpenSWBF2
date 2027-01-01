@@ -5,15 +5,25 @@
 #include "EawFL/EawCore.h"
 #include "EawFL/FocNumbers.h"
 #include "EawFL/GalacticClock.h"
+#include "EawFL/GalacticCorruption.h"
+#include "EawFL/GalacticCovert.h"
 #include "EawFL/GalacticFleets.h"
 #include "EawFL/GalacticFog.h"
+#include "EawFL/GalacticHeroes.h"
+#include "EawFL/GalacticMarket.h"
+#include "EawFL/GalacticPolitics.h"
+#include "EawFL/GalacticScoring.h"
 #include "EawFL/GalacticTech.h"
 #include "EawFL/GalacticTypes.h"
+#include "EawFL/GalacticVictory.h"
 
 namespace
 {
 using FocDatabase::kNone;
 using FocDatabase::Object;
+using GalacticSim::FactionOf;
+using GalacticSim::HeldType;
+using GalacticSim::Live;
 using GalacticSim::PlanetName;
 using GalacticSim::PlayerName;
 using GalacticTypes::SameName;
@@ -25,30 +35,28 @@ struct Kind
     const char* pcTag;
     const char* pcNames;
     const char* pcText;
-    bool bLater;
 };
 
 const Kind kakKinds[] = {
     {GalacticAbilities::kDestroy, "destroy_planet", "Planet_Destruction_Ability", "Activated_Destroy_Planet_Ability_Names",
-     "TEXT_TOOLTIP_ABILITY_DESTROY_PLANET_NAME", false},
-    {GalacticAbilities::kSlice, "slice", "Slicer_Ability", "Activated_Slice_Ability_Names", "TEXT_ABILITY_SLOT_SLICE",
-     false},
+     "TEXT_TOOLTIP_ABILITY_DESTROY_PLANET_NAME"},
+    {GalacticAbilities::kSlice, "slice", "Slicer_Ability", "Activated_Slice_Ability_Names", "TEXT_ABILITY_SLOT_SLICE"},
     {GalacticAbilities::kBlackMarket, "black_market", "Black_Market_Ability", "Activated_Black_Market_Ability_Names",
-     "TEXT_ABILITY_SLOT_BLACK_MARKET", true},
+     "TEXT_ABILITY_SLOT_BLACK_MARKET"},
     {GalacticAbilities::kSabotage, "sabotage", "Galactic_Sabotage_Ability", "Activated_Sabotage_Ability_Names",
-     "TEXT_ABILITY_SLOT_SABOTAGE", true},
+     "TEXT_ABILITY_SLOT_SABOTAGE"},
     {GalacticAbilities::kSpy, "spy", "System_Spy_Ability", "Activated_System_Spy_Ability_Names",
-     "TEXT_ABILITY_SLOT_SPY", false},
+     "TEXT_ABILITY_SLOT_SPY"},
     {GalacticAbilities::kNeutralize, "neutralize", "Neutralize_Hero_Ability", "Activated_Neutralize_Hero_Ability_Names",
-     "TEXT_ABILITY_SLOT_NEUTRALIZE_HERO", true},
+     "TEXT_ABILITY_SLOT_NEUTRALIZE_HERO"},
     {GalacticAbilities::kSiphon, "siphon", "Siphon_Credits_Ability", "Activated_Siphon_Credits_Ability_Names",
-     "TEXT_ABILITY_SLOT_SIPHON_CREDITS", true},
+     "TEXT_ABILITY_SLOT_SIPHON_CREDITS"},
     {GalacticAbilities::kCorrupt, "corrupt", "Corruption_Ability", "Activated_Corrupt_Planet_Ability_Names",
-     "TEXT_ABILITY_SLOT_CORRUPT_PLANET", true},
+     "TEXT_ABILITY_SLOT_CORRUPT_PLANET"},
     {GalacticAbilities::kRemove, "remove_corruption", "Remove_Corruption_Ability",
-     "Activated_Remove_Corruption_Ability_Names", "TEXT_ABILITY_SLOT_REMOVE_CORRUPTION", true},
+     "Activated_Remove_Corruption_Ability_Names", "TEXT_ABILITY_SLOT_REMOVE_CORRUPTION"},
     {GalacticAbilities::kHack, "hack", "Hack_Super_Weapon_Ability", "Activated_Hack_Super_Weapon_Ability_Names",
-     "TEXT_ABILITY_SLOT_HACK_SUPER_WEAPON", true},
+     "TEXT_ABILITY_SLOT_HACK_SUPER_WEAPON"},
 };
 
 const unsigned int kKinds = sizeof(kakKinds) / sizeof(kakKinds[0]);
@@ -58,6 +66,14 @@ struct State
     GalacticAbilities::Profile akProfiles[GalacticAbilities::kMaxProfiles];
     unsigned int uProfiles;
     GalacticAbilities::Result akResults[GalacticAbilities::kMaxResults];
+    unsigned int uSerial;
+    unsigned int uOffers;
+};
+
+struct Offer
+{
+    unsigned int uCode;
+    unsigned int uPlanet;
     unsigned int uSerial;
 };
 
@@ -94,18 +110,6 @@ bool Listed(const char* pcConstant, const char* pcName)
         return !bFound;
     });
     return bFound;
-}
-
-Object ActorType(const GalacticSim::SimObject& kObject)
-{
-    return kObject.uCarries != kNone ? kObject.uCarries : kObject.uType;
-}
-
-Object FactionOf(int iPlayer)
-{
-    return iPlayer >= 0 && (unsigned int)iPlayer < GalacticSim::Players()
-               ? GalacticSim::Player((unsigned int)iPlayer).uFaction
-               : kNone;
 }
 
 void AddProfiles(Object uType)
@@ -161,11 +165,6 @@ bool Refused(unsigned int uObject, unsigned int uCode, unsigned int uPlanet, con
     return false;
 }
 
-bool Live(unsigned int uObject)
-{
-    return uObject < GalacticSim::Objects() && GalacticSim::ObjectAt(uObject).bAlive;
-}
-
 GalacticAbilities::Result* NewResult(unsigned int uObject, unsigned int uPlanet, unsigned int uCode)
 {
     const GalacticSim::SimObject& kObject = GalacticSim::ObjectAt(uObject);
@@ -173,7 +172,7 @@ GalacticAbilities::Result* NewResult(unsigned int uObject, unsigned int uPlanet,
     memset(&r, 0, sizeof(r));
     r.uSerial = ++spState->uSerial;
     r.uActor = uObject;
-    r.uType = ActorType(kObject);
+    r.uType = HeldType(kObject);
     r.iOwner = kObject.iOwner;
     r.uPlanet = uPlanet;
     r.uCode = uCode;
@@ -181,24 +180,10 @@ GalacticAbilities::Result* NewResult(unsigned int uObject, unsigned int uPlanet,
     return &r;
 }
 
-void Consume(unsigned int uObject, unsigned int uPlanet)
-{
-    GalacticSim::SimObject& kObject = GalacticSim::EditObject(uObject);
-    kObject.bAlive = false;
-    GalacticSim::DropLayout(uObject);
-    if (kObject.uFleet != GalacticFleets::kNoFleet)
-    {
-        GalacticFleets::Remove(kObject.uFleet, uObject);
-        GalacticFleets::Sweep();
-    }
-    EawLog("galactic ability consumed %u %s owner %s planet %s", uObject, FocDatabase::Name(kObject.uType),
-           PlayerName(kObject.iOwner), PlanetName(uPlanet));
-}
-
 bool ExecuteSpy(unsigned int uObject, unsigned int uPlanet)
 {
     const GalacticSim::SimObject& kObject = GalacticSim::ObjectAt(uObject);
-    const GalacticAbilities::Profile* const p = GalacticAbilities::ProfileOf(ActorType(kObject), GalacticAbilities::kSpy);
+    const GalacticAbilities::Profile* const p = GalacticAbilities::ProfileOf(HeldType(kObject), GalacticAbilities::kSpy);
     unsigned int uExpiry = 0;
     if (!p || !GalacticFog::ExpiryFrame(p->fSeconds, GalacticClock::ModeFrame(), &uExpiry))
     {
@@ -213,13 +198,81 @@ bool ExecuteSpy(unsigned int uObject, unsigned int uPlanet)
            pResult->uFrame, uExpiry, pResult->bSuccess ? "added" : "refused");
     if (pResult->bSuccess && p->bDespawn)
     {
-        Consume(uObject, uPlanet);
+        GalacticAbilities::Consume(uObject, uPlanet, 0.0f, -1, true, false);
     }
     GalacticSim::Emit("ability");
     return pResult->bSuccess;
 }
 
-bool Dispatch(int iSender, unsigned int uObject, unsigned int uPlanet, unsigned int uCode)
+Offer OpenOffer(int iPlayer, unsigned int uObject, unsigned int uSkip)
+{
+    Offer kOpen = {GalacticAbilities::kNoCode, GalacticFleets::kNoPlanet, 0};
+    const auto fnTake = [&](unsigned int uCode, const auto* pOffer) {
+        if (kOpen.uCode == GalacticAbilities::kNoCode && uCode != uSkip && pOffer && pOffer->uActor == uObject)
+        {
+            kOpen = {uCode, pOffer->uPlanet, pOffer->uSerial};
+        }
+    };
+    fnTake(GalacticAbilities::kCorrupt, GalacticCorruption::OfferOf(iPlayer));
+    fnTake(GalacticAbilities::kSabotage, GalacticCovert::OfferOf(iPlayer));
+    fnTake(GalacticAbilities::kNeutralize, GalacticCovert::NeutralizeOfferOf(iPlayer));
+    fnTake(GalacticAbilities::kBlackMarket, GalacticMarket::OfferOf(iPlayer));
+    fnTake(GalacticAbilities::kHack, GalacticCovert::HackOfferOf(iPlayer));
+    fnTake(GalacticAbilities::kSlice, GalacticTech::OfferOf(iPlayer));
+    return kOpen;
+}
+
+void CloseOffer(int iPlayer, unsigned int uCode)
+{
+    if (uCode == GalacticAbilities::kCorrupt)
+    {
+        GalacticCorruption::CloseOffer(iPlayer);
+    }
+    else if (uCode == GalacticAbilities::kBlackMarket)
+    {
+        GalacticMarket::CloseOffer(iPlayer);
+    }
+    else if (uCode == GalacticAbilities::kSlice)
+    {
+        GalacticTech::CloseOffer(iPlayer);
+    }
+    else
+    {
+        GalacticCovert::CloseOffer(iPlayer, uCode);
+    }
+}
+
+void CloseReplaced(int iPlayer, unsigned int uObject, unsigned int uKeep)
+{
+    for (Offer k = OpenOffer(iPlayer, uObject, uKeep); k.uCode != GalacticAbilities::kNoCode;
+         k = OpenOffer(iPlayer, uObject, uKeep))
+    {
+        EawLog("galactic ability offer %u closed %u %s: replaced by %s", k.uSerial, uObject,
+               GalacticAbilities::CodeName(k.uCode), GalacticAbilities::CodeName(uKeep));
+        CloseOffer(iPlayer, k.uCode);
+    }
+}
+
+bool FindOffer(const GalacticSim::Command& kCommand, Offer* pOut)
+{
+    const int iSender = kCommand.aiArg[3];
+    const unsigned int uObject = (unsigned int)kCommand.aiArg[0];
+    const unsigned int uSerial = (unsigned int)kCommand.aiArg[1];
+    if (!GalacticSim::ValidPlayer(iSender) || !Live(uObject) || GalacticSim::ObjectAt(uObject).iOwner != iSender)
+    {
+        return Refused(uObject, GalacticAbilities::kNoCode, GalacticFleets::kNoPlanet,
+                       "the sender owns no such live actor");
+    }
+    *pOut = OpenOffer(iSender, uObject, GalacticAbilities::kNoCode);
+    if (!uSerial || pOut->uSerial != uSerial)
+    {
+        EawLog("galactic ability offer %u of actor %u is stale or closed", uSerial, uObject);
+        return false;
+    }
+    return true;
+}
+
+bool Perform(int iSender, unsigned int uObject, unsigned int uPlanet, unsigned int uCode)
 {
     switch (uCode)
     {
@@ -227,9 +280,33 @@ bool Dispatch(int iSender, unsigned int uObject, unsigned int uPlanet, unsigned 
         return ExecuteSpy(uObject, uPlanet);
     case GalacticAbilities::kSlice:
         return GalacticTech::Prepare(iSender, uObject, uPlanet);
+    case GalacticAbilities::kCorrupt:
+        return GalacticCorruption::PrepareCorruption(iSender, uObject, uPlanet);
+    case GalacticAbilities::kRemove:
+        return GalacticCorruption::ExecuteRemoval(iSender, uObject, uPlanet);
+    case GalacticAbilities::kSiphon:
+        return GalacticCovert::ExecuteSiphon(iSender, uObject, uPlanet);
+    case GalacticAbilities::kSabotage:
+        return GalacticCovert::PrepareSabotage(iSender, uObject, uPlanet);
+    case GalacticAbilities::kNeutralize:
+        return GalacticCovert::PrepareNeutralize(iSender, uObject, uPlanet);
+    case GalacticAbilities::kBlackMarket:
+        return GalacticMarket::Prepare(iSender, uObject, uPlanet);
+    case GalacticAbilities::kHack:
+        return GalacticCovert::PrepareHack(iSender, uObject, uPlanet);
     default:
         return Refused(uObject, uCode, uPlanet, "no execute path");
     }
+}
+
+bool Dispatch(int iSender, unsigned int uObject, unsigned int uPlanet, unsigned int uCode)
+{
+    if (!Perform(iSender, uObject, uPlanet, uCode))
+    {
+        return false;
+    }
+    CloseReplaced(iSender, uObject, uCode);
+    return true;
 }
 
 bool HeroFlag(Object uType)
@@ -237,6 +314,95 @@ bool HeroFlag(Object uType)
     return uType != kNone &&
            (FocDatabase::GetBool(uType, "Is_Named_Hero", false) || FocDatabase::GetBool(uType, "Is_Generic_Hero", false));
 }
+
+bool Undiscovered(int iPlayer, unsigned int uCode, unsigned int uPlanet)
+{
+    const bool bGated = uCode == GalacticAbilities::kCorrupt || uCode == GalacticAbilities::kSabotage ||
+                        uCode == GalacticAbilities::kHack || uCode == GalacticAbilities::kSlice;
+    return bGated && GalacticSim::ValidPlayer(iPlayer) && GalacticSim::Player((unsigned int)iPlayer).bHuman &&
+           !GalacticFog::Discovered(uPlanet, iPlayer);
+}
+
+const char* CorruptSpot(unsigned int uObject, unsigned int uPlanet)
+{
+    const GalacticSim::SimPlanet& kPlanet = GalacticSim::Planet(uPlanet);
+    const int iOwner = kPlanet.iOwner;
+    const Object uFaction = FactionOf(iOwner);
+    bool bChoices = false;
+    for (unsigned int i = 0; i < GalacticCorruption::kSlots && !bChoices; ++i)
+    {
+        const GalacticCorruption::Slot* const pSlot = GalacticCorruption::SlotOf(uPlanet, i);
+        bChoices = pSlot && pSlot->iType != GalacticCorruption::kNone;
+    }
+    if (iOwner < 0 || uFaction == kNone)
+    {
+        return "the planet has no owner";
+    }
+    if (kPlanet.bDestroyed)
+    {
+        return "the planet is destroyed";
+    }
+    if (!FocDatabase::GetBool(kPlanet.uType, "Planet_Retains_Residual_Influence", true))
+    {
+        return "the planet keeps no residual influence";
+    }
+    if (FocDatabase::GetBool(uFaction, "Is_Neutral", false))
+    {
+        return "the owner is neutral";
+    }
+    const int iActor = GalacticSim::ObjectAt(uObject).iOwner;
+    if (iActor == iOwner || GalacticTypes::Allied(FactionOf(iActor), uFaction))
+    {
+        return "the planet is own or allied";
+    }
+    if (GalacticCorruption::Corrupted(uPlanet) || GalacticCorruption::Transitioning(uPlanet))
+    {
+        return "the planet is corrupted or in transition";
+    }
+    return bChoices ? 0 : "the planet has no corruption choice";
+}
+
+const char* RemoveSpot(unsigned int uObject, unsigned int uPlanet)
+{
+    if (!GalacticCorruption::Corrupted(uPlanet) || GalacticCorruption::Transitioning(uPlanet))
+    {
+        return "the planet is not corrupted or is in transition";
+    }
+    unsigned int uBy = 0;
+    return GalacticPolitics::Controller(uPlanet, &uBy) == GalacticSim::ObjectAt(uObject).iOwner
+               ? 0
+               : "the planet is not the actor's";
+}
+}
+
+bool GalacticAbilities::Consume(unsigned int uActor, unsigned int uPlanet, float fSeconds, int iKiller, bool bReturn,
+                                bool bDetach)
+{
+    GalacticSim::SimObject& kObject = GalacticSim::EditObject(uActor);
+    const Object uType = HeldType(kObject);
+    const bool bScheduled =
+        bReturn && IsHero(uType) && GalacticHeroes::Schedule(uActor, kObject.uPlanet, fSeconds, iKiller);
+    kObject.bAlive = false;
+    GalacticSim::DropLayout(uActor);
+    if (kObject.uFleet != GalacticFleets::kNoFleet)
+    {
+        GalacticFleets::Remove(kObject.uFleet, uActor);
+        GalacticFleets::Sweep();
+    }
+    if (bDetach)
+    {
+        GalacticFog::RemoveSourcesOf(uActor);
+    }
+    EawLog("galactic ability consumed %u %s owner %s planet %s", uActor, FocDatabase::Name(kObject.uType),
+           PlayerName(kObject.iOwner), PlanetName(uPlanet));
+    GalacticScoring::UnitDestroyed(uActor, kObject.uType, kObject.iOwner, iKiller, uPlanet);
+    if (bScheduled)
+    {
+        GalacticVictory::HeroLost(uActor, iKiller);
+    }
+    EawLog("galactic event story_defeat %s %s planet %s", FocDatabase::Name(kObject.uType), FocDatabase::Name(uType),
+           PlanetName(uPlanet));
+    return bScheduled;
 }
 
 bool GalacticAbilities::Begin()
@@ -340,6 +506,18 @@ const GalacticAbilities::Profile* GalacticAbilities::ProfileOf(Object uType, uns
     return pFound;
 }
 
+bool GalacticAbilities::HasProfile(Object uType)
+{
+    for (unsigned int i = 0; spState && uType != kNone && i < spState->uProfiles; ++i)
+    {
+        if (spState->akProfiles[i].uType == uType)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 bool GalacticAbilities::Enabled(unsigned int uObject, unsigned int uCode, unsigned int uPlanet, const char** ppcReason)
 {
     const char* pcWhy = 0;
@@ -356,13 +534,13 @@ bool GalacticAbilities::Enabled(unsigned int uObject, unsigned int uCode, unsign
     {
         pcWhy = "not an ability slot kind";
     }
-    else if (!ProfileOf(ActorType(GalacticSim::ObjectAt(uObject)), uCode))
+    else if (!ProfileOf(HeldType(GalacticSim::ObjectAt(uObject)), uCode))
     {
         pcWhy = "no enabled ground-activated ability of that kind";
     }
-    else if (pKind->bLater)
+    else if (Undiscovered(GalacticSim::ObjectAt(uObject).iOwner, uCode, uPlanet))
     {
-        pcWhy = "Phase 86.1";
+        pcWhy = "the planet is not discovered";
     }
     else if (uCode == kSpy)
     {
@@ -382,6 +560,34 @@ bool GalacticAbilities::Enabled(unsigned int uObject, unsigned int uCode, unsign
     {
         pcWhy = "nothing to slice there";
     }
+    else if (uCode == kCorrupt)
+    {
+        pcWhy = CorruptSpot(uObject, uPlanet);
+    }
+    else if (uCode == kRemove)
+    {
+        pcWhy = RemoveSpot(uObject, uPlanet);
+    }
+    else if (uCode == kSiphon)
+    {
+        pcWhy = GalacticCovert::SiphonSpot(uObject, uPlanet);
+    }
+    else if (uCode == kSabotage)
+    {
+        pcWhy = GalacticCovert::SabotageSpot(uObject, uPlanet);
+    }
+    else if (uCode == kNeutralize)
+    {
+        pcWhy = GalacticCovert::NeutralizeSpot(uObject, uPlanet);
+    }
+    else if (uCode == kBlackMarket)
+    {
+        pcWhy = GalacticMarket::Spot(uObject, uPlanet);
+    }
+    else if (uCode == kHack)
+    {
+        pcWhy = GalacticCovert::HackSpot(uObject, uPlanet);
+    }
     if (ppcReason)
     {
         *ppcReason = pcWhy ? pcWhy : "";
@@ -392,8 +598,6 @@ bool GalacticAbilities::Enabled(unsigned int uObject, unsigned int uCode, unsign
 unsigned int GalacticAbilities::SlotFor(unsigned int uObject, unsigned int uPlanet, bool* pbEnabled,
                                         const char** ppcReason)
 {
-    unsigned int uLocked = kNoCode;
-    const char* pcLocked = "";
     for (unsigned int k = 0; k < kKinds; ++k)
     {
         const char* pcWhy = "";
@@ -407,15 +611,10 @@ unsigned int GalacticAbilities::SlotFor(unsigned int uObject, unsigned int uPlan
             *ppcReason = "";
             return kakKinds[k].uCode;
         }
-        if (kakKinds[k].bLater && uLocked == kNoCode && strcmp(pcWhy, "Phase 86.1") == 0)
-        {
-            uLocked = kakKinds[k].uCode;
-            pcLocked = pcWhy;
-        }
     }
     *pbEnabled = false;
-    *ppcReason = pcLocked;
-    return uLocked;
+    *ppcReason = "";
+    return kNoCode;
 }
 
 bool GalacticAbilities::Prepare(const GalacticSim::Command& kCommand)
@@ -479,21 +678,71 @@ bool GalacticAbilities::Execute(const GalacticSim::Command& kCommand)
 {
     const int iSender = kCommand.aiArg[3];
     const unsigned int uObject = (unsigned int)kCommand.aiArg[0];
-    const unsigned int uPlanet = (unsigned int)kCommand.aiArg[1];
+    const int iChoice = kCommand.aiArg[2];
+    Offer kOffer;
     if (GalacticClock::Paused())
     {
-        return Refused(uObject, kSlice, uPlanet, "paused");
+        return Refused(uObject, kNoCode, GalacticFleets::kNoPlanet, "paused");
     }
-    if (!Live(uObject) || GalacticSim::ObjectAt(uObject).iOwner != iSender)
+    if (!FindOffer(kCommand, &kOffer))
     {
-        return Refused(uObject, kSlice, uPlanet, "the sender owns no such live actor");
+        return false;
+    }
+    switch (kOffer.uCode)
+    {
+    case kCorrupt:
+        return GalacticCorruption::ExecuteCorruption(iSender, uObject, kOffer.uPlanet, iChoice);
+    case kSabotage:
+        return GalacticCovert::ExecuteSabotage(iSender, uObject, kOffer.uPlanet, iChoice);
+    case kNeutralize:
+        return GalacticCovert::ExecuteNeutralize(iSender, uObject, kOffer.uPlanet, iChoice);
+    case kBlackMarket:
+        return GalacticMarket::Buy(iSender, uObject, kOffer.uPlanet, iChoice);
+    case kHack:
+        return GalacticCovert::ExecuteHack(iSender, uObject, kOffer.uPlanet, iChoice);
+    default:
+        break;
     }
     const char* pcWhy = "";
-    if (!Enabled(uObject, kSlice, uPlanet, &pcWhy))
+    if (!Enabled(uObject, kSlice, kOffer.uPlanet, &pcWhy))
     {
-        return Refused(uObject, kSlice, uPlanet, pcWhy);
+        return Refused(uObject, kSlice, kOffer.uPlanet, pcWhy);
     }
-    return GalacticTech::ExecuteSlice(iSender, uObject, uPlanet, (unsigned int)kCommand.aiArg[2]);
+    return GalacticTech::ExecuteSlice(iSender, uObject, kOffer.uPlanet, (unsigned int)iChoice);
+}
+
+bool GalacticAbilities::Cancel(const GalacticSim::Command& kCommand)
+{
+    Offer kOffer;
+    if (!FindOffer(kCommand, &kOffer))
+    {
+        return false;
+    }
+    CloseOffer(kCommand.aiArg[3], kOffer.uCode);
+    EawLog("galactic ability offer %u closed %d %s at %s: cancelled", kOffer.uSerial, kCommand.aiArg[0],
+           CodeName(kOffer.uCode), PlanetName(kOffer.uPlanet));
+    GalacticSim::Emit("ability_cancel");
+    return true;
+}
+
+bool GalacticAbilities::OfferLive(int iPlayer, unsigned int uActor, unsigned int uSerial)
+{
+    if (!Live(uActor) || GalacticSim::ObjectAt(uActor).iOwner != iPlayer)
+    {
+        return false;
+    }
+    const Offer kOffer = OpenOffer(iPlayer, uActor, kNoCode);
+    return uSerial && kOffer.uSerial == uSerial && !GalacticSim::Planet(kOffer.uPlanet).bDestroyed &&
+           GalacticCovert::AnyRowLive(iPlayer, kOffer.uCode);
+}
+
+unsigned int GalacticAbilities::NextOffer()
+{
+    if (!++spState->uOffers)
+    {
+        ++spState->uOffers;
+    }
+    return spState->uOffers;
 }
 
 void GalacticAbilities::Arrived(unsigned int uFleet, unsigned int uThere, unsigned int uPlanet, int iSpot)
@@ -528,6 +777,7 @@ void GalacticAbilities::Arrived(unsigned int uFleet, unsigned int uThere, unsign
         return;
     }
     EawLog("galactic ability arrive %u %s %s fleet %u", uObject, CodeName(uCode), PlanetName(uPlanet), uThere);
+    GalacticFog::RefreshFleetSpies(uThere);
     Dispatch(kFleet.iOwner, uObject, uPlanet, uCode);
 }
 

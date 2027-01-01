@@ -10,6 +10,7 @@ const unsigned int kNoPlanet = 0xFFFFFFFFu;
 const unsigned int kNoFleet = 0xFFFFFFFFu;
 const unsigned int kSlots = 3;
 const unsigned int kMaxArrivals = 256;
+const unsigned int kMaxBribes = 256;
 
 struct Fleet
 {
@@ -56,6 +57,17 @@ struct Arrival
     unsigned int uFrame;
 };
 
+struct Bribe
+{
+    unsigned int uFrame;
+    unsigned int uFleet;
+    int iPayer;
+    float fTotal;
+    unsigned int uRecipients;
+    int aiRecipient[FocCampaign::kMaxPlayers];
+    float afCredits[FocCampaign::kMaxPlayers];
+};
+
 bool Begin();
 void End();
 unsigned int Count();
@@ -75,6 +87,9 @@ unsigned int Next(unsigned int uObject);
 bool SlotTaken(int iOwner, unsigned int uPlanet, unsigned int uSlot);
 void LinkOrbit(unsigned int uFleet, unsigned int uPlanet, unsigned int uSlot);
 unsigned int Peak();
+float BribeQuote(unsigned int uFleet, const unsigned int* auPath, unsigned int uPath);
+unsigned int Bribes();
+const Bribe& BribeAt(unsigned int uIndex);
 bool Move(int iSender, unsigned int uFleet, unsigned int uTo, int iSlot, bool bAbility = false);
 bool MergeCmd(int iSender, int iInto, unsigned int uFrom, unsigned int uSlot);
 bool Transfer(int iSender, unsigned int uObject, int iTarget, unsigned int uSlot);

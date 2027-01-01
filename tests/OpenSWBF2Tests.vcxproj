@@ -253,6 +253,14 @@
       <Project>{FB9761BA-C926-4F38-9FFF-05A352FD4310}</Project>
       <LinkLibraryDependencies>true</LinkLibraryDependencies>
     </ProjectReference>
+    <ProjectReference Include="..\src\EawFL\EawFL.vcxproj">
+      <Project>{7D1D4A5D-3885-464D-B143-CD156E3E0EE8}</Project>
+      <LinkLibraryDependencies>true</LinkLibraryDependencies>
+    </ProjectReference>
+    <ProjectReference Include="..\src\PugiXmlFL\PugiXmlFL.vcxproj">
+      <Project>{E045B1C1-7946-4104-B42E-412FFBAD3948}</Project>
+      <LinkLibraryDependencies>true</LinkLibraryDependencies>
+    </ProjectReference>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <Import Project="..\OpenSWBF2.Shaders.props" />

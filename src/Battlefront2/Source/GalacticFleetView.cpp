@@ -1,6 +1,8 @@
 #include <algorithm>
 #include <math.h>
+#include <stdio.h>
 #include <string.h>
+#include <wchar.h>
 
 #include "GalacticFleetView.h"
 
@@ -19,6 +21,7 @@
 #include "EawFL/FocText.h"
 #include "EawFL/GalacticAbilities.h"
 #include "EawFL/GalacticClock.h"
+#include "EawFL/GalacticCorruption.h"
 #include "EawFL/GalacticDestruction.h"
 #include "EawFL/GalacticFleets.h"
 #include "EawFL/GalacticFog.h"
@@ -26,6 +29,7 @@
 #include "EawFL/GalacticProduction.h"
 #include "EawFL/GalacticSim.h"
 #include "EawFL/GalacticTypes.h"
+#include "EawFL/JsMath.h"
 #include "RedEngineFL/Graphics/PC/pcRedTexture.h"
 #include "RedEngineFL/Util/RedLog.h"
 
@@ -43,6 +47,7 @@ const unsigned int kShipsPerStack = 5;
 const char kAtlasKey[] = "Data\\Art\\Textures\\MT_COMMANDBAR.MTD";
 const char kStealthOverlay[] = "i_icon_stealth.tga";
 const char kRaidOverlay[] = "i_icon_raid.tga";
+const char kBribePlate[] = "I_bribe.tga";
 const char kSpecialComponent[] = "g_special_ability";
 
 struct Special
@@ -151,6 +156,7 @@ Stack skFleet;
 Stack skLand;
 Sprite skStealth;
 Sprite skRaid;
+Sprite skBribe;
 Sprite skSpecialFrame;
 Sprite skSpecialOver;
 float sfSpecialScale = 1.0f;
@@ -183,6 +189,16 @@ float safGuide[3];
 int siBandLogged = -1;
 RedTexture* spBandTexture;
 GalacticMaterial::PrimVertex sakBand[kMaxBandHops * 6];
+float sfBribe;
+float sfBribeLogged;
+int siBribeFleet = -1;
+RedTexture* spBribeText;
+GalacticText::Label skBribeLabel;
+GalacticText::Label skBribeValue;
+bool sbBribeLabel;
+bool sbBribeValue;
+float sfBribeBuilt = -1.0f;
+unsigned int suBribePixels;
 const float kLineWidth = 2.0f;
 struct Flight
 {
@@ -1094,6 +1110,115 @@ void DrawSpecials(const GalacticMath::Matrix& kScreen, float fUi)
     }
 }
 
+float StackBribe(unsigned int uFleet)
+{
+    const GalacticFleets::Fleet& kLead = GalacticFleets::At(uFleet);
+    float fTotal = GalacticFleets::BribeQuote(uFleet, sauBand, suBand);
+    for (unsigned int i = 0; i < suIcons; ++i)
+    {
+        const Icon& kIcon = spIcons[i];
+        bool bHolds = false;
+        for (unsigned int f = 0; f < kIcon.uFleets && !bHolds; ++f)
+        {
+            bHolds = kIcon.auFleets[f] == uFleet;
+        }
+        for (unsigned int f = 0; bHolds && f < kIcon.uFleets; ++f)
+        {
+            const unsigned int uOther = kIcon.auFleets[f];
+            const GalacticFleets::Fleet& kOther = GalacticFleets::At(uOther);
+            if (uOther != uFleet && kOther.bAlive && !kOther.bOnLeg && kOther.uMembers &&
+                kOther.iOwner == kLead.iOwner && kOther.uPlanet == kLead.uPlanet)
+            {
+                fTotal = JsMath::Fround(fTotal + GalacticFleets::BribeQuote(uOther, sauBand, suBand));
+            }
+        }
+        if (bHolds)
+        {
+            break;
+        }
+    }
+    return fTotal;
+}
+
+void BuildBribeText(float fTotal, unsigned int uPixels)
+{
+    sfBribeBuilt = fTotal;
+    suBribePixels = uPixels;
+    delete spBribeText;
+    spBribeText = 0;
+    sbBribeLabel = sbBribeValue = false;
+    if (!GalacticText::Begin())
+    {
+        return;
+    }
+    const float afWhite[3] = {1.0f, 1.0f, 1.0f};
+    unsigned int uLength = 0;
+    const wchar_t* const pcLabel = FocText::Find("TEXT_BRIBE_DISPLAY_TEXT", &uLength);
+    if (pcLabel)
+    {
+        sbBribeLabel = GalacticText::Add(pcLabel, uLength, "EmpireAtWar-Medium", uPixels, false, afWhite, &skBribeLabel);
+    }
+    wchar_t acValue[32];
+    const int iValue = swprintf(acValue, sizeof(acValue) / sizeof(acValue[0]), L"%.9g", fTotal);
+    sbBribeValue = iValue > 0 &&
+                   GalacticText::Add(acValue, (unsigned int)iValue, "EmpireAtWar-Medium", uPixels, false, afWhite,
+                                     &skBribeValue);
+    spBribeText = GalacticText::End();
+}
+
+void BribeLabel(const GalacticMath::Matrix& kScreen, const GalacticText::Label& kLabel, float fX, float fY, float fUi,
+                unsigned int uColor)
+{
+    const float fAtlas = (float)GalacticText::kAtlasSize;
+    const float afUv[4] = {kLabel.uX / fAtlas, kLabel.uY / fAtlas, (kLabel.uX + kLabel.uWidth) / fAtlas,
+                           (kLabel.uY + kLabel.uHeight) / fAtlas};
+    const float fW = (float)kLabel.uWidth;
+    const float fH = (float)kLabel.uHeight;
+    GalacticMaterial::PrimVertex akQuad[6];
+    GalacticMarkers::ScreenQuad(floorf(fX + fUi + 0.5f), floorf(fY + fUi - fH * 0.5f + 0.5f), fW, fH, afUv,
+                                GalacticMaterial::Color(0.0f, 0.0f, 0.0f, 0.8f), akQuad);
+    GalacticMaterial::DrawPrims(false, false, GalacticMaterial::PrimLinear, kScreen, spBribeText, akQuad, 2);
+    GalacticMarkers::ScreenQuad(floorf(fX + 0.5f), floorf(fY - fH * 0.5f + 0.5f), fW, fH, afUv, uColor, akQuad);
+    GalacticMaterial::DrawPrims(false, false, GalacticMaterial::PrimLinear, kScreen, spBribeText, akQuad, 2);
+}
+
+void DrawBribe(const GalacticMath::Matrix& kScreen, float fUi)
+{
+    if (siBandFleet < 0 || !(sfBribe > 0.0f))
+    {
+        return;
+    }
+    const unsigned int uPixels = (unsigned int)(7.0f * 1.6f * fUi + 0.5f);
+    if (sfBribe != sfBribeBuilt || uPixels != suBribePixels)
+    {
+        BuildBribeText(sfBribe, uPixels ? uPixels : 1u);
+    }
+    const float fW = skBribe.bHave ? skBribe.afSize[0] : 182.0f;
+    const float fH = skBribe.bHave ? skBribe.afSize[1] : 31.0f;
+    const float fCx = safMouse[0] + (fW * 0.5f + 20.0f) * fUi;
+    const float fPy = safMouse[1] + (fH * 0.5f + 20.0f - 7.0f) * fUi;
+    if (skBribe.bHave)
+    {
+        Quad(kScreen, skBribe, fCx - fW * fUi * 0.5f, safMouse[1] + 20.0f * fUi, fW * fUi, fH * fUi, 0xFFFFFFFFu);
+    }
+    if (!spBribeText)
+    {
+        return;
+    }
+    const int iLocal = GalacticSim::Local();
+    const bool bPay = iLocal >= 0 && (unsigned int)iLocal < GalacticSim::Players() &&
+                      GalacticSim::Player((unsigned int)iLocal).fCredits >= sfBribe;
+    if (sbBribeLabel)
+    {
+        BribeLabel(kScreen, skBribeLabel, fCx - 78.0f * fUi, fPy, fUi, GalacticMaterial::Color(64.0f / 255.0f, 1.0f, 64.0f / 255.0f, 1.0f));
+    }
+    if (sbBribeValue)
+    {
+        BribeLabel(kScreen, skBribeValue, fCx + 47.0f * fUi, fPy, fUi,
+                   bPay ? 0xFFFFFFFFu : GalacticMaterial::Color(1.0f, 0.0f, 0.0f, 1.0f));
+    }
+}
+
 void BuildSpots(const GalacticMath::Matrix& kViewProjection, unsigned int uWidth, unsigned int uHeight, float fUi,
                 const float* afSide)
 {
@@ -1553,6 +1678,11 @@ bool GalacticFleetView::Build()
     {
         LOG(LogEaw, Warning, "galactic fleet view: %s is not in %s", kStealthOverlay, kAtlasKey);
     }
+    if (!Find(kBribePlate, &skBribe))
+    {
+        LOG(LogEaw, Warning, "galactic fleet view: %s is not in %s, the bribe quote draws without its plate", kBribePlate,
+            kAtlasKey);
+    }
     if (!Find(kRaidOverlay, &skRaid))
     {
         LOG(LogEaw, Warning, "galactic fleet view: %s is not in %s", kRaidOverlay, kAtlasKey);
@@ -1651,6 +1781,11 @@ void GalacticFleetView::Release()
     spWidgets = 0;
     delete spSpecialText;
     spSpecialText = 0;
+    delete spBribeText;
+    spBribeText = 0;
+    sfBribeBuilt = -1.0f;
+    sfBribe = 0.0f;
+    siBribeFleet = -1;
     suSpecialTextHeight = 0;
     suWidgetPlanets = 0;
     suSpots = 0;
@@ -1978,6 +2113,7 @@ void GalacticFleetView::Draw(const GalacticMath::Matrix& kViewProjection, unsign
     DrawBand(kViewProjection);
     BuildSpecialText(uWidth, uHeight, fUi);
     DrawSpecials(kScreen, fUi);
+    DrawBribe(kScreen, fUi);
     RefreshWidgets();
     if (uSignature == suLogged)
     {
@@ -2024,8 +2160,10 @@ void GalacticFleetView::SetBand(int iFleet, float fX, float fY, int iPicked, uns
 {
     suBand = 0;
     sbGuide = false;
+    sfBribe = 0.0f;
     if (!BandFleetDocked(iFleet))
     {
+        siBribeFleet = -1;
         if (siBandFleet >= 0 && siBandLogged >= 0)
         {
             LOG(LogEaw, Inform, "galactic event drag_band fleet %d cleared", siBandFleet);
@@ -2051,6 +2189,10 @@ void GalacticFleetView::SetBand(int iFleet, float fX, float fY, int iPicked, uns
             suBand = GalacticPaths::HumanPath((unsigned int)iFleet, (unsigned int)iTarget, sauBand, kMaxBandHops);
         }
         iKey = 2 + iTarget * (int)(kMaxBandHops + 1) + (int)suBand;
+        if (suBand >= 2 && GalacticCorruption::Benefits(GalacticFleets::At((unsigned int)iFleet).iOwner))
+        {
+            sfBribe = StackBribe((unsigned int)iFleet);
+        }
     }
     else if (PlanePoint(GalacticScene::ViewProjection(), fX, fY, uWidth, uHeight, safGuide))
     {
@@ -2059,6 +2201,15 @@ void GalacticFleetView::SetBand(int iFleet, float fX, float fY, int iPicked, uns
         const float fMax = FocCampaign::MoveRange();
         sbGuide = sqrtf(fDx * fDx + fDy * fDy) < fMax;
         iKey = sbGuide ? 1 : 0;
+    }
+    if (iFleet != siBribeFleet || sfBribe != sfBribeLogged)
+    {
+        if (sfBribe > 0.0f || (iFleet == siBribeFleet && sfBribeLogged > 0.0f))
+        {
+            LOG(LogEaw, Inform, "bribe: quote %d %.9g", iFleet, sfBribe);
+        }
+        siBribeFleet = iFleet;
+        sfBribeLogged = sfBribe;
     }
     if (iKey == siBandLogged)
     {

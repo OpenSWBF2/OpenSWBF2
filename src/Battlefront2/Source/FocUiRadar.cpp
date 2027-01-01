@@ -378,7 +378,8 @@ void UpdateView(float fSeconds)
         skView.afCentre[0] = NativeRound(afOrigin[0] + afAt[0]) + 0.5f;
         skView.afCentre[1] = NativeRound(afOrigin[1] + afAt[1]) + 0.5f;
     }
-    skView.bVisible = skView.bAimed && Shown() && !sbOnMap && GalacticCamera::GetState() == GalacticCamera::StateOverview;
+    skView.bVisible = skView.bAimed && Shown() && !sbOnMap && !FocUiCorrupt::IsOpen() && !FocUiCovert::MarketOpen() &&
+                      GalacticCamera::GetState() == GalacticCamera::StateOverview;
 }
 
 void DrawView(const GalacticMath::Matrix& kScreen, unsigned int uWidth, unsigned int uHeight)

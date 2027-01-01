@@ -7,9 +7,16 @@
 
 namespace GalacticTypes
 {
+const int kNoCorruption = -1;
 const int kIntimidation = 0;
+const int kPiracy = 1;
+const int kKidnapping = 2;
 const int kDefaultCorruption = 3;
+const int kCorruptMilitia = 4;
 const int kBribery = 5;
+const int kBlackMarket = 6;
+const int kBondedCitizens = 7;
+const int kCorruptionTypes = 8;
 
 inline bool SameName(const char* pcA, const char* pcB)
 {

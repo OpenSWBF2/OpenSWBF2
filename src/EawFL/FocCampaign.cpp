@@ -985,14 +985,6 @@ bool FocCampaign::Build(FocDatabase::Object uCampaign, Start* pStart)
     {
         EawLog("campaign %s: more than %u locations, the rest ignored", FocDatabase::Name(uCampaign), kMaxPlanets);
     }
-    ForEachTuple(uCampaign, "Corruption_Level_Override", 2, [&](const Tuple& kTuple) {
-        const int iPlanet = PlanetAt(kStart, kTuple.aacField[0]);
-        double dValue = 0.0;
-        if (iPlanet >= 0 && WholeNumber(uCampaign, "Corruption_Level_Override", kTuple.aacField[1], &dValue))
-        {
-            kStart.akPlanets[iPlanet].iCorruption = dValue >= 1.0 ? 3 : -1;
-        }
-    });
     ForEachListItem(uCampaign, "Trade_Routes", [&](const char* pcName) {
         const Object uRoute = FocDatabase::Find(FocDatabase::TradeRoutes, pcName);
         if (uRoute == kNone)
@@ -1082,6 +1074,14 @@ bool FocCampaign::Build(FocDatabase::Object uCampaign, Start* pStart)
             kPlanet.iCorruption = 3;
         }
     }
+    ForEachTuple(uCampaign, "Corruption_Level_Override", 2, [&](const Tuple& kTuple) {
+        const int iPlanet = PlanetAt(kStart, kTuple.aacField[0]);
+        double dValue = 0.0;
+        if (iPlanet >= 0 && WholeNumber(uCampaign, "Corruption_Level_Override", kTuple.aacField[1], &dValue))
+        {
+            kStart.akPlanets[iPlanet].iCorruption = dValue >= 1.0 ? 3 : -1;
+        }
+    });
     EawFree(pWork->pcStealth);
     EawFree(pWork);
 

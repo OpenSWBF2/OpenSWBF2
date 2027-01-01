@@ -29,6 +29,7 @@ void Fiscal();
 void Leader();
 void Credits(int iPlayer);
 void Superweapon(int iPlayer);
+void HeroLost(unsigned int uObject, int iKiller);
 void HeroKilled(unsigned int uObject, int iKiller);
 void HeroReturned(unsigned int uObject);
 void Latch(unsigned int uKind, int iPlayer, unsigned int uFrames);

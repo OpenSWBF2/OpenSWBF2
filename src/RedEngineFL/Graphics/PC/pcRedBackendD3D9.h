@@ -11,7 +11,7 @@ public:
 
     constexpr RedBackendD3D9()
         : m_pD3D(0), m_pDevice(0), m_pStateBlock(0), m_uiExclusiveW(0), m_uiExclusiveH(0), m_pScaledTarget(0),
-          m_pScaledDepth(0)
+          m_pScaledDepth(0), m_pKeptFrame(0)
     {
     }
 
@@ -158,6 +158,7 @@ public:
     void LockScreenImage(RedLockedImage& rImage) override;
     void GetScreenImageSize(unsigned int& ruiWidth, unsigned int& ruiHeight) override;
     void UnlockScreenImage(RedLockedImage& rImage) override;
+    void LockKeptFrame(RedLockedImage& rImage);
     long CreateSaveState() override;
     bool HasSaveState() override;
     long SaveState() override;
@@ -169,6 +170,8 @@ public:
 private:
 
     void ReleaseScaledTarget();
+    void KeepFrame();
+    void ReleaseKeptFrame();
 
     IDirect3D9* m_pD3D;
     IDirect3DDevice9* m_pDevice;
@@ -177,6 +180,7 @@ private:
     unsigned int m_uiExclusiveH;
     IDirect3DSurface9* m_pScaledTarget;
     IDirect3DSurface9* m_pScaledDepth;
+    IDirect3DSurface9* m_pKeptFrame;
 };
 
 RedBackendD3D9& RedGetBackendD3D9();

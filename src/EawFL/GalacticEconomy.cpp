@@ -5,6 +5,7 @@
 #include "EawFL/EawCore.h"
 #include "EawFL/FocNumbers.h"
 #include "EawFL/GalacticClock.h"
+#include "EawFL/GalacticCorruption.h"
 #include "EawFL/GalacticRandom.h"
 #include "EawFL/GalacticSim.h"
 #include "EawFL/GalacticTypes.h"
@@ -62,6 +63,32 @@ struct Gambling
 };
 
 Gambling* spGambling;
+
+struct Ledger
+{
+    unsigned int uCycle;
+    GalacticEconomy::CycleRow akRows[FocCampaign::kMaxPlanets];
+};
+
+Ledger* spLedger;
+
+const unsigned int kMaxHalts = 256;
+const float kfDefaultHaltSeconds = 10.0f;
+
+struct Halt
+{
+    unsigned int uPlanet;
+    unsigned int uSource;
+    unsigned int uExpired;
+};
+
+Halt sakHalts[kMaxHalts];
+unsigned int suHalts;
+
+GalacticEconomy::CycleRow* Row(unsigned int uPlanet, bool bCommit)
+{
+    return bCommit && spLedger && uPlanet < FocCampaign::kMaxPlanets ? &spLedger->akRows[uPlanet] : 0;
+}
 
 float BasicOf(const GalacticSim::SimPlanet& kPlanet)
 {
@@ -221,24 +248,76 @@ Object FactionOf(int iPlayer)
                : kNone;
 }
 
-float SiphonedIncome(unsigned int, float)
+float SiphonedIncome(unsigned int uPlanet, float fGross, bool bCommit)
 {
-    return 0.0f;
+    const GalacticCorruption::Site* const pSite = GalacticCorruption::SiteOf(uPlanet);
+    if (!pSite || pSite->iSiphonTo < 0)
+    {
+        return 0.0f;
+    }
+    if (GalacticEconomy::IncomeHalted(uPlanet))
+    {
+        return 0.0f;
+    }
+    const unsigned int uMode = GalacticClock::ModeFrame();
+    if (pSite->iCurrent == GalacticCorruption::kNone && uMode > pSite->uSiphonEnd)
+    {
+        if (bCommit)
+        {
+            EawLog("galactic siphon ended %s recipient %s frame %u end %u", GalacticSim::PlanetName(uPlanet),
+                   GalacticSim::PlayerName(pSite->iSiphonTo), uMode, pSite->uSiphonEnd);
+            GalacticCorruption::ClearSiphon(uPlanet);
+        }
+        return 0.0f;
+    }
+    if (!(pSite->fSiphonFraction >= 0.0f && pSite->fSiphonFraction <= 1.0f))
+    {
+        return 0.0f;
+    }
+    const float fSiphon = Fround(fGross * pSite->fSiphonFraction);
+    if (bCommit)
+    {
+        GalacticCorruption::StoreSiphoned(uPlanet, fSiphon);
+    }
+    return fSiphon;
 }
 
-float CorruptionIncome(unsigned int, int)
+float PlanetGrossOf(unsigned int uPlanet, bool bCommit);
+
+float CorruptionIncome(unsigned int uPlanet, int iPlayer)
 {
-    return 0.0f;
+    const int iType = GalacticCorruption::Current(uPlanet);
+    if (iType == GalacticCorruption::kNone || !GalacticCorruption::Benefits(iPlayer))
+    {
+        return 0.0f;
+    }
+    const float fFactor = GalacticCorruption::Type(iType).fIncome;
+    if (!(fFactor > 0.0f))
+    {
+        return 0.0f;
+    }
+    const float fIncome = Fround(PlanetGrossOf(uPlanet, false) * fFactor);
+    return fIncome > 0.0f ? fIncome : 0.0f;
 }
 
-float SiphonIncome(unsigned int, int)
+float SiphonIncome(unsigned int uPlanet, int iPlayer, bool bCommit)
 {
-    return 0.0f;
+    if (iPlayer < 0 || GalacticCorruption::SiphonTo(uPlanet) != iPlayer)
+    {
+        return 0.0f;
+    }
+    const float fSiphon = SiphonedIncome(uPlanet, PlanetGrossOf(uPlanet, false), bCommit);
+    return bCommit || GalacticEconomy::IncomeHalted(uPlanet) ? GalacticCorruption::SiteOf(uPlanet)->fSiphoned : fSiphon;
 }
 
-float PiracyIncome(unsigned int, int, bool)
+float PiracyIncome(unsigned int uPlanet, int iPlayer, bool bCollect)
 {
-    return 0.0f;
+    const GalacticCorruption::Site* const pSite = GalacticCorruption::SiteOf(uPlanet);
+    if (!pSite || !(pSite->fPiracy > 0.0f) || !GalacticCorruption::Benefits(iPlayer))
+    {
+        return 0.0f;
+    }
+    return bCollect ? GalacticCorruption::TakePiracy(uPlanet) : pSite->fPiracy;
 }
 
 float AlignmentIncome(Object uPlanetType, Object uFaction, float fBasic)
@@ -379,7 +458,7 @@ float PlanetGrossOf(unsigned int uPlanet, bool bCommit)
         return 0.0f;
     }
     const GalacticSim::SimPlanet& kPlanet = GalacticSim::Planet(uPlanet);
-    if (kPlanet.bBackground || kPlanet.iOwner < 0)
+    if (kPlanet.bBackground || kPlanet.iOwner < 0 || GalacticEconomy::IncomeHalted(uPlanet))
     {
         return 0.0f;
     }
@@ -403,7 +482,13 @@ float PlanetGrossOf(unsigned int uPlanet, bool bCommit)
 float PlanetIncomeOf(unsigned int uPlanet, bool bCommit)
 {
     const float fGross = PlanetGrossOf(uPlanet, bCommit);
-    return Fround(fGross - SiphonedIncome(uPlanet, fGross));
+    const float fNet = Fround(fGross - SiphonedIncome(uPlanet, fGross, bCommit));
+    if (GalacticEconomy::CycleRow* const pRow = Row(uPlanet, bCommit))
+    {
+        pRow->fGross = fGross;
+        pRow->fOwner = fNet;
+    }
+    return fNet;
 }
 
 float PlayerIncomeOf(int iPlayer, bool bCommit)
@@ -420,16 +505,39 @@ float PlayerIncomeOf(int iPlayer, bool bCommit)
         {
             continue;
         }
+        GalacticEconomy::CycleRow* const pRow = Row(i, bCommit);
         if (GalacticSim::Planet(i).iOwner == iPlayer)
         {
             fTotal = Fround(fTotal + PlanetIncomeOf(i, bCommit));
         }
         else
         {
-            fTotal = Fround(fTotal + CorruptionIncome(i, iPlayer));
+            const float fCorruption = CorruptionIncome(i, iPlayer);
+            fTotal = Fround(fTotal + fCorruption);
+            if (pRow && fCorruption > 0.0f)
+            {
+                pRow->fCorruption = Fround(pRow->fCorruption + fCorruption);
+                EawLog("galactic corruption income %s %s %s %.9g", GalacticSim::PlanetName(i),
+                       GalacticSim::PlayerName(iPlayer), GalacticCorruption::TypeName(GalacticCorruption::Current(i)),
+                       fCorruption);
+            }
         }
-        fTotal = Fround(fTotal + SiphonIncome(i, iPlayer));
-        fTotal = Fround(fTotal + PiracyIncome(i, iPlayer, false));
+        const float fSiphon = SiphonIncome(i, iPlayer, bCommit);
+        fTotal = Fround(fTotal + fSiphon);
+        const float fPiracy = PiracyIncome(i, iPlayer, bCommit);
+        fTotal = Fround(fTotal + fPiracy);
+        if (pRow && fSiphon != 0.0f)
+        {
+            pRow->fSiphon = Fround(pRow->fSiphon + fSiphon);
+            EawLog("galactic siphon income %s %s %.9g", GalacticSim::PlanetName(i), GalacticSim::PlayerName(iPlayer),
+                   fSiphon);
+        }
+        if (pRow && fPiracy > 0.0f)
+        {
+            pRow->fPiracy = Fround(pRow->fPiracy + fPiracy);
+            EawLog("galactic piracy income %s %s %.9g", GalacticSim::PlanetName(i), GalacticSim::PlayerName(iPlayer),
+                   fPiracy);
+        }
     }
     return fTotal;
 }
@@ -447,6 +555,12 @@ void Reroll()
         }
         kPlanet.fBlackMarket =
             kPlanet.bDestroyed ? 1.0f : GalacticRandom::Float(kConstants.fMarketMin, kConstants.fMarketMax);
+        if (GalacticEconomy::CycleRow* const pRow = Row(i, true))
+        {
+            pRow->fFactor = kPlanet.fBlackMarket;
+            pRow->bInfluenced = true;
+            pRow->bDrawn = !kPlanet.bDestroyed;
+        }
         EawLog("galactic black market %s %.9g draws %u", FocDatabase::Name(kPlanet.uType), kPlanet.fBlackMarket,
                GalacticRandom::Draws());
     }
@@ -463,6 +577,14 @@ bool GalacticEconomy::Begin()
         return false;
     }
     memset(spGambling, 0, sizeof(Gambling));
+    spLedger = (Ledger*)EawAlloc(sizeof(Ledger));
+    if (!spLedger)
+    {
+        EawLog("galactic economy: out of memory for the cycle ledger (%u bytes)", (unsigned int)sizeof(Ledger));
+        return false;
+    }
+    memset(spLedger, 0, sizeof(Ledger));
+    suHalts = 0;
     GambleData kData;
     const unsigned int uTypes = FocDatabase::Count(FocDatabase::GameObjects);
     for (unsigned int i = 0; i < uTypes; ++i)
@@ -482,6 +604,11 @@ bool GalacticEconomy::Begin()
 
 void GalacticEconomy::End()
 {
+    if (spLedger)
+    {
+        EawFree(spLedger);
+        spLedger = 0;
+    }
     if (!spGambling)
     {
         return;
@@ -490,6 +617,70 @@ void GalacticEconomy::End()
            spGambling->uSamples, spGambling->uRefused);
     EawFree(spGambling);
     spGambling = 0;
+}
+
+void GalacticEconomy::HaltIncome(unsigned int uSource, unsigned int uPlanet, FocDatabase::Node uAbility)
+{
+    if (!FocNumbers::ParseBool(GalacticTypes::NodeValue(uAbility, "Can_Halt_Credit_Production"), false))
+    {
+        return;
+    }
+    const char* const pcSeconds = GalacticTypes::NodeValue(uAbility, "Duration_Of_Credit_Halt");
+    float fSeconds = GalacticTypes::NodeFloat(uAbility, "Duration_Of_Credit_Halt", 0.0f);
+    if (!FocNumbers::IsPlaceholder(pcSeconds) && !(fSeconds > 0.0f))
+    {
+        EawLog("galactic income halt at %s: the duration '%s' is not above 0, %.9g s used",
+               GalacticSim::PlanetName(uPlanet), pcSeconds, kfDefaultHaltSeconds);
+        fSeconds = kfDefaultHaltSeconds;
+    }
+    const unsigned int uNow = GalacticClock::ModeFrame();
+    const double dFrames = JsMath::RoundHalfAway((double)fSeconds * GalacticClock::kLogicFps);
+    if (dFrames < 1.0)
+    {
+        return;
+    }
+    if (dFrames > 4294967295.0 - (double)uNow)
+    {
+        EawLog("galactic income halt refused at %s: %.9g s is past the frame range", GalacticSim::PlanetName(uPlanet),
+               fSeconds);
+        return;
+    }
+    unsigned int uKept = 0;
+    bool bLive = false;
+    for (unsigned int i = 0; i < suHalts; ++i)
+    {
+        if (sakHalts[i].uExpired > uNow)
+        {
+            bLive = bLive || (sakHalts[i].uPlanet == uPlanet && sakHalts[i].uSource == uSource);
+            sakHalts[uKept++] = sakHalts[i];
+        }
+    }
+    suHalts = uKept;
+    if (bLive || suHalts >= kMaxHalts)
+    {
+        EawLog("galactic income halt refused at %s source %u: %s", GalacticSim::PlanetName(uPlanet), uSource,
+               bLive ? "that source already halts it" : "the table is full");
+        return;
+    }
+    Halt& kHalt = sakHalts[suHalts++];
+    kHalt.uPlanet = uPlanet;
+    kHalt.uSource = uSource;
+    kHalt.uExpired = uNow + (unsigned int)dFrames;
+    EawLog("galactic income halt %s source %u frames %u to %u", GalacticSim::PlanetName(uPlanet), uSource,
+           uNow, kHalt.uExpired);
+}
+
+bool GalacticEconomy::IncomeHalted(unsigned int uPlanet)
+{
+    const unsigned int uNow = GalacticClock::ModeFrame();
+    for (unsigned int i = 0; i < suHalts; ++i)
+    {
+        if (sakHalts[i].uPlanet == uPlanet && uNow < sakHalts[i].uExpired)
+        {
+            return true;
+        }
+    }
+    return false;
 }
 
 void GalacticEconomy::ServiceGambling()
@@ -546,6 +737,11 @@ void GalacticEconomy::Fiscal()
     {
         return;
     }
+    if (spLedger)
+    {
+        memset(spLedger, 0, sizeof(Ledger));
+        spLedger->uCycle = skWindow.uNumber;
+    }
     const unsigned int uPlayers = GalacticSim::Players();
     for (unsigned int p = 0; p < uPlayers; ++p)
     {
@@ -596,7 +792,7 @@ unsigned int GalacticEconomy::PlanetTerms(unsigned int uPlanet, Term* pOut, unsi
         return 0;
     }
     const GalacticSim::SimPlanet& kPlanet = GalacticSim::Planet(uPlanet);
-    if (kPlanet.bBackground || kPlanet.iOwner < 0)
+    if (kPlanet.bBackground || kPlanet.iOwner < 0 || IncomeHalted(uPlanet))
     {
         return 0;
     }
@@ -630,7 +826,7 @@ unsigned int GalacticEconomy::PlanetTerms(unsigned int uPlanet, Term* pOut, unsi
     });
     ForEachGamble(uPlanet, [&](const Gamble& kRow) { fnTerm(0, kRow.uType, kRow.fIncome); });
     const float fGross = PlanetGrossOf(uPlanet, false);
-    fnTerm("TEXT_INCOME_SMUGGLER", kNone, -SiphonedIncome(uPlanet, fGross));
+    fnTerm("TEXT_INCOME_SMUGGLER", kNone, -SiphonedIncome(uPlanet, fGross, false));
     return uTerms;
 }
 
@@ -716,7 +912,12 @@ float GalacticEconomy::PlanetGross(unsigned int uPlanet)
 
 float GalacticEconomy::SiphonedFrom(unsigned int uPlanet, int iPlayer)
 {
-    return SiphonIncome(uPlanet, iPlayer);
+    return SiphonIncome(uPlanet, iPlayer, false);
+}
+
+bool GalacticEconomy::Earns(int iPlayer)
+{
+    return ::Earns(FactionOf(iPlayer));
 }
 
 float GalacticEconomy::PlayerIncome(int iPlayer)
@@ -813,6 +1014,21 @@ void GalacticEconomy::Rebind(unsigned int uPlanet, int iOldOwner, int iNewOwner)
 unsigned int GalacticEconomy::Cycle()
 {
     return skWindow.uNumber;
+}
+
+unsigned int GalacticEconomy::CycleFrames()
+{
+    return skWindow.uFrames;
+}
+
+unsigned int GalacticEconomy::LedgerCycle()
+{
+    return spLedger ? spLedger->uCycle : 0;
+}
+
+const GalacticEconomy::CycleRow* GalacticEconomy::LedgerRow(unsigned int uPlanet)
+{
+    return spLedger && uPlanet < GalacticSim::Planets() ? &spLedger->akRows[uPlanet] : 0;
 }
 
 unsigned int GalacticEconomy::PipLevel()

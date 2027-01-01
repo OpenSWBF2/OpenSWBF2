@@ -45,6 +45,7 @@ void ScreenQuad(float fX, float fY, float fW, float fH, const float afUv[4], uns
 int PickLabel(float fX, float fY);
 int PickWeather(float fX, float fY);
 int PickAbility(float fX, float fY);
+int PickCorruption(float fX, float fY, int* piType);
 const char* AbilityIcon(unsigned int uPlanet, bool* pbDrawn);
 void Pips(unsigned int uPlanet, int aiCounts[2], int aiCaps[2]);
 void LevelsKnown(unsigned int uPlanet, bool* pbSpace, bool* pbGround);
