@@ -13,6 +13,7 @@
 #include "EawFL/GalacticFleets.h"
 #include "EawFL/GalacticScoring.h"
 #include "EawFL/GalacticSim.h"
+#include "EawFL/GalacticStory.h"
 #include "EawFL/GalacticTech.h"
 #include "EawFL/GalacticTypes.h"
 #include "EawFL/JsMath.h"
@@ -1466,8 +1467,11 @@ void CreatedFleet(unsigned int uObject, bool bGuard = false)
         !GalacticFleets::SkipsSpaceCombat((unsigned int)iFleet))
     {
         GalacticFleets::PullIn(kObject.uPlanet, (unsigned int)iFleet);
-        GalacticConflicts::Admit(kObject.uPlanet, GalacticConflicts::kSpace, GalacticConflicts::kProduction,
-                                 kObject.iOwner, (unsigned int)iFleet);
+        if (!GalacticConflicts::Queued(kObject.uPlanet))
+        {
+            GalacticConflicts::Admit(kObject.uPlanet, GalacticConflicts::kSpace, GalacticConflicts::kProduction,
+                                     kObject.iOwner, (unsigned int)iFleet);
+        }
     }
 }
 
@@ -1543,6 +1547,8 @@ int Place(unsigned int uPlanet, int iOwner, Object uType, Object* auSeen, unsign
         kPlanet.uStation = uType;
         kPlanet.iStationOwner = iOwner;
         kPlanet.iStationLevel = iLevel > 0 ? iLevel : 0;
+        GalacticStory::Constructed(uPlanet, uType);
+        GalacticStory::BaseRaised(uPlanet, kPlanet.iStationLevel, true);
     }
     else if (bGroundStructure)
     {
@@ -1563,6 +1569,14 @@ int Place(unsigned int uPlanet, int iOwner, Object uType, Object* auSeen, unsign
         if (iRecord >= 0)
         {
             CreatedFleet((unsigned int)iRecord);
+        }
+    }
+    if (iRecord >= 0)
+    {
+        GalacticStory::Constructed(uPlanet, uType);
+        if (bGroundStructure)
+        {
+            GalacticStory::BaseRaised(uPlanet, GroundLevelFor(uPlanet, -1), false);
         }
     }
     const Object uExtra =

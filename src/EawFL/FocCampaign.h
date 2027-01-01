@@ -10,6 +10,8 @@ const unsigned int kMaxPlayers = 16;
 const unsigned int kMaxForces = 8192;
 const unsigned int kMaxSpecials = 1024;
 const unsigned int kAiNameSize = 64;
+const unsigned int kMaxStories = 64;
+const unsigned int kStoryNameSize = 128;
 const int kMaxStationLevel = 5;
 
 enum ForceKind
@@ -92,6 +94,12 @@ struct Player
     int iMaxTech;
 };
 
+struct Story
+{
+    unsigned int uPlayer;
+    char acFile[kStoryNameSize];
+};
+
 struct Start
 {
     FocDatabase::Object uCampaign;
@@ -104,6 +112,7 @@ struct Start
     unsigned int uForcesRefused;
     unsigned int uSpecials;
     unsigned int uSpecialsSkipped;
+    unsigned int uStories;
     const char* pcDifficulty;
     Difficulty kDifficulty;
     Planet akPlanets[kMaxPlanets];
@@ -111,6 +120,7 @@ struct Start
     Player akPlayers[kMaxPlayers];
     Force akForces[kMaxForces];
     Special akSpecials[kMaxSpecials];
+    Story akStories[kMaxStories];
 };
 
 bool Find(const char* pcName, const char* pcFaction, Start* pStart);

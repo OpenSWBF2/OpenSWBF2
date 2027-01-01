@@ -13,6 +13,7 @@
 #include "EawFL/GalacticMarket.h"
 #include "EawFL/GalacticPolitics.h"
 #include "EawFL/GalacticScoring.h"
+#include "EawFL/GalacticStory.h"
 #include "EawFL/GalacticTech.h"
 #include "EawFL/GalacticTypes.h"
 #include "EawFL/GalacticVictory.h"
@@ -196,6 +197,10 @@ bool ExecuteSpy(unsigned int uObject, unsigned int uPlanet)
     EawLog("galactic ability spy %u %s owner %s planet %s mask %u frame %u expiry %u %s", uObject,
            FocDatabase::Name(pResult->uType), PlayerName(kObject.iOwner), PlanetName(uPlanet), p->uMask,
            pResult->uFrame, uExpiry, pResult->bSuccess ? "added" : "refused");
+    if (pResult->bSuccess)
+    {
+        GalacticStory::HeroLanded(uObject, uPlanet);
+    }
     if (pResult->bSuccess && p->bDespawn)
     {
         GalacticAbilities::Consume(uObject, uPlanet, 0.0f, -1, true, false);

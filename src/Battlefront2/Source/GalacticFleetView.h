@@ -41,7 +41,7 @@ struct Spot
 
 bool Build();
 void Release();
-void Update();
+void Update(float fSeconds);
 void Draw(const GalacticMath::Matrix& kViewProjection, unsigned int uWidth, unsigned int uHeight);
 unsigned int Icons(const Icon** ppOut);
 int Representative(const unsigned int* puFleets, unsigned int uFleets, bool bHeroFirst);

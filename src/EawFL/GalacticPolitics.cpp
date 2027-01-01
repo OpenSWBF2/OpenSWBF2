@@ -14,6 +14,7 @@
 #include "EawFL/GalacticProduction.h"
 #include "EawFL/GalacticScoring.h"
 #include "EawFL/GalacticSim.h"
+#include "EawFL/GalacticStory.h"
 #include "EawFL/GalacticTypes.h"
 #include "EawFL/GalacticVictory.h"
 #include "EawFL/JsMath.h"
@@ -364,6 +365,7 @@ void Commit(unsigned int uPlanet, int iOldOwner, float fBefore, bool bStop)
         GalacticProduction::RefreshTechPrice(uPlanet, true, false);
         GalacticFog::OwnerChanged(uPlanet, iOldOwner, kPlanet.iOwner);
         EawLog("galactic event story_conquer %s owner %s", PlanetName(uPlanet), PlayerName(kPlanet.iOwner));
+        GalacticStory::Conquered(uPlanet);
         GalacticSim::OwnerChanged();
         EawLog("galactic owner %s %s -> %s sync %u mode %u", PlanetName(uPlanet), PlayerName(iOldOwner),
                PlayerName(kPlanet.iOwner), GalacticClock::SyncFrame(), GalacticClock::ModeFrame());

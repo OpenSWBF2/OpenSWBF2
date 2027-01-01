@@ -28,6 +28,7 @@
 #include "EawFL/GalacticPaths.h"
 #include "EawFL/GalacticProduction.h"
 #include "EawFL/GalacticSim.h"
+#include "EawFL/GalacticStory.h"
 #include "EawFL/GalacticTypes.h"
 #include "EawFL/JsMath.h"
 #include "RedEngineFL/Graphics/PC/pcRedTexture.h"
@@ -134,6 +135,15 @@ struct Ground
 Icon* spIcons;
 unsigned int suIcons;
 unsigned int* spOrder;
+struct StackFlash
+{
+    bool bOn;
+    float fSeconds;
+};
+StackFlash sakFlash[FocCampaign::kMaxPlanets][GalacticFleets::kSlots + 1];
+float sfCycleSpeed = 5.0f;
+unsigned int suArrivals;
+unsigned int suFlashes;
 struct SeenLeg
 {
     bool bOnLeg;
@@ -1520,6 +1530,51 @@ unsigned int ForeignRank(const unsigned int* puFleets, unsigned int uFleets, int
     return uRank;
 }
 
+float FlashAlpha(unsigned int uPlanet, unsigned int uStack)
+{
+    const StackFlash& k = sakFlash[uPlanet][uStack];
+    return k.bOn ? 0.5f + 0.5f * cosf(k.fSeconds * sfCycleSpeed) : 1.0f;
+}
+
+void FlashArrivals(float fSeconds)
+{
+    const float fEnd = 3.0f * 6.28318531f / sfCycleSpeed;
+    for (unsigned int p = 0; p < FocCampaign::kMaxPlanets; ++p)
+    {
+        for (unsigned int s = 0; s <= GalacticFleets::kSlots; ++s)
+        {
+            sakFlash[p][s].fSeconds += fSeconds;
+            sakFlash[p][s].bOn = sakFlash[p][s].bOn && sakFlash[p][s].fSeconds < fEnd;
+        }
+    }
+    const unsigned int uSerial = GalacticStory::ArrivalSerial();
+    for (; suArrivals < uSerial; ++suArrivals)
+    {
+        const GalacticStory::Arrival* const pArrival = GalacticStory::ArrivalAt(suArrivals + 1);
+        if (!pArrival || pArrival->iPlayer != GalacticSim::Local())
+        {
+            continue;
+        }
+        unsigned int uStack = GalacticFleets::kSlots;
+        const int iFleet = GalacticFleets::FleetOf(pArrival->uObject);
+        for (unsigned int i = 0; iFleet >= 0 && i < suIcons; ++i)
+        {
+            for (unsigned int f = 0; f < spIcons[i].uFleets; ++f)
+            {
+                uStack = spIcons[i].auFleets[f] == (unsigned int)iFleet ? spIcons[i].uIndex : uStack;
+            }
+        }
+        StackFlash& kFlash = sakFlash[pArrival->uPlanet][uStack];
+        kFlash.bOn = true;
+        kFlash.fSeconds = 0.0f;
+        if (GalacticStory::FirstOrDoubling(suFlashes, GalacticStory::kShownLines))
+        {
+            LOG(LogEaw, Inform, "galactic arrival flash %u at %s stack %u for %g s", suArrivals + 1,
+                GalacticSim::PlanetName(pArrival->uPlanet), uStack, fEnd);
+        }
+    }
+}
+
 void AssignPlanet(unsigned int uPlanet, unsigned int* puFleets, unsigned int uFleets, int iLocal)
 {
     unsigned int* const auShown = puFleets;
@@ -1609,6 +1664,8 @@ void AssignPlanet(unsigned int uPlanet, unsigned int* puFleets, unsigned int uFl
 bool GalacticFleetView::Build()
 {
     Release();
+    sfCycleSpeed = FocDatabase::GetFloat(FocDatabase::TheConstants(), "GUI_Cycle_Speed", 5.0f);
+    sfCycleSpeed = sfCycleSpeed >= 0.1f && sfCycleSpeed <= 1000.0f ? sfCycleSpeed : 5.0f;
     spIcons = new Icon[kMaxIcons];
     spOrder = new unsigned int[GalacticFleets::kMaxFleets];
     spSeen = new SeenLeg[GalacticFleets::kMaxFleets];
@@ -1803,6 +1860,9 @@ void GalacticFleetView::Release()
     sbGuide = false;
     suIcons = 0;
     suGround = 0;
+    memset(sakFlash, 0, sizeof(sakFlash));
+    suArrivals = 0;
+    suFlashes = 0;
     sbBuilt = false;
 }
 
@@ -1857,7 +1917,7 @@ static void WarnApproaching(int iLocal)
     }
 }
 
-void GalacticFleetView::Update()
+void GalacticFleetView::Update(float fSeconds)
 {
     suIcons = 0;
     suGround = 0;
@@ -1889,6 +1949,7 @@ void GalacticFleetView::Update()
     }
     UpdateGround(iLocal);
     UpdateFlights();
+    FlashArrivals(fSeconds);
     WarnApproaching(iLocal);
 }
 
@@ -2083,7 +2144,7 @@ void GalacticFleetView::Draw(const GalacticMath::Matrix& kViewProjection, unsign
         const float fDy = k.uIndex == 1 ? skFleet.afOffset[1] : afSide[1];
         const int iOwner = GalacticFleets::At(k.auFleets[0]).iOwner;
         uDrawn += DrawStack(kScreen, skFleet, afPoint[0] + fDx * fUi, afPoint[1] - fDy * fUi, fUi, k.uCount, iOwner,
-                            k.iRepresentative, Badge(k), k.afRect)
+                            k.iRepresentative, Badge(k), k.afRect, FlashAlpha(k.uPlanet, k.uIndex))
                       ? 1
                       : 0;
         uSignature = uSignature * 31u + k.uPlanet * 7u + k.uIndex + k.uCount * 1009u + (unsigned int)k.iRepresentative;
@@ -2099,7 +2160,8 @@ void GalacticFleetView::Draw(const GalacticMath::Matrix& kViewProjection, unsign
             continue;
         }
         uGroundDrawn += DrawStack(kScreen, skLand, afPoint[0], afPoint[1] - skLand.afOffset[1] * fUi, fUi, g.uCount,
-                                  g.iOwner, g.iRepresentative, 0, g.afRect)
+                                  g.iOwner, g.iRepresentative, 0, g.afRect,
+                                  FlashAlpha(g.uPlanet, GalacticFleets::kSlots))
                             ? 1
                             : 0;
         uSignature = uSignature * 31u + g.uPlanet * 7u + g.uCount * 1009u + (unsigned int)g.iRepresentative;

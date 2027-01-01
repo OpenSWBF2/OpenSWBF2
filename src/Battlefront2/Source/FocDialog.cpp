@@ -639,6 +639,9 @@ const unsigned int kMaxQuads = 2048;
 const unsigned int kMaxCalls = 256;
 const unsigned int kMaxWrap = 64;
 const unsigned int kMaxListText = 1024;
+const unsigned int kRepeatDelay = 10;
+const float kRepeatRate = 60.0f;
+const unsigned int kMaxLineRows = 64;
 const unsigned int kMaxChartLabels = 8;
 const unsigned int kMaxPolys = 1024;
 const float kVeilAlpha = 0.35f;
@@ -706,7 +709,12 @@ struct Item
     float afInset[4];
     unsigned int uRows;
     unsigned int uListLines;
+    unsigned int auRowLine[kMaxLineRows];
+    FocDialog::Change pfnLine;
+    int iLine;
     float fListHeight;
+    float fTabAt;
+    bool bFollow;
     bool bNoFrame;
     bool bOpaque;
     int iMax;
@@ -780,6 +788,11 @@ unsigned int suDragItem;
 int siPressDialog = -1;
 unsigned int suPressItem;
 int siPressStep;
+int siRepeatDialog = -1;
+unsigned int suRepeatItem;
+int siRepeatStep;
+unsigned int suRepeats;
+float sfRepeat;
 
 bool ContainsNoCase(const char* pcText, const char* pcPart)
 {
@@ -1264,6 +1277,128 @@ void PressTrack(int iWidget, int iButton)
     }
 }
 
+float PicW(const Pic& k);
+float PicH(const Pic& k);
+bool Over(float fX, float fY, float fW, float fH);
+
+struct ListBar
+{
+    float fX;
+    float fWidth;
+    float afTop[4];
+    float afHeight[4];
+};
+
+void ListBarOf(const Slot& s, const Item& k, ListBar* pOut)
+{
+    const Pic* const p = &k.akPic[kListScroll];
+    const float fSw = PicW(p[0]);
+    const float fUp = p[0].pTexture ? PicH(p[0]) : fSw;
+    const float fDown = p[4].pTexture ? PicH(p[4]) : fSw;
+    const float fTab = p[12].pTexture ? PicH(p[12]) : fSw;
+    const float fTrack = k.fListHeight - fUp - fDown > 0.0f ? k.fListHeight - fUp - fDown : 0.0f;
+    const float fRoom = fTrack - fTab > 0.0f ? fTrack - fTab : 0.0f;
+    const float afTop[4] = { 0.0f, k.fListHeight - fDown, fUp, fUp + k.fTabAt * fRoom };
+    const float afHeight[4] = { fUp, fDown, fTrack, fTab };
+    pOut->fX = k.afRect[0] + (k.afLaid[2] - fSw - k.afInset[2]) * s.fS;
+    pOut->fWidth = fSw * s.fS;
+    for (unsigned int part = 0; part < 4; ++part)
+    {
+        pOut->afTop[part] = k.afRect[1] + afTop[part] * s.fS;
+        pOut->afHeight[part] = afHeight[part] * s.fS;
+    }
+}
+
+void SetList(Slot& s, Item& k, int iValue, float fAt = -1.0f)
+{
+    iValue = iValue < 0 ? 0 : iValue > k.iMax ? k.iMax : iValue;
+    k.fTabAt = fAt >= 0.0f ? fAt : k.iMax > 0 ? (float)iValue / (float)k.iMax : 0.0f;
+    if (iValue == k.iValue)
+    {
+        return;
+    }
+    k.iValue = iValue;
+    s.bDirty = true;
+    LOG(LogEaw, Inform, "focdialog %s: %s scrolled to %d of %d", spDialogs[s.iDialog].pcId, k.pGadget->pcId, iValue,
+        k.iMax);
+}
+
+void PointList(Slot& s, Item& k, int iY)
+{
+    ListBar b;
+    ListBarOf(s, k, &b);
+    const float fRoom = b.afHeight[2] - b.afHeight[3] > 1.0f ? b.afHeight[2] - b.afHeight[3] : 1.0f;
+    const float fRaw = ((float)iY - b.afTop[2] - b.afHeight[3] * 0.5f) / fRoom;
+    const float fAt = fRaw < 0.0f ? 0.0f : fRaw > 1.0f ? 1.0f : fRaw;
+    SetList(s, k, (int)((float)(k.iMax + 1) * fAt), fAt);
+}
+
+void PressList(int iWidget, int iButton)
+{
+    for (unsigned int i = 0; i < suOpen; ++i)
+    {
+        Slot& s = saSlots[i];
+        const int iBase = spWidgetBase ? spWidgetBase[s.iDialog] : -1;
+        if (iButton != 0 || iBase < 0 || iWidget < iBase || iWidget >= iBase + (int)s.uItems)
+        {
+            continue;
+        }
+        Item& k = s.pItems[iWidget - iBase];
+        ListBar b;
+        ListBarOf(s, k, &b);
+        if ((float)siHoverX < b.fX || (float)siHoverX >= b.fX + b.fWidth)
+        {
+            PressWidget(iWidget, iButton);
+            return;
+        }
+        if (k.iMax <= 0)
+        {
+            return;
+        }
+        const int iStep = Over(b.fX, b.afTop[0], b.fWidth, b.afHeight[0])   ? -1
+                          : Over(b.fX, b.afTop[1], b.fWidth, b.afHeight[1]) ? 1
+                                                                           : 0;
+        if (iStep != 0)
+        {
+            siRepeatDialog = s.iDialog;
+            suRepeatItem = (unsigned int)(iWidget - iBase);
+            siRepeatStep = iStep;
+            suRepeats = 0;
+            sfRepeat = 0.0f;
+            SetList(s, k, k.iValue + iStep);
+        }
+        else
+        {
+            siDragDialog = s.iDialog;
+            suDragItem = (unsigned int)(iWidget - iBase);
+            PointList(s, k, siHoverY);
+        }
+        return;
+    }
+}
+
+void RepeatList(bool bDown, float fSeconds)
+{
+    Slot* const p = siRepeatDialog >= 0 ? SlotOf(siRepeatDialog) : 0;
+    if (!bDown || !p || suRepeatItem >= p->uItems)
+    {
+        siRepeatDialog = -1;
+        return;
+    }
+    Item& k = p->pItems[suRepeatItem];
+    ListBar b;
+    ListBarOf(*p, k, &b);
+    const unsigned int part = siRepeatStep < 0 ? 0 : 1;
+    sfRepeat += (fSeconds < 0.0f ? 0.0f : fSeconds > 0.25f ? 0.25f : fSeconds) * kRepeatRate;
+    for (; sfRepeat >= 1.0f; sfRepeat -= 1.0f)
+    {
+        if (++suRepeats > kRepeatDelay && suRepeats % 2 && Over(b.fX, b.afTop[part], b.fWidth, b.afHeight[part]))
+        {
+            SetList(*p, k, k.iValue + siRepeatStep);
+        }
+    }
+}
+
 float Centred(unsigned int uSize, float fReference)
 {
     const float fRatio = (float)((float)uSize / fReference);
@@ -1271,13 +1406,14 @@ float Centred(unsigned int uSize, float fReference)
     return (float)(int)(float)(fRest * (fReference / 2.0f));
 }
 
-void InkOf(const Item& k, GalacticText::Ink* pOut, unsigned int uScreenHeight, const float* pfColour)
+void InkOf(const Item& k, GalacticText::Ink* pOut, unsigned int uScreenHeight, const float* pfColour,
+           const float* pfBottom)
 {
     memset(pOut, 0, sizeof(*pOut));
     for (int c = 0; c < 4; ++c)
     {
         pOut->afTop[c] = pfColour ? pfColour[c] : k.kFont.afTop[c];
-        pOut->afBottom[c] = pfColour ? pfColour[c] : k.kFont.afBottom[c];
+        pOut->afBottom[c] = pfBottom ? pfBottom[c] : pfColour ? pfColour[c] : k.kFont.afBottom[c];
     }
     pOut->bOutline = k.kFont.bOutline;
     pOut->bEmboss = k.kFont.bEmboss;
@@ -1298,7 +1434,7 @@ void InkOf(const Item& k, GalacticText::Ink* pOut, unsigned int uScreenHeight, c
 }
 
 Run* AddRun(Slot& s, unsigned int uItem, const wchar_t* pc, unsigned int uLength, unsigned int uScreenHeight,
-            const float* pfColour)
+            const float* pfColour, const float* pfBottom = 0)
 {
     const Item& k = s.pItems[uItem];
     if (!uLength)
@@ -1313,9 +1449,10 @@ Run* AddRun(Slot& s, unsigned int uItem, const wchar_t* pc, unsigned int uLength
     Run& r = s.pRuns[s.uRuns];
     memset(&r, 0, sizeof(r));
     GalacticText::Ink kInk;
-    InkOf(k, &kInk, uScreenHeight, pfColour);
+    InkOf(k, &kInk, uScreenHeight, pfColour, pfBottom);
     if (!GalacticText::AddInk(pc, uLength, k.kFont.acFace, k.kFont.uPixels, kInk, &r.kBase, &r.kShine))
     {
+        ++s.uRunsDropped;
         return 0;
     }
     r.uItem = uItem;
@@ -1683,33 +1820,59 @@ void BuildText(Slot& s, unsigned int i, unsigned int uTextHeight, float fEffect)
         const float fIx = k.afInset[0] * 2.0f;
         const float fIy = k.afInset[1] * 2.0f;
         const float fWrap = (k.afLaid[2] - fSw - fIx * 4.0f) * fS;
+        static Span sakRows[kMaxListText];
+        const wchar_t* pcCount = k.pcLines;
+        for (unsigned int l = 0; l < k.uLines; ++l)
+        {
+            const unsigned int uLength = (unsigned int)wcslen(pcCount);
+            const unsigned int uRows = WrapDialog(k, pcCount, uLength, fWrap, sakRows, kMaxListText);
+            k.uListLines += uRows;
+            if (!uRows && uLength)
+            {
+                LOG(LogEaw, Warning, "focdialog %s: a line of %u characters is too long to wrap", g.pcId, uLength);
+            }
+            pcCount += uLength + 1;
+        }
+        const int iWas = k.iValue;
+        k.iMax = k.uListLines > k.uRows ? (int)(k.uListLines - k.uRows) : 0;
+        k.iValue = k.bFollow || k.iValue > k.iMax ? k.iMax : k.iValue;
+        k.fTabAt = k.iMax == 0 ? 0.0f : k.bFollow || k.iValue != iWas ? (float)k.iValue / (float)k.iMax : k.fTabAt;
+        k.bFollow = false;
+        FocUi::SetHandler(k.iWidget, k.pfnLine || k.iMax > 0 ? PressList : 0);
+        unsigned int uRow = 0;
         const wchar_t* pc = k.pcLines;
         for (unsigned int l = 0; l < k.uLines; ++l)
         {
             float afLine[4] = { kafWhite[0], kafWhite[1], kafWhite[2], kafWhite[3] };
+            float afBottom[4] = { kafWhite[0], kafWhite[1], kafWhite[2], kafWhite[3] };
             if (l < k.uColours)
             {
                 for (int c = 0; c < 4; ++c)
                 {
                     afLine[c] = (float)((k.puColours[l] >> (24 - 8 * c)) & 0xFF);
+                    afBottom[c] = (float)((k.puColours[k.uColours + l] >> (24 - 8 * c)) & 0xFF);
                 }
             }
             const unsigned int uLength = (unsigned int)wcslen(pc);
-            Span akRows[kMaxWrap];
-            const unsigned int uRows = WrapDialog(k, pc, uLength, fWrap, akRows, kMaxWrap);
-            for (unsigned int r = 0; r < uRows; ++r, ++k.uListLines)
+            const unsigned int uRows = WrapDialog(k, pc, uLength, fWrap, sakRows, kMaxListText);
+            for (unsigned int r = 0; r < uRows; ++r, ++uRow)
             {
-                if (k.uListLines >= k.uRows)
+                const unsigned int uShown = uRow - (unsigned int)k.iValue;
+                if (uRow < (unsigned int)k.iValue || uShown >= k.uRows)
                 {
                     continue;
                 }
-                Run* const p = AddRun(s, i, pc + akRows[r].uStart, akRows[r].uLength, uTextHeight, afLine);
+                if (uShown < kMaxLineRows)
+                {
+                    k.auRowLine[uShown] = l;
+                }
+                Run* const p = AddRun(s, i, pc + sakRows[r].uStart, sakRows[r].uLength, uTextHeight, afLine, afBottom);
                 if (!p)
                 {
                     continue;
                 }
                 p->afAt[0] = k.afRect[0] + (fIx + kTextGap) * fS;
-                p->afAt[1] = k.afRect[1] + fIy * fS + (float)(k.uListLines * k.kFont.uCell);
+                p->afAt[1] = k.afRect[1] + fIy * fS + (float)(uShown * k.kFont.uCell);
                 p->bClip = true;
                 p->afClip[0] = k.afRect[0] + fIx * fS;
                 p->afClip[1] = k.afRect[1] + fIy * fS;
@@ -2082,27 +2245,63 @@ void EmitButton(Slot& s, const Item& k, unsigned int uColour)
     }
 }
 
+unsigned int ShownRows(const Item& k)
+{
+    const unsigned int uRows = k.uListLines < k.uRows ? k.uListLines : k.uRows;
+    return uRows < kMaxLineRows ? uRows : kMaxLineRows;
+}
+
+int LineAt(const Slot& s, const Item& k, int iX, int iY)
+{
+    const float fIx = k.afInset[0] * 2.0f;
+    const float fX = k.afRect[0] + fIx * s.fS;
+    const float fY = k.afRect[1] + k.afInset[1] * 2.0f * s.fS;
+    const float fW = (k.afLaid[2] - PicW(k.akPic[kListScroll]) - fIx * 2.0f) * s.fS;
+    if (!k.kFont.uCell || (float)iX < fX || (float)iX >= fX + fW || (float)iY < fY)
+    {
+        return -1;
+    }
+    const unsigned int uRow = (unsigned int)((float)iY - fY) / k.kFont.uCell;
+    return uRow < ShownRows(k) ? (int)k.auRowLine[uRow] : -1;
+}
+
+void EmitLines(Slot& s, const Item& k)
+{
+    if (!k.pfnLine)
+    {
+        return;
+    }
+    const int iOver = LineAt(s, k, siHoverX, siHoverY);
+    Pic kBar;
+    memset(&kBar, 0, sizeof(kBar));
+    kBar.pTexture = GalacticMaterial::White();
+    kBar.afUv[2] = kBar.afUv[3] = 1.0f;
+    const float fIx = k.afInset[0] * 2.0f;
+    for (unsigned int r = 0; r < ShownRows(k); ++r)
+    {
+        const int iLine = (int)k.auRowLine[r];
+        if (iLine != k.iLine && iLine != iOver)
+        {
+            continue;
+        }
+        Quad(s, kBar, k.afRect[0] + fIx * s.fS,
+             k.afRect[1] + k.afInset[1] * 2.0f * s.fS + (float)(r * k.kFont.uCell),
+             (k.afLaid[2] - PicW(k.akPic[kListScroll]) - fIx * 2.0f) * s.fS, (float)k.kFont.uCell,
+             iLine == k.iLine ? GalacticMaterial::Color(1.0f, 1.0f, 1.0f, 0.3f)
+                              : GalacticMaterial::Color(0.0f, 0.0f, 170.0f / 255.0f, 0.3f),
+             false, 0);
+    }
+}
+
 void EmitList(Slot& s, const Item& k, unsigned int uWhite)
 {
-    const float S = s.fS;
-    const float* const r = k.afRect;
-    const Pic* const p = &k.akPic[kListScroll];
-    const float fSw = PicW(p[0]);
-    const bool bOff = k.uListLines <= k.uRows;
-    const float fH = k.fListHeight;
-    const float fUp = p[0].pTexture ? PicH(p[0]) : fSw;
-    const float fDown = p[4].pTexture ? PicH(p[4]) : fSw;
-    const float fTab = p[12].pTexture ? PicH(p[12]) : fSw;
-    const float fTrack = fH - fUp - fDown > 0.0f ? fH - fUp - fDown : 0.0f;
-    const float fX = r[0] + (k.afLaid[2] - fSw - k.afInset[2]) * S;
-    const float afTop[4] = { 0.0f, fH - fDown, fUp, fUp };
-    const float afHeight[4] = { fUp, fDown, fTrack, fTab };
+    ListBar b;
+    ListBarOf(s, k, &b);
     for (unsigned int part = 0; part < 4; ++part)
     {
-        const float fY = r[1] + afTop[part] * S;
-        const bool bOver = part != 2 && Over(fX, fY, fSw * S, afHeight[part] * S);
-        Quad(s, State(p + part * 4, bOver, sbHoverDown, bOff, 4), fX, fY, fSw * S, afHeight[part] * S, uWhite, false,
-             0);
+        const bool bOver = part != 2 && Over(b.fX, b.afTop[part], b.fWidth, b.afHeight[part]);
+        Quad(s, State(&k.akPic[kListScroll + part * 4], bOver, sbHoverDown, k.iMax == 0, 4), b.fX, b.afTop[part],
+             b.fWidth, b.afHeight[part], uWhite, false, 0);
     }
 }
 
@@ -2202,6 +2401,7 @@ void Emit(Slot& s)
         {
             Frame(s, k.akPic, k.afRect[0], k.afRect[1], k.afLaid[2] - PicW(k.akPic[kListScroll]), k.fListHeight, false,
                   true, uWhite);
+            EmitLines(s, k);
             EmitRuns(s, i, &uRun, uWhite, uWhite);
             EmitList(s, k, uWhite);
         }
@@ -2676,7 +2876,8 @@ void FocDialog::SetText(int iDialog, const char* pcId, const wchar_t* pcText)
     FocUi::SetText(p->iWidget, acText);
 }
 
-void FocDialog::SetTextList(int iDialog, const char* pcId, const wchar_t* const* ppcLines, unsigned int uLines)
+void FocDialog::SetTextList(int iDialog, const char* pcId, const wchar_t* const* ppcLines, unsigned int uLines,
+                            bool bFollow)
 {
     Item* const p = ItemOf(iDialog, pcId);
     if (!p || p->uRole != kRoleList)
@@ -2705,6 +2906,9 @@ void FocDialog::SetTextList(int iDialog, const char* pcId, const wchar_t* const*
     EawFree(p->pcLines);
     p->pcLines = pcLines;
     p->uLines = uLines;
+    p->iValue = 0;
+    p->fTabAt = 0.0f;
+    p->bFollow = bFollow;
     SlotOf(iDialog)->bDirty = true;
 }
 
@@ -2847,14 +3051,27 @@ void FocDialog::Check(int iDialog, const char* pcId, bool bOn, Change pfn)
     FocUi::SetHandler(k->iWidget, PressWidget);
 }
 
-void FocDialog::SetTextColours(int iDialog, const char* pcId, const unsigned int* puRgba, unsigned int uLines)
+void FocDialog::OnLine(int iDialog, const char* pcId, int iSelected, Change pfn)
+{
+    Item* const k = ItemOf(iDialog, pcId);
+    if (!k || k->uRole != kRoleList)
+    {
+        return;
+    }
+    k->pfnLine = pfn;
+    k->iLine = iSelected;
+    FocUi::SetHandler(k->iWidget, pfn ? PressList : 0);
+}
+
+void FocDialog::SetTextColours(int iDialog, const char* pcId, const unsigned int* puRgba, unsigned int uLines,
+                               const unsigned int* puBottom)
 {
     Item* const k = ItemOf(iDialog, pcId);
     if (!k || (k->uRole != kRoleList && k->uRole != kRoleText))
     {
         return;
     }
-    unsigned int* const pu = uLines ? (unsigned int*)EawAlloc(sizeof(unsigned int) * uLines) : 0;
+    unsigned int* const pu = uLines ? (unsigned int*)EawAlloc(sizeof(unsigned int) * uLines * 2) : 0;
     if (uLines && !pu)
     {
         LOG(LogEaw, Error, "focdialog: no memory for the %s colours", pcId);
@@ -2863,6 +3080,7 @@ void FocDialog::SetTextColours(int iDialog, const char* pcId, const unsigned int
     if (pu)
     {
         memcpy(pu, puRgba, sizeof(unsigned int) * uLines);
+        memcpy(pu + uLines, puBottom ? puBottom : puRgba, sizeof(unsigned int) * uLines);
     }
     EawFree(k->puColours);
     k->puColours = pu;
@@ -2989,6 +3207,10 @@ void FocDialog::Wheel(int iX, int iY, int iNotches)
     for (unsigned int i = 0; i < s.uItems; ++i)
     {
         Item& k = s.pItems[i];
+        if (k.uRole == kRoleList && k.iMax > 0 && k.bShown && Over(k.afRect[0], k.afRect[1], k.afRect[2], k.afRect[3]))
+        {
+            SetList(s, k, k.iValue - (iNotches > 0 ? 1 : -1));
+        }
         if (k.uRole != kRoleTrack || k.iMax <= 0 || !k.bShown)
         {
             continue;
@@ -3010,7 +3232,7 @@ void FocDialog::Wheel(int iX, int iY, int iNotches)
     }
 }
 
-void FocDialog::Hover(int iX, int iY, bool bDown)
+void FocDialog::Hover(int iX, int iY, bool bDown, float fSeconds)
 {
     siHoverX = iX;
     siHoverY = iY;
@@ -3028,6 +3250,7 @@ void FocDialog::Hover(int iX, int iY, bool bDown)
             }
         }
     }
+    RepeatList(bDown, fSeconds);
     if (siDragDialog < 0)
     {
         return;
@@ -3038,7 +3261,13 @@ void FocDialog::Hover(int iX, int iY, bool bDown)
         siDragDialog = -1;
         return;
     }
-    SetValue(p->iDialog, p->pItems[suDragItem], TrackAt(*p, p->pItems[suDragItem], iY));
+    Item& k = p->pItems[suDragItem];
+    if (k.uRole == kRoleList)
+    {
+        PointList(*p, k, iY);
+        return;
+    }
+    SetValue(p->iDialog, k, TrackAt(*p, k, iY));
 }
 
 void FocDialog::Draw(unsigned int uWidth, unsigned int uHeight)
@@ -3107,6 +3336,17 @@ void FocDialog::Up(int iX, int iY)
     if (k.uRole == kRoleRadio || k.uRole == kRoleCheck)
     {
         Toggle(s, k);
+        return;
+    }
+    if (k.uRole == kRoleList)
+    {
+        const int iLine = LineAt(s, k, iX, iY);
+        if (k.pfnLine && iLine >= 0)
+        {
+            LOG(LogEaw, Inform, "focdialog %s: %s line %d pressed", spDialogs[iDialog].pcId, k.pGadget->pcId, iLine);
+            k.iLine = iLine;
+            k.pfnLine(iDialog, k.pGadget->pcId, iLine);
+        }
         return;
     }
     if (siPressStep == 0)

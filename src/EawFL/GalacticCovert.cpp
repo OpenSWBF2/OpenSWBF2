@@ -19,6 +19,7 @@
 #include "EawFL/GalacticProduction.h"
 #include "EawFL/GalacticRandom.h"
 #include "EawFL/GalacticSim.h"
+#include "EawFL/GalacticStory.h"
 #include "EawFL/GalacticTypes.h"
 #include "EawFL/JsMath.h"
 
@@ -691,6 +692,7 @@ bool GalacticCovert::ExecuteSiphon(int iSender, unsigned int uActor, unsigned in
         fSeconds = GalacticRandom::Float(fRespawnMin, fRespawnMax);
     }
     GalacticCorruption::SetSiphon(uPlanet, iSender, uActor, fFraction, uEnd);
+    GalacticStory::HeroLanded(uActor, uPlanet);
     if (pProfile->bDespawn)
     {
         GalacticAbilities::Consume(uActor, uPlanet, fSeconds);
@@ -861,6 +863,10 @@ bool GalacticCovert::ExecuteSabotage(int iSender, unsigned int uActor, unsigned 
             GalacticAbilities::ProfileOf(uActorType, GalacticAbilities::kSabotage))
     {
         GalacticEconomy::HaltIncome(uActor, uPlanet, pProfile->uNode);
+    }
+    if (!GalacticSim::Player((unsigned int)iSender).bHuman)
+    {
+        GalacticStory::HeroLanded(uActor, uPlanet);
     }
     GalacticAbilities::Consume(uActor, uPlanet);
     kOffer.bOpen = false;
@@ -1084,6 +1090,7 @@ bool GalacticCovert::ExecuteNeutralize(int iSender, unsigned int uActor, unsigne
     }
     ++spState->akHistory[uHistory].uCount;
     GalacticEconomy::AdjustCredits(iSender, -kRow.fPrice);
+    GalacticStory::HeroLanded(uActor, uPlanet);
     GalacticAbilities::Consume(uActor, uPlanet, kRow.fActorAbsence, -1);
     kOffer.bOpen = false;
     Note(GalacticAbilities::kNeutralize, iSender, uActor, uActorType, uPlanet, kRow.uType, kRow.fPrice, 0.0f, 0,
@@ -1185,6 +1192,10 @@ bool GalacticCovert::ExecuteHack(int iSender, unsigned int uActor, unsigned int 
     }
     GalacticProduction::SetLocked(iWeaponOwner, uWeaponType, true);
     EawLog("galactic hack locked %s for %s", FocDatabase::Name(uWeaponType), PlayerName(iWeaponOwner));
+    if (!GalacticSim::Player((unsigned int)iSender).bHuman)
+    {
+        GalacticStory::HeroLanded(uActor, uPlanet);
+    }
     GalacticAbilities::Consume(uActor, uPlanet, 0.0f, -1, false);
     kOffer.bOpen = false;
     if (GalacticCorruption::Corrupted(uPlanet))

@@ -13,6 +13,7 @@
 #include "EawFL/GalacticProduction.h"
 #include "EawFL/GalacticRandom.h"
 #include "EawFL/GalacticSim.h"
+#include "EawFL/GalacticStory.h"
 #include "EawFL/GalacticTypes.h"
 #include "EawFL/JsMath.h"
 
@@ -31,6 +32,7 @@ using JsMath::Fround;
 
 const unsigned int kMaxCurve = 32;
 const unsigned int kRespawnLevels = 5;
+const int kEngineLevels = 5;
 
 struct Curve
 {
@@ -60,8 +62,9 @@ bool Lockable(Object uType)
            FocDatabase::GetBool(uType, "Build_Can_Be_Unlocked_By_Slicer", false);
 }
 
-void NotifyStory(int, int)
+void NotifyStory(int iPlayer, int iLevel)
 {
+    GalacticStory::TechChanged(iPlayer, iLevel);
 }
 
 unsigned int UnlockPass(int iPlayer, const char* pcWhy)
@@ -455,6 +458,21 @@ bool GalacticTech::Increment(int iPlayer, const char* pcWhy)
     return true;
 }
 
+void GalacticTech::IncrementWhenSliced(int iPlayer, const char* pcWhy)
+{
+    const unsigned int uTypes = FocDatabase::Count(FocDatabase::GameObjects);
+    for (unsigned int i = 0; ValidPlayer(iPlayer) && i < uTypes; ++i)
+    {
+        const Object uType = FocDatabase::At(FocDatabase::GameObjects, i);
+        if (Lockable(uType) && TechLevel(uType) <= GalacticSim::Player((unsigned int)iPlayer).iTech &&
+            GalacticProduction::IsAffiliated(uType, iPlayer) && !GalacticProduction::Unlocked(iPlayer, uType))
+        {
+            return;
+        }
+    }
+    Increment(iPlayer, pcWhy);
+}
+
 int GalacticTech::Displayed(int iPlayer)
 {
     if (!ValidPlayer(iPlayer))
@@ -464,6 +482,18 @@ int GalacticTech::Displayed(int iPlayer)
     const GalacticSim::SimPlayer& kPlayer = GalacticSim::Player((unsigned int)iPlayer);
     return kPlayer.iTech +
            (int)JsMath::Trunc(FocDatabase::GetFloat(kPlayer.uFaction, "Displayed_Tech_Level_Adjustment", 0.0f));
+}
+
+int GalacticTech::HighestLevel()
+{
+    const FocCampaign::Start& kStart = GalacticSim::Start();
+    int iLevel = kEngineLevels;
+    for (unsigned int i = 0; i < kStart.uPlayers; ++i)
+    {
+        iLevel = kStart.akPlayers[i].iTech > iLevel ? kStart.akPlayers[i].iTech : iLevel;
+        iLevel = kStart.akPlayers[i].iMaxTech > iLevel ? kStart.akPlayers[i].iMaxTech : iLevel;
+    }
+    return iLevel;
 }
 
 unsigned int GalacticTech::UnlockedCount(int iPlayer)

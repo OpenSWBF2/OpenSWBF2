@@ -8,6 +8,7 @@
 #include "EawFL/GalacticCorruption.h"
 #include "EawFL/GalacticRandom.h"
 #include "EawFL/GalacticSim.h"
+#include "EawFL/GalacticStory.h"
 #include "EawFL/GalacticTypes.h"
 #include "EawFL/GalacticVictory.h"
 #include "EawFL/JsMath.h"
@@ -961,6 +962,10 @@ void GalacticEconomy::AdjustCredits(int iPlayer, float fAmount)
     }
     kPlayer.fCredits = fCredits > 0.0f ? fCredits : 0.0f;
     GalacticVictory::Credits(iPlayer);
+    if (fAmount != 0.0f)
+    {
+        GalacticStory::CreditsChanged(iPlayer);
+    }
 }
 
 void GalacticEconomy::RefreshCaps()

@@ -10,6 +10,7 @@
 #include "FocDialog.h"
 #include "FocUiCard.h"
 #include "FocUiScore.h"
+#include "FocUiStory.h"
 #include "GalacticMarkers.h"
 #include "GalacticScene.h"
 #include "EawFL/FocCampaign.h"
@@ -21,6 +22,7 @@
 #include "EawFL/GalacticEconomy.h"
 #include "EawFL/GalacticFog.h"
 #include "EawFL/GalacticSim.h"
+#include "EawFL/GalacticStory.h"
 #include "EawFL/GalacticTypes.h"
 #include "EawFL/JsMath.h"
 #include "RedEngineFL/Util/RedLog.h"
@@ -43,6 +45,7 @@ const unsigned int kArchive = 512;
 const unsigned int kLine = 256;
 const unsigned int kDate = 32;
 const unsigned int kHintRgba = 0x00C15BFFu;
+const unsigned int kPlainRgba = 0xFFFFFFFFu;
 const unsigned int kWarningRgba = 0xFF1827FFu;
 const unsigned int kControlRgba = 0x6DF7FFFFu;
 
@@ -64,6 +67,10 @@ Line sakQueue[kQueue];
 unsigned int suQueueHead;
 unsigned int suQueued;
 unsigned int suQueueRefused;
+unsigned int suQueueTotal;
+unsigned int suQueuePushed;
+unsigned int suPopups;
+unsigned int suArchiveTotal;
 Entry sakArchive[kArchive];
 unsigned int suArchiveHead;
 unsigned int suArchived;
@@ -79,6 +86,13 @@ bool sbBattleSeen;
 unsigned int suBattleSerial;
 bool sbApproach;
 unsigned int suApproachFrame;
+unsigned int suQuietGoals;
+const unsigned int kFirstHint = 90;
+const double kMaxHintSeconds = 1.0e6;
+unsigned int suHintInterval;
+unsigned int suHintFrame;
+unsigned int suHint;
+bool sbHints = true;
 
 void Append(wchar_t* pcOut, unsigned int* puLength, unsigned int uMax, const wchar_t* pc, unsigned int uLength)
 {
@@ -256,8 +270,12 @@ void Enqueue(const wchar_t* pcText, unsigned int uLength, unsigned int uRgba, bo
         }
         if (uAt < suQueued)
         {
-            LOG(LogEaw, Warning, "focui advisor: the queue is full (%u), the oldest ordinary line %ls makes way",
-                kQueue, sakQueue[(suQueueHead + uAt) % kQueue].ac);
+            if (GalacticStory::FirstOrDoubling(suQueuePushed, GalacticStory::kShownLines))
+            {
+                LOG(LogEaw, Warning,
+                    "focui advisor: the queue is full (%u), the oldest ordinary line %ls makes way (%u so far)", kQueue,
+                    sakQueue[(suQueueHead + uAt) % kQueue].ac, suQueuePushed);
+            }
             for (; uAt + 1 < suQueued; ++uAt)
             {
                 sakQueue[(suQueueHead + uAt) % kQueue] = sakQueue[(suQueueHead + uAt + 1) % kQueue];
@@ -267,9 +285,10 @@ void Enqueue(const wchar_t* pcText, unsigned int uLength, unsigned int uRgba, bo
     }
     if (suQueued >= kQueue)
     {
-        if (suQueueRefused++ == 0)
+        if (GalacticStory::FirstOrDoubling(suQueueRefused, GalacticStory::kShownLines))
         {
-            LOG(LogEaw, Warning, "focui advisor: the queue is full (%u), a line is refused", kQueue);
+            LOG(LogEaw, Warning, "focui advisor: the queue is full (%u), a line is refused (%u so far)", kQueue,
+                suQueueRefused);
         }
         return;
     }
@@ -291,7 +310,11 @@ void Enqueue(const wchar_t* pcText, unsigned int uLength, unsigned int uRgba, bo
     Append(k.ac, &k.uLength, kLine, pcText, uLength);
     k.uRgba = uRgba;
     k.bUrgent = bUrgent;
-    LOG(LogEaw, Inform, "focui advisor: queued %s %ls (%u pending)", bUrgent ? "urgent" : "ordinary", k.ac, suQueued);
+    if (GalacticStory::FirstOrDoubling(suQueueTotal, GalacticStory::kShownLines))
+    {
+        LOG(LogEaw, Inform, "focui advisor: queued %s %ls (%u pending, %u so far)", bUrgent ? "urgent" : "ordinary",
+            k.ac, suQueued, suQueueTotal);
+    }
 }
 
 void Submit(const Line& kLine)
@@ -318,7 +341,11 @@ void Submit(const Line& kLine)
     }
     k.kLine = kLine;
     ++suArchiveRevision;
-    LOG(LogEaw, Inform, "focui advisor: archived %ls %ls rgba %08x", k.acDate, kLine.ac, kLine.uRgba);
+    if (GalacticStory::FirstOrDoubling(suArchiveTotal, GalacticStory::kShownLines))
+    {
+        LOG(LogEaw, Inform, "focui advisor: archived %ls %ls rgba %08x (%u so far)", k.acDate, kLine.ac, kLine.uRgba,
+            suArchiveTotal);
+    }
 }
 
 void OwnerLine(const GalacticSim::Notice& k)
@@ -457,6 +484,74 @@ void BattleLines(const GalacticConflicts::BattleRecord& k)
     Enqueue(acLine, u, kWarningRgba, false);
 }
 
+FocDatabase::Object LocalFaction()
+{
+    const int iLocal = GalacticSim::Local();
+    return iLocal >= 0 && (unsigned int)iLocal < GalacticSim::Players()
+               ? GalacticSim::Player((unsigned int)iLocal).uFaction
+               : FocDatabase::kNone;
+}
+
+void QuietGoal()
+{
+    const unsigned int uGoals = GalacticStory::QuietGoals();
+    if (uGoals == suQuietGoals)
+    {
+        return;
+    }
+    suQuietGoals = uGoals;
+    const FocDatabase::Object uFaction = LocalFaction();
+    if (uFaction == FocDatabase::kNone)
+    {
+        return;
+    }
+    char acKey[128];
+    FocNumbers::Trim(FocDatabase::Get(uFaction, "Default_Transmission_Message"), acKey, sizeof(acKey));
+    unsigned int uLength = 0;
+    const wchar_t* const pcText = Text(acKey, &uLength);
+    if (pcText && uLength)
+    {
+        Enqueue(pcText, uLength, kPlainRgba, true);
+    }
+}
+
+void Hints()
+{
+    const unsigned int uFrame = GalacticClock::ModeFrame();
+    const FocDatabase::Object uFaction = LocalFaction();
+    if (!sbHints || !suHintInterval || uFrame < suHintFrame || uFaction == FocDatabase::kNone)
+    {
+        return;
+    }
+    unsigned int uHints = 0;
+    GalacticTypes::ForEachListItem(uFaction, "Galactic_Advisor_Hints", [&](const char*) {
+        ++uHints;
+        return true;
+    });
+    if (!uHints)
+    {
+        return;
+    }
+    const unsigned int uShown = suHint % uHints;
+    unsigned int uAt = 0;
+    GalacticTypes::ForEachListItem(uFaction, "Galactic_Advisor_Hints", [&](const char* pcKey) {
+        if (uAt++ != uShown)
+        {
+            return true;
+        }
+        unsigned int uLength = 0;
+        const wchar_t* const pcText = Text(pcKey, &uLength);
+        LOG(LogEaw, Inform, "focui advisor: hint %u of %u %s at mode frame %u", uShown + 1, uHints, pcKey, uFrame);
+        if (pcText)
+        {
+            Enqueue(pcText, uLength, kHintRgba, false);
+        }
+        return false;
+    });
+    suHint = (uShown + 1) % uHints;
+    suHintFrame = uFrame + suHintInterval;
+}
+
 void Producers()
 {
     if (!GalacticSim::Running())
@@ -478,6 +573,8 @@ void Producers()
             OnNotice(*p);
         }
     }
+    QuietGoal();
+    Hints();
     const unsigned int uRecords = GalacticConflicts::Records();
     const GalacticConflicts::BattleRecord* const pLast = uRecords ? &GalacticConflicts::RecordAt(uRecords - 1) : 0;
     if (!sbBattlePrimed)
@@ -517,7 +614,11 @@ void Service(double dSeconds)
         suQueueHead = (suQueueHead + 1) % kQueue;
         --suQueued;
         sdDelay = sdCharSeconds * (double)skPopup.uLength;
-        LOG(LogEaw, Inform, "focui advisor: popup %ls for %.3f s (%u pending)", skPopup.ac, sdDelay, suQueued);
+        if (GalacticStory::FirstOrDoubling(suPopups, GalacticStory::kShownLines))
+        {
+            LOG(LogEaw, Inform, "focui advisor: popup %ls for %.3f s (%u pending, %u so far)", skPopup.ac, sdDelay,
+                suQueued, suPopups);
+        }
         Submit(skPopup);
     }
 }
@@ -540,9 +641,30 @@ void ReadDuration()
     }
 }
 
+void ReadInterval()
+{
+    suHintInterval = 0;
+    char acValue[64];
+    FocNumbers::Trim(FocDatabase::Get(FocDatabase::TheConstants(), "Advisor_Hint_Interval"), acValue, sizeof(acValue));
+    char* pcEnd = 0;
+    const double d = acValue[0] ? strtod(acValue, &pcEnd) : 0.0;
+    if (pcEnd && !*pcEnd && _finite(d) && d >= 1.0 && d <= kMaxHintSeconds)
+    {
+        suHintInterval = (unsigned int)(d * (double)GalacticClock::kLogicFps + 0.5);
+    }
+    else
+    {
+        LOG(LogEaw, Warning, "focui advisor: Advisor_Hint_Interval '%s' is not between 1 and %.0f, no hints", acValue,
+            kMaxHintSeconds);
+    }
+}
+
 void ResetAdvisor()
 {
-    suQueueHead = suQueued = suQueueRefused = 0;
+    suQuietGoals = GalacticStory::QuietGoals();
+    suHintFrame = kFirstHint;
+    suHint = 0;
+    suQueueHead = suQueued = suQueueRefused = suQueueTotal = suQueuePushed = suPopups = suArchiveTotal = 0;
     suArchiveHead = suArchived = suArchiveDropped = 0;
     ++suArchiveRevision;
     memset(&skPopup, 0, sizeof(skPopup));
@@ -575,7 +697,6 @@ const char* DialogName(FocUiLog::Page ePage)
 const char* const kapcWeather[5] = { "i_pa_weather_sun.tga", "i_pa_weather_fire.tga", "i_pa_weather_snow.tga",
                                       "i_pa_weather_rain.tga", "i_pa_weather_wind.tga" };
 const unsigned int kLegend = 64;
-bool sbHints = true;
 
 unsigned int ConstantRgba(const char* pcTag, unsigned int uDefault)
 {
@@ -638,7 +759,7 @@ void FillLog()
         sapcRows[uRows] = sacSeparator;
         sauRgba[uRows++] = uSeparator;
     }
-    FocDialog::SetTextList(siDialog, "IDC_DROID_LIST", sapcRows, uRows);
+    FocDialog::SetTextList(siDialog, "IDC_DROID_LIST", sapcRows, uRows, true);
     FocDialog::SetTextColours(siDialog, "IDC_DROID_LIST", sauRgba, uRows);
     const int iLocal = GalacticSim::Local();
     const FocDatabase::Object uFaction = iLocal >= 0 && (unsigned int)iLocal < GalacticSim::Players()
@@ -808,6 +929,7 @@ void FocUiLog::Build()
 {
     Release();
     ReadDuration();
+    ReadInterval();
     ResetAdvisor();
     sbHints = true;
     FocUiLog::BuildPages();
@@ -878,9 +1000,9 @@ void FocUiLog::Update(float fSeconds)
     {
         siInfo = siInfoPlanet = -1;
     }
-    if (siInfo >= 0 && (GalacticConflicts::Summaries() || FocUiScore::Open()))
+    if (siInfo >= 0 && (GalacticConflicts::Summaries() || FocUiScore::Open() || FocUiStory::IsOpen()))
     {
-        LOG(LogEaw, Inform, "focui planet info: closing for the %s", FocUiScore::Open() ? "campaign score" : "battle");
+        LOG(LogEaw, Inform, "focui planet info: closing for the %s", FocUiStory::IsOpen() ? "story window" : FocUiScore::Open() ? "campaign score" : "battle");
         ClosePlanetInfo();
     }
     if (sbOpen && (siDialog < 0 || !FocDialog::IsOpen(siDialog)))
@@ -891,7 +1013,10 @@ void FocUiLog::Update(float fSeconds)
     }
     FocUiLog::UpdatePages(GalacticClock::SyncFrame());
     Producers();
-    Service((double)fSeconds);
+    if (!FocUiStory::IsOpen())
+    {
+        Service((double)fSeconds);
+    }
     const float afTint[4] = { (float)((skPopup.uRgba >> 24) & 0xFF) / 255.0f, (float)((skPopup.uRgba >> 16) & 0xFF) / 255.0f,
                               (float)((skPopup.uRgba >> 8) & 0xFF) / 255.0f, 1.0f };
     FocUiCard::Advisor(skPopup.ac, skPopup.uLength, afTint, (float)siAlpha / 255.0f);

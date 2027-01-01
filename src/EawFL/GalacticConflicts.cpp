@@ -15,6 +15,7 @@
 #include "EawFL/GalacticProduction.h"
 #include "EawFL/GalacticScoring.h"
 #include "EawFL/GalacticSim.h"
+#include "EawFL/GalacticStory.h"
 #include "EawFL/GalacticTypes.h"
 #include "EawFL/GalacticVictory.h"
 
@@ -740,6 +741,7 @@ void Die(unsigned int uObject, int iKiller, unsigned int uPlanet, bool bPaid)
     GalacticVictory::HeroKilled(uObject, iKiller);
     EawLog("galactic event story_defeat %s %s planet %s", FocDatabase::Name(kObject.uType), FocDatabase::Name(uScoring),
            GalacticSim::PlanetName(uPlanet));
+    GalacticStory::ObjectLost(uObject, uPlanet);
     spState->bChanged = true;
 }
 
@@ -958,6 +960,7 @@ void SpaceOutcome(BattleRecord& kRecord, unsigned int uIndex)
     }
     StoryBattle("win_space", iWinner, uPlanet, iWinner);
     StoryBattle("lose_space", iLoser, uPlanet, iWinner);
+    GalacticStory::BattleWon(iWinner, uPlanet, true);
     spState->bChanged = true;
 }
 
@@ -1059,7 +1062,7 @@ void LandInvaders(unsigned int uPlanet, BattleRecord* pRecord)
             }
             continue;
         }
-        if (!GalacticFleets::LandObject(uFleet, u, uPlanet))
+        if (!GalacticFleets::LandObject(uFleet, u, uPlanet, false))
         {
             EawLog("galactic invade rollback %u", u);
             if (pRecord)
@@ -1181,6 +1184,7 @@ void LandOutcome(BattleRecord& kRecord)
     GalacticFleets::Sweep();
     StoryBattle("win_land", iWinner, uPlanet, iWinner);
     StoryBattle("lose_land", iLoser, uPlanet, iWinner);
+    GalacticStory::BattleWon(iWinner, uPlanet, false);
     spState->bChanged = true;
 }
 

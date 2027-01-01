@@ -65,3 +65,27 @@ TEST_CASE_NAMED(FRedlogCoreTest10, "Unit::RedlogCore::redlog treats arguments as
     CHECK(strstr(sLast, "name %n%s\n") != nullptr);
     CHECK(capture.Contains("name %n%s"));
 }
+
+TEST_CASE_NAMED(FRedlogCoreRepeats, "Unit::RedlogCore::galactic lines of one place thin out", "[EngineFilter]")
+{
+    Scope kScope;
+    for (int i = 0; i < 100000; ++i)
+    {
+        LOG(LogEaw, Inform, "the same place %d", i);
+    }
+    CHECK(sSeen == 1024 + 6);
+    CHECK((strstr(sLast, "the same place 65535 (line 65536 from here, the next at 131072)") != 0));
+    LOG(LogEaw, Inform, "another place");
+    CHECK(sSeen == 1024 + 7);
+    for (int i = 0; i < 2000; ++i)
+    {
+        LOG(LogCore, Inform, "another category %d", i);
+    }
+    CHECK(sSeen == 1024 + 7 + 2000);
+    RedLog::ResetRepeats();
+    for (int i = 0; i < 2000; ++i)
+    {
+        LOG(LogEaw, Inform, "the next conquest %d", i);
+    }
+    CHECK(sSeen == 1024 + 7 + 2000 + 1024);
+}

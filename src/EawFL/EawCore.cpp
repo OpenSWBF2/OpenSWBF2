@@ -5,6 +5,7 @@
 #include <stdlib.h>
 
 static EawLogSink spfnSink;
+static bool sbMuted;
 static EawAllocFn spfnAlloc = malloc;
 static EawFreeFn spfnFree = free;
 
@@ -15,7 +16,7 @@ void EawSetLogSink(EawLogSink pfnSink)
 
 void EawLog(const char* pcFmt, ...)
 {
-    if (!spfnSink)
+    if (!spfnSink || sbMuted)
     {
         return;
     }
@@ -25,7 +26,14 @@ void EawLog(const char* pcFmt, ...)
     const int iLen = _vsnprintf(acLine, sizeof(acLine) - 1, pcFmt, kArgs);
     va_end(kArgs);
     acLine[iLen < 0 ? sizeof(acLine) - 1 : iLen] = 0;
-    spfnSink(acLine);
+    spfnSink(pcFmt, acLine);
+}
+
+bool EawMuteLog(bool bMute)
+{
+    const bool bWas = sbMuted;
+    sbMuted = bMute;
+    return bWas;
 }
 
 void EawSetAllocator(EawAllocFn pfnAlloc, EawFreeFn pfnFree)

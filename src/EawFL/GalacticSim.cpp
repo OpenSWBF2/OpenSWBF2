@@ -24,6 +24,7 @@
 #include "EawFL/GalacticProduction.h"
 #include "EawFL/GalacticRandom.h"
 #include "EawFL/GalacticScoring.h"
+#include "EawFL/GalacticStory.h"
 #include "EawFL/GalacticTech.h"
 #include "EawFL/GalacticVictory.h"
 
@@ -45,7 +46,9 @@ const char* const kapcCommandNames[GalacticSim::kCmdKinds] = {"user_pause", "fas
                                                                    "summary_closed", "raid", "destroy_planet",
                                                                    "land_unit", "launch", "launch_here", "ground_layout",
                                                                    "ability_prepare", "ability_execute",
-                                                                   "ability_cancel"};
+                                                                   "ability_cancel", "story_offer", "story_open",
+                                                                   "story_read", "story_closed",
+                                                                   "story_no_dialogs"};
 const char* const kapcServiceNames[] = {"planet", "production"};
 
 struct Service
@@ -295,6 +298,21 @@ void Execute(const GalacticSim::Command& kCommand)
     case GalacticSim::kCmdAbilityCancel:
         GalacticAbilities::Cancel(kCommand);
         break;
+    case GalacticSim::kCmdStoryOffer:
+        GalacticStory::AnswerOffer(kCommand.aiArg[3], (unsigned int)kCommand.aiArg[0], kCommand.aiArg[1] != 0);
+        break;
+    case GalacticSim::kCmdStoryOpen:
+        GalacticStory::OpenWindow(kCommand.aiArg[3]);
+        break;
+    case GalacticSim::kCmdStoryRead:
+        GalacticStory::ReadGoal(kCommand.aiArg[3], (unsigned int)kCommand.aiArg[0]);
+        break;
+    case GalacticSim::kCmdStoryClosed:
+        GalacticStory::CloseWindow(kCommand.aiArg[3], (unsigned int)kCommand.aiArg[0]);
+        break;
+    case GalacticSim::kCmdStoryNoDialogs:
+        GalacticStory::StopDialogs(kCommand.aiArg[3]);
+        break;
     case GalacticSim::kCmdLandUnit:
         GalacticFleets::LandUnit(kCommand.aiArg[3], (unsigned int)kCommand.aiArg[0], (unsigned int)kCommand.aiArg[1],
                                  kCommand.aiArg[2]);
@@ -382,6 +400,7 @@ void ServicePlayers()
 
 void ServiceStory()
 {
+    GalacticStory::Service();
 }
 
 void ServiceVictory()
@@ -669,7 +688,7 @@ bool GalacticSim::Begin(const FocCampaign::Start* pStart, unsigned int uSeed, un
     GalacticTech::Begin();
     if (!GalacticHistory::Reset() || !GalacticVictory::Begin() || !GalacticFog::Begin() ||
         !GalacticHeroes::Begin() || !GalacticAbilities::Begin() || !GalacticCovert::Begin() ||
-        !GalacticMarket::Begin())
+        !GalacticMarket::Begin() || !GalacticStory::Begin(*pStart))
     {
         End();
         return false;
@@ -709,6 +728,7 @@ void GalacticSim::End()
     }
     EawLog("galactic sim end: sync %u mode %u draws %u fed %llu us", GalacticClock::SyncFrame(),
            GalacticClock::ModeFrame(), GalacticRandom::Draws(), GalacticClock::FedMicroseconds());
+    GalacticStory::End();
     GalacticMarket::End();
     GalacticCovert::End();
     GalacticAbilities::End();

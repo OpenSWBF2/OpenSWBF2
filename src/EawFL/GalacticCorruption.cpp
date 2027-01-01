@@ -15,6 +15,7 @@
 #include "EawFL/GalacticProduction.h"
 #include "EawFL/GalacticRandom.h"
 #include "EawFL/GalacticSim.h"
+#include "EawFL/GalacticStory.h"
 #include "EawFL/JsMath.h"
 
 namespace
@@ -1417,6 +1418,10 @@ bool GalacticCorruption::ExecuteCorruption(int iSender, unsigned int uActor, uns
         return Reject(iSender, uActor, uPlanet, pcWhat, "the transition did not begin (no refund)");
     }
     ++uUses;
+    if (kSlot.uMode == kModeNone || !GalacticSim::Player((unsigned int)iSender).bHuman)
+    {
+        GalacticStory::HeroLanded(uActor, uPlanet);
+    }
     GalacticAbilities::Consume(uActor, uPlanet);
     kOffer.bOpen = false;
     Record(iSender, uActor, uActorType, uPlanet, false, iChoice, kRow.iType, kRow.fPrice, uConsumed, "begun");
@@ -1470,6 +1475,7 @@ bool GalacticCorruption::ExecuteRemoval(int iSender, unsigned int uActor, unsign
     {
         GalacticEconomy::AdjustCredits(iSender, -fPrice);
     }
+    GalacticStory::HeroLanded(uActor, uPlanet);
     if (pProfile->bDespawn)
     {
         GalacticAbilities::Consume(uActor, uPlanet);

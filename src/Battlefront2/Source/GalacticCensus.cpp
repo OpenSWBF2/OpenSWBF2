@@ -41,9 +41,9 @@ size_t suEawPeak;
 size_t suDbBytes;
 unsigned int suRefusals;
 
-void LogSink(const char* pcLine)
+void LogSink(const char* pcFmt, const char* pcLine)
 {
-    LOG(LogEaw, Inform, "%s", pcLine);
+    RedLog::Write(RedLog::LogEaw, RedLog::Inform, pcFmt, 0, "%s", pcLine);
 }
 
 void* CountingAlloc(size_t uSize)

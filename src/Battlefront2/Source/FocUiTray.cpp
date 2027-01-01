@@ -14,6 +14,7 @@
 #include "EawFL/FocNumbers.h"
 #include "EawFL/GalacticProduction.h"
 #include "EawFL/GalacticSim.h"
+#include "EawFL/GalacticStory.h"
 #include "EawFL/JsMath.h"
 #include "RedEngineFL/Graphics/PC/pcRedTexture.h"
 #include "RedEngineFL/Util/RedLog.h"
@@ -66,6 +67,7 @@ struct Slot
     FocDatabase::Object uLogged;
     Gate eLogged;
     bool bLoggedLocked;
+    unsigned int uChanges;
 };
 
 struct Strip
@@ -312,9 +314,13 @@ void FillSlot(Slot& s, const Offer& kOffer, int iPlayer, int iPlanet, bool bQueu
         s.uLogged = kOffer.uType;
         s.eLogged = kOffer.eGate;
         s.bLoggedLocked = kOffer.bLocked;
-        LOG(LogEaw, Inform, "focui tray: %s %s price %.9g %s%s player %d planet %s", s.acName,
-            FocDatabase::Name(kOffer.uType), kOffer.fPrice, GalacticProduction::GateName(kOffer.eGate),
-            kOffer.bLocked ? " locked" : "", iPlayer, FocDatabase::Name(GalacticSim::Planet((unsigned int)iPlanet).uType));
+        if (GalacticStory::FirstOrDoubling(s.uChanges, GalacticStory::kShownLines))
+        {
+            LOG(LogEaw, Inform, "focui tray: %s %s price %.9g %s%s player %d planet %s (%u so far)", s.acName,
+                FocDatabase::Name(kOffer.uType), kOffer.fPrice, GalacticProduction::GateName(kOffer.eGate),
+                kOffer.bLocked ? " locked" : "", iPlayer,
+                FocDatabase::Name(GalacticSim::Planet((unsigned int)iPlanet).uType), s.uChanges);
+        }
     }
 }
 

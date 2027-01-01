@@ -211,6 +211,7 @@ namespace FocUiFleet
 void Build();
 void Update();
 void Draw(unsigned int uWidth, unsigned int uHeight);
+void DrawTop(unsigned int uWidth, unsigned int uHeight);
 void Release();
 bool Shown();
 int Planet();
@@ -226,6 +227,7 @@ void RightClick(int iWidget, float fX, float fY);
 namespace FocUiBar
 {
 void Build();
+void OpenStory();
 void Update(float fSeconds);
 void Draw(unsigned int uWidth, unsigned int uHeight);
 void Release();

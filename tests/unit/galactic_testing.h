@@ -18,16 +18,24 @@ public:
     Overlay();
     ~Overlay();
     std::string Retail(const char* pcFile) const;
-    void Write(const char* pcFile, const std::string& sText);
+    void Write(const char* pcFile, const std::string& sText, const char* pcFolder = "XML");
 };
 
 class Conquest
 {
 public:
-    explicit Conquest(const char* pcCampaign);
+    explicit Conquest(const char* pcCampaign, bool bStories = false);
     ~Conquest();
     void Discover(const char* pcFaction, const char* pcPlanet);
+    void Story(const char* pcFaction, const char* pcFile);
     void Begin();
+};
+
+class Difficulty
+{
+public:
+    explicit Difficulty(int iLevel);
+    ~Difficulty();
 };
 
 unsigned int PlanetOf(const char* pcName);
@@ -43,6 +51,8 @@ void Order(unsigned int uActor, unsigned int uPlanet, unsigned int uCode);
 unsigned int OfferOf(unsigned int uActor);
 void Answer(unsigned int uCommand, unsigned int uActor, unsigned int uOffer, unsigned int uChoice);
 void Choose(unsigned int uActor, unsigned int uChoice);
+void AnswerStory(unsigned int uOffer, bool bAccept, int iSender);
+void Command(unsigned int uKind, unsigned int uSerial, int iSender);
 void SetCredits(unsigned int uPlayer, float fCredits);
 float Credits(unsigned int uPlayer);
 }
