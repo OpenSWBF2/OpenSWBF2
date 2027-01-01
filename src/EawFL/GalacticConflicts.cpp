@@ -7,6 +7,7 @@
 
 #include "EawFL/EawCore.h"
 #include "EawFL/GalacticClock.h"
+#include "EawFL/GalacticCorruption.h"
 #include "EawFL/GalacticEconomy.h"
 #include "EawFL/GalacticFleets.h"
 #include "EawFL/GalacticFog.h"
@@ -682,7 +683,7 @@ void PayBounty(unsigned int uObject, int iKiller, unsigned int uPlanet)
     {
         return;
     }
-    const bool bPaid = Benefits(uKiller) ? GalacticSim::Start().akPlanets[uPlanet].iCorruption == kDefaultCorruption
+    const bool bPaid = Benefits(uKiller) ? GalacticCorruption::Current(uPlanet) == kDefaultCorruption
                                          : Benefits(uVictim) && OwnsNalHutta(iKiller);
     if (!bPaid)
     {

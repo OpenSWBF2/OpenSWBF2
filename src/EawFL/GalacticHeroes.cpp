@@ -355,3 +355,8 @@ unsigned int GalacticHeroes::Refused()
 {
     return spState ? spState->uRefused : 0;
 }
+
+float GalacticHeroes::DefaultSeconds()
+{
+    return spState ? spState->fDefault : 0.0f;
+}

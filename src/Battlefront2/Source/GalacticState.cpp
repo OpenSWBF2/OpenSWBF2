@@ -902,9 +902,10 @@ void UpdateInput(float fSeconds)
     else if (kScroll.bFeeds)
     {
         const bool bClick = (pMouse->m_uiPressedButtons & 1) != 0;
-        const int iWheel = FocUiSlice::IsOpen() ? 0 : pMouse->m_dZ > 0 ? 1 : pMouse->m_dZ < 0 ? -1 : 0;
+        const bool bModal = FocUi::PanelOpen();
+        const int iWheel = bModal ? 0 : pMouse->m_dZ > 0 ? 1 : pMouse->m_dZ < 0 ? -1 : 0;
         bool bUi = bClick && FocUi::HitTest((int)fX, (int)fY, 0);
-        if (bClick)
+        if (bClick && !bModal)
         {
             bool bHandled = false;
             RedKeyboard* const pKeyboard = RedInputManager::GetKeyboard(0);
@@ -916,12 +917,23 @@ void UpdateInput(float fSeconds)
         {
             bool bHandled = false;
             FocUi::HitTest((int)fX, (int)fY, 1);
-            FocUiFleet::RightClick(FocUi::LastHit(&bHandled), fX, fY);
+            if (!bModal)
+            {
+                FocUiFleet::RightClick(FocUi::LastHit(&bHandled), fX, fY);
+            }
         }
         if ((bClick && !bUi) || iWheel)
         {
             const int iPicked = GalacticScene::Pick(fX, fY, uBackW, uBackH);
-            if (bClick && !bUi)
+            int iMark = -2;
+            const int iMarked = bClick && !bUi ? GalacticMarkers::PickCorruption(fX, fY, &iMark) : -1;
+            if (iMarked >= 0 && iMark == -1)
+            {
+                LOG(LogEaw, Inform, "galactic press: corruption information of %s",
+                    FocDatabase::Name(GalacticSim::Planet((unsigned int)iMarked).uType));
+                FocUiCorrupt::OpenInfo((unsigned int)iMarked);
+            }
+            else if (bClick && !bUi)
             {
                 GalacticFleetView::Spot kGround;
                 const bool bSurface = GalacticFleetView::PickSurface(fX, fY, &kGround);
@@ -1119,6 +1131,8 @@ void GameState::GalacticState::Enter()
             FocUi::Build(RedRenderer::m_d3dpp.BackBufferWidth, RedRenderer::m_d3dpp.BackBufferHeight,
                          GalacticSim::Local());
             FocUiSlice::Build();
+            FocUiCorrupt::Build();
+            FocUiCovert::Build();
             FocUiBar::Build();
             FocUiTray::Build();
             FocUiFleet::Build();
@@ -1214,9 +1228,11 @@ void GameState::GalacticState::Update(float, float fSystemDeltaTime)
     FocUiBar::Update(fSystemDeltaTime);
     FocUiTray::Update();
     FocUiFleet::Update();
-    FocUiRadar::Update(fSystemDeltaTime);
     FocUiHeroBar::Update(fSystemDeltaTime);
     FocUiSlice::Update();
+    FocUiCorrupt::Update();
+    FocUiCovert::Update();
+    FocUiRadar::Update(fSystemDeltaTime);
     FocUiCard::Update(fSystemDeltaTime);
     FocUiLog::Update(fSystemDeltaTime);
     FocUiMap::Update(fSystemDeltaTime);
@@ -1236,6 +1252,7 @@ void GameState::GalacticState::Update(float, float fSystemDeltaTime)
         {
             FocUiMap::Draw(RedRenderer::m_d3dpp.BackBufferWidth, RedRenderer::m_d3dpp.BackBufferHeight);
             FocUiRadar::Draw(RedRenderer::m_d3dpp.BackBufferWidth, RedRenderer::m_d3dpp.BackBufferHeight);
+            FocUiCard::Draw(RedRenderer::m_d3dpp.BackBufferWidth, RedRenderer::m_d3dpp.BackBufferHeight);
         }
         else
         {
@@ -1245,9 +1262,11 @@ void GameState::GalacticState::Update(float, float fSystemDeltaTime)
             FocUiHeroBar::Draw(RedRenderer::m_d3dpp.BackBufferWidth, RedRenderer::m_d3dpp.BackBufferHeight);
             FocUiTray::Draw(RedRenderer::m_d3dpp.BackBufferWidth, RedRenderer::m_d3dpp.BackBufferHeight);
             FocUiFleet::Draw(RedRenderer::m_d3dpp.BackBufferWidth, RedRenderer::m_d3dpp.BackBufferHeight);
+            FocUiCard::Draw(RedRenderer::m_d3dpp.BackBufferWidth, RedRenderer::m_d3dpp.BackBufferHeight);
             FocUiSlice::Draw(RedRenderer::m_d3dpp.BackBufferWidth, RedRenderer::m_d3dpp.BackBufferHeight);
+            FocUiCorrupt::Draw(RedRenderer::m_d3dpp.BackBufferWidth, RedRenderer::m_d3dpp.BackBufferHeight);
+            FocUiCovert::Draw(RedRenderer::m_d3dpp.BackBufferWidth, RedRenderer::m_d3dpp.BackBufferHeight);
         }
-        FocUiCard::Draw(RedRenderer::m_d3dpp.BackBufferWidth, RedRenderer::m_d3dpp.BackBufferHeight);
     }
     FocDialog::Draw(RedRenderer::m_d3dpp.BackBufferWidth, RedRenderer::m_d3dpp.BackBufferHeight);
     if (!FocUiScore::Open())

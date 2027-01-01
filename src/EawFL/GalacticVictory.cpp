@@ -198,6 +198,36 @@ bool LeaderDead(Object uLeader, int iOwner, int iKiller)
     return false;
 }
 
+bool RecordLeader(unsigned int uObject, int iKiller)
+{
+    const GalacticSim::SimObject& kObject = GalacticSim::ObjectAt(uObject);
+    const Object uCompany = FactionType(kObject.iOwner, "Faction_Leader_Company");
+    const Object uLeader = uCompany != FocDatabase::kNone ? FirstListed(uCompany, "Company_Units") : FocDatabase::kNone;
+    if (uLeader == FocDatabase::kNone)
+    {
+        return false;
+    }
+    const Object uGroup = kObject.uCarries != FocDatabase::kNone ? kObject.uCarries : kObject.uType;
+    if (kObject.uType != uLeader && uGroup != uCompany)
+    {
+        return false;
+    }
+    if (spState->uDead >= GalacticVictory::kMaxDeadLeaders)
+    {
+        ++spState->uDeadRefused;
+        EawLog("galactic victory: the dead leader list is full (%u), %s refused", GalacticVictory::kMaxDeadLeaders,
+               FocDatabase::Name(uLeader));
+        return false;
+    }
+    DeadLeader& kDead = spState->akDead[spState->uDead++];
+    kDead.uType = uLeader;
+    kDead.iOwner = kObject.iOwner;
+    kDead.iKiller = iKiller;
+    EawLog("galactic victory leader killed %s owner %s killer %s", FocDatabase::Name(uLeader),
+           PlayerName(kObject.iOwner), PlayerName(iKiller));
+    return true;
+}
+
 void LogCondition(const char* pcWhat, const Condition& kCondition)
 {
     char acTag[64];
@@ -733,44 +763,28 @@ void GalacticVictory::HeroReturned(unsigned int uObject)
     }
 }
 
+void GalacticVictory::HeroLost(unsigned int uObject, int iKiller)
+{
+    if (spState && uObject < GalacticSim::Objects())
+    {
+        RecordLeader(uObject, iKiller);
+    }
+}
+
 void GalacticVictory::HeroKilled(unsigned int uObject, int iKiller)
 {
-    if (!spState || uObject >= GalacticSim::Objects())
+    if (!spState || uObject >= GalacticSim::Objects() || !RecordLeader(uObject, iKiller))
     {
         return;
     }
-    const GalacticSim::SimObject& kObject = GalacticSim::ObjectAt(uObject);
-    const Object uCompany = FactionType(kObject.iOwner, "Faction_Leader_Company");
-    const Object uLeader = uCompany != FocDatabase::kNone ? FirstListed(uCompany, "Company_Units") : FocDatabase::kNone;
-    if (uLeader == FocDatabase::kNone)
-    {
-        return;
-    }
-    const Object uGroup = kObject.uCarries != FocDatabase::kNone ? kObject.uCarries : kObject.uType;
-    if (kObject.uType != uLeader && uGroup != uCompany)
-    {
-        return;
-    }
-    if (spState->uDead >= kMaxDeadLeaders)
-    {
-        ++spState->uDeadRefused;
-        EawLog("galactic victory: the dead leader list is full (%u), %s refused", kMaxDeadLeaders,
-               FocDatabase::Name(uLeader));
-        return;
-    }
-    DeadLeader& kDead = spState->akDead[spState->uDead++];
-    kDead.uType = uLeader;
-    kDead.iOwner = kObject.iOwner;
-    kDead.iKiller = iKiller;
-    EawLog("galactic victory leader killed %s owner %s killer %s", FocDatabase::Name(uLeader),
-           PlayerName(kObject.iOwner), PlayerName(iKiller));
+    const int iOwner = GalacticSim::ObjectAt(uObject).iOwner;
     for (unsigned int p = 0; p < GalacticSim::Players(); ++p)
     {
         if (spState->bPending && !spState->uWaits)
         {
             break;
         }
-        if (!Hostile((int)p, kObject.iOwner))
+        if (!Hostile((int)p, iOwner))
         {
             continue;
         }

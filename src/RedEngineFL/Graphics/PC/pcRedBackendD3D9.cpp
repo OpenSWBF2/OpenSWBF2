@@ -8,6 +8,8 @@
 #include "pcDisplayLogic.h"
 #include "pcRedTextureChunk.h"
 
+extern char gUiDumpDir[260];
+
 static_assert(RED_OK == D3D_OK, "status ok");
 static_assert(RED_S_FALSE == S_FALSE, "status false");
 static_assert(RED_E_FAIL == E_FAIL, "status fail");
@@ -980,6 +982,7 @@ bool RedBackendD3D9::HasDevice()
 
 void RedBackendD3D9::Destroy()
 {
+    ReleaseKeptFrame();
     ReleaseScaledTarget();
     if (m_pDevice)
     {
@@ -1101,8 +1104,52 @@ void RedBackendD3D9::ReleaseScaledTarget()
     }
 }
 
+void RedBackendD3D9::ReleaseKeptFrame()
+{
+    if (m_pKeptFrame)
+    {
+        m_pKeptFrame->Release();
+        m_pKeptFrame = 0;
+    }
+}
+
+void RedBackendD3D9::KeepFrame()
+{
+    if (!gUiDumpDir[0])
+    {
+        return;
+    }
+    IDirect3DSurface9* pFrame = m_pScaledTarget;
+    if (pFrame)
+    {
+        pFrame->AddRef();
+    }
+    else if (FAILED(m_pDevice->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &pFrame)))
+    {
+        ReleaseKeptFrame();
+        return;
+    }
+    D3DSURFACE_DESC kDesc;
+    HRESULT hr = pFrame->GetDesc(&kDesc);
+    if (SUCCEEDED(hr) && !m_pKeptFrame)
+    {
+        hr = m_pDevice->CreateRenderTarget(kDesc.Width, kDesc.Height, kDesc.Format, D3DMULTISAMPLE_NONE, 0, FALSE,
+                                           &m_pKeptFrame, 0);
+    }
+    if (SUCCEEDED(hr))
+    {
+        hr = m_pDevice->StretchRect(pFrame, 0, m_pKeptFrame, 0, D3DTEXF_NONE);
+    }
+    pFrame->Release();
+    if (FAILED(hr))
+    {
+        ReleaseKeptFrame();
+    }
+}
+
 long RedBackendD3D9::Reset(RedGpuPresentParams* pParams)
 {
+    ReleaseKeptFrame();
     ReleaseScaledTarget();
     D3DPRESENT_PARAMETERS* pAsked = D3D9(pParams);
     if (pAsked->Windowed || m_uiExclusiveW == 0 || m_uiExclusiveH == 0 ||
@@ -1157,6 +1204,7 @@ long RedBackendD3D9::Reset(RedGpuPresentParams* pParams)
 
 long RedBackendD3D9::Present()
 {
+    KeepFrame();
     if (m_pScaledTarget)
     {
         IDirect3DSurface9* pBackBuffer = 0;
@@ -1219,6 +1267,7 @@ long RedBackendD3D9::GetBackBuffer(RedGpuSwapChain* pChain, unsigned int uiBackB
 
 long RedBackendD3D9::Present(RedGpuSwapChain* pChain)
 {
+    KeepFrame();
     return D3D9(pChain)->Present(0, 0, 0, 0, 0);
 }
 
@@ -1262,6 +1311,35 @@ void RedBackendD3D9::LockScreenImage(RedLockedImage& rImage)
     rImage.uiWidth = desc.Width;
     rImage.uiHeight = desc.Height;
     rImage.pSurface = (RedLockedSurface*)pSurface;
+}
+
+void RedBackendD3D9::LockKeptFrame(RedLockedImage& rImage)
+{
+    memset(&rImage, 0, sizeof(rImage));
+    D3DSURFACE_DESC kDesc;
+    if (!m_pKeptFrame || FAILED(m_pKeptFrame->GetDesc(&kDesc)))
+    {
+        return;
+    }
+    IDirect3DSurface9* pCopy = 0;
+    if (FAILED(m_pDevice->CreateOffscreenPlainSurface(kDesc.Width, kDesc.Height, D3DFMT_A8R8G8B8, D3DPOOL_SYSTEMMEM,
+                                                      &pCopy, 0)))
+    {
+        return;
+    }
+    D3DLOCKED_RECT kRect;
+    if (FAILED(LoadSurfaceFromSurface(reinterpret_cast<RedGpuSurface*>(pCopy),
+                                      reinterpret_cast<RedGpuSurface*>(m_pKeptFrame))) ||
+        FAILED(pCopy->LockRect(&kRect, 0, D3DLOCK_READONLY)))
+    {
+        pCopy->Release();
+        return;
+    }
+    rImage.pBits = kRect.pBits;
+    rImage.iPitch = kRect.Pitch;
+    rImage.uiWidth = kDesc.Width;
+    rImage.uiHeight = kDesc.Height;
+    rImage.pSurface = (RedLockedSurface*)pCopy;
 }
 
 void RedBackendD3D9::GetScreenImageSize(unsigned int& ruiWidth, unsigned int& ruiHeight)

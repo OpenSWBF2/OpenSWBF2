@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "FocUi.h"
+#include "FocUiMap.h"
 #include "FocUiStyle.h"
 #include "GalacticMarkers.h"
 #include "GalacticMaterial.h"
@@ -930,6 +931,30 @@ bool FocUi::Build(unsigned int uWidth, unsigned int uHeight, int iLocalPlayer)
     return true;
 }
 
+bool FocUi::PanelOpen()
+{
+    return FocUiSlice::IsOpen() || FocUiCorrupt::IsOpen() || FocUiCovert::IsOpen();
+}
+
+bool FocUi::PanelBlocked()
+{
+    return PanelOpen() || FocUiMap::IsOpen();
+}
+
+void FocUi::AnswerOffer(unsigned int uCommand, unsigned int uActor, unsigned int uOffer, unsigned int uChoice)
+{
+    GalacticSim::Command kCommand = {};
+    kCommand.uKind = uCommand;
+    kCommand.aiArg[0] = (int)uActor;
+    kCommand.aiArg[1] = (int)uOffer;
+    kCommand.aiArg[2] = (int)uChoice;
+    kCommand.aiArg[3] = GalacticSim::Local();
+    if (!GalacticSim::Push(kCommand))
+    {
+        LOG(LogEaw, Warning, "focui: the command queue refused the answer to offer %u of actor %u", uOffer, uActor);
+    }
+}
+
 void FocUi::Release()
 {
     FreeBones();
@@ -959,6 +984,8 @@ void FocUi::Release()
     sbHelp = false;
     sbBuilt = false;
     FocUiSlice::Release();
+    FocUiCorrupt::Release();
+    FocUiCovert::Release();
 }
 
 void FocUi::Place(unsigned int uWidth, unsigned int uHeight)
@@ -1176,7 +1203,9 @@ bool FocUi::HitTest(int iX, int iY, int iButton)
     ++suHits;
     siLastHit = -1;
     sbLastHandled = false;
-    if (FocUiSlice::HitTest(iX, iY, iButton, &siLastHit, &sbLastHandled))
+    if (FocUiSlice::HitTest(iX, iY, iButton, &siLastHit, &sbLastHandled) ||
+        FocUiCorrupt::HitTest(iX, iY, iButton, &siLastHit, &sbLastHandled) ||
+        FocUiCovert::HitTest(iX, iY, iButton, &siLastHit, &sbLastHandled))
     {
         for (unsigned int i = suWidgets; i-- > 1 && siLastHit < 0;)
         {

@@ -7,6 +7,7 @@
 
 #include "EawFL/EawCore.h"
 #include "EawFL/GalacticClock.h"
+#include "EawFL/GalacticCorruption.h"
 #include "EawFL/GalacticEconomy.h"
 #include "EawFL/GalacticFleets.h"
 #include "EawFL/GalacticFog.h"
@@ -301,8 +302,9 @@ bool VictoryTests(unsigned int uPlanet)
     return GalacticVictory::OwnerChanged(uPlanet);
 }
 
-void CorruptionTransitions(unsigned int, int, int)
+void CorruptionTransitions(unsigned int uPlanet, int iOldOwner, int iNewOwner)
 {
+    GalacticCorruption::CaptureCorruption(uPlanet, iOldOwner, iNewOwner);
 }
 
 unsigned int TypeSlot(unsigned int uPlanet)
@@ -343,6 +345,48 @@ int CaptureBonus(unsigned int uPlanet, int iPlayer)
     EawLog("galactic capture %s %s bonus %.9g credits %.9g", PlanetName(uPlanet), PlayerName(iPlayer), dBonus,
            kPlayer.fCredits);
     return (int)dBonus;
+}
+
+void Commit(unsigned int uPlanet, int iOldOwner, float fBefore, bool bStop)
+{
+    GalacticSim::SimPlanet& kPlanet = GalacticSim::EditPlanet(uPlanet);
+    const bool bOwnerChanged = kPlanet.iOwner != iOldOwner;
+    if (bOwnerChanged)
+    {
+        if (!VictoryTests(uPlanet))
+        {
+            EawLog("galactic event story_political_control %s owner %s control %d", PlanetName(uPlanet),
+                   PlayerName(kPlanet.iOwner), (int)kPlanet.fControl);
+        }
+        GalacticSim::ClearLayout(uPlanet);
+        GalacticEconomy::Rebind(uPlanet, iOldOwner, kPlanet.iOwner);
+        GalacticEconomy::RefreshCaps();
+        GalacticProduction::RefreshTechPrice(uPlanet, true, false);
+        GalacticFog::OwnerChanged(uPlanet, iOldOwner, kPlanet.iOwner);
+        EawLog("galactic event story_conquer %s owner %s", PlanetName(uPlanet), PlayerName(kPlanet.iOwner));
+        GalacticSim::OwnerChanged();
+        EawLog("galactic owner %s %s -> %s sync %u mode %u", PlanetName(uPlanet), PlayerName(iOldOwner),
+               PlayerName(kPlanet.iOwner), GalacticClock::SyncFrame(), GalacticClock::ModeFrame());
+    }
+    if (bStop)
+    {
+        EawLog("galactic control below 1 %u %u %s %.9g -> %.9g, both queues stop", GalacticClock::SyncFrame(),
+               GalacticClock::ModeFrame(), PlanetName(uPlanet), fBefore, kPlanet.fControl);
+        GalacticProduction::StopQueues(uPlanet);
+    }
+    if (bOwnerChanged)
+    {
+        CorruptionTransitions(uPlanet, iOldOwner, kPlanet.iOwner);
+        GalacticScoring::PlanetFactionChange(uPlanet, kPlanet.iOwner, iOldOwner);
+        GalacticSim::Notice kNotice = {};
+        kNotice.uKind = GalacticSim::kNoticeOwner;
+        kNotice.uPlanet = uPlanet;
+        kNotice.iFrom = iOldOwner;
+        kNotice.iTo = kPlanet.iOwner;
+        kNotice.iBonus = CaptureBonus(uPlanet, kPlanet.iOwner);
+        GalacticSim::Notify(kNotice);
+        GalacticSim::Emit("owner");
+    }
 }
 }
 
@@ -640,43 +684,42 @@ void GalacticPolitics::Service(unsigned int uPlanet)
     {
         Step(uPlanet);
     }
-    const bool bOwnerChanged = kPlanet.iOwner != iOldOwner;
-    if (bOwnerChanged)
+    Commit(uPlanet, iOldOwner, fBefore, fBefore >= 1.0f && kPlanet.fControl < 1.0f);
+}
+
+void GalacticPolitics::ForceOwner(unsigned int uPlanet, int iOwner, float fControl)
+{
+    if (uPlanet >= GalacticSim::Planets())
     {
-        if (!VictoryTests(uPlanet))
+        return;
+    }
+    GalacticSim::SimPlanet& kPlanet = GalacticSim::EditPlanet(uPlanet);
+    const int iOldOwner = kPlanet.iOwner;
+    const float fBefore = kPlanet.fControl;
+    if (kPlanet.iOwner == iOwner && kPlanet.iControlPlayer == iOwner && kPlanet.fControl == fControl)
+    {
+        return;
+    }
+    EawLog("galactic control forced %u %u %s %s %.9g -> %s %.9g", GalacticClock::SyncFrame(),
+           GalacticClock::ModeFrame(), PlanetName(uPlanet), PlayerName(iOldOwner), fBefore, PlayerName(iOwner),
+           fControl);
+    kPlanet.iOwner = iOwner;
+    kPlanet.iControlPlayer = iOwner;
+    kPlanet.fControl = fControl;
+    kPlanet.fGoal = fControl;
+    Commit(uPlanet, iOldOwner, fBefore, fBefore >= 1.0f);
+}
+
+int GalacticPolitics::NeutralPlayer()
+{
+    for (unsigned int i = 0; i < GalacticSim::Players(); ++i)
+    {
+        if (FocDatabase::GetBool(GalacticSim::Player(i).uFaction, "Is_Neutral", false))
         {
-            EawLog("galactic event story_political_control %s owner %s control %d", PlanetName(uPlanet),
-                   PlayerName(kPlanet.iOwner), (int)kPlanet.fControl);
+            return (int)i;
         }
-        GalacticSim::ClearLayout(uPlanet);
-        GalacticEconomy::Rebind(uPlanet, iOldOwner, kPlanet.iOwner);
-        GalacticEconomy::RefreshCaps();
-        GalacticProduction::RefreshTechPrice(uPlanet, true, false);
-        GalacticFog::OwnerChanged(uPlanet, iOldOwner, kPlanet.iOwner);
-        EawLog("galactic event story_conquer %s owner %s", PlanetName(uPlanet), PlayerName(kPlanet.iOwner));
-        GalacticSim::OwnerChanged();
-        EawLog("galactic owner %s %s -> %s sync %u mode %u", PlanetName(uPlanet), PlayerName(iOldOwner),
-               PlayerName(kPlanet.iOwner), GalacticClock::SyncFrame(), GalacticClock::ModeFrame());
     }
-    if (fBefore >= 1.0f && kPlanet.fControl < 1.0f)
-    {
-        EawLog("galactic control below 1 %u %u %s %.9g -> %.9g, both queues stop", GalacticClock::SyncFrame(),
-               GalacticClock::ModeFrame(), PlanetName(uPlanet), fBefore, kPlanet.fControl);
-        GalacticProduction::StopQueues(uPlanet);
-    }
-    if (bOwnerChanged)
-    {
-        CorruptionTransitions(uPlanet, iOldOwner, kPlanet.iOwner);
-        GalacticScoring::PlanetFactionChange(uPlanet, kPlanet.iOwner, iOldOwner);
-        GalacticSim::Notice kNotice = {};
-        kNotice.uKind = GalacticSim::kNoticeOwner;
-        kNotice.uPlanet = uPlanet;
-        kNotice.iFrom = iOldOwner;
-        kNotice.iTo = kPlanet.iOwner;
-        kNotice.iBonus = CaptureBonus(uPlanet, kPlanet.iOwner);
-        GalacticSim::Notify(kNotice);
-        GalacticSim::Emit("owner");
-    }
+    return -1;
 }
 
 unsigned int GalacticPolitics::Captured(int iPlayer)

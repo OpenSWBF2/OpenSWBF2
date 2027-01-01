@@ -49,11 +49,14 @@
 #include "EawFL/GalacticAbilities.h"
 #include "EawFL/GalacticClock.h"
 #include "EawFL/GalacticConflicts.h"
+#include "EawFL/GalacticCorruption.h"
+#include "EawFL/GalacticCovert.h"
 #include "EawFL/GalacticEconomy.h"
 #include "EawFL/GalacticFleets.h"
 #include "EawFL/GalacticHeroes.h"
 #include "EawFL/GalacticFog.h"
 #include "EawFL/GalacticHistory.h"
+#include "EawFL/GalacticMarket.h"
 #include "EawFL/GalacticPolitics.h"
 #include "EawFL/GalacticProduction.h"
 #include "EawFL/GalacticRandom.h"
@@ -64,6 +67,7 @@
 #include "RedEngineFL/Graphics/PC/pcDisplayLogic.h"
 #include "RedEngineFL/Graphics/PC/pcDisplaySettings.h"
 #include "RedEngineFL/Graphics/PC/pcRedBackendD3D11.h"
+#include "RedEngineFL/Graphics/PC/pcRedBackendD3D9.h"
 #include "RedEngineFL/Graphics/PC/pcRedPrimitive.h"
 #include "RedEngineFL/Graphics/PC/pcRedRenderer.h"
 #include "RedEngineFL/Graphics/PC/pcRedSegment.h"
@@ -2710,6 +2714,10 @@ bool WriteFrame(const char* pcName, bool bChain)
     {
         RedGetBackendD3D11().LockChainImage(kImage);
     }
+    else if (&RedGetBackend() == &RedGetBackendD3D9())
+    {
+        RedGetBackendD3D9().LockKeptFrame(kImage);
+    }
     else
     {
         RedRenderer::pcLockFrontBuffer(kImage);
@@ -3572,6 +3580,371 @@ void HeroBarRecord(FILE* pFile)
     fputs("]}", pFile);
 }
 
+void CorruptionRecord(FILE* pFile)
+{
+    fprintf(pFile, ",\"corruption\":{\"refused\":%u,\"sites\":[", GalacticCorruption::Refused());
+    int iSite = 0;
+    for (unsigned int p = 0; p < GalacticSim::Planets(); ++p)
+    {
+        const GalacticCorruption::Site* const pSite = GalacticCorruption::SiteOf(p);
+        if (!pSite || (pSite->iCurrent == GalacticCorruption::kNone && !GalacticCorruption::Transitioning(p)))
+        {
+            continue;
+        }
+        Comma(pFile, iSite++);
+        fputs("{\"planet\":", pFile);
+        Str(pFile, GalacticSim::PlanetName(p));
+        fputs(",\"current\":", pFile);
+        Str(pFile, GalacticCorruption::TypeName(pSite->iCurrent));
+        fputs(",\"target\":", pFile);
+        Str(pFile, GalacticCorruption::TypeName(GalacticCorruption::Target(p)));
+        fputs(",\"direction\":", pFile);
+        Str(pFile, pSite->bIncreasing ? "increase" : (pSite->bDecreasing ? "removal" : "none"));
+        fprintf(pFile, ",\"start\":%u,\"end\":%u,\"last\":%u", pSite->uStart, pSite->uEnd, pSite->uLastChange);
+        Num(pFile, "piracy", pSite->fPiracy);
+        fputs(",\"siphon\":", pFile);
+        Str(pFile, GalacticSim::PlayerName(pSite->iSiphonTo));
+        Num(pFile, "siphonFraction", pSite->fSiphonFraction);
+        fprintf(pFile, ",\"siphonEnd\":%u", pSite->uSiphonEnd);
+        Num(pFile, "siphoned", pSite->fSiphoned);
+        fputc('}', pFile);
+    }
+    fprintf(pFile, "],\"income\":{\"cycle\":%u,\"rows\":[", GalacticEconomy::LedgerCycle());
+    int iRow = 0;
+    for (unsigned int p = 0; GalacticEconomy::LedgerCycle() && p < GalacticSim::Planets(); ++p)
+    {
+        const GalacticEconomy::CycleRow* const pRow = GalacticEconomy::LedgerRow(p);
+        if (!pRow || (!pRow->bInfluenced && pRow->fGross == 0.0f && pRow->fOwner == 0.0f &&
+                      pRow->fCorruption == 0.0f && pRow->fSiphon == 0.0f && pRow->fPiracy == 0.0f))
+        {
+            continue;
+        }
+        Comma(pFile, iRow++);
+        fputs("{\"planet\":", pFile);
+        Str(pFile, GalacticSim::PlanetName(p));
+        Num(pFile, "gross", pRow->fGross);
+        Num(pFile, "owner", pRow->fOwner);
+        Num(pFile, "corruption", pRow->fCorruption);
+        Num(pFile, "siphon", pRow->fSiphon);
+        Num(pFile, "piracy", pRow->fPiracy);
+        fputs(",\"influenced\":", pFile);
+        Bool(pFile, pRow->bInfluenced);
+        fputs(",\"drawn\":", pFile);
+        Bool(pFile, pRow->bDrawn);
+        Num(pFile, "factor", pRow->fFactor);
+        fputc('}', pFile);
+    }
+    fputs("]},\"changes\":[", pFile);
+    for (unsigned int u = 0; u < GalacticCorruption::Changes(); ++u)
+    {
+        const GalacticCorruption::Change& kChange = GalacticCorruption::ChangeAt(u);
+        static const char* const kapcCauses[] = {"seed", "transition", "destroyed"};
+        Comma(pFile, (int)u);
+        fprintf(pFile, "{\"frame\":%u,\"planet\":", kChange.uFrame);
+        Str(pFile, GalacticSim::PlanetName(kChange.uPlanet));
+        fputs(",\"old\":", pFile);
+        Str(pFile, GalacticCorruption::TypeName(kChange.iOld));
+        fputs(",\"new\":", pFile);
+        Str(pFile, GalacticCorruption::TypeName(kChange.iNew));
+        fputs(",\"cause\":", pFile);
+        Str(pFile, kChange.uCause < 3 ? kapcCauses[kChange.uCause] : "?");
+        fputs(",\"beneficiary\":", pFile);
+        Str(pFile, GalacticSim::PlayerName(kChange.iBeneficiary));
+        Num(pFile, "reward", kChange.fReward);
+        fputs(",\"unlock\":", pFile);
+        Str(pFile, kChange.uUnlock != FocDatabase::kNone ? FocDatabase::Name(kChange.uUnlock) : "none");
+        fputc('}', pFile);
+    }
+    fputs("],\"unlocks\":[", pFile);
+    int iUnlock = 0;
+    for (unsigned int i = 0; i < GalacticSim::Players(); ++i)
+    {
+        for (unsigned int u = 0; u < GalacticCorruption::UnlockCount((int)i); ++u)
+        {
+            Comma(pFile, iUnlock++);
+            fputs("{\"player\":", pFile);
+            Str(pFile, GalacticSim::PlayerName((int)i));
+            fputs(",\"type\":", pFile);
+            Str(pFile, FocDatabase::Name(GalacticCorruption::UnlockAt((int)i, u)));
+            fputc('}', pFile);
+        }
+    }
+    fputs("],\"offers\":[", pFile);
+    int iOffer = 0;
+    for (unsigned int i = 0; i < GalacticSim::Players(); ++i)
+    {
+        const GalacticCorruption::Offer* const pOffer = GalacticCorruption::OfferOf((int)i);
+        if (!pOffer)
+        {
+            continue;
+        }
+        Comma(pFile, iOffer++);
+        fprintf(pFile, "{\"serial\":%u,\"frame\":%u,\"player\":", pOffer->uSerial, pOffer->uFrame);
+        Str(pFile, GalacticSim::PlayerName((int)i));
+        fprintf(pFile, ",\"actor\":%u,\"actorType\":", pOffer->uActor);
+        Str(pFile, FocDatabase::Name(pOffer->uActorType));
+        fputs(",\"planet\":", pFile);
+        Str(pFile, GalacticSim::PlanetName(pOffer->uPlanet));
+        fputs(",\"rows\":[", pFile);
+        for (unsigned int r = 0; r < pOffer->uRows; ++r)
+        {
+            GalacticCorruption::Check k;
+            GalacticCorruption::Evaluate((int)i, pOffer->uPlanet, pOffer->akRows[r], &k);
+            Comma(pFile, (int)r);
+            fprintf(pFile, "{\"slot\":%u,\"type\":", pOffer->akRows[r].uSlot);
+            Str(pFile, GalacticCorruption::TypeName(pOffer->akRows[r].iType));
+            Num(pFile, "price", pOffer->akRows[r].fPrice);
+            fputs(",\"enabled\":", pFile);
+            Bool(pFile, k.bEnabled);
+            fputs(",\"reason\":", pFile);
+            Str(pFile, k.pcReason);
+            fputs(",\"credits\":", pFile);
+            Bool(pFile, k.bCredits);
+            fprintf(pFile, ",\"missions\":[%u,%u],\"missionShown\":", k.uHaveMissions, k.uNeedMissions);
+            Bool(pFile, k.bMissionShown);
+            fprintf(pFile, ",\"units\":[%u,%u],\"unitShown\":", k.uHaveUnits, k.uNeedUnits);
+            Bool(pFile, k.bUnitShown);
+            fputs(",\"unitIcon\":", pFile);
+            Str(pFile, k.uUnitIcon != FocDatabase::kNone ? FocDatabase::Name(k.uUnitIcon) : "none");
+            fputs(",\"planetShown\":", pFile);
+            Bool(pFile, k.bPlanetShown);
+            fputs(",\"planets\":", pFile);
+            Bool(pFile, k.bPlanets);
+            fputs(",\"planetType\":", pFile);
+            Str(pFile, k.uPlanetType != FocDatabase::kNone ? FocDatabase::Name(k.uPlanetType) : "none");
+            fputc('}', pFile);
+        }
+        fputs("]}", pFile);
+    }
+    fputs("],\"executions\":[", pFile);
+    for (unsigned int u = 0; u < GalacticCorruption::Executions(); ++u)
+    {
+        const GalacticCorruption::Execution& k = GalacticCorruption::ExecutionAt(u);
+        Comma(pFile, (int)u);
+        fprintf(pFile, "{\"frame\":%u,\"player\":", k.uFrame);
+        Str(pFile, GalacticSim::PlayerName(k.iPlayer));
+        fprintf(pFile, ",\"actor\":%u,\"actorType\":", k.uActor);
+        Str(pFile, FocDatabase::Name(k.uActorType));
+        fputs(",\"planet\":", pFile);
+        Str(pFile, GalacticSim::PlanetName(k.uPlanet));
+        fputs(",\"kind\":", pFile);
+        Str(pFile, k.bRemoval ? "removal" : "corrupt");
+        fprintf(pFile, ",\"choice\":%d,\"type\":", k.iChoice);
+        Str(pFile, GalacticCorruption::TypeName(k.iType));
+        Num(pFile, "price", k.fPrice);
+        Num(pFile, "credits", k.fCredits);
+        fprintf(pFile, ",\"consumed\":%u,\"result\":", k.uConsumed);
+        Str(pFile, k.pcResult);
+        fputc('}', pFile);
+    }
+    fputs("]}", pFile);
+}
+
+void CovertRecord(FILE* pFile)
+{
+    fputs(",\"covert\":{\"bribes\":[", pFile);
+    for (unsigned int u = 0; u < GalacticFleets::Bribes(); ++u)
+    {
+        const GalacticFleets::Bribe& k = GalacticFleets::BribeAt(u);
+        Comma(pFile, (int)u);
+        fprintf(pFile, "{\"frame\":%u,\"fleet\":%u,\"payer\":", k.uFrame, k.uFleet);
+        Str(pFile, GalacticSim::PlayerName(k.iPayer));
+        Num(pFile, "total", k.fTotal);
+        fputs(",\"recipients\":[", pFile);
+        for (unsigned int r = 0; r < k.uRecipients; ++r)
+        {
+            Comma(pFile, (int)r);
+            fputs("{\"player\":", pFile);
+            Str(pFile, GalacticSim::PlayerName(k.aiRecipient[r]));
+            Num(pFile, "credits", k.afCredits[r]);
+            fputc('}', pFile);
+        }
+        fputs("]}", pFile);
+    }
+    fputs("],\"sabotageOffers\":[", pFile);
+    int iOffers = 0;
+    for (unsigned int i = 0; i < GalacticSim::Players(); ++i)
+    {
+        const GalacticCovert::SabotageOffer* const pOffer = GalacticCovert::OfferOf((int)i);
+        if (!pOffer)
+        {
+            continue;
+        }
+        Comma(pFile, iOffers++);
+        fputs("{\"player\":", pFile);
+        Str(pFile, GalacticSim::PlayerName((int)i));
+        fprintf(pFile, ",\"serial\":%u,\"frame\":%u,\"actor\":%u,\"planet\":", pOffer->uSerial, pOffer->uFrame,
+                pOffer->uActor);
+        Str(pFile, GalacticSim::PlanetName(pOffer->uPlanet));
+        fprintf(pFile, ",\"history\":%u,\"rows\":[", GalacticCovert::SabotageCount(pOffer->uPlanet));
+        for (unsigned int r = 0; r < pOffer->uRows; ++r)
+        {
+            Comma(pFile, (int)r);
+            fprintf(pFile, "{\"object\":%u,\"type\":", pOffer->akRows[r].uObject);
+            Str(pFile, FocDatabase::Name(pOffer->akRows[r].uType));
+            Num(pFile, "price", pOffer->akRows[r].fPrice);
+            Num(pFile, "base", pOffer->akRows[r].fBase);
+            fputc('}', pFile);
+        }
+        fputs("]}", pFile);
+    }
+    fputs("],\"neutralizeOffers\":[", pFile);
+    iOffers = 0;
+    for (unsigned int i = 0; i < GalacticSim::Players(); ++i)
+    {
+        const GalacticCovert::NeutralizeOffer* const pOffer = GalacticCovert::NeutralizeOfferOf((int)i);
+        if (!pOffer)
+        {
+            continue;
+        }
+        Comma(pFile, iOffers++);
+        fputs("{\"player\":", pFile);
+        Str(pFile, GalacticSim::PlayerName((int)i));
+        fprintf(pFile, ",\"serial\":%u,\"frame\":%u,\"actor\":%u,\"actorType\":", pOffer->uSerial, pOffer->uFrame,
+                pOffer->uActor);
+        Str(pFile, FocDatabase::Name(pOffer->uActorType));
+        fputs(",\"planet\":", pFile);
+        Str(pFile, GalacticSim::PlanetName(pOffer->uPlanet));
+        fputs(",\"options\":[", pFile);
+        for (unsigned int r = 0; r < pOffer->uRows; ++r)
+        {
+            const GalacticCovert::NeutralizeRow& k = pOffer->akRows[r];
+            Comma(pFile, (int)r);
+            fputs("{\"target\":", pFile);
+            if (k.bSiphon)
+            {
+                Str(pFile, "siphon");
+            }
+            else
+            {
+                fprintf(pFile, "%u", k.uTarget);
+            }
+            fputs(",\"type\":", pFile);
+            Str(pFile, FocDatabase::Name(k.uType));
+            fputs(",\"company\":", pFile);
+            Str(pFile, FocDatabase::Name(k.uCompany));
+            fputs(",\"owner\":", pFile);
+            Str(pFile, GalacticSim::PlayerName(k.iOwner));
+            fputs(",\"orbit\":", pFile);
+            Bool(pFile, k.bOrbit);
+            Num(pFile, "price", k.fPrice);
+            Num(pFile, "actorAbsence", k.fActorAbsence);
+            Num(pFile, "targetAbsence", k.fTargetAbsence);
+            fputs(",\"valid\":", pFile);
+            Bool(pFile, k.bValid);
+            fputs(",\"why\":", pFile);
+            Str(pFile, k.pcWhy ? k.pcWhy : "");
+            fputc('}', pFile);
+        }
+        fputs("]}", pFile);
+    }
+    fputs("],\"marketOffers\":[", pFile);
+    iOffers = 0;
+    for (unsigned int i = 0; i < GalacticSim::Players(); ++i)
+    {
+        const GalacticMarket::Offer* const pOffer = GalacticMarket::OfferOf((int)i);
+        if (!pOffer)
+        {
+            continue;
+        }
+        Comma(pFile, iOffers++);
+        fputs("{\"player\":", pFile);
+        Str(pFile, GalacticSim::PlayerName((int)i));
+        fprintf(pFile, ",\"serial\":%u,\"frame\":%u,\"actor\":%u,\"actorType\":", pOffer->uSerial, pOffer->uFrame,
+                pOffer->uActor);
+        Str(pFile, FocDatabase::Name(pOffer->uActorType));
+        fputs(",\"planet\":", pFile);
+        Str(pFile, GalacticSim::PlanetName(pOffer->uPlanet));
+        Num(pFile, "absence", pOffer->fAbsence);
+        fputs(",\"rows\":[", pFile);
+        for (unsigned int r = 0; r < pOffer->uRows; ++r)
+        {
+            const GalacticMarket::OfferRow& k = pOffer->akRows[r];
+            Comma(pFile, (int)r);
+            fputs("{\"item\":", pFile);
+            Str(pFile, GalacticMarket::ItemAt(k.uItem).pcName);
+            Num(pFile, "price", k.fPrice);
+            fputs(",\"uncommon\":", pFile);
+            Bool(pFile, k.bUncommon);
+            fputs(",\"owned\":", pFile);
+            Bool(pFile, k.bOwned);
+            fputc('}', pFile);
+        }
+        fputs("]}", pFile);
+    }
+    fputs("],\"marketOwned\":[", pFile);
+    iOffers = 0;
+    for (unsigned int i = 0; i < GalacticSim::Players(); ++i)
+    {
+        for (unsigned int u = 0; u < GalacticMarket::Items(); ++u)
+        {
+            if (!GalacticMarket::Owned((int)i, u))
+            {
+                continue;
+            }
+            Comma(pFile, iOffers++);
+            fputs("{\"player\":", pFile);
+            Str(pFile, GalacticSim::PlayerName((int)i));
+            fputs(",\"item\":", pFile);
+            Str(pFile, GalacticMarket::ItemAt(u).pcName);
+            fputc('}', pFile);
+        }
+    }
+    fputs("],\"hackOffers\":[", pFile);
+    iOffers = 0;
+    for (unsigned int i = 0; i < GalacticSim::Players(); ++i)
+    {
+        const GalacticCovert::HackOffer* const pOffer = GalacticCovert::HackOfferOf((int)i);
+        if (!pOffer)
+        {
+            continue;
+        }
+        Comma(pFile, iOffers++);
+        fputs("{\"player\":", pFile);
+        Str(pFile, GalacticSim::PlayerName((int)i));
+        fprintf(pFile, ",\"serial\":%u,\"frame\":%u,\"actor\":%u,\"planet\":", pOffer->uSerial, pOffer->uFrame,
+                pOffer->uActor);
+        Str(pFile, GalacticSim::PlanetName(pOffer->uPlanet));
+        Num(pFile, "price", pOffer->fPrice);
+        fputc('}', pFile);
+    }
+    fputs("],\"neutralizations\":[", pFile);
+    for (unsigned int u = 0; u < GalacticCovert::Neutralizations(); ++u)
+    {
+        const GalacticCovert::Neutralization& k = GalacticCovert::NeutralizationAt(u);
+        Comma(pFile, (int)u);
+        fputs("{\"company\":", pFile);
+        Str(pFile, FocDatabase::Name(k.uCompany));
+        fputs(",\"attacker\":", pFile);
+        Str(pFile, GalacticSim::PlayerName(k.iAttacker));
+        fprintf(pFile, ",\"count\":%u}", k.uCount);
+    }
+    fputs("],\"results\":[", pFile);
+    for (unsigned int u = 0; u < GalacticCovert::Results(); ++u)
+    {
+        const GalacticCovert::Result& k = GalacticCovert::ResultAt(u);
+        Comma(pFile, (int)u);
+        fprintf(pFile, "{\"frame\":%u,\"kind\":", k.uFrame);
+        Str(pFile, GalacticAbilities::CodeName(k.uCode));
+        fputs(",\"player\":", pFile);
+        Str(pFile, GalacticSim::PlayerName(k.iPlayer));
+        fprintf(pFile, ",\"actor\":%u,\"actorType\":", k.uActor);
+        Str(pFile, FocDatabase::Name(k.uActorType));
+        fputs(",\"planet\":", pFile);
+        Str(pFile, GalacticSim::PlanetName(k.uPlanet));
+        fputs(",\"target\":", pFile);
+        Str(pFile, k.uTarget != FocDatabase::kNone ? FocDatabase::Name(k.uTarget) : "none");
+        Num(pFile, "price", k.fPrice);
+        Num(pFile, "fraction", k.fFraction);
+        fprintf(pFile, ",\"end\":%u", k.uEnd);
+        Num(pFile, "credits", k.fCredits);
+        fputs(",\"result\":", pFile);
+        Str(pFile, k.pcResult ? k.pcResult : "");
+        fputc('}', pFile);
+    }
+    fputs("]}", pFile);
+}
+
 void GalacticRecord(const char* pcWhy)
 {
     FILE* const pFile = spGalacticJson;
@@ -3836,6 +4209,42 @@ void GalacticRecord(const char* pcWhy)
         fputc('}', pFile);
     }
     fputs("]}", pFile);
+    CorruptionRecord(pFile);
+    CovertRecord(pFile);
+    unsigned int uPanelPlanet = 0;
+    bool bPanelInfo = false;
+    unsigned int uPanelRows = 0;
+    unsigned int uPanelEnabled = 0;
+    const bool bPanel = FocUiCorrupt::State(&uPanelPlanet, &bPanelInfo, &uPanelRows, &uPanelEnabled);
+    fputs(",\"corruptPanel\":{\"open\":", pFile);
+    Bool(pFile, bPanel);
+    fputs(",\"planet\":", pFile);
+    Str(pFile, bPanel ? GalacticSim::PlanetName(uPanelPlanet) : "none");
+    fputs(",\"info\":", pFile);
+    Bool(pFile, bPanel && bPanelInfo);
+    fprintf(pFile, ",\"rows\":%u,\"enabled\":%u}", uPanelRows, uPanelEnabled);
+    const char* const apcCovert[3] = {"sabotage", "market", "hack"};
+    for (unsigned int i = 0; i < 3; ++i)
+    {
+        unsigned int uCovertPlanet = 0;
+        unsigned int uCovertRows = 0;
+        unsigned int uCovertUsable = 0;
+        const bool bCovert = FocUiCovert::State(i, &uCovertPlanet, &uCovertRows, &uCovertUsable);
+        fprintf(pFile, ",\"%sPanel\":{\"open\":", apcCovert[i]);
+        Bool(pFile, bCovert);
+        fputs(",\"planet\":", pFile);
+        Str(pFile, bCovert ? GalacticSim::PlanetName(uCovertPlanet) : "none");
+        fprintf(pFile, ",\"rows\":%u,\"usable\":%u}", uCovertRows, uCovertUsable);
+    }
+    unsigned int uNeutralizePlanet = 0;
+    unsigned int uNeutralizeOptions = 0;
+    unsigned int uNeutralizeShown = 0;
+    const bool bNeutralize = FocUiSlice::NeutralizeState(&uNeutralizePlanet, &uNeutralizeOptions, &uNeutralizeShown);
+    fputs(",\"neutralizePanel\":{\"open\":", pFile);
+    Bool(pFile, bNeutralize);
+    fputs(",\"planet\":", pFile);
+    Str(pFile, bNeutralize ? GalacticSim::PlanetName(uNeutralizePlanet) : "none");
+    fprintf(pFile, ",\"options\":%u,\"shown\":%u}", uNeutralizeOptions, uNeutralizeShown);
     RadarRecord(pFile);
     HeroBarRecord(pFile);
     fputs(",\"conflicts\":[", pFile);

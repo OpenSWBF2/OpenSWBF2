@@ -7,6 +7,7 @@
 #include "GalacticCamera.h"
 #include "GalacticMarkers.h"
 #include "GalacticMaterial.h"
+#include "GalacticParticles.h"
 #include "GalacticRoutes.h"
 
 #include "EawFL/FocAla.h"
@@ -126,6 +127,7 @@ unsigned int suTransparentCap;
 Bone* spScratch;
 GalacticMaterial::Frame skFrame;
 float sfClock;
+unsigned int suParticleFrame;
 int siSelected = -1;
 int siMarker = -1;
 const FocCampaign::Start* spStart;
@@ -1173,7 +1175,9 @@ void RenderPortrait(PortraitTarget& kPortrait)
     {
         return;
     }
-    const bool bInfo = kPortrait.uSize == 512;
+    const bool bLoad = kPortrait.uSize == 512;
+    const bool bCorrupt = kPortrait.uSize == 256;
+    const bool bInfo = bLoad || bCorrupt;
     Instance kInstance = *pSource;
     kInstance.fTime = 0.0f;
     kInstance.bBackground = false;
@@ -1193,7 +1197,18 @@ void RenderPortrait(PortraitTarget& kPortrait)
     float fAspect;
     float fFar;
     float afAmbient[3];
-    if (bInfo)
+    if (bCorrupt)
+    {
+        fFov = 45.0f * 3.14159265358979f / 180.0f;
+        fAspect = 1.0f;
+        fFar = 10000.0f;
+        afEye[0] = afTarget[0];
+        afEye[1] = afTarget[1] + 35.5f;
+        afEye[2] = afTarget[2] + 15.0f;
+        afAmbient[0] = afAmbient[1] = 0.05f;
+        afAmbient[2] = 0.07f;
+    }
+    else if (bLoad)
     {
         float afMin[3] = { 0, 0, 0 };
         float afMax[3] = { 0, 0, 0 };
@@ -1261,10 +1276,12 @@ void RenderPortrait(PortraitTarget& kPortrait)
     RedTexture* const pOldTarget = RedRenderer::pcGetRenderTarget();
     RedDepthSurface* const pOldDepth = RedRenderer::pcGetDepthTarget();
     RedRenderer::pcSetRenderTarget(kPortrait.pTexture, pDepth);
-    const RedColor kClear = bInfo ? RedColor(157, 123, 49, 255) : RedColor(0, 0, 0, 255);
+    const RedColor kClear = bLoad      ? RedColor(157, 123, 49, 255)
+                            : bCorrupt ? RedColor(126, 103, 44, 255)
+                                       : RedColor(0, 0, 0, 255);
     RedRenderer::pcClear(7, kClear, 1.0f, 0);
     RedViewport kViewport = { 0.0f, 0.0f, 1.0f, 1.0f };
-    if (bInfo)
+    if (bLoad)
     {
         PortraitViewport(kPortrait.uSize, &kViewport);
     }
@@ -1385,7 +1402,7 @@ bool GalacticScene::Build(const FocCampaign::Start& kStart)
     suExtra = 0;
     spInstances = new Instance[kStart.uPlanets + 1];
     suInstances = 0;
-    suPortraitCap = kStart.uPlanets * 2;
+    suPortraitCap = kStart.uPlanets * 3;
     spPortraits = new PortraitTarget[suPortraitCap ? suPortraitCap : 1];
     suPortraits = 0;
     RedRenderer::pcRegisterResetFunction(&PortraitReset);
@@ -1498,6 +1515,8 @@ bool GalacticScene::Build(const FocCampaign::Start& kStart)
         kCounts.uTextures, kCounts.uMissingTextures, kCounts.uUploadFailures);
     LOG(LogEaw, Inform, "galactic planets: normal %u asteroid %u", uNormal, uAsteroid);
     GalacticRoutes::Build(kStart);
+    GalacticParticles::Begin(kStart);
+    suParticleFrame = GalacticClock::ModeFrame();
     GalacticMarkers::Build(kStart, RedRenderer::m_d3dpp.BackBufferWidth, RedRenderer::m_d3dpp.BackBufferHeight);
     LOG(LogEaw, Inform, "galactic selection: model %s %s, selected %s at start", kSelectionModel,
         siMarker >= 0 ? "loaded" : "missing",
@@ -1508,6 +1527,7 @@ bool GalacticScene::Build(const FocCampaign::Start& kStart)
 void GalacticScene::Release()
 {
     GalacticRoutes::Release();
+    GalacticParticles::End();
     GalacticMarkers::Release();
     for (unsigned int i = 0; i < suPortraits; ++i)
     {
@@ -1571,6 +1591,10 @@ void GalacticScene::Update(float fDeltaSeconds)
     SyncKnowledge();
     sfClock = fmodf(sfClock + fDeltaSeconds, kClockWrap);
     GalacticRoutes::Update(fDeltaSeconds);
+    const unsigned int uModeFrame = GalacticClock::ModeFrame();
+    const unsigned int uAdvanced = uModeFrame >= suParticleFrame ? uModeFrame - suParticleFrame : 0;
+    suParticleFrame = uModeFrame;
+    GalacticParticles::Update((float)uAdvanced / (float)GalacticClock::kLogicFps, GalacticClock::Paused());
     const float fAdvances = StationAdvance((double)fDeltaSeconds);
     RefreshStation();
     if (skStation.bShown && skStation.iModel >= 0 && fAdvances > 0.0f)
@@ -1615,6 +1639,11 @@ void GalacticScene::Draw(unsigned int uWidth, unsigned int uHeight)
         {
             RedRenderer::pcClear(RED_CLEAR_ZBUFFER, RedColor::BLACK, 1.0f, 0);
         }
+        else if (uLayer != kMainLayer)
+        {
+            GalacticParticles::Draw(uLayer);
+            GalacticMaterial::Begin();
+        }
     }
     if (skStation.bShown && skStation.iModel >= 0)
     {
@@ -1629,6 +1658,7 @@ void GalacticScene::Draw(unsigned int uWidth, unsigned int uHeight)
         GalacticScene::DrawModel(skStation.iModel, kRoot, afWhite);
     }
     GalacticRoutes::Draw(skFrame.kViewProjection);
+    GalacticParticles::Draw(kMainLayer);
     GalacticMarkers::Draw(skFrame.kViewProjection, uWidth, uHeight, siSelected, SelectionShown());
     GalacticMaterial::End();
     if (!sbLogged)
@@ -1905,7 +1935,7 @@ float GalacticScene::PlanetExtentX(unsigned int uPlanet)
 
 RedTexture* GalacticScene::Portrait(unsigned int uPlanet, unsigned int uSize)
 {
-    if (!sbBuilt || (uSize != 512 && uSize != 128) || !PlanetInstance((int)uPlanet))
+    if (!sbBuilt || (uSize != 512 && uSize != 256 && uSize != 128) || !PlanetInstance((int)uPlanet))
     {
         return 0;
     }

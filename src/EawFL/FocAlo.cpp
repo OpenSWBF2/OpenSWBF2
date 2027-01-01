@@ -15,6 +15,10 @@ using namespace FocChunk;
 
 const char kModelFolder[] = "Data\\Art\\Models\\";
 const char kDefaultTexture[] = "p_particle_master.tga";
+const float kShortEffectSeconds = 5.0f;
+const double kMaxEmitterSeconds = 3600.0;
+const double kMaxEmitterValue = 1.0e6;
+const double kMaxEmitterCount = 65536.0;
 
 template <class T> struct Array
 {
@@ -413,6 +417,36 @@ void ParseGroup(Build& b, const Chunk& c, FocAlo::Group* pGroup)
     }
 }
 
+float Hypot3(float fX, float fY, float fZ)
+{
+    return sqrtf(fX * fX + fY * fY + fZ * fZ);
+}
+
+float GroupSpeed(const FocAlo::Group& g)
+{
+    switch (g.uType)
+    {
+    case 1:
+    {
+        float af[3];
+        for (int i = 0; i < 3; ++i)
+        {
+            af[i] = fabsf(g.afMin[i]) <= fabsf(g.afMax[i]) ? fabsf(g.afMax[i]) : fabsf(g.afMin[i]);
+        }
+        return Hypot3(af[0], af[1], af[2]);
+    }
+    case 2:
+        return sqrtf(3.0f * g.fCube * g.fCube);
+    case 3:
+        return g.fSphereRadius;
+    case 4:
+    case 5:
+        return Hypot3(g.fCylinderHeight, g.fCylinderRadius, 0.0f);
+    default:
+        return Hypot3(g.afPoint[0], g.afPoint[1], g.afPoint[2]);
+    }
+}
+
 struct Key
 {
     double dTime;
@@ -450,6 +484,53 @@ void BakeTrack(double dStart, double dEnd, unsigned int uInterp, Key* pKeys, uns
             dU = (1.0 - cos(dPi * dU)) / 2.0;
         }
         afTable[i] = (float)(dV0 + (dV1 - dV0) * dU);
+    }
+}
+
+void Bound(Build& b, const char* pcWhat, double dValue, double dMin, double dMax)
+{
+    if (!b.r.bFailed && !(dValue >= dMin && dValue <= dMax))
+    {
+        EawLog("alo %s: refused, emitter %u has %s %g outside %g to %g", b.r.pcName, b.kEmitters.n - 1, pcWhat, dValue,
+               dMin, dMax);
+        b.r.bFailed = true;
+    }
+}
+
+void BoundList(Build& b, const char* pcWhat, const float* af, unsigned int uCount)
+{
+    for (unsigned int i = 0; i < uCount; ++i)
+    {
+        Bound(b, pcWhat, af[i], -kMaxEmitterValue, kMaxEmitterValue);
+    }
+}
+
+void CheckEmitter(Build& b, const FocAlo::Emitter& e)
+{
+    Bound(b, "delay", e.fDelay, 0.0, kMaxEmitterSeconds);
+    Bound(b, "burst delay", e.fBurstDelay, 0.0, kMaxEmitterSeconds);
+    Bound(b, "lifetime", e.fLifetime, 0.0, kMaxEmitterSeconds);
+    Bound(b, "skip time", e.fSkipTime, 0.0, kMaxEmitterSeconds);
+    Bound(b, "freeze time", e.fFreezeTime, 0.0, kMaxEmitterSeconds);
+    Bound(b, "rate", e.uPerSecond, 0.0, kMaxEmitterCount);
+    Bound(b, "burst size", e.uPerBurst, 0.0, kMaxEmitterCount);
+    Bound(b, "burst count", e.uBursts, 0.0, kMaxEmitterCount);
+    Bound(b, "texture count", e.uTextures, 0.0, kMaxEmitterCount);
+    const float afValues[] = {e.fRadialSpeed, e.fRadialAccel, e.fGravity, e.fRandScale, e.fRandLife, e.fWeatherCube,
+                              e.fWeatherFadeStart, e.fWeatherFadeLength, e.fWeatherOffset, e.fStretchFactor,
+                              e.fInheritFraction};
+    BoundList(b, "parameter", afValues, sizeof(afValues) / sizeof(afValues[0]));
+    BoundList(b, "acceleration", e.afAccel, 3);
+    BoundList(b, "random colour", e.afRandColor, 4);
+    const FocAlo::Group* const apGroups[] = {&e.kVelocity, &e.kPosition};
+    for (unsigned int i = 0; i < 2; ++i)
+    {
+        const FocAlo::Group& g = *apGroups[i];
+        const float afSizes[] = {g.fCube, g.fSphereRadius, g.fCylinderRadius, g.fCylinderHeight};
+        BoundList(b, "group size", afSizes, 4);
+        BoundList(b, "group minimum", g.afMin, 3);
+        BoundList(b, "group maximum", g.afMax, 3);
+        BoundList(b, "group point", g.afPoint, 3);
     }
 }
 
@@ -507,8 +588,17 @@ void ParseTracks(Build& b, const Chunk& c, FocAlo::Emitter* pEmitter, bool* abBa
                 const unsigned char* const p = b.r.p + m.uStart;
                 pKeys[uKeys].dTime = F32(p + 4);
                 pKeys[uKeys].dValue = bByte ? p[0] : F32(p);
+                Bound(b, "track time", pKeys[uKeys].dTime, -kMaxEmitterValue, kMaxEmitterValue);
+                Bound(b, "track value", pKeys[uKeys].dValue, -kMaxEmitterValue, kMaxEmitterValue);
                 ++uKeys;
             }
+        }
+        Bound(b, "track value", dStart, -kMaxEmitterValue, kMaxEmitterValue);
+        Bound(b, "track value", dEnd, -kMaxEmitterValue, kMaxEmitterValue);
+        if (b.r.bFailed)
+        {
+            EawFree(pKeys);
+            return;
         }
         BakeTrack(dStart, dEnd, uInterp, pKeys, uKeys, pEmitter->aafTracks[t]);
         abBaked[t] = true;
@@ -704,6 +794,11 @@ void ParseEmitter(Build& b, const Chunk& c)
             }
         }
     }
+    CheckEmitter(b, *e);
+    if (b.r.bFailed)
+    {
+        return;
+    }
     static const float kafDefaults[FocAlo::kTrackCount] = {255, 255, 255, 255, 5, 2, 0};
     for (unsigned int t = 0; t < FocAlo::kTrackCount; ++t)
     {
@@ -726,6 +821,14 @@ void ParseEmitter(Build& b, const Chunk& c)
         e->bBurst = false;
         e->bInherit = false;
     }
+    e->fMaxSpeed = e->bInherit ? 1000.0f
+                               : Hypot3(e->afAccel[0], e->afAccel[1], e->afAccel[2]) + GroupSpeed(e->kVelocity) +
+                                     e->fGravity;
+    const unsigned int uGrid = (unsigned int)floor(sqrt((double)e->uTextures));
+    e->uGrid = uGrid > 1 ? uGrid : 1;
+    e->fInterval = e->bBurst ? std::max(0.001f, e->fBurstDelay) : 1.0f / (float)std::max(1u, e->uPerSecond);
+    e->bShortEffect = e->bBurst && e->uBursts > 0 && e->fDelay + (float)e->uBursts * e->fBurstDelay <= kShortEffectSeconds;
+    e->iTrail = -1;
 }
 
 void ParseParticles(Build& b, const Chunk& c, FocAlo::Model* pModel)
@@ -775,6 +878,7 @@ void LinkEmitters(Array<FocAlo::Emitter>& kEmitters)
     {
         const FocAlo::Emitter& e = kEmitters.p[i];
         const int iTrail = e.iLinkLife >= 0 ? ByIndex(kEmitters, e.iLinkLife) : -1;
+        kEmitters.p[i].iTrail = iTrail;
         if (iTrail >= 0)
         {
             kEmitters.p[iTrail].bSlave = true;
@@ -793,6 +897,25 @@ void LinkEmitters(Array<FocAlo::Emitter>& kEmitters)
     if (bAllWeather)
     {
         return;
+    }
+    for (unsigned int i = 0; i < kEmitters.n; ++i)
+    {
+        FocAlo::Emitter& e = kEmitters.p[i];
+        if (e.iTrail < 0)
+        {
+            continue;
+        }
+        if (kEmitters.p[e.iTrail].bWeather)
+        {
+            e.iTrail = -1;
+            continue;
+        }
+        int iKeptBefore = 0;
+        for (int j = 0; j < e.iTrail; ++j)
+        {
+            iKeptBefore += kEmitters.p[j].bWeather ? 0 : 1;
+        }
+        e.iTrail = iKeptBefore;
     }
     unsigned int uKept = 0;
     for (unsigned int i = 0; i < kEmitters.n; ++i)

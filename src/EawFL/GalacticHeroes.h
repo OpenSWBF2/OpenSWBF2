@@ -28,4 +28,5 @@ const Return& At(unsigned int uIndex);
 unsigned int Serial();
 unsigned int Placed();
 unsigned int Refused();
+float DefaultSeconds();
 }

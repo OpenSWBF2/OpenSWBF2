@@ -149,6 +149,11 @@ struct Emitter
     Group kPosition;
     float aafTracks[kTrackCount][kTrackSamples];
     bool bSlave;
+    float fMaxSpeed;
+    unsigned int uGrid;
+    float fInterval;
+    bool bShortEffect;
+    int iTrail;
 };
 
 struct Model

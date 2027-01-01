@@ -23,6 +23,7 @@
 #include "EawFL/FocMtd.h"
 #include "EawFL/FocNumbers.h"
 #include "EawFL/FocText.h"
+#include "EawFL/GalacticCorruption.h"
 #include "EawFL/GalacticEconomy.h"
 #include "EawFL/GalacticFleets.h"
 #include "EawFL/GalacticFog.h"
@@ -49,6 +50,7 @@ const unsigned int kAdvisorText = 512;
 const unsigned int kMaxCells = 48;
 const unsigned int kMaxTerms = 64;
 const unsigned int kMaxUnits = 256;
+const unsigned int kMarketGroup = 10;
 const int kGateReset = 500;
 const char kBack[] = "encyclopedia_back";
 const char kHeaderText[] = "encyclopedia_header_text";
@@ -1129,6 +1131,30 @@ bool ShowPlanet(unsigned int uPlanet, bool bIncome)
             }
         }
     }
+    const int iCorruption = GalacticCorruption::Current(uPlanet);
+    if (iCorruption >= 0 && GalacticMarkers::OwnerKnown(uPlanet) &&
+        !FocDatabase::GetBool(FactionOf(kPlanet.iOwner), "Benefits_From_Corruption", false))
+    {
+        char acKey[96];
+        wchar_t acCorrupt[256];
+        FocUiCorrupt::ConstantToken("Corruption_Planet_Icon_Encyclopedia_Name", (unsigned int)iCorruption, acKey,
+                                    sizeof(acKey));
+        if (!Localized(acKey, acCorrupt, 256))
+        {
+            Localized("TEXT_ENCYCLOPEDIA_PLANET_CORRUPTED", acCorrupt, 256);
+        }
+        char acSide[64];
+        FocNumbers::Trim(FocDatabase::Get(FocDatabase::TheConstants(), "Corrupt_Side_Name"), acSide, sizeof(acSide));
+        const Object uSide = acSide[0] ? FocDatabase::Find(FocDatabase::Factions, acSide) : kNone;
+        float afColor[4] = { 255.0f, 255.0f, 255.0f, 255.0f };
+        if (uSide == kNone || FocDatabase::GetFloatList(uSide, "Color", afColor, 4) < 3)
+        {
+            afColor[0] = afColor[1] = afColor[2] = 255.0f;
+        }
+        const float afTint[4] = { floorf(afColor[0] + 0.5f) / 255.0f, floorf(afColor[1] + 0.5f) / 255.0f,
+                                  floorf(afColor[2] + 0.5f) / 255.0f, 1.0f };
+        Text(acCorrupt, spcBody, k.fName, Constant("Encyclopedia_Class_Y_Offset", 5.0f), false, afTint);
+    }
     Image("e_line.tga", fW / 2.0f - fP, 0.0f, true, false, 1.0f, 0);
     if (kPlanet.bDestroyed)
     {
@@ -1357,6 +1383,34 @@ void PickSubject(Subject* pOut, int* piHover)
         }
         return;
     }
+    if (FocUiCovert::IsOpen())
+    {
+        const int iRow = FocUiCovert::HoverRow(iX, iY, piHover);
+        const Object uType = iRow >= 0 ? FocUiCovert::RowType((unsigned int)iRow) : kNone;
+        if (uType != kNone)
+        {
+            pOut->uKind = FocUiCard::kSlice;
+            pOut->uIndex = (unsigned int)iRow;
+            pOut->uType = uType;
+        }
+        else if (iRow >= 0)
+        {
+            pOut->uKind = FocUiCard::kMap;
+            pOut->uIndex = (kMarketGroup << 16) | (unsigned int)iRow;
+        }
+        return;
+    }
+    if (FocUiCorrupt::IsOpen())
+    {
+        FocUiCorrupt::Tip kTip;
+        if (FocUiCorrupt::Hover(iX, iY, piHover, &kTip))
+        {
+            pOut->uKind = FocUiCard::kMap;
+            pOut->uIndex = ((5u + kTip.uKind) << 16) | (unsigned int)(kTip.iType + 1);
+            pOut->uType = kTip.uType;
+        }
+        return;
+    }
     *piHover = FocUi::Pick(iX, iY, 1, FocUi::Count());
     if (*piHover >= 0)
     {
@@ -1400,6 +1454,15 @@ void PickSubject(Subject* pOut, int* piHover)
     {
         return;
     }
+    int iMark = -2;
+    const int iMarked = GalacticMarkers::PickCorruption(sfX, sfY, &iMark);
+    if (iMarked >= 0)
+    {
+        pOut->uKind = FocUiCard::kMap;
+        pOut->uIndex = (5u << 16) | (unsigned int)iMarked;
+        pOut->pcReason = iMark < 0 ? "TEXT_TOOLTIP_CLICK_FOR_INFO" : 0;
+        return;
+    }
     const int iWeather = GalacticMarkers::PickWeather(sfX, sfY);
     if (iWeather >= 0)
     {
@@ -1437,6 +1500,168 @@ void PickSubject(Subject* pOut, int* piHover)
         pOut->uKind = FocUiCard::kPlanet;
         pOut->uIndex = (unsigned int)iPlanet;
     }
+}
+
+bool ShowCorruption(unsigned int uKind, unsigned int uAt, Object uType)
+{
+    char acIcon[96] = "";
+    char acTitle[96] = "";
+    char acBody[96] = "";
+    wchar_t acTitleText[256] = L"";
+    wchar_t acBodyText[1100] = L"";
+    int iType = (int)uAt - 1;
+    if (uKind == FocUiCorrupt::kTipChoice && (iType < 0 || !FocUiCorrupt::Choice((unsigned int)iType, &iType, acBody,
+                                                                                   sizeof(acBody))))
+    {
+        return false;
+    }
+    if (uKind == FocUiCorrupt::kTipNone)
+    {
+        if (uAt >= GalacticSim::Planets())
+        {
+            return false;
+        }
+        const int iCurrent = GalacticCorruption::Current(uAt);
+        if (iCurrent < 0)
+        {
+            FocUiCorrupt::ConstantToken("Corruption_Mission_Requirement_Icon_Name", 9, acIcon, sizeof(acIcon));
+            strcpy(acTitle, "TEXT_CORRUPTION_ENCYCLOPEDIA_TITLE");
+        }
+        else
+        {
+            FocUiCorrupt::ConstantToken("Corruption_Mission_Requirement_Icon_Name", (unsigned int)iCurrent, acIcon,
+                                        sizeof(acIcon));
+            FocUiCorrupt::ConstantToken("Corruption_Planet_Icon_Encyclopedia_Name", (unsigned int)iCurrent, acTitle,
+                                        sizeof(acTitle));
+            FocUiCorrupt::ConstantToken("Corruption_Planet_Icon_Encyclopedia_Desc", (unsigned int)iCurrent, acBody,
+                                        sizeof(acBody));
+        }
+    }
+    else if (uKind == FocUiCorrupt::kTipChoice || uKind == FocUiCorrupt::kTipMission)
+    {
+        if (iType < 0)
+        {
+            return false;
+        }
+        FocUiCorrupt::ConstantToken("Corruption_Mission_Requirement_Icon_Name", (unsigned int)iType, acIcon,
+                                    sizeof(acIcon));
+        FocUiCorrupt::ConstantToken("Corruption_Choice_Name", (unsigned int)iType, acTitle, sizeof(acTitle));
+        if (uKind == FocUiCorrupt::kTipChoice && !acBody[0])
+        {
+            FocUiCorrupt::ConstantToken("Corruption_Choice_Encyclopedia", (unsigned int)iType, acBody, sizeof(acBody));
+        }
+        else
+        {
+            strcpy(acBody, "TEXT_CORRUPTION_MISSION_REQUIREMENT");
+        }
+    }
+    else
+    {
+        if (uType == kNone)
+        {
+            return false;
+        }
+        if (uKind == FocUiCorrupt::kTipUnit)
+        {
+            FocNumbers::Trim(FocDatabase::Get(uType, "Icon_Name"), acIcon, sizeof(acIcon));
+        }
+        else
+        {
+            FocUiCorrupt::ConstantToken("Corruption_Mission_Requirement_Icon_Name", 8, acIcon, sizeof(acIcon));
+        }
+        char acId[96];
+        FocNumbers::Trim(FocDatabase::Get(uType, "Text_ID"), acId, sizeof(acId));
+        if (!Localized(acId, acTitleText, 256))
+        {
+            const char* const pc = FocDatabase::Name(uType);
+            unsigned int u = 0;
+            for (; pc && pc[u] && u + 1 < 256; ++u)
+            {
+                acTitleText[u] = (wchar_t)(unsigned char)pc[u];
+            }
+            acTitleText[u] = 0;
+        }
+        strcpy(acBody, uKind == FocUiCorrupt::kTipUnit ? "TEXT_CORRUPTION_UNIT_REQUIREMENT"
+                                                       : "TEXT_CORRUPTION_PLANET_REQUIREMENT");
+    }
+    if (acTitle[0])
+    {
+        Localized(acTitle, acTitleText, 256);
+    }
+    if (acBody[0])
+    {
+        Localized(acBody, acBodyText, 1100);
+    }
+    Pic kAtlas;
+    if (!AtlasPic(acIcon, &kAtlas))
+    {
+        acIcon[0] = 0;
+    }
+    ShowInfo(acIcon, acTitleText, acBodyText);
+    return true;
+}
+
+bool ShowMarket(unsigned int uRow)
+{
+    FocDatabase::Node uItem = FocDatabase::kNone;
+    Object uFaction = kNone;
+    unsigned int uTech = 0;
+    if (!FocUiCovert::MarketTip(uRow, &uItem, &uFaction, &uTech))
+    {
+        return false;
+    }
+    char acIcon[96] = "";
+    char acKey[96];
+    wchar_t acTitle[256];
+    wchar_t acBody[1100];
+    if (uTech)
+    {
+        char acPrefix[64] = "";
+        if (uFaction != kNone)
+        {
+            FocNumbers::Trim(FocDatabase::Get(uFaction, "Tech_Level_Icon_Name"), acPrefix, sizeof(acPrefix));
+        }
+        snprintf(acIcon, sizeof(acIcon), "%s%u.tga", acPrefix, uTech);
+        Localized("TEXT_TECH", acTitle, 240);
+        const size_t uLength = wcslen(acTitle);
+        swprintf(acTitle + uLength, 256 - uLength, L" %u", uTech);
+        snprintf(acKey, sizeof(acKey), "%s_BM_TECH_%u", uFaction != kNone ? FocDatabase::Name(uFaction) : "", uTech);
+        _strupr(acKey);
+        Localized(acKey, acBody, 1100);
+        ShowInfo(acIcon, acTitle, acBody);
+        return true;
+    }
+    FocNumbers::Trim(GalacticTypes::NodeValue(uItem, "Icon_Name"), acIcon, sizeof(acIcon));
+    FocNumbers::Trim(GalacticTypes::NodeValue(uItem, "Localized_Name"), acKey, sizeof(acKey));
+    if (!Localized(acKey, acTitle, 256))
+    {
+        Widen(FocDatabase::NodeName(uItem), acTitle, 256);
+    }
+    FocNumbers::Trim(GalacticTypes::NodeValue(uItem, "Localized_Description"), acKey, sizeof(acKey));
+    Localized(acKey, acBody, 1100);
+    ShowInfo(acIcon, acTitle, acBody);
+    const float fP = Padding();
+    Image("e_line2.tga", (float)(int)(Width() / 2.0f - fP) - fP, 0.0f, true, false, 1.0f, 0);
+    Pic kFrame;
+    if (!LoadPic("e_against_frame.tga", &kFrame))
+    {
+        return true;
+    }
+    const int iStep = (int)(kFrame.afSize[0] / 3.0f);
+    Image("e_against_frame.tga", (float)(int)(kFrame.afSize[0] / 2.0f) - fP, 0.0f, false, false, 1.0f, 0);
+    const char* pcUnits = GalacticTypes::NodeValue(uItem, "Used_By_Units");
+    for (int i = 0; i < 3 && pcUnits; ++i)
+    {
+        pcUnits = FocNumbers::NextToken(pcUnits, " ,\t\r\n", acKey, sizeof(acKey));
+        const Object uUnit = pcUnits && acKey[0] ? FocDatabase::Find(FocDatabase::GameObjects, acKey) : kNone;
+        if (uUnit != kNone)
+        {
+            FocNumbers::Trim(FocDatabase::Get(uUnit, "Icon_Name"), acIcon, sizeof(acIcon));
+            Image(acIcon, (float)(i * iStep + iStep / 2) - fP, 0.0f, false, false, 1.0f, 0);
+        }
+    }
+    RowEnd();
+    return true;
 }
 
 bool Content(const Subject& k)
@@ -1492,6 +1717,14 @@ bool Content(const Subject& k)
     {
         const unsigned int uGroup = k.uIndex >> 16;
         const unsigned int uAt = k.uIndex & 0xFFFFu;
+        if (uGroup == kMarketGroup)
+        {
+            return ShowMarket(uAt);
+        }
+        if (uGroup >= 5)
+        {
+            return ShowCorruption(uGroup - 5, uAt, k.uType);
+        }
         if (uGroup <= 2)
         {
             return k.uType != kNone && ShowType(k.uType, false, 0.0);
@@ -2233,7 +2466,8 @@ void FocUiCard::Update(float fSeconds)
     {
         memset(&skShown, 0, sizeof(skShown));
     }
-    const unsigned long long uLinkedFor = !sbPlanetShown && skTiming.uShown && skShown.uKind == kBuild && skShown.pcReason
+    const unsigned long long uLinkedFor = !sbPlanetShown && skTiming.uShown &&
+                                                  (skShown.uKind == kBuild || skShown.uKind == kMap) && skShown.pcReason
                                               ? skTiming.uShown
                                               : 0ull;
     if (uLinkedFor != suLinkedFor || (uLinkedFor && skShown.pcReason != spcLinked))
@@ -2343,6 +2577,14 @@ void FocUiCard::DrawCards(unsigned int uWidth, unsigned int uHeight)
     UseDeck(skCard);
     float afHelp[2];
     FocUi::HelpOrigin(afHelp);
+    float afPanel[2];
+    const float fBar = FocUi::Scale();
+    if ((FocUiCorrupt::TipAnchor(uWidth, uHeight, afPanel) || FocUiCovert::TipAnchor(uWidth, uHeight, afPanel)) &&
+        fBar > 0.0f)
+    {
+        afHelp[0] = afPanel[0] / fBar;
+        afHelp[1] = ((float)uHeight - afPanel[1]) / fBar;
+    }
     Paint(kScreen, uHeight, sbPlanetShown ? 1.0f : (float)skTiming.dAlpha, afHelp);
     PaintTip(kScreen, uWidth, uHeight);
 }

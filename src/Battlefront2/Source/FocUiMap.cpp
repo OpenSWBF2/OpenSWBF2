@@ -2366,7 +2366,7 @@ bool FocUiMap::Open(unsigned int uPlanet)
     {
         pcRefused = "battle";
     }
-    else if (FocUiSlice::IsOpen() || FocUiLog::IsOpen() || FocUiLog::PlanetInfoOpen() || FocDialog::OpenCount() != 0)
+    else if (FocUi::PanelOpen() || FocUiLog::IsOpen() || FocUiLog::PlanetInfoOpen() || FocDialog::OpenCount() != 0)
     {
         pcRefused = "another panel is open";
     }

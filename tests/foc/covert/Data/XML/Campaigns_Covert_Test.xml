@@ -1,0 +1,67 @@
+<?xml version="1.0"?>
+<Campaigns>
+
+	<Campaign Name="Sandbox_Covert_Test">
+
+		<Campaign_Set> Sandbox_Covert_Test </Campaign_Set>
+		<Sort_Order>99</Sort_Order>
+		<Text_ID> TEXT_CAMPAIGN_SINGLE_27 </Text_ID>
+		<Description_Text> TEXT_CAMPAIGN_SINGLE_DESCRIPTION_27 </Description_Text>
+		<Camera_Shift_X> 40.0 </Camera_Shift_X>
+		<Camera_Shift_Y> 0.0 </Camera_Shift_Y>
+		<Camera_Distance> 1200.0 </Camera_Distance>
+		<Locations> Galaxy_Core_Art_Model, Hoth, Thyferra, Kessel, Anaxes, Yavin, Coruscant, Felucia, Korriban, Wayland, Myrkr, Fresia </Locations>
+		<Trade_Routes> Anaxes_Coruscant </Trade_Routes>
+		<Home_Location> Rebel, Hoth </Home_Location>
+		<Home_Location> Empire, Thyferra </Home_Location>
+		<Home_Location> Underworld, Felucia </Home_Location>
+		<Starting_Active_Player> Underworld </Starting_Active_Player>
+		<AI_Player_Control> Empire, None </AI_Player_Control>
+		<AI_Player_Control> Rebel, None </AI_Player_Control>
+		<AI_Player_Control> Pirates, None </AI_Player_Control>
+		<Human_Victory_Conditions> Galactic_All_Planets_Controlled </Human_Victory_Conditions>
+		<AI_Victory_Conditions> Galactic_All_Planets_Controlled </AI_Victory_Conditions>
+		<Markup_Filename> Empire, DefaultGalacticHints </Markup_Filename>
+		<Markup_Filename> Pirates, DefaultGalacticHints </Markup_Filename>
+		<Markup_Filename> Rebel, DefaultGalacticHints </Markup_Filename>
+		<Markup_Filename> Underworld, DefaultGalacticHints </Markup_Filename>
+		<Corruption_Level_Override> Yavin, 1 </Corruption_Level_Override>
+
+		<Starting_Credits> Rebel, 8000 </Starting_Credits>
+		<Starting_Tech_Level> Rebel, 1 </Starting_Tech_Level>
+		<Max_Tech_Level> Rebel, 5 </Max_Tech_Level>
+		<Starting_Forces> Rebel, Hoth, Rebel_Star_Base_1 </Starting_Forces>
+		<Starting_Forces> Rebel, Hoth, Rebel_Infantry_Squad </Starting_Forces>
+
+		<Starting_Credits> Empire, 8000 </Starting_Credits>
+		<Starting_Tech_Level> Empire, 2 </Starting_Tech_Level>
+		<Max_Tech_Level> Empire, 5 </Max_Tech_Level>
+		<Starting_Forces> Empire, Thyferra, Empire_Star_Base_2 </Starting_Forces>
+		<Starting_Forces> Empire, Thyferra, E_Ground_Barracks </Starting_Forces>
+		<Starting_Forces> Empire, Thyferra, Imperial_Stormtrooper_Squad </Starting_Forces>
+		<Starting_Forces> Empire, Kessel, Imperial_Stormtrooper_Squad </Starting_Forces>
+		<Starting_Forces> Empire, Anaxes, E_Ground_Light_Vehicle_Factory </Starting_Forces>
+		<Starting_Forces> Empire, Anaxes, Imperial_Stormtrooper_Squad </Starting_Forces>
+		<Starting_Forces> Empire, Yavin, E_Ground_Light_Vehicle_Factory </Starting_Forces>
+		<Starting_Forces> Empire, Yavin, E_Ground_Research_Facility </Starting_Forces>
+		<Starting_Forces> Empire, Yavin, Imperial_Stormtrooper_Squad </Starting_Forces>
+		<Starting_Forces> Empire, Coruscant, Death_Star_II </Starting_Forces>
+		<Starting_Forces> Empire, Coruscant, Imperial_Stormtrooper_Squad </Starting_Forces>
+
+		<Starting_Credits> Underworld, 60000 </Starting_Credits>
+		<Starting_Tech_Level> Underworld, 2 </Starting_Tech_Level>
+		<Max_Tech_Level> Underworld, 5 </Max_Tech_Level>
+		<Starting_Forces> Underworld, Felucia, U_Ground_Palace </Starting_Forces>
+		<Starting_Forces> Underworld, Felucia, Underworld_Merc_Squad </Starting_Forces>
+		<Starting_Forces> Underworld, Felucia, Underworld_Saboteur_Team </Starting_Forces>
+		<Starting_Forces> Underworld, Korriban, Tyber_Zann_Team </Starting_Forces>
+		<Starting_Forces> Underworld, Wayland, IG88_Team </Starting_Forces>
+		<Starting_Forces> Underworld, Wayland, Underworld_Saboteur_Team </Starting_Forces>
+		<Starting_Forces> Underworld, Myrkr, Underworld_Merc_Squad </Starting_Forces>
+		<Starting_Forces> Underworld, Myrkr, Smuggler_Team_E </Starting_Forces>
+		<Starting_Forces> Underworld, Fresia, Underworld_Merc_Squad </Starting_Forces>
+		<Starting_Forces> Underworld, Fresia, Underworld_Saboteur_Team </Starting_Forces>
+
+	</Campaign>
+
+</Campaigns>

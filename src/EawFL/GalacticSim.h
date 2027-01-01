@@ -19,8 +19,6 @@ enum CommandKind
     kCmdFastForward,
     kCmdBuy,
     kCmdCancel,
-    kCmdSliceOpen,
-    kCmdSlice,
     kCmdMove,
     kCmdMerge,
     kCmdTransfer,
@@ -37,6 +35,7 @@ enum CommandKind
     kCmdGroundLayout,
     kCmdAbilityPrepare,
     kCmdAbilityExecute,
+    kCmdAbilityCancel,
     kCmdKinds
 };
 
@@ -171,6 +170,8 @@ const Constants& TheConstants();
 unsigned int Players();
 const SimPlayer& Player(unsigned int uPlayer);
 SimPlayer& EditPlayer(unsigned int uPlayer);
+bool ValidPlayer(int iPlayer);
+FocDatabase::Object FactionOf(int iPlayer);
 int Local();
 unsigned int Planets();
 const SimPlanet& Planet(unsigned int uPlanet);
@@ -180,6 +181,8 @@ const char* PlanetName(unsigned int uPlanet);
 unsigned int NextLanding();
 unsigned int Objects();
 const SimObject& ObjectAt(unsigned int uObject);
+bool Live(unsigned int uObject);
+FocDatabase::Object HeldType(const SimObject& kObject);
 SimObject& EditObject(unsigned int uObject);
 void RefreshGroundBase(unsigned int uPlanet);
 int AddObject(FocDatabase::Object uType, FocDatabase::Object uCarries, int iOwner, unsigned int uPlanet,

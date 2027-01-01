@@ -57,10 +57,16 @@ bool IsHero(FocDatabase::Object uType);
 const char* CodeName(unsigned int uCode);
 const char* CodeText(unsigned int uCode);
 const Profile* ProfileOf(FocDatabase::Object uType, unsigned int uCode);
+bool HasProfile(FocDatabase::Object uType);
 bool Enabled(unsigned int uObject, unsigned int uCode, unsigned int uPlanet, const char** ppcReason);
 unsigned int SlotFor(unsigned int uObject, unsigned int uPlanet, bool* pbEnabled, const char** ppcReason);
 bool Prepare(const GalacticSim::Command& kCommand);
 bool Execute(const GalacticSim::Command& kCommand);
+bool Cancel(const GalacticSim::Command& kCommand);
+unsigned int NextOffer();
+bool OfferLive(int iPlayer, unsigned int uActor, unsigned int uSerial);
+bool Consume(unsigned int uActor, unsigned int uPlanet, float fSeconds = 0.0f, int iKiller = -1,
+             bool bReturn = true, bool bDetach = true);
 void Arrived(unsigned int uFleet, unsigned int uThere, unsigned int uPlanet, int iSpot);
 void Dropped(unsigned int uFleet, unsigned int uPlanet, int iSpot, const char* pcWhy);
 unsigned int Profiles();

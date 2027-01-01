@@ -6,14 +6,12 @@
 #include <algorithm>
 
 #include "EawFL/EawCore.h"
+#include "EawFL/GalacticAbilities.h"
 #include "EawFL/GalacticClock.h"
 #include "EawFL/GalacticEconomy.h"
-#include "EawFL/GalacticFleets.h"
-#include "EawFL/GalacticFog.h"
 #include "EawFL/GalacticHeroes.h"
 #include "EawFL/GalacticProduction.h"
 #include "EawFL/GalacticRandom.h"
-#include "EawFL/GalacticScoring.h"
 #include "EawFL/GalacticSim.h"
 #include "EawFL/GalacticTypes.h"
 #include "EawFL/JsMath.h"
@@ -23,7 +21,9 @@ namespace
 using FocDatabase::kNone;
 using FocDatabase::Node;
 using FocDatabase::Object;
+using GalacticSim::HeldType;
 using GalacticSim::PlanetName;
+using GalacticSim::ValidPlayer;
 using GalacticSim::PlayerName;
 using GalacticTech::SliceOffer;
 using GalacticTech::SliceOption;
@@ -47,11 +47,6 @@ struct Actor
 };
 
 SliceOffer sakOffers[FocCampaign::kMaxPlayers];
-
-bool ValidPlayer(int iPlayer)
-{
-    return iPlayer >= 0 && (unsigned int)iPlayer < GalacticSim::Players();
-}
 
 int TechLevel(Object uType)
 {
@@ -105,11 +100,6 @@ Node SlicerAbility(Object uType)
     return uFound;
 }
 
-Object ShownType(const GalacticSim::SimObject& kObject)
-{
-    return kObject.uCarries != kNone ? kObject.uCarries : kObject.uType;
-}
-
 bool ActorOf(unsigned int uHero, Actor* pActor)
 {
     if (uHero >= GalacticSim::Objects())
@@ -118,7 +108,7 @@ bool ActorOf(unsigned int uHero, Actor* pActor)
     }
     const GalacticSim::SimObject& kObject = GalacticSim::ObjectAt(uHero);
     pActor->iOwner = kObject.iOwner;
-    pActor->uType = ShownType(kObject);
+    pActor->uType = HeldType(kObject);
     pActor->bAlive = kObject.bAlive;
     return true;
 }
@@ -300,6 +290,7 @@ unsigned int OptionsFor(const Actor& kActor, unsigned int uPlanet, SliceOption* 
         EawLog("galactic slice: %s has %u more sliceable types than the %u option rows, cut",
                PlayerName(kActor.iOwner), uCut, uMaxTypes);
     }
+    unsigned int uRows = 0;
     for (unsigned int i = 0; i < uTypes; ++i)
     {
         const Object uType = auTypes[i];
@@ -307,14 +298,20 @@ unsigned int OptionsFor(const Actor& kActor, unsigned int uPlanet, SliceOption* 
         const float fFactor = Fround(fAvailability + (bLiked ? fCostAffinity : 0.0f));
         const float fPrice = Fround(
             Fround(FocDatabase::GetFloat(uType, "Slice_Cost_Credits", 0.0f) * fFactor) * fTechPrice);
+        if (!JsMath::Finite(fPrice))
+        {
+            EawLog("galactic slice option refused %s at %s: its price is not a finite number", FocDatabase::Name(uType),
+                   PlanetName(uPlanet));
+            continue;
+        }
         float fChance = Fround(1.0f + (GalacticProduction::IsBuiltOnGround(uType) ? fGround : fSpace));
         fChance = Fround(fChance + fDifficulty);
         fChance = Fround(fChance + (bLiked ? fChanceAffinity : 0.0f));
-        pOut[i].uType = uType;
-        pOut[i].fCost = fPrice > 0.0f ? fPrice : 0.0f;
-        pOut[i].fChance = fChance < 0.0f ? 0.0f : (fChance > 1.0f ? 1.0f : fChance);
+        pOut[uRows].uType = uType;
+        pOut[uRows].fCost = fPrice > 0.0f ? fPrice : 0.0f;
+        pOut[uRows++].fChance = fChance < 0.0f ? 0.0f : (fChance > 1.0f ? 1.0f : fChance);
     }
-    return uTypes;
+    return uRows;
 }
 
 float RespawnRoll(int iPlayer, Node uAbility)
@@ -357,21 +354,9 @@ bool Vigilant(unsigned int uPlanet, Object uType)
 
 int Leave(unsigned int uHero, float fSeconds)
 {
-    const bool bScheduled = GalacticHeroes::Schedule(uHero, GalacticSim::ObjectAt(uHero).uPlanet, fSeconds, -1);
-    GalacticSim::SimObject& kObject = GalacticSim::EditObject(uHero);
-    kObject.bAlive = false;
-    GalacticSim::DropLayout(uHero);
-    if (kObject.uFleet != GalacticFleets::kNoFleet)
-    {
-        GalacticFleets::Remove(kObject.uFleet, uHero);
-        GalacticFleets::Sweep();
-    }
-    GalacticFog::RemoveSourcesOf(uHero);
-    GalacticScoring::UnitDestroyed(uHero, kObject.uType, kObject.iOwner, -1, kObject.uPlanet);
-    const Object uScoring = kObject.uCarries != kNone ? kObject.uCarries : kObject.uType;
-    EawLog("galactic event story_defeat %s %s planet %s", FocDatabase::Name(kObject.uType), FocDatabase::Name(uScoring),
-           PlanetName(kObject.uPlanet));
-    return bScheduled ? GalacticHeroes::At(GalacticHeroes::Count() - 1).iDueFrame : -1;
+    return GalacticAbilities::Consume(uHero, GalacticSim::ObjectAt(uHero).uPlanet, fSeconds)
+               ? GalacticHeroes::At(GalacticHeroes::Count() - 1).iDueFrame
+               : -1;
 }
 
 Object SlicerTypeFor(int iPlayer)
@@ -534,22 +519,30 @@ bool GalacticTech::Prepare(int iPlayer, unsigned int uHero, unsigned int uPlanet
         }
     }
     SliceOffer& kOffer = sakOffers[kActor.iOwner];
-    kOffer.uHero = uHero;
+    kOffer.uActor = uHero;
     kOffer.uPlanet = uPlanet;
     kOffer.uRows = OptionsFor(kActor, uPlanet, kOffer.akRows, kMaxSliceRows);
     kOffer.fRespawn = RespawnRoll(kActor.iOwner, SlicerAbility(kActor.uType));
     kOffer.bOnly = kOffer.uRows == 1;
     kOffer.bOpen = kOffer.uRows > 0;
-    ++kOffer.uSerial;
+    kOffer.uSerial = GalacticAbilities::NextOffer();
     EawLog("galactic slice open %s hero %u %s rows %u respawn %.9g only %d", PlayerName(kActor.iOwner), uHero,
            PlanetName(uPlanet), kOffer.uRows, kOffer.fRespawn, kOffer.bOnly ? 1 : 0);
     GalacticSim::Emit("slice_open");
     return kOffer.bOpen;
 }
 
-const GalacticTech::SliceOffer* GalacticTech::Offer(int iPlayer)
+const GalacticTech::SliceOffer* GalacticTech::OfferOf(int iPlayer)
 {
     return ValidPlayer(iPlayer) && sakOffers[iPlayer].bOpen ? &sakOffers[iPlayer] : 0;
+}
+
+void GalacticTech::CloseOffer(int iPlayer)
+{
+    if (ValidPlayer(iPlayer))
+    {
+        sakOffers[iPlayer].bOpen = false;
+    }
 }
 
 bool GalacticTech::ExecuteSlice(int iIssuer, unsigned int uHero, unsigned int uPlanet, unsigned int uOption)
@@ -561,7 +554,7 @@ bool GalacticTech::ExecuteSlice(int iIssuer, unsigned int uHero, unsigned int uP
         return false;
     }
     SliceOffer& kOffer = sakOffers[kActor.iOwner];
-    if (!kOffer.bOpen || kOffer.uHero != uHero || kOffer.uPlanet != uPlanet || uOption >= kOffer.uRows)
+    if (!kOffer.bOpen || kOffer.uActor != uHero || kOffer.uPlanet != uPlanet || uOption >= kOffer.uRows)
     {
         EawLog("galactic slice refused: no open offer for hero %u at %s option %u", uHero, PlanetName(uPlanet),
                uOption);

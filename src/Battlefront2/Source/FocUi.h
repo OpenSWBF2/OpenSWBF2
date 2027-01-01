@@ -107,6 +107,9 @@ const unsigned int kFilterStatus = 4;
 const unsigned int kFilterHeroes = 8;
 unsigned int Filters();
 void SetHandler(int iWidget, Handler pfnHandler);
+bool PanelOpen();
+bool PanelBlocked();
+void AnswerOffer(unsigned int uCommand, unsigned int uActor, unsigned int uOffer, unsigned int uChoice);
 unsigned int Hits();
 int LastHit(bool* pbHandled);
 void SetScrollClock(float fSeconds);
@@ -149,6 +152,58 @@ bool HitTest(int iX, int iY, int iButton, int* piWidget, bool* pbHandled);
 unsigned int Rows();
 const GalacticTech::SliceOption& Row(unsigned int uRow);
 int HoverRow(int iX, int iY, int* piWidget);
+bool NeutralizeState(unsigned int* puPlanet, unsigned int* puOptions, unsigned int* puShown);
+}
+
+namespace FocUiCovert
+{
+const unsigned int kSabotage = 0;
+const unsigned int kMarket = 1;
+const unsigned int kHack = 2;
+
+void Build();
+void Release();
+void Update();
+void Close();
+bool IsOpen();
+bool State(unsigned int uKind, unsigned int* puPlanet, unsigned int* puRows, unsigned int* puUsable);
+void Draw(unsigned int uWidth, unsigned int uHeight);
+bool HitTest(int iX, int iY, int iButton, int* piWidget, bool* pbHandled);
+int HoverRow(int iX, int iY, int* piWidget);
+FocDatabase::Object RowType(unsigned int uRow);
+bool MarketOpen();
+bool MarketTip(unsigned int uRow, FocDatabase::Node* puItem, FocDatabase::Object* puFaction, unsigned int* puTech);
+bool TipAnchor(unsigned int uWidth, unsigned int uHeight, float afOut[2]);
+}
+
+namespace FocUiCorrupt
+{
+const unsigned int kTipNone = 0;
+const unsigned int kTipChoice = 1;
+const unsigned int kTipMission = 2;
+const unsigned int kTipUnit = 3;
+const unsigned int kTipPlanet = 4;
+
+struct Tip
+{
+    unsigned int uKind;
+    int iType;
+    FocDatabase::Object uType;
+};
+
+void Build();
+void Release();
+void Update();
+bool OpenInfo(unsigned int uPlanet);
+void Close();
+bool IsOpen();
+void Draw(unsigned int uWidth, unsigned int uHeight);
+bool HitTest(int iX, int iY, int iButton, int* piWidget, bool* pbHandled);
+bool Hover(int iX, int iY, int* piWidget, Tip* pOut);
+bool State(unsigned int* puPlanet, bool* pbInfo, unsigned int* puRows, unsigned int* puEnabled);
+bool Choice(unsigned int uColumn, int* piType, char* acBriefing, size_t uSize);
+bool TipAnchor(unsigned int uWidth, unsigned int uHeight, float afOut[2]);
+bool ConstantToken(const char* pcTag, unsigned int uIndex, char* acOut, size_t uSize);
 }
 
 namespace FocUiFleet

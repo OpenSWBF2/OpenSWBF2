@@ -85,6 +85,7 @@ bool Running();
 void ServiceDiscovery();
 void ServiceExpiry();
 void ServiceSpies();
+void RefreshFleetSpies(unsigned int uFleet);
 void OwnerChanged(unsigned int uPlanet, int iOldOwner, int iNewOwner);
 bool Discovered(unsigned int uPlanet, int iPlayer);
 Knowledge Know(unsigned int uPlanet, int iViewer);

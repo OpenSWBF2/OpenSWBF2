@@ -14,6 +14,7 @@
 #include "EawFL/GalacticAutoResolve.h"
 #include "EawFL/GalacticClock.h"
 #include "EawFL/GalacticConflicts.h"
+#include "EawFL/GalacticCorruption.h"
 #include "EawFL/GalacticDestruction.h"
 #include "EawFL/GalacticEconomy.h"
 #include "EawFL/GalacticFog.h"
@@ -25,6 +26,7 @@
 namespace
 {
 using GalacticFleets::Fleet;
+using JsMath::Finite;
 using GalacticFleets::kNoFleet;
 
 struct Candidate
@@ -56,6 +58,8 @@ struct State
     unsigned int auOrbitHash[FocCampaign::kMaxPlanets];
     unsigned int uOrbitSerial;
     bool bOrbitsNoted;
+    GalacticFleets::Bribe akBribes[GalacticFleets::kMaxBribes];
+    unsigned int uBribes;
 };
 
 State* spState;
@@ -119,11 +123,6 @@ void Kill(unsigned int uFleet)
         memmove(spState->auLive + k, spState->auLive + k + 1, (spState->uAlive - k - 1) * sizeof(spState->auLive[0]));
         --spState->uAlive;
     }
-}
-
-bool Finite(double d)
-{
-    return d == d && d - d == 0.0;
 }
 
 FocDatabase::Object TypeNamed(const char* pcName)
@@ -517,6 +516,120 @@ void Stop(unsigned int uFleet, unsigned int uPlanet, unsigned int uSlot)
     EawLog("galactic event movement_finished fleet %u", uFleet);
 }
 
+int SpaceOwner(unsigned int uPlanet);
+
+float LeafBribe(FocDatabase::Object uType, bool bCheap)
+{
+    const double d =
+        uType != FocDatabase::kNone ? FocDatabase::GetFloat(uType, bCheap ? "Cheap_Bribe_Cost" : "Expensive_Bribe_Cost", 0.0f)
+                                    : 0.0;
+    return Finite(d) ? (float)d : 0.0f;
+}
+
+float MemberBribe(const GalacticSim::SimObject& kObject, bool bCheap)
+{
+    float fCost = 0.0f;
+    if (IsSquadron(kObject.uType))
+    {
+        GalacticTypes::ForEachListItem(kObject.uType, "Squadron_Units", [&](const char* pcName) {
+            fCost = JsMath::Fround(fCost + LeafBribe(TypeNamed(pcName), bCheap));
+            return true;
+        });
+        return fCost;
+    }
+    fCost = LeafBribe(kObject.uType, bCheap);
+    if (IsTransport(kObject))
+    {
+        fCost = JsMath::Fround(fCost + LeafBribe(kObject.uCarries, bCheap));
+    }
+    return fCost;
+}
+
+float Quote(const Fleet& kFleet, const unsigned int* auPath, unsigned int uPath, GalacticFleets::Bribe* pOut)
+{
+    pOut->uRecipients = 0;
+    pOut->fTotal = 0.0f;
+    if (uPath < 3 || !GalacticCorruption::Benefits(kFleet.iOwner))
+    {
+        return 0.0f;
+    }
+    for (unsigned int i = 1; i + 1 < uPath; ++i)
+    {
+        const unsigned int uPlanet = auPath[i];
+        const int iOwner = uPlanet < GalacticSim::Planets() ? GalacticSim::Planet(uPlanet).iOwner : -1;
+        if (iOwner < 0 || (unsigned int)iOwner >= GalacticSim::Players() || SpaceOwner(uPlanet) == kFleet.iOwner)
+        {
+            continue;
+        }
+        const FocDatabase::Object uFaction = FactionOf(iOwner);
+        const bool bCheap = uFaction != FocDatabase::kNone && FocDatabase::GetBool(uFaction, "Easily_Bribed", false);
+        float fCost = 0.0f;
+        for (unsigned int u = kFleet.uHead; u != kNoFleet; u = GalacticSim::ObjectAt(u).uNextMember)
+        {
+            if (!spState->abLeft[u])
+            {
+                fCost = JsMath::Fround(fCost + MemberBribe(GalacticSim::ObjectAt(u), bCheap));
+            }
+        }
+        if (!(fCost > 0.0f))
+        {
+            continue;
+        }
+        unsigned int r = 0;
+        while (r < pOut->uRecipients && pOut->aiRecipient[r] < iOwner)
+        {
+            ++r;
+        }
+        if (r == pOut->uRecipients || pOut->aiRecipient[r] != iOwner)
+        {
+            for (unsigned int m = pOut->uRecipients; m > r; --m)
+            {
+                pOut->aiRecipient[m] = pOut->aiRecipient[m - 1];
+                pOut->afCredits[m] = pOut->afCredits[m - 1];
+            }
+            pOut->aiRecipient[r] = iOwner;
+            pOut->afCredits[r] = 0.0f;
+            ++pOut->uRecipients;
+        }
+        pOut->afCredits[r] = JsMath::Fround(pOut->afCredits[r] + fCost);
+        pOut->fTotal = JsMath::Fround(pOut->fTotal + fCost);
+    }
+    return pOut->fTotal;
+}
+
+void Settle(unsigned int uFleet, const GalacticFleets::Bribe& kQuote)
+{
+    const Fleet& kFleet = spState->akFleets[uFleet];
+    if (spState->uBribes < GalacticFleets::kMaxBribes)
+    {
+        GalacticFleets::Bribe& kBribe = spState->akBribes[spState->uBribes++];
+        kBribe = kQuote;
+        kBribe.uFrame = GalacticClock::ModeFrame();
+        kBribe.uFleet = uFleet;
+        kBribe.iPayer = kFleet.iOwner;
+    }
+    else
+    {
+        EawLog("galactic bribe: the bribe log is full (%u), fleet %u's bribe is not recorded", GalacticFleets::kMaxBribes,
+               uFleet);
+    }
+    GalacticEconomy::AdjustCredits(kFleet.iOwner, -kQuote.fTotal);
+    const float fPaid = GalacticSim::Player((unsigned int)kFleet.iOwner).fCredits;
+    char acTo[512];
+    acTo[0] = 0;
+    size_t uUsed = 0;
+    for (unsigned int r = 0; r < kQuote.uRecipients; ++r)
+    {
+        GalacticEconomy::AdjustCredits(kQuote.aiRecipient[r], kQuote.afCredits[r]);
+        const int iWrote = snprintf(acTo + uUsed, sizeof(acTo) - uUsed, " [%s %.9g = %.9g]",
+                                    GalacticSim::PlayerName(kQuote.aiRecipient[r]), kQuote.afCredits[r],
+                                    GalacticSim::Player((unsigned int)kQuote.aiRecipient[r]).fCredits);
+        uUsed = iWrote < 0 ? sizeof(acTo) - 1 : std::min(sizeof(acTo) - 1, uUsed + (size_t)iWrote);
+    }
+    EawLog("galactic bribe settled fleet %u %s paid %.9g = %.9g to%s", uFleet, GalacticSim::PlayerName(kFleet.iOwner),
+           kQuote.fTotal, fPaid, acTo);
+}
+
 const char* Depart(unsigned int uFleet, const unsigned int* auPath, unsigned int uPath, unsigned int uTo, int iSlot,
                    unsigned int& uPacked, int& iLeft)
 {
@@ -538,11 +651,24 @@ const char* Depart(unsigned int uFleet, const unsigned int* auPath, unsigned int
                auPath[1]);
         return "no finite leg";
     }
+    GalacticFleets::Bribe kQuote;
+    if (Quote(kFleet, auPath, uPath, &kQuote) > 0.0f &&
+        !(GalacticSim::Player((unsigned int)kFleet.iOwner).fCredits >= kQuote.fTotal))
+    {
+        ClearMarks(kFleet);
+        EawLog("galactic bribe refused fleet %u %s: %.9g owed, %.9g held", uFleet, GalacticSim::PlayerName(kFleet.iOwner),
+               kQuote.fTotal, GalacticSim::Player((unsigned int)kFleet.iOwner).fCredits);
+        return "the owner cannot pay the bribe";
+    }
     iLeft = LeaveBehind(uFleet);
     if (iLeft == -2)
     {
         ClearMarks(kFleet);
         return "no room for the fleet left behind";
+    }
+    if (kQuote.fTotal > 0.0f)
+    {
+        Settle(uFleet, kQuote);
     }
     memcpy(kFleet.auPath, auPath, uPath * sizeof(auPath[0]));
     kFleet.uPath = uPath;
@@ -552,6 +678,65 @@ const char* Depart(unsigned int uFleet, const unsigned int* auPath, unsigned int
     kFleet.iDestinationSlot = iSlot;
     BeginLeg(kFleet, auPath[0], auPath[1], afStart, afEnd, afDir, fSpeed);
     return 0;
+}
+
+void AccruePiracy(unsigned int uFleet, unsigned int uFrom)
+{
+    if (GalacticCorruption::Current(uFrom) != GalacticCorruption::kPiracy)
+    {
+        return;
+    }
+    int iBeneficiary = -1;
+    for (unsigned int p = 0; p < GalacticSim::Players() && iBeneficiary < 0; ++p)
+    {
+        iBeneficiary = GalacticCorruption::Benefits((int)p) && GalacticEconomy::Earns((int)p) ? (int)p : -1;
+    }
+    if (iBeneficiary < 0)
+    {
+        return;
+    }
+    const Fleet& kFleet = spState->akFleets[uFleet];
+    float fTotal = 0.0f;
+    bool bPositive = false;
+    const auto fnLeaf = [&](FocDatabase::Object uType) {
+        const float f = uType != FocDatabase::kNone ? FocDatabase::GetFloat(uType, "Piracy_Value_Credits", 0.0f) : 0.0f;
+        if (Finite(f))
+        {
+            fTotal = JsMath::Fround(fTotal + f);
+            bPositive = bPositive || f > 0.0f;
+        }
+    };
+    for (unsigned int u = kFleet.uHead; u != kNoFleet; u = GalacticSim::ObjectAt(u).uNextMember)
+    {
+        const FocDatabase::Object uType = GalacticSim::ObjectAt(u).uType;
+        if (IsSquadron(uType))
+        {
+            GalacticTypes::ForEachListItem(uType, "Squadron_Units", [&](const char* pcName) {
+                fnLeaf(TypeNamed(pcName));
+                return true;
+            });
+        }
+        else
+        {
+            fnLeaf(uType);
+        }
+    }
+    if (!Finite(fTotal))
+    {
+        EawLog("galactic piracy refused %s fleet %u: the piracy values of its units have no finite sum",
+               GalacticSim::PlanetName(uFrom), uFleet);
+        return;
+    }
+    if (!bPositive || kFleet.iOwner == iBeneficiary ||
+        GalacticTypes::Allied(FactionOf(kFleet.iOwner), FactionOf(iBeneficiary)) ||
+        GalacticFleets::SkipsSpaceCombat(uFleet) || !(fTotal > 0.0f))
+    {
+        return;
+    }
+    GalacticCorruption::AddPiracy(uFrom, fTotal);
+    EawLog("galactic piracy accrued %s fleet %u %s for %s %.9g pool %.9g", GalacticSim::PlanetName(uFrom), uFleet,
+           GalacticSim::PlayerName(kFleet.iOwner), GalacticSim::PlayerName(iBeneficiary), fTotal,
+           GalacticCorruption::SiteOf(uFrom) ? GalacticCorruption::SiteOf(uFrom)->fPiracy : 0.0f);
 }
 
 bool SameOwner(int iPlayer, int iOwner)
@@ -933,7 +1118,7 @@ float GalacticFleets::LegFactor(unsigned int uA, unsigned int uB, int iOwner)
     }
     const FocDatabase::Object uFaction = FactionOf(iOwner);
     if (uFaction != FocDatabase::kNone && FocDatabase::GetBool(uFaction, "Benefits_From_Corruption", false) &&
-        GalacticSim::Start().akPlanets[uA].iCorruption != -1 && GalacticSim::Start().akPlanets[uB].iCorruption != -1)
+        GalacticCorruption::Corrupted(uA) && GalacticCorruption::Corrupted(uB))
     {
         dFactor = std::max(dFactor, DataFactor(FocDatabase::TheConstants(), "Corruption_Hyperspace_Bonus", 1.0f));
     }
@@ -1085,6 +1270,31 @@ bool GalacticFleets::CanMoveWithoutAbility(unsigned int uFleet)
     return false;
 }
 
+float GalacticFleets::BribeQuote(unsigned int uFleet, const unsigned int* auPath, unsigned int uPath)
+{
+    if (!Live(uFleet) || !auPath)
+    {
+        return 0.0f;
+    }
+    Bribe kQuote;
+    return Quote(spState->akFleets[uFleet], auPath, uPath, &kQuote);
+}
+
+unsigned int GalacticFleets::Bribes()
+{
+    return spState ? spState->uBribes : 0;
+}
+
+const GalacticFleets::Bribe& GalacticFleets::BribeAt(unsigned int uIndex)
+{
+    static const Bribe skNone = {};
+    if (uIndex >= Bribes())
+    {
+        return skNone;
+    }
+    return spState->akBribes[uIndex];
+}
+
 bool GalacticFleets::Move(int iSender, unsigned int uFleet, unsigned int uTo, int iSlot, bool bAbility)
 {
     if (GalacticClock::Paused())
@@ -1134,6 +1344,7 @@ bool GalacticFleets::Move(int iSender, unsigned int uFleet, unsigned int uTo, in
     {
         return Refuse(uFleet, pcWhy);
     }
+    AccruePiracy(uFleet, uFrom);
     kFleet.iRaid = -1;
     kFleet.iPendingAbility = -1;
     kFleet.iPendingSpot = -1;
