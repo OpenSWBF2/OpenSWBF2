@@ -18,6 +18,7 @@
 #include "EawFL/FocVfs.h"
 #include "EawFL/GalacticConflicts.h"
 #include "EawFL/GalacticSim.h"
+#include "EawFL/GalacticStory.h"
 #include "RedEngineFL/Graphics/PC/pcRedRenderer.h"
 #include "RedEngineFL/Util/RedLog.h"
 
@@ -30,6 +31,7 @@ using GalacticMaterial::PrimVertex;
 const float kWorldX = 380.0f;
 const float kWorldY = 460.0f;
 const float kFlashPeriod = 0.5f;
+const float kArrivalSeconds = 1.5f;
 const float kViewDrop = 10.0f;
 const char kViewModel[] = "i_galactic_radar.alo";
 
@@ -58,6 +60,14 @@ bool sbBuilt;
 float safMouse[2] = { -1.0f, -1.0f };
 int siHover = -1;
 float sfScan;
+struct ArrivalFlash
+{
+    float fTimer;
+    int iCount;
+    int iColor;
+};
+ArrivalFlash sakArrival[FocCampaign::kMaxPlanets];
+unsigned int suArrivals;
 int siFlashPlanet = -1;
 float sfFlashTimer;
 int siFlashColor;
@@ -101,6 +111,34 @@ int PendingPlanet()
         }
     }
     return -1;
+}
+
+void AdvanceArrivals(float fSeconds)
+{
+    const unsigned int uSerial = GalacticStory::ArrivalSerial();
+    for (; suArrivals < uSerial; ++suArrivals)
+    {
+        const GalacticStory::Arrival* const pArrival = GalacticStory::ArrivalAt(suArrivals + 1);
+        if (pArrival && pArrival->iPlayer == GalacticSim::Local())
+        {
+            sakArrival[pArrival->uPlanet].fTimer = kArrivalSeconds;
+            sakArrival[pArrival->uPlanet].iCount = 3;
+        }
+    }
+    for (unsigned int p = 0; p < FocCampaign::kMaxPlanets; ++p)
+    {
+        ArrivalFlash& k = sakArrival[p];
+        if (!k.iCount)
+        {
+            continue;
+        }
+        k.fTimer -= fSeconds;
+        if (k.fTimer <= 0.0f)
+        {
+            k.fTimer = --k.iCount ? k.fTimer + kFlashPeriod : 0.0f;
+        }
+        k.iColor = k.fTimer > 0.0f ? (int)(k.fTimer * 255.0f / kFlashPeriod) & 255 : k.iColor;
+    }
 }
 
 int AdvanceFlash(float fSeconds)
@@ -587,6 +625,8 @@ void FocUiRadar::Release()
     siFlashPlanet = -1;
     sfFlashTimer = 0.0f;
     siFlashColor = 0;
+    memset(sakArrival, 0, sizeof(sakArrival));
+    suArrivals = 0;
     suDrawLogged = ~0u;
     suViewLogged = ~0u;
     sbOnMap = false;
@@ -617,6 +657,7 @@ void FocUiRadar::Update(float fSeconds)
     {
         siFlashColor = AdvanceFlash(fSeconds);
     }
+    AdvanceArrivals(fSeconds);
     const FocCampaign::Start& kStart = GalacticSim::Start();
     const int iSelected = GalacticScene::GetSelected();
     for (unsigned int i = 0; i < suBlips; ++i)
@@ -636,7 +677,11 @@ void FocUiRadar::Update(float fSeconds)
         {
             b.uArt = kArtIcon;
         }
-        b.iFlash = (int)b.uPlanet == siFlashPlanet && sfFlashTimer != 0.0f ? siFlashColor : -1;
+        b.iFlash = sakArrival[b.uPlanet].iCount ? sakArrival[b.uPlanet].iColor : -1;
+        if ((int)b.uPlanet == siFlashPlanet && sfFlashTimer != 0.0f)
+        {
+            b.iFlash = siFlashColor;
+        }
     }
     UpdateView(fSeconds);
 }

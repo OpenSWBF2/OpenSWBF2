@@ -116,21 +116,51 @@ std::string GalacticTesting::Overlay::Retail(const char* pcFile) const
     return sText;
 }
 
-void GalacticTesting::Overlay::Write(const char* pcFile, const std::string& sText)
+void GalacticTesting::Overlay::Write(const char* pcFile, const std::string& sText, const char* pcFolder)
 {
-    WriteFile(skOverlay / "Data" / "XML" / pcFile, sText);
+    const std::filesystem::path kFolder = skOverlay / "Data" / pcFolder;
+    std::filesystem::create_directories(kFolder);
+    WriteFile(kFolder / pcFile, sText);
 }
 
-GalacticTesting::Conquest::Conquest(const char* pcCampaign)
+GalacticTesting::Difficulty::Difficulty(int iLevel)
+{
+    FocCampaign::SetDifficulty(iLevel);
+}
+
+GalacticTesting::Difficulty::~Difficulty()
+{
+    FocCampaign::SetDifficulty(2);
+}
+
+GalacticTesting::Conquest::Conquest(const char* pcCampaign, bool bStories)
 {
     Load();
     REQUIRE(FocCampaign::Find(pcCampaign, 0, &skStart));
+    if (!bStories)
+    {
+        skStart.uStories = 0;
+    }
 }
 
 GalacticTesting::Conquest::~Conquest()
 {
     GalacticSim::End();
     GalacticAutoResolve::EndContrast();
+}
+
+void GalacticTesting::Conquest::Story(const char* pcFaction, const char* pcFile)
+{
+    unsigned int uPlayer = 0;
+    while (uPlayer < skStart.uPlayers && _stricmp(FocDatabase::Name(skStart.akPlayers[uPlayer].uFaction), pcFaction) != 0)
+    {
+        ++uPlayer;
+    }
+    REQUIRE(uPlayer < skStart.uPlayers);
+    REQUIRE(skStart.uStories < FocCampaign::kMaxStories);
+    FocCampaign::Story& kStory = skStart.akStories[skStart.uStories++];
+    kStory.uPlayer = uPlayer;
+    strcpy_s(kStory.acFile, pcFile);
 }
 
 void GalacticTesting::Conquest::Discover(const char* pcFaction, const char* pcPlanet)
@@ -280,6 +310,16 @@ void GalacticTesting::Choose(unsigned int uActor, unsigned int uChoice)
     const unsigned int uOffer = OfferOf(uActor);
     REQUIRE(uOffer);
     Answer(GalacticSim::kCmdAbilityExecute, uActor, uOffer, uChoice);
+}
+
+void GalacticTesting::AnswerStory(unsigned int uOffer, bool bAccept, int iSender)
+{
+    Send(GalacticSim::kCmdStoryOffer, uOffer, bAccept ? 1 : 0, 0, iSender);
+}
+
+void GalacticTesting::Command(unsigned int uKind, unsigned int uSerial, int iSender)
+{
+    Send(uKind, uSerial, 0, 0, iSender);
 }
 
 void GalacticTesting::SetCredits(unsigned int uPlayer, float fCredits)

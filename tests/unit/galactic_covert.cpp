@@ -107,9 +107,8 @@ TEST_CASE_NAMED(FGalacticCovertBribe, "Unit::GalacticCovert::blockade bribe pays
     const float fCarriedToll = 50.0f;
     const float fEasyIncome = 0.5f;
     const float fStart = 1000.0f;
-    FocCampaign::SetDifficulty(1);
+    const Difficulty kDifficulty(1);
     Conquest kConquest(kpcGateways);
-    FocCampaign::SetDifficulty(2);
     kConquest.Begin();
     const unsigned int uZann = PlayerOf("Underworld");
     const unsigned int uEmpire = PlayerOf("Empire");

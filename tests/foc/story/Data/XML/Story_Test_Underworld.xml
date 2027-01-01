@@ -1,0 +1,13 @@
+<?xml version="1.0" ?>
+
+<Story>
+
+	<Event Name="Underworld_Started">
+		<Event_Type>STORY_ELAPSED</Event_Type>
+		<Event_Param1>1</Event_Param1>
+		<Reward_Type>SET_FLAG</Reward_Type>
+		<Reward_Param1>UNDERWORLD_STARTED</Reward_Param1>
+		<Reward_Param2>1</Reward_Param2>
+	</Event>
+
+</Story>

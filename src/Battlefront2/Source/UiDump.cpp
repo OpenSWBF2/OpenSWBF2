@@ -27,6 +27,7 @@
 #include "FocUiRadar.h"
 #include "FocUiMap.h"
 #include "FocUiLog.h"
+#include "FocUiStoryText.h"
 #include "GalacticFleetView.h"
 #include "GalacticMarkers.h"
 #include "GalacticCamera.h"
@@ -61,6 +62,7 @@
 #include "EawFL/GalacticProduction.h"
 #include "EawFL/GalacticRandom.h"
 #include "EawFL/GalacticSim.h"
+#include "EawFL/GalacticStory.h"
 #include "EawFL/GalacticTech.h"
 #include "EawFL/GalacticVictory.h"
 #include "PebbleFL/Common/PblHashTable.h"
@@ -3470,6 +3472,14 @@ void GalacticWidgets(const char* pcWhy, int iDump)
         Str16(pFile, (const unsigned short*)FocUiLog::ArchiveText(i));
         fprintf(pFile, ",\"rgba\":\"%08x\"}", FocUiLog::ArchiveRgba(i));
     }
+    fprintf(pFile, "]},\"storyText\":{\"objectiveRows\":%u,\"rows\":[", FocUiStoryText::ObjectiveRows());
+    for (unsigned int i = 0; i < FocUiStoryText::Rows(); ++i)
+    {
+        Comma(pFile, (int)i);
+        fprintf(pFile, "{\"letters\":%u,\"text\":", FocUiStoryText::RowLetters(i));
+        Str16(pFile, (const unsigned short*)FocUiStoryText::RowText(i));
+        fputc('}', pFile);
+    }
     fputs("]},\"map\":", pFile);
     FocUiMap::Dump(pFile, Str);
     fputc('}', pFile);
@@ -3735,6 +3745,57 @@ void CorruptionRecord(FILE* pFile)
         Num(pFile, "credits", k.fCredits);
         fprintf(pFile, ",\"consumed\":%u,\"result\":", k.uConsumed);
         Str(pFile, k.pcResult);
+        fputc('}', pFile);
+    }
+    fputs("]}", pFile);
+}
+
+unsigned int suStoryFrom;
+
+void StoryRecord(FILE* pFile)
+{
+    const GalacticStory::Window* const pWindow = GalacticStory::OpenedWindow();
+    fprintf(pFile, ",\"story\":{\"window\":%u,\"quiet\":%u,\"goals\":[", pWindow ? pWindow->uSerial : 0,
+            GalacticStory::QuietGoals());
+    for (unsigned int u = 0; u < GalacticStory::Goals(); ++u)
+    {
+        const GalacticStory::Goal& k = GalacticStory::GoalAt(u);
+        Comma(pFile, (int)u);
+        fprintf(pFile, "{\"serial\":%u,\"player\":%d,\"dialog\":", k.uSerial, k.iPlayer);
+        Str(pFile, k.acDialog);
+        fprintf(pFile, ",\"chapter\":%d,\"tag\":", k.iChapter);
+        Str(pFile, k.acTag);
+        fprintf(pFile, ",\"read\":%s,\"completed\":%s}", k.bRead ? "true" : "false", k.bCompleted ? "true" : "false");
+    }
+    fputs("],\"objectives\":[", pFile);
+    for (unsigned int u = 0; u < GalacticStory::Objectives(); ++u)
+    {
+        const GalacticStory::Objective& k = GalacticStory::ObjectiveAt(u);
+        Comma(pFile, (int)u);
+        fprintf(pFile, "{\"player\":%d,\"number\":%u,\"status\":%u,\"text\":", k.iPlayer, k.uNumber, k.uStatus);
+        Str(pFile, k.acText);
+        fputc('}', pFile);
+    }
+    const GalacticStory::Offer* const pOffer = GalacticStory::PendingOffer();
+    fprintf(pFile, "],\"objectivesHidden\":%s,\"texts\":%u,\"offer\":%u",
+            GalacticStory::ObjectivesHidden(GalacticSim::Local()) ? "true" : "false", GalacticStory::TextSerial(),
+            pOffer ? pOffer->uSerial : 0);
+    fputs(",\"triggered\":[", pFile);
+    const unsigned int uEnd = GalacticStory::TriggeredSerial();
+    suStoryFrom = suStoryFrom > uEnd ? 0 : suStoryFrom;
+    int iWritten = 0;
+    while (suStoryFrom < uEnd)
+    {
+        const GalacticStory::Triggered* const p = GalacticStory::TriggeredAt(++suStoryFrom);
+        if (!p)
+        {
+            continue;
+        }
+        Comma(pFile, iWritten++);
+        fprintf(pFile, "{\"serial\":%u,\"frame\":%u,\"plot\":", p->uSerial, p->uFrame);
+        Str(pFile, p->acPlot);
+        fputs(",\"event\":", pFile);
+        Str(pFile, p->acEvent);
         fputc('}', pFile);
     }
     fputs("]}", pFile);
@@ -4211,6 +4272,7 @@ void GalacticRecord(const char* pcWhy)
     fputs("]}", pFile);
     CorruptionRecord(pFile);
     CovertRecord(pFile);
+    StoryRecord(pFile);
     unsigned int uPanelPlanet = 0;
     bool bPanelInfo = false;
     unsigned int uPanelRows = 0;
@@ -5718,6 +5780,16 @@ bool RunGalacticStep()
         RedInputManager::AddSyntheticWheel(-iValue * WHEEL_DELTA);
         return GalacticNext(pcVerb);
     }
+    if (strcmp(pcVerb, "resize") == 0)
+    {
+        if (sscanf(pcArg, "%d %d %c", &iX, &iY, &cExtra) != 2 || iX < 320 || iY < 240 || iX > 8192 || iY > 8192)
+        {
+            GalacticFailed(pcVerb, "needs a client width and height from 320 240 to 8192 8192");
+            return false;
+        }
+        RedRenderer::pcResizeWindowClient((unsigned int)iX, (unsigned int)iY);
+        return GalacticNext(pcVerb);
+    }
     if (strcmp(pcVerb, "stack") == 0)
     {
         char acPlanet[40];
@@ -6338,6 +6410,7 @@ void EndGalacticWidgets()
         GalacticWidgets("end", -1);
         sbWidgetsEnded = true;
     }
+    suStoryFrom = 0;
 }
 
 void HandOffGalactic()

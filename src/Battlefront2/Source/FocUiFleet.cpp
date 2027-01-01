@@ -2770,6 +2770,16 @@ void FocUiFleet::Draw(unsigned int uWidth, unsigned int uHeight)
             }
         }
     }
+}
+
+void FocUiFleet::DrawTop(unsigned int uWidth, unsigned int uHeight)
+{
+    if (!sbBuilt || !sbShown)
+    {
+        return;
+    }
+    GalacticMath::Matrix kScreen;
+    GalacticMaterial::ScreenProjection(uWidth, uHeight, &kScreen);
     PlaceSale();
     if (skSale.iObject >= 0 && skSale.kText.bLabel && spText)
     {

@@ -6,6 +6,7 @@
 
 #include "FocUi.h"
 #include "FocUiLog.h"
+#include "FocUiStory.h"
 #include "FocUiStyle.h"
 #include "GalacticMarkers.h"
 #include "GalacticMaterial.h"
@@ -19,6 +20,7 @@
 #include "EawFL/GalacticEconomy.h"
 #include "EawFL/GalacticProduction.h"
 #include "EawFL/GalacticSim.h"
+#include "EawFL/GalacticStory.h"
 #include "EawFL/GalacticTech.h"
 #include "EawFL/JsMath.h"
 #include "RedEngineFL/Graphics/PC/pcRedTexture.h"
@@ -83,6 +85,12 @@ float safPipGap[2];
 float safPipAt[2];
 Icon sakPlay[3];
 Icon sakFast[3];
+int siStory = -1;
+Icon sakStory[3];
+Icon skStoryOff;
+Icon skStoryFlash;
+bool sbStoryFlash;
+unsigned int suQuietGoals;
 Icon sakAllegiance[5];
 unsigned int suAllegiances;
 float safAllegianceOffset[2];
@@ -268,6 +276,14 @@ void DroidHelp(int, int iButton)
     }
 }
 
+void StoryArc(int, int iButton)
+{
+    if (iButton == 0)
+    {
+        FocUiBar::OpenStory();
+    }
+}
+
 void FastForward(int, int iButton)
 {
     if (iButton != 0)
@@ -359,6 +375,27 @@ void DrawButton(const GalacticMath::Matrix& kScreen, int iWidget, const Icon akA
     }
 }
 
+void DrawStory(const GalacticMath::Matrix& kScreen)
+{
+    if (siStory < 0 || !FocUi::At((unsigned int)siStory).bVisible)
+    {
+        return;
+    }
+    const FocUi::Widget& w = FocUi::At((unsigned int)siStory);
+    DrawButton(kScreen, siStory, sakStory, FocUiStory::IsOpen());
+    const int* const r = w.aiRect;
+    if (!w.bEnabled)
+    {
+        DrawIcon(kScreen, skStoryOff, (float)r[0], (float)r[1], (float)r[2], (float)r[3], 0xFFFFFFFFu, false);
+    }
+    if (sbStoryFlash)
+    {
+        const float fAlpha = 1.0f - fmodf(sfSeconds, kFlashSeconds) / kFlashSeconds;
+        DrawIcon(kScreen, skStoryFlash, (float)r[0], (float)r[1], (float)r[2], (float)r[3],
+                 GalacticMaterial::Color(fAlpha, fAlpha, fAlpha, fAlpha), true);
+    }
+}
+
 void BuildText(unsigned int uWidth, unsigned int uHeight)
 {
     delete spText;
@@ -429,6 +466,16 @@ void FocUiBar::Build()
     FocUi::SetHandler(siPlay, PlayPause);
     FocUi::SetHandler(siFast, FastForward);
     FocUi::SetHandler(FocUi::Find("b_droid_help"), DroidHelp);
+    siStory = FocUi::Find("b_story_arc_g");
+    ButtonArt("b_story_arc_g", sakStory);
+    TokenIcon("b_story_arc_g", "Disabled_Texture_Name", 0, false, &skStoryOff);
+    TokenIcon("b_story_arc_g", "Flash_Texture_Name", 0, false, &skStoryFlash);
+    FocUi::SetHandler(siStory, StoryArc);
+    FocUi::SetEnabled(siStory, false);
+    sbStoryFlash = false;
+    suQuietGoals = GalacticStory::QuietGoals();
+    LOG(LogEaw, Inform, "focui bar: story button %d art %d over %d press %d disabled %d flash %d", siStory,
+        sakStory[0].bLoaded, sakStory[2].bLoaded, sakStory[1].bLoaded, skStoryOff.bLoaded, skStoryFlash.bLoaded);
     FocUi::SetVisible(FocUi::Find("b_scroll_left"), false);
     FocUi::SetVisible(FocUi::Find("b_scroll_right"), false);
     suFilters = 0;
@@ -470,6 +517,18 @@ void FocUiBar::Build()
         siAllegiance, suAllegiances);
 }
 
+void FocUiBar::OpenStory()
+{
+    sbStoryFlash = false;
+    GalacticSim::Command kCommand = {};
+    kCommand.uKind = GalacticSim::kCmdStoryOpen;
+    kCommand.aiArg[3] = GalacticSim::Local();
+    if (!GalacticSim::Push(kCommand))
+    {
+        LOG(LogEaw, Warning, "focui bar: the command queue refused the story window");
+    }
+}
+
 void FocUiBar::Update(float fSeconds)
 {
     if (!sbBuilt || !GalacticSim::Running())
@@ -481,6 +540,16 @@ void FocUiBar::Update(float fSeconds)
     if (iLocal < 0 || (unsigned int)iLocal >= GalacticSim::Players())
     {
         return;
+    }
+    FocUi::SetEnabled(siStory, GalacticStory::HasGoal(iLocal));
+    if (GalacticStory::QuietGoals() != suQuietGoals)
+    {
+        suQuietGoals = GalacticStory::QuietGoals();
+        if (!sbStoryFlash)
+        {
+            LOG(LogEaw, Inform, "focui bar: the story button flashes");
+        }
+        sbStoryFlash = true;
     }
     const GalacticSim::SimPlayer& kPlayer = GalacticSim::Player((unsigned int)iLocal);
     wchar_t acText[kMaxText];
@@ -550,6 +619,7 @@ void FocUiBar::Draw(unsigned int uWidth, unsigned int uHeight)
     GalacticMaterial::ScreenProjection(uWidth, uHeight, &kScreen);
     DrawButton(kScreen, siPlay, sakPlay, GalacticClock::UserPaused());
     DrawButton(kScreen, siFast, sakFast, GalacticClock::FastForward());
+    DrawStory(kScreen);
     for (unsigned int i = 0; i < kFilters; ++i)
     {
         DrawButton(kScreen, saiFilter[i], saakFilter[i], (suFilters & kauFilterBits[i]) != 0);
@@ -597,7 +667,7 @@ void FocUiBar::Release()
     spText = 0;
     FocUiStyle::FreeArt(&skArt);
     sbBuilt = false;
-    siPip = siPlay = siFast = siAllegiance = siAllegianceIndex = -1;
+    siPip = siPlay = siFast = siStory = siAllegiance = siAllegianceIndex = -1;
     for (unsigned int i = 0; i < kFilters; ++i)
     {
         saiFilter[i] = -1;

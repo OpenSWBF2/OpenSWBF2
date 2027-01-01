@@ -8,6 +8,8 @@
 #include "CommandLine.h"
 #include "FocDialog.h"
 #include "FocUiScore.h"
+#include "FocUiStory.h"
+#include "FocUiStoryText.h"
 #include "FocUiSummary.h"
 #include "FocLua.h"
 #include "FocLuaContrast.h"
@@ -43,6 +45,7 @@
 #include "EawFL/GalacticFleets.h"
 #include "EawFL/GalacticRandom.h"
 #include "EawFL/GalacticSim.h"
+#include "EawFL/GalacticStory.h"
 #include "EawFL/GalacticTypes.h"
 #include "RedEngineFL/Graphics/PC/pcRedRenderer.h"
 #include "RedEngineFL/Graphics/PC/pcRedTexture.h"
@@ -67,6 +70,7 @@ const unsigned int kShellStateHash = 0x11E1FC01;
 FocCampaign::Start* spStart;
 bool sbEscapeDown;
 bool sbHomeDown;
+bool sbTabDown;
 int siHome;
 bool sbFromShell;
 bool sbFailed;
@@ -76,6 +80,7 @@ unsigned long long suClockRemainder;
 bool sbClockMarked;
 unsigned int suOwnerSerial;
 unsigned int suOrbitSerial;
+unsigned int suRefreshes;
 int siDragFleet = -1;
 int siDragGround = -1;
 bool sbGroundUnits;
@@ -94,7 +99,7 @@ void* EawDataAlloc(size_t uSize)
     if (!p)
     {
         ++suEawFailures;
-        LOG(LogMemory, Error, "heap EawData: allocation of %Iu bytes failed", uSize);
+        LOG(LogEaw, Error, "heap EawData: allocation of %Iu bytes failed", uSize);
     }
     return p;
 }
@@ -838,7 +843,7 @@ void UpdateInput(float fSeconds)
     }
     if (bDialog && pMouse && InputLive())
     {
-        FocDialog::Hover((int)fX, (int)fY, (pMouse->m_uiDownButtons & 1) != 0);
+        FocDialog::Hover((int)fX, (int)fY, (pMouse->m_uiDownButtons & 1) != 0, fSeconds);
         if (siDragFleet >= 0)
         {
             CancelDrag("dialog");
@@ -1058,6 +1063,8 @@ void BeginSim()
     sbClockMarked = false;
     suOwnerSerial = 0;
     suOrbitSerial = 0;
+    suRefreshes = 0;
+    RedLog::ResetRepeats();
     const unsigned int uSeed = gSeedSet ? gSeed : (unsigned int)time(0);
     const bool bVerbose = gUiDumpDir[0] != 0;
     FocLuaContrast::Load();
@@ -1142,6 +1149,7 @@ void GameState::GalacticState::Enter()
             FocDialog::Load();
             FocUiLog::Build();
             FocUiMap::Build();
+            FocUiStoryText::Build();
             GalacticFleetView::Build();
         }
     }
@@ -1154,6 +1162,7 @@ void GameState::GalacticState::Enter()
     }
     sbEscapeDown = true;
     sbHomeDown = true;
+    sbTabDown = true;
     siHome = spStart->uLocal < spStart->uPlayers ? spStart->akPlayers[spStart->uLocal].iHome : -1;
     MarkStateStart();
     LOG(LogEaw, Inform, "galactic enter: %ux%u", RedRenderer::m_d3dpp.BackBufferWidth,
@@ -1194,7 +1203,7 @@ void GameState::GalacticState::Update(float, float fSystemDeltaTime)
     {
         FocUiLog::Close();
     }
-    else if (bEscape && !sbEscapeDown && !FocUiSummary::Continue())
+    else if (bEscape && !sbEscapeDown && !FocUiStory::Close() && !FocUiSummary::Continue())
     {
         LOG(LogEaw, Inform, "galactic escape%s: returning to the shell (entered from %s)",
             FocUiScore::Open() ? " from the campaign score" : "", sbFromShell ? "the shell" : "the command line");
@@ -1205,6 +1214,13 @@ void GameState::GalacticState::Update(float, float fSystemDeltaTime)
     GalacticSim::Update(ClockMicroseconds());
     const bool bEnter = pKeyboard->IsKeyDown(DIK_RETURN) || pKeyboard->IsKeyDown(DIK_NUMPADENTER);
     const bool bSpace = pKeyboard->IsKeyDown(DIK_SPACE);
+    const bool bTab = pKeyboard->IsKeyDown(DIK_TAB);
+    if (bTab && !sbTabDown && InputLive() && !FocDialog::OpenCount() && !FocUi::PanelOpen())
+    {
+        FocUiBar::OpenStory();
+    }
+    sbTabDown = bTab;
+    FocUiStory::Update(fSystemDeltaTime, bEnter, bSpace);
     FocUiSummary::Update(bEnter, bSpace);
     FocUiScore::Update(bEnter, bSpace);
     if (FocUiScore::Quitting())
@@ -1219,12 +1235,17 @@ void GameState::GalacticState::Update(float, float fSystemDeltaTime)
     {
         suOwnerSerial = GalacticSim::OwnerSerial();
         suOrbitSerial = GalacticFleets::OrbitSerial();
-        LOG(LogEaw, Inform, "galactic %s changed (owner serial %u, orbit serial %u), refreshing the map colours",
-            bOwners && bOrbits ? "owners and orbits" : bOwners ? "owners" : "orbits", suOwnerSerial, suOrbitSerial);
+        if (GalacticStory::FirstOrDoubling(suRefreshes, GalacticStory::kShownLines))
+        {
+            LOG(LogEaw, Inform,
+                "galactic %s changed (owner serial %u, orbit serial %u), refreshing the map colours (%u so far)",
+                bOwners && bOrbits ? "owners and orbits" : bOwners ? "owners" : "orbits", suOwnerSerial, suOrbitSerial,
+                suRefreshes);
+        }
         GalacticScene::RefreshOwners();
     }
     GalacticScene::Update(fSystemDeltaTime);
-    GalacticFleetView::Update();
+    GalacticFleetView::Update(fSystemDeltaTime);
     FocUiBar::Update(fSystemDeltaTime);
     FocUiTray::Update();
     FocUiFleet::Update();
@@ -1236,6 +1257,7 @@ void GameState::GalacticState::Update(float, float fSystemDeltaTime)
     FocUiCard::Update(fSystemDeltaTime);
     FocUiLog::Update(fSystemDeltaTime);
     FocUiMap::Update(fSystemDeltaTime);
+    FocUiStoryText::Update(fSystemDeltaTime);
 
     if (!RedRenderer::BeginFrame())
     {
@@ -1248,20 +1270,27 @@ void GameState::GalacticState::Update(float, float fSystemDeltaTime)
         GalacticScene::Draw(RedRenderer::m_d3dpp.BackBufferWidth, RedRenderer::m_d3dpp.BackBufferHeight);
         GalacticFleetView::Draw(GalacticScene::ViewProjection(), RedRenderer::m_d3dpp.BackBufferWidth,
                                 RedRenderer::m_d3dpp.BackBufferHeight);
+        if (!FocUiMap::IsOpen())
+        {
+            FocUiFleet::Draw(RedRenderer::m_d3dpp.BackBufferWidth, RedRenderer::m_d3dpp.BackBufferHeight);
+        }
+        FocUiStoryText::DrawLines(RedRenderer::m_d3dpp.BackBufferWidth, RedRenderer::m_d3dpp.BackBufferHeight);
         if (FocUiMap::IsOpen())
         {
             FocUiMap::Draw(RedRenderer::m_d3dpp.BackBufferWidth, RedRenderer::m_d3dpp.BackBufferHeight);
+            FocUiStoryText::DrawObjectives(RedRenderer::m_d3dpp.BackBufferWidth, RedRenderer::m_d3dpp.BackBufferHeight);
             FocUiRadar::Draw(RedRenderer::m_d3dpp.BackBufferWidth, RedRenderer::m_d3dpp.BackBufferHeight);
             FocUiCard::Draw(RedRenderer::m_d3dpp.BackBufferWidth, RedRenderer::m_d3dpp.BackBufferHeight);
         }
         else
         {
+            FocUiStoryText::DrawObjectives(RedRenderer::m_d3dpp.BackBufferWidth, RedRenderer::m_d3dpp.BackBufferHeight);
             FocUi::Draw(RedRenderer::m_d3dpp.BackBufferWidth, RedRenderer::m_d3dpp.BackBufferHeight);
             FocUiBar::Draw(RedRenderer::m_d3dpp.BackBufferWidth, RedRenderer::m_d3dpp.BackBufferHeight);
             FocUiRadar::Draw(RedRenderer::m_d3dpp.BackBufferWidth, RedRenderer::m_d3dpp.BackBufferHeight);
             FocUiHeroBar::Draw(RedRenderer::m_d3dpp.BackBufferWidth, RedRenderer::m_d3dpp.BackBufferHeight);
             FocUiTray::Draw(RedRenderer::m_d3dpp.BackBufferWidth, RedRenderer::m_d3dpp.BackBufferHeight);
-            FocUiFleet::Draw(RedRenderer::m_d3dpp.BackBufferWidth, RedRenderer::m_d3dpp.BackBufferHeight);
+            FocUiFleet::DrawTop(RedRenderer::m_d3dpp.BackBufferWidth, RedRenderer::m_d3dpp.BackBufferHeight);
             FocUiCard::Draw(RedRenderer::m_d3dpp.BackBufferWidth, RedRenderer::m_d3dpp.BackBufferHeight);
             FocUiSlice::Draw(RedRenderer::m_d3dpp.BackBufferWidth, RedRenderer::m_d3dpp.BackBufferHeight);
             FocUiCorrupt::Draw(RedRenderer::m_d3dpp.BackBufferWidth, RedRenderer::m_d3dpp.BackBufferHeight);
@@ -1288,6 +1317,8 @@ void GameState::GalacticCleanup()
     GalacticCursor::Release();
     UiDump::EndGalacticWidgets();
     FocUiScore::Release();
+    FocUiStory::Release();
+    FocUiStoryText::Release();
     FocUiSummary::Release();
     FocUiMap::Release();
     FocUiLog::Release();

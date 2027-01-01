@@ -36,6 +36,11 @@ enum CommandKind
     kCmdAbilityPrepare,
     kCmdAbilityExecute,
     kCmdAbilityCancel,
+    kCmdStoryOffer,
+    kCmdStoryOpen,
+    kCmdStoryRead,
+    kCmdStoryClosed,
+    kCmdStoryNoDialogs,
     kCmdKinds
 };
 

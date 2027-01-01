@@ -1,0 +1,435 @@
+<?xml version="1.0" ?>
+
+<Story>
+
+	<Event Name="Goal_One">
+		<Event_Type>STORY_ELAPSED</Event_Type>
+		<Event_Param1>2</Event_Param1>
+		<Story_Dialog>Dialog_Story_Test</Story_Dialog>
+		<Story_Chapter>1</Story_Chapter>
+		<Story_Tag>Test_Goal_One</Story_Tag>
+		<Story_Dialog_Popup>No</Story_Dialog_Popup>
+	</Event>
+
+	<Event Name="Goal_Two">
+		<Event_Type>STORY_ELAPSED</Event_Type>
+		<Event_Param1>1</Event_Param1>
+		<Story_Dialog>Dialog_Story_Test</Story_Dialog>
+		<Story_Chapter>2</Story_Chapter>
+		<Story_Tag>Test_Goal_Two</Story_Tag>
+		<Story_Dialog_Popup>No</Story_Dialog_Popup>
+		<Prereq>Goal_One</Prereq>
+	</Event>
+
+	<Event Name="Objective_One">
+		<Event_Type>STORY_ELAPSED</Event_Type>
+		<Event_Param1>2</Event_Param1>
+		<Reward_Type>ADD_OBJECTIVE</Reward_Type>
+		<Reward_Param1>TEXT_INTERVENTION_OBJECTIVE_STRENGTH</Reward_Param1>
+		<Prereq>Goal_Two</Prereq>
+	</Event>
+
+	<Event Name="Objective_Two">
+		<Event_Type>STORY_TRIGGER</Event_Type>
+		<Reward_Type>ADD_OBJECTIVE</Reward_Type>
+		<Reward_Param1>TEXT_INTERVENTION_OBJECTIVE_UNITS</Reward_Param1>
+		<Prereq>Objective_One</Prereq>
+	</Event>
+
+	<Event Name="Objective_Done">
+		<Event_Type>STORY_ELAPSED</Event_Type>
+		<Event_Param1>2</Event_Param1>
+		<Reward_Type>OBJECTIVE_COMPLETE</Reward_Type>
+		<Reward_Param1>TEXT_INTERVENTION_OBJECTIVE_STRENGTH</Reward_Param1>
+		<Prereq>Objective_Two</Prereq>
+	</Event>
+
+	<Event Name="Objective_Changed">
+		<Event_Type>STORY_ELAPSED</Event_Type>
+		<Event_Param1>2</Event_Param1>
+		<Reward_Type>UPDATE_OBJECTIVE</Reward_Type>
+		<Reward_Param1>TEXT_INTERVENTION_OBJECTIVE_UNITS</Reward_Param1>
+		<Reward_Param2>TEXT_INTERVENTION_OBJECTIVE_REVOLT</Reward_Param2>
+		<Prereq>Objective_Done</Prereq>
+	</Event>
+
+	<Event Name="Objective_Lost">
+		<Event_Type>STORY_ELAPSED</Event_Type>
+		<Event_Param1>2</Event_Param1>
+		<Reward_Type>OBJECTIVE_FAILED</Reward_Type>
+		<Reward_Param1>TEXT_INTERVENTION_OBJECTIVE_REVOLT</Reward_Param1>
+		<Prereq>Objective_Changed</Prereq>
+	</Event>
+
+	<Event Name="Objectives_Hidden">
+		<Event_Type>STORY_ELAPSED</Event_Type>
+		<Event_Param1>2</Event_Param1>
+		<Reward_Type>ENABLE_OBJECTIVE_DISPLAY</Reward_Type>
+		<Reward_Param1>0</Reward_Param1>
+		<Prereq>Objective_Lost</Prereq>
+	</Event>
+
+	<Event Name="Objectives_Shown">
+		<Event_Type>STORY_ELAPSED</Event_Type>
+		<Event_Param1>2</Event_Param1>
+		<Reward_Type>ENABLE_OBJECTIVE_DISPLAY</Reward_Type>
+		<Reward_Param1>1</Reward_Param1>
+		<Prereq>Objectives_Hidden</Prereq>
+	</Event>
+
+	<Event Name="Text_Timed">
+		<Event_Type>STORY_ELAPSED</Event_Type>
+		<Event_Param1>2</Event_Param1>
+		<Reward_Type>SCREEN_TEXT</Reward_Type>
+		<Reward_Param1>TEXT_STORY_EMPIRE_ACT03_MISSION_EIGHT_25</Reward_Param1>
+		<Reward_Param2>4</Reward_Param2>
+		<Reward_Param3>Hoth</Reward_Param3>
+		<Prereq>Objectives_Shown</Prereq>
+	</Event>
+
+	<Event Name="Text_Stays">
+		<Event_Type>STORY_ELAPSED</Event_Type>
+		<Event_Param1>2</Event_Param1>
+		<Reward_Type>SCREEN_TEXT</Reward_Type>
+		<Reward_Param1>TEXT_TUTORIAL_CHAP_07_02</Reward_Param1>
+		<Reward_Param2>-1</Reward_Param2>
+		<Reward_Param7>HINT</Reward_Param7>
+		<Prereq>Text_Timed</Prereq>
+	</Event>
+
+	<Event Name="Text_Gone">
+		<Event_Type>STORY_ELAPSED</Event_Type>
+		<Event_Param1>4</Event_Param1>
+		<Reward_Type>SCREEN_TEXT</Reward_Type>
+		<Reward_Param1>TEXT_TUTORIAL_CHAP_07_02</Reward_Param1>
+		<Reward_Param4>1</Reward_Param4>
+		<Prereq>Text_Stays</Prereq>
+	</Event>
+
+	<Event Name="Goal_One_Done">
+		<Event_Type>STORY_ELAPSED</Event_Type>
+		<Event_Param1>2</Event_Param1>
+		<Reward_Type>STORY_GOAL_COMPLETED</Reward_Type>
+		<Reward_Param1>Test_Goal_One</Reward_Param1>
+		<Prereq>Text_Gone</Prereq>
+	</Event>
+
+	<Event Name="Goal_Many_01">
+		<Event_Type>STORY_ELAPSED</Event_Type>
+		<Event_Param1>2</Event_Param1>
+		<Story_Dialog>Dialog_Story_Test</Story_Dialog>
+		<Story_Chapter>1</Story_Chapter>
+		<Story_Tag>Test_Goal_Many_01</Story_Tag>
+		<Story_Dialog_Popup>No</Story_Dialog_Popup>
+		<Prereq>Goal_One_Done</Prereq>
+	</Event>
+
+	<Event Name="Goal_Many_02">
+		<Event_Type>STORY_TRIGGER</Event_Type>
+		<Story_Dialog>Dialog_Story_Test</Story_Dialog>
+		<Story_Chapter>2</Story_Chapter>
+		<Story_Tag>Test_Goal_Many_02</Story_Tag>
+		<Story_Dialog_Popup>No</Story_Dialog_Popup>
+		<Prereq>Goal_Many_01</Prereq>
+	</Event>
+
+	<Event Name="Goal_Many_03">
+		<Event_Type>STORY_TRIGGER</Event_Type>
+		<Story_Dialog>Dialog_Story_Test</Story_Dialog>
+		<Story_Chapter>3</Story_Chapter>
+		<Story_Tag>Test_Goal_Many_03</Story_Tag>
+		<Story_Dialog_Popup>No</Story_Dialog_Popup>
+		<Prereq>Goal_Many_02</Prereq>
+	</Event>
+
+	<Event Name="Goal_Many_04">
+		<Event_Type>STORY_TRIGGER</Event_Type>
+		<Story_Dialog>Dialog_Story_Test</Story_Dialog>
+		<Story_Chapter>1</Story_Chapter>
+		<Story_Tag>Test_Goal_Many_04</Story_Tag>
+		<Story_Dialog_Popup>No</Story_Dialog_Popup>
+		<Prereq>Goal_Many_03</Prereq>
+	</Event>
+
+	<Event Name="Goal_Many_05">
+		<Event_Type>STORY_TRIGGER</Event_Type>
+		<Story_Dialog>Dialog_Story_Test</Story_Dialog>
+		<Story_Chapter>2</Story_Chapter>
+		<Story_Tag>Test_Goal_Many_05</Story_Tag>
+		<Story_Dialog_Popup>No</Story_Dialog_Popup>
+		<Prereq>Goal_Many_04</Prereq>
+	</Event>
+
+	<Event Name="Goal_Many_06">
+		<Event_Type>STORY_TRIGGER</Event_Type>
+		<Story_Dialog>Dialog_Story_Test</Story_Dialog>
+		<Story_Chapter>3</Story_Chapter>
+		<Story_Tag>Test_Goal_Many_06</Story_Tag>
+		<Story_Dialog_Popup>No</Story_Dialog_Popup>
+		<Prereq>Goal_Many_05</Prereq>
+	</Event>
+
+	<Event Name="Goal_Many_07">
+		<Event_Type>STORY_TRIGGER</Event_Type>
+		<Story_Dialog>Dialog_Story_Test</Story_Dialog>
+		<Story_Chapter>1</Story_Chapter>
+		<Story_Tag>Test_Goal_Many_07</Story_Tag>
+		<Story_Dialog_Popup>No</Story_Dialog_Popup>
+		<Prereq>Goal_Many_06</Prereq>
+	</Event>
+
+	<Event Name="Goal_Many_08">
+		<Event_Type>STORY_TRIGGER</Event_Type>
+		<Story_Dialog>Dialog_Story_Test</Story_Dialog>
+		<Story_Chapter>2</Story_Chapter>
+		<Story_Tag>Test_Goal_Many_08</Story_Tag>
+		<Story_Dialog_Popup>No</Story_Dialog_Popup>
+		<Prereq>Goal_Many_07</Prereq>
+	</Event>
+
+	<Event Name="Goal_Many_09">
+		<Event_Type>STORY_TRIGGER</Event_Type>
+		<Story_Dialog>Dialog_Story_Test</Story_Dialog>
+		<Story_Chapter>3</Story_Chapter>
+		<Story_Tag>Test_Goal_Many_09</Story_Tag>
+		<Story_Dialog_Popup>No</Story_Dialog_Popup>
+		<Prereq>Goal_Many_08</Prereq>
+	</Event>
+
+	<Event Name="Goal_Many_10">
+		<Event_Type>STORY_TRIGGER</Event_Type>
+		<Story_Dialog>Dialog_Story_Test</Story_Dialog>
+		<Story_Chapter>1</Story_Chapter>
+		<Story_Tag>Test_Goal_Many_10</Story_Tag>
+		<Story_Dialog_Popup>No</Story_Dialog_Popup>
+		<Prereq>Goal_Many_09</Prereq>
+	</Event>
+
+	<Event Name="Goal_Many_11">
+		<Event_Type>STORY_TRIGGER</Event_Type>
+		<Story_Dialog>Dialog_Story_Test</Story_Dialog>
+		<Story_Chapter>2</Story_Chapter>
+		<Story_Tag>Test_Goal_Many_11</Story_Tag>
+		<Story_Dialog_Popup>No</Story_Dialog_Popup>
+		<Prereq>Goal_Many_10</Prereq>
+	</Event>
+
+	<Event Name="Goal_Many_12">
+		<Event_Type>STORY_TRIGGER</Event_Type>
+		<Story_Dialog>Dialog_Story_Test</Story_Dialog>
+		<Story_Chapter>3</Story_Chapter>
+		<Story_Tag>Test_Goal_Many_12</Story_Tag>
+		<Story_Dialog_Popup>No</Story_Dialog_Popup>
+		<Prereq>Goal_Many_11</Prereq>
+	</Event>
+
+	<Event Name="Goal_Many_13">
+		<Event_Type>STORY_TRIGGER</Event_Type>
+		<Story_Dialog>Dialog_Story_Test</Story_Dialog>
+		<Story_Chapter>1</Story_Chapter>
+		<Story_Tag>Test_Goal_Many_13</Story_Tag>
+		<Story_Dialog_Popup>No</Story_Dialog_Popup>
+		<Prereq>Goal_Many_12</Prereq>
+	</Event>
+
+	<Event Name="Goal_Many_14">
+		<Event_Type>STORY_TRIGGER</Event_Type>
+		<Story_Dialog>Dialog_Story_Test</Story_Dialog>
+		<Story_Chapter>2</Story_Chapter>
+		<Story_Tag>Test_Goal_Many_14</Story_Tag>
+		<Story_Dialog_Popup>No</Story_Dialog_Popup>
+		<Prereq>Goal_Many_13</Prereq>
+	</Event>
+
+	<Event Name="Goal_Many_15">
+		<Event_Type>STORY_TRIGGER</Event_Type>
+		<Story_Dialog>Dialog_Story_Test</Story_Dialog>
+		<Story_Chapter>3</Story_Chapter>
+		<Story_Tag>Test_Goal_Many_15</Story_Tag>
+		<Story_Dialog_Popup>No</Story_Dialog_Popup>
+		<Prereq>Goal_Many_14</Prereq>
+	</Event>
+
+	<Event Name="Goal_Many_16">
+		<Event_Type>STORY_TRIGGER</Event_Type>
+		<Story_Dialog>Dialog_Story_Test</Story_Dialog>
+		<Story_Chapter>1</Story_Chapter>
+		<Story_Tag>Test_Goal_Many_16</Story_Tag>
+		<Story_Dialog_Popup>No</Story_Dialog_Popup>
+		<Prereq>Goal_Many_15</Prereq>
+	</Event>
+
+	<Event Name="Goal_Many_17">
+		<Event_Type>STORY_TRIGGER</Event_Type>
+		<Story_Dialog>Dialog_Story_Test</Story_Dialog>
+		<Story_Chapter>2</Story_Chapter>
+		<Story_Tag>Test_Goal_Many_17</Story_Tag>
+		<Story_Dialog_Popup>No</Story_Dialog_Popup>
+		<Prereq>Goal_Many_16</Prereq>
+	</Event>
+
+	<Event Name="Goal_Many_18">
+		<Event_Type>STORY_TRIGGER</Event_Type>
+		<Story_Dialog>Dialog_Story_Test</Story_Dialog>
+		<Story_Chapter>3</Story_Chapter>
+		<Story_Tag>Test_Goal_Many_18</Story_Tag>
+		<Story_Dialog_Popup>No</Story_Dialog_Popup>
+		<Prereq>Goal_Many_17</Prereq>
+	</Event>
+
+	<Event Name="Goal_Many_19">
+		<Event_Type>STORY_TRIGGER</Event_Type>
+		<Story_Dialog>Dialog_Story_Test</Story_Dialog>
+		<Story_Chapter>1</Story_Chapter>
+		<Story_Tag>Test_Goal_Many_19</Story_Tag>
+		<Story_Dialog_Popup>No</Story_Dialog_Popup>
+		<Prereq>Goal_Many_18</Prereq>
+	</Event>
+
+	<Event Name="Goal_Many_20">
+		<Event_Type>STORY_TRIGGER</Event_Type>
+		<Story_Dialog>Dialog_Story_Test</Story_Dialog>
+		<Story_Chapter>2</Story_Chapter>
+		<Story_Tag>Test_Goal_Many_20</Story_Tag>
+		<Story_Dialog_Popup>No</Story_Dialog_Popup>
+		<Prereq>Goal_Many_19</Prereq>
+	</Event>
+
+	<Event Name="Goal_Many_21">
+		<Event_Type>STORY_TRIGGER</Event_Type>
+		<Story_Dialog>Dialog_Story_Test</Story_Dialog>
+		<Story_Chapter>3</Story_Chapter>
+		<Story_Tag>Test_Goal_Many_21</Story_Tag>
+		<Story_Dialog_Popup>No</Story_Dialog_Popup>
+		<Prereq>Goal_Many_20</Prereq>
+	</Event>
+
+	<Event Name="Goal_Many_22">
+		<Event_Type>STORY_TRIGGER</Event_Type>
+		<Story_Dialog>Dialog_Story_Test</Story_Dialog>
+		<Story_Chapter>1</Story_Chapter>
+		<Story_Tag>Test_Goal_Many_22</Story_Tag>
+		<Story_Dialog_Popup>No</Story_Dialog_Popup>
+		<Prereq>Goal_Many_21</Prereq>
+	</Event>
+
+	<Event Name="Goal_Many_23">
+		<Event_Type>STORY_TRIGGER</Event_Type>
+		<Story_Dialog>Dialog_Story_Test</Story_Dialog>
+		<Story_Chapter>2</Story_Chapter>
+		<Story_Tag>Test_Goal_Many_23</Story_Tag>
+		<Story_Dialog_Popup>No</Story_Dialog_Popup>
+		<Prereq>Goal_Many_22</Prereq>
+	</Event>
+
+	<Event Name="Goal_Many_24">
+		<Event_Type>STORY_TRIGGER</Event_Type>
+		<Story_Dialog>Dialog_Story_Test</Story_Dialog>
+		<Story_Chapter>3</Story_Chapter>
+		<Story_Tag>Test_Goal_Many_24</Story_Tag>
+		<Story_Dialog_Popup>No</Story_Dialog_Popup>
+		<Prereq>Goal_Many_23</Prereq>
+	</Event>
+
+	<Event Name="Goal_Many_25">
+		<Event_Type>STORY_TRIGGER</Event_Type>
+		<Story_Dialog>Dialog_Story_Test</Story_Dialog>
+		<Story_Chapter>1</Story_Chapter>
+		<Story_Tag>Test_Goal_Many_25</Story_Tag>
+		<Story_Dialog_Popup>No</Story_Dialog_Popup>
+		<Prereq>Goal_Many_24</Prereq>
+	</Event>
+
+	<Event Name="Goal_Many_26">
+		<Event_Type>STORY_TRIGGER</Event_Type>
+		<Story_Dialog>Dialog_Story_Test</Story_Dialog>
+		<Story_Chapter>2</Story_Chapter>
+		<Story_Tag>Test_Goal_Many_26</Story_Tag>
+		<Story_Dialog_Popup>No</Story_Dialog_Popup>
+		<Prereq>Goal_Many_25</Prereq>
+	</Event>
+
+	<Event Name="Goal_Many_27">
+		<Event_Type>STORY_TRIGGER</Event_Type>
+		<Story_Dialog>Dialog_Story_Test</Story_Dialog>
+		<Story_Chapter>3</Story_Chapter>
+		<Story_Tag>Test_Goal_Many_27</Story_Tag>
+		<Story_Dialog_Popup>No</Story_Dialog_Popup>
+		<Prereq>Goal_Many_26</Prereq>
+	</Event>
+
+	<Event Name="Goal_Many_28">
+		<Event_Type>STORY_TRIGGER</Event_Type>
+		<Story_Dialog>Dialog_Story_Test</Story_Dialog>
+		<Story_Chapter>1</Story_Chapter>
+		<Story_Tag>Test_Goal_Many_28</Story_Tag>
+		<Story_Dialog_Popup>No</Story_Dialog_Popup>
+		<Prereq>Goal_Many_27</Prereq>
+	</Event>
+
+	<Event Name="Goal_Many_29">
+		<Event_Type>STORY_TRIGGER</Event_Type>
+		<Story_Dialog>Dialog_Story_Test</Story_Dialog>
+		<Story_Chapter>2</Story_Chapter>
+		<Story_Tag>Test_Goal_Many_29</Story_Tag>
+		<Story_Dialog_Popup>No</Story_Dialog_Popup>
+		<Prereq>Goal_Many_28</Prereq>
+	</Event>
+
+	<Event Name="Goal_Many_30">
+		<Event_Type>STORY_TRIGGER</Event_Type>
+		<Story_Dialog>Dialog_Story_Test</Story_Dialog>
+		<Story_Chapter>3</Story_Chapter>
+		<Story_Tag>Test_Goal_Many_30</Story_Tag>
+		<Story_Dialog_Popup>No</Story_Dialog_Popup>
+		<Prereq>Goal_Many_29</Prereq>
+	</Event>
+
+	<Event Name="Tech_Level">
+		<Event_Type>STORY_ELAPSED</Event_Type>
+		<Event_Param1>2</Event_Param1>
+		<Reward_Type>SET_TECH_LEVEL</Reward_Type>
+		<Reward_Param1>Rebel</Reward_Param1>
+		<Reward_Param2>2</Reward_Param2>
+		<Prereq>Goal_Many_30</Prereq>
+	</Event>
+
+	<Event Name="Random_Offer">
+		<Event_Type>STORY_ELAPSED</Event_Type>
+		<Event_Param1>2</Event_Param1>
+		<Reward_Type>RANDOM_STORY</Reward_Type>
+		<Prereq>Tech_Level</Prereq>
+	</Event>
+
+	<Event Name="Random_Offer_Two">
+		<Event_Type>STORY_ELAPSED</Event_Type>
+		<Event_Param1>2</Event_Param1>
+		<Reward_Type>RANDOM_STORY</Reward_Type>
+		<Prereq>Random_Offer</Prereq>
+	</Event>
+
+	<Event Name="Credits_One">
+		<Event_Type>STORY_ELAPSED</Event_Type>
+		<Event_Param1>5</Event_Param1>
+		<Reward_Type>CREDITS</Reward_Type>
+		<Reward_Param1>100000</Reward_Param1>
+		<Prereq>Random_Offer_Two</Prereq>
+	</Event>
+
+	<Event Name="Credits_Two">
+		<Event_Type>STORY_ELAPSED</Event_Type>
+		<Event_Param1>2</Event_Param1>
+		<Reward_Type>CREDITS</Reward_Type>
+		<Reward_Param1>1000</Reward_Param1>
+		<Prereq>Credits_One</Prereq>
+	</Event>
+
+	<Event Name="Credits_Three">
+		<Event_Type>STORY_ELAPSED</Event_Type>
+		<Event_Param1>2</Event_Param1>
+		<Reward_Type>CREDITS</Reward_Type>
+		<Reward_Param1>1000</Reward_Param1>
+		<Prereq>Credits_Two</Prereq>
+	</Event>
+
+</Story>

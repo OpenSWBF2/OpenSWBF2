@@ -29,7 +29,9 @@ void Begin();
 void End();
 void SetTech(int iPlayer, int iTarget, bool bUnlock, bool bNotify, const char* pcWhy);
 bool Increment(int iPlayer, const char* pcWhy);
+void IncrementWhenSliced(int iPlayer, const char* pcWhy);
 int Displayed(int iPlayer);
+int HighestLevel();
 unsigned int UnlockedCount(int iPlayer);
 
 bool CanSlice(unsigned int uHero, unsigned int uPlanet);

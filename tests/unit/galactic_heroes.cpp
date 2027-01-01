@@ -193,6 +193,8 @@ TEST_CASE_NAMED(FGalacticHeroesSlicer, "Unit::GalacticHeroes::slicer pays the of
     REQUIRE(GalacticSim::Player(uRebel).iTech <= 2);
     const unsigned int uDroids = Place(uPolus, uRebel, "Droids_Team");
     SetCredits(uRebel, fStart);
+    CHECK_FALSE(GalacticTech::Prepare((int)uRebel, uDroids, PlanetOf("Thyferra")));
+    CHECK_FALSE(GalacticTech::OfferOf((int)uRebel));
     Order(uDroids, uPolus, GalacticAbilities::kSlice);
     const GalacticTech::SliceOffer* const pOffer = GalacticTech::OfferOf((int)uRebel);
     REQUIRE(pOffer);

@@ -55,6 +55,7 @@ unsigned int EnsureFailureCount();
 unsigned int EnsureSiteCount();
 void LogEnsureSummary();
 void ResetForTest();
+void ResetRepeats();
 
 }
 

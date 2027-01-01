@@ -24,7 +24,18 @@ struct Site
     unsigned int uCount;
 };
 
+const unsigned int kSites = 4096;
+const unsigned int kShownLines = 1024;
+
+struct Repeat
+{
+    char const* pcFile;
+    int iLine;
+    unsigned int uCount;
+};
+
 CRITICAL_SECTION sLock;
+Repeat sRepeats[kSites];
 volatile LONG sLockState = 0;
 int sVerbosity[CategoryCount] = { Inform, Inform, Inform, Inform, Inform, Inform, Inform, Inform, Inform, Inform };
 char sDeferred[256];
@@ -61,6 +72,26 @@ void Unlock()
     LeaveCriticalSection(&sLock);
 }
 
+unsigned int CountLine(char const* pcFile, int iLine)
+{
+    const unsigned int uFirst = (unsigned int)(((size_t)pcFile >> 2) * 31 + (size_t)iLine) % kSites;
+    unsigned int uSite = uFirst;
+    while (sRepeats[uSite].uCount && (sRepeats[uSite].pcFile != pcFile || sRepeats[uSite].iLine != iLine))
+    {
+        uSite = (uSite + 1) % kSites;
+        if (uSite == uFirst)
+        {
+            break;
+        }
+    }
+    if (!sRepeats[uSite].uCount)
+    {
+        sRepeats[uSite].pcFile = pcFile;
+        sRepeats[uSite].iLine = iLine;
+    }
+    return ++sRepeats[uSite].uCount;
+}
+
 void __cdecl TraceSink(char const* pcText)
 {
     Write(LogCore, Verbose, "PblTrace.cpp", 0, "%s", pcText);
@@ -86,10 +117,18 @@ void __cdecl Write(Category eCategory, Severity eSeverity, char const* pcFile, i
         return;
     }
 
-    (void)pcFile;
-    (void)iLine;
-
     Lock();
+
+    unsigned int uCount = 0;
+    if (eCategory == LogEaw && eSeverity < Fatal)
+    {
+        uCount = CountLine(pcFile, iLine);
+        if (uCount > kShownLines && (uCount & (uCount - 1)) != 0)
+        {
+            Unlock();
+            return;
+        }
+    }
 
     char acLine[1024];
     int iPrefix = 0;
@@ -120,6 +159,14 @@ void __cdecl Write(Category eCategory, Severity eSeverity, char const* pcFile, i
         iBody = (int)sizeof(acLine) - 2 - iPrefix;
     }
     acLine[iPrefix + iBody] = 0;
+    if (uCount >= kShownLines)
+    {
+        char acCount[64];
+        int iCount = _snprintf(acCount, sizeof(acCount), " (line %u from here, the next at %u)", uCount, uCount * 2);
+        iBody = iPrefix + iBody + iCount > (int)sizeof(acLine) - 2 ? (int)sizeof(acLine) - 2 - iPrefix - iCount : iBody;
+        strcpy(acLine + iPrefix + iBody, acCount);
+        iBody += iCount;
+    }
 
     for (char* pc = acLine + iPrefix; *pc; ++pc)
     {
@@ -338,9 +385,17 @@ void LogEnsureSummary()
     }
 }
 
+void ResetRepeats()
+{
+    Lock();
+    memset(sRepeats, 0, sizeof(sRepeats));
+    Unlock();
+}
+
 void ResetForTest()
 {
     Lock();
+    memset(sRepeats, 0, sizeof(sRepeats));
     memset(sSites, 0, sizeof(sSites));
     sSiteCount = 0;
     sFailures = 0;

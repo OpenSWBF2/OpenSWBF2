@@ -895,6 +895,65 @@ void ReadSpecials(FocCampaign::Start& kStart)
     });
 }
 
+bool AddStory(FocCampaign::Start& kStart, const char* pcFaction, const char* pcFile)
+{
+    const char* const pcCampaign = FocDatabase::Name(kStart.uCampaign);
+    const Object uFaction = Faction(pcFaction);
+    unsigned int uPlayer = 0;
+    while (uPlayer < kStart.uPlayers && kStart.akPlayers[uPlayer].uFaction != uFaction)
+    {
+        ++uPlayer;
+    }
+    if (uFaction == kNone || uPlayer == kStart.uPlayers)
+    {
+        EawLog("campaign %s: no active player %s, its story plot %s is not loaded", pcCampaign, pcFaction, pcFile);
+        return false;
+    }
+    if (strlen(pcFile) >= FocCampaign::kStoryNameSize || kStart.uStories == FocCampaign::kMaxStories)
+    {
+        EawLog("campaign %s: story plot '%.127s' refused, the limits are %u plots and %u characters", pcCampaign, pcFile,
+               FocCampaign::kMaxStories, FocCampaign::kStoryNameSize - 1);
+        return true;
+    }
+    FocCampaign::Story& kStory = kStart.akStories[kStart.uStories++];
+    kStory.uPlayer = uPlayer;
+    strcpy_s(kStory.acFile, pcFile);
+    return true;
+}
+
+void ReadStories(FocCampaign::Start& kStart)
+{
+    static const char* const kapcRoutes[][2] = {{"Good_Side_Name", "Rebel_Story_Name"},
+                                                {"Evil_Side_Name", "Empire_Story_Name"},
+                                                {"Corrupt_Side_Name", "Underworld_Story_Name"}};
+    char acFile[kTokenSize];
+    for (unsigned int i = 0; i < sizeof(kapcRoutes) / sizeof(kapcRoutes[0]); ++i)
+    {
+        FocNumbers::Trim(Str(kStart.uCampaign, kapcRoutes[i][1]), acFile, sizeof(acFile));
+        if (!FocNumbers::IsPlaceholder(acFile))
+        {
+            char acFaction[kTokenSize];
+            FocNumbers::Trim(Str(FocDatabase::TheConstants(), kapcRoutes[i][0]), acFaction, sizeof(acFaction));
+            AddStory(kStart, acFaction, acFile);
+        }
+    }
+    char acFaction[kTokenSize] = "";
+    ForEachListItem(kStart.uCampaign, "Story_Name", [&](const char* pcItem) {
+        if (!acFaction[0])
+        {
+            strcpy_s(acFaction, pcItem);
+            return true;
+        }
+        const bool bActive = AddStory(kStart, acFaction, pcItem);
+        acFaction[0] = 0;
+        return bActive;
+    });
+    if (acFaction[0])
+    {
+        EawLog("campaign %s: Story_Name has no plot after %s", FocDatabase::Name(kStart.uCampaign), acFaction);
+    }
+}
+
 Object Variant(const char* pcSet, Object uFaction)
 {
     Object uBest = kNone;
@@ -1118,6 +1177,7 @@ bool FocCampaign::Build(FocDatabase::Object uCampaign, Start* pStart)
             kPlayer.abDiscovered[kPlayer.iHome] = true;
         }
     }
+    ReadStories(kStart);
     const char* const pcName = FocDatabase::Name(uCampaign);
     if (kStart.uFaction != kNone && kStart.uLocal == kNone)
     {
