@@ -6,6 +6,8 @@
 
 #include "EawFL/FocNumbers.h"
 #include "EawFL/FocText.h"
+#include "EawFL/GalacticAiData.h"
+#include "EawFL/GalacticCorruption.h"
 #include "EawFL/GalacticRandom.h"
 #include "EawFL/GalacticSim.h"
 
@@ -277,8 +279,9 @@ int PlayerDifficulty(FocLua_State* L)
         return 0;
     }
     const FocCampaign::Start& kStart = GalacticSim::Start();
-    const bool bAi = !pPlayer->bHuman && uPlayer < kStart.uPlayers && kStart.akPlayers[uPlayer].acAi[0];
-    const char* const pcName = bAi && kStart.pcDifficulty ? kStart.pcDifficulty : "Normal";
+    const bool bAi = GalacticAiData::Plays((int)uPlayer) ||
+                     (!pPlayer->bHuman && uPlayer < kStart.uPlayers && kStart.akPlayers[uPlayer].acAi[0]);
+    const char* const pcName = bAi && !pPlayer->bHuman && kStart.pcDifficulty ? kStart.pcDifficulty : "Normal";
     Api().pushlstring(L, pcName, strcspn(pcName, "_"));
     return 1;
 }
@@ -340,12 +343,28 @@ int PlanetOwner(FocLua_State* L)
     return 1;
 }
 
+int Is_Corrupted(FocLua_State* L)
+{
+    FocLuaObjects::Handle kHandle;
+    if (!FocLuaObjects::Self(L, FocLuaObjects::kPlanet, &kHandle))
+    {
+        return 0;
+    }
+    Api().pushboolean(L, GalacticCorruption::Corrupted(kHandle.uIndex) ? 1 : 0);
+    return 1;
+}
+
 int ObjectType(FocLua_State* L)
 {
     FocLuaObjects::Handle kHandle;
     if (!FocLuaObjects::Self(L, FocLuaObjects::kObject, &kHandle))
     {
         return 0;
+    }
+    if (const FocLuaObjects::Facts* const pFacts = FocLuaObjects::FactsOf(kHandle))
+    {
+        FocLuaObjects::PushType(L, pFacts->uCarries != FocDatabase::kNone ? pFacts->uCarries : pFacts->uType);
+        return 1;
     }
     FocLuaObjects::PushType(L, GalacticSim::HeldType(GalacticSim::ObjectAt(kHandle.uIndex)));
     return 1;
@@ -370,7 +389,9 @@ int ObjectPlanet(FocLua_State* L)
     {
         return 0;
     }
-    const unsigned int uPlanet = GalacticSim::ObjectAt(kHandle.uIndex).uPlanet;
+    const FocLuaObjects::Facts* const pFacts = FocLuaObjects::FactsOf(kHandle);
+    const GalacticSim::SimObject& kObject = GalacticSim::ObjectAt(kHandle.uIndex);
+    const unsigned int uPlanet = pFacts && kObject.uSerial != kHandle.uSerial ? pFacts->uAt : kObject.uPlanet;
     if (uPlanet >= GalacticSim::Planets())
     {
         return 0;
@@ -418,6 +439,7 @@ const FocLuaRegistry::Member skaPlanetMembers[] = {
     { "Get_Type", PlanetType },
     { "Get_Owner", PlanetOwner },
     { "Get_Planet_Location", PlanetSelf },
+    { "Is_Corrupted", Is_Corrupted },
 };
 
 const FocLuaRegistry::Member skaObjectMembers[] = {

@@ -344,6 +344,7 @@ struct Arrival
     int iPlayer;
     unsigned int uPlanet;
     unsigned int uObject;
+    unsigned int uObjectSerial;
 };
 
 struct Tables

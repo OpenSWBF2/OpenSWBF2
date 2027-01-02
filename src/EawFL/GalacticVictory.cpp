@@ -5,7 +5,6 @@
 
 #include "EawFL/EawCore.h"
 #include "EawFL/GalacticClock.h"
-#include "EawFL/GalacticConflicts.h"
 #include "EawFL/GalacticEconomy.h"
 #include "EawFL/GalacticSim.h"
 #include "EawFL/GalacticTypes.h"
@@ -736,28 +735,26 @@ void GalacticVictory::Superweapon(int iPlayer)
     Latch(kSuperweaponDestruction, iPlayer, 5);
 }
 
-void GalacticVictory::HeroReturned(unsigned int uObject)
+void GalacticVictory::HeroReturned(int iOwner, Object uType, Object uGroup)
 {
-    if (!spState || uObject >= GalacticSim::Objects())
+    if (!spState)
     {
         return;
     }
-    const GalacticSim::SimObject& kObject = GalacticSim::ObjectAt(uObject);
-    const Object uCompany = FactionType(kObject.iOwner, "Faction_Leader_Company");
+    const Object uCompany = FactionType(iOwner, "Faction_Leader_Company");
     const Object uLeader = uCompany != FocDatabase::kNone ? FirstListed(uCompany, "Company_Units") : FocDatabase::kNone;
-    const Object uGroup = kObject.uCarries != FocDatabase::kNone ? kObject.uCarries : kObject.uType;
-    if (uLeader == FocDatabase::kNone || (kObject.uType != uLeader && uGroup != uCompany))
+    if (uLeader == FocDatabase::kNone || (uType != uLeader && uGroup != uCompany))
     {
         return;
     }
     for (unsigned int i = 0; i < spState->uDead; ++i)
     {
-        if (spState->akDead[i].uType == uLeader && spState->akDead[i].iOwner == kObject.iOwner)
+        if (spState->akDead[i].uType == uLeader && spState->akDead[i].iOwner == iOwner)
         {
             memmove(&spState->akDead[i], &spState->akDead[i + 1], (spState->uDead - i - 1) * sizeof(DeadLeader));
             --spState->uDead;
             EawLog("galactic victory leader returned %s owner %s, dead leaders %u", FocDatabase::Name(uLeader),
-                   PlayerName(kObject.iOwner), spState->uDead);
+                   PlayerName(iOwner), spState->uDead);
             return;
         }
     }
@@ -857,10 +854,6 @@ void GalacticVictory::Service()
         }
     }
     if (spState->bFound || !spState->bPending || spState->uWaits || spState->iLeft > 0)
-    {
-        return;
-    }
-    if (GalacticConflicts::Summaries())
     {
         return;
     }

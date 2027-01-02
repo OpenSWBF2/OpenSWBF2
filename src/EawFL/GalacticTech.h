@@ -16,6 +16,7 @@ struct SliceOption
 struct SliceOffer
 {
     unsigned int uActor;
+    unsigned int uActorSerial;
     unsigned int uPlanet;
     SliceOption akRows[kMaxSliceRows];
     unsigned int uRows;

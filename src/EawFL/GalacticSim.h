@@ -93,6 +93,7 @@ struct SimObject
     unsigned int uPlanet;
     unsigned int uKind;
     bool bAlive;
+    unsigned int uDied;
     unsigned int uFleet;
     unsigned int uPrevMember;
     unsigned int uNextMember;
@@ -189,10 +190,12 @@ const char* PlayerName(int iPlayer);
 const char* PlanetName(unsigned int uPlanet);
 unsigned int NextLanding();
 unsigned int Objects();
+unsigned int ObjectRoom();
 const SimObject& ObjectAt(unsigned int uObject);
 bool Live(unsigned int uObject);
 FocDatabase::Object HeldType(const SimObject& kObject);
 SimObject& EditObject(unsigned int uObject);
+void Retire(unsigned int uObject);
 void RefreshGroundBase(unsigned int uPlanet);
 int AddObject(FocDatabase::Object uType, FocDatabase::Object uCarries, int iOwner, unsigned int uPlanet,
               unsigned int uKind);

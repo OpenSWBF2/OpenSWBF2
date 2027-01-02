@@ -297,7 +297,14 @@ struct Args
     int iSecond;
     const char* pcText;
     const char* pcOther;
+    unsigned int uSerial;
 };
+
+void PushSubject(FocLua_State* L, const Args& kArgs)
+{
+    const FocLuaObjects::Handle kHandle = { FocLuaObjects::kObject, kArgs.uObject, kArgs.uSerial };
+    FocLuaObjects::Push(L, kHandle);
+}
 
 int PushNone(FocLua_State*, void*)
 {
@@ -315,7 +322,7 @@ int PushModeStart(FocLua_State* L, void* pUd)
 int PushDestroyed(FocLua_State* L, void* pUd)
 {
     const Args& kArgs = *static_cast<const Args*>(pUd);
-    FocLuaObjects::PushObject(L, kArgs.uObject);
+    PushSubject(L, kArgs);
     FocLuaObjects::PushOwner(L, kArgs.iFirst);
     return 2;
 }
@@ -352,7 +359,7 @@ int PushProduced(FocLua_State* L, void* pUd)
     FocLuaObjects::PushPlanet(L, kArgs.uPlanet);
     if (kArgs.uObject < GalacticSim::Objects())
     {
-        FocLuaObjects::PushObject(L, kArgs.uObject);
+        PushSubject(L, kArgs);
     }
     else
     {
@@ -535,6 +542,7 @@ void RunRecord(const Record& kRecord)
     Args kArgs = {};
     kArgs.uPlanet = kRecord.uPlanet;
     kArgs.uObject = kRecord.kFacts.bObject ? kRecord.kFacts.uObject : GalacticSim::kNoMarker;
+    kArgs.uSerial = kRecord.kFacts.uSerial;
     kArgs.uType = kRecord.uType;
     kArgs.uOther = kRecord.uOther;
     kArgs.iFirst = kRecord.iFirst;
@@ -646,6 +654,7 @@ void SetObject(Record& rRecord, unsigned int uObject, FocDatabase::Object uType,
     rRecord.kFacts.uType = uType;
     rRecord.kFacts.uCarries = kObject.uCarries;
     rRecord.kFacts.iOwner = iOwner;
+    rRecord.kFacts.uAt = kObject.uPlanet;
 }
 
 void SubmitLog()

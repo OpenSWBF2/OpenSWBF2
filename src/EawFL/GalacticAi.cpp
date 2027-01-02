@@ -8,12 +8,14 @@
 #include "EawFL/GalacticAiData.h"
 #include "EawFL/GalacticAiEquations.h"
 #include "EawFL/GalacticAiGoals.h"
+#include "EawFL/GalacticAiMoves.h"
 #include "EawFL/GalacticAiPerception.h"
 #include "EawFL/GalacticAiReach.h"
 #include "EawFL/GalacticAiRoutes.h"
 #include "EawFL/GalacticAiSelect.h"
 #include "EawFL/GalacticClock.h"
 #include "EawFL/GalacticSim.h"
+#include "EawFL/InvasionBlockStatus.h"
 
 namespace
 {
@@ -37,12 +39,16 @@ struct Turns
     unsigned int auDue[FocCampaign::kMaxPlayers][kSteps];
     bool abStarted[FocCampaign::kMaxPlayers];
     unsigned int uFirst;
+    unsigned int uOwners;
 };
 
 const GalacticAi::Hooks* spHooks;
 GalacticAi::EstimateFn spfnEstimate;
 bool sbLoaded;
 Turns skTurns;
+GalacticAi::Signal sakSignals[GalacticAi::kMaxSignals];
+unsigned int suFirstSignal;
+unsigned int suSignals;
 
 void BudgetOf(int iPlayer, unsigned int uCategory, GalacticAiPerception::Budget* pOut)
 {
@@ -75,6 +81,7 @@ bool RunStep(int iPlayer, unsigned int uStep)
         }
         GalacticAiRoutes::Service(iPlayer);
         GalacticAiBuild::Admit(iPlayer);
+        GalacticAiMoves::Service(iPlayer);
         GalacticAiBuild::LandIdle(iPlayer);
         if (spHooks->pfnFreeStoreMain)
         {
@@ -101,6 +108,7 @@ void RunTurn(int iPlayer)
         GalacticSim::EnterStep("ai start");
         GalacticAiGoals::Start(iPlayer);
         GalacticAiReach::Refresh(iPlayer);
+        GalacticAiReach::Connect(iPlayer);
         GalacticAiRoutes::Start(iPlayer);
     }
     const unsigned int uFrame = GalacticClock::SyncFrame();
@@ -130,10 +138,12 @@ bool GalacticAi::Load(const FocCampaign::Start* pStart)
     }
     sbLoaded = true;
     memset(&skTurns, 0, sizeof(skTurns));
+    suFirstSignal = 0;
+    suSignals = 0;
     if (!GalacticAiEquations::Begin() || !GalacticAiPerception::Begin(*pStart) ||
         !GalacticAiData::Begin(*pStart) || !GalacticAiReach::Begin() || !GalacticAiRoutes::Begin() ||
         !GalacticAiBudget::Begin() || !GalacticAiSelect::Begin() ||
-        !GalacticAiBuild::Begin() || !GalacticAiGoals::Begin())
+        !GalacticAiMoves::Begin() || !InvasionBlockStatus::Begin() || !GalacticAiBuild::Begin() || !GalacticAiGoals::Begin())
     {
         EawLog("galactic ai: out of memory, the AI stays off");
         End();
@@ -148,6 +158,8 @@ void GalacticAi::End()
     GalacticAiPerception::SetSources(0);
     GalacticAiGoals::End();
     GalacticAiBuild::End();
+    InvasionBlockStatus::End();
+    GalacticAiMoves::End();
     GalacticAiSelect::End();
     GalacticAiBudget::End();
     GalacticAiRoutes::End();
@@ -155,6 +167,7 @@ void GalacticAi::End()
     GalacticAiData::End();
     GalacticAiPerception::End();
     GalacticAiEquations::End();
+    suSignals = 0;
     sbLoaded = false;
 }
 
@@ -188,16 +201,82 @@ bool GalacticAi::EstimateGoal(unsigned int uGoal, Estimate* pOut)
     return pGoal && GalacticAiSelect::Select(*pGoal, !pGoal->bSelected, pOut);
 }
 
+void GalacticAi::Tell(const Signal& kSignal)
+{
+    EawLog("galactic ai goal %u force %u: %s %s", kSignal.uGoal, kSignal.uForce,
+           GalacticAiBuild::EventName(kSignal.uEvent),
+           kSignal.uType != FocDatabase::kNone ? FocDatabase::Name(kSignal.uType) : "");
+    if (suSignals == kMaxSignals)
+    {
+        EawLog("galactic ai: %u events wait, one is lost and its goal ends", kMaxSignals);
+        const GalacticAiGoals::Goal* const pGoal = GalacticAiGoals::Find(kSignal.uGoal);
+        if (pGoal && !pGoal->bExited)
+        {
+            GalacticAiGoals::Exit(kSignal.uGoal, false);
+        }
+        return;
+    }
+    sakSignals[(suFirstSignal + suSignals++) % kMaxSignals] = kSignal;
+}
+
+void GalacticAi::Deliver()
+{
+    while (suSignals && Open())
+    {
+        const Signal kSignal = sakSignals[suFirstSignal];
+        const GalacticAiGoals::Goal* const pGoal = GalacticAiGoals::Find(kSignal.uGoal);
+        if (pGoal && pGoal->bRunning && !pGoal->bExited && !pGoal->bFinished && spHooks && spHooks->pfnTell &&
+            !spHooks->pfnTell(kSignal))
+        {
+            return;
+        }
+        suFirstSignal = (suFirstSignal + 1) % kMaxSignals;
+        --suSignals;
+    }
+}
+
+void GalacticAi::TargetChanged(unsigned int uPlanet, unsigned int uEvent, int iFrom, int iTo)
+{
+    for (unsigned int p = 0; Active() && p < GalacticSim::Players(); ++p)
+    {
+        for (unsigned int i = 0; i < GalacticAiGoals::Active((int)p); ++i)
+        {
+            const GalacticAiGoals::Goal& kGoal = GalacticAiGoals::ActiveAt((int)p, i);
+            const unsigned int uForces =
+                kGoal.bRunning && kGoal.iTarget == (int)uPlanet ? GalacticAiData::PlanAt(kGoal.uPlan).kForces.uCount : 0;
+            for (unsigned int f = 0; f < uForces; ++f)
+            {
+                const Signal kSignal = {kGoal.uSerial, f, uEvent, FocDatabase::kNone, iFrom, iTo};
+                Tell(kSignal);
+            }
+        }
+    }
+}
+
 void GalacticAi::Service()
 {
     if (!Active() || GalacticClock::Paused())
     {
         return;
     }
+    GalacticAiBuild::Losses();
+    Deliver();
     const unsigned int uPlayers = GalacticSim::Players();
     const unsigned int uFirst = skTurns.uFirst;
     bool bClosed = false;
     skTurns.uFirst = 0;
+    if (skTurns.uOwners != GalacticSim::OwnerSerial())
+    {
+        skTurns.uOwners = GalacticSim::OwnerSerial();
+        GalacticSim::EnterStep("ai start");
+        for (unsigned int i = 0; i < uPlayers; ++i)
+        {
+            if (skTurns.abStarted[i])
+            {
+                GalacticAiReach::Connect((int)i);
+            }
+        }
+    }
     for (unsigned int i = 0; i < uPlayers; ++i)
     {
         const unsigned int uPlayer = (uFirst + i) % uPlayers;
@@ -216,7 +295,7 @@ void GalacticAi::Service()
 
 void GalacticAi::Fiscal(int iPlayer, float fIncome, float fSeconds)
 {
-    if (Active())
+    if (Active() && GalacticAiData::Is_AI_Player(iPlayer))
     {
         GalacticAiBudget::Fiscal(iPlayer, fIncome, fSeconds);
     }

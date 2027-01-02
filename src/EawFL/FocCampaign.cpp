@@ -809,7 +809,7 @@ double FactionNumber(Object uCampaign, const char* pcTag, Object uFaction, doubl
 
 const char* const kDifficultyFile = "DATA\\XML\\DIFFICULTYADJUSTMENTS.XML";
 const char* const kapcDifficulties[] = {"Easy_Default", "Normal_Default", "Hard_Default"};
-const char* spcDifficulty = kapcDifficulties[1];
+int siDifficulty = 1;
 
 float NodeNumber(FocDatabase::Node uNode, const char* pcTag)
 {
@@ -832,6 +832,7 @@ bool ReadDifficulty(const char* pcName, FocCampaign::Difficulty* pOut)
 {
     pOut->fCreditMultiplier = 1.0f;
     pOut->fBuildTimeMultiplier = 1.0f;
+    pOut->fBribeMultiplier = 1.0f;
     const FocDatabase::Node uRoot = FocDatabase::FileRoot(kDifficultyFile);
     for (FocDatabase::Node n = FocDatabase::FirstChild(uRoot); uRoot != kNone && n != kNone;
          n = FocDatabase::NextSibling(n))
@@ -840,6 +841,7 @@ bool ReadDifficulty(const char* pcName, FocCampaign::Difficulty* pOut)
         {
             pOut->fCreditMultiplier = NodeNumber(n, "Credit_Multiplier");
             pOut->fBuildTimeMultiplier = NodeNumber(n, "Galactic_Build_Time_Multiplier");
+            pOut->fBribeMultiplier = NodeNumber(n, "Bribe_Cost_Multiplier");
             return true;
         }
     }
@@ -1072,10 +1074,11 @@ bool FocCampaign::Build(FocDatabase::Object uCampaign, Start* pStart)
     });
 
     ReadSpecials(kStart);
-    kStart.pcDifficulty = spcDifficulty;
-    if (!ReadDifficulty(spcDifficulty, &kStart.kDifficulty))
+    kStart.iDifficulty = siDifficulty;
+    kStart.pcDifficulty = kapcDifficulties[siDifficulty];
+    if (!ReadDifficulty(kStart.pcDifficulty, &kStart.kDifficulty))
     {
-        EawLog("campaign difficulty %s is not in DifficultyAdjustments.xml, its multipliers are 1", spcDifficulty);
+        EawLog("campaign difficulty %s is not in DifficultyAdjustments.xml, its multipliers are 1", kStart.pcDifficulty);
     }
     const Object uNeutral = Neutral();
     for (unsigned int i = 0; i < kStart.uPlanets; ++i)
@@ -1215,7 +1218,7 @@ bool FocCampaign::Build(FocDatabase::Object uCampaign, Start* pStart)
 
 void FocCampaign::SetDifficulty(int iLevel)
 {
-    spcDifficulty = kapcDifficulties[iLevel <= 1 ? 0 : (iLevel >= 3 ? 2 : 1)];
+    siDifficulty = iLevel <= 1 ? 0 : (iLevel >= 3 ? 2 : 1);
 }
 
 bool FocCampaign::Find(const char* pcName, const char* pcFaction, Start* pStart)

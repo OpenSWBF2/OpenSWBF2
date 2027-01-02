@@ -6,6 +6,7 @@
 #include <algorithm>
 
 #include "EawFL/EawCore.h"
+#include "EawFL/GalacticAiData.h"
 #include "EawFL/GalacticAi.h"
 #include "EawFL/GalacticClock.h"
 #include "EawFL/GalacticConflicts.h"
@@ -154,7 +155,7 @@ Object FactionOf(int iPlayer)
 
 bool Human(int iPlayer)
 {
-    return ValidPlayer(iPlayer) && GalacticSim::Player((unsigned int)iPlayer).bHuman;
+    return GalacticAiData::HumanSeat(iPlayer);
 }
 
 bool ListHas(Object uObject, const char* pcTag, const char* pcName)
@@ -670,7 +671,9 @@ bool StarbaseBlocked(unsigned int uPlanet, int iPlayer)
     const unsigned int uFleets = GalacticFleets::OrbitOrder(uPlanet, auFleets, GalacticFleets::kMaxFleets);
     for (unsigned int f = 0; f < uFleets; ++f)
     {
-        if (GalacticFleets::At(auFleets[f]).iOwner != iPlayer && !GalacticFleets::SkipsSpaceCombat(auFleets[f]))
+        const GalacticFleets::Fleet& kFleet = GalacticFleets::At(auFleets[f]);
+        if (kFleet.iOwner != iPlayer && !GalacticFleets::SkipsSpaceCombat(auFleets[f]) &&
+            kFleet.bPresenceCancelsStarbaseProduction)
         {
             return true;
         }
@@ -1058,7 +1061,7 @@ Gate Check(const Request& kRequest)
     {
         return GalacticProduction::kGateContent;
     }
-    if (!kRequest.bMenu && kPlayer.bHuman && !GalacticProduction::PayAsYouGo(iPlayer) &&
+    if (!kRequest.bMenu && Human(iPlayer) && !GalacticProduction::PayAsYouGo(iPlayer) &&
         JsMath::Trunc(kPlayer.fCredits) < (double)fPrice)
     {
         return GalacticProduction::kGateFunds;
@@ -1165,7 +1168,7 @@ Gate Check(const Request& kRequest)
     {
         return GalacticProduction::kGateNone;
     }
-    if (kPlayer.bHuman && GalacticProduction::QueuedCount(uPlanet, eDomain) >= skSettings.uMaxQueue)
+    if (Human(iPlayer) && GalacticProduction::QueuedCount(uPlanet, eDomain) >= skSettings.uMaxQueue)
     {
         return GalacticProduction::kGateQueueFull;
     }
@@ -1395,52 +1398,12 @@ float MaxGroundForces()
 
 bool GroundHeld(unsigned int uPlanet)
 {
-    unsigned int uLanded = 0;
-    int iLanded = -1;
-    bool bBase = false;
-    int iOrbit = -1;
-    int iStealthOrbit = -1;
-    const unsigned int uObjects = GalacticSim::Objects();
-    for (unsigned int i = 0; i < uObjects; ++i)
-    {
-        const GalacticSim::SimObject& kObject = GalacticSim::ObjectAt(i);
-        if (!kObject.bAlive || kObject.uPlanet != uPlanet)
-        {
-            continue;
-        }
-        if (kObject.uKind == FocCampaign::kForceGarrison)
-        {
-            iLanded = uLanded++ == 0 ? kObject.iOwner : iLanded;
-        }
-        else if (kObject.uKind == FocCampaign::kForceGroundStructure)
-        {
-            bBase = true;
-        }
-    }
-    static unsigned int auFleets[GalacticFleets::kMaxFleets];
-    const unsigned int uFleets = GalacticFleets::OrbitOrder(uPlanet, auFleets, GalacticFleets::kMaxFleets);
-    for (unsigned int f = 0; f < uFleets && iOrbit < 0; ++f)
-    {
-        for (unsigned int u = GalacticFleets::First(auFleets[f]); u < uObjects; u = GalacticFleets::Next(u))
-        {
-            const GalacticSim::SimObject& kObject = GalacticSim::ObjectAt(u);
-            if (!kObject.bAlive || kObject.uPlanet != uPlanet)
-            {
-                continue;
-            }
-            if (!Stealth(Shown(kObject), 0))
-            {
-                iOrbit = iOrbit < 0 ? kObject.iOwner : iOrbit;
-            }
-            else
-            {
-                iStealthOrbit = iStealthOrbit < 0 ? kObject.iOwner : iStealthOrbit;
-            }
-        }
-    }
-    const int iGround = bBase ? GalacticSim::Planet(uPlanet).iControlPlayer : iLanded;
-    const int iOccupier = iOrbit >= 0 ? iOrbit : iStealthOrbit;
-    return (float)uLanded >= MaxGroundForces() && iOccupier >= 0 && iOccupier != iGround;
+    const int iFirst = GalacticFleets::FirstLanded(uPlanet);
+    const int iBase = GalacticSim::Planet(uPlanet).iBaseOwner;
+    const int iGround = iBase < 0 && iFirst >= 0 ? GalacticSim::ObjectAt((unsigned int)iFirst).iOwner : iBase;
+    const int iOrbit = GalacticFleets::Occupier(uPlanet);
+    return (float)GalacticFleets::Landed(uPlanet) >= MaxGroundForces() && iOrbit >= 0 && iGround >= 0 &&
+           iOrbit != iGround;
 }
 
 int SpaceOwner(unsigned int uPlanet)
@@ -1608,7 +1571,7 @@ void ClearOrbitalStructures(unsigned int uPlanet)
         GalacticSim::SimObject& kObject = GalacticSim::EditObject(i);
         if (kObject.bAlive && kObject.uPlanet == uPlanet && kObject.uKind == FocCampaign::kForceOrbitalStructure)
         {
-            kObject.bAlive = false;
+            GalacticSim::Retire(i);
             EawLog("galactic station %s clears %s object %u", PlanetName(uPlanet), FocDatabase::Name(kObject.uType),
                    kObject.uSerial);
         }
@@ -1900,13 +1863,18 @@ float GalacticProduction::Price(int iPlayer, unsigned int uPlanet, FocDatabase::
     return Fround(JsMath::RoundHalfAway(fPrice));
 }
 
+float GalacticProduction::PlainSeconds(FocDatabase::Object uType)
+{
+    return Fround(FocDatabase::GetFloat(uType, "Build_Time_Seconds", 0.0f) * skSettings.fSpeedFactor);
+}
+
 float GalacticProduction::Seconds(int iPlayer, unsigned int uPlanet, FocDatabase::Object uType)
 {
     if (!ValidPlayer(iPlayer) || uPlanet >= GalacticSim::Planets() || uType == kNone)
     {
         return 0.0f;
     }
-    float fSeconds = Fround(FocDatabase::GetFloat(uType, "Build_Time_Seconds", 0.0f) * skSettings.fSpeedFactor);
+    float fSeconds = PlainSeconds(uType);
     fSeconds = Fround(fSeconds * ReductionMultiplier(iPlayer, uPlanet, uType, false));
     Domain eDomain = kGround;
     const int iLevel = StationLevelFor(uPlanet, iPlayer);

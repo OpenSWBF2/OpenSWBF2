@@ -35,6 +35,8 @@ struct Peaks
 bool Begin();
 void End();
 bool Select(const GalacticAiGoals::Goal& kGoal, bool bInitial, GalacticAi::Estimate* pOut);
+bool Holds(const GalacticAiGoals::Goal& kGoal);
+float Get_Linear_Build_Time(const GalacticAiGoals::Goal& kGoal);
 FocDatabase::Object StationProposal(FocDatabase::Object uType, int iTarget);
 bool Structure(FocDatabase::Object uType);
 bool Company(FocDatabase::Object uType);
@@ -45,11 +47,18 @@ float JumpSpeed(FocDatabase::Object uType, int iPlayer);
 float Distance(unsigned int uFrom, unsigned int uTo);
 bool Free(int iPlayer, unsigned int uObject);
 const Hold& HoldOf(unsigned int uObject);
-void Reserve(int iPlayer, unsigned int uGoal, const GalacticAi::Estimate& kEstimate);
+void Ignore_Reservations(unsigned int uGoal);
+void Release_Single_Free_Store_Unit(unsigned int uObject);
+bool Test_Free_Store_Units(const GalacticAiGoals::Goal& kGoal);
+void Reserve(int iPlayer, unsigned int uGoal, GalacticAi::Estimate& kEstimate);
+void Remove_Potential_Queue_Item(unsigned int uPlanet, GalacticProduction::Domain eDomain, FocDatabase::Object uType,
+                                 unsigned int uGoal);
 void Assign(unsigned int uObject, unsigned int uGoal, unsigned int uForce);
 void Release(unsigned int uObject);
 bool Admit(int iPlayer, unsigned int uObject);
 bool Pooled(int iPlayer, unsigned int uObject);
 void ReleaseGoal(unsigned int uGoal);
+void Register_Unit_Survival(int iPlayer, FocDatabase::Object uType, bool bSurvived);
+float Get_Survival_Rate(int iPlayer, FocDatabase::Object uType);
 const Peaks& GetPeaks();
 }

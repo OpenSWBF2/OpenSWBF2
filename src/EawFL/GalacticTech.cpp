@@ -7,6 +7,7 @@
 
 #include "EawFL/EawCore.h"
 #include "EawFL/GalacticAbilities.h"
+#include "EawFL/GalacticAiData.h"
 #include "EawFL/GalacticClock.h"
 #include "EawFL/GalacticEconomy.h"
 #include "EawFL/GalacticHeroes.h"
@@ -535,11 +536,6 @@ bool GalacticTech::Prepare(int iPlayer, unsigned int uHero, unsigned int uPlanet
         EawLog("galactic slice refused: player %d hero %u at %s cannot slice", iPlayer, uHero, PlanetName(uPlanet));
         return false;
     }
-    if (!GalacticSim::Player((unsigned int)kActor.iOwner).bHuman)
-    {
-        EawLog("galactic slice refused: %s is not a human player", PlayerName(kActor.iOwner));
-        return false;
-    }
     while (PoolEmpty(kActor.iOwner))
     {
         if (!Increment(kActor.iOwner, "slice empty pool"))
@@ -550,11 +546,30 @@ bool GalacticTech::Prepare(int iPlayer, unsigned int uHero, unsigned int uPlanet
     }
     SliceOffer& kOffer = sakOffers[kActor.iOwner];
     kOffer.uActor = uHero;
+    kOffer.uActorSerial = GalacticSim::ObjectAt(uHero).uSerial;
     kOffer.uPlanet = uPlanet;
     kOffer.uRows = OptionsFor(kActor, uPlanet, kOffer.akRows, kMaxSliceRows);
     kOffer.fRespawn = RespawnRoll(kActor.iOwner, SlicerAbility(kActor.uType));
     kOffer.bOnly = kOffer.uRows == 1;
     kOffer.bOpen = kOffer.uRows > 0;
+    if (!GalacticAiData::HumanSeat(kActor.iOwner))
+    {
+        float afWeights[kMaxSliceRows] = {};
+        for (unsigned int r = 0; r < kOffer.uRows; ++r)
+        {
+            afWeights[r] =
+                kOffer.akRows[r].fCost <= GalacticSim::Player((unsigned int)kActor.iOwner).fCredits ? 1.0f : 0.0f;
+        }
+        const int iChoice = GalacticRandom::Sample(afWeights, kOffer.uRows);
+        const bool bDone = iChoice >= 0 && ExecuteSlice(kActor.iOwner, uHero, uPlanet, (unsigned int)iChoice);
+        if (iChoice < 0)
+        {
+            EawLog("galactic slice refused: %s can pay for nothing at %s", PlayerName(kActor.iOwner),
+                   PlanetName(uPlanet));
+        }
+        kOffer.bOpen = false;
+        return bDone;
+    }
     kOffer.uSerial = GalacticAbilities::NextOffer();
     EawLog("galactic slice open %s hero %u %s rows %u respawn %.9g only %d", PlayerName(kActor.iOwner), uHero,
            PlanetName(uPlanet), kOffer.uRows, kOffer.fRespawn, kOffer.bOnly ? 1 : 0);
@@ -584,7 +599,8 @@ bool GalacticTech::ExecuteSlice(int iIssuer, unsigned int uHero, unsigned int uP
         return false;
     }
     SliceOffer& kOffer = sakOffers[kActor.iOwner];
-    if (!kOffer.bOpen || kOffer.uActor != uHero || kOffer.uPlanet != uPlanet || uOption >= kOffer.uRows)
+    if (!kOffer.bOpen || kOffer.uActor != uHero || kOffer.uActorSerial != GalacticSim::ObjectAt(uHero).uSerial ||
+        kOffer.uPlanet != uPlanet || uOption >= kOffer.uRows)
     {
         EawLog("galactic slice refused: no open offer for hero %u at %s option %u", uHero, PlanetName(uPlanet),
                uOption);

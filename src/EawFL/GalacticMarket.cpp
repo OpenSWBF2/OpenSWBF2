@@ -5,6 +5,7 @@
 #include "EawFL/EawCore.h"
 #include "EawFL/FocNumbers.h"
 #include "EawFL/GalacticAbilities.h"
+#include "EawFL/GalacticAiData.h"
 #include "EawFL/GalacticClock.h"
 #include "EawFL/GalacticCorruption.h"
 #include "EawFL/GalacticCovert.h"
@@ -252,10 +253,6 @@ bool GalacticMarket::Prepare(int iSender, unsigned int uActor, unsigned int uPla
     {
         return Reject(iSender, uActor, uPlanet, pcWhat, pcWhy);
     }
-    if (!GalacticSim::Player((unsigned int)iSender).bHuman)
-    {
-        return Reject(iSender, uActor, uPlanet, pcWhat, "the AI market choice is Phase 88.1");
-    }
     const Object uSeller = FactionOf(GalacticSim::Planet(uPlanet).iOwner);
     Offer kOffer;
     memset(&kOffer, 0, sizeof(kOffer));
@@ -280,13 +277,32 @@ bool GalacticMarket::Prepare(int iSender, unsigned int uActor, unsigned int uPla
         return Reject(iSender, uActor, uPlanet, pcWhat, "nothing to offer");
     }
     kOffer.bOpen = true;
-    kOffer.uSerial = GalacticAbilities::NextOffer();
     kOffer.uFrame = GalacticClock::ModeFrame();
     kOffer.uActor = uActor;
     kOffer.uActorSerial = GalacticSim::ObjectAt(uActor).uSerial;
     kOffer.uActorType = uType;
     kOffer.uPlanet = uPlanet;
     kOffer.fAbsence = Absence(pProfile->uNode, GalacticTech::Displayed(iSender));
+    if (!GalacticAiData::HumanSeat(iSender))
+    {
+        float afWeights[kMaxItems] = {};
+        for (unsigned int r = 0; r < kOffer.uRows; ++r)
+        {
+            const OfferRow& kRow = kOffer.akRows[r];
+            afWeights[r] =
+                !kRow.bOwned && kRow.fPrice <= GalacticSim::Player((unsigned int)iSender).fCredits ? kRow.fPrice : 0.0f;
+        }
+        const int iChoice = GalacticRandom::Sample(afWeights, kOffer.uRows);
+        if (iChoice < 0)
+        {
+            return Reject(iSender, uActor, uPlanet, pcWhat, "the computer finds nothing new it can pay for");
+        }
+        spState->akOffers[iSender] = kOffer;
+        const bool bDone = Buy(iSender, uActor, uPlanet, iChoice);
+        spState->akOffers[iSender].bOpen = false;
+        return bDone;
+    }
+    kOffer.uSerial = GalacticAbilities::NextOffer();
     spState->akOffers[iSender] = kOffer;
     EawLog("galactic market offer %u %s actor %u %s at %s seller %s rows %u absence %.9g draws %u", kOffer.uSerial,
            PlayerName(iSender), uActor, FocDatabase::Name(uType), PlanetName(uPlanet), FocDatabase::Name(uSeller),

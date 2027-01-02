@@ -3,6 +3,7 @@
 #include "EawFL/EawCore.h"
 #include "EawFL/FocNumbers.h"
 #include "EawFL/GalacticAbilities.h"
+#include "EawFL/GalacticAiBuild.h"
 #include "EawFL/GalacticAutoResolve.h"
 #include "EawFL/GalacticClock.h"
 #include "EawFL/GalacticCorruption.h"
@@ -106,7 +107,7 @@ bool LeaderLanded(unsigned int uPlanet)
 void Remove(unsigned int uObject, unsigned int uPlanet)
 {
     GalacticSim::SimObject& kObject = GalacticSim::EditObject(uObject);
-    kObject.bAlive = false;
+    GalacticSim::Retire(uObject);
     GalacticSim::DropLayout(uObject);
     if (kObject.uFleet != GalacticFleets::kNoFleet)
     {
@@ -233,6 +234,25 @@ bool GalacticDestruction::Activate(int iSender, unsigned int uFleet, unsigned in
     return true;
 }
 
+bool GalacticDestruction::Deploy(unsigned int uObject, unsigned int uPlanet)
+{
+    if (!GalacticSim::Live(uObject) || !HasPlanetDestruction(GalacticSim::HeldType(GalacticSim::ObjectAt(uObject))))
+    {
+        return false;
+    }
+    const GalacticSim::SimObject& kObject = GalacticSim::ObjectAt(uObject);
+    const int iFleet = GalacticFleets::FleetOf(uObject);
+    if (iFleet < 0 || !InOrbit(GalacticFleets::At((unsigned int)iFleet)) || kObject.uPlanet != uPlanet ||
+        !GalacticSim::ValidPlayer(kObject.iOwner))
+    {
+        EawLog("galactic destroy refused object %u fleet %d: the destroyer is not in that orbit", uObject, iFleet);
+        return false;
+    }
+    EawLog("galactic destroy deploy %u %s fleet %d %s", uObject, FocDatabase::Name(kObject.uType), iFleet,
+           GalacticSim::PlanetName(uPlanet));
+    return Fire(kObject.iOwner, uPlanet);
+}
+
 void GalacticDestruction::Arrived(unsigned int uFleet, unsigned int uPlanet, int iPending)
 {
     if (iPending != (int)uPlanet || uFleet >= GalacticFleets::Count() || !GalacticFleets::At(uFleet).bAlive)
@@ -244,10 +264,6 @@ void GalacticDestruction::Arrived(unsigned int uFleet, unsigned int uPlanet, int
     if (GalacticClock::Paused())
     {
         pcWhy = "paused";
-    }
-    else if (!GalacticSim::Player((unsigned int)kFleet.iOwner).bHuman)
-    {
-        pcWhy = "the owner is not human";
     }
     if (pcWhy)
     {
@@ -282,5 +298,6 @@ void GalacticDestruction::DestroyPlanet(unsigned int uPlanet, int iActor)
     EawLog("galactic destroy planet %s by %s frame %u", GalacticSim::PlanetName(uPlanet), GalacticSim::PlayerName(iActor),
            GalacticClock::ModeFrame());
     GalacticSim::OwnerChanged();
+    GalacticAi::TargetChanged(uPlanet, GalacticAiBuild::kTargetDestroyed, -1, -1);
     GalacticSim::Emit("destroy");
 }

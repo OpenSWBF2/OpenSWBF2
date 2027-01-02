@@ -10,6 +10,7 @@ struct Return
 {
     unsigned int uSerial;
     unsigned int uObject;
+    FocDatabase::Object uObjectType;
     FocDatabase::Object uType;
     FocDatabase::Object uStructure;
     int iOwner;

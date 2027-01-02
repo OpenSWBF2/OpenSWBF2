@@ -8,6 +8,7 @@
 
 #include "EawFL/EawCore.h"
 #include "EawFL/GalacticAiBudget.h"
+#include "EawFL/GalacticAiBuild.h"
 #include "EawFL/GalacticAiForces.h"
 #include "EawFL/GalacticAiReach.h"
 #include "EawFL/GalacticAutoResolve.h"
@@ -34,13 +35,14 @@ typedef GalacticAiData::Team Team;
 
 const Object kNoType = FocDatabase::kNone;
 const unsigned int kNone = 0xFFFFFFFFu;
-const unsigned int kMaxContrastRows = 2 * (GalacticAutoResolve::kMaxContrast + 1);
+using GalacticAi::kMaxContrastRows;
 const unsigned int kSpawnLevels = 6;
 const unsigned int kThreatUnit = 100;
 const int kMaxTech = 5;
 const float kRejected = 1.0e18f;
 const float kUnknown = -1.0f;
-const float kSurvival = 1.0f;
+const float kEvenSeconds = 0.0001f;
+const float kSpreadSeconds = 120.0f;
 
 enum Stage
 {
@@ -64,6 +66,7 @@ struct Facts
     bool bFallbackGround;
     bool bSpecial;
     bool bHero;
+    bool bLobs;
     bool bScript;
     bool bMagic;
     float fCost;
@@ -73,6 +76,14 @@ struct Facts
     int iTech;
     int iGround;
     int iStar;
+    Object uCounted;
+    Object uTransport;
+};
+
+struct Survival
+{
+    unsigned int uSurvived;
+    unsigned int uTotal;
 };
 
 struct Carrier
@@ -131,6 +142,9 @@ struct Pick
     Object uType;
     int iObject;
     bool bPlaced;
+    unsigned int uRow;
+    double dTerrain;
+    unsigned int uSite;
 };
 
 struct Place
@@ -155,10 +169,9 @@ struct Proposal
     unsigned int uSlot;
     unsigned int uRow;
     int iInstances;
-    float fMean;
+    float fProduction;
     float fTargetCost;
     float fTargetBuild;
-    float fExcess;
     float afStage[kStages];
     double dTerrain;
     bool bJoinsMain;
@@ -167,7 +180,7 @@ struct Proposal
     bool bTerrain;
     bool bErased;
     bool bRejected;
-    bool bProduced;
+    bool abMatches[GalacticAiForces::kLayers];
 };
 
 struct Work
@@ -203,6 +216,11 @@ struct Work
     bool bHeroes;
     bool bTwoSides;
     bool abAttempted[GalacticAiForces::kLayers];
+    double adBrought[kMaxContrastRows];
+    Brought akGarrison[kMaxBrought];
+    unsigned int uGarrison;
+    float afBonus[GalacticAutoResolve::kBonusBits];
+    bool bBringing;
     float fThreshold;
     float fMaxPath;
     float fCash;
@@ -213,6 +231,8 @@ struct Work
     float fLongestQueue;
     float fStructures;
     float fCost;
+    float fCurrentCost;
+    float fTargetBudget;
     int aiStructureRoom[GalacticProduction::kDomains];
 };
 
@@ -222,20 +242,93 @@ struct RouteQuery
     unsigned int uExempt;
 };
 
+struct Planned
+{
+    Object uType;
+    unsigned int uGoal;
+    bool bIgnored;
+};
+
+struct PotentialQueue
+{
+    Planned* pItems;
+    unsigned int uCount;
+    unsigned int uRoom;
+};
+
 struct State
 {
     unsigned int uTypes;
     Facts* pFacts;
     unsigned short* pusProposal;
+    Survival* pSurvivals;
     Carrier* pCarriers;
     unsigned int uCarriers;
     Hold akHolds[GalacticSim::kMaxObjects];
+    PotentialQueue aakPotential[FocCampaign::kMaxPlanets][GalacticProduction::kDomains];
     bool bLogged;
     GalacticAiSelect::Peaks kPeaks;
     Work kWork;
 };
 
 State* spState;
+
+void Add_Potential_Queue_Item(PotentialQueue& q, Object uType, unsigned int uGoal)
+{
+    unsigned int i = 0;
+    while (i < q.uCount && q.pItems[i].uType != kNoType)
+    {
+        ++i;
+    }
+    if (i == q.uRoom)
+    {
+        const unsigned int uRoom = q.uRoom ? q.uRoom * 2 : 16;
+        Planned* const pItems = (Planned*)EawAlloc(uRoom * sizeof(Planned));
+        if (!pItems)
+        {
+            return;
+        }
+        std::copy(q.pItems, q.pItems + q.uCount, pItems);
+        EawFree(q.pItems);
+        q.pItems = pItems;
+        q.uRoom = uRoom;
+    }
+    const Planned kItem = {uType, uGoal, false};
+    q.pItems[i] = kItem;
+    q.uCount = std::max(q.uCount, i + 1);
+}
+
+float Get_Potential_Queue_Time(int iPlayer, unsigned int uPlanet, unsigned int uDomain)
+{
+    const PotentialQueue& q = spState->aakPotential[uPlanet][uDomain];
+    float fSeconds = 0.0f;
+    for (unsigned int i = 0; i < q.uCount; ++i)
+    {
+        if (q.pItems[i].uType != kNoType && !q.pItems[i].bIgnored)
+        {
+            fSeconds = Fround((double)fSeconds + GalacticProduction::Seconds(iPlayer, uPlanet, q.pItems[i].uType));
+        }
+    }
+    return fSeconds;
+}
+
+template <typename Fn>
+void ForEachPlanned(unsigned int uGoal, Fn fnItem)
+{
+    for (unsigned int p = 0; p < GalacticSim::Planets(); ++p)
+    {
+        for (PotentialQueue& q : spState->aakPotential[p])
+        {
+            for (unsigned int i = 0; i < q.uCount; ++i)
+            {
+                if (q.pItems[i].uType != kNoType && q.pItems[i].uGoal == uGoal)
+                {
+                    fnItem(q.pItems[i]);
+                }
+            }
+        }
+    }
+}
 
 Object TypeNamed(const char* pcName)
 {
@@ -289,6 +382,8 @@ const Facts& FactsOf(Object uType)
     const Object uMember = FirstNamed(uType, bCompany ? "Company_Units" : "Squadron_Units");
     kFacts.bKnown = true;
     kFacts.bCompany = bCompany;
+    kFacts.uTransport = uTransport;
+    kFacts.uCounted = bCompany && uMember != kNoType && !Flag(uMember, "Create_Team") ? uMember : uType;
     kFacts.bStation = Behaves(uType, "DUMMY_STAR_BASE");
     kFacts.bBase = kFacts.bStation || Behaves(uType, "DUMMY_GROUND_BASE");
     kFacts.bStructure = Behaves(uType, "DUMMY_GROUND_STRUCTURE") || Behaves(uType, "DUMMY_ORBITAL_STRUCTURE");
@@ -296,9 +391,10 @@ const Facts& FactsOf(Object uType)
     kFacts.bFallbackGround = bCompany || Behaves(uType, "DUMMY_GROUND_BASE");
     kFacts.bSpecial = Flag(uType, "Is_Special_Weapon_In_Space");
     kFacts.bHero = bNamed || Flag(uType, "Is_Generic_Hero") || kFacts.bSpecial;
+    kFacts.bLobs = Behaves(uType, "LOBBING_SUPERWEAPON");
     kFacts.bScript = kFacts.bHero && HeroScript(uMember != kNoType ? uMember : uType);
     kFacts.fCost = NumberOf(uType, "Build_Cost_Credits", 0.0f);
-    kFacts.fBuild = NumberOf(uType, "Build_Time_Seconds", 0.0f);
+    kFacts.fBuild = GalacticProduction::PlainSeconds(uType);
     kFacts.fSpeed = NumberOf(uTransport != kNoType ? uTransport : uType, "Hyperspace_Speed", 1.0f);
     kFacts.fPower = GalacticAutoResolve::StrategicPower(uType);
     kFacts.iTech = std::max(FocDatabase::GetInt(uType, "Tech_Level", 0), 0);
@@ -308,6 +404,11 @@ const Facts& FactsOf(Object uType)
                     (!bNamed || bCompany) && !FocDatabase::CountValues(uType, "Required_Planets") &&
                     !FocDatabase::CountValues(uType, "Required_Orbiting_Units") && Jumps(uType, bCompany);
     return kFacts;
+}
+
+Survival& SurvivalOf(int iPlayer, Object uType)
+{
+    return spState->pSurvivals[FactsOf(uType).uCounted * FocCampaign::kMaxPlayers + iPlayer];
 }
 
 GalacticProduction::Domain DomainOf(const Facts& kFacts)
@@ -396,7 +497,6 @@ bool Propose(Work& w, Object uType, unsigned int uSlot)
         memset(&p, 0, sizeof(p));
         p.uType = uType;
         p.uFree = p.uLastFree = kNone;
-        p.fMean = kUnknown;
         rIndex = (unsigned short)w.uProposals;
     }
     const Entry kEntry = {(unsigned short)(rIndex - 1), (unsigned short)uSlot};
@@ -557,9 +657,8 @@ bool ReadContrast(Work& w, unsigned int uFailures)
     const float fMaximum = Fround((double)w.pPlan->fMaxContrast + fAdjust);
     const float fMinimum = Fround((double)w.pPlan->fMinContrast + fAdjust);
     w.fThreshold = fMaximum > 0.0f ? Fround(1.0 - (double)fMinimum / fMaximum) : 0.0f;
-    const double dScale =
-        ((double)w.pPlan->fMaxContrast + fAdjust) *
-        GalacticAiData::Difficulty(GalacticAiData::TypeOf(w.iPlayer), GalacticSim::Start().pcDifficulty).dContrast;
+    const double dScale = ((double)w.pPlan->fMaxContrast + fAdjust) *
+                          GalacticAiData::Get_Difficulty_Adjustment(w.iPlayer).dContrast;
     const unsigned int uCategories = GalacticAutoResolve::Contrasts();
     for (int c = -1; c < (int)uCategories; ++c)
     {
@@ -598,6 +697,16 @@ bool Site(const Work& w, unsigned int uPlanet)
     return std::find(pusSites, pusSites + uSites, (unsigned short)uPlanet) != pusSites + uSites;
 }
 
+unsigned int Destination(const Work& w)
+{
+    unsigned int uPlanet = w.iTarget >= 0 ? (unsigned int)w.iTarget : 0;
+    while (w.iTarget < 0 && uPlanet + 1 < GalacticSim::Planets() && GalacticSim::Planet(uPlanet).bBackground)
+    {
+        ++uPlanet;
+    }
+    return uPlanet;
+}
+
 bool ReadProposalProducers(Work& w, Proposal& p, const bool* abSites)
 {
     const Facts& kFacts = FactsOf(p.uType);
@@ -620,8 +729,8 @@ bool ReadProposalProducers(Work& w, Proposal& p, const bool* abSites)
         ++p.uProducers;
         r.uPlanet = s;
         r.fBuild = GalacticProduction::Seconds(w.iPlayer, s, p.uType);
-        r.fTravel = w.iTarget >= 0 && fSpeed > 0.0f ? Fround(Distance(s, (unsigned int)w.iTarget) / fSpeed) : 0.0f;
-        const int iLevels = kFacts.bGround ? GalacticProduction::GroundBaseLevel(s, -1) - kFacts.iGround
+        r.fTravel = fSpeed > 0.0f ? Fround((double)Distance(s, Destination(w)) / fSpeed) : 0.0f;
+        const int iLevels = kFacts.iGround ? GalacticProduction::GroundBaseLevel(s, -1) - kFacts.iGround
                                            : GalacticProduction::StationLevel(s, w.iPlayer) - kFacts.iStar;
         r.fLevel = Fround(1.0 + Fround((double)iLevels * GalacticAiSelect::kLevelWeight));
         if ((int)s == w.iTarget && (kFacts.bStructure || kFacts.bBase))
@@ -634,7 +743,7 @@ bool ReadProposalProducers(Work& w, Proposal& p, const bool* abSites)
     return true;
 }
 
-bool ReadProducers(Work& w)
+bool ReadProducers(Work& w, bool bInitial)
 {
     bool abSites[FocCampaign::kMaxPlanets];
     bool bReachable = w.iTarget < 0;
@@ -644,14 +753,11 @@ bool ReadProducers(Work& w)
         bReachable = bReachable || abSites[s];
         for (unsigned int d = 0; d < GalacticProduction::kDomains; ++d)
         {
-            unsigned int uQueued = 0;
-            const GalacticProduction::Entry* const pQueue =
-                GalacticProduction::Queue(s, (GalacticProduction::Domain)d, &uQueued);
-            w.aafQueue[s][d] = 0.0f;
-            for (unsigned int i = 0; i < uQueued; ++i)
-            {
-                w.aafQueue[s][d] = Fround((double)w.aafQueue[s][d] + pQueue[i].fLast);
-            }
+            const GalacticProduction::Domain eDomain = (GalacticProduction::Domain)d;
+            w.aafQueue[s][d] = !abSites[s] ? 0.0f
+                               : bInitial  ? GalacticAiBuild::Get_Production_Seconds_Left(s, eDomain)
+                                           : Fround((double)GalacticAiBuild::Queue_Time(s, eDomain) +
+                                                    Get_Potential_Queue_Time(w.iPlayer, s, d));
         }
     }
     for (unsigned int i = 0; bReachable && !w.pPlan->bMagic && i < w.uProposals; ++i)
@@ -899,17 +1005,23 @@ double Weight(Object uType, const ContrastRow& r)
     return r.iCategory < 0 ? 0.0 : GalacticAutoResolve::ContrastWeight(uType, (unsigned int)r.iCategory);
 }
 
-void MarkAttempted(Work& w)
+float Effect(Object uType, const ContrastRow& r, double dTerrain)
+{
+    return Fround((double)Fround(Weight(uType, r)) * Fround(dTerrain));
+}
+
+void Find_Contrast_Weight(Work& w)
 {
     for (unsigned int i = 0; i < w.uProposals; ++i)
     {
-        const Proposal& p = w.akProposals[i];
+        Proposal& p = w.akProposals[i];
         for (unsigned int r = 2; r < w.uRows && p.bJoinsMain; ++r)
         {
             const ContrastRow& kRow = w.akRows[r];
-            if (kRow.dTarget > 0.0 && Fround(Weight(p.uType, kRow) * (kRow.bGround ? p.dTerrain : 1.0)) > 0.0f)
+            if (kRow.dTarget > 0.0 && Effect(p.uType, kRow, p.dTerrain) > 0.0f)
             {
                 w.abAttempted[LayerOf(kRow.bGround)] = true;
+                p.abMatches[LayerOf(kRow.bGround)] = true;
             }
         }
     }
@@ -980,19 +1092,61 @@ const Producer* BestProducer(const Work& w, const Proposal& p)
     return pBest;
 }
 
-void ReadMeans(Work& w)
+bool OnTarget(const Work& w, const Facts& kFacts)
 {
+    return kFacts.bBase || (kFacts.bStructure && w.iTarget >= 0);
+}
+
+float Get_Production_Time_Estimate(const Work& w, const Proposal& p)
+{
+    const Facts& kFacts = FactsOf(p.uType);
+    if (OnTarget(w, kFacts))
+    {
+        return p.bTargetQuote ? 0.0f : kRejected;
+    }
+    float fTotal = 0.0f;
+    for (unsigned int s = 0; s < p.uProducers; ++s)
+    {
+        const Producer& r = w.akProducers[p.uProducer + s];
+        fTotal = Fround((double)fTotal + Fround((double)r.fBuild + w.aafQueue[r.uPlanet][DomainOf(kFacts)]));
+    }
+    return p.uProducers ? Fround((double)fTotal / p.uProducers) : kRejected;
+}
+
+void Adjust_Proposal_Units(Work& w)
+{
+    float fLow = kRejected;
+    float fHigh = 0.0f;
+    float fTotal = 0.0f;
+    unsigned int uCount = 0;
     for (unsigned int i = 0; i < w.uProposals; ++i)
     {
         Proposal& p = w.akProposals[i];
-        const unsigned int uDomain = DomainOf(FactsOf(p.uType));
-        float fTotal = 0.0f;
-        for (unsigned int s = 0; s < p.uProducers; ++s)
+        p.fProduction = Get_Production_Time_Estimate(w, p);
+        if (p.fProduction != kRejected)
         {
-            const Producer& r = w.akProducers[p.uProducer + s];
-            fTotal = Fround((double)fTotal + Fround((double)r.fBuild + w.aafQueue[r.uPlanet][uDomain]));
+            p.fProduction = Fround((double)p.fProduction - FactsOf(p.uType).fBuild);
+            fLow = std::min(p.fProduction, fLow);
+            fHigh = std::max(p.fProduction, fHigh);
+            fTotal = Fround((double)fTotal + p.fProduction);
+            ++uCount;
         }
-        p.fMean = p.uProducers ? Fround((double)fTotal / p.uProducers) : 0.0f;
+    }
+    float fRange = fHigh > 0.0f && uCount ? Fround((double)fHigh - fLow) : 0.0f;
+    fRange = fabsf(fRange) < kEvenSeconds ? 0.0f : fRange;
+    const float fMean = uCount ? Fround((double)fTotal / uCount) : 0.0f;
+    const float fBalance = fRange != 0.0f ? Fround((double)Fround((double)fMean - fLow) / fRange) : 0.0f;
+    const float fScale = std::min(Fround((double)fRange / kSpreadSeconds), 2.0f);
+    for (unsigned int i = 0; i < w.uProposals; ++i)
+    {
+        Proposal& p = w.akProposals[i];
+        if (p.fProduction != kRejected)
+        {
+            const float fShare =
+                fRange != 0.0f ? Fround((double)Fround((double)p.fProduction - fLow) / fRange) : fBalance;
+            const float fScaled = Fround((double)-Fround((double)fShare - fBalance) * fScale);
+            p.fProduction = std::min(std::max(Fround(fScaled / 2.0), -0.5f), 0.5f);
+        }
     }
 }
 
@@ -1041,7 +1195,7 @@ bool TeamWeight(const Work& w, const Proposal& p, const Facts& kFacts, float* pf
         }
         if (kTeam.bPercent)
         {
-            const float fShare = Fround((double)Resources(w, 0.0f) * kTeam.iPercent / 100.0);
+            const float fShare = Fround((double)w.fTargetBudget * Fround(kTeam.iPercent / 100.0));
             if (w.pPlan->bIgnoreTarget && !(Fround((double)s.fCost + kFacts.fCost) < fShare))
             {
                 continue;
@@ -1058,25 +1212,24 @@ bool TeamWeight(const Work& w, const Proposal& p, const Facts& kFacts, float* pf
     return false;
 }
 
-float MatchRow(const Work& w, Object uType, const ContrastRow& r, double dTerrain, bool bBrought, bool bFree)
+float MatchRow(const Work& w, Object uType, const ContrastRow& r, double dTerrain, bool bFree)
 {
     const Facts& kFacts = FactsOf(uType);
-    const double dDeficit = bBrought ? Fround(r.dCurrent) : r.dCurrent;
-    const double dLimit = bBrought ? Fround((double)Fround(r.dTarget) * w.fThreshold) : r.dTarget * w.fThreshold;
-    if (!(dDeficit > 0.0) || (!bFree && !(dLimit < dDeficit)))
+    const float fDeficit = Fround(r.dCurrent);
+    const float fLimit = Fround((double)Fround(r.dTarget) * w.fThreshold);
+    if (!(fDeficit > 0.0f) || (!bFree && !(fLimit < fDeficit)))
     {
         return 0.0f;
     }
-    const double dWeight = Weight(uType, r);
-    const double dEffect = bBrought ? Fround((double)Fround(dWeight) * Fround(dTerrain)) : dWeight;
-    const float fApplied = Fround(kFacts.fPower * dEffect);
-    if (!(dEffect > 0.0) || !(fApplied > 0.0f))
+    const float fEffect = Effect(uType, r, dTerrain);
+    const float fApplied = Fround((double)kFacts.fPower * fEffect);
+    if (!(fEffect > 0.0f) || !(fApplied > 0.0f))
     {
         return 0.0f;
     }
-    const float fLeft = std::max(Fround(dDeficit - fApplied), 0.0f);
-    const float fRatio = Fround(fLeft / std::max(dDeficit, (double)fApplied));
-    return Fround(std::max(Fround(1.0 - Fround((double)fRatio * fRatio)), 0.0f) * dEffect);
+    const float fLeft = std::max(Fround((double)fDeficit - fApplied), 0.0f);
+    const float fRatio = Fround((double)fLeft / std::max(fDeficit, fApplied));
+    return Fround((double)std::max(Fround(1.0 - Fround((double)fRatio * fRatio)), 0.0f) * fEffect);
 }
 
 bool MissingCategory(const Work& w, Mask uMask)
@@ -1105,21 +1258,25 @@ bool BelowMinimum(const Work& w, unsigned int uSlot)
            w.afForcePower[s.uForce] < kForce.fMinForce;
 }
 
-bool ZeroAllowed(const Work& w, const Proposal& p, const Facts& kFacts)
+float Minimum_Cost(const Work& w)
+{
+    return Fround((double)w.pPlan->fMinimumCost + w.pPlan->fAdditionalCost);
+}
+
+bool ZeroAllowed(const Work& w, const Proposal& p)
 {
     const bool bMain = p.bJoinsMain && SideMet(w, false);
     if (!bMain && !(p.bJoinsEscort && SideMet(w, true)))
     {
         return false;
     }
-    if (MissingCategory(w, GalacticAutoResolve::TypeMask(p.uType)))
+    if (w.fCurrentCost < Minimum_Cost(w) || MissingCategory(w, GalacticAutoResolve::TypeMask(p.uType)))
     {
         return true;
     }
     for (unsigned int d = 0; bMain && d < w.uRows && d < 2; ++d)
     {
-        if (w.akRows[d].bGround == kFacts.bGround && w.akRows[d].dCurrent > 0.0 &&
-            BreakdownMet(w, false, kFacts.bGround))
+        if (p.abMatches[LayerOf(w.akRows[d].bGround)] && w.akRows[d].dCurrent > 0.0)
         {
             return true;
         }
@@ -1134,13 +1291,12 @@ bool ZeroAllowed(const Work& w, const Proposal& p, const Facts& kFacts)
     return false;
 }
 
-bool ContrastScore(Work& w, Proposal& p, const Facts& kFacts, bool bFree, float* pfOut)
+bool ContrastScore(Work& w, Proposal& p, bool bFree, float* pfOut)
 {
     float fTotal = 0.0f;
     for (unsigned int r = 2; p.bJoinsMain && r < w.uRows; ++r)
     {
-        const float fWeight =
-            w.akRows[r].bGround == kFacts.bGround ? MatchRow(w, p.uType, w.akRows[r], 1.0, false, bFree) : 0.0f;
+        const float fWeight = MatchRow(w, p.uType, w.akRows[r], p.dTerrain, bFree);
         if (fTotal < fWeight)
         {
             fTotal = fWeight;
@@ -1151,10 +1307,9 @@ bool ContrastScore(Work& w, Proposal& p, const Facts& kFacts, bool bFree, float*
     {
         Brought& b = w.akBrought[p.uBrought + g];
         float fBest = 0.0f;
-        b.uRow = kNone;
         for (unsigned int r = 2; r < w.uRows; ++r)
         {
-            const float fWeight = MatchRow(w, b.uType, w.akRows[r], b.dTerrain, true, bFree);
+            const float fWeight = MatchRow(w, b.uType, w.akRows[r], b.dTerrain, bFree);
             if (fBest < fWeight)
             {
                 fBest = fWeight;
@@ -1164,7 +1319,7 @@ bool ContrastScore(Work& w, Proposal& p, const Facts& kFacts, bool bFree, float*
         fTotal = Fround((double)fTotal + fBest);
     }
     *pfOut = fTotal;
-    return fTotal > 0.0f || ZeroAllowed(w, p, kFacts);
+    return fTotal > 0.0f || ZeroAllowed(w, p);
 }
 
 bool Affordable(const Work& w, const Proposal& p, const Facts& kFacts, bool bTargeted)
@@ -1238,14 +1393,11 @@ bool Judge(Work& w, Proposal& p)
     }
     else
     {
-        if (bPlaced ? !p.bTargetQuote : !p.uProducers)
+        if (p.fProduction == kRejected)
         {
             return Reject(p, true);
         }
-        p.bProduced = true;
-        p.fExcess = kFacts.bBase        ? -kFacts.fBuild
-                    : kFacts.bStructure ? kFacts.fBuild
-                                        : Fround((double)p.fMean - kFacts.fBuild);
+        p.afStage[kProductionStage] = p.fProduction;
     }
     if (kFacts.bSpecial || (w.bHeroes && kFacts.bScript) || !p.bTerrain)
     {
@@ -1257,38 +1409,7 @@ bool Judge(Work& w, Proposal& p)
         p.afStage[kContrastStage] = GalacticRandom::Float(0.0f, Fround(kFacts.fPower / 500.0));
         return true;
     }
-    return ContrastScore(w, p, kFacts, bFree, &p.afStage[kContrastStage]);
-}
-
-void WeighProduction(Work& w)
-{
-    float fMean = 0.0f;
-    float fLow = 0.0f;
-    float fHigh = 0.0f;
-    unsigned int uCount = 0;
-    for (unsigned int i = 0; i < w.uProposals; ++i)
-    {
-        const Proposal& p = w.akProposals[i];
-        if (p.bProduced)
-        {
-            fMean = Fround((double)fMean + p.fExcess);
-            fLow = uCount ? std::min(fLow, p.fExcess) : p.fExcess;
-            fHigh = uCount ? std::max(fHigh, p.fExcess) : p.fExcess;
-            ++uCount;
-        }
-    }
-    const float fRange = Fround((double)fHigh - fLow);
-    fMean = uCount ? Fround((double)fMean / uCount) : 0.0f;
-    const float fScale = Fround(std::min(Fround(fRange / 120.0), 2.0f) / 2.0);
-    for (unsigned int i = 0; fRange != 0.0f && i < w.uProposals; ++i)
-    {
-        Proposal& p = w.akProposals[i];
-        if (p.bProduced)
-        {
-            const float fShare = Fround(((double)fMean - p.fExcess) / fRange);
-            p.afStage[kProductionStage] = std::min(std::max(Fround((double)fShare * fScale), -0.5f), 0.5f);
-        }
-    }
+    return ContrastScore(w, p, bFree, &p.afStage[kContrastStage]);
 }
 
 Proposal* Best(Work& w)
@@ -1298,19 +1419,22 @@ Proposal* Best(Work& w)
     {
         Proposal& p = w.akProposals[i];
         memset(p.afStage, 0, sizeof(p.afStage));
-        p.bProduced = false;
         p.uSlot = p.uRow = kNone;
         p.bRejected = !Judge(w, p);
         uEligible += p.bRejected ? 0 : 1;
     }
-    WeighProduction(w);
     Proposal* pBest = 0;
     float fBest = 0.0f;
     for (unsigned int i = 0; i < w.uProposals; ++i)
     {
         Proposal& p = w.akProposals[i];
-        if (p.bRejected || (w.uPicks > 0 && uEligible > 1 && p.uSelected * 2 >= w.uPicks))
+        if (p.bRejected)
         {
+            continue;
+        }
+        if (w.uPicks > 0 && uEligible > 1 && p.uSelected * 2 >= w.uPicks)
+        {
+            --uEligible;
             continue;
         }
         float fScore = 0.0f;
@@ -1318,7 +1442,7 @@ Proposal* Best(Work& w)
         {
             fScore = Fround((double)fScore + fStage);
         }
-        fScore = Fround((double)fScore + kSurvival);
+        fScore = Fround((double)fScore + GalacticAiSelect::Get_Survival_Rate(w.iPlayer, p.uType));
         if (!pBest || fBest < fScore)
         {
             pBest = &p;
@@ -1365,32 +1489,93 @@ bool Join(Work& w, const Proposal& p, Object uMember, int iShortSide, bool* pbJo
     return Fill(w, uSlot);
 }
 
+void Take(Work& w, unsigned int uRow, float fPower)
+{
+    w.akRows[uRow].dCurrent -= fPower;
+    w.adBrought[uRow] += w.bBringing ? fPower : 0.0f;
+}
+
 void TakeTotal(Work& w, bool bGround, float fPower)
 {
     for (unsigned int d = 0; d < w.uRows && d < 2; ++d)
     {
-        w.akRows[d].dCurrent -= w.akRows[d].bGround == bGround ? fPower : 0.0f;
+        Take(w, d, w.akRows[d].bGround == bGround ? fPower : 0.0f);
     }
 }
 
 void TakeStrength(Work& w, Object uType, unsigned int uRow, double dTerrain)
 {
     const Facts& kFacts = FactsOf(uType);
+    const float fPower = Fround((double)kFacts.fPower * GalacticAutoResolve::BonusFactor(w.afBonus, uType));
     if (uRow == kNone)
     {
-        TakeTotal(w, kFacts.bFallbackGround, kFacts.fPower);
+        TakeTotal(w, kFacts.bFallbackGround, fPower);
         return;
     }
-    ContrastRow& r = w.akRows[uRow];
+    const ContrastRow& r = w.akRows[uRow];
     const float fEffect = Fround((double)Fround(Weight(uType, r)) * (r.bGround ? Fround(dTerrain) : 1.0f));
-    r.dCurrent -= Fround((double)kFacts.fPower * fEffect);
-    TakeTotal(w, r.bGround, kFacts.fPower);
+    Take(w, uRow, Fround((double)fPower * fEffect));
+    TakeTotal(w, r.bGround, fPower);
+}
+
+void TakeUnit(Work& w, Object uType, unsigned int uRow, double dTerrain, bool bPlaced)
+{
+    TakeStrength(w, uType, uRow, dTerrain);
+    const Object uTransport = bPlaced ? FactsOf(uType).uTransport : kNoType;
+    if (uTransport != kNoType)
+    {
+        TakeStrength(w, uTransport, kNone, 1.0);
+    }
+}
+
+bool Update_Current_Contrast(Work& w, const Proposal& p)
+{
+    if (w.uGarrison + p.uBroughtCount > kMaxBrought)
+    {
+        return Overflow("brought units", kMaxBrought);
+    }
+    for (unsigned int g = w.uGarrison; g-- > 0;)
+    {
+        w.akGarrison[g + p.uBroughtCount].uRow = w.akGarrison[g].uRow;
+    }
+    for (unsigned int g = 0; g < p.uBroughtCount; ++g)
+    {
+        const Brought& b = w.akBrought[p.uBrought + g];
+        w.akGarrison[w.uGarrison + g].uType = b.uType;
+        w.akGarrison[w.uGarrison + g].dTerrain = b.dTerrain;
+        w.akGarrison[g].uRow = b.uRow;
+    }
+    w.uGarrison += p.uBroughtCount;
+    memset(w.adBrought, 0, sizeof(w.adBrought));
+    GalacticAutoResolve::AddBonuses(w.akPicks[w.uPicks - 1].uType, w.afBonus);
+    for (unsigned int r = 0; r < w.uRows; ++r)
+    {
+        w.akRows[r].dCurrent = w.akRows[r].dTarget;
+    }
+    for (unsigned int i = 0; i < w.uPicks; ++i)
+    {
+        const Pick& kPick = w.akPicks[i];
+        TakeUnit(w, kPick.uType, kPick.uRow, kPick.dTerrain, kPick.bPlaced);
+    }
+    w.bBringing = true;
+    for (unsigned int g = 0; g < w.uGarrison; ++g)
+    {
+        TakeStrength(w, w.akGarrison[g].uType, w.akGarrison[g].uRow, w.akGarrison[g].dTerrain);
+    }
+    w.bBringing = false;
+    return true;
 }
 
 void Commit(Work& w, Proposal& p, const Facts& kFacts)
 {
+    if (!w.pPlan->bMagic)
+    {
+        w.fCurrentCost = Fround((double)w.fCurrentCost + kFacts.fCost);
+        w.fCost = Fround((double)w.fCost + kFacts.fCost);
+    }
     if (p.uFree != kNone)
     {
+        w.fCost = Fround((double)w.fCost - kFacts.fCost);
         p.uFree = w.akFree[p.uFree].uNext;
         return;
     }
@@ -1403,17 +1588,29 @@ void Commit(Work& w, Proposal& p, const Facts& kFacts)
     {
         return;
     }
-    w.fCost = Fround((double)w.fCost + kFacts.fCost);
-    if (kFacts.bStructure || kFacts.bBase)
+    const bool bOnTarget = OnTarget(w, kFacts);
+    const Producer* const pProducer = bOnTarget ? 0 : BestProducer(w, p);
+    if (!bOnTarget && !pProducer)
     {
-        w.fStructures = Fround((double)w.fStructures + p.fTargetBuild);
+        return;
     }
-    else if (const Producer* pProducer = BestProducer(w, p))
+    const unsigned int uSite = bOnTarget ? (unsigned int)w.iTarget : pProducer->uPlanet;
+    float fBuild = bOnTarget ? p.fTargetBuild : pProducer->fBuild;
+    w.akPicks[w.uPicks - 1].uSite = uSite + 1;
+    if (bOnTarget)
     {
-        float& rQueue = w.aafQueue[pProducer->uPlanet][DomainOf(kFacts)];
-        rQueue = Fround((double)rQueue + pProducer->fBuild);
-        w.fLongestQueue = std::max(w.fLongestQueue, rQueue);
+        const unsigned short* pusSites = 0;
+        GalacticAiReach::Sites(w.iPlayer, uSite, w.eReach, &pusSites);
+        fBuild = pusSites[0] == uSite ? fBuild : GalacticProduction::Seconds(w.iPlayer, pusSites[0], p.uType);
+        w.fStructures = Fround((double)w.fStructures + fBuild);
+        if (pusSites[0] != uSite)
+        {
+            return;
+        }
     }
+    float& rQueue = w.aafQueue[uSite][DomainOf(kFacts)];
+    rQueue = Fround((double)rQueue + fBuild);
+    w.fLongestQueue = std::max(w.fLongestQueue, rQueue);
 }
 
 bool Choose(Work& w, Proposal& p)
@@ -1428,7 +1625,8 @@ bool Choose(Work& w, Proposal& p)
         iShortSide = SideMet(w, false) ? 1 : 0;
     }
     const Facts& kFacts = FactsOf(p.uType);
-    const Pick kPick = {p.uType, p.uFree != kNone ? (int)w.akFree[p.uFree].uObject : -1, false};
+    const Pick kPick = {p.uType, p.uFree != kNone ? (int)w.akFree[p.uFree].uObject : -1, false, p.uRow, p.dTerrain,
+                        GalacticAi::kNoSite};
     w.akPicks[w.uPicks++] = kPick;
     ++p.uSelected;
     bool bJoined = false;
@@ -1458,16 +1656,7 @@ bool Choose(Work& w, Proposal& p)
     Commit(w, p, kFacts);
     w.fSeconds = std::max(w.fLongestQueue, w.fStructures);
     w.fBudget = w.fSeconds > 0.0f ? Resources(w, w.fSeconds) : w.fBudget;
-    if (w.uRows)
-    {
-        TakeStrength(w, p.uType, p.uRow, p.dTerrain);
-        for (unsigned int g = 0; g < p.uBroughtCount; ++g)
-        {
-            const Brought& b = w.akBrought[p.uBrought + g];
-            TakeStrength(w, b.uType, b.uRow, b.dTerrain);
-        }
-    }
-    return true;
+    return !w.uRows || Update_Current_Contrast(w, p);
 }
 
 bool Valid(const Work& w)
@@ -1489,7 +1678,8 @@ bool Valid(const Work& w)
             return false;
         }
     }
-    return !MissingCategory(w, ~0ull) && (w.pPlan->bIgnoreTarget || ContrastMet(w)) && (w.uPicks || bRequired);
+    return w.fCurrentCost >= Minimum_Cost(w) && !MissingCategory(w, ~0ull) &&
+           (w.pPlan->bIgnoreTarget || ContrastMet(w)) && (w.uPicks || bRequired);
 }
 
 bool Publish(const Work& w, GalacticAi::Estimate* pOut)
@@ -1497,26 +1687,21 @@ bool Publish(const Work& w, GalacticAi::Estimate* pOut)
     memset(pOut, 0, sizeof(*pOut));
     pOut->fCost = w.fCost;
     pOut->fSeconds = w.fSeconds;
-    const double dBuildTime =
-        GalacticAiData::Difficulty(GalacticAiData::TypeOf(w.iPlayer), GalacticSim::Start().pcDifficulty).dBuildTime;
+    memcpy(pOut->abAttempted, w.abAttempted, sizeof(pOut->abAttempted));
+    memcpy(pOut->adBrought, w.adBrought, sizeof(pOut->adBrought));
     const auto fnAdd = [&](unsigned int uPick, unsigned int uForce) {
         if (pOut->uUnits == GalacticAi::kMaxUnits)
         {
             return Overflow("units", GalacticAi::kMaxUnits);
         }
         const Pick& kPick = w.akPicks[uPick];
-        const GalacticAi::Unit kUnit = {kPick.uType, uForce, kPick.iObject, uPick};
+        const unsigned int uSerial =
+            kPick.iObject >= 0 ? GalacticSim::ObjectAt((unsigned int)kPick.iObject).uSerial : 0;
+        const GalacticAi::Unit kUnit = {kPick.uType, uForce, kPick.iObject, uPick, uSerial, kPick.uRow,
+                                        kPick.uSite};
         pOut->akUnits[pOut->uUnits++] = kUnit;
         return true;
     };
-    for (unsigned int i = 0; i < w.uPicks; ++i)
-    {
-        const Pick& kPick = w.akPicks[i];
-        if (kPick.iObject < 0 && !w.pPlan->bMagic)
-        {
-            pOut->fLinear = Fround((double)pOut->fLinear + Fround(FactsOf(kPick.uType).fBuild * dBuildTime));
-        }
-    }
     unsigned int uForce = kNone;
     bool abTaken[GalacticAi::kMaxUnits];
     for (unsigned int s = 0; s < w.uSlots; ++s)
@@ -1562,16 +1747,19 @@ bool Run(Work& w, const GalacticAiGoals::Goal& kGoal, bool bInitial)
     w.fIncome = kAccount.akCategories[kGoal.uCategory].fAvailableIncome;
     w.fLimit = Fround(kType.dTimeLimit);
     w.fBudget = Resources(w, 0.0f);
+    w.fCost = w.pPlan->fAdditionalCost;
+    w.fCurrentCost = w.fCost;
+    w.fTargetBudget = std::max(Minimum_Cost(w), Resources(w, std::max(w.fLimit, 0.0f)));
     if (!w.pPlan->kForces.uCount || !kAccount.akCategories[kGoal.uCategory].bExists || !ReadTeams(w) ||
-        !ReadContrast(w, GalacticAiGoals::PlanFailures(w.iPlayer, kGoal.uPlan, w.iTarget)) || !ReadProducers(w) ||
+        !ReadContrast(w, GalacticAiGoals::PlanFailures(w.iPlayer, kGoal.uPlan, w.iTarget)) || !ReadProducers(w, bInitial) ||
         !ReadBrought(w))
     {
         return false;
     }
-    ReadMeans(w);
+    Adjust_Proposal_Units(w);
     ReadPlaces(w);
     ReadFree(w, kGoal.uSerial, bInitial);
-    MarkAttempted(w);
+    Find_Contrast_Weight(w);
     Proposal* pBest = Best(w);
     while (pBest && pBest->uSlot != kNone)
     {
@@ -1599,12 +1787,15 @@ bool GalacticAiSelect::Begin()
     spState->pFacts = (Facts*)EawAlloc((spState->uTypes + 1) * sizeof(Facts));
     spState->pusProposal = (unsigned short*)EawAlloc((spState->uTypes + 1) * sizeof(unsigned short));
     spState->pCarriers = (Carrier*)EawAlloc((spState->uCarriers + 1) * sizeof(Carrier));
-    if (!spState->pFacts || !spState->pusProposal || !spState->pCarriers)
+    const size_t uSurvivals = (spState->uTypes + 1) * FocCampaign::kMaxPlayers * sizeof(Survival);
+    spState->pSurvivals = (Survival*)EawAlloc(uSurvivals);
+    if (!spState->pFacts || !spState->pusProposal || !spState->pCarriers || !spState->pSurvivals)
     {
         return false;
     }
     memset(spState->pFacts, 0, (spState->uTypes + 1) * sizeof(Facts));
     memset(spState->pusProposal, 0, (spState->uTypes + 1) * sizeof(unsigned short));
+    memset(spState->pSurvivals, 0, uSurvivals);
     spState->uCarriers = ReadCarriers(spState->pCarriers, spState->uCarriers);
     return true;
 }
@@ -1613,9 +1804,17 @@ void GalacticAiSelect::End()
 {
     if (spState)
     {
+        for (auto& akQueues : spState->aakPotential)
+        {
+            for (PotentialQueue& q : akQueues)
+            {
+                EawFree(q.pItems);
+            }
+        }
         EawFree(spState->pFacts);
         EawFree(spState->pusProposal);
         EawFree(spState->pCarriers);
+        EawFree(spState->pSurvivals);
     }
     EawFree(spState);
     spState = 0;
@@ -1641,6 +1840,92 @@ bool GalacticAiSelect::Select(const GalacticAiGoals::Goal& kGoal, bool bInitial,
         spState->pusProposal[w.akProposals[i].uType] = 0;
     }
     return bValid;
+}
+
+bool GalacticAiSelect::Holds(const GalacticAiGoals::Goal& kGoal)
+{
+    Work& w = spState->kWork;
+    const GalacticAi::Estimate& kEstimate = kGoal.kEstimate;
+    w.iPlayer = kGoal.iPlayer;
+    w.iTarget = kGoal.iTarget;
+    w.pPlan = &GalacticAiData::PlanAt(kGoal.uPlan);
+    w.uRows = 0;
+    w.bBringing = false;
+    memcpy(w.abAttempted, kEstimate.abAttempted, sizeof(w.abAttempted));
+    if (w.iTarget < 0 || w.pPlan->bIgnoreTarget ||
+        !ReadContrast(w, GalacticAiGoals::PlanFailures(w.iPlayer, kGoal.uPlan, w.iTarget)))
+    {
+        return true;
+    }
+    Object auTypes[GalacticAi::kMaxUnits];
+    memset(w.afBonus, 0, sizeof(w.afBonus));
+    for (unsigned int i = 0; i < kEstimate.uUnits; ++i)
+    {
+        const GalacticAi::Unit& kUnit = kEstimate.akUnits[i];
+        auTypes[i] = kUnit.uType;
+        if (kUnit.iObject >= 0 && GalacticSim::ObjectAt((unsigned int)kUnit.iObject).uSerial == kUnit.uSerial)
+        {
+            const GalacticSim::SimObject& kObject = GalacticSim::ObjectAt((unsigned int)kUnit.iObject);
+            auTypes[i] = !kObject.bAlive || kObject.iOwner != w.iPlayer ? auTypes[i]
+                         : kObject.uCarries != kNoType                  ? kObject.uCarries
+                                                                        : kObject.uType;
+        }
+        GalacticAutoResolve::AddBonuses(auTypes[i], w.afBonus);
+    }
+    bool abTaken[GalacticAi::kMaxUnits] = {};
+    for (unsigned int i = 0; i < kEstimate.uUnits; ++i)
+    {
+        const GalacticAi::Unit& kUnit = kEstimate.akUnits[i];
+        if (kUnit.uPick >= GalacticAi::kMaxUnits || abTaken[kUnit.uPick])
+        {
+            continue;
+        }
+        abTaken[kUnit.uPick] = true;
+        TakeUnit(w, auTypes[i], kUnit.uRow, GalacticAutoResolve::TerrainFactor(auTypes[i], (unsigned int)w.iTarget),
+                 kUnit.uForce != GalacticAi::kNoForce);
+    }
+    for (unsigned int r = 0; r < w.uRows; ++r)
+    {
+        w.akRows[r].dCurrent -= kEstimate.adBrought[r];
+    }
+    return ContrastMet(w);
+}
+
+float GalacticAiSelect::Get_Linear_Build_Time(const GalacticAiGoals::Goal& kGoal)
+{
+    Object auTypes[GalacticAi::kMaxUnits];
+    std::fill(auTypes, auTypes + GalacticAi::kMaxUnits, kNoType);
+    for (unsigned int i = 0; i < kGoal.kEstimate.uUnits; ++i)
+    {
+        const GalacticAi::Unit& kUnit = kGoal.kEstimate.akUnits[i];
+        if (kUnit.uPick < GalacticAi::kMaxUnits)
+        {
+            auTypes[kUnit.uPick] = kUnit.uType;
+        }
+    }
+    float fTotal = 0.0f;
+    for (Object uType : auTypes)
+    {
+        fTotal = uType != kNoType ? Fround((double)fTotal + FactsOf(uType).fBuild) : fTotal;
+    }
+    return Fround((double)fTotal *
+                  Fround(GalacticAiData::Get_Difficulty_Adjustment(kGoal.iPlayer).dBuildTime));
+}
+
+void GalacticAiSelect::Register_Unit_Survival(int iPlayer, Object uType, bool bSurvived)
+{
+    if (spState && uType < spState->uTypes && GalacticAiData::Plays(iPlayer))
+    {
+        Survival& kSurvival = SurvivalOf(iPlayer, uType);
+        kSurvival.uSurvived += bSurvived ? 1 : 0;
+        ++kSurvival.uTotal;
+    }
+}
+
+float GalacticAiSelect::Get_Survival_Rate(int iPlayer, Object uType)
+{
+    const Survival& kSurvival = SurvivalOf(iPlayer, uType);
+    return kSurvival.uTotal ? Fround((double)kSurvival.uSurvived / kSurvival.uTotal) : 1.0f;
 }
 
 const GalacticAiSelect::Peaks& GalacticAiSelect::GetPeaks()
@@ -1701,7 +1986,7 @@ bool GalacticAiSelect::Company(Object uType)
 
 bool GalacticAiSelect::Ordinary(Object uType)
 {
-    return !FactsOf(uType).bHero;
+    return !FactsOf(uType).bHero && !FactsOf(uType).bLobs;
 }
 
 float GalacticAiSelect::PlainPrice(Object uType)
@@ -1749,16 +2034,79 @@ const GalacticAiSelect::Hold& GalacticAiSelect::HoldOf(unsigned int uObject)
     return spState->akHolds[uObject];
 }
 
-void GalacticAiSelect::Reserve(int iPlayer, unsigned int uGoal, const GalacticAi::Estimate& kEstimate)
+void GalacticAiSelect::Ignore_Reservations(unsigned int uGoal)
 {
     for (Hold& kHold : spState->akHolds)
     {
         kHold.uReserved = kHold.uReserved == uGoal ? kNoGoal : kHold.uReserved;
     }
+    ForEachPlanned(uGoal, [](Planned& kItem) { kItem.bIgnored = true; });
+}
+
+void GalacticAiSelect::Release_Single_Free_Store_Unit(unsigned int uObject)
+{
+    spState->akHolds[uObject].uReserved = kNoGoal;
+}
+
+bool GalacticAiSelect::Test_Free_Store_Units(const GalacticAiGoals::Goal& kGoal)
+{
+    for (unsigned int i = 0; i < kGoal.kEstimate.uUnits; ++i)
+    {
+        const GalacticAi::Unit& kUnit = kGoal.kEstimate.akUnits[i];
+        if (kUnit.iObject < 0 || !Free(kGoal.iPlayer, (unsigned int)kUnit.iObject) ||
+            GalacticSim::ObjectAt((unsigned int)kUnit.iObject).uSerial != kUnit.uSerial)
+        {
+            continue;
+        }
+        const unsigned int uReserved = spState->akHolds[kUnit.iObject].uReserved;
+        if (uReserved != kNoGoal && uReserved != kGoal.uSerial)
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+void GalacticAiSelect::Remove_Potential_Queue_Item(unsigned int uPlanet, GalacticProduction::Domain eDomain,
+                                                   Object uType, unsigned int uGoal)
+{
+    PotentialQueue& q = spState->aakPotential[uPlanet][eDomain];
+    for (unsigned int i = 0; i < q.uCount; ++i)
+    {
+        if (q.pItems[i].uType == uType && q.pItems[i].uGoal == uGoal)
+        {
+            q.pItems[i].uType = kNoType;
+            return;
+        }
+    }
+}
+
+void GalacticAiSelect::Reserve(int iPlayer, unsigned int uGoal, GalacticAi::Estimate& kEstimate)
+{
+    Ignore_Reservations(uGoal);
+    ForEachPlanned(uGoal, [&kEstimate](Planned& kItem) {
+        kItem.bIgnored = false;
+        kItem.uType = kEstimate.bReserved ? kItem.uType : kNoType;
+    });
+    for (unsigned int uPick = 0; !kEstimate.bReserved && uPick < GalacticAi::kMaxUnits; ++uPick)
+    {
+        const GalacticAi::Unit* const pUnits = kEstimate.akUnits;
+        const GalacticAi::Unit* const pEnd = pUnits + kEstimate.uUnits;
+        const GalacticAi::Unit* const pUnit = std::find_if(
+            pUnits, pEnd, [uPick](const GalacticAi::Unit& kUnit) { return kUnit.uPick == uPick; });
+        if (pUnit != pEnd && pUnit->uSite != GalacticAi::kNoSite)
+        {
+            Add_Potential_Queue_Item(
+                spState->aakPotential[pUnit->uSite - 1][DomainOf(FactsOf(pUnit->uType))], pUnit->uType, uGoal);
+        }
+    }
+    kEstimate.bReserved = true;
     for (unsigned int i = 0; i < kEstimate.uUnits; ++i)
     {
         const int iObject = kEstimate.akUnits[i].iObject;
-        if (iObject >= 0 && Free(iPlayer, (unsigned int)iObject) && spState->akHolds[iObject].uReserved == kNoGoal)
+        if (iObject >= 0 && Free(iPlayer, (unsigned int)iObject) &&
+            GalacticSim::ObjectAt((unsigned int)iObject).uSerial == kEstimate.akUnits[i].uSerial &&
+            spState->akHolds[iObject].uReserved == kNoGoal)
         {
             spState->akHolds[iObject].uReserved = uGoal;
         }
@@ -1773,6 +2121,10 @@ void GalacticAiSelect::Assign(unsigned int uObject, unsigned int uGoal, unsigned
 
 void GalacticAiSelect::Release(unsigned int uObject)
 {
+    if (!spState)
+    {
+        return;
+    }
     const Hold kHold = {kNoGoal, kNoGoal, 0, kNoPool};
     spState->akHolds[uObject] = kHold;
 }
@@ -1794,6 +2146,7 @@ bool GalacticAiSelect::Pooled(int iPlayer, unsigned int uObject)
 
 void GalacticAiSelect::ReleaseGoal(unsigned int uGoal)
 {
+    ForEachPlanned(uGoal, [](Planned& kItem) { kItem.uType = kNoType; });
     for (unsigned int i = 0; i < GalacticSim::Objects(); ++i)
     {
         if (spState->akHolds[i].uReserved == uGoal || spState->akHolds[i].uAssigned == uGoal)

@@ -63,6 +63,7 @@ unsigned int SlotFor(unsigned int uObject, unsigned int uPlanet, bool* pbEnabled
 bool Prepare(const GalacticSim::Command& kCommand);
 bool Execute(const GalacticSim::Command& kCommand);
 bool Cancel(const GalacticSim::Command& kCommand);
+bool OnDeployedToPlanet(unsigned int uObject, unsigned int uPlanet);
 unsigned int NextOffer();
 bool OfferLive(int iPlayer, unsigned int uActor, unsigned int uSerial);
 bool Consume(unsigned int uActor, unsigned int uPlanet, float fSeconds = 0.0f, int iKiller = -1,

@@ -6,7 +6,9 @@
 
 #include "EawFL/EawCore.h"
 #include "EawFL/GalacticAiBudget.h"
+#include "EawFL/GalacticAiMoves.h"
 #include "EawFL/GalacticAiReach.h"
+#include "EawFL/GalacticAiRoutes.h"
 #include "EawFL/GalacticAiSelect.h"
 #include "EawFL/GalacticAutoResolve.h"
 #include "EawFL/GalacticClock.h"
@@ -14,8 +16,10 @@
 #include "EawFL/GalacticFleets.h"
 #include "EawFL/GalacticRandom.h"
 #include "EawFL/GalacticSim.h"
+#include "EawFL/InvasionBlockStatus.h"
 #include "EawFL/JsMath.h"
 
+using GalacticAiBuild::Get_Production_Seconds_Left;
 using GalacticAiBuild::kMaxTasks;
 using GalacticAiBuild::State;
 using GalacticAiBuild::Task;
@@ -26,10 +30,20 @@ using JsMath::Fround;
 
 namespace
 {
+struct Force
+{
+    unsigned int uGoal;
+    unsigned int uForce;
+    unsigned int uFleet;
+    unsigned int uSerial;
+};
+
 struct Ledger
 {
     Task akTasks[kMaxTasks];
     unsigned int uTasks;
+    Force akForces[kMaxTasks];
+    unsigned int uForces;
     unsigned int uSerial;
     unsigned int uOrder;
     bool bFull;
@@ -40,6 +54,7 @@ struct Stamp
 {
     bool bStarted;
     unsigned int uFrame;
+    float fQueued;
 };
 
 struct Site
@@ -60,6 +75,12 @@ struct Salvage
 };
 
 const unsigned int kTurnFrames = GalacticClock::kLogicFps;
+const float kServiceSeconds = 0.1f;
+
+const char* const kapcEvents[GalacticAiBuild::kEvents] = {
+    "Production_Failed",     "No_Units_Remaining",  "Space_Conflict_Begin", "Space_Conflict_End",
+    "Ground_Conflict_Begin", "Ground_Conflict_End", "Unit_Destroyed",       "Fleet_Destoyed",
+    "Original_Target_Destroyed", "Original_Target_Owner_Changed"};
 
 Ledger* spLedgers;
 Stamp saaStamps[FocCampaign::kMaxPlanets][GalacticProduction::kDomains];
@@ -72,6 +93,18 @@ Ledger* Of(int iPlayer)
 bool Ended(const Task& t)
 {
     return t.eState == GalacticAiBuild::kDone || t.eState == GalacticAiBuild::kFailed;
+}
+
+bool Staging(const Task& t)
+{
+    return t.eState >= GalacticAiBuild::BUILD_STATE_WAIT_FOR_SYNC_MOVE &&
+           t.eState <= GalacticAiBuild::BUILD_STATE_READY_TO_MERGE;
+}
+
+State FirstStage(const Task& t)
+{
+    return t.bSynchronized ? GalacticAiBuild::BUILD_STATE_WAIT_FOR_SYNC_MOVE
+                           : GalacticAiBuild::BUILD_STATE_PRE_PATH_SEPERATE;
 }
 
 void Enter(Task& t, State eState)
@@ -127,15 +160,10 @@ const Entry* EntryOf(const Task& t, unsigned int* puIndex)
     return 0;
 }
 
-void Signal(unsigned int uGoal, unsigned int uForce, GalacticAiBuild::Event eEvent, FocDatabase::Object uType)
+void TellNow(unsigned int uGoal, unsigned int uForce, GalacticAiBuild::Event eEvent, FocDatabase::Object uType)
 {
-    EawLog("galactic ai goal %u force %u: %s %s", uGoal, uForce,
-           eEvent == GalacticAiBuild::kProductionFailed ? "Production_Failed" : "No_Units_Remaining",
-           uType != FocDatabase::kNone ? FocDatabase::Name(uType) : "");
-    if (GalacticAi::ActiveHooks() && GalacticAi::ActiveHooks()->pfnSignal)
-    {
-        GalacticAi::ActiveHooks()->pfnSignal(uGoal, uForce, eEvent, uType);
-    }
+    const GalacticAi::Signal kSignal = {uGoal, uForce, (unsigned int)eEvent, uType, -1, -1};
+    GalacticAi::Tell(kSignal);
 }
 
 bool Lists(const Ledger& l, unsigned int uGoal, unsigned int uForce, bool bOrdinary)
@@ -152,12 +180,12 @@ bool Lists(const Ledger& l, unsigned int uGoal, unsigned int uForce, bool bOrdin
     return false;
 }
 
-void TakeOut(const Ledger& l, Task& t, bool bOrdinary)
+void TakeOut(const Ledger& l, Task& t)
 {
     t.bListed = false;
-    if (!Lists(l, t.uGoal, t.uForce, bOrdinary))
+    if (!Lists(l, t.uGoal, t.uForce, false))
     {
-        Signal(t.uGoal, t.uForce, GalacticAiBuild::kNoUnitsRemaining, FocDatabase::kNone);
+        TellNow(t.uGoal, t.uForce, GalacticAiBuild::kNoUnitsRemaining, FocDatabase::kNone);
     }
 }
 
@@ -166,24 +194,98 @@ void Fail(Ledger& l, Task& t)
     ++l.kTally.uFailed;
     Enter(t, GalacticAiBuild::kFailed);
     t.uUntil = 0;
-    Signal(t.uGoal, t.uForce, GalacticAiBuild::kProductionFailed, t.uType);
-    TakeOut(l, t, false);
+    TellNow(t.uGoal, t.uForce, GalacticAiBuild::kProductionFailed, t.uType);
+    TakeOut(l, t);
 }
 
-void Lose(Ledger& l, Task& t)
+unsigned int SerialOf(int iObject)
 {
-    if (GalacticAiSelect::HoldOf((unsigned int)t.iObject).uAssigned == t.uGoal)
+    return iObject >= 0 ? GalacticSim::ObjectAt((unsigned int)iObject).uSerial : 0;
+}
+
+void Attach(Task& t, int iObject)
+{
+    t.iObject = iObject;
+    t.uObjectSerial = SerialOf(iObject);
+}
+
+bool Has(const Task& t)
+{
+    return t.iObject >= 0 && SerialOf(t.iObject) == t.uObjectSerial;
+}
+
+bool Lost(const Task& t, int iPlayer)
+{
+    return t.iObject >= 0 && (!Has(t) || !GalacticSim::ObjectAt((unsigned int)t.iObject).bAlive ||
+                              GalacticSim::ObjectAt((unsigned int)t.iObject).iOwner != iPlayer);
+}
+
+void Lose(Task& t)
+{
+    if (Has(t) && GalacticAiSelect::HoldOf((unsigned int)t.iObject).uAssigned == t.uGoal)
     {
         GalacticAiSelect::Release((unsigned int)t.iObject);
     }
     t.iObject = -1;
-    if (t.bJoined)
+}
+
+bool Discharge(Ledger& l, unsigned int uGoal, unsigned int uForce)
+{
+    bool bMembers = false;
+    for (unsigned int i = 0; i < l.uTasks; ++i)
     {
-        t.bJoined = false;
-        TakeOut(l, t, true);
-        return;
+        Task& t = l.akTasks[i];
+        if (t.uGoal == uGoal && t.uForce == uForce && t.bJoined)
+        {
+            if (Has(t))
+            {
+                GalacticAiSelect::Release((unsigned int)t.iObject);
+            }
+            GalacticAiGoals::Remove_Unit(t.uGoal, t.iObject, t.uObjectSerial);
+            bMembers = true;
+            t.iObject = -1;
+            t.bJoined = false;
+            t.bListed = false;
+        }
     }
-    Fail(l, t);
+    return bMembers;
+}
+
+bool Sails(const Force& f)
+{
+    return f.uFleet < GalacticFleets::Count() && GalacticFleets::At(f.uFleet).bAlive &&
+           GalacticFleets::At(f.uFleet).uSerial == f.uSerial;
+}
+
+void Join(Ledger& l, unsigned int uGoal, unsigned int uForce)
+{
+    Force* f = std::find_if(l.akForces, l.akForces + l.uForces,
+                            [&](const Force& k) { return k.uGoal == uGoal && k.uForce == uForce; });
+    if (f == l.akForces + l.uForces)
+    {
+        if (l.uForces == kMaxTasks)
+        {
+            return;
+        }
+        const Force kForce = {uGoal, uForce, GalacticFleets::kNoFleet, 0};
+        *f = kForce;
+        ++l.uForces;
+    }
+    int iFirst = -1;
+    bool bKept = false;
+    for (unsigned int i = 0; i < l.uTasks; ++i)
+    {
+        const Task& t = l.akTasks[i];
+        const bool bHere = t.uGoal == uGoal && t.uForce == uForce && t.bJoined && Has(t);
+        const int iFleet = bHere ? GalacticFleets::FleetOf((unsigned int)t.iObject) : -1;
+        iFirst = iFirst < 0 ? iFleet : iFirst;
+        bKept = bKept || (iFleet >= 0 && (unsigned int)iFleet == f->uFleet && Sails(*f));
+    }
+    if (!bKept)
+    {
+        f->uFleet = iFirst >= 0 ? (unsigned int)iFirst : GalacticFleets::kNoFleet;
+        f->uSerial = iFirst >= 0 ? GalacticFleets::At((unsigned int)iFirst).uSerial : 0;
+    }
 }
 
 void Allocate(int iPlayer, Task& t)
@@ -210,7 +312,8 @@ void CountShips(const Ledger& l, const Goal& kGoal, Task& t, unsigned int* puPre
         for (unsigned int j = 0; !bSeen && j < l.uTasks; ++j)
         {
             const Task& kOther = l.akTasks[j];
-            bSeen = kOther.uGoal == t.uGoal && kOther.bArrived && kOther.iChosen == kUnit.iObject;
+            bSeen = kOther.uGoal == t.uGoal && kOther.bArrived && kOther.iChosen == kUnit.iObject &&
+                    kOther.uChosenSerial == kUnit.uSerial;
         }
         if (bSeen)
         {
@@ -218,7 +321,7 @@ void CountShips(const Ledger& l, const Goal& kGoal, Task& t, unsigned int* puPre
         }
         const unsigned int uObject = (unsigned int)kUnit.iObject;
         const GalacticSim::SimObject& kObject = GalacticSim::ObjectAt(uObject);
-        if (!kObject.bAlive || kObject.iOwner != kGoal.iPlayer)
+        if (!kObject.bAlive || kObject.uSerial != kUnit.uSerial || kObject.iOwner != kGoal.iPlayer)
         {
             ++*puGone;
         }
@@ -252,12 +355,21 @@ Offer Take(Ledger& l, const Goal& kGoal, Task& t)
             eOffer = kWaits;
             continue;
         }
-        GalacticAiSelect::Assign(i, t.uGoal, t.uForce);
-        t.iObject = (int)i;
-        t.iChosen = (int)i;
+        Attach(t, (int)i);
+        t.iChosen = t.iObject;
+        t.uChosenSerial = t.uObjectSerial;
         t.bArrived = true;
-        t.bJoined = t.iStage < 0;
-        Enter(t, GalacticAiBuild::kDone);
+        Enter(t, t.iStage < 0 ? GalacticAiBuild::kDone : FirstStage(t));
+        if (t.iStage < 0)
+        {
+            GalacticAiGoals::Remove_Unit(t.uGoal, t.iObject, t.uObjectSerial);
+            GalacticAiSelect::Release_Single_Free_Store_Unit(i);
+            t.iObject = -1;
+        }
+        else
+        {
+            GalacticAiSelect::Assign(i, t.uGoal, t.uForce);
+        }
         for (unsigned int j = 0; j < l.uTasks; ++j)
         {
             Task& kOther = l.akTasks[j];
@@ -299,14 +411,23 @@ void Finish(Ledger& l, Task& t)
         return;
     }
     ++l.kTally.uFinished;
-    Enter(t, GalacticAiBuild::kDone);
     const unsigned int uObject = (unsigned int)t.iObject;
     const bool bClaimed = t.iObject >= 0 && GalacticAiSelect::HoldOf(uObject).uAssigned == t.uGoal;
+    Enter(t, bClaimed && t.iStage >= 0 ? FirstStage(t) : GalacticAiBuild::kDone);
     if (bClaimed && t.iStage < 0)
     {
         GalacticAiSelect::Release(uObject);
     }
     t.iObject = bClaimed && t.iStage >= 0 ? t.iObject : -1;
+}
+
+GalacticAiData::Reach ReachOf(const Task& t)
+{
+    const GalacticAiData::Reach ePlain =
+        t.iStage >= 0 ? GalacticAiData::kReachFriendlyOnly : GalacticAiData::kReachEnemyDestination;
+    return GalacticProduction::IsStealth(t.uType) ? GalacticAiData::kReachAny
+           : t.bSynchronized                      ? GalacticAiData::kReachEnemyUndefended
+                                                  : ePlain;
 }
 
 bool Reaches(int iPlayer, const Task& t, const Goal& kGoal, unsigned int uPlanet)
@@ -316,12 +437,8 @@ bool Reaches(int iPlayer, const Task& t, const Goal& kGoal, unsigned int uPlanet
     {
         return true;
     }
-    GalacticAiData::Reach eReach =
-        t.iStage >= 0 ? GalacticAiData::kReachFriendlyOnly : GalacticAiData::kReachEnemyDestination;
-    eReach = t.bSynchronized ? GalacticAiData::kReachEnemyUndefended : eReach;
-    eReach = GalacticProduction::IsStealth(t.uType) ? GalacticAiData::kReachAny : eReach;
     const unsigned short* pusSites = 0;
-    const unsigned int uSites = GalacticAiReach::Sites(iPlayer, (unsigned int)iTo, eReach, &pusSites);
+    const unsigned int uSites = GalacticAiReach::Sites(iPlayer, (unsigned int)iTo, ReachOf(t), &pusSites);
     return std::find(pusSites, pusSites + uSites, (unsigned short)uPlanet) != pusSites + uSites;
 }
 
@@ -353,6 +470,12 @@ bool SiteAt(int iPlayer, const Task& t, const Goal& kGoal, unsigned int uPlanet,
     return true;
 }
 
+float SpareSeconds(const Goal& kGoal, unsigned int uNow, float fBuild)
+{
+    const float fAge = Fround((double)(uNow - kGoal.uProposed) / GalacticClock::kLogicFps);
+    return Fround((double)Fround((double)kGoal.kEstimate.fSeconds - fAge) - fBuild);
+}
+
 struct Turn
 {
     Ledger& l;
@@ -360,6 +483,7 @@ struct Turn
     unsigned int uPlanet;
     Domain eDomain;
     unsigned int uNow;
+    unsigned int uMode;
     float fQueued;
 
     float Wait(const Task& t) const
@@ -411,7 +535,7 @@ void ServiceHeld(Turn& r)
         {
             Fail(r.l, t);
         }
-        else if (!bSite || (!bForced && (t.uUntil <= r.uNow || r.Wait(t) < r.fQueued)))
+        else if (!bSite || (!bForced && (t.uUntil <= r.uMode || r.Wait(t) < r.fQueued)))
         {
             ToEnd(r.l, t);
         }
@@ -442,7 +566,7 @@ void TakeIn(Turn& r)
         (unsigned int)JsMath::ClampedInt(Fround(GalacticAiData::ReservationSeconds() * GalacticClock::kLogicFps));
     t.iPlanet = (int)r.uPlanet;
     t.uOrder = ++r.l.uOrder;
-    t.uUntil = r.uNow + std::max(uReserved, 1u);
+    t.uUntil = r.uMode + std::max(uReserved, 1u);
     Enter(t, GalacticAiBuild::kQueued);
     if (bSite)
     {
@@ -508,8 +632,7 @@ void StartBuild(Turn& r)
         {
             continue;
         }
-        const float fAge = Fround((double)(r.uNow - pGoal->uProposed) / GalacticClock::kLogicFps);
-        const float fSpare = Fround((double)Fround((double)pGoal->kEstimate.fSeconds - fAge) - kSite.fBuild);
+        const float fSpare = SpareSeconds(*pGoal, r.uNow, kSite.fBuild);
         if (!pBest || fSpare < fBest)
         {
             pBest = &t;
@@ -521,11 +644,12 @@ void StartBuild(Turn& r)
     {
         return;
     }
-    if (GalacticSim::Objects() == GalacticSim::kMaxObjects && NeedsObject(pBest->uType))
+    if (!GalacticSim::ObjectRoom() && NeedsObject(pBest->uType))
     {
         Fail(r.l, *pBest);
         return;
     }
+    GalacticAiSelect::Remove_Potential_Queue_Item(r.uPlanet, r.eDomain, pBest->uType, pBest->uGoal);
     if (!GalacticProduction::Buy(r.iPlayer, r.uPlanet, r.eDomain, pBest->uType, &uEntry))
     {
         ToEnd(r.l, *pBest);
@@ -538,31 +662,50 @@ void StartBuild(Turn& r)
     GalacticAiBudget::Mark(r.iPlayer, pBest->uGoal, GalacticAiSelect::PlainPrice(pBest->uType));
 }
 
+float Get_Estimated_Queue_Time(Ledger& l, const Goal& kGoal, const Task& t, unsigned int uPlanet, float fBuild)
+{
+    const Domain eDomain = DomainOf(t);
+    const unsigned int uNow = GalacticClock::SyncFrame();
+    Turn kTurn = {l, kGoal.iPlayer, uPlanet, eDomain, uNow, GalacticClock::ModeFrame(),
+                  Get_Production_Seconds_Left(uPlanet, eDomain)};
+    const float fSpare = SpareSeconds(kGoal, uNow, fBuild);
+    unsigned short aus[kMaxTasks];
+    const unsigned int uCount = kTurn.Held(aus);
+    for (unsigned int i = 0; i < uCount; ++i)
+    {
+        const Task& kOther = l.akTasks[aus[i]];
+        const Goal* const pGoal = GalacticAiGoals::Find(kOther.uGoal);
+        Site kSite = {};
+        kSite.fBuild = GalacticProduction::Seconds(kGoal.iPlayer, uPlanet, kOther.uType);
+        if (pGoal && SpareSeconds(*pGoal, uNow, kSite.fBuild) <= fSpare)
+        {
+            kTurn.Add(kOther, kSite);
+        }
+    }
+    return kTurn.fQueued;
+}
+
 void TakeTurn(Ledger& l, int iPlayer, unsigned int uPlanet, Domain eDomain)
 {
     Stamp& kStamp = saaStamps[uPlanet][eDomain];
-    const unsigned int uNow = GalacticClock::SyncFrame();
+    const unsigned int uMode = GalacticClock::ModeFrame();
     if (!kStamp.bStarted)
     {
         kStamp.bStarted = true;
-        kStamp.uFrame = uNow - (unsigned int)GalacticRandom::Integer(1, (int)kTurnFrames);
+        kStamp.uFrame = uMode - (unsigned int)GalacticRandom::Integer(1, (int)kTurnFrames);
     }
-    if (uNow - kStamp.uFrame <= kTurnFrames)
+    if (uMode - kStamp.uFrame <= kTurnFrames)
     {
         return;
     }
-    kStamp.uFrame = uNow;
-    Turn kTurn = {l, iPlayer, uPlanet, eDomain, uNow, 0.0f};
-    unsigned int uCount = 0;
-    const Entry* const pQueue = GalacticProduction::Queue(uPlanet, eDomain, &uCount);
-    for (unsigned int i = 0; i < uCount; ++i)
-    {
-        kTurn.fQueued = Fround((double)kTurn.fQueued + pQueue[i].fLast);
-    }
+    kStamp.uFrame = uMode;
+    Turn kTurn = {l, iPlayer, uPlanet, eDomain, GalacticClock::SyncFrame(), uMode,
+                  Get_Production_Seconds_Left(uPlanet, eDomain)};
     ServiceHeld(kTurn);
     TakeIn(kTurn);
+    kStamp.fQueued = kTurn.fQueued;
     Bid(kTurn);
-    if (!uCount)
+    if (GalacticProduction::QueuedCount(uPlanet, eDomain) == 0)
     {
         StartBuild(kTurn);
     }
@@ -570,16 +713,17 @@ void TakeTurn(Ledger& l, int iPlayer, unsigned int uPlanet, Domain eDomain)
 
 void ServiceTask(Ledger& l, int iPlayer, Task& t)
 {
-    if (t.iObject >= 0)
+    if (Lost(t, iPlayer))
     {
-        const GalacticSim::SimObject& kObject = GalacticSim::ObjectAt((unsigned int)t.iObject);
-        if (!kObject.bAlive || kObject.iOwner != iPlayer)
+        if (!t.bJoined)
         {
-            Lose(l, t);
-            return;
+            Lose(t);
+            Fail(l, t);
         }
+        return;
     }
-    const Goal* const pGoal = Ended(t) || t.eState == GalacticAiBuild::kListed ? 0 : GalacticAiGoals::Find(t.uGoal);
+    const bool bOpen = !Ended(t) && !Staging(t) && t.eState != GalacticAiBuild::kListed;
+    const Goal* const pGoal = bOpen ? GalacticAiGoals::Find(t.uGoal) : 0;
     if (!pGoal)
     {
         return;
@@ -624,11 +768,235 @@ void ServiceTask(Ledger& l, int iPlayer, Task& t)
     }
 }
 
+bool SameForce(const Task& a, const Task& b)
+{
+    return a.uGoal == b.uGoal && a.uForce == b.uForce;
+}
+
+bool Test_All_Tasks_Waiting(const Ledger& l, const Task& t, State eState)
+{
+    for (unsigned int i = 0; i < l.uTasks; ++i)
+    {
+        const Task& kOther = l.akTasks[i];
+        if (SameForce(kOther, t) && kOther.eState != GalacticAiBuild::kListed && kOther.eState < eState)
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+void Halt(Task& t)
+{
+    GalacticAiMoves::Drop(t.uMove);
+    t.uMove = 0;
+}
+
+void FailStage(Ledger& l, Task& t)
+{
+    Halt(t);
+    if (!t.bJoined)
+    {
+        Lose(t);
+    }
+    Fail(l, t);
+}
+
+bool Travels(const Task& t)
+{
+    const int iFleet = GalacticFleets::FleetOf((unsigned int)t.iObject);
+    return iFleet >= 0 && GalacticFleets::At((unsigned int)iFleet).bOnLeg;
+}
+
+unsigned int PlaceOf(const Task& t)
+{
+    return Travels(t) ? GalacticFleets::At((unsigned int)GalacticFleets::FleetOf((unsigned int)t.iObject)).uTo
+                      : GalacticSim::ObjectAt((unsigned int)t.iObject).uPlanet;
+}
+
+bool Calculate_Time_To_Stage(int iPlayer, const Task& t, float* pfSeconds)
+{
+    const unsigned int uFrom = PlaceOf(t);
+    const float fSpeed = Fround((double)GalacticAiSelect::JumpSpeed(t.uType, iPlayer) *
+                                FocDatabase::GetFloat(FocDatabase::TheConstants(), "Object_Max_Speed_Multiplier_Galactic", 1.0f));
+    if (uFrom >= GalacticSim::Planets() || !JsMath::Finite(fSpeed) || fSpeed <= 0.0f)
+    {
+        return false;
+    }
+    *pfSeconds =
+        Fround((double)GalacticAiRoutes::Find(iPlayer, uFrom, (unsigned int)t.iStage).fDistance / fSpeed);
+    return true;
+}
+
+void Update_Max_All_Builds_Time_To_Stage(Ledger& l, int iPlayer, const Task& kFirst)
+{
+    const unsigned int uGoal = kFirst.uGoal;
+    const unsigned int uForce = kFirst.uForce;
+    const auto fnWaits = [&](const Task& t) {
+        return t.uGoal == uGoal && t.uForce == uForce && t.iObject >= 0 &&
+               t.eState == GalacticAiBuild::BUILD_STATE_WAIT_FOR_SYNC_MOVE;
+    };
+    float fLongest = 0.0f;
+    for (unsigned int i = 0; i < l.uTasks; ++i)
+    {
+        Task& t = l.akTasks[i];
+        if (!fnWaits(t))
+        {
+            continue;
+        }
+        if (Calculate_Time_To_Stage(iPlayer, t, &t.fTravel))
+        {
+            fLongest = std::max(fLongest, t.fTravel);
+        }
+        else
+        {
+            FailStage(l, t);
+        }
+    }
+    for (unsigned int i = 0; i < l.uTasks; ++i)
+    {
+        Task& t = l.akTasks[i];
+        if (fnWaits(t))
+        {
+            t.fRemaining = fLongest;
+            Enter(t, GalacticAiBuild::BUILD_STATE_SYNC_MOVE_COUNTDOWN);
+        }
+    }
+}
+
+bool Lift(int iPlayer, const Task& t)
+{
+    const unsigned int uObject = (unsigned int)t.iObject;
+    return (GalacticFleets::FleetOf(uObject) >= 0 || !GalacticFleets::Is_Planet_Under_Blockade(PlaceOf(t))) &&
+           GalacticFleets::Single(iPlayer, uObject) >= 0;
+}
+
+bool Do_Pre_Path_Seperate(Ledger& l, int iPlayer, Task& t)
+{
+    const bool bLanded = GalacticFleets::FleetOf((unsigned int)t.iObject) < 0;
+    if (Travels(t))
+    {
+        return false;
+    }
+    if (!(bLanded && PlaceOf(t) == (unsigned int)t.iStage) && !Lift(iPlayer, t))
+    {
+        FailStage(l, t);
+        return false;
+    }
+    if (!t.bJoined)
+    {
+        t.bJoined = true;
+        Join(l, t.uGoal, t.uForce);
+    }
+    Enter(t, GalacticAiBuild::BUILD_STATE_PATHING_DEST);
+    return true;
+}
+
+void Settle(int iPlayer, const Task& t)
+{
+    const unsigned int uObject = (unsigned int)t.iObject;
+    const unsigned int uStage = (unsigned int)t.iStage;
+    const int iFleet = GalacticFleets::FleetOf(uObject);
+    if (iFleet >= 0 && GalacticFleets::Transport(uObject) &&
+        GalacticFleets::Allied(iPlayer, GalacticSim::Planet(uStage).iOwner) && GalacticFleets::SurfaceOpen(uStage) &&
+        GalacticFleets::Landed(uStage) < GalacticFleets::GroundCapacity() &&
+        GalacticFleets::LandObject((unsigned int)iFleet, uObject, uStage))
+    {
+        GalacticFleets::Sweep();
+    }
+}
+
+bool Path_To_Dest(Ledger& l, int iPlayer, Task& t)
+{
+    const bool bLanded = GalacticFleets::FleetOf((unsigned int)t.iObject) < 0;
+    if (!t.uMove)
+    {
+        if (Travels(t))
+        {
+            return false;
+        }
+        if (bLanded || PlaceOf(t) == (unsigned int)t.iStage)
+        {
+            Enter(t, PlaceOf(t) == (unsigned int)t.iStage ? GalacticAiBuild::BUILD_STATE_WAIT_FOR_ALL
+                                                          : GalacticAiBuild::BUILD_STATE_PRE_PATH_SEPERATE);
+            return true;
+        }
+        t.uMove = GalacticAiMoves::Order(iPlayer, (unsigned int)GalacticFleets::FleetOf((unsigned int)t.iObject),
+                                         (unsigned int)t.iStage, ReachOf(t), t.uGoal, t.uForce, t.uSerial);
+    }
+    const GalacticAiMoves::Block* const pBlock = GalacticAiMoves::Find(t.uMove);
+    if (pBlock && !pBlock->bFinished)
+    {
+        return false;
+    }
+    Halt(t);
+    if (Travels(t) || PlaceOf(t) != (unsigned int)t.iStage)
+    {
+        t.bSynchronized ? Enter(t, GalacticAiBuild::kDone) : FailStage(l, t);
+        return false;
+    }
+    Settle(iPlayer, t);
+    Enter(t, GalacticAiBuild::BUILD_STATE_WAIT_FOR_ALL);
+    return true;
+}
+
+bool States(Ledger& l, int iPlayer, Task& t)
+{
+    if (t.iObject < 0)
+    {
+        Halt(t);
+        Enter(t, GalacticAiBuild::kDone);
+        return false;
+    }
+    if (t.eState == GalacticAiBuild::BUILD_STATE_SYNC_MOVE_COUNTDOWN)
+    {
+        if (t.uEntered != GalacticClock::SyncFrame())
+        {
+            t.fRemaining = Fround((double)t.fRemaining - kServiceSeconds);
+            t.eState = t.fTravel >= t.fRemaining ? GalacticAiBuild::BUILD_STATE_PRE_PATH_SEPERATE : t.eState;
+        }
+        return t.eState == GalacticAiBuild::BUILD_STATE_PRE_PATH_SEPERATE;
+    }
+    if (t.eState == GalacticAiBuild::BUILD_STATE_PRE_PATH_SEPERATE)
+    {
+        return Do_Pre_Path_Seperate(l, iPlayer, t);
+    }
+    if (t.eState == GalacticAiBuild::BUILD_STATE_PATHING_DEST)
+    {
+        return Path_To_Dest(l, iPlayer, t);
+    }
+    if (!Test_All_Tasks_Waiting(l, t, t.eState))
+    {
+        return false;
+    }
+    if (t.eState == GalacticAiBuild::BUILD_STATE_WAIT_FOR_SYNC_MOVE)
+    {
+        Update_Max_All_Builds_Time_To_Stage(l, iPlayer, t);
+        return false;
+    }
+    if (t.eState == GalacticAiBuild::BUILD_STATE_READY_TO_MERGE)
+    {
+        GalacticAiBuild::Form_Units(t.uGoal, t.uForce);
+        Enter(t, GalacticAiBuild::kDone);
+        return false;
+    }
+    if (GalacticFleets::FleetOf((unsigned int)t.iObject) < 0 && !Lift(iPlayer, t))
+    {
+        FailStage(l, t);
+        return false;
+    }
+    Enter(t, GalacticAiBuild::BUILD_STATE_READY_TO_MERGE);
+    return true;
+}
+
 void Remove(Ledger& l, unsigned int uGoal)
 {
     Task* const pEnd = std::remove_if(l.akTasks, l.akTasks + l.uTasks,
                                       [&](const Task& t) { return t.uGoal == uGoal && !t.uEntry; });
     l.uTasks = (unsigned int)(pEnd - l.akTasks);
+    Force* const pLast =
+        std::remove_if(l.akForces, l.akForces + l.uForces, [&](const Force& f) { return f.uGoal == uGoal; });
+    l.uForces = (unsigned int)(pLast - l.akForces);
 }
 
 float PickSalvage(Ledger& l, const Goal& kGoal)
@@ -684,6 +1052,68 @@ void GalacticAiBuild::End()
     spLedgers = 0;
 }
 
+const char* GalacticAiBuild::EventName(unsigned int uEvent)
+{
+    return uEvent < kEvents ? kapcEvents[uEvent] : "";
+}
+
+void GalacticAiBuild::Losses()
+{
+    for (unsigned int p = 0; spLedgers && p < GalacticSim::Players(); ++p)
+    {
+        Ledger& l = spLedgers[p];
+        for (unsigned int i = 0; i < l.uTasks; ++i)
+        {
+            Task& t = l.akTasks[i];
+            if (!t.bJoined || !Lost(t, (int)p))
+            {
+                continue;
+            }
+            Lose(t);
+            t.bJoined = false;
+            t.bListed = false;
+            TellNow(t.uGoal, t.uForce, kUnitDestroyed, t.uType);
+            if (!Lists(l, t.uGoal, t.uForce, true))
+            {
+                TellNow(t.uGoal, t.uForce, kNoUnitsRemaining, FocDatabase::kNone);
+            }
+        }
+        for (unsigned int i = 0; i < l.uForces; ++i)
+        {
+            const Force& f = l.akForces[i];
+            if (f.uFleet != GalacticFleets::kNoFleet && !Sails(f))
+            {
+                TellNow(f.uGoal, f.uForce, kFleetDestroyed, FocDatabase::kNone);
+                Join(l, f.uGoal, f.uForce);
+            }
+        }
+    }
+}
+
+void GalacticAiBuild::Retreated(unsigned int uFleet)
+{
+    for (unsigned int p = 0; spLedgers && p < GalacticSim::Players(); ++p)
+    {
+        for (unsigned int i = 0; i < spLedgers[p].uForces; ++i)
+        {
+            const Force& f = spLedgers[p].akForces[i];
+            if (f.uFleet == uFleet && Sails(f) && Discharge(spLedgers[p], f.uGoal, f.uForce))
+            {
+                TellNow(f.uGoal, f.uForce, kNoUnitsRemaining, FocDatabase::kNone);
+            }
+        }
+        for (unsigned int i = 0; i < spLedgers[p].uTasks; ++i)
+        {
+            Task& t = spLedgers[p].akTasks[i];
+            if (Staging(t) && !t.bJoined && t.iChosen < 0 && Has(t) &&
+                GalacticFleets::FleetOf((unsigned int)t.iObject) == (int)uFleet)
+            {
+                FailStage(spLedgers[p], t);
+            }
+        }
+    }
+}
+
 bool GalacticAiBuild::Open(const Goal& kGoal)
 {
     Ledger* const pLedger = Of(kGoal.iPlayer);
@@ -718,6 +1148,7 @@ bool GalacticAiBuild::Open(const Goal& kGoal)
         t.uType = kUnit.uType;
         t.bListed = true;
         t.iChosen = kUnit.iObject;
+        t.uChosenSerial = kUnit.uSerial;
         t.iChances = -1;
         t.iStage = -1;
         t.iPlanet = -1;
@@ -739,7 +1170,7 @@ float GalacticAiBuild::Close(const Goal& kGoal)
         Task& t = pLedger->akTasks[i];
         if (t.uGoal == kGoal.uSerial)
         {
-            if (t.iObject >= 0 && !Ended(t))
+            if (Has(t) && !Ended(t))
             {
                 GalacticAiSelect::Release((unsigned int)t.iObject);
             }
@@ -749,6 +1180,8 @@ float GalacticAiBuild::Close(const Goal& kGoal)
         }
     }
     Remove(*pLedger, kGoal.uSerial);
+    GalacticAiMoves::Close(kGoal.uSerial);
+    InvasionBlockStatus::Close(kGoal.uSerial);
     for (unsigned int i = 0; i < GalacticSim::Objects(); ++i)
     {
         if (GalacticAiSelect::HoldOf(i).uAssigned == kGoal.uSerial)
@@ -758,6 +1191,49 @@ float GalacticAiBuild::Close(const Goal& kGoal)
     }
     GalacticAiSelect::ReleaseGoal(kGoal.uSerial);
     return fKept;
+}
+
+float GalacticAiBuild::Get_Production_Seconds_Left(unsigned int uPlanet, Domain eDomain)
+{
+    unsigned int uCount = 0;
+    const Entry* const pQueue = GalacticProduction::Queue(uPlanet, eDomain, &uCount);
+    float fSeconds = 0.0f;
+    for (unsigned int i = 0; i < uCount; ++i)
+    {
+        fSeconds = Fround((double)fSeconds + pQueue[i].fLast);
+    }
+    return fSeconds;
+}
+
+float GalacticAiBuild::Queue_Time(unsigned int uPlanet, Domain eDomain)
+{
+    return saaStamps[uPlanet][eDomain].fQueued;
+}
+
+float GalacticAiBuild::Estimate_Remaining_Build_Time(const Goal& kGoal)
+{
+    Ledger* const pLedger = Of(kGoal.iPlayer);
+    float fPlaced = 0.0f;
+    float fUnplaced = 0.0f;
+    for (unsigned int i = 0; pLedger && i < pLedger->uTasks; ++i)
+    {
+        const Task& t = pLedger->akTasks[i];
+        if (t.uGoal != kGoal.uSerial || (t.eState != kLooking && t.eState != kWaiting && t.eState != kQueued))
+        {
+            continue;
+        }
+        const int iForced = ForcedPlanet(t, kGoal);
+        const int iPlanet = iForced >= 0 ? iForced : t.iPlanet;
+        if (iPlanet < 0)
+        {
+            fUnplaced = std::max(fUnplaced, GalacticProduction::PlainSeconds(t.uType));
+            continue;
+        }
+        const float fBuild = GalacticProduction::Seconds(kGoal.iPlayer, (unsigned int)iPlanet, t.uType);
+        const float fQueue = Get_Estimated_Queue_Time(*pLedger, kGoal, t, (unsigned int)iPlanet, fBuild);
+        fPlaced = std::max(fPlaced, Fround((double)fQueue + fBuild));
+    }
+    return Fround((double)fUnplaced + fPlaced);
 }
 
 bool GalacticAiBuild::Produce(unsigned int uGoal, unsigned int uForce, int iStage, bool bSynchronized)
@@ -817,10 +1293,15 @@ bool GalacticAiBuild::Conjure(unsigned int uGoal, unsigned int uForce, unsigned 
             continue;
         }
         bPlaced = true;
+        const int iFleet = iObject >= 0 ? GalacticFleets::FleetOf((unsigned int)iObject) : -1;
+        if (iFleet >= 0)
+        {
+            GalacticFleets::Set_Presence_Cancels_Starbase_Production((unsigned int)iFleet, false);
+        }
         Enter(t, kDone);
         if (iObject >= 0 && GalacticAiSelect::Free(iPlayer, (unsigned int)iObject))
         {
-            t.iObject = iObject;
+            Attach(t, iObject);
             t.bArrived = true;
             t.bJoined = true;
             GalacticAiSelect::Assign((unsigned int)iObject, uGoal, uForce);
@@ -829,11 +1310,13 @@ bool GalacticAiBuild::Conjure(unsigned int uGoal, unsigned int uForce, unsigned 
     if (bPlaced)
     {
         GalacticFleets::Relink(uPlanet, iPlayer);
+        Join(*pLedger, uGoal, uForce);
     }
     return bPlaced;
 }
 
-unsigned int GalacticAiBuild::Members(unsigned int uGoal, unsigned int uForce, unsigned int* puOut, unsigned int uMax)
+unsigned int GalacticAiBuild::Members(unsigned int uGoal, unsigned int uForce, unsigned int* puOut, unsigned int uMax,
+                                      bool bJoined)
 {
     const Goal* const pGoal = GalacticAiGoals::Find(uGoal);
     const Ledger* const pLedger = pGoal ? Of(pGoal->iPlayer) : 0;
@@ -841,13 +1324,57 @@ unsigned int GalacticAiBuild::Members(unsigned int uGoal, unsigned int uForce, u
     for (unsigned int i = 0; pLedger && i < pLedger->uTasks && uCount < uMax; ++i)
     {
         const Task& t = pLedger->akTasks[i];
-        if (t.uGoal == uGoal && t.uForce == uForce && t.bJoined && t.iObject >= 0 &&
+        if (t.uGoal == uGoal && t.uForce == uForce && t.bJoined == bJoined && Has(t) &&
             GalacticSim::ObjectAt((unsigned int)t.iObject).bAlive)
         {
             puOut[uCount++] = (unsigned int)t.iObject;
         }
     }
     return uCount;
+}
+
+int GalacticAiBuild::FleetOf(unsigned int uGoal, unsigned int uForce)
+{
+    const Goal* const pGoal = GalacticAiGoals::Find(uGoal);
+    Ledger* const pLedger = pGoal ? Of(pGoal->iPlayer) : 0;
+    if (!pLedger)
+    {
+        return -1;
+    }
+    Join(*pLedger, uGoal, uForce);
+    for (unsigned int i = 0; i < pLedger->uForces; ++i)
+    {
+        const Force& f = pLedger->akForces[i];
+        if (f.uGoal == uGoal && f.uForce == uForce && f.uFleet != GalacticFleets::kNoFleet)
+        {
+            return (int)f.uFleet;
+        }
+    }
+    return -1;
+}
+
+int GalacticAiBuild::Form_Units(unsigned int uGoal, unsigned int uForce)
+{
+    const int iFleet = FleetOf(uGoal, uForce);
+    if (iFleet < 0)
+    {
+        return -1;
+    }
+    const GalacticFleets::Fleet& kInto = GalacticFleets::At((unsigned int)iFleet);
+    const Ledger& l = *Of(kInto.iOwner);
+    for (unsigned int i = 0; i < l.uTasks && !kInto.bOnLeg && !GalacticConflicts::Queued(kInto.uPlanet); ++i)
+    {
+        const Task& t = l.akTasks[i];
+        const bool bMember = t.uGoal == uGoal && t.uForce == uForce && t.bJoined && Has(t);
+        const int iFrom = bMember ? GalacticFleets::FleetOf((unsigned int)t.iObject) : -1;
+        if (iFrom >= 0 && iFrom != iFleet && !GalacticFleets::At((unsigned int)iFrom).bOnLeg &&
+            GalacticFleets::At((unsigned int)iFrom).uPlanet == kInto.uPlanet)
+        {
+            GalacticFleets::Merge((unsigned int)iFleet, (unsigned int)iFrom);
+        }
+    }
+    GalacticFleets::Sweep();
+    return iFleet;
 }
 
 GalacticAi::Answer GalacticAiBuild::Produced(unsigned int uGoal, unsigned int uForce)
@@ -862,7 +1389,7 @@ GalacticAi::Answer GalacticAiBuild::Produced(unsigned int uGoal, unsigned int uF
         {
             continue;
         }
-        if (!Ended(t) || (t.iObject >= 0 && !t.bJoined))
+        if (!Ended(t))
         {
             return GalacticAi::kAnswerLater;
         }
@@ -895,12 +1422,14 @@ bool GalacticAiBuild::ReleaseUnit(unsigned int uObject)
     for (unsigned int i = 0; pLedger && i < pLedger->uTasks; ++i)
     {
         Task& t = pLedger->akTasks[i];
-        if (t.iObject == (int)uObject && t.bJoined)
+        if (t.iObject == (int)uObject && Has(t) && t.bJoined)
         {
+            GalacticAiGoals::Remove_Unit(t.uGoal, t.iObject, t.uObjectSerial);
             t.iObject = -1;
             t.bJoined = false;
             GalacticAiSelect::Release(uObject);
-            TakeOut(*pLedger, t, false);
+            TakeOut(*pLedger, t);
+            GalacticAi::Deliver();
             return true;
         }
     }
@@ -911,23 +1440,10 @@ void GalacticAiBuild::ReleaseForce(unsigned int uGoal, unsigned int uForce)
 {
     const Goal* const pGoal = GalacticAiGoals::Find(uGoal);
     Ledger* const pLedger = pGoal ? Of(pGoal->iPlayer) : 0;
-    bool bMembers = false;
-    for (unsigned int i = 0; pLedger && i < pLedger->uTasks; ++i)
+    if (pLedger && Discharge(*pLedger, uGoal, uForce))
     {
-        Task& t = pLedger->akTasks[i];
-        if (t.uGoal == uGoal && t.uForce == uForce && t.bJoined)
-        {
-            const unsigned int uObject = (unsigned int)t.iObject;
-            bMembers = true;
-            t.iObject = -1;
-            t.bJoined = false;
-            t.bListed = false;
-            GalacticAiSelect::Release(uObject);
-        }
-    }
-    if (bMembers)
-    {
-        Signal(uGoal, uForce, kNoUnitsRemaining, FocDatabase::kNone);
+        TellNow(uGoal, uForce, kNoUnitsRemaining, FocDatabase::kNone);
+        GalacticAi::Deliver();
     }
 }
 
@@ -958,7 +1474,7 @@ void GalacticAiBuild::Admit(int iPlayer)
 bool GalacticAiBuild::InTransit(unsigned int uObject)
 {
     const int iFleet = GalacticFleets::FleetOf(uObject);
-    return iFleet >= 0 ? GalacticFleets::At((unsigned int)iFleet).bOnLeg
+    return iFleet >= 0 ? GalacticFleets::At((unsigned int)iFleet).bOnLeg || GalacticAiMoves::Tracks((unsigned int)iFleet)
                        : GalacticSim::ObjectAt(uObject).uPlanet >= GalacticSim::Planets();
 }
 
@@ -989,7 +1505,7 @@ bool GalacticAiBuild::Safe(unsigned int uObject)
 
 void GalacticAiBuild::LandIdle(int iPlayer)
 {
-    for (unsigned int i = 0; i < GalacticSim::Objects(); ++i)
+    for (unsigned int i = 0; GalacticAiData::Is_AI_Player(iPlayer) && i < GalacticSim::Objects(); ++i)
     {
         const GalacticSim::SimObject& kObject = GalacticSim::ObjectAt(i);
         if (GalacticAiSelect::Pooled(iPlayer, i) && GalacticFleets::FleetOf(i) >= 0 && GalacticFleets::Transport(i) &&
@@ -1004,7 +1520,7 @@ void GalacticAiBuild::LandIdle(int iPlayer)
 bool GalacticAiBuild::Redeploy(int iPlayer, unsigned int uObject, unsigned int uPlanet)
 {
     if (GalacticClock::Paused() || GalacticConflicts::LocalQueued() || !GalacticAiSelect::Pooled(iPlayer, uObject) ||
-        InTransit(uObject))
+        uPlanet >= GalacticSim::Planets() || InTransit(uObject))
     {
         return false;
     }
@@ -1013,12 +1529,13 @@ bool GalacticAiBuild::Redeploy(int iPlayer, unsigned int uObject, unsigned int u
     {
         return GalacticAiReach::Usable(iPlayer, uFrom);
     }
-    if (!GalacticFleets::FriendlyWay(iPlayer, uFrom, uPlanet) || !GalacticFleets::UnitCanMove(uObject))
+    if (!GalacticAiReach::Usable(iPlayer, uFrom) || !GalacticFleets::UnitCanMove(uObject) ||
+        (GalacticFleets::FleetOf(uObject) < 0 && GalacticFleets::Is_Planet_Under_Blockade(uFrom)))
     {
         return false;
     }
     const int iFleet = GalacticFleets::Single(iPlayer, uObject);
-    return iFleet >= 0 && GalacticFleets::MoveFriendly(iPlayer, (unsigned int)iFleet, uPlanet);
+    return iFleet >= 0 && GalacticAiMoves::OrderIdle(iPlayer, (unsigned int)iFleet, uPlanet) != 0;
 }
 
 void GalacticAiBuild::Service(int iPlayer)
@@ -1026,8 +1543,13 @@ void GalacticAiBuild::Service(int iPlayer)
     Ledger* const pLedger = Of(iPlayer);
     for (unsigned int i = 0; pLedger && i < pLedger->uTasks; ++i)
     {
-        ServiceTask(*pLedger, iPlayer, pLedger->akTasks[i]);
+        Task& t = pLedger->akTasks[i];
+        ServiceTask(*pLedger, iPlayer, t);
+        while (Staging(t) && !Lost(t, iPlayer) && !GalacticConflicts::AnyOpen() && States(*pLedger, iPlayer, t))
+        {
+        }
     }
+    GalacticAi::Deliver();
     for (unsigned int i = 0; i < GalacticSim::Objects(); ++i)
     {
         const unsigned int uReserved = GalacticAiSelect::HoldOf(i).uReserved;
@@ -1057,7 +1579,7 @@ void GalacticAiBuild::Tell(GalacticProduction::Event eEvent, const Entry& kEntry
         return;
     }
     pTask->bArrived = eEvent == GalacticProduction::kEventComplete;
-    pTask->iObject = pTask->bArrived && uObject < GalacticSim::Objects() ? (int)uObject : -1;
+    Attach(*pTask, pTask->bArrived && uObject < GalacticSim::Objects() ? (int)uObject : -1);
     if (pTask->iObject >= 0 && GalacticAiSelect::Free(kEntry.iPlayer, uObject))
     {
         GalacticAiSelect::Assign(uObject, pTask->uGoal, pTask->uForce);

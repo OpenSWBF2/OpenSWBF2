@@ -532,7 +532,7 @@ void PlaceUnits(const Event& kEvent)
     }
     const int iCount = kEvent.akRewards[2].uCount ? Leading(kEvent.akRewards[2]) : 1;
     if (iCount > GalacticStory::kMaxArrivals ||
-        iCount > (int)(GalacticSim::kMaxObjects - GalacticSim::Objects()))
+        iCount > (int)GalacticSim::ObjectRoom())
     {
         Complain(kEvent, "is refused, too many units or no room for them:", Token(kEvent.akRewards[2], 0));
         return;
@@ -568,6 +568,7 @@ void PlaceUnits(const Event& kEvent)
         kArrival.iPlayer = iOwner;
         kArrival.uPlanet = (unsigned int)iSite;
         kArrival.uObject = (unsigned int)iLast;
+        kArrival.uObjectSerial = GalacticSim::ObjectAt(kArrival.uObject).uSerial;
     }
 }
 

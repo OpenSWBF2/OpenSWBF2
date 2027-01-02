@@ -382,6 +382,13 @@ bool GalacticAiForces::PlanetTotal(int iPlayer, Side eSide, Layer eLayer, unsign
     return true;
 }
 
+double GalacticAiForces::StationPower(int iPlayer, Side eSide, unsigned int uPlanet)
+{
+    const GalacticSim::SimPlanet& kPlanet = GalacticSim::Planet(uPlanet);
+    const bool bCounts = kPlanet.uStation != FocDatabase::kNone && Related(iPlayer, eSide, kPlanet.iOwner);
+    return bCounts ? FactsOf(kPlanet.uStation).fPower : 0.0;
+}
+
 bool GalacticAiForces::PlayerTotal(int iOwner, Layer eLayer, Mask uMask, double* pdOut)
 {
     const int iTech = GalacticSim::Player((unsigned int)iOwner).iTech;

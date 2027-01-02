@@ -68,6 +68,40 @@ float GalacticRandom::Float(float fA, float fB)
     return JsMath::Fround(fLo + JsMath::Fround(JsMath::Fround(fHi - fLo) * fFraction));
 }
 
+int GalacticRandom::Sample(const float* pfWeights, unsigned int uCount)
+{
+    float fTotal = 0.0f;
+    for (unsigned int i = 0; i < uCount; ++i)
+    {
+        if (!JsMath::Finite(pfWeights[i]))
+        {
+            return -1;
+        }
+        fTotal += pfWeights[i] > 0.0f ? pfWeights[i] : 0.0f;
+    }
+    if (!(fTotal > 0.0f) || !JsMath::Finite(fTotal))
+    {
+        return -1;
+    }
+    const float fDraw = Float(0.0f, fTotal);
+    float fSum = 0.0f;
+    int iChosen = -1;
+    for (unsigned int i = 0; i < uCount; ++i)
+    {
+        if (!(pfWeights[i] > 0.0f))
+        {
+            continue;
+        }
+        iChosen = (int)i;
+        fSum += pfWeights[i];
+        if (fSum >= fDraw)
+        {
+            break;
+        }
+    }
+    return iChosen;
+}
+
 unsigned int GalacticRandom::Draws()
 {
     return suDraws;

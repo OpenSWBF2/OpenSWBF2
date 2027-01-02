@@ -19,6 +19,8 @@ public:
     ~Overlay();
     std::string Retail(const char* pcFile) const;
     void Write(const char* pcFile, const std::string& sText, const char* pcFolder = "XML");
+    void NoAttacks();
+    void Strengthen(const char* pcFile, const char* pcAbility, const char* pcCategories);
 };
 
 class Conquest
@@ -28,7 +30,7 @@ public:
     ~Conquest();
     void Discover(const char* pcFaction, const char* pcPlanet);
     void Story(const char* pcFaction, const char* pcFile);
-    void Begin();
+    void Begin(unsigned int uSeed = 7);
 };
 
 class Difficulty

@@ -1510,26 +1510,6 @@ void Put(Icon* pIcons, unsigned int uPlanet, unsigned int uIndex, unsigned int u
     k.uCount += LiveMembers(uFleet);
 }
 
-unsigned int ForeignRank(const unsigned int* puFleets, unsigned int uFleets, int iLocal, int iBelow, bool bAll)
-{
-    unsigned int uRank = 0;
-    for (unsigned int i = 0; i < uFleets; ++i)
-    {
-        const int iOwner = GalacticFleets::At(puFleets[i]).iOwner;
-        if (iOwner == iLocal || (!bAll && iOwner >= iBelow))
-        {
-            continue;
-        }
-        bool bSeen = false;
-        for (unsigned int j = 0; j < i && !bSeen; ++j)
-        {
-            bSeen = GalacticFleets::At(puFleets[j]).iOwner == iOwner;
-        }
-        uRank += bSeen ? 0 : 1;
-    }
-    return uRank;
-}
-
 float FlashAlpha(unsigned int uPlanet, unsigned int uStack)
 {
     const StackFlash& k = sakFlash[uPlanet][uStack];
@@ -1556,7 +1536,9 @@ void FlashArrivals(float fSeconds)
             continue;
         }
         unsigned int uStack = GalacticFleets::kSlots;
-        const int iFleet = GalacticFleets::FleetOf(pArrival->uObject);
+        const int iFleet = GalacticSim::ObjectAt(pArrival->uObject).uSerial == pArrival->uObjectSerial
+                               ? GalacticFleets::FleetOf(pArrival->uObject)
+                               : -1;
         for (unsigned int i = 0; iFleet >= 0 && i < suIcons; ++i)
         {
             for (unsigned int f = 0; f < spIcons[i].uFleets; ++f)
@@ -1579,7 +1561,7 @@ void AssignPlanet(unsigned int uPlanet, unsigned int* puFleets, unsigned int uFl
 {
     unsigned int* const auShown = puFleets;
     unsigned int uShown = 0;
-    bool bOwn = true;
+    bool bOwn = GalacticFleets::Occupier(uPlanet) == iLocal;
     for (unsigned int i = 0; i < uFleets; ++i)
     {
         const GalacticFleets::Fleet& kFleet = GalacticFleets::At(puFleets[i]);
@@ -1588,7 +1570,7 @@ void AssignPlanet(unsigned int uPlanet, unsigned int* puFleets, unsigned int uFl
             continue;
         }
         auShown[uShown++] = puFleets[i];
-        bOwn = bOwn && kFleet.iOwner == iLocal;
+        bOwn = bOwn && GalacticFleets::Allied(kFleet.iOwner, iLocal);
     }
     if (!uShown || suIcons + GalacticFleets::kSlots > kMaxIcons)
     {
@@ -1596,34 +1578,7 @@ void AssignPlanet(unsigned int uPlanet, unsigned int* puFleets, unsigned int uFl
     }
     Icon akPanes[GalacticFleets::kSlots];
     memset(akPanes, 0, sizeof(akPanes));
-    const unsigned int uForeign = ForeignRank(auShown, uShown, iLocal, 0, true);
-    if (uForeign >= 2)
-    {
-        bool bLocalDrawn = false;
-        for (unsigned int i = 0; i < uShown; ++i)
-        {
-            bLocalDrawn = bLocalDrawn || GalacticFleets::At(auShown[i]).iOwner == iLocal;
-        }
-        for (unsigned int r = 0; r < uForeign; ++r)
-        {
-            for (unsigned int i = 0; i < uShown; ++i)
-            {
-                const int iOwner = GalacticFleets::At(auShown[i]).iOwner;
-                if (iOwner != iLocal && ForeignRank(auShown, uShown, iLocal, iOwner, false) == r)
-                {
-                    Put(akPanes, uPlanet, r == 0 ? 0 : r == 1 || bLocalDrawn ? 2 : 1, auShown[i], true);
-                }
-            }
-        }
-        for (unsigned int i = 0; i < uShown; ++i)
-        {
-            if (GalacticFleets::At(auShown[i]).iOwner == iLocal)
-            {
-                Put(akPanes, uPlanet, 1, auShown[i], true);
-            }
-        }
-    }
-    for (unsigned int s = 0; uForeign < 2 && s < GalacticFleets::kSlots; ++s)
+    for (unsigned int s = 0; s < GalacticFleets::kSlots; ++s)
     {
         for (unsigned int i = 0; i < uShown; ++i)
         {

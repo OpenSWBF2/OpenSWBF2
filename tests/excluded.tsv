@@ -3,3 +3,4 @@ Game::Crash::crash-delayload	Win32 delay-load case: it omits steam_api.dll; on x
 Game::Crash::crash-delayload-x64	x64 delay-load case: it omits steam_api64.dll; on Win32 crash-delayload omits steam_api.dll	Win32	
 Unit::GalacticAiRun::The same seed gives the same conquest	Takes minutes: two conquests of 54000 frames; run by name when the AI changes		
 Unit::GalacticAiRun::The Rebel faction plays its part	Takes minutes: a conquest of 13500 frames; run by name when the AI changes		
+Unit::GalacticAiRun::Three computer factions fight to a victory	Fails one check at seed 8 for two sides, cause still open: the Empire (4053 frames) and the Underworld (2748) go over two days without a new goal (galactic_ai_run.cpp 885, limit 2700). Any other failure is new. Takes up to an hour: two conquests of up to 81000 frames; run by name when the AI changes		

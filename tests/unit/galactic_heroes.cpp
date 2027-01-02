@@ -1,5 +1,7 @@
 #include "unit/galactic_testing.h"
 
+#include <string.h>
+
 #include <algorithm>
 #include <vector>
 
@@ -97,6 +99,33 @@ unsigned int KillAtKuat(const char* pcFrom, const char* pcOwner, const char* pcH
     return uHero;
 }
 
+double Strike(const char* pcShip)
+{
+    static GalacticAutoResolve::Battle kBattle;
+    static GalacticAutoResolve::Result kResult;
+    memset(&kBattle, 0, sizeof(kBattle));
+    kBattle.aiOwner[0] = (int)PlayerOf("Rebel");
+    kBattle.aiOwner[1] = (int)PlayerOf("Underworld");
+    kBattle.uFirstSide = GalacticAutoResolve::kNoSide;
+    kBattle.uRows = GalacticAutoResolve::Contrasts();
+    kBattle.bSpace = true;
+    kBattle.uPlanet = PlanetOf("Kuat");
+    const FocDatabase::Object uShip = TypeOf(pcShip);
+    const FocDatabase::Object uTarget = TypeOf("Kedalbe_Battleship");
+    REQUIRE(GalacticAutoResolve::AutoCombatant(kBattle, 0, 0, uShip, uShip, kBattle.aiOwner[0], false, false, true, 1));
+    for (unsigned int i = 1; i <= 4; ++i)
+    {
+        REQUIRE(GalacticAutoResolve::AutoCombatant(kBattle, 1, i, uTarget, uTarget, kBattle.aiOwner[1], false, false,
+                                                   true, 1));
+    }
+    GalacticAutoResolve::Buckets(kBattle, 0, kBattle.aadInitial[0]);
+    GalacticAutoResolve::Buckets(kBattle, 1, kBattle.aadInitial[1]);
+    REQUIRE(GalacticAutoResolve::Resolve(kBattle, false, FocDatabase::kNone, 1.0f, kResult));
+    const unsigned int uTotal = GalacticAutoResolve::kSpaceTotal;
+    return (kBattle.aadInitial[1][uTotal] - kResult.kOutcome.aadRemaining[1][uTotal]) /
+           GalacticAutoResolve::StrategicPower(uShip);
+}
+
 unsigned int PlanetSpies(unsigned int uPlanet, unsigned int uPlayer)
 {
     unsigned int uCount = 0;
@@ -163,6 +192,26 @@ TEST_CASE_NAMED(FGalacticHeroesRefused, "Unit::GalacticHeroes::same type return 
     CHECK(GalacticHeroes::Count() == 0);
     CHECK(GalacticHeroes::Placed() == 0);
     CHECK(ReturnedAt("Mon_Mothma_Team") == -1);
+}
+
+TEST_CASE_NAMED(FGalacticHeroesBonus, "Unit::GalacticHeroes::A commander bonus reaches the battle as the program reads it", "[EngineFilter]")
+{
+    Overlay kOverlay;
+    double dPeacebringer = 1.0;
+    SUBCASE("no stock ability has a strength factor")
+    {
+    }
+    SUBCASE("an ability of any kind may have one")
+    {
+        kOverlay.Strengthen("Units_Hero_Underworld_Tyber_Zann.xml", "Stealth_Peacebringer", "Capital");
+        dPeacebringer = 2.0;
+    }
+    Conquest kConquest(kpcGateways);
+    AddCapitalContrast();
+    kConquest.Begin();
+    CHECK(Strike("Home_One") == 1.0);
+    CHECK(Strike("Admonitor_Star_Destroyer") == doctest::Approx(0.105));
+    CHECK(Strike("The_Peacebringer") == dPeacebringer);
 }
 
 TEST_CASE_NAMED(FGalacticHeroesBattle, "Unit::GalacticHeroes::hero killed in auto resolve is scheduled", "[EngineFilter]")

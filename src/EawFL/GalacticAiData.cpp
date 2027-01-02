@@ -102,7 +102,10 @@ struct State
 };
 
 State* spState;
-const Row kNoRow = {"", 1.0, 1.0, 0.0, 1.0};
+int siTestSeat = -1;
+char sacTestType[kNameSize];
+const Row kNoRow = {"", 1.0, 1.0, 1.0, 1.0};
+const int kSeatLevel = 1;
 
 bool NameFits(const char* pcWhat, const char* pcName)
 {
@@ -479,7 +482,7 @@ void ReadRow(Node uNode)
     strcpy_s(kRow.acName, pcName);
     kRow.dContrast = Number(uNode, "Galactic_AI_Contrast_Multiplier", 1.0);
     kRow.dBuildTime = Number(uNode, "Galactic_Build_Time_Multiplier", 1.0);
-    kRow.dGoalSleep = Number(uNode, "Galactic_AI_Goal_Cycle_Sleep_Duration", 0.0);
+    kRow.dGoalSleep = Number(uNode, "Galactic_AI_Goal_Cycle_Sleep_Duration", 1.0);
     kRow.dCredits = Number(uNode, "Credit_Multiplier", 1.0);
 }
 
@@ -648,24 +651,50 @@ void ReadPlayerType(const char* pcKey)
     }
 }
 
-bool BindPlayers(const FocCampaign::Start& kStart)
+void BindPlayers(const FocCampaign::Start& kStart)
 {
     for (unsigned int i = 0; i < FocCampaign::kMaxPlayers; ++i)
     {
         spState->auPlayers[i] = kNone;
-        if (i >= kStart.uPlayers || !kStart.akPlayers[i].acAi[0] || SameName(kStart.akPlayers[i].acAi, "None"))
+        const bool bSeat = (int)i == siTestSeat;
+        const char* const pcAi = bSeat ? sacTestType : kStart.akPlayers[i].acAi;
+        if (i >= kStart.uPlayers || !pcAi[0] || SameName(pcAi, "None") || (kStart.akPlayers[i].bHuman && !bSeat))
         {
             continue;
         }
-        const unsigned int uType = FindNamed(spState->akTypes, spState->uTypes, kStart.akPlayers[i].acAi);
+        const unsigned int uType = FindNamed(spState->akTypes, spState->uTypes, pcAi);
         spState->auPlayers[i] = uType;
         spState->uAiPlayers += uType != kNone ? 1 : 0;
         if (uType == kNone)
         {
-            EawLog("galactic ai: the player type %s is unknown, its player gets no AI", kStart.akPlayers[i].acAi);
+            EawLog("galactic ai: the player type %s is unknown, its player gets no AI", pcAi);
         }
     }
-    return true;
+}
+
+void CountReady(unsigned int* puReady, unsigned int* puGoals)
+{
+    for (unsigned int p = 0; p < GalacticSim::Players(); ++p)
+    {
+        if (spState->auPlayers[p] == kNone)
+        {
+            continue;
+        }
+        const Range& kSets = spState->akTypes[spState->auPlayers[p]].kSets;
+        for (unsigned int s = 0; s < kSets.uCount; ++s)
+        {
+            const Range& kEntries = spState->akSets[GalacticAiData::RefAt(kSets.uFirst + s)].kEntries;
+            for (unsigned int e = 0; e < kEntries.uCount; ++e)
+            {
+                const Entry& kEntry = spState->akEntries[kEntries.uFirst + e];
+                if (spState->akGoals[kEntry.uGoal].bGalactic)
+                {
+                    ++*puGoals;
+                    *puReady += GalacticAiEquations::Ready(kEntry.uEquation) ? 1 : 0;
+                }
+            }
+        }
+    }
 }
 
 struct Right
@@ -943,9 +972,10 @@ bool FillPlan(const PlanText& kText, Plan& kPlan)
         return false;
     }
     if (!JsMath::Finite(kText.dFailureAdjust) || !JsMath::Finite(kText.dMinContrast) ||
-        !JsMath::Finite(kText.dMaxContrast))
+        !JsMath::Finite(kText.dMaxContrast) || !JsMath::Finite(JsMath::Fround(kText.dAdditionalCost)) ||
+        !JsMath::Finite(JsMath::Fround(kText.dMinimumCost)))
     {
-        EawLog("galactic ai plan %s: refused, a contrast number is not finite", kPlan.acName);
+        EawLog("galactic ai plan %s: refused, a contrast or cost number is not finite", kPlan.acName);
         return false;
     }
     kPlan.kForces.uFirst = spState->uForces;
@@ -968,6 +998,8 @@ bool FillPlan(const PlanText& kText, Plan& kPlan)
     kPlan.fFailureAdjust = JsMath::Fround(kText.dFailureAdjust);
     kPlan.fMinContrast = JsMath::Fround(kText.dMinContrast);
     kPlan.fMaxContrast = JsMath::Fround(kText.dMaxContrast);
+    kPlan.fAdditionalCost = JsMath::Fround(kText.dAdditionalCost);
+    kPlan.fMinimumCost = JsMath::Fround(kText.dMinimumCost);
     ReadRequired(kText, kPlan);
     return true;
 }
@@ -1029,14 +1061,28 @@ bool GalacticAiData::Begin(const FocCampaign::Start& kStart)
                 [](const char* pcKey) { ForEachChild(RootOf(pcKey), ReadTemplate); });
     ForEachFile("PLAYERS", kapcTypes, _countof(kapcTypes), ReadPlayerType);
     BindPlayers(kStart);
-    EawLog("galactic ai data: equations %u goals %u sets %u templates %u player types %u ai players %u",
+    unsigned int uReady = 0;
+    unsigned int uProposed = 0;
+    CountReady(&uReady, &uProposed);
+    EawLog("galactic ai data: equations %u goals %u sets %u templates %u player types %u ai players %u, "
+           "goal equations ready %u of %u",
            GalacticAiEquations::Count(), spState->uGoals, spState->uSets, spState->uTemplates, spState->uTypes,
-           spState->uAiPlayers);
+           spState->uAiPlayers, uReady, uProposed);
     return true;
+}
+
+void GalacticAiData::SeatForTests(int iPlayer, const char* pcType)
+{
+    siTestSeat = iPlayer;
+    strcpy_s(sacTestType, pcType);
 }
 
 void GalacticAiData::End()
 {
+    if (spState)
+    {
+        siTestSeat = -1;
+    }
     EawFree(spState);
     spState = 0;
 }
@@ -1049,6 +1095,21 @@ unsigned int GalacticAiData::AiPlayers()
 unsigned int GalacticAiData::TypeOf(int iPlayer)
 {
     return spState && iPlayer >= 0 && iPlayer < (int)FocCampaign::kMaxPlayers ? spState->auPlayers[iPlayer] : kNone;
+}
+
+bool GalacticAiData::Plays(int iPlayer)
+{
+    return TypeOf(iPlayer) != kNone;
+}
+
+bool GalacticAiData::HumanSeat(int iPlayer)
+{
+    return GalacticSim::ValidPlayer(iPlayer) && GalacticSim::Player((unsigned int)iPlayer).bHuman;
+}
+
+bool GalacticAiData::Is_AI_Player(int iPlayer)
+{
+    return Plays(iPlayer) && !HumanSeat(iPlayer);
 }
 
 unsigned int GalacticAiData::PlayerTypes()
@@ -1111,19 +1172,15 @@ const char* GalacticAiData::Text(unsigned int uText)
     return spState->acText + uText;
 }
 
-const Row& GalacticAiData::Difficulty(unsigned int uType, const char* pcLevel)
+const Row& GalacticAiData::Get_Difficulty_Adjustment(int iPlayer)
 {
-    static const char* const kapcLevels[kLevels] = {"Easy", "Normal", "Hard"};
-    const char* const pcWanted = pcLevel && pcLevel[0] ? pcLevel : kapcLevels[1];
-    for (int i = 0; spState && uType < spState->uTypes && i < kLevels; ++i)
+    if (!Plays(iPlayer))
     {
-        const unsigned int uRow = spState->akTypes[uType].auRows[i];
-        if (uRow != kNone && SameName(pcWanted, kapcLevels[i]))
-        {
-            return spState->akRows[uRow];
-        }
+        return kNoRow;
     }
-    return kNoRow;
+    const int iLevel = HumanSeat(iPlayer) ? kSeatLevel : GalacticSim::Start().iDifficulty;
+    const unsigned int uRow = spState->akTypes[TypeOf(iPlayer)].auRows[iLevel];
+    return uRow != kNone ? spState->akRows[uRow] : kNoRow;
 }
 
 unsigned int GalacticAiData::Category(const char* pcName)

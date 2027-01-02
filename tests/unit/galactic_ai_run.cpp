@@ -1,5 +1,8 @@
 #include "unit/galactic_testing.h"
 
+#define NOMINMAX
+#include <windows.h>
+
 #include <stdio.h>
 #include <string.h>
 
@@ -16,6 +19,7 @@
 #include "Battlefront2/Source/FocLuaPlans.h"
 #include "Battlefront2/Source/FocLuaScoring.h"
 #include "Battlefront2/Source/FocLuaStory.h"
+#include "EawFL/EawCore.h"
 #include "EawFL/GalacticAiBudget.h"
 #include "EawFL/GalacticAiBuild.h"
 #include "EawFL/GalacticAiData.h"
@@ -23,11 +27,13 @@
 #include "EawFL/GalacticAiSelect.h"
 #include "EawFL/GalacticAutoResolve.h"
 #include "EawFL/GalacticClock.h"
+#include "EawFL/GalacticConflicts.h"
 #include "EawFL/GalacticEconomy.h"
 #include "EawFL/GalacticFleets.h"
 #include "EawFL/GalacticProduction.h"
 #include "EawFL/GalacticRandom.h"
 #include "EawFL/GalacticStory.h"
+#include "EawFL/GalacticVictory.h"
 
 using namespace GalacticTesting;
 
@@ -146,6 +152,38 @@ struct Evidence
     int iTech;
     float fLeast;
     float fMost;
+    std::set<unsigned int> kSeen;
+    unsigned int uLastNew;
+    unsigned int uLongestNew;
+    unsigned int uLongestFrom;
+    std::string sLongest;
+};
+
+struct Goals
+{
+    unsigned int uStarted;
+    unsigned int uWon;
+    unsigned int uLost;
+};
+
+struct Front
+{
+    unsigned int auWon[2];
+    unsigned int auLost[2];
+    unsigned int uUnits;
+    std::map<std::string, unsigned int> kTaken;
+    std::map<std::string, unsigned int> kGiven;
+    std::map<std::string, unsigned int> kCovert;
+    std::map<std::string, Goals> kGoals;
+};
+
+struct Stall
+{
+    unsigned int uFrame;
+    double dWall;
+    double dProcess;
+    long long iStep;
+    const char* pcStep;
 };
 
 struct Peak
@@ -178,6 +216,13 @@ struct Report
     unsigned int auClosed[FocLua::kShares];
     unsigned int uTicks;
     long long iTotal;
+    std::map<std::string, Front> kFronts;
+    std::vector<std::string> kEvents;
+    std::vector<std::string> kFull;
+    std::vector<Stall> kStalls;
+    std::set<unsigned int> kBattles;
+    unsigned int uStopped;
+    int iHeldBefore;
 };
 
 Report* spReport;
@@ -445,6 +490,26 @@ void WatchPlayers()
             kGoals.insert(kGoal.uSerial);
             Top("units of a goal", kGoal.kEstimate.uUnits, GalacticAi::kMaxUnits);
         }
+        bool bOwns = false;
+        for (unsigned int i = 0; i < GalacticSim::Planets() && !bOwns; ++i)
+        {
+            bOwns = GalacticSim::Planet(i).iOwner == p;
+        }
+        const size_t uSeen = kPlayer.kSeen.size();
+        kPlayer.kSeen.insert(kGoals.begin(), kGoals.end());
+        kPlayer.uLastNew = kPlayer.kSeen.size() > uSeen || !bOwns ? uFrame : kPlayer.uLastNew;
+        if (uFrame - kPlayer.uLastNew > kPlayer.uLongestNew)
+        {
+            kPlayer.uLongestNew = uFrame - kPlayer.uLastNew;
+            kPlayer.uLongestFrom = kPlayer.uLastNew;
+            kPlayer.sLongest.clear();
+            for (unsigned int i = 0; i < GalacticAiGoals::Active(p); ++i)
+            {
+                const GalacticAiGoals::Goal& kGoal = GalacticAiGoals::ActiveAt(p, i);
+                kPlayer.sLongest += std::string(" ") + GalacticAiData::GoalAt(kGoal.uGoal).acName +
+                                    (kGoal.bRunning ? " runs" : " waits");
+            }
+        }
         if (kGoals != kPlayer.kGoals)
         {
             kPlayer.kGoals = kGoals;
@@ -475,10 +540,27 @@ void Mark(const char* pcStep)
     skStepStart = Clock::now();
 }
 
+double ProcessMs()
+{
+    FILETIME kMade;
+    FILETIME kEnded;
+    FILETIME kKernel;
+    FILETIME kUser;
+    if (!GetProcessTimes(GetCurrentProcess(), &kMade, &kEnded, &kKernel, &kUser))
+    {
+        return 0.0;
+    }
+    const auto fnMs = [](const FILETIME& kTime) {
+        return (((unsigned long long)kTime.dwHighDateTime << 32) | kTime.dwLowDateTime) / 10000.0;
+    };
+    return fnMs(kKernel) + fnMs(kUser);
+}
+
 long long Tick()
 {
     skTick.clear();
     spcStep = 0;
+    const double dProcess = ProcessMs();
     const Clock::time_point kStart = Clock::now();
     Step();
     const long long iTotal =
@@ -506,6 +588,11 @@ long long Tick()
         kSlow.iStep = iTotal - iNamed;
         kSlow.pcStep = "outside the steps";
     }
+    if (iTotal > 200000)
+    {
+        spReport->kStalls.push_back(
+            {kSlow.uFrame, iTotal / 1000.0, ProcessMs() - dProcess, kSlow.iStep, kSlow.pcStep});
+    }
     if (kSlow.uFrame == 850)
     {
         spReport->kTick850 = kSlow;
@@ -514,6 +601,153 @@ long long Tick()
     kList.insert(std::find_if(kList.begin(), kList.end(), [&](const Slow& k) { return k.iTotal < iTotal; }), kSlow);
     kList.resize(std::min(kList.size(), (size_t)10));
     return iTotal;
+}
+
+const GalacticAi::Hooks* spGameHooks;
+
+GalacticAi::Answer StartPlan(unsigned int uGoal)
+{
+    const GalacticAi::Answer eAnswer = spGameHooks->pfnStartPlan(uGoal);
+    const GalacticAiGoals::Goal* const pGoal = GalacticAiGoals::Find(uGoal);
+    if (eAnswer == GalacticAi::kAnswerDone && pGoal)
+    {
+        ++spReport->kFronts[GalacticSim::PlayerName(pGoal->iPlayer)]
+              .kGoals[GalacticAiData::GoalAt(pGoal->uGoal).acName]
+              .uStarted;
+    }
+    return eAnswer;
+}
+
+void ClosePlan(unsigned int uGoal)
+{
+    const GalacticAiGoals::Goal* const pGoal = GalacticAiGoals::Find(uGoal);
+    if (pGoal)
+    {
+        Goals& kGoals = spReport->kFronts[GalacticSim::PlayerName(pGoal->iPlayer)]
+                            .kGoals[GalacticAiData::GoalAt(pGoal->uGoal).acName];
+        ++(pGoal->bResult ? kGoals.uWon : kGoals.uLost);
+    }
+    spGameHooks->pfnClosePlan(uGoal);
+}
+
+void Note(const char* pcLine)
+{
+    char acText[320];
+    snprintf(acText, sizeof(acText), "%u (sync %u) %s", GalacticClock::ModeFrame(), GalacticClock::SyncFrame(), pcLine);
+    spReport->kEvents.push_back(acText);
+}
+
+void NoteStop(const char* pcPlanet)
+{
+    for (unsigned int i = 0; i < GalacticSim::Planets(); ++i)
+    {
+        for (int d = 0; d < GalacticProduction::kDomains && strcmp(GalacticSim::PlanetName(i), pcPlanet) == 0; ++d)
+        {
+            unsigned int uCount = 0;
+            const GalacticProduction::Entry* const pQueue =
+                GalacticProduction::Queue(i, (GalacticProduction::Domain)d, &uCount);
+            for (unsigned int q = 0; q < uCount; ++q)
+            {
+                char acText[256];
+                snprintf(acText, sizeof(acText), "queue stop at %s drops %s of %s price %.9g left %d of %d", pcPlanet,
+                         FocDatabase::Name(pQueue[q].uType), GalacticSim::PlayerName(pQueue[q].iPlayer),
+                         pQueue[q].fPrice, pQueue[q].iRemaining, pQueue[q].iFull);
+                Note(acText);
+                ++spReport->uStopped;
+            }
+        }
+    }
+}
+
+void Hear(const char*, const char* pcLine)
+{
+    static const char* const kapcCovert[][2] = {{"galactic corruption execute ", "corruption"},
+                                                {"galactic corruption removal ", "corruption removed"},
+                                                {"galactic sabotage execute ", "sabotage"},
+                                                {"galactic neutralize execute ", "neutralize"},
+                                                {"galactic hack execute ", "hack"},
+                                                {"galactic siphon installed ", "siphon"},
+                                                {"galactic market buy ", "black market"},
+                                                {"galactic slice ", "theft"}};
+    char aacName[4][64] = {};
+    unsigned int auCount[3] = {};
+    if (sscanf_s(pcLine, "galactic battle %u %63s %63s %63s lost %u, %63s lost %u, ", &auCount[0], aacName[0], 64u,
+                 aacName[1], 64u, aacName[2], 64u, &auCount[1], aacName[3], 64u, &auCount[2]) == 7)
+    {
+        const unsigned int uLayer = strncmp(aacName[1], "space", 5) == 0 ? 0 : 1;
+        const std::string sWinner = std::string(aacName[2]) + " won";
+        const size_t uTail = strlen(pcLine) - std::min(strlen(pcLine), sWinner.size());
+        const bool bFirst = sWinner == pcLine + uTail;
+        Front& kFirst = spReport->kFronts[aacName[2]];
+        Front& kSecond = spReport->kFronts[aacName[3]];
+        ++(bFirst ? kFirst.auWon : kFirst.auLost)[uLayer];
+        ++(bFirst ? kSecond.auLost : kSecond.auWon)[uLayer];
+        kFirst.uUnits += auCount[1];
+        kSecond.uUnits += auCount[2];
+        Note(pcLine);
+        return;
+    }
+    if (sscanf_s(pcLine, "galactic owner %63s %63s -> %63s sync", aacName[0], 64u, aacName[1], 64u, aacName[2], 64u) == 3)
+    {
+        ++spReport->kFronts[aacName[2]].kTaken[aacName[1]];
+        ++spReport->kFronts[aacName[1]].kGiven[aacName[2]];
+        Note(pcLine);
+        return;
+    }
+    if (sscanf_s(pcLine, "galactic control below 1 %u %u %63s", &auCount[0], &auCount[1], aacName[0], 64u) == 3)
+    {
+        NoteStop(aacName[0]);
+        return;
+    }
+    for (const auto& kCovert : kapcCovert)
+    {
+        const size_t uLength = strlen(kCovert[0]);
+        if (strncmp(pcLine, kCovert[0], uLength) == 0 &&
+            sscanf_s(pcLine + uLength, "%63s %63s", aacName[0], 64u, aacName[1], 64u) == 2 &&
+            (strcmp(aacName[1], "actor") == 0 || strcmp(aacName[1], "hero") == 0))
+        {
+            ++spReport->kFronts[aacName[0]].kCovert[kCovert[1]];
+            Note(pcLine);
+            return;
+        }
+    }
+    if (strncmp(pcLine, "galactic tech ", 14) == 0 || strncmp(pcLine, "galactic victory pending", 24) == 0 ||
+        strncmp(pcLine, "galactic destroy planet ", 24) == 0 || strncmp(pcLine, "galactic victory latch", 22) == 0)
+    {
+        Note(pcLine);
+    }
+    if (strstr(pcLine, "is full") || strstr(pcLine, "are full") || strstr(pcLine, "out of memory") ||
+        strstr(pcLine, "stop at") || strstr(pcLine, "one is lost") || strstr(pcLine, "more are refused"))
+    {
+        spReport->kFull.push_back(pcLine);
+    }
+}
+
+void WatchBattles()
+{
+    for (unsigned int i = 0; i < GalacticConflicts::Records(); ++i)
+    {
+        const GalacticConflicts::BattleRecord& kRecord = GalacticConflicts::RecordAt(i);
+        if (spReport->kBattles.insert(kRecord.uSerial).second)
+        {
+            Top("combatants of a battle", kRecord.kBattle.uCount, GalacticAutoResolve::kMaxCombatants);
+            if (kRecord.uAdmission == GalacticConflicts::kProduction)
+            {
+                char acText[256];
+                snprintf(acText, sizeof(acText), "battle %u at %s began with a finished production of %s",
+                         kRecord.uSerial, GalacticSim::PlanetName(kRecord.uPlanet),
+                         GalacticSim::PlayerName(kRecord.iAttacker));
+                Note(acText);
+            }
+        }
+    }
+    unsigned int uLiving = 0;
+    for (unsigned int i = 0; i < GalacticSim::Objects(); ++i)
+    {
+        uLiving += GalacticSim::ObjectAt(i).bAlive ? 1 : 0;
+    }
+    Top("living units", uLiving, GalacticSim::kMaxObjects);
+    Top("open battles", GalacticConflicts::Count(), GalacticConflicts::kMaxConflicts);
 }
 
 void ReadPeaks()
@@ -549,7 +783,7 @@ void ReadPeaks()
     Top("ai units per frame", (unsigned int)kLua.auShare[FocLua::kShareAi], (unsigned int)FocLua::kShareBudget);
 }
 
-void CheckPlayers(const Report& kReport)
+void PrintPlayers(const Report& kReport)
 {
     for (int p = 0; p < (int)GalacticSim::Players(); ++p)
     {
@@ -573,6 +807,24 @@ void CheckPlayers(const Report& kReport)
             printf("airun %s: %s bought %u finished %u\n", sPlayer.c_str(), kapcGoods[i],
                    (unsigned int)kPlayer.akBought[i].size(), kPlayer.auFinished[i]);
         }
+        printf("airun %s: longest without a new goal %u frames from sync frame %u, goals %u, then open:%s\n", sPlayer.c_str(),
+               kPlayer.uLongestNew, kPlayer.uLongestFrom, (unsigned int)kPlayer.kSeen.size(), kPlayer.sLongest.c_str());
+    }
+}
+
+void CheckPlayers(const Report& kReport)
+{
+    PrintPlayers(kReport);
+    for (int p = 0; p < (int)GalacticSim::Players(); ++p)
+    {
+        if (!IsAi(p))
+        {
+            continue;
+        }
+        const Evidence& kPlayer = kReport.akPlayers[p];
+        const FocLuaPlans::Tally& kPlans = FocLuaPlans::TallyOf(p);
+        const FocLuaFreeStore::Tally& kStore = FocLuaFreeStore::TallyOf(p);
+        const std::string sPlayer = GalacticSim::PlayerName(p);
         CAPTURE(sPlayer);
         CHECK(kPlayer.akBought[kStructure].size() > 0);
         CHECK(kPlayer.auFinished[kStructure] > 0);
@@ -592,6 +844,93 @@ void CheckPlayers(const Report& kReport)
         CHECK(kPlans.uStopped == 0);
         CHECK(kStore.uErrors == 0);
         CHECK(kPlayer.uLongestStill <= 2 * GalacticEconomy::CycleFrames());
+    }
+}
+
+unsigned int Sum(const std::map<std::string, unsigned int>& kCounts)
+{
+    unsigned int uSum = 0;
+    for (const auto& kCount : kCounts)
+    {
+        uSum += kCount.second;
+    }
+    return uSum;
+}
+
+void CheckWar(const Report& kReport)
+{
+    PrintPlayers(kReport);
+    for (int p = 0; p < (int)GalacticSim::Players(); ++p)
+    {
+        if (!IsAi(p))
+        {
+            continue;
+        }
+        const Evidence& kPlayer = kReport.akPlayers[p];
+        const std::string sPlayer = GalacticSim::PlayerName(p);
+        const Front& kFront = kReport.kFronts.count(sPlayer) ? kReport.kFronts.at(sPlayer) : Front();
+        size_t uBought = 0;
+        for (const std::set<unsigned int>& kGoods : kPlayer.akBought)
+        {
+            uBought += kGoods.size();
+        }
+        const unsigned int uBattles = kFront.auWon[0] + kFront.auWon[1] + kFront.auLost[0] + kFront.auLost[1];
+        CAPTURE(sPlayer);
+        CHECK(uBought > 0);
+        CHECK(uBattles > 0);
+        CHECK(Sum(kFront.kTaken) > 0);
+        CHECK(FocLuaPlans::TallyOf(p).uErrors == 0);
+        CHECK(FocLuaPlans::TallyOf(p).uStopped == 0);
+        CHECK(FocLuaFreeStore::TallyOf(p).uErrors == 0);
+        CHECK(kPlayer.uLongestNew <= 2 * GalacticEconomy::CycleFrames());
+    }
+    CHECK(kReport.kFull.empty());
+    CHECK(GalacticVictory::Found());
+    CHECK(kReport.iHeldBefore == 0);
+    CHECK(GalacticClock::PauseCount() == 1);
+}
+
+void PrintWar(const char* pcName, const Report& kReport)
+{
+    for (const auto& kSide : kReport.kFronts)
+    {
+        const Front& kFront = kSide.second;
+        printf("airun %s: %s space won %u lost %u, ground won %u lost %u, units lost %u, planets taken %u lost %u\n",
+               pcName, kSide.first.c_str(), kFront.auWon[0], kFront.auLost[0], kFront.auWon[1], kFront.auLost[1],
+               kFront.uUnits, Sum(kFront.kTaken), Sum(kFront.kGiven));
+        for (const auto& kFrom : kFront.kTaken)
+        {
+            printf("airun %s: %s took %u from %s\n", pcName, kSide.first.c_str(), kFrom.second, kFrom.first.c_str());
+        }
+        for (const auto& kCovert : kFront.kCovert)
+        {
+            printf("airun %s: %s %s %u\n", pcName, kSide.first.c_str(), kCovert.first.c_str(), kCovert.second);
+        }
+        for (const auto& kGoal : kFront.kGoals)
+        {
+            printf("airun %s: %s goal %s started %u won %u lost %u\n", pcName, kSide.first.c_str(),
+                   kGoal.first.c_str(), kGoal.second.uStarted, kGoal.second.uWon, kGoal.second.uLost);
+        }
+    }
+    for (const std::string& sEvent : kReport.kEvents)
+    {
+        printf("airun %s: at %s\n", pcName, sEvent.c_str());
+    }
+    for (const std::string& sFull : kReport.kFull)
+    {
+        printf("airun %s: a limit was met: %s\n", pcName, sFull.c_str());
+    }
+    for (const Stall& kStall : kReport.kStalls)
+    {
+        printf("airun %s: stall at %u, wall %.1f ms, process CPU %.1f ms, %.1f ms in %s\n", pcName, kStall.uFrame,
+               kStall.dWall, kStall.dProcess, kStall.iStep / 1000.0, kStall.pcStep);
+    }
+    printf("airun %s: %u queued orders dropped without control\n", pcName, kReport.uStopped);
+    if (GalacticVictory::Found())
+    {
+        printf("airun %s: victory of %s kind %u at mode frame %u, sync frame %u, cycle %u\n", pcName,
+               GalacticSim::PlayerName(GalacticVictory::Winner()), GalacticVictory::Kind(),
+               GalacticVictory::FoundFrame(), GalacticClock::SyncFrame(), GalacticEconomy::Cycle());
     }
 }
 
@@ -643,6 +982,7 @@ public:
 
     ~RunHost()
     {
+        EawSetLogSink(0);
         FocLuaPlans::Close();
         FocLuaStory::Close();
         FocLuaScoring::Close();
@@ -667,11 +1007,20 @@ public:
     }
 };
 
-void Play(const char* pcName, const char* pcCampaign, unsigned int uCycles, Report& kReport)
+const unsigned int kVictoryFrames = 30;
+const unsigned int kSpareFrames = 10;
+const unsigned int kMaxTicks = 200000;
+const unsigned int kWarSeed = 8;
+
+void Play(const char* pcName, const char* pcCampaign, unsigned int uCycles, Report& kReport, bool bWar = false)
 {
     Conquest kConquest(pcCampaign, true);
     LuaHost kLua;
-    kConquest.Begin();
+    bWar ? kConquest.Begin(kWarSeed) : kConquest.Begin();
+    if (bWar)
+    {
+        GalacticAiData::SeatForTests((int)PlayerOf("Underworld"), "AI_Player_Underworld");
+    }
     RunHost kHost(pcCampaign);
     spReport = &kReport;
     for (unsigned int p = 0; p < GalacticSim::Players(); ++p)
@@ -691,9 +1040,21 @@ void Play(const char* pcName, const char* pcCampaign, unsigned int uCycles, Repo
     GalacticSim::SetObserver(Observe);
     GalacticSim::SetStepObserver(Mark);
     const unsigned int uFrames = uCycles * GalacticEconomy::CycleFrames();
+    static GalacticAi::Hooks kHooks;
+    if (bWar)
+    {
+        spGameHooks = GalacticAi::ActiveHooks();
+        kHooks = *spGameHooks;
+        kHooks.pfnStartPlan = StartPlan;
+        kHooks.pfnClosePlan = ClosePlan;
+        GalacticAi::SetHooks(&kHooks);
+        EawSetLogSink(Hear);
+    }
     unsigned int uClosed = 0;
     sbRecorded = false;
-    for (unsigned int i = 0; i < uFrames; ++i)
+    const unsigned int uTicks = bWar ? kMaxTicks : uFrames;
+    const unsigned int uLastFrame = bWar ? uFrames + kVictoryFrames + kSpareFrames : kMaxTicks;
+    for (unsigned int i = 0; i < uTicks && GalacticClock::ModeFrame() < uLastFrame && !GalacticVictory::Found(); ++i)
     {
         const GalacticStory::Window* const pWindow = GalacticStory::OpenedWindow();
         if (pWindow && pWindow->uSerial != uClosed)
@@ -705,6 +1066,13 @@ void Play(const char* pcName, const char* pcCampaign, unsigned int uCycles, Repo
             kCommand.aiArg[3] = GalacticSim::Local();
             REQUIRE(GalacticSim::Push(kCommand));
         }
+        while (GalacticConflicts::Summaries())
+        {
+            const unsigned int uBattle = GalacticConflicts::SummaryAt(0).uSerial;
+            GalacticConflicts::ReadLosses(uBattle);
+            GalacticConflicts::SummaryClosed(uBattle);
+        }
+        kReport.iHeldBefore = (int)GalacticClock::PauseCount();
         const long long iTotal = Tick();
         kReport.iTotal += iTotal;
         ++kReport.uTicks;
@@ -724,6 +1092,7 @@ void Play(const char* pcName, const char* pcCampaign, unsigned int uCycles, Repo
         }
         WatchQueues();
         WatchPlayers();
+        WatchBattles();
         if (i % 30 == 0)
         {
             pcProgress::Step();
@@ -731,11 +1100,42 @@ void Play(const char* pcName, const char* pcCampaign, unsigned int uCycles, Repo
     }
     ReadPeaks();
     PrintReport(pcName, kReport);
-    CheckPlayers(kReport);
-    CHECK_FALSE(GalacticClock::Paused());
+    if (bWar)
+    {
+        PrintWar(pcName, kReport);
+        CheckWar(kReport);
+        GalacticAi::SetHooks(spGameHooks);
+        const unsigned int uPlayed = kReport.uTicks;
+        CAPTURE(uPlayed);
+        CHECK_MESSAGE(uPlayed < kMaxTicks, "the clock was held and nobody released it");
+    }
+    else
+    {
+        CheckPlayers(kReport);
+        CHECK_FALSE(GalacticClock::Paused());
+    }
     CHECK(kReport.auClosed[FocLua::kShareScoring] == 0);
     CHECK(kReport.auClosed[FocLua::kShareStory] == 0);
     CHECK(kReport.auClosed[FocLua::kShareAi] == 0);
+}
+}
+
+namespace
+{
+void Compare(const Report& kFirst, const Report& kSecond)
+{
+    REQUIRE(kFirst.kPrints.size() == kSecond.kPrints.size());
+    for (size_t i = 0; i < kFirst.kPrints.size(); ++i)
+    {
+        for (unsigned int k = 0; k < kParts; ++k)
+        {
+            const std::string sPart = kapcParts[k];
+            CAPTURE(i);
+            CAPTURE(kFirst.kPrints[i].uFrame);
+            CAPTURE(sPart);
+            REQUIRE(kFirst.kPrints[i].aulParts[k] == kSecond.kPrints[i].aulParts[k]);
+        }
+    }
 }
 }
 
@@ -745,22 +1145,20 @@ TEST_CASE_NAMED(FGalacticAiRunRepeats, "Unit::GalacticAiRun::The same seed gives
     static Report skSecond;
     Play("first", "Sandbox_Gateways_Rebel", 40, skFirst);
     Play("second", "Sandbox_Gateways_Rebel", 40, skSecond);
-    REQUIRE(skFirst.kPrints.size() == skSecond.kPrints.size());
-    for (size_t i = 0; i < skFirst.kPrints.size(); ++i)
-    {
-        for (unsigned int k = 0; k < kParts; ++k)
-        {
-            const std::string sPart = kapcParts[k];
-            CAPTURE(i);
-            CAPTURE(skFirst.kPrints[i].uFrame);
-            CAPTURE(sPart);
-            REQUIRE(skFirst.kPrints[i].aulParts[k] == skSecond.kPrints[i].aulParts[k]);
-        }
-    }
+    Compare(skFirst, skSecond);
 }
 
 TEST_CASE_NAMED(FGalacticAiRunRebel, "Unit::GalacticAiRun::The Rebel faction plays its part", "[EngineFilter]")
 {
     static Report skReport;
     Play("rebel", "Sandbox_Gateways_Empire", 10, skReport);
+}
+
+TEST_CASE_NAMED(FGalacticAiRunWar, "Unit::GalacticAiRun::Three computer factions fight to a victory", "[EngineFilter]")
+{
+    static Report skFirst;
+    static Report skSecond;
+    Play("war one", "Sandbox_Heart_Of_The_Maw_Underworld", 60, skFirst, true);
+    Play("war two", "Sandbox_Heart_Of_The_Maw_Underworld", 60, skSecond, true);
+    Compare(skFirst, skSecond);
 }

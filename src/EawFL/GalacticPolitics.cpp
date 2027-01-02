@@ -6,6 +6,7 @@
 #include <algorithm>
 
 #include "EawFL/EawCore.h"
+#include "EawFL/GalacticAiBuild.h"
 #include "EawFL/GalacticClock.h"
 #include "EawFL/GalacticCorruption.h"
 #include "EawFL/GalacticEconomy.h"
@@ -367,6 +368,7 @@ void Commit(unsigned int uPlanet, int iOldOwner, float fBefore, bool bStop)
         EawLog("galactic event story_conquer %s owner %s", PlanetName(uPlanet), PlayerName(kPlanet.iOwner));
         GalacticStory::Conquered(uPlanet);
         GalacticSim::OwnerChanged();
+        GalacticAi::TargetChanged(uPlanet, GalacticAiBuild::kTargetOwnerChanged, iOldOwner, kPlanet.iOwner);
         EawLog("galactic owner %s %s -> %s sync %u mode %u", PlanetName(uPlanet), PlayerName(iOldOwner),
                PlayerName(kPlanet.iOwner), GalacticClock::SyncFrame(), GalacticClock::ModeFrame());
     }
@@ -400,21 +402,16 @@ const char* GalacticPolitics::ByName(unsigned int uBy)
 int GalacticPolitics::Controller(unsigned int uPlanet, unsigned int* puBy)
 {
     const GalacticSim::SimPlanet& kPlanet = GalacticSim::Planet(uPlanet);
-    const unsigned int uObjects = GalacticSim::Objects();
     if (kPlanet.iBaseOwner >= 0)
     {
         *puBy = FocCampaign::kByBase;
         return kPlanet.iBaseOwner;
     }
-    for (unsigned int i = 0; i < uObjects; ++i)
+    const int iLanded = GalacticFleets::FirstLanded(uPlanet);
+    if (iLanded >= 0)
     {
-        const GalacticSim::SimObject& kObject = GalacticSim::ObjectAt(i);
-        if (kObject.bAlive && kObject.uPlanet == uPlanet && kObject.uKind == FocCampaign::kForceGarrison &&
-            kObject.iOwner >= 0)
-        {
-            *puBy = FocCampaign::kByTroops;
-            return kObject.iOwner;
-        }
+        *puBy = FocCampaign::kByTroops;
+        return GalacticSim::ObjectAt((unsigned int)iLanded).iOwner;
     }
     if (kPlanet.uStation != kNone && kPlanet.iStationLevel > 0 && StationOwner(kPlanet) >= 0)
     {

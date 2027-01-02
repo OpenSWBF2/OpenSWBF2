@@ -154,6 +154,8 @@ struct Plan
     float fFailureAdjust;
     float fMinContrast;
     float fMaxContrast;
+    float fAdditionalCost;
+    float fMinimumCost;
     GalacticAutoResolve::Mask auRequired[kMaxRequired];
     unsigned int uRequired;
 };
@@ -180,12 +182,18 @@ struct PlanText
     double dFailureAdjust;
     double dMinContrast;
     double dMaxContrast;
+    double dAdditionalCost;
+    double dMinimumCost;
 };
 
 bool Begin(const FocCampaign::Start& kStart);
 void End();
 unsigned int AiPlayers();
 unsigned int TypeOf(int iPlayer);
+bool Plays(int iPlayer);
+bool HumanSeat(int iPlayer);
+bool Is_AI_Player(int iPlayer);
+void SeatForTests(int iPlayer, const char* pcType);
 unsigned int PlayerTypes();
 const PlayerType& PlayerTypeAt(unsigned int uType);
 unsigned int Goals();
@@ -198,7 +206,7 @@ unsigned int Templates();
 const Template& TemplateAt(unsigned int uTemplate);
 unsigned int RefAt(unsigned int uRef);
 const char* Text(unsigned int uText);
-const Row& Difficulty(unsigned int uType, const char* pcLevel);
+const Row& Get_Difficulty_Adjustment(int iPlayer);
 unsigned int Category(const char* pcName);
 double ReservationSeconds();
 bool AddPlan(const PlanText& kText);
