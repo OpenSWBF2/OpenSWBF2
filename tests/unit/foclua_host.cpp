@@ -2315,6 +2315,8 @@ void WriteGoals(Overlay& kOverlay, const std::string& sEquation, const std::stri
 
 TEST_CASE_NAMED(FFocLuaPlansHostile, "Unit::FocLuaPlans::A hostile plan script is contained", "[EngineFilter]")
 {
+    static unsigned int suScript;
+    WatchdogArm(("hostile script " + std::to_string(++suScript)).c_str());
     Overlay kOverlay;
     std::unique_ptr<Conquest> pConquest;
     const auto fnBegin = [&](const char* pcPlots = 0) {
