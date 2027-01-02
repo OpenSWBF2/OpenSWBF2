@@ -2,11 +2,15 @@
 
 #include <string.h>
 
+#include <algorithm>
+
 #include "EawFL/EawCore.h"
 #include "EawFL/FocNumbers.h"
+#include "EawFL/GalacticAiData.h"
 #include "EawFL/GalacticClock.h"
 #include "EawFL/GalacticCorruption.h"
 #include "EawFL/GalacticCovert.h"
+#include "EawFL/GalacticDestruction.h"
 #include "EawFL/GalacticFleets.h"
 #include "EawFL/GalacticFog.h"
 #include "EawFL/GalacticHeroes.h"
@@ -213,7 +217,8 @@ Offer OpenOffer(int iPlayer, unsigned int uObject, unsigned int uSkip)
 {
     Offer kOpen = {GalacticAbilities::kNoCode, GalacticFleets::kNoPlanet, 0};
     const auto fnTake = [&](unsigned int uCode, const auto* pOffer) {
-        if (kOpen.uCode == GalacticAbilities::kNoCode && uCode != uSkip && pOffer && pOffer->uActor == uObject)
+        if (kOpen.uCode == GalacticAbilities::kNoCode && uCode != uSkip && pOffer && pOffer->uActor == uObject &&
+            pOffer->uActorSerial == GalacticSim::ObjectAt(uObject).uSerial)
         {
             kOpen = {uCode, pOffer->uPlanet, pOffer->uSerial};
         }
@@ -324,8 +329,7 @@ bool Undiscovered(int iPlayer, unsigned int uCode, unsigned int uPlanet)
 {
     const bool bGated = uCode == GalacticAbilities::kCorrupt || uCode == GalacticAbilities::kSabotage ||
                         uCode == GalacticAbilities::kHack || uCode == GalacticAbilities::kSlice;
-    return bGated && GalacticSim::ValidPlayer(iPlayer) && GalacticSim::Player((unsigned int)iPlayer).bHuman &&
-           !GalacticFog::Discovered(uPlanet, iPlayer);
+    return bGated && GalacticAiData::HumanSeat(iPlayer) && !GalacticFog::Discovered(uPlanet, iPlayer);
 }
 
 const char* CorruptSpot(unsigned int uObject, unsigned int uPlanet)
@@ -387,7 +391,7 @@ bool GalacticAbilities::Consume(unsigned int uActor, unsigned int uPlanet, float
     const Object uType = HeldType(kObject);
     const bool bScheduled =
         bReturn && IsHero(uType) && GalacticHeroes::Schedule(uActor, kObject.uPlanet, fSeconds, iKiller);
-    kObject.bAlive = false;
+    GalacticSim::Retire(uActor);
     GalacticSim::DropLayout(uActor);
     if (kObject.uFleet != GalacticFleets::kNoFleet)
     {
@@ -728,6 +732,39 @@ bool GalacticAbilities::Cancel(const GalacticSim::Command& kCommand)
            CodeName(kOffer.uCode), PlanetName(kOffer.uPlanet));
     GalacticSim::Emit("ability_cancel");
     return true;
+}
+
+bool GalacticAbilities::OnDeployedToPlanet(unsigned int uObject, unsigned int uPlanet)
+{
+    const Profile* apOrder[kKinds];
+    unsigned int uOrder = 0;
+    for (unsigned int k = 0; k < kKinds && Live(uObject); ++k)
+    {
+        const Profile* const pProfile = ProfileOf(HeldType(GalacticSim::ObjectAt(uObject)), kakKinds[k].uCode);
+        if (pProfile)
+        {
+            apOrder[uOrder++] = pProfile;
+        }
+    }
+    std::sort(apOrder, apOrder + uOrder, [](const Profile* pA, const Profile* pB) { return pA->uNode < pB->uNode; });
+    bool bStarted = false;
+    for (unsigned int k = 0; k < uOrder && Live(uObject); ++k)
+    {
+        const unsigned int uCode = apOrder[k]->uCode;
+        const int iOwner = GalacticSim::ObjectAt(uObject).iOwner;
+        if (uCode == kDestroy)
+        {
+            bStarted = GalacticDestruction::Deploy(uObject, uPlanet) || bStarted;
+        }
+        else if (Enabled(uObject, uCode, uPlanet, 0))
+        {
+            EawLog("galactic ability deploy %s %u %s %s at %s frame %u", PlayerName(iOwner), uObject,
+                   FocDatabase::Name(HeldType(GalacticSim::ObjectAt(uObject))), CodeName(uCode), PlanetName(uPlanet),
+                   GalacticClock::ModeFrame());
+            bStarted = Dispatch(iOwner, uObject, uPlanet, uCode) || bStarted;
+        }
+    }
+    return bStarted;
 }
 
 bool GalacticAbilities::OfferLive(int iPlayer, unsigned int uActor, unsigned int uSerial)

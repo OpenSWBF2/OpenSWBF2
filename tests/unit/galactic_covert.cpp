@@ -155,6 +155,22 @@ TEST_CASE_NAMED(FGalacticCovertBribe, "Unit::GalacticCovert::blockade bribe pays
     REQUIRE(GalacticFleets::At(uThird).bOnLeg);
     CHECK(Credits(uZann) == fStart - fEmpireToll - fCarriedToll);
     CHECK(Credits(uEmpire) == fCap);
+
+    REQUIRE(GalacticFleets::Bribes() == 3);
+    CHECK(GalacticFleets::BribeAt(0).uFleet == uFirst);
+    std::vector<unsigned int> kPayers = {uFirst, uSecond, uThird};
+    for (unsigned int i = 0; i < GalacticFleets::kMaxBribes; ++i)
+    {
+        kPayers.push_back(Detach(Place(uKuat, uZann, "Crusader_Gunship")));
+        SetCredits(uZann, fStart);
+        REQUIRE(GalacticFleets::Move((int)uZann, kPayers.back(), uCoruscant, -1));
+    }
+    REQUIRE(GalacticFleets::Bribes() == GalacticFleets::kMaxBribes);
+    const size_t uOld = kPayers.size() - GalacticFleets::kMaxBribes;
+    for (unsigned int i = 0; i < GalacticFleets::kMaxBribes; ++i)
+    {
+        REQUIRE(GalacticFleets::BribeAt(i).uFleet == kPayers[uOld + i]);
+    }
 }
 
 TEST_CASE_NAMED(FGalacticCovertSabotage, "Unit::GalacticCovert::sabotage price doubles and the structure goes", "[EngineFilter]")

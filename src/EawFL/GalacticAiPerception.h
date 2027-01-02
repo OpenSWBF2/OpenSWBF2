@@ -74,5 +74,6 @@ unsigned int Neighbours(unsigned int uPlanet, const Neighbour** ppOut);
 unsigned int Find(const char* pcToken);
 void Mark(int iPlayer, unsigned int uTarget, double dValue);
 double Markup(int iPlayer, unsigned int uTarget);
+void ConflictEnded(unsigned int uPlanet, bool bGround);
 bool Read(unsigned int uToken, unsigned int uParams, const Params& kParams, int iPlayer, int iTarget, double* pdOut);
 }

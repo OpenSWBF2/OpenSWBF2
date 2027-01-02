@@ -30,12 +30,7 @@ const unsigned int kMaxPlans = GalacticAiData::kMaxPlans;
 const unsigned int kMaxTemplates = GalacticAiData::kMaxTemplates;
 const unsigned int kMaxFunctions = GalacticAiData::kMaxEntries;
 const int kMaxExtension = 5;
-
-const char* const kapcHeld[] = {
-    "Conquer_Opponent", "Conquer_Pirate", "Conquer_To_Reconnect", "Lift_Blockade", "Raid", "Death_Star_Use",
-    "Unrestricted_Grab_Space", "Unrestricted_Grab_Land", "Weaken_Planet", "Sabotage_Planet", "Corrupt_Planet",
-    "Hack_Super_Weapon", "Remove_Corruption", "Remove_Smuggler", "Black_Market_Purchase", "Scout_Planet",
-    "Advance_Tech_Rebel"};
+const float kExtraBuildSeconds = 5.0f;
 
 enum OutcomeKind
 {
@@ -101,7 +96,6 @@ struct State
 {
     Faction* apFactions[FocCampaign::kMaxPlayers];
     unsigned int uSerial;
-    bool abHeld[kMaxTypes];
     bool abTypes[kMaxTypes];
 };
 
@@ -133,6 +127,14 @@ const GoalType& TypeOf(const Goal& kGoal)
     return GalacticAiData::GoalAt(kGoal.uGoal);
 }
 
+float Get_Active_Desire(const Goal& kGoal)
+{
+    const float fDesire = kGoal.fDesire;
+    return kGoal.bActive && fDesire > 0.01f && fDesire < 40.0f
+               ? fDesire + (1.0f - (fDesire - 0.01f) / 39.99f) * 1.6f
+               : fDesire;
+}
+
 void Push(List& kList, unsigned int uSlot)
 {
     kList.ausGoals[kList.uCount++] = (unsigned short)uSlot;
@@ -141,7 +143,7 @@ void Push(List& kList, unsigned int uSlot)
 void Sort(const Faction& kFaction, List& kList)
 {
     std::stable_sort(kList.ausGoals, kList.ausGoals + kList.uCount, [&kFaction](unsigned short uA, unsigned short uB) {
-        return kFaction.akPool[uA].fDesire > kFaction.akPool[uB].fDesire;
+        return Get_Active_Desire(kFaction.akPool[uA]) > Get_Active_Desire(kFaction.akPool[uB]);
     });
 }
 
@@ -337,8 +339,7 @@ unsigned int Failures(const Faction& kFaction, OutcomeKind eKind, unsigned int u
 
 bool Proposable(const Faction& kFaction, unsigned int uGoal)
 {
-    return kFaction.iBlocks == 0 && kFaction.akGoals[uGoal].bOn && kFaction.auExclusions[uGoal] == 0 &&
-           !spState->abHeld[uGoal];
+    return kFaction.iBlocks == 0 && kFaction.akGoals[uGoal].bOn && kFaction.auExclusions[uGoal] == 0;
 }
 
 bool Applies(const Faction& kFaction, const GoalType& kType, int iTarget)
@@ -423,9 +424,15 @@ GalacticAiBudget::Request RequestOf(const Goal& kGoal)
     return kRequest;
 }
 
+float Get_Build_Time_Limit(const Goal& kGoal, float fExtra)
+{
+    const float fSeconds = Fround((double)GalacticAiSelect::Get_Linear_Build_Time(kGoal) + fExtra);
+    return Fround((double)fSeconds * Fround(TypeOf(kGoal).dDelayTolerance));
+}
+
 bool InTime(const Goal& kGoal)
 {
-    const float fLimit = Fround(kGoal.kEstimate.fLinear * TypeOf(kGoal).dDelayTolerance);
+    const float fLimit = Get_Build_Time_Limit(kGoal, 0.0f);
     return !(fLimit > 0.0f && fLimit < kGoal.kEstimate.fSeconds);
 }
 
@@ -488,6 +495,7 @@ void ProposeGoal(Faction& kFaction, const GalacticAiData::Entry& kEntry, int iTa
     kGoal.uCategory = TypeOf(kGoal).uCategory;
     kGoal.fDesire = fDesire;
     kGoal.bRemovable = true;
+    kGoal.bTestContrast = true;
     kGoal.uProposed = GalacticClock::SyncFrame();
     kFaction.auPumped[uSlot] = 0;
     kFaction.abUsed[uSlot] = true;
@@ -552,7 +560,7 @@ unsigned int PerFrame(unsigned int uPairs)
     unsigned int uOthers = 0;
     for (unsigned int i = 0; i < GalacticSim::Players(); ++i)
     {
-        uOthers += GalacticSim::Player(i).bHuman ? 0 : 1;
+        uOthers += GalacticAiData::HumanSeat((int)i) ? 0 : 1;
     }
     const unsigned int uSpread = GalacticClock::kLogicFps * 5;
     const unsigned int uWanted = (uPairs + uSpread - 1) / uSpread;
@@ -612,7 +620,8 @@ bool TestValid(const Faction& kFaction, Goal& kGoal)
 {
     if (kGoal.bRunning)
     {
-        return true;
+        return GalacticAiSelect::Test_Free_Store_Units(kGoal) &&
+               GalacticAiBudget::Feasible(kFaction.iPlayer, RequestOf(kGoal), true);
     }
     GalacticAi::Estimate kEstimate = {};
     if (kGoal.bNoUnits || !GalacticAi::EstimateGoal(kGoal.uSerial, &kEstimate))
@@ -629,22 +638,72 @@ bool Cullable(const Goal& kGoal)
     return !kGoal.bRunning || kGoal.bRemovable || kGoal.bExited;
 }
 
-bool KeepFunded(Faction& kFaction, Goal& kGoal)
+bool Test_Target_Contrast(Faction& kFaction, Goal& kGoal)
 {
-    const bool bUnwanted = !(kGoal.fDesire > 0.0f) && Cullable(kGoal);
+    const bool bUnits = !kGoal.bRunning || GalacticAiSelect::Test_Free_Store_Units(kGoal);
+    if (!kGoal.bRunning || (bUnits && (!kGoal.bTestContrast || GalacticAiSelect::Holds(kGoal))))
+    {
+        return true;
+    }
+    EawLog("galactic ai player %d goal %u %s plan %u target %d: %s", kFaction.iPlayer, kGoal.uSerial,
+           TypeOf(kGoal).acName, kGoal.uPlan, kGoal.iTarget,
+           bUnits ? "the target is too strong" : "its units went to another goal");
+    Close(kFaction, kGoal);
+    return false;
+}
+
+bool Test_Build_Time(Faction& kFaction, Goal& kGoal)
+{
+    float fSeconds = kGoal.bRunning ? GalacticAiBuild::Estimate_Remaining_Build_Time(kGoal) : 0.0f;
+    if (fSeconds > 0.0f)
+    {
+        fSeconds += (float)(GalacticClock::SyncFrame() - kGoal.uProposed) / (float)GalacticClock::kLogicFps;
+    }
+    const float fLimit = Get_Build_Time_Limit(kGoal, kExtraBuildSeconds);
+    if (!kGoal.bRunning || !(fLimit < fSeconds) || !Cullable(kGoal))
+    {
+        return true;
+    }
+    EawLog("galactic ai player %d goal %u %s plan %u target %d: estimated build time %.2f, time limit %.2f",
+           kFaction.iPlayer, kGoal.uSerial, TypeOf(kGoal).acName, kGoal.uPlan, kGoal.iTarget, fSeconds, fLimit);
+    Close(kFaction, kGoal);
+    return false;
+}
+
+bool Trim_To_Budget(Faction& kFaction, Goal& kGoal)
+{
     const bool bFunded = !kGoal.bRunning || (GalacticAiBudget::RowOf(kFaction.iPlayer, kGoal.uSerial) &&
-                                             GalacticAiBudget::Reserve(kFaction.iPlayer, RequestOf(kGoal)));
-    if (bUnwanted || !bFunded)
+                                             GalacticAiBudget::Feasible(kFaction.iPlayer, RequestOf(kGoal), true));
+    if (!bFunded || (!(Get_Active_Desire(kGoal) > 0.0f) && Cullable(kGoal)))
     {
         Close(kFaction, kGoal);
         return false;
+    }
+    if ((!GalacticAiData::PlanAt(kGoal.uPlan).bMagic && !Test_Target_Contrast(kFaction, kGoal)) ||
+        !Test_Build_Time(kFaction, kGoal))
+    {
+        return false;
+    }
+    if (kGoal.bRunning)
+    {
+        GalacticAiSelect::Reserve(kFaction.iPlayer, kGoal.uSerial, kGoal.kEstimate);
+        GalacticAiBudget::Reserve(kFaction.iPlayer, RequestOf(kGoal));
     }
     return true;
 }
 
 bool KeepWaiting(Faction& kFaction, Goal& kGoal)
 {
-    if (kGoal.bRunning || (TestValid(kFaction, kGoal) && ReserveGoal(kFaction, kGoal)))
+    if (kGoal.bRunning)
+    {
+        if (!GalacticAiData::PlanAt(kGoal.uPlan).bMagic && !Test_Target_Contrast(kFaction, kGoal))
+        {
+            return false;
+        }
+        GalacticAiSelect::Reserve(kFaction.iPlayer, kGoal.uSerial, kGoal.kEstimate);
+        return true;
+    }
+    if (TestValid(kFaction, kGoal) && ReserveGoal(kFaction, kGoal))
     {
         return true;
     }
@@ -663,11 +722,7 @@ bool MayJoin(const Faction& kFaction, const List& kKeep, const Goal& kGoal)
 void Activate(Faction& kFaction, List& kKeep, unsigned int uSlot)
 {
     Goal& kGoal = kFaction.akPool[uSlot];
-    if (!KeepFunded(kFaction, kGoal))
-    {
-        return;
-    }
-    if (!kGoal.bRunning && !ReserveGoal(kFaction, kGoal))
+    if (!ReserveGoal(kFaction, kGoal))
     {
         Close(kFaction, kGoal);
         return;
@@ -691,7 +746,7 @@ void TakeBest(Faction& kFaction, unsigned int uCategory, unsigned int uLimit, in
               List& kPool)
 {
     const GalacticAiBudget::Account& kAccount = GalacticAiBudget::AccountOf(kFaction.iPlayer);
-    while (kPool.uCount && kKeep.uCount < uLimit && kAccount.akCategories[uCategory].fAvailableCash > 0.0f)
+    while (kPool.uCount && kAccount.akCategories[uCategory].fAvailableCash > 0.0f)
     {
         const unsigned int uSlot = kPool.ausGoals[0];
         Goal& kGoal = kFaction.akPool[uSlot];
@@ -706,7 +761,8 @@ void TakeBest(Faction& kFaction, unsigned int uCategory, unsigned int uLimit, in
         }
         Take(kPool, 0);
         Activate(kFaction, kKeep, uSlot);
-        if (!kGoal.bFinished && iAbandoned >= 0 && Like(kFaction.akPool[iAbandoned], kGoal.uGoal, kGoal.iTarget))
+        if (kKeep.uCount >= uLimit ||
+            (!kGoal.bFinished && iAbandoned >= 0 && Like(kFaction.akPool[iAbandoned], kGoal.uGoal, kGoal.iTarget)))
         {
             return;
         }
@@ -723,11 +779,11 @@ void DrawRest(Faction& kFaction, unsigned int uLimit, List& kKeep, List& kPool)
         for (unsigned int i = 0; i < kPool.uCount; ++i)
         {
             const Goal& kGoal = kFaction.akPool[kPool.ausGoals[i]];
-            if (MayJoin(kFaction, kKeep, kGoal) &&
+            if (Get_Active_Desire(kGoal) > 0.0f && MayJoin(kFaction, kKeep, kGoal) &&
                 GalacticAiBudget::Feasible(kFaction.iPlayer, RequestOf(kGoal), true))
             {
                 auIndex[uCount++] = i;
-                fTotal += kGoal.fDesire;
+                fTotal += Get_Active_Desire(kGoal);
             }
         }
         if (uCount == 0)
@@ -736,10 +792,10 @@ void DrawRest(Faction& kFaction, unsigned int uLimit, List& kKeep, List& kPool)
         }
         const float fDraw = GalacticRandom::Float(0.0f, fTotal);
         unsigned int uChosen = 0;
-        float fSum = kFaction.akPool[kPool.ausGoals[auIndex[0]]].fDesire;
-        while (uChosen + 1 < uCount && !(fDraw < fSum))
+        float fSum = Get_Active_Desire(kFaction.akPool[kPool.ausGoals[auIndex[0]]]);
+        while (uChosen + 1 < uCount && fSum < fDraw)
         {
-            fSum += kFaction.akPool[kPool.ausGoals[auIndex[++uChosen]]].fDesire;
+            fSum += Get_Active_Desire(kFaction.akPool[kPool.ausGoals[auIndex[++uChosen]]]);
         }
         const unsigned int uSlot = kPool.ausGoals[auIndex[uChosen]];
         Take(kPool, auIndex[uChosen]);
@@ -759,17 +815,6 @@ unsigned int Extension(const Faction& kFaction)
     return (unsigned int)std::min(std::max(iExtension, 0), kMaxExtension);
 }
 
-void KeepList(Faction& kFaction, const List& kFrom, List& kTo)
-{
-    for (unsigned int i = 0; i < kFrom.uCount; ++i)
-    {
-        if (KeepFunded(kFaction, kFaction.akPool[kFrom.ausGoals[i]]))
-        {
-            Push(kTo, kFrom.ausGoals[i]);
-        }
-    }
-}
-
 void MaintainCategory(Faction& kFaction, unsigned int uCategory)
 {
     List kCandidates = {};
@@ -780,10 +825,10 @@ void MaintainCategory(Faction& kFaction, unsigned int uCategory)
         if (kGoal.uCategory == uCategory && Applies(kFaction, TypeOf(kGoal), kGoal.iTarget))
         {
             Push(kCandidates, kFaction.kProposed.ausGoals[i]);
-            fThreshold = std::max(fThreshold, kGoal.fDesire);
+            fThreshold = std::max(fThreshold, Get_Active_Desire(kGoal));
         }
     }
-    const bool bProposed = CountIn(kFaction, kFaction.kProposed, uCategory) != 0;
+    List kKeep = {};
     List kHeld = {};
     List kPool = {};
     for (unsigned int i = 0; i < kFaction.kActive.uCount; ++i)
@@ -794,20 +839,35 @@ void MaintainCategory(Faction& kFaction, unsigned int uCategory)
         {
             continue;
         }
-        if (kGoal.fDesire < fThreshold && Cullable(kGoal))
+        if (!kCandidates.uCount)
         {
-            Push(kPool, uSlot);
+            if ((kGoal.bRunning || KeepWaiting(kFaction, kGoal)) && Trim_To_Budget(kFaction, kGoal))
+            {
+                Push(kKeep, uSlot);
+            }
         }
-        else if (KeepWaiting(kFaction, kGoal) && (bProposed || KeepFunded(kFaction, kGoal)))
+        else if (Get_Active_Desire(kGoal) < fThreshold && Cullable(kGoal))
+        {
+            if (Test_Target_Contrast(kFaction, kGoal))
+            {
+                Push(kPool, uSlot);
+            }
+        }
+        else if (KeepWaiting(kFaction, kGoal))
         {
             Push(kHeld, uSlot);
         }
     }
-    List kKeep = {};
-    KeepList(kFaction, kHeld, kKeep);
-    if (bProposed)
+    for (unsigned int i = 0; i < kHeld.uCount; ++i)
     {
-        const int iAbandoned = kPool.uCount ? kPool.ausGoals[0] : -1;
+        if (Trim_To_Budget(kFaction, kFaction.akPool[kHeld.ausGoals[i]]))
+        {
+            Push(kKeep, kHeld.ausGoals[i]);
+        }
+    }
+    if (kCandidates.uCount)
+    {
+        const int iAbandoned = kPool.uCount ? kPool.ausGoals[kPool.uCount - 1] : -1;
         for (unsigned int i = 0; i < kCandidates.uCount; ++i)
         {
             Push(kPool, kCandidates.ausGoals[i]);
@@ -821,7 +881,10 @@ void MaintainCategory(Faction& kFaction, unsigned int uCategory)
             Close(kFaction, kFaction.akPool[kPool.ausGoals[i]]);
         }
     }
-    KeepList(kFaction, kKeep, kFaction.kKept);
+    for (unsigned int i = 0; i < kKeep.uCount; ++i)
+    {
+        Push(kFaction.kKept, kKeep.ausGoals[i]);
+    }
 }
 
 void CullProposals(Faction& kFaction)
@@ -854,6 +917,7 @@ void Maintain(Faction& kFaction)
     {
         Goal& kGoal = kFaction.akPool[kFaction.kActive.ausGoals[i]];
         kGoal.bNoUnits = false;
+        GalacticAiSelect::Ignore_Reservations(kGoal.uSerial);
         if (Applies(kFaction, TypeOf(kGoal), kGoal.iTarget))
         {
             Desire(kFaction, kGoal.uGoal, kGoal.uEquation, kGoal.iTarget, &kGoal.fDesire);
@@ -916,13 +980,6 @@ bool GalacticAiGoals::Begin()
         return false;
     }
     memset(spState, 0, sizeof(State));
-    for (unsigned int i = 0; i < GalacticAiData::Goals(); ++i)
-    {
-        for (const char* pcName : kapcHeld)
-        {
-            spState->abHeld[i] = spState->abHeld[i] || _stricmp(GalacticAiData::GoalAt(i).acName, pcName) == 0;
-        }
-    }
     for (unsigned int p = 0; p < GalacticSim::Players(); ++p)
     {
         if (GalacticAiData::TypeOf((int)p) == kNone)
@@ -1033,8 +1090,7 @@ bool GalacticAiGoals::ServiceGoals(int iPlayer)
     ++kTurn.uPasses;
     kTurn.uPerFrame = PerFrame(kTurn.uNontrivial);
     kTurn.uNontrivial = 0;
-    const GalacticAiData::Row& kRow =
-        GalacticAiData::Difficulty(GalacticAiData::TypeOf(iPlayer), GalacticSim::Start().pcDifficulty);
+    const GalacticAiData::Row& kRow = GalacticAiData::Get_Difficulty_Adjustment(iPlayer);
     kTurn.iSleep = JsMath::ClampedInt(Fround(GalacticClock::kLogicFps * kRow.dGoalSleep));
     return true;
 }
@@ -1056,9 +1112,11 @@ bool GalacticAiGoals::ServicePlans(int iPlayer)
             return false;
         }
         kFaction.auPumped[uSlot] = kFaction.uRound;
+        GalacticAi::Deliver();
         if (kHooks.pfnPumpPlan && !kGoal.bExited)
         {
             kHooks.pfnPumpPlan(kGoal.uSerial);
+            GalacticAi::Deliver();
         }
         if (kGoal.bExited)
         {
@@ -1189,11 +1247,6 @@ const Setting& GalacticAiGoals::PlanSetting(int iPlayer, unsigned int uPlan)
     return Of(iPlayer)->akPlans[uPlan];
 }
 
-bool GalacticAiGoals::Held(unsigned int uGoal)
-{
-    return spState->abHeld[uGoal];
-}
-
 void GalacticAiGoals::BlockProposals(int iPlayer, bool bBlock)
 {
     Faction* const pFaction = Of(iPlayer);
@@ -1211,6 +1264,31 @@ bool GalacticAiGoals::SetRemovable(unsigned int uSerial, bool bRemovable)
         pGoal->bRemovable = bRemovable;
     }
     return pGoal != 0;
+}
+
+bool GalacticAiGoals::Set_Test_Target_Contrast(unsigned int uSerial, bool bTest)
+{
+    Goal* const pGoal = FindGoal(uSerial);
+    if (pGoal)
+    {
+        pGoal->bTestContrast = bTest;
+    }
+    return pGoal != 0;
+}
+
+void GalacticAiGoals::Remove_Unit(unsigned int uSerial, int iObject, unsigned int uObjectSerial)
+{
+    Goal* const pGoal = iObject >= 0 ? FindGoal(uSerial) : 0;
+    if (!pGoal)
+    {
+        return;
+    }
+    GalacticAi::Unit* const pUnits = pGoal->kEstimate.akUnits;
+    GalacticAi::Unit* const pEnd =
+        std::remove_if(pUnits, pUnits + pGoal->kEstimate.uUnits, [&](const GalacticAi::Unit& kUnit) {
+            return kUnit.iObject == iObject && kUnit.uSerial == uObjectSerial;
+        });
+    pGoal->kEstimate.uUnits = (unsigned int)(pEnd - pUnits);
 }
 
 bool GalacticAiGoals::Exit(unsigned int uSerial, bool bResult)

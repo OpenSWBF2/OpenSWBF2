@@ -7,6 +7,7 @@
 #include "EawFL/EawCore.h"
 #include "EawFL/FocNumbers.h"
 #include "EawFL/GalacticAbilities.h"
+#include "EawFL/GalacticAiData.h"
 #include "EawFL/GalacticAutoResolve.h"
 #include "EawFL/GalacticClock.h"
 #include "EawFL/GalacticEconomy.h"
@@ -408,7 +409,7 @@ int FirstBeneficiary()
 void RemoveStructure(unsigned int uObject, unsigned int uPlanet)
 {
     GalacticSim::SimObject& kObject = GalacticSim::EditObject(uObject);
-    kObject.bAlive = false;
+    GalacticSim::Retire(uObject);
     GalacticSim::DropLayout(uObject);
     if (kObject.uKind == FocCampaign::kForceGroundStructure)
     {
@@ -666,7 +667,7 @@ bool GalacticCorruption::Begin()
         kSite.iCurrent = kNone;
         kSite.iTarget = kNone;
         kSite.iSiphonTo = -1;
-        kSite.uSiphonActor = kNoActor;
+        kSite.uSiphonType = FocDatabase::kNone;
         kSite.iGrantTo = -1;
         kSite.uGrant = FocDatabase::kNone;
         if (!GalacticSim::Planet(i).bBackground)
@@ -939,7 +940,8 @@ void GalacticCorruption::SetSiphon(unsigned int uPlanet, int iPlayer, unsigned i
     if (pSite)
     {
         pSite->iSiphonTo = iPlayer;
-        pSite->uSiphonActor = uActor;
+        pSite->uSiphonType =
+            uActor < GalacticSim::Objects() ? HeldType(GalacticSim::ObjectAt(uActor)) : FocDatabase::kNone;
         pSite->fSiphonFraction = fFraction;
         pSite->uSiphonEnd = uEnd;
         pSite->fSiphoned = 0.0f;
@@ -1242,6 +1244,31 @@ void LogOffer(const GalacticCorruption::Offer& kOffer, int iPlayer)
     EawLog("galactic corruption offer %u %s actor %u %s %s rows %u:%s", kOffer.uSerial, PlayerName(iPlayer),
            kOffer.uActor, ObjectName(kOffer.uActorType), PlanetName(kOffer.uPlanet), kOffer.uRows, acRows);
 }
+
+float GetAiScoreForCorruptionType(int iPlayer, int iType)
+{
+    const float fShare = 1.0f / (float)(GalacticCorruption::Uses(iPlayer, iType) + 1);
+    switch (iType)
+    {
+    case GalacticCorruption::kIntimidation:
+        return fShare + fShare;
+    case GalacticCorruption::kPiracy:
+        return fShare + 1.0f;
+    case GalacticCorruption::kKidnapping:
+    case GalacticCorruption::kBondedCitizens:
+        return 0.75f;
+    case GalacticCorruption::kRacketeering:
+        return 1.5f;
+    case GalacticCorruption::kCorruptMilitia:
+        return fShare + 0.5f;
+    case GalacticCorruption::kBribery:
+        return 0.25f;
+    case GalacticCorruption::kBlackMarket:
+        return 2.5f;
+    default:
+        return 0.0f;
+    }
+}
 }
 
 unsigned int GalacticCorruption::Uses(int iPlayer, int iType)
@@ -1348,17 +1375,34 @@ bool GalacticCorruption::PrepareCorruption(int iSender, unsigned int uActor, uns
     {
         return Reject(iSender, uActor, uPlanet, pcWhat, "the planet has no corruption choice");
     }
-    if (!GalacticSim::Player((unsigned int)iSender).bHuman)
-    {
-        return Reject(iSender, uActor, uPlanet, pcWhat, "the AI corruption choice is Phase 88.1");
-    }
     kOffer.bOpen = true;
-    kOffer.uSerial = GalacticAbilities::NextOffer();
     kOffer.uFrame = GalacticClock::ModeFrame();
     kOffer.uActor = uActor;
     kOffer.uActorSerial = kActor.uSerial;
     kOffer.uActorType = uActorType;
     kOffer.uPlanet = uPlanet;
+    if (!GalacticAiData::HumanSeat(iSender))
+    {
+        float afWeights[kSlots] = {};
+        for (unsigned int r = 0; r < kOffer.uRows; ++r)
+        {
+            Check kCheck;
+            if (Evaluate(iSender, uPlanet, kOffer.akRows[r], &kCheck) && kCheck.bEnabled)
+            {
+                afWeights[r] = GetAiScoreForCorruptionType(iSender, kOffer.akRows[r].iType);
+            }
+        }
+        const int iChoice = GalacticRandom::Sample(afWeights, kOffer.uRows);
+        if (iChoice < 0)
+        {
+            return Reject(iSender, uActor, uPlanet, pcWhat, "the computer can take no corruption choice");
+        }
+        spState->akOffers[iSender] = kOffer;
+        const bool bDone = ExecuteCorruption(iSender, uActor, uPlanet, iChoice);
+        spState->akOffers[iSender].bOpen = false;
+        return bDone;
+    }
+    kOffer.uSerial = GalacticAbilities::NextOffer();
     spState->akOffers[iSender] = kOffer;
     LogOffer(kOffer, iSender);
     GalacticSim::Emit("corruption_offer");
@@ -1418,7 +1462,7 @@ bool GalacticCorruption::ExecuteCorruption(int iSender, unsigned int uActor, uns
         return Reject(iSender, uActor, uPlanet, pcWhat, "the transition did not begin (no refund)");
     }
     ++uUses;
-    if (kSlot.uMode == kModeNone || !GalacticSim::Player((unsigned int)iSender).bHuman)
+    if (kSlot.uMode == kModeNone || !GalacticAiData::HumanSeat(iSender))
     {
         GalacticStory::HeroLanded(uActor, uPlanet);
     }

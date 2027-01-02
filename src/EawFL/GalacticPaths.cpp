@@ -623,9 +623,14 @@ unsigned int GalacticPaths::HumanReachFrom(int iOwner, unsigned int uFrom, bool 
     return Reach(kRoute, uFrom, pbOut, uMax);
 }
 
+bool GalacticPaths::Restricted(unsigned int uPlanet)
+{
+    return spState && uPlanet < spState->uPlanets && spState->abRestricted[uPlanet];
+}
+
 bool GalacticPaths::Barred(unsigned int uFleet, unsigned int uTo)
 {
-    if (!spState || uTo >= spState->uPlanets || !spState->abRestricted[uTo] || uFleet >= GalacticFleets::Count())
+    if (!Restricted(uTo) || uFleet >= GalacticFleets::Count())
     {
         return false;
     }

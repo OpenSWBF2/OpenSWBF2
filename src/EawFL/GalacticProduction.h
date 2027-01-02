@@ -75,6 +75,7 @@ bool TypeDomain(FocDatabase::Object uType, Domain* peDomain);
 
 Gate Admit(int iPlayer, unsigned int uPlanet, FocDatabase::Object uType, Domain eDomain);
 float Price(int iPlayer, unsigned int uPlanet, FocDatabase::Object uType);
+float PlainSeconds(FocDatabase::Object uType);
 float Seconds(int iPlayer, unsigned int uPlanet, FocDatabase::Object uType);
 int Frames(float fSeconds);
 int PlaceObject(unsigned int uPlanet, int iOwner, FocDatabase::Object uType);

@@ -19,6 +19,7 @@ void End();
 unsigned int Links(unsigned int uPlanet, const Link** ppOut);
 float MaxFactor();
 float RouteFactor(int iRoute);
+bool Restricted(unsigned int uPlanet);
 unsigned int FindPath(unsigned int uFrom, unsigned int uTo, CanEnter pfnEnter, Penalty pfnPenalty, void* pUser,
                       unsigned int* puOut, unsigned int uMax);
 unsigned int HumanPath(unsigned int uFleet, unsigned int uTo, unsigned int* puOut, unsigned int uMax);

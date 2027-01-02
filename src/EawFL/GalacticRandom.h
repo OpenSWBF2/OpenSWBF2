@@ -9,5 +9,6 @@ unsigned int Next();
 unsigned int Index(unsigned int uCount);
 int Integer(double dA, double dB);
 float Float(float fA, float fB);
+int Sample(const float* pfWeights, unsigned int uCount);
 unsigned int Draws();
 }

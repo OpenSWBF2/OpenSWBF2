@@ -10,6 +10,7 @@
 #include "EawFL/EawCore.h"
 #include "EawFL/GalacticAiBuild.h"
 #include "EawFL/GalacticAiData.h"
+#include "EawFL/GalacticAiMoves.h"
 #include "EawFL/GalacticAiReach.h"
 #include "EawFL/GalacticAiSelect.h"
 #include "EawFL/GalacticFleets.h"
@@ -36,6 +37,7 @@ struct Store
     unsigned int uNext;
     unsigned int auAdded[kObjects];
     bool abAdded[kObjects];
+    unsigned int auSerial[kObjects];
     FocLuaFreeStore::Tally kTally;
 };
 
@@ -78,7 +80,8 @@ int MoveObject(FocLua_State* L)
     {
         return FocLua::Reject("Move_Object expects an object and a planet");
     }
-    Api().charge(L, GalacticSim::Objects() + (GalacticFleets::Count() + 1) * (GalacticSim::Planets() + 1) / 4);
+    Api().charge(L, 2 * (GalacticSim::Objects() + GalacticFleets::Alive()) + GalacticAiMoves::Blocks() +
+                        GalacticSim::Planets());
     int iPlanet = -1;
     const bool bMoved = FocLuaPlans::PlanetOf(kTarget, &iPlanet) && iPlanet >= 0 &&
                         GalacticAiBuild::Redeploy(FocLuaPlans::Calling().iPlayer, uObject, (unsigned int)iPlanet);
@@ -117,7 +120,7 @@ int UnitSafe(FocLua_State* L)
     {
         return FocLua::Reject("Is_Unit_Safe expects an object");
     }
-    Api().charge(L, 2 * GalacticSim::Objects());
+    Api().charge(L, 2 * GalacticSim::Objects() + GalacticAiMoves::Blocks());
     return Answer(L, uObject < kObjects && GalacticAiBuild::Safe(uObject));
 }
 
@@ -128,6 +131,7 @@ int UnitInTransit(FocLua_State* L)
     {
         return FocLua::Reject("Is_Unit_In_Transit expects an object");
     }
+    Api().charge(L, GalacticAiMoves::Blocks());
     return Answer(L, uObject < kObjects && GalacticAiBuild::InTransit(uObject));
 }
 
@@ -325,7 +329,8 @@ void ServiceAdded(Store& kStore, int iPlayer)
         FocLuaPlans::CallerOf(kStore.iInstance).bStarting = kStore.uHead < kStore.uStarting;
         ++kStore.uHead;
         kStore.abAdded[uObject] = false;
-        if (GalacticAiSelect::Pooled(iPlayer, uObject))
+        if (kStore.auSerial[uObject] == GalacticSim::ObjectAt(uObject).uSerial &&
+            GalacticAiSelect::Pooled(iPlayer, uObject))
         {
             ++kStore.kTally.uAdded;
             CallUnit(kStore, iPlayer, "On_Unit_Added", uObject);
@@ -401,6 +406,7 @@ void FocLuaFreeStore::Close()
 void FocLuaFreeStore::Added(int iPlayer, unsigned int uObject)
 {
     Store& kStore = spStores[iPlayer];
+    kStore.auSerial[uObject] = GalacticSim::ObjectAt(uObject).uSerial;
     if (!kStore.bOff && !kStore.abAdded[uObject])
     {
         kStore.abAdded[uObject] = true;

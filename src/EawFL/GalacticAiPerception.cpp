@@ -10,12 +10,16 @@
 #include "EawFL/FocNumbers.h"
 #include "EawFL/FocVfs.h"
 #include "EawFL/FocXml.h"
+#include "EawFL/GalacticAiData.h"
 #include "EawFL/GalacticAiForces.h"
+#include "EawFL/GalacticAiReach.h"
 #include "EawFL/GalacticClock.h"
 #include "EawFL/GalacticCorruption.h"
 #include "EawFL/GalacticEconomy.h"
 #include "EawFL/GalacticFleets.h"
+#include "EawFL/GalacticMarket.h"
 #include "EawFL/GalacticSim.h"
+#include "EawFL/GalacticTech.h"
 #include "EawFL/GalacticTypes.h"
 #include "EawFL/JsMath.h"
 
@@ -45,6 +49,10 @@ const int kDefaultSlots = 3;
 const int kAnyPlanet = -1;
 const double kLeastCost = 0.0001;
 const double kNeverPaid = 9.999999843067494e17;
+const double kNeverFought = 1e18f;
+const double kNoPrice = 1e18;
+const unsigned int kAbilityWork = 16;
+const unsigned int kMaxBits = 32;
 const Params kNoParams = {};
 const double kMaskLimit = 18446744073709551616.0;
 
@@ -57,6 +65,8 @@ enum Scope
     kFriendlyForce = 16,
     kEnemyForce = 32,
     kGameEnemy = 64,
+    kGameFriend = 128,
+    kOfBoth = kFriendlyForce | kEnemyForce,
     kOfPlanet = kTarget | kFriendlyForce | kEnemyForce
 };
 
@@ -126,6 +136,36 @@ enum Token
     kSpaceOfMost,
     kNearbySpace,
     kNearbyGround,
+    kAge,
+    kGameFriendSpace,
+    kSpaceDefended,
+    kGroundDefended,
+    kNetIncome,
+    kThreatened,
+    kIslandShare,
+    kConnectsByForce,
+    kConnectsLargest,
+    kTargetFaction,
+    kTargetControl,
+    kSpaceConflict,
+    kGroundConflict,
+    kHasSiphon,
+    kCorrupted,
+    kNearCorruption,
+    kKeepsInfluence,
+    kCorruptionMoves,
+    kCorruptionAge,
+    kMarketModifier,
+    kMarketAvailable,
+    kMarketPrice,
+    kStarbaseRaw,
+    kSpaceBits,
+    kGroundBits,
+    kSpaceSeen,
+    kSpaceSeenRaw,
+    kGroundSeen,
+    kGroundSeenRaw,
+    kAntiStealth,
     kHint,
     kTokens
 };
@@ -145,7 +185,7 @@ const TokenRow kakTokens[] = {
     {"PLANETSCONTROLLED", kSelf | kOfHuman, 0},
     {"PLANETSCONTROLLEDUNNORMALIZED", kSelf | kOfHuman, 0},
     {"CREDITSUNNORMALIZED", kSelf, 0},
-    {"TECHLEVEL", kSelf, 0},
+    {"TECHLEVEL", kSelf | kOfHuman, 0},
     {"ISFACTION", kSelf, 0},
     {"ISDIFFICULTY", kSelf, 0},
     {"HOMEPLANET.TYPE.TOKEN", kSelf, 0},
@@ -190,10 +230,10 @@ const TokenRow kakTokens[] = {
     {"GROUNDTOTALUNNORMALIZED", kSelf, 0},
     {"SPACETOTALUNNORMALIZED", kGameEnemy, 0},
     {"GROUNDTOTALUNNORMALIZED", kGameEnemy, 0},
-    {"HASSPACEFORCE", kEnemyForce, 7},
-    {"HASGROUNDFORCE", kEnemyForce, 7},
-    {"SPACETOTALUNNORMALIZED", kFriendlyForce, 15},
-    {"GROUNDTOTALUNNORMALIZED", kFriendlyForce, 15},
+    {"HASSPACEFORCE", kOfBoth, 7},
+    {"HASGROUNDFORCE", kOfBoth, 7},
+    {"SPACETOTALUNNORMALIZED", kOfBoth, 15},
+    {"GROUNDTOTALUNNORMALIZED", kOfBoth, 15},
     {"SPACETOTAL", kFriendlyForce, 15},
     {"GROUNDTOTAL", kFriendlyForce, 15},
     {"SPACETOTALNBTD", kFriendlyForce, 15},
@@ -202,9 +242,40 @@ const TokenRow kakTokens[] = {
     {"SPACETOTALNBPTM", kEnemyForce, 15},
     {"NEARBYSPACETOTAL", kEnemyForce, 30},
     {"NEARBYGROUNDTOTAL", kEnemyForce, 30},
+    {"AGE", kGame, 0},
+    {"SPACETOTALUNNORMALIZED", kGameFriend, 0},
+    {"SPACEDEFENDEDPLANETS", kSelf | kOfHuman, 0},
+    {"GROUNDDEFENDEDPLANETS", kSelf | kOfHuman, 0},
+    {"NETINCOMEUNNORMALIZED", kSelf, 0},
+    {"ANYCURRENTTHREATS", kSelf, 0},
+    {"WORSTISLANDFRACTIONOFLARGEST", kSelf, 0},
+    {"CONNECTSISOLATEDPLANETSBYFORCE", kTarget, 0},
+    {"CONNECTSLARGESTISLANDS", kTarget, 0},
+    {"ISFACTION", kTarget, 0},
+    {"TARGETPOLITICALCONTROL", kTarget, 0},
+    {"TIMESINCESPACECONFLICT", kTarget, 0},
+    {"TIMESINCEGROUNDCONFLICT", kTarget, 0},
+    {"HASCREDITSIPHON", kTarget, 0},
+    {"ISCORRUPTED", kTarget, 0},
+    {"ISCONNECTEDTOCORRUPTION", kTarget, 0},
+    {"RETAINSRESIDUALINFLUENCE", kTarget, 0},
+    {"ISCORRUPTIONTRANSITIONACTIVE", kTarget, 0},
+    {"TIMESINCECORRUPTIONCHANGE", kTarget, 0},
+    {"BLACKMARKETPRICEMODIFIER", kTarget, 0},
+    {"BLACKMARKETABILITIESAVAILABLE", kTarget, 0},
+    {"BLACKMARKETMINIMUMABILITYPRICE", kTarget, 0},
+    {"STARBASETOTALUNNORMALIZED", kOfBoth, 0},
+    {"HASSPACEUNITSBITFIELD", kOfBoth, 13},
+    {"HASGROUNDUNITSBITFIELD", kOfBoth, 13},
+    {"SPACETOTAL.TIMELASTSEEN", kOfBoth, 0},
+    {"SPACETOTAL.TIMELASTSEENUNNORMALIZED", kOfBoth, 0},
+    {"GROUNDTOTAL.TIMELASTSEEN", kOfBoth, 0},
+    {"GROUNDTOTAL.TIMELASTSEENUNNORMALIZED", kOfBoth, 0},
+    {"ANTISTEALTHEFFECTIVENESS", kEnemyForce, 0},
     {"HINTS.", kTarget, 0},
 };
 static_assert(sizeof(kakTokens) / sizeof(kakTokens[0]) == kTokens, "one row per token");
+static_assert(kTokens <= kRowMask, "a token fits its mask");
 
 struct Held
 {
@@ -260,6 +331,8 @@ struct State
     unsigned int auRoutes[FocCampaign::kMaxPlanets];
     unsigned int auNear[FocCampaign::kMaxPlanets + 1];
     unsigned int auIncomeFrame[FocCampaign::kMaxPlanets];
+    bool aabFought[2][FocCampaign::kMaxPlanets];
+    unsigned int aauFought[2][FocCampaign::kMaxPlanets];
     float afIncome[FocCampaign::kMaxPlanets];
     double aadMarkup[FocCampaign::kMaxPlayers][FocCampaign::kMaxPlanets + FocCampaign::kMaxPlayers];
     char aacNames[kMaxHintNames][kNameSize];
@@ -430,30 +503,6 @@ unsigned int Controlled(int iOwner)
     return uCount;
 }
 
-bool HasUnit(const Query& kQuery, double* pdOut)
-{
-    const Params& kParams = kQuery.kParams;
-    const double dCount = Given(kParams, kGivenCount, kParams.dCount, 1.0);
-    if (!kParams.uTypes || !(dCount >= -2147483648.0 && dCount <= 2147483647.0))
-    {
-        return false;
-    }
-    double dLeft = JsMath::Trunc(dCount);
-    for (unsigned int i = 0; i < GalacticSim::Objects(); ++i)
-    {
-        const GalacticSim::SimObject& kObject = GalacticSim::ObjectAt(i);
-        dLeft -= kObject.bAlive && kObject.iOwner == kQuery.iOwner && HasType(kParams, GalacticSim::HeldType(kObject))
-                     ? 1.0
-                     : 0.0;
-    }
-    const bool bComplete = Given(kParams, kGivenComplete, kParams.dComplete, 0.0) > 0.0;
-    ForEachPlanet([&](unsigned int uPlanet, const GalacticSim::SimPlanet& kPlanet) {
-        dLeft -= kPlanet.iStationOwner == kQuery.iOwner && HasType(kParams, kPlanet.uStation) ? 1.0 : 0.0;
-        dLeft -= bComplete ? 0.0 : QueuedAt(kParams, uPlanet, kQuery.iOwner);
-    });
-    return Give(dLeft <= 0.0 ? 1.0 : 0.0, pdOut);
-}
-
 bool HasTechToProduce(const Query& kQuery, double* pdOut)
 {
     const int iTech = GalacticSim::Player((unsigned int)kQuery.iOwner).iTech;
@@ -541,6 +590,38 @@ Upkeep& UpkeepOf(Object uType)
     return kUpkeep;
 }
 
+bool HasUnit(const Query& kQuery, double* pdOut)
+{
+    const Params& kParams = kQuery.kParams;
+    const double dCount = Given(kParams, kGivenCount, kParams.dCount, 1.0);
+    if (!kParams.uTypes || !(dCount >= -2147483648.0 && dCount <= 2147483647.0))
+    {
+        return false;
+    }
+    double dLeft = JsMath::Trunc(dCount);
+    for (unsigned int i = 0; i < GalacticSim::Objects(); ++i)
+    {
+        const GalacticSim::SimObject& kObject = GalacticSim::ObjectAt(i);
+        if (!kObject.bAlive || kObject.iOwner != kQuery.iOwner)
+        {
+            continue;
+        }
+        const Object uType = GalacticSim::HeldType(kObject);
+        const Upkeep& kUpkeep = UpkeepOf(uType);
+        dLeft -= HasType(kParams, uType) ? 1.0 : 0.0;
+        for (unsigned int c = 0; c < kUpkeep.uChildren; ++c)
+        {
+            dLeft -= HasType(kParams, spState->auChildren[kUpkeep.uFirst + c]) ? 1.0 : 0.0;
+        }
+    }
+    const bool bComplete = Given(kParams, kGivenComplete, kParams.dComplete, 0.0) > 0.0;
+    ForEachPlanet([&](unsigned int uPlanet, const GalacticSim::SimPlanet& kPlanet) {
+        dLeft -= kPlanet.iStationOwner == kQuery.iOwner && HasType(kParams, kPlanet.uStation) ? 1.0 : 0.0;
+        dLeft -= bComplete ? 0.0 : QueuedAt(kParams, uPlanet, kQuery.iOwner);
+    });
+    return Give(dLeft <= 0.0 ? 1.0 : 0.0, pdOut);
+}
+
 double UpkeepRate(Object uType, float fFactor)
 {
     const Upkeep& kUpkeep = UpkeepOf(uType);
@@ -553,16 +634,17 @@ double UpkeepRate(Object uType, float fFactor)
     return (double)fCoefficient * fRate;
 }
 
-bool MaintenanceOf(int iOwner, double* pdOut)
+double GrossOf(int iOwner)
 {
     double dGross = 0.0;
     ForEachPlanet([&](unsigned int uPlanet, const GalacticSim::SimPlanet& kPlanet) {
         dGross += kPlanet.iControlPlayer == iOwner ? IncomeOf(uPlanet) : 0.0;
     });
-    if (dGross == 0.0)
-    {
-        return Give(0.0, pdOut);
-    }
+    return dGross;
+}
+
+bool CostsOf(int iOwner, double* pdOut)
+{
     const Object uFaction = GalacticSim::FactionOf(iOwner);
     const bool bNeutral = FocDatabase::GetBool(uFaction, "Is_Neutral", false);
     if (!bNeutral && !FocDatabase::Has(uFaction, "Maintenance_Cost"))
@@ -589,7 +671,24 @@ bool MaintenanceOf(int iOwner, double* pdOut)
             }
         }
     }
-    return Give(dTotal / dGross, pdOut);
+    return Give(dTotal, pdOut);
+}
+
+bool MaintenanceOf(int iOwner, double* pdOut)
+{
+    const double dGross = GrossOf(iOwner);
+    if (dGross == 0.0)
+    {
+        return Give(0.0, pdOut);
+    }
+    double dCosts = 0.0;
+    return CostsOf(iOwner, &dCosts) && Give(dCosts / dGross, pdOut);
+}
+
+bool NetIncomeOf(int iOwner, double* pdOut)
+{
+    double dCosts = 0.0;
+    return CostsOf(iOwner, &dCosts) && Give(GrossOf(iOwner) - dCosts, pdOut);
 }
 
 bool BudgetFraction(const Query& kQuery, double* pdOut)
@@ -743,21 +842,12 @@ double Maxed(int iOwner, bool bStation)
 
 bool IsDifficulty(const Query& kQuery, double* pdOut)
 {
-    static const char* const kapcLevels[] = {"Easy", "Normal", "Hard"};
-    if (GalacticSim::Player((unsigned int)kQuery.iOwner).bHuman)
+    if (!GalacticAiData::Is_AI_Player(kQuery.iOwner))
     {
         return Give(0.0, pdOut);
     }
-    if (!(kQuery.kParams.uGiven & kGivenDifficulty))
-    {
-        return false;
-    }
-    double dLevel = -1.0;
-    for (int i = 0; i < 3; ++i)
-    {
-        dLevel = SameName(GalacticSim::Start().pcDifficulty, kapcLevels[i]) ? i : dLevel;
-    }
-    return Give(kQuery.kParams.dDifficulty == dLevel ? 1.0 : 0.0, pdOut);
+    return (kQuery.kParams.uGiven & kGivenDifficulty) &&
+           Give(kQuery.kParams.dDifficulty == GalacticSim::Start().iDifficulty ? 1.0 : 0.0, pdOut);
 }
 
 bool SumRaw(int iPlayer, unsigned int uRaw, bool bMost, double* pdOut)
@@ -770,6 +860,53 @@ bool SumRaw(int iPlayer, unsigned int uRaw, bool bMost, double* pdOut)
         dTotal = bMost ? std::max(dTotal, dValue) : dTotal + dValue;
     });
     return Give(dTotal, pdOut) && bRead;
+}
+
+bool Defended(const Query& kQuery, bool bGround, double* pdOut)
+{
+    const unsigned int uToken =
+        (bGround ? kHasGroundForce : kHasSpaceForce) | (kQuery.iOwner == kQuery.iPlayer ? 0 : kHostile);
+    double dSum = 0.0;
+    unsigned int uCount = 0;
+    bool bRead = true;
+    ForEachPlanet([&](unsigned int uPlanet, const GalacticSim::SimPlanet& kPlanet) {
+        double dValue = 0.0;
+        if (kPlanet.iControlPlayer == kQuery.iOwner)
+        {
+            bRead = bRead && Read(uToken, 0, kNoParams, kQuery.iPlayer, (int)uPlanet, &dValue);
+            dSum += dValue;
+            ++uCount;
+        }
+    });
+    return bRead && Give(Fraction(dSum, uCount), pdOut);
+}
+
+bool Threatened(int iOwner, double* pdOut)
+{
+    if (GalacticAiData::HumanSeat(iOwner))
+    {
+        return Give(0.0, pdOut);
+    }
+    bool abFleet[FocCampaign::kMaxPlanets] = {};
+    for (unsigned int f = 0; f < GalacticFleets::Alive(); ++f)
+    {
+        const GalacticFleets::Fleet& kFleet = GalacticFleets::At(GalacticFleets::AliveAt(f));
+        if (!kFleet.bOnLeg && Campaign(kFleet.uPlanet) && GalacticAiData::HumanSeat(kFleet.iOwner))
+        {
+            abFleet[kFleet.uPlanet] = true;
+        }
+    }
+    bool bFound = false;
+    ForEachPlanet([&](unsigned int uPlanet, const GalacticSim::SimPlanet& kPlanet) {
+        const Neighbour* pNear = 0;
+        const unsigned int uNear = Neighbours(uPlanet, &pNear);
+        const bool bHuman = abFleet[uPlanet] && GalacticAiData::HumanSeat(kPlanet.iOwner);
+        for (unsigned int i = 0; bHuman && !bFound && i < uNear; ++i)
+        {
+            bFound = GalacticSim::Planet(pNear[i].uPlanet).iOwner == iOwner;
+        }
+    });
+    return spState->bNeighbours && Give(bFound ? 1.0 : 0.0, pdOut);
 }
 
 bool Nearby(const Query& kQuery, unsigned int uRaw, double dAll, double* pdOut)
@@ -794,11 +931,109 @@ bool Nearby(const Query& kQuery, unsigned int uRaw, double dAll, double* pdOut)
     return spState->bNeighbours && Give(dTotal / dAll, pdOut);
 }
 
+template <typename Fn>
+void ForEachUnitAt(unsigned int uPlanet, bool bSpace, bool bGround, Fn fnUnit)
+{
+    for (unsigned int i = 0; bGround && i < GalacticSim::Objects(); ++i)
+    {
+        const GalacticSim::SimObject& kObject = GalacticSim::ObjectAt(i);
+        if (kObject.bAlive && kObject.uKind == FocCampaign::kForceGarrison && kObject.uPlanet == uPlanet)
+        {
+            fnUnit(kObject.iOwner, GalacticSim::HeldType(kObject));
+        }
+    }
+    for (unsigned int f = 0; bSpace && f < GalacticFleets::Alive(); ++f)
+    {
+        const unsigned int uFleet = GalacticFleets::AliveAt(f);
+        const GalacticFleets::Fleet& kFleet = GalacticFleets::At(uFleet);
+        for (unsigned int o = !kFleet.bOnLeg && kFleet.uPlanet == uPlanet ? GalacticFleets::First(uFleet)
+                                                                        : GalacticFleets::kNoFleet;
+             o != GalacticFleets::kNoFleet; o = GalacticFleets::Next(o))
+        {
+            fnUnit(kFleet.iOwner, GalacticSim::HeldType(GalacticSim::ObjectAt(o)));
+        }
+    }
+}
+
+bool UnitBits(const Query& kQuery, GalacticAiForces::Side eSide, bool bGround, double* pdOut)
+{
+    const Params& kParams = kQuery.kParams;
+    GalacticAutoResolve::Mask uMask = 0;
+    const unsigned int uSlots = kParams.uTypes + kParams.uCategories;
+    if (!uSlots || uSlots > kMaxBits || kParams.uCategories > 1 || !MaskOf(kParams, &uMask))
+    {
+        return false;
+    }
+    unsigned int uBits = 0;
+    ForEachUnitAt((unsigned int)kQuery.iPlanet, !bGround, bGround, [&](int iOwner, Object uType) {
+        if (!GalacticAiForces::Related(kQuery.iPlayer, eSide, iOwner))
+        {
+            return;
+        }
+        for (unsigned int i = 0; i < kParams.uTypes; ++i)
+        {
+            if (uType != FocDatabase::kNone && kParams.puTypes[i] == uType)
+            {
+                uBits |= 1u << i;
+                break;
+            }
+        }
+        const bool bCategory = kParams.uCategories && (!uMask || (GalacticAutoResolve::TypeMask(uType) & uMask));
+        uBits |= bCategory ? 1u << kParams.uTypes : 0;
+    });
+    return Give((int)uBits, pdOut);
+}
+
+double AntiStealth(int iPlayer, unsigned int uPlanet)
+{
+    double dMissed = 1.0;
+    const auto fnDetects = [&](Object uType) {
+        if (uType == FocDatabase::kNone)
+        {
+            return;
+        }
+        suWork += kAbilityWork;
+        double dBest = 0.0;
+        GalacticTypes::ForEachMemberAbility(uType, "Detect_Hero_Ability", true, [&](FocDatabase::Node uAbility) {
+            if (FocNumbers::ParseBool(GalacticTypes::NodeValue(uAbility, "Initially_Enabled"), true))
+            {
+                dBest = std::max(dBest, (double)GalacticTypes::NodeFloat(uAbility, "Detection_Chance", 0.0f));
+            }
+        });
+        dMissed *= 1.0 - std::min(1.0, dBest);
+    };
+    ForEachUnitAt(uPlanet, true, false, [&](int iOwner, Object uType) {
+        if (GalacticAiForces::Related(iPlayer, GalacticAiForces::kEnemy, iOwner))
+        {
+            fnDetects(uType);
+        }
+    });
+    ForEachUnitAt(uPlanet, false, true, [&](int, Object uType) { fnDetects(uType); });
+    return 1.0 - dMissed;
+}
+
 bool ReadForce(const Query& kQuery, Token eToken, double* pdOut)
 {
     using namespace GalacticAiForces;
     const Side eSide = (kQuery.uToken & kHostile) ? kEnemy : kFriendly;
     const unsigned int uPlanet = (unsigned int)kQuery.iPlanet;
+    switch (eToken)
+    {
+    case kStarbaseRaw:
+        return Give(StationPower(kQuery.iPlayer, eSide, uPlanet), pdOut);
+    case kSpaceBits:
+    case kGroundBits:
+        return UnitBits(kQuery, eSide, eToken == kGroundBits, pdOut);
+    case kSpaceSeen:
+    case kSpaceSeenRaw:
+    case kGroundSeen:
+    case kGroundSeenRaw:
+        return !spState->bFog && Give(0.0, pdOut);
+    case kAntiStealth:
+        return Give(AntiStealth(kQuery.iPlayer, uPlanet), pdOut);
+    default:
+        break;
+    }
     if (eToken == kHasSpaceForce || eToken == kHasGroundForce)
     {
         const unsigned int uPresent = Presence(uPlanet, eToken == kHasSpaceForce ? kSpace : kGround);
@@ -846,6 +1081,14 @@ bool ReadGame(const Query& kQuery, Token eToken, double* pdOut)
     if (eToken == kGameSpace || eToken == kGameGround)
     {
         return SumRaw(kQuery.iPlayer, (eToken == kGameSpace ? kSpaceRaw : kGroundRaw) | kHostile, false, pdOut);
+    }
+    if (eToken == kGameFriendSpace)
+    {
+        return SumRaw(kQuery.iPlayer, kSpaceRaw, false, pdOut);
+    }
+    if (eToken == kAge)
+    {
+        return Give(Fround((double)GalacticClock::ModeFrame() / GalacticClock::kLogicFps), pdOut);
     }
     if (eToken == kTimeline)
     {
@@ -909,6 +1152,15 @@ bool ReadPlayer(const Query& kQuery, Token eToken, double* pdOut)
                GalacticAiForces::PlayerTotal(
                    iOwner, eToken == kPlayerSpace ? GalacticAiForces::kSpace : GalacticAiForces::kGround, uMask, pdOut);
     }
+    case kSpaceDefended:
+    case kGroundDefended:
+        return Defended(kQuery, eToken == kGroundDefended, pdOut);
+    case kNetIncome:
+        return NetIncomeOf(iOwner, pdOut);
+    case kThreatened:
+        return Threatened(iOwner, pdOut);
+    case kIslandShare:
+        return Give(GalacticAiReach::IslandShare(iOwner), pdOut);
     case kMaxedStarbases:
     case kMaxedGroundbases:
         return Give(Maxed(iOwner, eToken == kMaxedStarbases), pdOut);
@@ -1019,6 +1271,103 @@ bool ReadHint(unsigned int uName, int iPlayer, int iPlanet, double* pdOut)
     return bFound;
 }
 
+bool TargetControl(const Query& kQuery, double* pdOut)
+{
+    const GalacticSim::SimPlanet& kPlanet = GalacticSim::Planet((unsigned int)kQuery.iPlanet);
+    const double dMost = GalacticSim::TheConstants().fMaxControl;
+    const double dControl = JsMath::Trunc(fabs((double)kPlanet.fControl));
+    return dMost != 0.0 && Give((kPlanet.iControlPlayer == kQuery.iPlayer ? dControl : -dControl) / dMost, pdOut);
+}
+
+double SinceConflict(unsigned int uPlanet, bool bGround)
+{
+    if (!spState->aabFought[bGround][uPlanet])
+    {
+        return kNeverFought;
+    }
+    return ((double)GalacticClock::SyncFrame() - spState->aauFought[bGround][uPlanet]) *
+           Fround(1.0 / GalacticClock::kLogicFps);
+}
+
+bool ReadCorruption(const Query& kQuery, Token eToken, double* pdOut)
+{
+    const unsigned int uPlanet = (unsigned int)kQuery.iPlanet;
+    const GalacticCorruption::Site* const pSite = GalacticCorruption::SiteOf(uPlanet);
+    if (!pSite)
+    {
+        return false;
+    }
+    if (eToken == kHasSiphon)
+    {
+        return Give(pSite->iSiphonTo >= 0 ? 1.0 : 0.0, pdOut);
+    }
+    if (eToken == kCorrupted)
+    {
+        return Give(GalacticCorruption::Corrupted(uPlanet) ? 1.0 : 0.0, pdOut);
+    }
+    if (eToken == kCorruptionMoves)
+    {
+        return Give(GalacticCorruption::Transitioning(uPlanet) ? 1.0 : 0.0, pdOut);
+    }
+    if (eToken == kCorruptionAge)
+    {
+        return Give(Fround(((double)GalacticClock::ModeFrame() - pSite->uLastChange) *
+                           Fround(1.0 / GalacticClock::kLogicFps)),
+                    pdOut);
+    }
+    const Neighbour* pNear = 0;
+    const unsigned int uNear = Neighbours(uPlanet, &pNear);
+    bool bFound = false;
+    for (unsigned int i = 0; i < uNear && !bFound; ++i)
+    {
+        bFound = GalacticCorruption::Corrupted(pNear[i].uPlanet);
+    }
+    return spState->bNeighbours && Give(bFound ? 1.0 : 0.0, pdOut);
+}
+
+bool ReadMarket(const Query& kQuery, Token eToken, double* pdOut)
+{
+    const unsigned int uPlanet = (unsigned int)kQuery.iPlanet;
+    const GalacticSim::SimPlanet& kPlanet = GalacticSim::Planet(uPlanet);
+    const double dModifier = FocDatabase::GetFloat(kPlanet.uType, "Planet_Black_Market_Modifier", 0.0f);
+    if (eToken == kMarketModifier)
+    {
+        return JsMath::Finite(dModifier) && Give(dModifier, pdOut);
+    }
+    int iBuyer = 0;
+    while (iBuyer < (int)GalacticSim::Players() && !HasFaction(kQuery.kParams, iBuyer))
+    {
+        ++iBuyer;
+    }
+    if (iBuyer == (int)GalacticSim::Players())
+    {
+        return false;
+    }
+    if (eToken == kMarketAvailable && GalacticCorruption::Current(uPlanet) != GalacticCorruption::kBlackMarket)
+    {
+        return Give(0.0, pdOut);
+    }
+    if (!GalacticSim::ValidPlayer(kPlanet.iOwner))
+    {
+        return false;
+    }
+    double dCheapest = kNoPrice;
+    bool bFound = false;
+    for (unsigned int i = 0; i < GalacticMarket::Items(); ++i)
+    {
+        const GalacticMarket::Item& kItem = GalacticMarket::ItemAt(i);
+        if (kItem.uFaction != GalacticSim::FactionOf(kPlanet.iOwner) || GalacticMarket::Owned(iBuyer, i))
+        {
+            continue;
+        }
+        bFound = true;
+        const bool bUncommon = GalacticTech::Displayed(kPlanet.iOwner) < kItem.iTech;
+        dCheapest = std::min(dCheapest, (double)kItem.fCost * (bUncommon ? kItem.fUncommon : 1.0f));
+    }
+    const double dValue = eToken == kMarketAvailable ? (bFound ? 1.0 : 0.0) : dCheapest + dModifier;
+    return JsMath::Finite(dValue) && Give(dValue, pdOut);
+}
+
 bool ReadTarget(const Query& kQuery, Token eToken, double* pdOut)
 {
     const unsigned int uPlanet = (unsigned int)kQuery.iPlanet;
@@ -1084,6 +1433,29 @@ bool ReadTarget(const Query& kQuery, Token eToken, double* pdOut)
         return Give(spState->aadMarkup[kQuery.iPlayer][uPlanet], pdOut);
     case kIsConnectedTo:
         return IsConnectedTo(kQuery, pdOut);
+    case kConnectsByForce:
+    case kConnectsLargest:
+        return Give(GalacticAiReach::Connects(kQuery.iPlayer, uPlanet, eToken == kConnectsLargest) ? 1.0 : 0.0, pdOut);
+    case kTargetFaction:
+        return GalacticSim::ValidPlayer(kPlanet.iOwner) &&
+               Give(HasFaction(kQuery.kParams, kPlanet.iOwner) ? 1.0 : 0.0, pdOut);
+    case kTargetControl:
+        return TargetControl(kQuery, pdOut);
+    case kSpaceConflict:
+    case kGroundConflict:
+        return Give(SinceConflict(uPlanet, eToken == kGroundConflict), pdOut);
+    case kHasSiphon:
+    case kCorrupted:
+    case kNearCorruption:
+    case kCorruptionMoves:
+    case kCorruptionAge:
+        return ReadCorruption(kQuery, eToken, pdOut);
+    case kKeepsInfluence:
+        return Give(FocDatabase::GetBool(kPlanet.uType, "Planet_Retains_Residual_Influence", true) ? 1.0 : 0.0, pdOut);
+    case kMarketModifier:
+    case kMarketAvailable:
+    case kMarketPrice:
+        return ReadMarket(kQuery, eToken, pdOut);
     case kHint:
         return ReadHint(kQuery.uToken >> kArgumentShift, kQuery.iPlayer, kQuery.iPlanet, pdOut);
     default:
@@ -1451,6 +1823,15 @@ double GalacticAiPerception::Markup(int iPlayer, unsigned int uTarget)
     return spState->aadMarkup[iPlayer][uTarget];
 }
 
+void GalacticAiPerception::ConflictEnded(unsigned int uPlanet, bool bGround)
+{
+    if (spState && uPlanet < GalacticSim::Planets())
+    {
+        spState->aabFought[bGround][uPlanet] = true;
+        spState->aauFought[bGround][uPlanet] = GalacticClock::SyncFrame();
+    }
+}
+
 unsigned int GalacticAiPerception::Find(const char* pcToken)
 {
     const struct
@@ -1459,6 +1840,7 @@ unsigned int GalacticAiPerception::Find(const char* pcToken)
         unsigned int uScope;
         unsigned int uFlag;
     } kakRoots[] = {{"GAME.ENEMYFORCE.", kGameEnemy, 0},
+                    {"GAME.FRIENDLYFORCE.", kGameFriend, 0},
                     {"GAME.", kGame, 0},
                     {"VARIABLE_SELF.", kSelf, 0},
                     {"VARIABLE_HUMAN.", kOfHuman, kHuman},
@@ -1509,8 +1891,9 @@ bool GalacticAiPerception::Read(unsigned int uToken, unsigned int uParams, const
         return Give(pHeld->dValue, pdOut);
     }
     const unsigned int uWalks = eToken == kMaxedGroundbases || eToken == kNumGroundbase ? GalacticSim::Planets() : 1;
-    suWork += 1 + uWalks * ((GalacticSim::Objects() + GalacticSim::Planets()) / 8 + 1);
-    const bool bRead = (kRow.uScope & (kGame | kGameEnemy)) ? ReadGame(kQuery, eToken, pdOut)
+    suWork += 1 + uWalks * ((GalacticSim::Objects() + GalacticSim::Planets()) / 8 + 1) +
+              (eToken == kThreatened ? spState->uNeighbours / 8 : 0);
+    const bool bRead = (kRow.uScope & (kGame | kGameEnemy | kGameFriend)) ? ReadGame(kQuery, eToken, pdOut)
                        : bTarget ? ReadTarget(kQuery, eToken, pdOut)
                                  : ReadPlayer(kQuery, eToken, pdOut);
     if (bRead && pHeld)

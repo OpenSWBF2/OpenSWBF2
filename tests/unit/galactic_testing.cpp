@@ -116,6 +116,29 @@ std::string GalacticTesting::Overlay::Retail(const char* pcFile) const
     return sText;
 }
 
+void GalacticTesting::Overlay::NoAttacks()
+{
+    for (const char* pcPlan : { "ConquerOpponentPlan", "ConquerPiratePlan", "ContrastToReconnect", "CrushPlan",
+                       "LiftBlockadePlan", "RaidPlan", "UnrestrictedGrabSpace", "UnrestrictedGrabLand" })
+    {
+        Write((std::string(pcPlan) + ".lua").c_str(),
+              "require('pgevents')\nfunction Definitions() Category = 'Hack_Super_Weapon'\n"
+              "TaskForce = { { 'MainForce', 'Fighter = 1' } } end\nfunction MainForce_Thread() end\n",
+              "Scripts\\AI");
+    }
+}
+
+void GalacticTesting::Overlay::Strengthen(const char* pcFile, const char* pcAbility, const char* pcCategories)
+{
+    std::string sText = Retail(pcFile);
+    const std::string sName = std::string("Name=\"") + pcAbility + "\">";
+    const size_t uName = sText.find(sName);
+    REQUIRE(uName != std::string::npos);
+    sText.insert(uName + sName.size(), std::string("<Unit_Strength_Category>") + pcCategories +
+                                           "</Unit_Strength_Category><Unit_Strength_Factor>2.0</Unit_Strength_Factor>");
+    Write(pcFile, sText);
+}
+
 void GalacticTesting::Overlay::Write(const char* pcFile, const std::string& sText, const char* pcFolder)
 {
     const std::filesystem::path kFolder = skOverlay / "Data" / pcFolder;
@@ -181,9 +204,9 @@ void GalacticTesting::Conquest::Discover(const char* pcFaction, const char* pcPl
     skStart.akPlayers[uPlayer].abDiscovered[uPlanet] = true;
 }
 
-void GalacticTesting::Conquest::Begin()
+void GalacticTesting::Conquest::Begin(unsigned int uSeed)
 {
-    REQUIRE(GalacticSim::Begin(&skStart, 7, GalacticClock::kDefaultSpeed, false));
+    REQUIRE(GalacticSim::Begin(&skStart, uSeed, GalacticClock::kDefaultSpeed, false));
 }
 
 unsigned int GalacticTesting::PlanetOf(const char* pcName)
@@ -265,7 +288,14 @@ unsigned int GalacticTesting::Detach(unsigned int uObject)
 
 void GalacticTesting::Move(unsigned int uFleet, unsigned int uPlanet)
 {
-    Send(GalacticSim::kCmdMove, uFleet, uPlanet, -1, GalacticFleets::At(uFleet).iOwner);
+    const int iOwner = GalacticFleets::At(uFleet).iOwner;
+    if (GalacticSim::Player((unsigned int)iOwner).bHuman)
+    {
+        Send(GalacticSim::kCmdMove, uFleet, uPlanet, -1, iOwner);
+        return;
+    }
+    REQUIRE(GalacticFleets::Move(iOwner, uFleet, uPlanet, -1));
+    Step();
 }
 
 void GalacticTesting::Corrupt(unsigned int uPlanet, int iType)
@@ -277,7 +307,20 @@ void GalacticTesting::Corrupt(unsigned int uPlanet, int iType)
 
 void GalacticTesting::Order(unsigned int uActor, unsigned int uPlanet, unsigned int uCode)
 {
-    Send(GalacticSim::kCmdAbilityPrepare, uActor, uPlanet, (int)uCode, GalacticSim::ObjectAt(uActor).iOwner);
+    const int iOwner = GalacticSim::ObjectAt(uActor).iOwner;
+    if (GalacticSim::Player((unsigned int)iOwner).bHuman)
+    {
+        Send(GalacticSim::kCmdAbilityPrepare, uActor, uPlanet, (int)uCode, iOwner);
+        return;
+    }
+    GalacticSim::Command kCommand = {};
+    kCommand.uKind = GalacticSim::kCmdAbilityPrepare;
+    kCommand.aiArg[0] = (int)uActor;
+    kCommand.aiArg[1] = (int)uPlanet;
+    kCommand.aiArg[2] = (int)uCode;
+    kCommand.aiArg[3] = iOwner;
+    GalacticAbilities::Prepare(kCommand);
+    Step();
 }
 
 unsigned int GalacticTesting::OfferOf(unsigned int uActor)

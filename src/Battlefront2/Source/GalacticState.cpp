@@ -1073,6 +1073,119 @@ long long ClockMicroseconds()
     return (long long)(uScaled / uPerSecond);
 }
 
+const unsigned int kMaxTimedSteps = 64;
+const unsigned int kShownSteps = 3;
+const long long kStallMs = 200;
+
+struct TimedStep
+{
+    const char* pcName;
+    long long iTicks;
+};
+
+struct TickTimes
+{
+    TimedStep akSteps[kMaxTimedSteps];
+    unsigned int uSteps;
+    unsigned int uCurrent;
+    long long iLast;
+};
+
+TickTimes skTimes;
+
+long long WallTicks()
+{
+    LARGE_INTEGER kNow;
+    QueryPerformanceCounter(&kNow);
+    return kNow.QuadPart;
+}
+
+double WallMs(long long iTicks)
+{
+    LARGE_INTEGER kRate;
+    QueryPerformanceFrequency(&kRate);
+    return (double)iTicks * 1000.0 / (double)kRate.QuadPart;
+}
+
+double ProcessMs()
+{
+    FILETIME akTimes[4];
+    if (!GetProcessTimes(GetCurrentProcess(), &akTimes[0], &akTimes[1], &akTimes[2], &akTimes[3]))
+    {
+        return 0.0;
+    }
+    unsigned long long uTotal = 0;
+    for (int i = 2; i < 4; ++i)
+    {
+        uTotal += ((unsigned long long)akTimes[i].dwHighDateTime << 32) | akTimes[i].dwLowDateTime;
+    }
+    return (double)uTotal / 10000.0;
+}
+
+void CloseStep()
+{
+    const long long iNow = WallTicks();
+    if (skTimes.uCurrent < skTimes.uSteps)
+    {
+        skTimes.akSteps[skTimes.uCurrent].iTicks += iNow - skTimes.iLast;
+    }
+    skTimes.iLast = iNow;
+}
+
+void TimeStep(const char* pcStep)
+{
+    CloseStep();
+    unsigned int i = 0;
+    while (i < skTimes.uSteps && strcmp(skTimes.akSteps[i].pcName, pcStep) != 0)
+    {
+        ++i;
+    }
+    if (i == skTimes.uSteps && i < kMaxTimedSteps)
+    {
+        const TimedStep kStep = {pcStep, 0};
+        skTimes.akSteps[skTimes.uSteps++] = kStep;
+    }
+    skTimes.uCurrent = i;
+}
+
+void UpdateSim()
+{
+    skTimes.uSteps = 0;
+    skTimes.uCurrent = kMaxTimedSteps;
+    const double dProcess = ProcessMs();
+    const long long iStart = WallTicks();
+    if (!GalacticSim::Update(ClockMicroseconds()))
+    {
+        return;
+    }
+    CloseStep();
+    const double dWall = WallMs(skTimes.iLast - iStart);
+    if (dWall <= (double)kStallMs)
+    {
+        return;
+    }
+    char acSteps[256] = "";
+    int iLen = 0;
+    for (unsigned int n = 0; n < kShownSteps && n < skTimes.uSteps; ++n)
+    {
+        TimedStep* pLongest = skTimes.akSteps;
+        for (unsigned int i = 1; i < skTimes.uSteps; ++i)
+        {
+            pLongest = skTimes.akSteps[i].iTicks > pLongest->iTicks ? &skTimes.akSteps[i] : pLongest;
+        }
+        const int iWrote = snprintf(acSteps + iLen, sizeof(acSteps) - iLen, " %s %.1f", pLongest->pcName,
+                                    WallMs(pLongest->iTicks));
+        if (iWrote < 0 || iWrote >= (int)sizeof(acSteps) - iLen)
+        {
+            break;
+        }
+        iLen += iWrote;
+        pLongest->iTicks = -1;
+    }
+    LOG(LogEaw, Inform, "galactic slow tick frame %u: wall %.1f ms, process CPU %.1f ms, longest steps (ms)%s",
+        GalacticClock::SyncFrame(), dWall, ProcessMs() - dProcess, acSteps);
+}
+
 void BeginSim()
 {
     sbClockMarked = false;
@@ -1088,6 +1201,7 @@ void BeginSim()
         Fail(5);
         return;
     }
+    GalacticSim::SetStepObserver(TimeStep);
     FocLuaScoring::Open(sacCampaign);
     FocLuaStory::Open();
     if (!FocLuaPlans::Open(spStart))
@@ -1233,7 +1347,7 @@ void GameState::GalacticState::Update(float, float fSystemDeltaTime)
     }
     sbEscapeDown = bEscape;
     UpdateInput(fSystemDeltaTime);
-    GalacticSim::Update(ClockMicroseconds());
+    UpdateSim();
     const bool bEnter = pKeyboard->IsKeyDown(DIK_RETURN) || pKeyboard->IsKeyDown(DIK_NUMPADENTER);
     const bool bSpace = pKeyboard->IsKeyDown(DIK_SPACE);
     const bool bTab = pKeyboard->IsKeyDown(DIK_TAB);

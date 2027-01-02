@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "EawFL/EawCore.h"
+#include "EawFL/GalacticAiData.h"
 #include "EawFL/FocNumbers.h"
 #include "EawFL/GalacticAi.h"
 #include "EawFL/GalacticClock.h"
@@ -38,6 +39,7 @@ const float kMaxGambleModifier = 65536.0f;
 struct Gamble
 {
     unsigned int uSource;
+    unsigned int uSerial;
     unsigned int uPlanet;
     Object uType;
     unsigned int uDeadline;
@@ -81,6 +83,7 @@ struct Halt
 {
     unsigned int uPlanet;
     unsigned int uSource;
+    unsigned int uSerial;
     unsigned int uExpired;
 };
 
@@ -187,12 +190,14 @@ void Gather(unsigned int uSource, unsigned int uPlanet, Object uType, int iSourc
         }
         return;
     }
+    const unsigned int uSerial = bPlanetSource ? 0 : GalacticSim::ObjectAt(uSource).uSerial;
     const Gamble* pOld = 0;
     for (unsigned int i = 0; i < spGambling->uRows && !pOld; ++i)
     {
-        pOld = spGambling->akRows[i].uSource == uSource ? &spGambling->akRows[i] : 0;
+        const Gamble& kOld = spGambling->akRows[i];
+        pOld = kOld.uSource == uSource && kOld.uSerial == uSerial ? &kOld : 0;
     }
-    Gamble kRow = {uSource, uPlanet, uType, 0xFFFFFFFFu, -1, 0.0f, false};
+    Gamble kRow = {uSource, uSerial, uPlanet, uType, 0xFFFFFFFFu, -1, 0.0f, false};
     if (pOld)
     {
         kRow = *pOld;
@@ -647,13 +652,15 @@ void GalacticEconomy::HaltIncome(unsigned int uSource, unsigned int uPlanet, Foc
                fSeconds);
         return;
     }
+    const unsigned int uSerial = GalacticSim::ObjectAt(uSource).uSerial;
     unsigned int uKept = 0;
     bool bLive = false;
     for (unsigned int i = 0; i < suHalts; ++i)
     {
         if (sakHalts[i].uExpired > uNow)
         {
-            bLive = bLive || (sakHalts[i].uPlanet == uPlanet && sakHalts[i].uSource == uSource);
+            bLive = bLive || (sakHalts[i].uPlanet == uPlanet && sakHalts[i].uSource == uSource &&
+                              sakHalts[i].uSerial == uSerial);
             sakHalts[uKept++] = sakHalts[i];
         }
     }
@@ -667,6 +674,7 @@ void GalacticEconomy::HaltIncome(unsigned int uSource, unsigned int uPlanet, Foc
     Halt& kHalt = sakHalts[suHalts++];
     kHalt.uPlanet = uPlanet;
     kHalt.uSource = uSource;
+    kHalt.uSerial = uSerial;
     kHalt.uExpired = uNow + (unsigned int)dFrames;
     EawLog("galactic income halt %s source %u frames %u to %u", GalacticSim::PlanetName(uPlanet), uSource,
            uNow, kHalt.uExpired);
@@ -719,7 +727,7 @@ void GalacticEconomy::ServiceGambling()
         bool bKept = false;
         for (unsigned int n = 0; n < uNext && !bKept; ++n)
         {
-            bKept = spGambling->akNext[n].uSource == kOld.uSource;
+            bKept = spGambling->akNext[n].uSource == kOld.uSource && spGambling->akNext[n].uSerial == kOld.uSerial;
         }
         if (!bKept)
         {
@@ -953,9 +961,13 @@ void GalacticEconomy::AdjustCredits(int iPlayer, float fAmount, bool bWindfall)
         return;
     }
     GalacticSim::SimPlayer& kPlayer = GalacticSim::EditPlayer((unsigned int)iPlayer);
-    if (fAmount > 0.0f && !kPlayer.bHuman)
+    if (fAmount > 0.0f && !GalacticAiData::HumanSeat(iPlayer))
     {
         fAmount = Fround(fAmount * GalacticSim::Start().kDifficulty.fCreditMultiplier);
+    }
+    else if (fAmount > 0.0f)
+    {
+        fAmount = Fround(fAmount * GalacticAiData::Get_Difficulty_Adjustment(iPlayer).dCredits);
     }
     const float fBefore = kPlayer.fCredits;
     float fCredits = Fround(fBefore + fAmount);

@@ -56,7 +56,7 @@ int ScriptExit(FocLua_State*)
 
 int CurrentTime(FocLua_State* L)
 {
-    FocLua::Api().pushnumber(L, (FocLua_Number)GalacticClock::ModeFrame() / (FocLua_Number)GalacticClock::kLogicFps);
+    FocLua::Api().pushnumber(L, (float)GalacticClock::ModeFrame() * (1.0f / (float)GalacticClock::kLogicFps));
     return 1;
 }
 
@@ -68,7 +68,7 @@ int CurrentTimeCall(FocLua_State* L)
 
 int CurrentFrame(FocLua_State* L)
 {
-    FocLua::Api().pushnumber(L, (FocLua_Number)GalacticClock::ModeFrame());
+    FocLua::Api().pushnumber(L, (float)GalacticClock::SyncFrame() / (float)GalacticClock::kLogicFps);
     return 1;
 }
 

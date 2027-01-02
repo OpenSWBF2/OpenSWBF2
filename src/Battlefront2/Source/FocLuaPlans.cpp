@@ -12,20 +12,26 @@
 
 #include "EawFL/EawCore.h"
 #include "EawFL/FocVfs.h"
+#include "EawFL/GalacticAbilities.h"
 #include "EawFL/GalacticAiBudget.h"
 #include "EawFL/GalacticAiBuild.h"
 #include "EawFL/GalacticAiData.h"
 #include "EawFL/GalacticAiEquations.h"
 #include "EawFL/GalacticAiGoals.h"
+#include "EawFL/GalacticAiMoves.h"
 #include "EawFL/GalacticAiPerception.h"
 #include "EawFL/GalacticAiReach.h"
 #include "EawFL/GalacticAiRoutes.h"
 #include "EawFL/GalacticAiSelect.h"
 #include "EawFL/GalacticClock.h"
+#include "EawFL/GalacticConflicts.h"
 #include "EawFL/GalacticEconomy.h"
 #include "EawFL/GalacticFleets.h"
+#include "EawFL/GalacticMarket.h"
+#include "EawFL/GalacticPaths.h"
 #include "EawFL/GalacticRandom.h"
 #include "EawFL/GalacticSim.h"
+#include "EawFL/InvasionBlockStatus.h"
 #include "EawFL/JsMath.h"
 #include "RedEngineFL/Util/RedLog.h"
 
@@ -53,8 +59,7 @@ enum Handler
     kDefaultHandler
 };
 
-const char* const kapcEvents[] = { "Production_Failed", "No_Units_Remaining" };
-const unsigned int kEvents = sizeof(kapcEvents) / sizeof(kapcEvents[0]);
+const unsigned int kEvents = GalacticAiBuild::kEvents;
 
 struct Live
 {
@@ -288,6 +293,10 @@ int ForceProduce(FocLua_State* L)
     {
         return FocLua::Reject("Produce_Force of a magic plan expects a live planet");
     }
+    if (iStage < 0)
+    {
+        GalacticAiGoals::Set_Test_Target_Contrast(pGoal->uSerial, false);
+    }
     ChargeTasks(pGoal, 2);
     if (bMagic)
     {
@@ -299,6 +308,318 @@ int ForceProduce(FocLua_State* L)
     }
     const Handle kBlock = { FocLuaObjects::kProduceBlock, uForce, pGoal->uSerial };
     FocLuaObjects::Push(L, kBlock);
+    return 1;
+}
+
+void ChargePath()
+{
+    size_t uWork = GalacticSim::Planets();
+    for (unsigned int i = 0; i < GalacticSim::Planets(); ++i)
+    {
+        const GalacticPaths::Link* pLinks = 0;
+        uWork += GalacticPaths::Links(i, &pLinks);
+    }
+    FocLua::Charge(uWork);
+}
+
+int MoveForce(FocLua_State* L, const char* pcCall, bool bRaid)
+{
+    unsigned int uForce = 0;
+    const Goal* const pGoal = SelfForce(L, &uForce);
+    if (!pGoal)
+    {
+        return 0;
+    }
+    Handle kHandle;
+    int iTo = -1;
+    if (Api().gettop(L) != 1 || !ReadTarget(L, 1, &kHandle, &iTo) || iTo < 0 ||
+        kHandle.uKind == FocLuaObjects::kObject)
+    {
+        return FocLua::Reject("%s expects one planet", pcCall);
+    }
+    ChargeTasks(pGoal, 3);
+    ChargePath();
+    if (FocLua::Stopped())
+    {
+        return 0;
+    }
+    const int iFleet = GalacticAiBuild::FleetOf(pGoal->uSerial, uForce);
+    if (iFleet < 0 || GalacticFleets::At((unsigned int)iFleet).uPlanet >= GalacticSim::Planets())
+    {
+        return FocLua::Reject("%s: the task force has no fleet in orbit", pcCall);
+    }
+    FocLua::Charge(bRaid ? GalacticFleets::At((unsigned int)iFleet).uMembers : 0);
+    if (bRaid && !GalacticFleets::IsRaidForce((unsigned int)iFleet))
+    {
+        return FocLua::Reject("%s: the task force is not raid capable", pcCall);
+    }
+    const GalacticAiData::Reach eReach = (GalacticAiData::Reach)GalacticAiData::GoalAt(pGoal->uGoal).uReach;
+    const unsigned int uBlock =
+        GalacticAiMoves::Order(pGoal->iPlayer, (unsigned int)iFleet, (unsigned int)iTo, eReach, pGoal->uSerial, uForce,
+                               0, bRaid);
+    if (!uBlock)
+    {
+        return 0;
+    }
+    const Handle kBlock = { FocLuaObjects::kMoveBlock, 0, uBlock };
+    FocLuaObjects::Push(L, kBlock);
+    return 1;
+}
+
+int ForceMove(FocLua_State* L)
+{
+    return MoveForce(L, "Move_To", false);
+}
+
+int Raid(FocLua_State* L)
+{
+    return MoveForce(L, "Raid", true);
+}
+
+int Is_Raid_Capable(FocLua_State* L)
+{
+    unsigned int uForce = 0;
+    const Goal* const pGoal = SelfForce(L, &uForce);
+    ChargeTasks(pGoal, 1);
+    const int iFleet = pGoal ? GalacticAiBuild::FleetOf(pGoal->uSerial, uForce) : -1;
+    FocLua::Charge(iFleet >= 0 ? GalacticFleets::At((unsigned int)iFleet).uMembers : 0);
+    if (FocLua::Stopped())
+    {
+        return 0;
+    }
+    return Answer(L, iFleet >= 0 && GalacticFleets::IsRaidForce((unsigned int)iFleet));
+}
+
+int Invade(FocLua_State* L)
+{
+    unsigned int uForce = 0;
+    const Goal* const pGoal = SelfForce(L, &uForce);
+    ChargeTasks(pGoal, 1);
+    const int iFleet = pGoal ? GalacticAiBuild::FleetOf(pGoal->uSerial, uForce) : -1;
+    FocLua::Charge(GalacticConflicts::Count() + InvasionBlockStatus::Blocks() + GalacticSim::Objects() / 8);
+    FocLua::Charge(iFleet >= 0 ? 4 * GalacticFleets::At((unsigned int)iFleet).uMembers : 0);
+    if (!pGoal || FocLua::Stopped())
+    {
+        return 0;
+    }
+    if (iFleet < 0)
+    {
+        EawLog("galactic ai goal %u force %u: no invasion, the task force has no fleet", pGoal->uSerial, uForce);
+        return 0;
+    }
+    const GalacticFleets::Fleet& kFleet = GalacticFleets::At((unsigned int)iFleet);
+    if (kFleet.bOnLeg || kFleet.uPlanet >= GalacticSim::Planets())
+    {
+        return FocLua::Reject("Invade: the task force is not in orbit at a planet");
+    }
+    bool bTransport = false;
+    for (unsigned int u = kFleet.uHead; u != GalacticFleets::kNoFleet; u = GalacticFleets::Next(u))
+    {
+        bTransport = bTransport || GalacticFleets::Transport(u);
+    }
+    if (!bTransport || !GalacticFleets::SurfaceOpen(kFleet.uPlanet))
+    {
+        EawLog("galactic ai goal %u force %u: no invasion of %s, %s", pGoal->uSerial, uForce,
+               GalacticSim::PlanetName(kFleet.uPlanet), bTransport ? "its surface is closed" : "the fleet has no transports");
+        return 0;
+    }
+    const unsigned int uBlock =
+        InvasionBlockStatus::Order(pGoal->iPlayer, (unsigned int)iFleet, pGoal->uSerial, uForce);
+    if (!uBlock)
+    {
+        return 0;
+    }
+    const Handle kBlock = { FocLuaObjects::kInvasionBlockStatus, 0, uBlock };
+    FocLuaObjects::Push(L, kBlock);
+    return 1;
+}
+
+int PushLandUnitsBlockStatus(FocLua_State* L, int iFleet)
+{
+    const Handle kBlock = { FocLuaObjects::kLandUnitsBlockStatus,
+                            iFleet >= 0 ? (unsigned int)iFleet : GalacticFleets::kNoFleet,
+                            iFleet >= 0 ? GalacticFleets::At((unsigned int)iFleet).uSerial : 0 };
+    FocLuaObjects::Push(L, kBlock);
+    return 1;
+}
+
+int Lua_Launch_Units(FocLua_State* L)
+{
+    unsigned int uForce = 0;
+    const Goal* const pGoal = SelfForce(L, &uForce);
+    unsigned int auUnits[GalacticAi::kMaxUnits];
+    ChargeTasks(pGoal, 1);
+    if (!pGoal || FocLua::Stopped())
+    {
+        return 0;
+    }
+    const unsigned int uUnits = GalacticAiBuild::Members(pGoal->uSerial, uForce, auUnits, GalacticAi::kMaxUnits);
+    for (unsigned int i = 0; i < uUnits; ++i)
+    {
+        const unsigned int uPlanet = GalacticSim::ObjectAt(auUnits[i]).uPlanet;
+        if (GalacticFleets::FleetOf(auUnits[i]) >= 0 || uPlanet >= GalacticSim::Planets())
+        {
+            continue;
+        }
+        if (!FocLua::Charge(4 * GalacticFleets::Count() + GalacticSim::Objects() / 8))
+        {
+            return 0;
+        }
+        if (GalacticFleets::Is_Planet_Under_Blockade(uPlanet) || GalacticConflicts::Queued(uPlanet))
+        {
+            EawLog("galactic ai goal %u force %u: no launch from %s, hostile fleets hold its orbit", pGoal->uSerial,
+                   uForce, GalacticSim::PlanetName(uPlanet));
+            return 0;
+        }
+        GalacticFleets::Single(pGoal->iPlayer, auUnits[i]);
+    }
+    return PushLandUnitsBlockStatus(L, -1);
+}
+
+int Form_Units(FocLua_State* L)
+{
+    unsigned int uForce = 0;
+    const Goal* const pGoal = SelfForce(L, &uForce);
+    ChargeTasks(pGoal, 4);
+    FocLua::Charge(GalacticFleets::Alive() + 2 * GalacticSim::Objects());
+    if (!pGoal || FocLua::Stopped())
+    {
+        return 0;
+    }
+    const int iFleet = GalacticAiBuild::FleetOf(pGoal->uSerial, uForce);
+    if (iFleet < 0 || GalacticFleets::At((unsigned int)iFleet).uPlanet >= GalacticSim::Planets())
+    {
+        return FocLua::Reject("Form_Units: the task force has no fleet in orbit");
+    }
+    GalacticAiBuild::Form_Units(pGoal->uSerial, uForce);
+    return PushLandUnitsBlockStatus(L, iFleet);
+}
+
+bool DeployToPlanet(unsigned int uUnit, unsigned int uPlanet)
+{
+    if (!FocLua::Charge(kChargePerCall + 2 * GalacticSim::Objects() + GalacticSim::Planets() +
+                        GalacticFleets::Count() + GalacticMarket::Items() +
+                        FocDatabase::Count(FocDatabase::GameObjects)))
+    {
+        return false;
+    }
+    GalacticAbilities::OnDeployedToPlanet(uUnit, uPlanet);
+    return true;
+}
+
+bool StillIn(unsigned int uFleet, unsigned int uSerial, unsigned int uUnit)
+{
+    const GalacticFleets::Fleet& kFleet = GalacticFleets::At(uFleet);
+    return kFleet.bAlive && kFleet.uSerial == uSerial && uUnit != GalacticFleets::kNoFleet &&
+           GalacticSim::Live(uUnit) && GalacticFleets::FleetOf(uUnit) == (int)uFleet;
+}
+
+int Activate_Ability(FocLua_State* L)
+{
+    unsigned int uForce = 0;
+    const Goal* const pGoal = SelfForce(L, &uForce);
+    const int iArgs = Api().gettop(L);
+    ChargeTasks(pGoal, 1);
+    if (!pGoal || FocLua::Stopped())
+    {
+        return 0;
+    }
+    const int iFleet = GalacticAiBuild::FleetOf(pGoal->uSerial, uForce);
+    if (iFleet < 0)
+    {
+        return 0;
+    }
+    if (iArgs > 1)
+    {
+        return FocLua::Reject("Activate_Ability: expected 0 or 1 parameters, got %d", iArgs);
+    }
+    FocDatabase::Object uOnly = FocDatabase::kNone;
+    if (iArgs == 1)
+    {
+        Handle kType;
+        const char* const pcType = Api().type(L, 1) == FOCLUA_TSTRING ? Api().tostring(L, 1) : 0;
+        if (FocLuaObjects::Read(L, 1, &kType) && kType.uKind == FocLuaObjects::kType)
+        {
+            uOnly = kType.uIndex;
+        }
+        else if (!pcType)
+        {
+            return FocLua::Reject("Activate_Ability: parameter 1 is not an object type");
+        }
+        else
+        {
+            uOnly = FocDatabase::Find(FocDatabase::GameObjects, pcType);
+        }
+        if (uOnly == FocDatabase::kNone)
+        {
+            return FocLua::Reject("Activate_Ability: unknown object type %.64s", pcType ? pcType : "?");
+        }
+    }
+    const GalacticFleets::Fleet& kFleet = GalacticFleets::At((unsigned int)iFleet);
+    const unsigned int uSerial = kFleet.uSerial;
+    const unsigned int uPlanet = kFleet.uPlanet;
+    if (kFleet.bOnLeg || uPlanet >= GalacticSim::Planets())
+    {
+        return FocLua::Reject("Activate_Ability: the task force is not at a planet");
+    }
+    for (unsigned int uUnit = kFleet.uHead; StillIn((unsigned int)iFleet, uSerial, uUnit);)
+    {
+        const unsigned int uNext = GalacticFleets::Next(uUnit);
+        if ((uOnly == FocDatabase::kNone || GalacticSim::HeldType(GalacticSim::ObjectAt(uUnit)) == uOnly) &&
+            !DeployToPlanet(uUnit, uPlanet))
+        {
+            return 0;
+        }
+        uUnit = uNext;
+    }
+    return 0;
+}
+
+int Lua_Land_Units(FocLua_State* L)
+{
+    unsigned int uForce = 0;
+    const Goal* const pGoal = SelfForce(L, &uForce);
+    ChargeTasks(pGoal, 3);
+    FocLua::Charge(GalacticFleets::Alive() + 2 * GalacticSim::Objects());
+    if (!pGoal || FocLua::Stopped())
+    {
+        return 0;
+    }
+    const int iFleet = GalacticAiBuild::FleetOf(pGoal->uSerial, uForce);
+    if (iFleet < 0)
+    {
+        EawLog("galactic ai goal %u force %u: nothing to land, the task force has no fleet", pGoal->uSerial, uForce);
+        return 0;
+    }
+    PushLandUnitsBlockStatus(L, iFleet);
+    const GalacticFleets::Fleet& kFleet = GalacticFleets::At((unsigned int)iFleet);
+    const unsigned int uPlanet = kFleet.uPlanet;
+    if (kFleet.bOnLeg || uPlanet >= GalacticSim::Planets() || !GalacticFleets::SurfaceOpen(uPlanet))
+    {
+        return 1;
+    }
+    const bool bAllied = GalacticFleets::Allied(pGoal->iPlayer, GalacticSim::Planet(uPlanet).iOwner);
+    const bool bLands = bAllied && !GalacticConflicts::Queued(uPlanet);
+    const unsigned int uSerial = kFleet.uSerial;
+    unsigned int uLanded = GalacticFleets::Landed(uPlanet);
+    unsigned int uUnit = kFleet.uTail;
+    while (StillIn((unsigned int)iFleet, uSerial, uUnit) && uLanded < GalacticFleets::GroundCapacity())
+    {
+        const unsigned int uPrevious = GalacticSim::ObjectAt(uUnit).uPrevMember;
+        if (!bAllied || !GalacticFleets::Transport(uUnit))
+        {
+            if (!DeployToPlanet(uUnit, uPlanet))
+            {
+                break;
+            }
+        }
+        else if (bLands)
+        {
+            uLanded += GalacticFleets::LandObject((unsigned int)iFleet, uUnit, uPlanet) ? 1 : 0;
+        }
+        uUnit = uPrevious;
+    }
+    GalacticFleets::Sweep();
     return 1;
 }
 
@@ -382,6 +703,24 @@ int ForceRemovable(FocLua_State* L)
     return 0;
 }
 
+int Test_Target_Contrast(FocLua_State* L)
+{
+    unsigned int uForce = 0;
+    const Goal* const pGoal = SelfForce(L, &uForce);
+    bool bTest = false;
+    if (Api().gettop(L) != 1 || !Boolean(L, 1, &bTest))
+    {
+        return FocLua::Reject("Test_Target_Contrast expects one boolean");
+    }
+    if (!pGoal)
+    {
+        LOG(LogEaw, Warning, "Test_Target_Contrast: the task force has no goal");
+        return 0;
+    }
+    GalacticAiGoals::Set_Test_Target_Contrast(pGoal->uSerial, bTest);
+    return 0;
+}
+
 int ForceGoalName(FocLua_State* L)
 {
     unsigned int uForce = 0;
@@ -462,9 +801,7 @@ int ForceUnblock(FocLua_State* L)
 }
 
 const char* const kapcHeldCalls[] = {
-    "Move_To",       "Land_Units",   "Launch_Units",         "Form_Units",  "Invade",
-    "Raid",          "Is_Raid_Capable", "Activate_Ability",  "Reinforce",   "Withdraw_Units",
-    "Attack_Target", "Guard_Target", "Test_Target_Contrast", "Attack_Move",
+    "Reinforce", "Withdraw_Units", "Attack_Target", "Guard_Target", "Attack_Move",
 };
 unsigned int sauHeldCalls[sizeof(kapcHeldCalls) / sizeof(kapcHeldCalls[0])];
 
@@ -480,12 +817,21 @@ int HeldCall(FocLua_State*)
 
 const FocLuaRegistry::Member skaForceMembers[] = {
     { "Produce_Force", ForceProduce },
+    { "Move_To", ForceMove },
+    { "Launch_Units", Lua_Launch_Units },
+    { "Form_Units", Form_Units },
+    { "Land_Units", Lua_Land_Units },
+    { "Activate_Ability", Activate_Ability },
+    { "Invade", Invade },
+    { "Raid", Raid },
+    { "Is_Raid_Capable", Is_Raid_Capable },
     { "Get_Stage", ForceStage },
     { "Get_Force_Count", ForceCount },
     { "Is_Valid", ForceValid },
     { "Get_Unit_Table", ForceUnits },
     { "Set_Plan_Result", ForceResult },
     { "Set_As_Goal_System_Removable", ForceRemovable },
+    { "Test_Target_Contrast", Test_Target_Contrast },
     { "Get_Goal_Type_Name", ForceGoalName },
     { "Release_Forces", ForceRelease },
     { "Release_Unit", ForceReleaseUnit },
@@ -497,15 +843,6 @@ const FocLuaRegistry::Member skaForceMembers[] = {
     { kapcHeldCalls[2], HeldCall<2> },
     { kapcHeldCalls[3], HeldCall<3> },
     { kapcHeldCalls[4], HeldCall<4> },
-    { kapcHeldCalls[5], HeldCall<5> },
-    { kapcHeldCalls[6], HeldCall<6> },
-    { kapcHeldCalls[7], HeldCall<7> },
-    { kapcHeldCalls[8], HeldCall<8> },
-    { kapcHeldCalls[9], HeldCall<9> },
-    { kapcHeldCalls[10], HeldCall<10> },
-    { kapcHeldCalls[11], HeldCall<11> },
-    { kapcHeldCalls[12], HeldCall<12> },
-    { kapcHeldCalls[13], HeldCall<13> },
 };
 
 Handle SelfHandle(FocLua_State* L)
@@ -529,15 +866,87 @@ int ProduceResult(FocLua_State* L)
 {
     const Handle kBlock = SelfHandle(L);
     const Goal* const pGoal = FindGoal(kBlock.uSerial);
-    ChargeTasks(pGoal, 1);
-    return pGoal
-               ? Answer(L, GalacticAiBuild::Produced(kBlock.uSerial, kBlock.uIndex) == GalacticAi::kAnswerDone)
-               : 0;
+    return pGoal ? Answer(L, true) : 0;
 }
 
 const FocLuaRegistry::Member skaProduceMembers[] = {
     { "IsFinished", ProduceFinished },
     { "Result", ProduceResult },
+};
+
+const GalacticAiMoves::Block* SelfMove(FocLua_State* L)
+{
+    const Handle kBlock = SelfHandle(L);
+    FocLua::Charge(GalacticAiMoves::Blocks());
+    return GalacticAiMoves::Find(kBlock.uSerial);
+}
+
+int MoveFinished(FocLua_State* L)
+{
+    const GalacticAiMoves::Block* const pBlock = SelfMove(L);
+    return Answer(L, !pBlock || pBlock->bFinished);
+}
+
+int MoveResult(FocLua_State* L)
+{
+    const GalacticAiMoves::Block* const pBlock = SelfMove(L);
+    if (!pBlock || !GalacticAiMoves::HasFleet(*pBlock))
+    {
+        return 0;
+    }
+    FocLuaObjects::PushObject(L, GalacticFleets::First(pBlock->uFleet));
+    return 1;
+}
+
+const FocLuaRegistry::Member skaMoveMembers[] = {
+    { "IsFinished", MoveFinished },
+    { "Result", MoveResult },
+};
+
+int LandUnitsBlockStatus_Is_Finished(FocLua_State* L)
+{
+    return Answer(L, true);
+}
+
+int LandUnitsBlockStatus_Result(FocLua_State* L)
+{
+    const Handle kBlock = SelfHandle(L);
+    if (kBlock.uIndex >= GalacticFleets::Count() || !GalacticFleets::At(kBlock.uIndex).bAlive ||
+        GalacticFleets::At(kBlock.uIndex).uSerial != kBlock.uSerial)
+    {
+        return 0;
+    }
+    FocLuaObjects::PushObject(L, GalacticFleets::First(kBlock.uIndex));
+    return 1;
+}
+
+const FocLuaRegistry::Member skaLandUnitsMembers[] = {
+    { "IsFinished", LandUnitsBlockStatus_Is_Finished },
+    { "Result", LandUnitsBlockStatus_Result },
+};
+
+const InvasionBlockStatus::Block* SelfInvasion(FocLua_State* L)
+{
+    const Handle kBlock = SelfHandle(L);
+    FocLua::Charge(InvasionBlockStatus::Blocks());
+    return InvasionBlockStatus::Find(kBlock.uSerial);
+}
+
+int InvasionBlockStatus_Is_Finished(FocLua_State* L)
+{
+    const InvasionBlockStatus::Block* const pBlock = SelfInvasion(L);
+    return Answer(L, !pBlock || pBlock->bFinished);
+}
+
+int InvasionBlockStatus_Result(FocLua_State* L)
+{
+    const InvasionBlockStatus::Block* const pBlock = SelfInvasion(L);
+    return Answer(L, pBlock && pBlock->bResult);
+}
+
+const FocLuaRegistry::Member skaInvasionMembers[] = {
+    { "IsFinished", InvasionBlockStatus_Is_Finished },
+    { "Result", InvasionBlockStatus_Result },
 };
 
 int StarbaseFinished(FocLua_State* L)
@@ -1385,6 +1794,8 @@ int ReadDefinition(FocLua_State* L)
     kText.dFailureAdjust = ReadNumber(L, "PerFailureContrastAdjust");
     kText.dMinContrast = ReadNumber(L, "MinContrastScale");
     kText.dMaxContrast = ReadNumber(L, "MaxContrastScale");
+    kText.dAdditionalCost = ReadNumber(L, "AdditionalCost");
+    kText.dMinimumCost = ReadNumber(L, "MinimumCost");
     kDefinition.bAdded = !kDefinition.pcWhy && GalacticAiData::AddPlan(kText);
     return 0;
 }
@@ -1485,8 +1896,8 @@ int AttachPlan(FocLua_State* L)
         for (unsigned int e = 0; e < kEvents; ++e)
         {
             kAttachment.pLive->aucHandlers[f][e] =
-                (unsigned char)(HasFunction(L, kForce.acName, kapcEvents[e]) ? kOwnHandler
-                                : HasFunction(L, "Default", kapcEvents[e])   ? kDefaultHandler
+                (unsigned char)(HasFunction(L, kForce.acName, GalacticAiBuild::EventName(e)) ? kOwnHandler
+                                : HasFunction(L, "Default", GalacticAiBuild::EventName(e))   ? kDefaultHandler
                                                                              : kNoHandler);
         }
         FocLuaPlans::SetGlobal(L, kForce.acName, FocLuaObjects::kTaskForce, f, kGoal.uSerial);
@@ -1655,7 +2066,7 @@ void ClosePlan(unsigned int uGoal)
     Forget(pGoal->iPlayer, *pLive);
 }
 
-void Signal(unsigned int uGoal, unsigned int uForce, unsigned int uEvent, unsigned int uType)
+const Live* FindHandler(unsigned int uGoal, unsigned int uForce, unsigned int uEvent, char* pcName)
 {
     const Live* const pLive = LiveOf(uGoal);
     const unsigned char ucHandler = pLive && uForce < GalacticAiData::kMaxForces && uEvent < kEvents
@@ -1663,18 +2074,65 @@ void Signal(unsigned int uGoal, unsigned int uForce, unsigned int uEvent, unsign
                                         : (unsigned char)kNoHandler;
     if (ucHandler == kNoHandler)
     {
-        return;
+        return 0;
     }
     const GalacticAiData::Plan& kPlan = GalacticAiData::PlanAt(GalacticAiGoals::Find(uGoal)->uPlan);
-    char acName[kNameSize + 32];
-    sprintf(acName, "%s_%s",
+    sprintf(pcName, "%s_%s",
             ucHandler == kOwnHandler ? GalacticAiData::ForceAt(kPlan.kForces.uFirst + uForce).acName : "Default",
-            kapcEvents[uEvent]);
-    const FocLuaThreads::Param akParams[] = {
-        { FOCLUA_TUSERDATA, 0.0, { FocLuaObjects::kTaskForce, uForce, uGoal } },
-        { FOCLUA_TUSERDATA, 0.0, { FocLuaObjects::kType, uType, 0 } },
-    };
-    FocLuaThreads::Signal(pLive->iInstance, acName, akParams, uEvent == GalacticAiBuild::kProductionFailed ? 2 : 1);
+            GalacticAiBuild::EventName(uEvent));
+    return pLive;
+}
+
+int PushSignal(FocLua_State* L, void* pUd)
+{
+    const GalacticAi::Signal& kSignal = *static_cast<const GalacticAi::Signal*>(pUd);
+    const Handle kForce = { FocLuaObjects::kTaskForce, kSignal.uForce, kSignal.uGoal };
+    FocLuaObjects::Push(L, kForce);
+    if (kSignal.uEvent == GalacticAiBuild::kProductionFailed)
+    {
+        const Handle kType = { FocLuaObjects::kType, kSignal.uType, 0 };
+        FocLuaObjects::Push(L, kType);
+        return 2;
+    }
+    if (kSignal.uEvent != GalacticAiBuild::kTargetOwnerChanged)
+    {
+        return 1;
+    }
+    const int aiPlayers[] = { kSignal.iFrom, kSignal.iTo };
+    for (int iPlayer : aiPlayers)
+    {
+        if (iPlayer < 0)
+        {
+            Api().pushnil(L);
+            continue;
+        }
+        const Handle kPlayer = { FocLuaObjects::kPlayer, (unsigned int)iPlayer, 0 };
+        FocLuaObjects::Push(L, kPlayer);
+    }
+    return 3;
+}
+
+bool Tell(const GalacticAi::Signal& kSignal)
+{
+    char acName[kNameSize + 32];
+    const Live* const pLive = FindHandler(kSignal.uGoal, kSignal.uForce, kSignal.uEvent, acName);
+    if (!pLive)
+    {
+        return true;
+    }
+    GalacticAi::Signal kPushed = kSignal;
+    const FocLua::Call kCall = { acName, PushSignal, 0, &kPushed, 0 };
+    const FocLua::Result kResult = FocLua::CallWith(pLive->iInstance, kCall);
+    if (kResult.bWaits)
+    {
+        return false;
+    }
+    if (kResult.bExit || kResult.bBudget)
+    {
+        spState->akTallies[GalacticAiGoals::Find(kSignal.uGoal)->iPlayer].uStopped += kResult.bBudget ? 1 : 0;
+        GalacticAiGoals::Exit(kSignal.uGoal, pLive->bResult && !kResult.bBudget);
+    }
+    return true;
 }
 
 struct Question
@@ -1803,8 +2261,8 @@ GalacticAi::Answer Evaluate(const char* pcModule, int iPlayer, int iTarget, cons
     return eAnswer;
 }
 
-const GalacticAi::Hooks skHooks = { StartPlan, PumpPlan, ClosePlan, Signal, FocLuaFreeStore::Added, ServiceStore,
-                                     Evaluate,  ShareOpen };
+const GalacticAi::Hooks skHooks = { StartPlan, PumpPlan, ClosePlan, FocLuaFreeStore::Added, ServiceStore,
+                                     Evaluate,  ShareOpen, Tell };
 }
 
 GalacticAi::Answer FocLuaPlans::Prepare(const char* pcName, FocLua::Kind eKind, int iPlayer, unsigned int uGoal,
@@ -1921,6 +2379,9 @@ bool FocLuaPlans::Open(const FocCampaign::Start* pStart)
     AddGroup(FocLuaObjects::kAiTarget, skaTargetMembers, TargetAlive);
     AddGroup(FocLuaObjects::kTaskForce, skaForceMembers, ForceAlive);
     AddGroup(FocLuaObjects::kProduceBlock, skaProduceMembers, ForceAlive);
+    AddGroup(FocLuaObjects::kMoveBlock, skaMoveMembers, Always);
+    AddGroup(FocLuaObjects::kLandUnitsBlockStatus, skaLandUnitsMembers, Always);
+    AddGroup(FocLuaObjects::kInvasionBlockStatus, skaInvasionMembers, Always);
     AddGroup(FocLuaObjects::kStarbaseBlock, skaStarbaseMembers, Always);
     AddGroup(FocLuaObjects::kBonusBlock, skaBonusMembers, BonusAlive);
     AddGroup(FocLuaObjects::kMarkup, skaMarkupMembers, MarkupAlive);

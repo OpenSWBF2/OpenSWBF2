@@ -242,6 +242,7 @@ bool GalacticHeroes::Schedule(unsigned int uObject, unsigned int uPlanet, float 
     Return& kReturn = spState->akReturns[spState->uReturns++];
     kReturn.uSerial = ++spState->uSerial;
     kReturn.uObject = uObject;
+    kReturn.uObjectType = kObject.uType;
     kReturn.uType = uType;
     kReturn.uStructure = uStructure;
     kReturn.iOwner = kObject.iOwner;
@@ -322,7 +323,7 @@ void GalacticHeroes::Service()
                kReturn.iDueFrame, iPlaced);
         ++spState->uPlaced;
         Erase(i);
-        GalacticVictory::HeroReturned(kReturn.uObject);
+        GalacticVictory::HeroReturned(kReturn.iOwner, kReturn.uObjectType, kReturn.uType);
     }
 }
 

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "EawFL/FocDatabase.h"
+
 namespace GalacticVictory
 {
 const unsigned int kKinds = 11;
@@ -31,7 +33,7 @@ void Credits(int iPlayer);
 void Superweapon(int iPlayer);
 void HeroLost(unsigned int uObject, int iKiller);
 void HeroKilled(unsigned int uObject, int iKiller);
-void HeroReturned(unsigned int uObject);
+void HeroReturned(int iOwner, FocDatabase::Object uType, FocDatabase::Object uGroup);
 void Latch(unsigned int uKind, int iPlayer, unsigned int uFrames);
 void Wait();
 void ReleaseWait(bool bEvaluate);

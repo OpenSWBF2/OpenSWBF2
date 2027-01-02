@@ -19,7 +19,12 @@
 #include "EawFL/GalacticAiSelect.h"
 #include "EawFL/GalacticAutoResolve.h"
 #include "EawFL/GalacticClock.h"
+#include "EawFL/GalacticConflicts.h"
+#include "EawFL/GalacticCorruption.h"
 #include "EawFL/GalacticEconomy.h"
+#include "EawFL/GalacticFleets.h"
+#include "EawFL/GalacticFog.h"
+#include "EawFL/GalacticHeroes.h"
 #include "EawFL/GalacticProduction.h"
 #include "EawFL/GalacticRandom.h"
 #include "EawFL/GalacticTypes.h"
@@ -220,10 +225,6 @@ TEST_CASE_NAMED(FGalacticAiStock, "Unit::GalacticAi::Stock AI data loads complet
         REQUIRE(uType < GalacticAiData::PlayerTypes());
         CHECK(GalacticAiData::PlayerTypeAt(uType).kSets.uCount == kType.uSets);
         CHECK(GalacticAiData::PlayerTypeAt(uType).kTemplates.uCount > 0);
-        CHECK(GalacticAiData::Difficulty(uType, "Easy").dCredits == 0.5);
-        CHECK(GalacticAiData::Difficulty(uType, "").dCredits == 1.0);
-        CHECK(GalacticAiData::Difficulty(uType, "Hard").dCredits == 1.2);
-        CHECK(GalacticAiData::Difficulty(uType, "Nothing").dContrast == 1.0);
     }
 
     REQUIRE(AddPlan("T_Plan", {"Fighter | Bomber = 2, 5", "Corvette = 30%", "TaskForceRequired", "DenyHeroAttach",
@@ -244,6 +245,110 @@ TEST_CASE_NAMED(FGalacticAiStock, "Unit::GalacticAi::Stock AI data loads complet
     CHECK(GalacticAiData::TeamAt(kForce.kTeams.uFirst + 1).iPercent == 30);
     CHECK(GalacticAiData::TeamAt(kForce.kTeams.uFirst + 2).iMax == 4);
     CHECK(GalacticAiData::TeamAt(kForce.kTeams.uFirst + 2).kTypes.uCount == 0);
+}
+
+TEST_CASE_NAMED(FGalacticAiSeat, "Unit::GalacticAi::A switched seat is played by the AI", "[EngineFilter]")
+{
+    Conquest kConquest(kpcGateways);
+    kConquest.Begin();
+    const int iHuman = GalacticSim::Local();
+    REQUIRE(GalacticSim::Player((unsigned int)iHuman).bHuman);
+    LoadAi();
+    CHECK(!GalacticAiData::Plays(iHuman));
+    CHECK(GalacticAiData::HumanSeat(iHuman));
+    const unsigned int uPlayers = GalacticAiData::AiPlayers();
+    unsigned int uHome = 0;
+    while (uHome < GalacticSim::Planets() && GalacticSim::Planet(uHome).iOwner != iHuman)
+    {
+        ++uHome;
+    }
+    REQUIRE(uHome < GalacticSim::Planets());
+    const FocDatabase::Object uSquad = GalacticTesting::TypeOf("Imperial_Stormtrooper_Squad");
+    const float fSeconds = GalacticProduction::Seconds(iHuman, uHome, uSquad);
+    REQUIRE(fSeconds > 0.0f);
+    GalacticAi::End();
+
+    GalacticAiData::SeatForTests(iHuman, "BasicRebel");
+    LoadAi();
+    CHECK(GalacticAiData::Plays(iHuman));
+    CHECK(GalacticAiData::HumanSeat(iHuman));
+    CHECK(!GalacticAiData::Is_AI_Player(iHuman));
+    CHECK(GalacticAiData::Is_AI_Player((int)PlayerOf("Empire")));
+    CHECK(GalacticSim::Player((unsigned int)iHuman).bHuman);
+    CHECK(GalacticAiData::AiPlayers() == uPlayers + 1);
+    const GalacticAiData::Row& kSeat = GalacticAiData::Get_Difficulty_Adjustment(iHuman);
+    CHECK(kSeat.dContrast == 1.1);
+    CHECK(kSeat.dBuildTime == 0.8);
+    CHECK(kSeat.dGoalSleep == 0.0);
+    CHECK(ValueOf("Blockade_Wait_Time", iHuman) == 0.0);
+    const GalacticAiData::Row& kOther = GalacticAiData::Get_Difficulty_Adjustment((int)PlayerOf("Empire"));
+    CHECK(kOther.dContrast == 1.1);
+    CHECK(kOther.dBuildTime == 0.8);
+    CHECK(kOther.dGoalSleep == 0.0);
+    CHECK(GalacticProduction::Seconds(iHuman, uHome, uSquad) == fSeconds);
+    SetCredits(iHuman, 100.0f);
+    GalacticEconomy::AdjustCredits(iHuman, 10.0f, false);
+    CHECK(Credits(iHuman) == 110.0f);
+    const GalacticAi::Hooks kHooks = {};
+    GalacticAi::SetHooks(&kHooks);
+    for (int iPlayer : {iHuman, (int)PlayerOf("Empire")})
+    {
+        GalacticAiBudget::Initialize(iPlayer);
+        GalacticAi::Fiscal(iPlayer, 450.0f, 45.0f);
+        CHECK(GalacticAiBudget::AccountOf(iPlayer).fServiceIncome == (iPlayer == iHuman ? 0.0f : 10.0f));
+    }
+    GalacticAi::SetHooks(0);
+    GalacticAi::End();
+
+    LoadAi();
+    CHECK(!GalacticAiData::Plays(iHuman));
+    CHECK(GalacticAiData::AiPlayers() == uPlayers);
+}
+
+TEST_CASE_NAMED(FGalacticAiDifficulty, "Unit::GalacticAi::The chosen difficulty reaches the AI", "[EngineFilter]")
+{
+    const struct
+    {
+        int iLevel;
+        double dContrast;
+        double dBuildTime;
+        double dCredits;
+    } kakLevels[] = {{1, 0.67, 1.5, 0.5}, {2, 1.1, 0.8, 1.0}, {3, 1.15, 0.6, 1.2}};
+    for (const auto& kLevel : kakLevels)
+    {
+        CAPTURE(kLevel.iLevel);
+        const GalacticTesting::Difficulty kDifficulty(kLevel.iLevel);
+        Conquest kConquest(kpcGateways);
+        kConquest.Begin();
+        LoadAi();
+        const int iEmpire = (int)PlayerOf("Empire");
+        const GalacticAiData::Row& kRow = GalacticAiData::Get_Difficulty_Adjustment(iEmpire);
+        CHECK(kRow.dContrast == kLevel.dContrast);
+        CHECK(kRow.dBuildTime == kLevel.dBuildTime);
+        CHECK(kRow.dGoalSleep == 0.0);
+        CHECK(kRow.dCredits == kLevel.dCredits);
+        CHECK(ValueOf("Blockade_Wait_Time", iEmpire) == (kLevel.iLevel == 3 ? 20.0 : 90.0));
+        GalacticAi::End();
+    }
+}
+
+TEST_CASE_NAMED(FGalacticAiMembers, "Unit::GalacticAi::A hero in his team counts as a unit", "[EngineFilter]")
+{
+    Conquest kConquest("Sandbox_Heart_Of_The_Maw_Underworld");
+    kConquest.Begin();
+    const int iZann = (int)PlayerOf("Underworld");
+    GalacticAiData::SeatForTests(iZann, "AI_Player_Underworld");
+    LoadAi();
+    CHECK(ValueOf("Should_Save_For_Corruption", iZann) == 0.0);
+    GalacticAi::End();
+    const FocDatabase::Object uTeam = TypeOf("Underworld_Saboteur_Team");
+    for (unsigned int i = 0; i < GalacticSim::Objects(); ++i)
+    {
+        GalacticSim::SimObject& kObject = GalacticSim::EditObject(i);
+        kObject.bAlive = kObject.bAlive && GalacticSim::HeldType(kObject) != uTeam;
+    }
+    LoadAi();
+    CHECK(ValueOf("Should_Save_For_Corruption", iZann) == 1.0);
 }
 
 TEST_CASE_NAMED(FGalacticAiGoalOrder, "Unit::GalacticAi::Goals keep the table order", "[EngineFilter]")
@@ -459,9 +564,6 @@ const char* const kapcReady[] = {
     "Should_Underworld_Build_Starbase", "Should_Underworld_Save_For_Desirable_Structures",
     "Space_Priority_Defense_Score", "TechUpgradeBudgetRequirement",
     "Underworld_Infrastructure_Budget_Allocation", "Underworld_Offensive_Budget_Allocation", "Zero",
-};
-
-const char* const kapcLater[] = {
     "Can_Afford_Steal_Tech", "Can_Corrupt_Planet", "Can_Make_Black_Market_Purchase",
     "Can_Sabotage_Planet", "First_Attack_Allowed",
     "Ground_Force_Limit_For_Unrestricted_Grab", "Is_AI_And_Should_Be_Ignored",
@@ -591,7 +693,9 @@ TEST_CASE_NAMED(FGalacticAiForces, "Unit::GalacticAi::Force shares add up", "[En
     CHECK(ValueOf("T_Nearby", iRebel, iPlanet) >= dHere / (dEmpire + dRebel + dHutt));
     CHECK(ValueOf("T_Here", iRebel, iPlanet) == 1.0);
     CHECK(ValueOf("T_GroundShare", iEmpire, iPlanet) > 0.0);
-    CHECK(Fails("T_Held", iRebel, iPlanet));
+    CHECK(ValueOf("T_Held", iRebel, iPlanet) == dHere + ValueOf("T_Space", iHutt, iPlanet));
+    CHECK(ValueOf("T_Held", iEmpire, iPlanet) ==
+          ValueOf("T_Space", iRebel, iPlanet) + ValueOf("T_Space", iHutt, iPlanet));
 
     const unsigned short* pusSites = 0;
     const unsigned int uSites = GalacticAiReach::Sites(iEmpire, uPlanet, GalacticAiData::kReachFriendlyOnly, &pusSites);
@@ -644,12 +748,158 @@ TEST_CASE_NAMED(FGalacticAiReady, "Unit::GalacticAi::Every ready equation answer
           doctest::Approx(50.0 * (1.0 - (9.0 / 27.0 - 0.33))));
     CHECK(ValueOf("Friendly_Space_Unit_Raw_Total", iEmpire, iPrinted) == 2500.0 + 3.0 * (245.0 + 240.0));
     CHECK(ValueOf("Low_Space_Defense_Score", iEmpire, iPrinted) == doctest::Approx(1.0 - 3955.0 / 32425.0));
-    for (const char* pcName : kapcLater)
+    CHECK(ValueOf("Needs_Scouting", iEmpire, iPrinted) == 0.0);
+}
+
+namespace
+{
+void WriteIslands(Overlay& kOverlay, const std::string& sExtra)
+{
+    const struct
+    {
+        const char* pcPlanet;
+        const char* pcPosition;
+    } kakPlaces[] = {{"Abregado_Rae", "0, 0, 0"},
+                     {"AetenII", "80, 0, 0"},
+                     {"Alderaan", "160, 0, 0"},
+                     {"AlzocIII", "160, 50, 0"},
+                     {"Anaxes", "240, 0, 0"}};
+    std::string sPlanets = kOverlay.Retail("Planets.xml");
+    std::string sLocations;
+    const std::string sTag = "<Galactic_Position>";
+    for (const auto& kPlace : kakPlaces)
+    {
+        const size_t uPlanet = sPlanets.find(std::string("<Planet Name=\"") + kPlace.pcPlanet + "\"");
+        REQUIRE(uPlanet != std::string::npos);
+        const size_t uFrom = sPlanets.find(sTag, uPlanet) + sTag.size();
+        sPlanets.replace(uFrom, sPlanets.find('<', uFrom) - uFrom, kPlace.pcPosition);
+        sLocations += std::string(kPlace.pcPlanet) + ", ";
+    }
+    kOverlay.Write("Zz_Islands.xml",
+                   "<?xml version=\"1.0\"?><Equations>\n" +
+                       Tag("T_Share", "Variable_Self.WorstIslandFractionOfLargest") +
+                       Tag("T_Force", "Variable_Target.ConnectsIsolatedPlanetsByForce") +
+                       Tag("T_Largest", "Variable_Target.ConnectsLargestIslands") +
+                       Tag("T_Space", "Variable_Target.TimeSinceSpaceConflict") +
+                       Tag("T_Ground", "Variable_Target.TimeSinceGroundConflict") +
+                       Tag("T_Seen", "Variable_Target.EnemyForce.HasSpaceUnitsBitfield "
+                                     "{Parameter_Type = \"Nebulon_B_Frigate\", Parameter_Type = \"Star_Destroyer\"}") +
+                       "</Equations>",
+                   kpcEquations);
+    kOverlay.Write("Planets.xml", sPlanets);
+    kOverlay.Write("Campaigns_Underworld_GC.xml",
+              "<?xml version=\"1.0\"?><Campaigns>\n<Campaign Name=\"T_Islands\">\n" + Tag("Campaign_Set", "T_Islands") +
+                  Tag("Locations", sLocations) + Tag("Home_Location", "Rebel, Alderaan") +
+                  Tag("Home_Location", "Empire, Abregado_Rae") + Tag("Starting_Active_Player", "Rebel") +
+                  Tag("AI_Player_Control", "Empire, BasicEmpire") + Tag("AI_Player_Control", "Rebel, SandboxHuman") +
+                  Tag("Starting_Forces", "Empire, Abregado_Rae, Empire_Star_Base_1") +
+                  Tag("Starting_Forces", "Empire, AetenII, Empire_Star_Base_1") +
+                  Tag("Starting_Forces", "Empire, Anaxes, Empire_Star_Base_1") +
+                  Tag("Starting_Forces", "Rebel, Alderaan, Rebel_Star_Base_1") + sExtra + "</Campaign>\n</Campaigns>");
+}
+
+void CheckConnectors(int iPlayer, bool bAlderaanByForce, bool bAlzocByForce)
+{
+    for (const char* pcName : {"Abregado_Rae", "AetenII", "Alderaan", "AlzocIII", "Anaxes"})
     {
         CAPTURE(pcName);
-        CHECK(!GalacticAiEquations::Ready(GalacticAiEquations::Find(pcName)));
-        CHECK(Fails(pcName, iEmpire, iPrinted));
+        const int iPlanet = (int)PlanetOf(pcName);
+        const bool bAlderaan = std::string(pcName) == "Alderaan";
+        const bool bAlzoc = std::string(pcName) == "AlzocIII";
+        CHECK(ValueOf("T_Largest", iPlayer, iPlanet) == (bAlderaan ? 1.0 : 0.0));
+        CHECK(ValueOf("T_Force", iPlayer, iPlanet) ==
+              ((bAlderaan && bAlderaanByForce) || (bAlzoc && bAlzocByForce) ? 1.0 : 0.0));
     }
+}
+}
+
+TEST_CASE_NAMED(FGalacticAiIslands, "Unit::GalacticAi::Conflict and island tokens follow the notes", "[EngineFilter]")
+{
+    Overlay kOverlay;
+    WriteIslands(kOverlay, "");
+    Conquest kConquest("T_Islands");
+    kConquest.Begin();
+    LoadAi();
+    const int iEmpire = (int)PlayerOf("Empire");
+    const unsigned int uAlderaan = PlanetOf("Alderaan");
+    CHECK(GalacticAiData::AiPlayers() == 1);
+    CHECK(!GalacticAiData::Plays((int)PlayerOf("Rebel")));
+    CHECK(ValueOf("T_Share", iEmpire) == 0.0);
+    CHECK(ValueOf("T_Seen", iEmpire, (int)uAlderaan) == 0.0);
+    GalacticAiReach::Refresh(iEmpire);
+    GalacticAiReach::Connect(iEmpire);
+    CHECK(ValueOf("T_Share", iEmpire) == 0.5);
+    CheckConnectors(iEmpire, false, true);
+
+    CHECK(ValueOf("T_Space", iEmpire, (int)uAlderaan) == (double)1e18f);
+    CHECK(ValueOf("T_Ground", iEmpire, (int)uAlderaan) == (double)1e18f);
+    Place(uAlderaan, PlayerOf("Rebel"), "Nebulon_B_Frigate");
+    Step(14 * GalacticClock::kLogicFps);
+    CHECK(ValueOf("T_Seen", iEmpire, (int)uAlderaan) == 1.0);
+    const unsigned int uRecords = GalacticConflicts::Records();
+    Move(Detach(Place(PlanetOf("Anaxes"), (unsigned int)iEmpire, "Star_Destroyer")), uAlderaan);
+    for (unsigned int i = 0; i < 3000 && GalacticConflicts::Records() == uRecords; ++i)
+    {
+        Step();
+    }
+    REQUIRE(GalacticConflicts::Records() == uRecords + 1);
+    REQUIRE(GalacticConflicts::Summaries() == 1);
+    GalacticConflicts::SummaryClosed(GalacticConflicts::SummaryAt(0).uSerial);
+    const double dFrame = (double)(1.0f / 30.0f);
+    const double dEnded = ValueOf("T_Space", iEmpire, (int)uAlderaan);
+    CHECK(dEnded <= dFrame);
+    Step(45);
+    CHECK(ValueOf("T_Space", iEmpire, (int)uAlderaan) == doctest::Approx(dEnded + 45.0 * dFrame).epsilon(1e-12));
+    CHECK(ValueOf("T_Ground", iEmpire, (int)uAlderaan) == (double)1e18f);
+    CHECK(ValueOf("T_Space", iEmpire, (int)PlanetOf("Anaxes")) == (double)1e18f);
+}
+
+TEST_CASE_NAMED(FGalacticAiQuietBattle, "Unit::GalacticAi::A battle between computers writes one line", "[EngineFilter]")
+{
+    const struct
+    {
+        const char* pcCampaign;
+        bool bLocal;
+    } kakRuns[] = {{"Sandbox_Gateways_Rebel", false}, {"Sandbox_Gateways_Underworld", true}};
+    for (const auto& kRun : kakRuns)
+    {
+        CAPTURE(kRun.pcCampaign);
+        AiLog kLog;
+        Conquest kConquest(kRun.pcCampaign);
+        kConquest.Begin();
+        LoadAi();
+        const unsigned int uCoruscant = PlanetOf("Coruscant");
+        REQUIRE(GalacticSim::Planet(uCoruscant).iOwner == (int)PlayerOf("Empire"));
+        const unsigned int uRecords = GalacticConflicts::Records();
+        Place(uCoruscant, PlayerOf("Empire"), "Star_Destroyer");
+        const unsigned int uFleet = Detach(Place(uCoruscant, PlayerOf("Underworld"), "Crusader_Gunship"));
+        REQUIRE(GalacticConflicts::Admit(uCoruscant, GalacticConflicts::kSpace, GalacticConflicts::kArrival,
+                                         (int)PlayerOf("Underworld"), uFleet));
+        Step(2);
+        REQUIRE(GalacticConflicts::Records() == uRecords + 1);
+        CHECK(Logged(" lost ") == 1);
+        CHECK((Logged("galactic battle ") > 1) == kRun.bLocal);
+        CHECK((Logged("galactic conflict ") > 0) == kRun.bLocal);
+    }
+}
+
+TEST_CASE_NAMED(FGalacticAiClosedHop, "Unit::GalacticAi::A closed connector hop stays in the queue", "[EngineFilter]")
+{
+    Overlay kOverlay;
+    WriteIslands(kOverlay, Tag("Planet_Auto_Reveal", "No"));
+    Conquest kHidden("T_Islands");
+    for (const char* pcName : {"Abregado_Rae", "AetenII", "Anaxes"})
+    {
+        kHidden.Discover("Rebel", pcName);
+    }
+    kHidden.Begin();
+    LoadAi();
+    const int iEmpire = (int)PlayerOf("Empire");
+    GalacticAiReach::Refresh(iEmpire);
+    GalacticAiReach::Connect(iEmpire);
+    CHECK(!GalacticAiReach::Usable(iEmpire, PlanetOf("AlzocIII")));
+    CHECK(ValueOf("T_Share", iEmpire) == 0.5);
+    CheckConnectors(iEmpire, true, false);
 }
 
 TEST_CASE_NAMED(FGalacticAiScripts, "Unit::GalacticAi::An evaluator script answers through the hook", "[EngineFilter]")
@@ -785,7 +1035,6 @@ bool EstimateNamed(unsigned int uGoal, GalacticAi::Estimate* pOut)
     const auto kFound = skCosts.find(GoalName(*pGoal));
     pOut->fCost = kFound != skCosts.end() ? kFound->second : 10.0f;
     pOut->fSeconds = sfSeconds;
-    pOut->fLinear = sfSeconds;
     pOut->uUnits = 0;
     return true;
 }
@@ -859,7 +1108,10 @@ struct AiFiles
         kOverlay.Write("Zz_Templates.xml", Tag("AITemplates", sTemplates), "XML\\AI\\TEMPLATES");
         kOverlay.Write(sFile.c_str(),
                        Tag("AIPlayerType", Tag("Name", sType) + Tag("GoalProposalFunctionSets", "T_Set") +
-                                               Tag("Templates", Tag("Galactic", sTemplateNames))),
+                                               Tag("Templates", Tag("Galactic", sTemplateNames)) +
+                                               Tag("Difficulty_Adjustments", Tag("Easy", "Easy_Default") +
+                                                                                 Tag("Normal", "Normal_Default") +
+                                                                                 Tag("Hard", "Hard_Default"))),
                        "XML\\AI\\PLAYERS");
     }
 };
@@ -1245,12 +1497,12 @@ TEST_CASE_NAMED(FGalacticAiCap, "Unit::GalacticAi::Proposals per frame stay with
     Conquest kConquest(kpcGateways);
     kConquest.Begin();
     LoadAi();
-    unsigned int uOthers = 0;
+    unsigned int uOthers = GalacticAiData::AiPlayers();
     for (unsigned int i = 0; i < GalacticSim::Players(); ++i)
     {
         GalacticSim::SimPlayer& kPlayer = GalacticSim::EditPlayer(i);
-        kPlayer.bHuman = kPlayer.bHuman || uOthers == 3;
-        uOthers += kPlayer.bHuman ? 0 : 1;
+        kPlayer.bHuman = kPlayer.bHuman || (!GalacticAiData::Plays((int)i) && uOthers == 3);
+        uOthers += kPlayer.bHuman || GalacticAiData::Plays((int)i) ? 0 : 1;
     }
     REQUIRE(uOthers == 3);
     const AiHooks kHooks;
@@ -1412,74 +1664,6 @@ TEST_CASE_NAMED(FGalacticAiDraw, "Unit::GalacticAi::The plan draw weighs success
     CHECK(auDrawn[1] > 10);
 }
 
-TEST_CASE_NAMED(FGalacticAiHeld, "Unit::GalacticAi::Held goals cost nothing", "[EngineFilter]")
-{
-    const char* const kapcHeld[] = {
-        "Conquer_Opponent", "Conquer_Pirate", "Conquer_To_Reconnect", "Lift_Blockade", "Raid", "Death_Star_Use",
-        "Unrestricted_Grab_Space", "Unrestricted_Grab_Land", "Weaken_Planet", "Sabotage_Planet", "Corrupt_Planet",
-        "Hack_Super_Weapon", "Remove_Corruption", "Remove_Smuggler", "Black_Market_Purchase", "Scout_Planet",
-        "Advance_Tech_Rebel"};
-    AiFiles kFiles;
-    std::string sPlan = "T_Goal";
-    std::string sOn;
-    kFiles.Script("T_Held");
-    for (const char* pcName : kapcHeld)
-    {
-        kFiles.Function(pcName, "T_Held");
-        sOn += Tag("Goal_Type", pcName);
-        sPlan += std::string(" | ") + pcName;
-    }
-    kFiles.Goal("T_Goal", "Hero", "Global");
-    std::string sBudget;
-    for (const char* pcCategory : {"Offensive", "Defensive", "Information", "Infrastructure", "MajorItem", "Hero"})
-    {
-        sBudget += Tag(pcCategory, "One");
-    }
-    kFiles.sTemplates = Tag("T_Base", Tag("Trigger", "One") + Tag("Budget", sBudget) +
-                                          Tag("Turn_On", Tag("Goals", sOn + Tag("Category", "Hero")) +
-                                                             Tag("Plans", Tag("Goal_Category", "Hero") + sOn)));
-    Overlay kOverlay;
-    kFiles.Write(kOverlay, "T_Base");
-    Conquest kConquest(kpcGateways);
-    kConquest.Begin();
-    LoadAi();
-    REQUIRE(AddPlanFor("T_Plan", sPlan.c_str()));
-    REQUIRE(GalacticAiData::OrderPlans());
-    AiHooks kHooks;
-    skValues["T_HELD"] = 100.0;
-    skValues["T_GOAL"] = 1.0;
-    const int iEmpire = (int)PlayerOf("Empire");
-    const GalacticAiGoals::Turn& kTurn = GalacticAiGoals::TurnOf(iEmpire);
-    StampQueues();
-    GalacticRandom::Seed(1);
-    unsigned int uCounted = 0;
-    while (kTurn.uPasses < 1)
-    {
-        Step();
-        uCounted += kTurn.uCounted;
-    }
-    CHECK(kTurn.uFunctions == 18);
-    for (const char* pcName : kapcHeld)
-    {
-        CAPTURE(pcName);
-        const unsigned int uGoal = GalacticAiData::FindGoal(pcName);
-        REQUIRE(uGoal != GalacticAiData::kNone);
-        CHECK(GalacticAiGoals::Held(uGoal));
-        CHECK(GalacticAiGoals::GoalSetting(iEmpire, uGoal).bOn);
-    }
-    unsigned int uHeld = 0;
-    for (unsigned int i = 0; i < GalacticAiData::Goals(); ++i)
-    {
-        uHeld += GalacticAiGoals::Held(i) ? 1 : 0;
-    }
-    CHECK(uHeld == 17);
-    CHECK(uCounted == 1);
-    CHECK(AskedBy(iEmpire).size() == 1);
-    CHECK(GalacticRandom::Draws() == 1);
-    CHECK(GalacticAiBudget::AccountOf(iEmpire).uRows == 1);
-    CHECK(ActiveNames(iEmpire) == std::vector<std::string>({"T_Goal"}));
-}
-
 TEST_CASE_NAMED(FGalacticAiLearning, "Unit::GalacticAi::Learning forgets old results", "[EngineFilter]")
 {
     AiFiles kFiles;
@@ -1611,7 +1795,8 @@ TEST_CASE_NAMED(FGalacticAiHostileGoals, "Unit::GalacticAi::Hostile goal data st
 
 namespace
 {
-bool AddForce(const char* pcName, const char* pcTeam, bool bIgnoreTarget, double dMinimum = 1.0, double dMaximum = 1.0)
+bool AddForce(const char* pcName, const char* pcTeam, bool bIgnoreTarget, double dMinimum = 1.0, double dMaximum = 1.0,
+              double dAdditionalCost = 0.0, double dMinimumCost = 0.0)
 {
     const GalacticAiData::ForceText kForce = {"MainForce", &pcTeam, 1};
     GalacticAiData::PlanText kText = {};
@@ -1623,6 +1808,8 @@ bool AddForce(const char* pcName, const char* pcTeam, bool bIgnoreTarget, double
     kText.bFreeStoreUnits = true;
     kText.dMinContrast = dMinimum;
     kText.dMaxContrast = dMaximum;
+    kText.dAdditionalCost = dAdditionalCost;
+    kText.dMinimumCost = dMinimumCost;
     return GalacticAiData::AddPlan(kText);
 }
 
@@ -1665,6 +1852,7 @@ struct BuyerFiles
         REQUIRE(uEmpire != std::string::npos);
         sFactions.insert(sFactions.find('>', uEmpire) + 1, Tag("AI_Uses_Galactic_Pop_Cap", "Yes"));
         kOverlay.Write("Factions.xml", sFactions);
+        kOverlay.Strengthen("Units_Hero_Rebel_Gargantuan.xml", "Shield_Flare_Vehicle", "LandHero | Infantry");
     }
 };
 
@@ -1773,6 +1961,49 @@ TEST_CASE_NAMED(FGalacticAiFreeFirst, "Unit::GalacticAi::Selection takes free un
     CHECK(Picked(kEstimate) == kWithFree);
 }
 
+TEST_CASE_NAMED(FGalacticAiLastType, "Unit::GalacticAi::The last of two common types stays in the choice", "[EngineFilter]")
+{
+    Buyers kBuyers;
+    LoadAi();
+    REQUIRE(AddForce("T_Pair", "Tartan_Patrol_Cruiser | Broadside_Class_Cruiser = 4", false));
+    REQUIRE(GalacticAiData::OrderPlans());
+    kBuyers.Fund();
+    kBuyers.HideFree();
+    GalacticAi::Estimate kEstimate = {};
+    REQUIRE(GalacticAiSelect::Select(GoalOf(kBuyers.iEmpire, "T_Pair", -1), true, &kEstimate));
+    std::vector<std::string> kPicked = Picked(kEstimate);
+    std::sort(kPicked.begin(), kPicked.end());
+    CHECK(kPicked == std::vector<std::string>{"Broadside_Class_Cruiser", "Broadside_Class_Cruiser",
+                                              "Tartan_Patrol_Cruiser", "Tartan_Patrol_Cruiser"});
+}
+
+TEST_CASE_NAMED(FGalacticAiSurvival, "Unit::GalacticAi::A type that always falls is chosen less", "[EngineFilter]")
+{
+    Buyers kBuyers;
+    LoadAi();
+    REQUIRE(AddForce("T_Either", "Tartan_Patrol_Cruiser | Broadside_Class_Cruiser = 1", false));
+    REQUIRE(GalacticAiData::OrderPlans());
+    kBuyers.Fund();
+    kBuyers.HideFree();
+    const int iEmpire = kBuyers.iEmpire;
+    GalacticAi::Estimate kEstimate = {};
+    REQUIRE(GalacticAiSelect::Select(GoalOf(iEmpire, "T_Either", -1), true, &kEstimate));
+    REQUIRE(Picked(kEstimate).size() == 1);
+    const std::string sFirst = Picked(kEstimate)[0];
+    const FocDatabase::Object uFirst = TypeOf(sFirst.c_str());
+    CHECK(GalacticAiSelect::Get_Survival_Rate(iEmpire, uFirst) == 1.0f);
+    GalacticAiSelect::Register_Unit_Survival(iEmpire, uFirst, false);
+    CHECK(GalacticAiSelect::Get_Survival_Rate(iEmpire, uFirst) == 0.0f);
+    CHECK(GalacticAiSelect::Get_Survival_Rate(kBuyers.iRebel, uFirst) == 1.0f);
+    REQUIRE(GalacticAiSelect::Select(GoalOf(iEmpire, "T_Either", -1), true, &kEstimate));
+    REQUIRE(Picked(kEstimate).size() == 1);
+    CHECK(Picked(kEstimate)[0] != sFirst);
+    GalacticAiSelect::Register_Unit_Survival(iEmpire, uFirst, true);
+    CHECK(GalacticAiSelect::Get_Survival_Rate(iEmpire, uFirst) == 0.5f);
+    GalacticAiSelect::Register_Unit_Survival(iEmpire, TypeOf("AT_ST_Walker"), false);
+    CHECK(GalacticAiSelect::Get_Survival_Rate(iEmpire, TypeOf("Imperial_Heavy_Scout_Squad")) == 0.0f);
+}
+
 TEST_CASE_NAMED(FGalacticAiFaction, "Unit::GalacticAi::Team types pass the faction test", "[EngineFilter]")
 {
     Buyers kBuyers;
@@ -1856,6 +2087,27 @@ TEST_CASE_NAMED(FGalacticAiStation, "Unit::GalacticAi::A station type means the 
     CHECK(GalacticAiSelect::StationProposal(TypeOf("Tartan_Patrol_Cruiser"), iTarget) == TypeOf("Tartan_Patrol_Cruiser"));
 }
 
+TEST_CASE_NAMED(FGalacticAiPlanCosts, "Unit::GalacticAi::A plan may cost more and ask a least price", "[EngineFilter]")
+{
+    Buyers kBuyers;
+    LoadAi();
+    REQUIRE(AddForce("T_Extra", "Tartan_Patrol_Cruiser = 1", true, 1.0, 1.0, 100.0, 1250.0));
+    REQUIRE(AddForce("T_Small", "Tartan_Patrol_Cruiser = 1", true, 1.0, 1.0, 100.0, 1251.0));
+    REQUIRE(!AddForce("T_Endless", "Tartan_Patrol_Cruiser = 1", true, 1.0, 1.0, 0.0, 1.0e300));
+    REQUIRE(GalacticAiData::OrderPlans());
+    kBuyers.Fund();
+    const int iEmpire = kBuyers.iEmpire;
+    kBuyers.HideFree();
+    GalacticAi::Estimate kEstimate = {};
+    REQUIRE(GalacticAiSelect::Select(GoalOf(iEmpire, "T_Extra", -1), true, &kEstimate));
+    CHECK(kEstimate.fCost == 1350.0f);
+    CHECK(!GalacticAiSelect::Select(GoalOf(iEmpire, "T_Small", -1), true, &kEstimate));
+    Place(SitesOf(iEmpire, "Tartan_Patrol_Cruiser")[0], (unsigned int)iEmpire, "Tartan_Patrol_Cruiser");
+    REQUIRE(GalacticAiSelect::Select(GoalOf(iEmpire, "T_Extra", -1), true, &kEstimate));
+    CHECK(Picked(kEstimate) == std::vector<std::string>{"free Tartan_Patrol_Cruiser"});
+    CHECK(kEstimate.fCost == 100.0f);
+}
+
 TEST_CASE_NAMED(FGalacticAiEstimate, "Unit::GalacticAi::An estimate gives cost and time", "[EngineFilter]")
 {
     Buyers kBuyers;
@@ -1881,9 +2133,9 @@ TEST_CASE_NAMED(FGalacticAiEstimate, "Unit::GalacticAi::An estimate gives cost a
     const float fBroadside = GalacticProduction::Seconds(iEmpire, kSites[0], TypeOf("Broadside_Class_Cruiser"));
     const float fAcclamator = GalacticProduction::Seconds(iEmpire, kSites[1], TypeOf("Acclamator_Assault_Ship"));
     CHECK(kEstimate.fSeconds == std::max(fBroadside, fAcclamator));
-    const double dBuildTime =
-        GalacticAiData::Difficulty(GalacticAiData::TypeOf(iEmpire), GalacticSim::Start().pcDifficulty).dBuildTime;
-    CHECK(kEstimate.fLinear == doctest::Approx(45.0 * dBuildTime));
+    GalacticAiGoals::Goal kBought = GoalOf(iEmpire, "T_Two", -1);
+    kBought.kEstimate = kEstimate;
+    CHECK(GalacticAiSelect::Get_Linear_Build_Time(kBought) == doctest::Approx(45.0 * 0.8));
 
     unsigned int uEnemy = 0;
     while (uEnemy < GalacticSim::Planets() && GalacticSim::Planet(uEnemy).iOwner != kBuyers.iRebel)
@@ -1908,6 +2160,73 @@ TEST_CASE_NAMED(FGalacticAiEstimate, "Unit::GalacticAi::An estimate gives cost a
     CHECK(kEstimate.fCost == 1250.0f * kEstimate.uUnits);
 }
 
+TEST_CASE_NAMED(FGalacticAiCommander, "Unit::GalacticAi::A commander in the plan makes his troops count more", "[EngineFilter]")
+{
+    Buyers kBuyers;
+    GalacticAutoResolve::BeginContrast();
+    REQUIRE(GalacticAutoResolve::AddContrast("Infantry", false, 0, 0.0));
+    REQUIRE(GalacticAutoResolve::AddContrast("Infantry", false, "Infantry", 1.0));
+    REQUIRE(GalacticAutoResolve::AddContrast("Infantry", false, "LandHero", 0.01));
+    REQUIRE(GalacticAutoResolve::FreezeContrast());
+    GalacticAiData::SeatForTests(kBuyers.iRebel, "BasicRebel");
+    REQUIRE(GalacticAi::Load(&GalacticSim::Start()));
+    REQUIRE(AddForce("T_Squads", "Garm_Bel_Iblis_Team | Rebel_Infantry_Squad = 1, 40", false));
+    REQUIRE(AddForce("T_Near", "Rebel_Infantry_Squad = 1", true));
+    REQUIRE(GalacticAiData::OrderPlans());
+    const int iRebel = kBuyers.iRebel;
+    SetCredits((unsigned int)iRebel, 100000.0f);
+    GalacticSim::EditPlayer((unsigned int)iRebel).iTech = 2;
+    Weigh(iRebel, "Hero", "One");
+    GalacticAiBudget::Initialize(iRebel);
+    GalacticAiBudget::Maintain(iRebel);
+    GalacticAi::Estimate kEstimate = {};
+    unsigned int uEnemy = 0;
+    while (uEnemy < GalacticSim::Planets() &&
+           (GalacticSim::Planet(uEnemy).iOwner == iRebel ||
+            !GalacticAiSelect::Select(GoalOf(iRebel, "T_Near", (int)uEnemy), true, &kEstimate)))
+    {
+        ++uEnemy;
+    }
+    REQUIRE(uEnemy < GalacticSim::Planets());
+    GalacticSim::EditPlanet(uEnemy).iOwner = kBuyers.iEmpire;
+    for (unsigned int i = 0; i < GalacticSim::Objects(); ++i)
+    {
+        GalacticSim::SimObject& kObject = GalacticSim::EditObject(i);
+        kObject.bAlive = kObject.bAlive && kObject.uPlanet != uEnemy;
+    }
+    for (unsigned int i = 0; i < 8; ++i)
+    {
+        Place(uEnemy, (unsigned int)kBuyers.iEmpire, "Imperial_Stormtrooper_Squad");
+    }
+    const auto fnSquads = [&kEstimate] {
+        const std::vector<std::string> kPicked = Picked(kEstimate);
+        return std::count(kPicked.begin(), kPicked.end(), "Rebel_Infantry_Squad");
+    };
+    for (unsigned int i = 0; i < GalacticSim::Objects(); ++i)
+    {
+        if (GalacticAiSelect::Free(iRebel, i))
+        {
+            GalacticAiSelect::Assign(i, 1, 0);
+        }
+    }
+    double dEnemy = 0.0;
+    REQUIRE(GalacticAiForces::PlanetTotal(iRebel, GalacticAiForces::kEnemy, GalacticAiForces::kGround, uEnemy, ~0ull,
+                                          &dEnemy));
+    const double dNeeded = dEnemy * GalacticAiData::Get_Difficulty_Adjustment(iRebel).dContrast;
+    const double dSquad = GalacticAutoResolve::StrategicPower(TypeOf("Rebel_Infantry_Squad"));
+    REQUIRE(GalacticAiSelect::Select(GoalOf(iRebel, "T_Squads", (int)uEnemy), true, &kEstimate));
+    CHECK(fnSquads() == (long long)ceil(dNeeded / dSquad));
+    const std::vector<unsigned int> kSites = SitesOf(iRebel, "Rebel_Infantry_Squad");
+    REQUIRE(!kSites.empty());
+    REQUIRE(GalacticAiSelect::Free(iRebel, Place(kSites[0], (unsigned int)iRebel, "Garm_Bel_Iblis_Team")));
+    REQUIRE(GalacticAiSelect::Select(GoalOf(iRebel, "T_Squads", (int)uEnemy), true, &kEstimate));
+    const FocDatabase::Object uGarm = TypeOf("Garm_Bel_Iblis_Team");
+    const double dGarm = GalacticAutoResolve::StrategicPower(uGarm) * GalacticAutoResolve::ContrastWeight(uGarm, 0);
+    REQUIRE(dGarm > 0.0);
+    CHECK(Picked(kEstimate)[0] == "free Garm_Bel_Iblis_Team");
+    CHECK(fnSquads() == (long long)ceil((dNeeded - 2.0 * dGarm) / (2.0 * dSquad)));
+}
+
 namespace
 {
 typedef std::vector<std::string> Names;
@@ -1916,10 +2235,12 @@ GalacticAi::Estimate skRoster;
 Names skSignals;
 unsigned int suGoal;
 int siStage;
+bool sbSynchronized;
 
 void AddPick(const char* pcType, int iObject = -1, unsigned int uForce = 0)
 {
-    skRoster.akUnits[skRoster.uUnits++] = {TypeOf(pcType), uForce, iObject, skRoster.uUnits};
+    const unsigned int uSerial = iObject >= 0 ? GalacticSim::ObjectAt((unsigned int)iObject).uSerial : 0;
+    skRoster.akUnits[skRoster.uUnits++] = {TypeOf(pcType), uForce, iObject, skRoster.uUnits, uSerial};
 }
 
 bool EstimateRoster(unsigned int, GalacticAi::Estimate* pOut)
@@ -1937,18 +2258,22 @@ GalacticAi::Answer StartRoster(unsigned int uGoal)
     suGoal = uGoal;
     GalacticAiGoals::SetRemovable(uGoal, false);
     skValues["T_GOAL"] = 0.0;
-    GalacticAiBuild::Produce(uGoal, 0, siStage, false);
-    GalacticAiBuild::Produce(uGoal, 1, siStage, false);
+    GalacticAiBuild::Produce(uGoal, 0, siStage, sbSynchronized);
+    GalacticAiBuild::Produce(uGoal, 1, siStage, sbSynchronized);
     return GalacticAi::kAnswerDone;
 }
 
-void KeepSignal(unsigned int uGoal, unsigned int uForce, unsigned int uEvent, unsigned int uType)
+bool KeepTold(const GalacticAi::Signal& kSignal)
 {
-    CHECK(uGoal == suGoal);
-    CHECK(uForce == 0);
-    skSignals.push_back(uEvent == GalacticAiBuild::kProductionFailed
-                            ? std::string("Production_Failed ") + FocDatabase::Name(uType)
-                            : "No_Units_Remaining");
+    const bool bFailed = kSignal.uEvent == GalacticAiBuild::kProductionFailed;
+    if (bFailed || kSignal.uEvent == GalacticAiBuild::kNoUnitsRemaining)
+    {
+        CHECK(kSignal.uGoal == suGoal);
+        CHECK(kSignal.uForce == 0);
+        skSignals.push_back(bFailed ? std::string("Production_Failed ") + FocDatabase::Name(kSignal.uType)
+                                    : "No_Units_Remaining");
+    }
+    return true;
 }
 
 struct Runner : Buyers
@@ -1959,7 +2284,7 @@ struct Runner : Buyers
         REQUIRE(AddPlanFor("T_Plan", "T_Goal"));
         REQUIRE(GalacticAiData::OrderPlans());
         kHooks.kHooks.pfnStartPlan = StartRoster;
-        kHooks.kHooks.pfnSignal = KeepSignal;
+        kHooks.kHooks.pfnTell = KeepTold;
         GalacticAi::SetEstimate(EstimateRoster);
         suGoal = 0;
         Clear();
@@ -1968,9 +2293,9 @@ struct Runner : Buyers
     {
         skRoster = GalacticAi::Estimate();
         skRoster.fSeconds = 10.0f;
-        skRoster.fLinear = 10.0f;
         skSignals.clear();
         siStage = -1;
+        sbSynchronized = false;
     }
     void Start()
     {
@@ -2022,6 +2347,100 @@ const char* const kpcLarge = "Acclamator_Assault_Ship";
 const char* const kpcBarracks = "E_Ground_Barracks";
 const std::string ksShipFailed = "Production_Failed Tartan_Patrol_Cruiser";
 const std::string ksNoUnits = "No_Units_Remaining";
+}
+
+namespace
+{
+unsigned int SourcesOf(unsigned int uSource)
+{
+    unsigned int uCount = 0;
+    for (unsigned int i = 0; i < GalacticFog::Sources(); ++i)
+    {
+        uCount += GalacticFog::SourceAt(i).uSource == uSource ? 1 : 0;
+    }
+    return uCount;
+}
+}
+
+TEST_CASE_NAMED(FGalacticAiDeadRows, "Unit::GalacticAi::A full unit table gives back dead rows", "[EngineFilter]")
+{
+    const char* const pcSpy = "Boba_Fett_Team";
+    const char* const pcSquad = "Imperial_Stormtrooper_Squad";
+    const unsigned int uPaid = 77;
+    Runner kRunner;
+    AiLog kLog;
+    const unsigned int uEmpire = (unsigned int)kRunner.iEmpire;
+    const unsigned int uPlanet = kRunner.Base();
+    const auto fnAdd = [&](const char* pcType) {
+        return GalacticSim::AddObject(TypeOf(pcType), FocDatabase::kNone, kRunner.iEmpire, uPlanet,
+                                      FocCampaign::kForceGarrison);
+    };
+    const int iSpy = fnAdd(pcSpy);
+    const int iSquad = fnAdd(pcSquad);
+    REQUIRE(iSpy >= 0);
+    REQUIRE(iSquad == iSpy + 1);
+    while (GalacticSim::Objects() < GalacticSim::kMaxObjects - 1)
+    {
+        REQUIRE(fnAdd(pcSquad) >= 0);
+    }
+    Step(2);
+    const unsigned int uSpy = (unsigned int)iSpy;
+    const unsigned int uSquad = (unsigned int)iSquad;
+    REQUIRE(SourcesOf(uSpy) > 0);
+    REQUIRE(SourcesOf(uSquad) == 0);
+
+    GalacticCorruption::SetSiphon(uPlanet, kRunner.iEmpire, uSpy, 0.5f, 0xFFFFFFFFu);
+    REQUIRE(GalacticHeroes::Schedule(uSpy, uPlanet, 1000.0f, -1));
+    REQUIRE(GalacticFog::AddSource(kRunner.iEmpire, uPlanet, GalacticFog::kFleetCount, GalacticFog::kForever, uSpy,
+                                   uPaid));
+    GalacticAiSelect::Assign(uSpy, 41, 1);
+    GalacticAiSelect::Assign(uSquad, 41, 1);
+    GalacticSim::Retire(uSpy);
+    GalacticSim::Retire(uSquad);
+    CHECK(GalacticSim::ObjectRoom() == 1);
+    Step();
+    CHECK(GalacticSim::ObjectRoom() == 3);
+
+    REQUIRE(GalacticSim::Objects() == GalacticSim::kMaxObjects - 1);
+    CHECK(fnAdd(pcSquad) == (int)GalacticSim::kMaxObjects - 1);
+    CHECK(Logged("is used again") == 0);
+    const unsigned int uLast = GalacticSim::ObjectAt(GalacticSim::kMaxObjects - 1).uSerial;
+
+    CHECK(fnAdd(pcSquad) == iSpy);
+    CHECK(fnAdd(pcSpy) == iSquad);
+    CHECK(Logged("is used again") == 2);
+    CHECK(GalacticSim::Objects() == GalacticSim::kMaxObjects);
+    CHECK(GalacticSim::ObjectAt(uSpy).uSerial == uLast + 1);
+    CHECK(GalacticSim::ObjectAt(uSquad).uSerial == uLast + 2);
+    for (const unsigned int uRow : {uSpy, uSquad})
+    {
+        const GalacticAiSelect::Hold& kHold = GalacticAiSelect::HoldOf(uRow);
+        CHECK(GalacticSim::ObjectAt(uRow).bAlive);
+        CHECK(kHold.uAssigned == GalacticAiSelect::kNoGoal);
+        CHECK(kHold.uReserved == GalacticAiSelect::kNoGoal);
+        CHECK(kHold.iPool == GalacticAiSelect::kNoPool);
+        CHECK(SourcesOf(uRow) == 0);
+    }
+    REQUIRE(GalacticCorruption::SiteOf(uPlanet));
+    CHECK(GalacticCorruption::SiteOf(uPlanet)->uSiphonType == TypeOf(pcSpy));
+    REQUIRE(GalacticHeroes::Count() == 1);
+    CHECK(GalacticHeroes::At(0).uObjectType == TypeOf(pcSpy));
+    CHECK(GalacticHeroes::At(0).uType == TypeOf(pcSpy));
+
+    Step(2);
+    CHECK(SourcesOf(uSpy) == 0);
+    CHECK(SourcesOf(uSquad) > 0);
+    CHECK(SourcesOf(GalacticFog::kNoSource) == 1);
+
+    GalacticSim::Retire(uSpy);
+    const std::string sRefused = " at planet " + std::to_string(uPlanet) + " refused";
+    CHECK(Logged(sRefused) == 0);
+    CHECK(GalacticSim::ObjectRoom() == 0);
+    CHECK(fnAdd(pcSquad) == -1);
+    CHECK(Logged(sRefused) == 1);
+    Step();
+    CHECK(fnAdd(pcSquad) == iSpy);
+    CHECK(GalacticSim::ObjectAt(uSpy).uSerial == uLast + 3);
 }
 
 TEST_CASE_NAMED(FGalacticAiNoRoom, "Unit::GalacticAi::No room fails the purchase at once", "[EngineFilter]")
@@ -2080,25 +2499,29 @@ TEST_CASE_NAMED(FGalacticAiFailedType, "Unit::GalacticAi::A failed type leaves t
 {
     Runner kRunner;
     siStage = (int)kRunner.Base();
+    sbSynchronized = true;
     const unsigned int uOne = kRunner.Free(kpcShip);
     const unsigned int uTwo = kRunner.Free(kpcShip);
     const unsigned int uLarge = kRunner.Free(kpcLarge);
+    AddPick(kpcLarge);
     kRunner.Start();
-    CHECK(kRunner.Listed() == Names{kpcShip, kpcShip, kpcLarge});
+    CHECK(kRunner.Listed() == Names{kpcShip, kpcShip, kpcLarge, kpcLarge});
     CHECK(GalacticAiSelect::HoldOf(uOne).uAssigned == suGoal);
     kRunner.Kill(uOne);
-    CHECK(kRunner.Listed() == Names{kpcShip, kpcLarge});
+    CHECK(kRunner.Listed() == Names{kpcShip, kpcLarge, kpcLarge});
     CHECK(skSignals == Names{ksShipFailed});
     kRunner.Kill(uLarge);
     CHECK(skSignals == Names{ksShipFailed, std::string("Production_Failed ") + kpcLarge});
     kRunner.Kill(uTwo);
-    CHECK(skSignals == Names{ksShipFailed, std::string("Production_Failed ") + kpcLarge, ksShipFailed, ksNoUnits});
+    CHECK(skSignals == Names{ksShipFailed, std::string("Production_Failed ") + kpcLarge, ksShipFailed});
+    CHECK(kRunner.Listed() == Names{kpcLarge});
     kRunner.Stop();
 
+    siStage = (int)kRunner.Base();
     const unsigned int uJoined = kRunner.Free(kpcShip);
     AddPick(kpcShip);
     kRunner.Start();
-    REQUIRE(GalacticAiBuild::TaskAt(kRunner.iEmpire, 0).bJoined);
+    StepUntil([&] { return GalacticAiBuild::TaskAt(kRunner.iEmpire, 0).bJoined; });
     int iRoom = 0;
     REQUIRE(GalacticProduction::PopulationRoom(kRunner.iEmpire, &iRoom));
     std::vector<unsigned int> kFill;
@@ -2117,10 +2540,15 @@ TEST_CASE_NAMED(FGalacticAiFailedType, "Unit::GalacticAi::A failed type leaves t
     }
     kRunner.Stop();
 
+    const auto fnJoined = [&] {
+        return GalacticAiBuild::TaskAt(kRunner.iEmpire, 0).bJoined && GalacticAiBuild::TaskAt(kRunner.iEmpire, 1).bJoined;
+    };
+    siStage = (int)kRunner.Base();
     const unsigned int uShip = kRunner.Free(kpcShip);
     const unsigned int uOther = kRunner.Free(kpcShip);
     kRunner.Free("Darth_Team");
     kRunner.Start();
+    StepUntil(fnJoined);
     kRunner.Kill(uShip);
     CHECK(skSignals.empty());
     kRunner.Kill(uOther);
@@ -2128,9 +2556,11 @@ TEST_CASE_NAMED(FGalacticAiFailedType, "Unit::GalacticAi::A failed type leaves t
     CHECK(kRunner.Listed() == Names{"Darth_Team"});
     kRunner.Stop();
 
+    siStage = (int)kRunner.Base();
     const unsigned int uLeaves = kRunner.Free(kpcShip);
     const unsigned int uLast = kRunner.Free(kpcShip);
     kRunner.Start();
+    StepUntil(fnJoined);
     REQUIRE(GalacticAiBuild::ReleaseUnit(uLeaves));
     CHECK(GalacticAiSelect::Free(kRunner.iEmpire, uLeaves));
     CHECK(skSignals.empty());
@@ -2138,13 +2568,40 @@ TEST_CASE_NAMED(FGalacticAiFailedType, "Unit::GalacticAi::A failed type leaves t
     CHECK(skSignals == Names{ksNoUnits});
     kRunner.Stop();
 
-    siStage = -1;
+    siStage = (int)kRunner.Base();
     kRunner.Free(kpcShip);
     AddPick(kpcShip);
     kRunner.Start();
+    StepUntil([&] { return GalacticAiBuild::TaskAt(kRunner.iEmpire, 0).bJoined; });
     GalacticAiBuild::ReleaseForce(suGoal, 0);
     CHECK(skSignals == Names{ksNoUnits});
     CHECK(kRunner.Listed() == Names{kpcShip});
+}
+
+TEST_CASE_NAMED(FGalacticAiLimitUnits, "Unit::GalacticAi::The build time limit counts free units and a release lowers it",
+                "[EngineFilter]")
+{
+    Runner kRunner;
+    siStage = (int)kRunner.Base();
+    const unsigned int uLost = kRunner.Free(kpcShip);
+    const unsigned int uReleased = kRunner.Free(kpcLarge);
+    kRunner.Free("Darth_Team");
+    AddPick(kpcShip);
+    kRunner.Start();
+    const auto fnLimit = [] { return GalacticAiSelect::Get_Linear_Build_Time(*GalacticAiGoals::Find(suGoal)); };
+    const auto fnSeconds = [](const char* pcType) { return GalacticProduction::PlainSeconds(TypeOf(pcType)); };
+    const double dFactor = GalacticAiData::Get_Difficulty_Adjustment(kRunner.iEmpire).dBuildTime;
+    const float fStays = 2.0f * fnSeconds(kpcShip) + fnSeconds("Darth_Team");
+    REQUIRE(fnSeconds(kpcShip) > 0.0f);
+    REQUIRE(fnSeconds(kpcLarge) > 0.0f);
+    CHECK(fnLimit() == doctest::Approx((fStays + fnSeconds(kpcLarge)) * dFactor));
+    StepUntil([&] {
+        return GalacticAiBuild::TaskAt(kRunner.iEmpire, 0).bJoined && GalacticAiBuild::TaskAt(kRunner.iEmpire, 1).bJoined;
+    });
+    kRunner.Kill(uLost);
+    CHECK(fnLimit() == doctest::Approx((fStays + fnSeconds(kpcLarge)) * dFactor));
+    REQUIRE(GalacticAiBuild::ReleaseUnit(uReleased));
+    CHECK(fnLimit() == doctest::Approx(fStays * dFactor));
 }
 
 TEST_CASE_NAMED(FGalacticAiOpenRequests, "Unit::GalacticAi::Open requests allocate their price once", "[EngineFilter]")
@@ -2176,7 +2633,11 @@ TEST_CASE_NAMED(FGalacticAiOpenRequests, "Unit::GalacticAi::Open requests alloca
     AddPick(kpcShip, (int)uShared, 1);
     kRunner.Start();
     REQUIRE(GalacticAiBuild::Tasks(kRunner.iEmpire) == 2);
-    CHECK(GalacticAiBuild::TaskAt(kRunner.iEmpire, 0).iObject == (int)uShared);
+    CHECK(GalacticAiBuild::TaskAt(kRunner.iEmpire, 0).eState == GalacticAiBuild::kDone);
+    CHECK(GalacticAiBuild::TaskAt(kRunner.iEmpire, 0).iChosen == (int)uShared);
+    CHECK(GalacticAiSelect::Free(kRunner.iEmpire, uShared));
+    CHECK(GalacticAiSelect::HoldOf(uShared).uReserved == GalacticAiSelect::kNoGoal);
+    CHECK(GalacticAiGoals::Find(suGoal)->kEstimate.uUnits == 0);
     CHECK(GalacticAiBuild::TaskAt(kRunner.iEmpire, 1).eState == GalacticAiBuild::kWaiting);
     CHECK(GalacticAiBudget::RowOf(kRunner.iEmpire, suGoal)->fCost == 1250.0f);
     CHECK(GalacticAiBudget::RowOf(kRunner.iEmpire, suGoal)->fUnallocated == -1250.0f);
@@ -2213,17 +2674,18 @@ TEST_CASE_NAMED(FGalacticAiOffer, "Unit::GalacticAi::An open purchase looks at a
     const unsigned int uOwn = Place(kRunner.Base(), uEmpire, kpcShip);
     GalacticAi::Estimate kOwn = {};
     kOwn.uUnits = 1;
-    kOwn.akUnits[0] = {TypeOf(kpcShip), 0, (int)uOwn, 0};
+    kOwn.akUnits[0] = {TypeOf(kpcShip), 0, (int)uOwn, 0, GalacticSim::ObjectAt(uOwn).uSerial};
+    const_cast<GalacticAiGoals::Goal*>(GalacticAiGoals::Find(suGoal))->kEstimate = kOwn;
     GalacticAiSelect::Reserve(kRunner.iEmpire, suGoal, kOwn);
     Step(4);
     CHECK(skAdded == std::vector<unsigned int>{uStranger, uOwn});
     CHECK(GalacticAiBuild::TaskAt(kRunner.iEmpire, 0).eState == GalacticAiBuild::kDone);
-    CHECK(GalacticAiBuild::TaskAt(kRunner.iEmpire, 0).iObject == (int)uOwn);
-    CHECK(GalacticAiSelect::HoldOf(uOwn).uAssigned == suGoal);
+    CHECK(GalacticAiBuild::TaskAt(kRunner.iEmpire, 0).iChosen == (int)uOwn);
+    CHECK(GalacticAiSelect::Free(kRunner.iEmpire, uOwn));
     CHECK(GalacticAiBudget::RowOf(kRunner.iEmpire, suGoal)->fCost == 0.0f);
-    REQUIRE(GalacticAiBuild::ReleaseUnit(uOwn));
+    CHECK(!GalacticAiBuild::ReleaseUnit(uOwn));
     Step(4);
-    CHECK(skAdded == std::vector<unsigned int>{uStranger, uOwn, uOwn});
+    CHECK(skAdded == std::vector<unsigned int>{uStranger, uOwn});
     kRunner.Stop();
 }
 
@@ -2322,6 +2784,12 @@ namespace
 {
 const char* const kpcFactory = "E_Ground_Light_Vehicle_Factory";
 
+void SetTolerance(double dTolerance)
+{
+    const_cast<GalacticAiData::Goal&>(GalacticAiData::GoalAt(GalacticAiData::FindGoal("T_Goal"))).dDelayTolerance =
+        dTolerance;
+}
+
 struct Queues : Runner
 {
     std::vector<unsigned int> kBases;
@@ -2406,7 +2874,7 @@ TEST_CASE_NAMED(FGalacticAiTurns, "Unit::GalacticAi::Queues take turns after thi
     const unsigned int uSpace = (unsigned int)GalacticRandom::Integer(1, 30);
     const unsigned int uStamped = GalacticRandom::Draws();
     GalacticRandom::Restore(uState, uDraws);
-    const unsigned int uFirst = GalacticClock::SyncFrame();
+    const unsigned int uFirst = GalacticClock::ModeFrame();
     GalacticAi::ServicePlanet(uBase);
     CHECK(GalacticRandom::Draws() == uStamped);
     GalacticAi::ServicePlanet(uBase);
@@ -2419,15 +2887,23 @@ TEST_CASE_NAMED(FGalacticAiTurns, "Unit::GalacticAi::Queues take turns after thi
     StepUntil([] { return suGoal != 0; });
     unsigned int auBid[2] = {};
     unsigned int auBuild[2] = {};
-    for (unsigned int n = 0; n < 100; ++n)
+    for (unsigned int n = 0; n < 130; ++n)
     {
+        if (n == 10)
+        {
+            GalacticClock::Hold();
+        }
+        if (n == 30)
+        {
+            GalacticClock::Release();
+        }
+        const unsigned int uMode = GalacticClock::ModeFrame();
         Step();
         for (unsigned int i = 0; i < 2; ++i)
         {
             const GalacticAiBuild::Task& kTask = kQueues.Task(i);
-            auBid[i] = !auBid[i] && kTask.iPlanet == (int)uBase ? GalacticClock::SyncFrame() : auBid[i];
-            auBuild[i] = !auBuild[i] && kTask.eState == GalacticAiBuild::kBuilding ? GalacticClock::SyncFrame()
-                                                                                  : auBuild[i];
+            auBid[i] = !auBid[i] && kTask.iPlanet == (int)uBase ? uMode : auBid[i];
+            auBuild[i] = !auBuild[i] && kTask.eState == GalacticAiBuild::kBuilding ? uMode : auBuild[i];
         }
     }
     REQUIRE(auBid[0]);
@@ -2513,11 +2989,11 @@ TEST_CASE_NAMED(FGalacticAiUrgency, "Unit::GalacticAi::Held purchases start by u
     Step(60);
     REQUIRE(GalacticAiGoals::Exit(suGoal, false));
     StepUntil([] { return !GalacticAiGoals::Find(suGoal); });
+    Step(31);
     CHECK(GalacticAiBuild::Tasks(iEmpire) == 0);
-    CHECK(GalacticProduction::QueuedCount(uBase, GalacticProduction::kGround) == 1);
-    CHECK(GalacticAiBudget::AccountOf(iEmpire).fDead > 0.0f);
-    Step(1200);
-    CHECK(kQueues.Stands(kpcFactory, uBase));
+    CHECK(GalacticProduction::QueuedCount(uBase, GalacticProduction::kGround) == 0);
+    CHECK(GalacticAiBudget::AccountOf(iEmpire).fDead == 0.0f);
+    CHECK(!kQueues.Stands(kpcFactory, uBase));
 }
 
 TEST_CASE_NAMED(FGalacticAiOwnPlanet, "Unit::GalacticAi::Structures wait at their own planet", "[EngineFilter]")
@@ -2575,11 +3051,131 @@ TEST_CASE_NAMED(FGalacticAiReservation, "Unit::GalacticAi::Places in a queue run
     AddPick(kpcShip);
     skRoster.fCost = 1250.0f;
     skRoster.fSeconds = 600.0f;
-    skRoster.fLinear = 600.0f;
+    SetTolerance(100.0);
     kQueues.Start();
     REQUIRE(GalacticAiBudget::Mark(iEmpire, suGoal, 5000.0f));
     const unsigned int uHeld = kQueues.UntilState(0, GalacticAiBuild::kQueued);
-    CHECK(kQueues.Task(0).uUntil == uHeld + 15 * 30);
+    REQUIRE(GalacticClock::ModeFrame() == uHeld);
+    CHECK(kQueues.Task(0).uUntil == uHeld - 1 + 15 * 30);
     CHECK(GalacticProduction::QueuedCount(uOne, GalacticProduction::kSpace) == 1);
     CHECK(kQueues.UntilState(0, GalacticAiBuild::kWaiting) == uHeld + 15 * 31);
+}
+
+TEST_CASE_NAMED(FGalacticAiBuildTime, "Unit::GalacticAi::A plan that builds too long is given up", "[EngineFilter]")
+{
+    AiLog kLog;
+    Queues kQueues(1);
+    const int iEmpire = kQueues.iEmpire;
+    const unsigned int uBase = kQueues.kBases[0];
+    const auto fnEstimate = [] {
+        return GalacticAiBuild::Estimate_Remaining_Build_Time(*GalacticAiGoals::Find(suGoal));
+    };
+    kQueues.Buy(uBase, GalacticProduction::kSpace, kpcLarge);
+    AddPick(kpcShip);
+    skRoster.fCost = 1250.0f;
+    skRoster.fSeconds = 600.0f;
+    SetTolerance(100.0);
+    kQueues.Start();
+    REQUIRE(GalacticAiBudget::Mark(iEmpire, suGoal, 5000.0f));
+    kQueues.UntilState(0, GalacticAiBuild::kQueued);
+    unsigned int uCount = 0;
+    const float fLeft = GalacticProduction::Queue(uBase, GalacticProduction::kSpace, &uCount)[0].fLast;
+    REQUIRE(uCount == 1);
+    const float fBuild = GalacticProduction::Seconds(iEmpire, uBase, TypeOf(kpcShip));
+    const float fWait = GalacticAiBudget::PurchaseWait(iEmpire, suGoal, 1250.0f);
+    CHECK(fnEstimate() == doctest::Approx(fLeft + std::max(fBuild, fWait) + fBuild));
+    kQueues.Stop();
+
+    SetTolerance(2.0);
+    kQueues.Abandon(uBase);
+    const float fPlain = FocDatabase::GetFloat(TypeOf(kpcShip), "Build_Time_Seconds", 0.0f);
+    const GalacticAiGoals::Turn& kTurn = GalacticAiGoals::TurnOf(iEmpire);
+    const auto fnSeconds = [fPlain] {
+        return fPlain + (GalacticClock::SyncFrame() - GalacticAiGoals::Find(suGoal)->uProposed) / 30.0f;
+    };
+    REQUIRE(fPlain > 0.0f);
+    const float fLimit =
+        (fPlain * (float)GalacticAiData::Get_Difficulty_Adjustment(iEmpire).dBuildTime + 5.0f) * 2.0f;
+    REQUIRE(fPlain < fLimit);
+    AddPick(kpcShip);
+    skRoster.fCost = 1250.0f;
+    skRoster.fSeconds = 15.0f;
+    kQueues.Start();
+    skValues["T_GOAL"] = 1.0;
+    CHECK(kQueues.Task(0).eState == GalacticAiBuild::kWaiting);
+    CHECK(fnEstimate() == fPlain);
+    StepUntil([&] { return fnSeconds() > fLimit + 20.0f; });
+    CHECK(Logged("estimated build time") == 0);
+    const unsigned int uKept = suGoal;
+    REQUIRE(GalacticAiGoals::SetRemovable(uKept, true));
+    const unsigned int uPasses = kTurn.uPasses;
+    StepUntil([&] { return !GalacticAiGoals::Find(uKept); });
+    CHECK(kTurn.uPasses == uPasses + 1);
+    CHECK(Logged("estimated build time") == 1);
+
+    suGoal = 0;
+    kQueues.Start();
+    skValues["T_GOAL"] = 1.0;
+    REQUIRE(GalacticAiGoals::SetRemovable(suGoal, true));
+    const unsigned int uProposed = GalacticAiGoals::Find(suGoal)->uProposed;
+    StepUntil([&] { return !GalacticAiGoals::Find(suGoal); });
+    const float fClosed = fPlain + (GalacticClock::SyncFrame() - uProposed) / 30.0f;
+    CHECK(fClosed > fLimit);
+    CHECK(fClosed < fLimit + 0.1f);
+    CHECK(Logged("estimated build time") == 2);
+}
+
+TEST_CASE_NAMED(FGalacticAiActiveDesire, "Unit::GalacticAi::A running goal is wanted a little more", "[EngineFilter]")
+{
+    AiFiles kFiles;
+    kFiles.Goal("T_Old", "Hero", "Global");
+    kFiles.Goal("T_New", "Hero", "Global");
+    kFiles.sTemplates = ksHeroTemplate;
+    Overlay kOverlay;
+    kFiles.Write(kOverlay, "T_Base");
+    Conquest kConquest(kpcGateways);
+    kConquest.Begin();
+    LoadAi();
+    REQUIRE(AddPlanFor("T_Plan", "T_Old | T_New"));
+    REQUIRE(GalacticAiData::OrderPlans());
+    AiHooks kHooks;
+    const int iEmpire = (int)PlayerOf("Empire");
+    const GalacticAiGoals::Turn& kTurn = GalacticAiGoals::TurnOf(iEmpire);
+    SetCredits(iEmpire, 15.0f);
+    skValues = {{"T_OLD", 5.0}, {"T_NEW", 0.0}};
+    StepUntil([&] { return suStarted == 1; });
+    REQUIRE(ActiveNames(iEmpire) == std::vector<std::string>{"T_Old"});
+    const auto fnAfter = [&](double dOld, double dNew) {
+        skValues = {{"T_OLD", dOld}, {"T_NEW", dNew}};
+        const unsigned int uPasses = kTurn.uPasses;
+        StepUntil([&] { return kTurn.uPasses >= uPasses + 2; });
+        return ActiveNames(iEmpire);
+    };
+    const std::vector<std::string> kOld = {"T_Old"};
+    const std::vector<std::string> kNew = {"T_New"};
+    CHECK(fnAfter(5.0, 6.0) == kOld);
+    CHECK(fnAfter(5.0, 6.40) == kOld);
+    CHECK(fnAfter(39.0, 39.03) == kOld);
+    CHECK(fnAfter(40.0, 40.01) == kNew);
+    CHECK(fnAfter(6.41, 5.0) == kOld);
+}
+
+TEST_CASE_NAMED(FGalacticAiLostEvent, "Unit::GalacticAi::A goal ends when its event is lost", "[EngineFilter]")
+{
+    Queues kQueues(1);
+    AddPick(kpcShip);
+    skRoster.fCost = 1250.0f;
+    kQueues.Start();
+    const unsigned int uGoal = suGoal;
+    const GalacticAi::Signal kOther = {0, 0, GalacticAiBuild::kUnitDestroyed, FocDatabase::kNone, -1, -1};
+    const GalacticAi::Signal kSignal = {uGoal, 0, GalacticAiBuild::kUnitDestroyed, FocDatabase::kNone, -1, -1};
+    for (unsigned int i = 0; i < 1024; ++i)
+    {
+        GalacticAi::Tell(kOther);
+    }
+    CHECK(!GalacticAiGoals::Find(uGoal)->bExited);
+    GalacticAi::Tell(kSignal);
+    CHECK(GalacticAiGoals::Find(uGoal)->bExited);
+    Step(2);
+    CHECK(GalacticAiGoals::Active(kQueues.iEmpire) == 0);
 }

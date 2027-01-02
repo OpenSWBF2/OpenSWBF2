@@ -22,6 +22,9 @@ enum HandleKind
     kMarkup,
     kBudget,
     kFreeStore,
+    kMoveBlock,
+    kLandUnitsBlockStatus,
+    kInvasionBlockStatus,
     kHandleKinds = 32
 };
 
@@ -40,6 +43,7 @@ struct Facts
     FocDatabase::Object uType;
     FocDatabase::Object uCarries;
     int iOwner;
+    unsigned int uAt;
     bool bPlanet;
     unsigned int uPlanet;
     int iPlanetOwner;

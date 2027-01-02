@@ -1285,6 +1285,7 @@ TEST_CASE_NAMED(FGalacticStoryLandings, "Unit::GalacticStory::landings tell land
     CHECK(Times("DEPLOY") == 1);
     uFleet = fnEmbark();
     GalacticSim::EditPlanet(uUtapau).iOwner = (int)PlayerOf("Empire");
+    GalacticSim::EditPlanet(uUtapau).iBaseOwner = (int)PlayerOf("Empire");
     REQUIRE(GalacticFleets::Land(iRebel, uFleet, uUtapau));
     Step(5);
     CHECK(Times("LAND") == 2);
@@ -1864,7 +1865,8 @@ TEST_CASE_NAMED(FGalacticStoryRandomOffer, "Unit::GalacticStory::offers wait and
     AnswerStory(uSerial + 1, true, iRebel);
     AnswerStory(uSerial, false, (int)PlayerOf("Empire"));
     AnswerStory(uSerial, false, -1);
-    CHECK(Logged("refused, no such offer") == 3);
+    CHECK(Logged("refused, no such offer") == 1);
+    CHECK(Logged("its orders do not come as commands") == 2);
     CHECK(GalacticStory::PendingOffer());
     CHECK(GalacticClock::PauseCount() == 1);
     CHECK(GalacticClock::ModeFrame() == uFrame);
@@ -1880,7 +1882,7 @@ TEST_CASE_NAMED(FGalacticStoryRandomOffer, "Unit::GalacticStory::offers wait and
     Step(5);
     CHECK(GalacticClock::ModeFrame() == uFrame + 5);
     AnswerStory(uSerial, true, iRebel);
-    CHECK(Logged("refused, no such offer") == 4);
+    CHECK(Logged("refused, no such offer") == 2);
     CHECK(GalacticClock::PauseCount() == 0);
 }
 

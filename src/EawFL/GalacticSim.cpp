@@ -8,6 +8,7 @@
 #include "EawFL/EawCore.h"
 #include "EawFL/GalacticAbilities.h"
 #include "EawFL/GalacticAi.h"
+#include "EawFL/GalacticAiSelect.h"
 #include "EawFL/GalacticAutoResolve.h"
 #include "EawFL/GalacticClock.h"
 #include "EawFL/GalacticConflicts.h"
@@ -77,6 +78,7 @@ struct State
     unsigned int uPlanets;
     unsigned int uObjects;
     unsigned int uObjectsRefused;
+    unsigned int uObjectSerials;
     unsigned int uOwnerSerial;
     unsigned int uLandings;
     unsigned int uNotices;
@@ -238,8 +240,24 @@ bool ExecuteLayout(const GalacticSim::Command& kCommand)
     return true;
 }
 
+bool HumanOrder(const GalacticSim::Command& kCommand)
+{
+    const int iSender = kCommand.aiArg[3];
+    if (!GalacticSim::ValidPlayer(iSender) || !GalacticSim::Player((unsigned int)iSender).bHuman)
+    {
+        EawLog("galactic refuse %s: player %d is no human, its orders do not come as commands",
+               kapcCommandNames[kCommand.uKind], iSender);
+        return false;
+    }
+    return true;
+}
+
 void Execute(const GalacticSim::Command& kCommand)
 {
+    if (!HumanOrder(kCommand))
+    {
+        return;
+    }
     switch (kCommand.uKind)
     {
     case GalacticSim::kCmdUserPause:
@@ -249,13 +267,6 @@ void Execute(const GalacticSim::Command& kCommand)
         GalacticClock::SetFastForward(kCommand.aiArg[0] != 0);
         break;
     case GalacticSim::kCmdBuy:
-        if ((unsigned int)kCommand.aiArg[3] < GalacticSim::Players() &&
-            !GalacticSim::Player((unsigned int)kCommand.aiArg[3]).bHuman)
-        {
-            EawLog("galactic refuse %s: player %d is no human, its orders do not come as commands", kCommand.acName,
-                   kCommand.aiArg[3]);
-            break;
-        }
         GalacticProduction::Buy(kCommand.aiArg[3], (unsigned int)kCommand.aiArg[0],
                                 (GalacticProduction::Domain)kCommand.aiArg[1],
                                 FocDatabase::Find(FocDatabase::GameObjects, kCommand.acName));
@@ -613,8 +624,8 @@ void BuildTables(const FocCampaign::Start& kStart)
             continue;
         }
         const FocCampaign::Force& kFrom = kStart.akForces[i];
-        GalacticSim::SimObject& kObject = spState->akObjects[spState->uObjects];
-        kObject.uSerial = spState->uObjects++;
+        GalacticSim::SimObject& kObject = spState->akObjects[spState->uObjects++];
+        kObject.uSerial = spState->uObjectSerials++;
         kObject.uLanding = spState->uLandings++;
         kObject.uType = kFrom.uType;
         kObject.uCarries = kFrom.uCarries;
@@ -1090,6 +1101,47 @@ unsigned int GalacticSim::Objects()
     return spState ? spState->uObjects : 0;
 }
 
+namespace
+{
+bool Reusable(const GalacticSim::SimObject& kObject)
+{
+    return !kObject.bAlive && kObject.uDied != GalacticClock::SyncFrame();
+}
+
+int FreeRow()
+{
+    if (spState->uObjects < GalacticSim::kMaxObjects)
+    {
+        return (int)spState->uObjects++;
+    }
+    for (unsigned int i = 0; i < spState->uObjects; ++i)
+    {
+        if (Reusable(spState->akObjects[i]))
+        {
+            EawLog("galactic sim: the object table is full (%u), row %u of the dead %s %u is used again",
+                   GalacticSim::kMaxObjects, i, FocDatabase::Name(spState->akObjects[i].uType),
+                   spState->akObjects[i].uSerial);
+            GalacticSim::DropLayout(i);
+            GalacticFleets::Forget(i);
+            GalacticFog::Forget(i);
+            GalacticAiSelect::Release(i);
+            return (int)i;
+        }
+    }
+    return -1;
+}
+}
+
+unsigned int GalacticSim::ObjectRoom()
+{
+    unsigned int uRoom = spState ? kMaxObjects - spState->uObjects : 0;
+    for (unsigned int i = 0; i < Objects(); ++i)
+    {
+        uRoom += Reusable(spState->akObjects[i]) ? 1 : 0;
+    }
+    return uRoom;
+}
+
 const GalacticSim::SimObject& GalacticSim::ObjectAt(unsigned int uObject)
 {
     return spState->akObjects[uObject];
@@ -1118,6 +1170,13 @@ FocDatabase::Object GalacticSim::FactionOf(int iPlayer)
 GalacticSim::SimObject& GalacticSim::EditObject(unsigned int uObject)
 {
     return spState->akObjects[uObject];
+}
+
+void GalacticSim::Retire(unsigned int uObject)
+{
+    SimObject& kObject = EditObject(uObject);
+    kObject.bAlive = false;
+    kObject.uDied = GalacticClock::SyncFrame();
 }
 
 void GalacticSim::RefreshGroundBase(unsigned int uPlanet)
@@ -1150,15 +1209,17 @@ int GalacticSim::AddObject(FocDatabase::Object uType, FocDatabase::Object uCarri
     {
         return -1;
     }
-    if (spState->uObjects >= kMaxObjects)
+    const int iRow = FreeRow();
+    if (iRow < 0)
     {
         ++spState->uObjectsRefused;
         EawLog("galactic sim: the object table is full (%u), %s at planet %u refused", kMaxObjects,
                FocDatabase::Name(uType), uPlanet);
         return -1;
     }
-    SimObject& kObject = spState->akObjects[spState->uObjects];
-    kObject.uSerial = spState->uObjects;
+    SimObject& kObject = spState->akObjects[iRow];
+    memset(&kObject, 0, sizeof(kObject));
+    kObject.uSerial = spState->uObjectSerials++;
     kObject.uLanding = spState->uLandings++;
     kObject.uType = uType;
     kObject.uCarries = uCarries;
@@ -1170,8 +1231,5 @@ int GalacticSim::AddObject(FocDatabase::Object uType, FocDatabase::Object uCarri
     kObject.uPrevMember = GalacticFleets::kNoFleet;
     kObject.uNextMember = GalacticFleets::kNoFleet;
     kObject.uHold = GalacticFleets::kNoFleet;
-    kObject.fPaid = 0.0f;
-    kObject.bRaiding = false;
-    kObject.bWithdrawn = false;
-    return (int)spState->uObjects++;
+    return iRow;
 }

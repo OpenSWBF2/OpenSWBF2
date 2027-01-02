@@ -70,7 +70,7 @@ struct Site
     unsigned int uLastChange;
     float fPiracy;
     int iSiphonTo;
-    unsigned int uSiphonActor;
+    FocDatabase::Object uSiphonType;
     float fSiphonFraction;
     unsigned int uSiphonEnd;
     float fSiphoned;

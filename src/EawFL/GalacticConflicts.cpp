@@ -6,18 +6,24 @@
 #include <string.h>
 
 #include "EawFL/EawCore.h"
+#include "EawFL/GalacticAiBuild.h"
+#include "EawFL/GalacticAiMoves.h"
+#include "EawFL/GalacticAiPerception.h"
+#include "EawFL/GalacticAiSelect.h"
 #include "EawFL/GalacticClock.h"
 #include "EawFL/GalacticCorruption.h"
 #include "EawFL/GalacticEconomy.h"
 #include "EawFL/GalacticFleets.h"
 #include "EawFL/GalacticFog.h"
 #include "EawFL/GalacticHeroes.h"
+#include "EawFL/GalacticPolitics.h"
 #include "EawFL/GalacticProduction.h"
 #include "EawFL/GalacticScoring.h"
 #include "EawFL/GalacticSim.h"
 #include "EawFL/GalacticStory.h"
 #include "EawFL/GalacticTypes.h"
 #include "EawFL/GalacticVictory.h"
+#include "EawFL/InvasionBlockStatus.h"
 
 namespace
 {
@@ -29,7 +35,7 @@ using GalacticConflicts::kMaxSettled;
 
 const char* const kapcLayers[] = {"space", "land"};
 using GalacticTypes::kDefaultCorruption;
-const char* const kapcAdmissions[] = {"arrival", "production", "liftoff", "landing", "raid", "readmit"};
+const char* const kapcAdmissions[] = {"arrival", "production", "liftoff", "landing", "raid", "readmit", "plan"};
 
 struct Settled
 {
@@ -51,6 +57,8 @@ struct ClassSet
 struct State
 {
     Conflict akConflicts[kMaxConflicts];
+    bool bQuiet;
+    bool bFighting;
     unsigned int uConflicts;
     unsigned int uNextSerial;
     unsigned int uPeak;
@@ -131,6 +139,20 @@ bool IsSettled(unsigned int uPlanet, int iA, int iB)
     return false;
 }
 
+bool Watched(int iA, int iB)
+{
+    return GalacticSim::Local() >= 0 && (GalacticSim::Local() == iA || GalacticSim::Local() == iB);
+}
+
+template <typename... Args>
+void Detail(const char* pcFormat, Args... kArgs)
+{
+    if (!spState->bQuiet)
+    {
+        EawLog(pcFormat, kArgs...);
+    }
+}
+
 void Settle(unsigned int uPlanet, int iA, int iB)
 {
     if (IsSettled(uPlanet, iA, iB))
@@ -162,8 +184,11 @@ void ClearSettled(unsigned int uPlanet, int iOwner)
         const Settled& kSettled = spState->akSettled[i];
         if (kSettled.uPlanet == uPlanet && (iOwner < 0 || kSettled.iLow == iOwner || kSettled.iHigh == iOwner))
         {
-            EawLog("galactic conflict unsettle %s %s %s", GalacticSim::PlanetName(uPlanet),
-                   GalacticSim::PlayerName(kSettled.iLow), GalacticSim::PlayerName(kSettled.iHigh));
+            if (Watched(kSettled.iLow, kSettled.iHigh))
+            {
+                EawLog("galactic conflict unsettle %s %s %s", GalacticSim::PlanetName(uPlanet),
+                       GalacticSim::PlayerName(kSettled.iLow), GalacticSim::PlayerName(kSettled.iHigh));
+            }
             continue;
         }
         spState->akSettled[uKept++] = kSettled;
@@ -253,15 +278,53 @@ int LandDefender(unsigned int uPlanet, int iAttacker)
     {
         return iBase < 0 || Allied(iAttacker, iBase) ? -1 : iBase;
     }
-    for (unsigned int i = 0; i < GalacticSim::Objects(); ++i)
+    const int iFirst = GalacticFleets::FirstLanded(uPlanet, GroundCapable);
+    const int iOwner = iFirst >= 0 ? GalacticSim::ObjectAt((unsigned int)iFirst).iOwner : -1;
+    return Allied(iAttacker, iOwner) ? -1 : iOwner;
+}
+
+bool InvaderFightsOnLand(const Conflict& kConflict)
+{
+    for (unsigned int k = 0; k < spState->uInvaders; ++k)
     {
-        const GalacticSim::SimObject& kObject = GalacticSim::ObjectAt(i);
-        if (Landed(kObject, uPlanet) && kObject.iOwner >= 0 && GroundCapable(kObject.uType))
+        if (GroundCapable(GalacticSim::ObjectAt(spState->auInvaders[k]).uCarries))
         {
-            return Allied(iAttacker, kObject.iOwner) ? -1 : kObject.iOwner;
+            return true;
         }
     }
-    return -1;
+    const unsigned int uFleets =
+        GalacticFleets::OrbitOrder(kConflict.uPlanet, spState->auOrbit, GalacticFleets::kMaxFleets);
+    for (unsigned int f = 0; f < uFleets; ++f)
+    {
+        const unsigned int uFleet = spState->auOrbit[f];
+        if (GalacticFleets::At(uFleet).iOwner != kConflict.iAttacker)
+        {
+            continue;
+        }
+        for (unsigned int u = GalacticFleets::First(uFleet); u != GalacticFleets::kNoFleet; u = GalacticFleets::Next(u))
+        {
+            if (GalacticSim::ObjectAt(u).bAlive && GroundCapable(GalacticSim::ObjectAt(u).uCarries))
+            {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+bool OnlyNonCombatHeroes(FocDatabase::Object uType)
+{
+    const GalacticAutoResolve::Mask uHero = GalacticAutoResolve::CategoryMask("NonCombatHero");
+    bool bMembers = false;
+    bool bOnly = true;
+    GalacticTypes::ForEachListItem(uType, "Company_Units", [&](const char* pcName) {
+        const FocDatabase::Object uMember = FocDatabase::Find(FocDatabase::GameObjects, pcName);
+        bMembers = bMembers || uMember != FocDatabase::kNone;
+        bOnly = uMember == FocDatabase::kNone ||
+                (GalacticAutoResolve::CategoryMask(GalacticTypes::Text(uMember, "CategoryMask")) & uHero) != 0;
+        return bOnly;
+    });
+    return bMembers && bOnly;
 }
 
 Conflict* Add(unsigned int uPlanet, unsigned int uLayer, unsigned int uAdmission, int iAttacker, unsigned int uFleet)
@@ -282,6 +345,7 @@ Conflict* Add(unsigned int uPlanet, unsigned int uLayer, unsigned int uAdmission
     kConflict.iAttacker = iAttacker;
     kConflict.iDefender = uLayer == GalacticConflicts::kLand ? LandDefender(uPlanet, iAttacker)
                                                              : GalacticConflicts::DefenderOf(uPlanet, iAttacker);
+    kConflict.iDefendingPlayer = GalacticConflicts::DefendingPlayer(uPlanet);
     kConflict.uFleet = uFleet;
     kConflict.uFleetSerial =
         uFleet < GalacticFleets::Count() ? GalacticFleets::At(uFleet).uSerial : GalacticConflicts::kNone;
@@ -293,6 +357,10 @@ Conflict* Add(unsigned int uPlanet, unsigned int uLayer, unsigned int uAdmission
         spState->uPeak = uLive;
     }
     spState->bChanged = true;
+    if (uLayer == GalacticConflicts::kSpace)
+    {
+        GalacticAiMoves::Engaged(uPlanet);
+    }
     return &kConflict;
 }
 
@@ -302,7 +370,7 @@ bool AttackerPresent(unsigned int uPlanet, int iAttacker)
     for (unsigned int f = 0; f < uFleets; ++f)
     {
         if (GalacticFleets::At(spState->auOrbit[f]).iOwner == iAttacker &&
-            !GalacticFleets::SkipsSpaceCombat(spState->auOrbit[f]) && !GalacticFleets::Raiding(spState->auOrbit[f]))
+            GalacticFleets::FightsInSpace(spState->auOrbit[f]) && !GalacticFleets::Raiding(spState->auOrbit[f]))
         {
             return true;
         }
@@ -316,6 +384,19 @@ bool OtherSpaceQueued(unsigned int uPlanet)
     {
         const Conflict& kConflict = spState->akConflicts[i];
         if (kConflict.bLive && kConflict.uLayer == GalacticConflicts::kSpace && kConflict.uPlanet == uPlanet)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool RaidWaits(unsigned int uFleet)
+{
+    for (unsigned int i = 0; i < spState->uConflicts; ++i)
+    {
+        const Conflict& kConflict = spState->akConflicts[i];
+        if (kConflict.bLive && kConflict.uAdmission == GalacticConflicts::kRaid && kConflict.uFleet == uFleet)
         {
             return true;
         }
@@ -340,7 +421,7 @@ bool TryReadmit(unsigned int uPlanet, unsigned int uFleets, int iPreferred, bool
             continue;
         }
         const Conflict* pConflict = Add(uPlanet, GalacticConflicts::kSpace, GalacticConflicts::kReadmit, iOwner, uFleet);
-        if (pConflict)
+        if (pConflict && Watched(iOwner, iDefender))
         {
             EawLog("galactic conflict readmit %u %s attacker %s defender %s", pConflict->uSerial,
                    GalacticSim::PlanetName(uPlanet), GalacticSim::PlayerName(iOwner),
@@ -377,7 +458,10 @@ void Rescan(unsigned int uPlanet)
 void Drop(Conflict& kConflict, const char* pcReason)
 {
     kConflict.bLive = false;
-    EawLog("galactic conflict drop %u: %s", kConflict.uSerial, pcReason);
+    if (Watched(kConflict.iAttacker, kConflict.iDefender))
+    {
+        EawLog("galactic conflict drop %u: %s", kConflict.uSerial, pcReason);
+    }
 }
 
 int Tech(int iOwner)
@@ -530,7 +614,7 @@ BattleRecord& NextRecord()
     }
     ++spState->uDropped;
     BattleRecord& kRecord = spState->akRecords[spState->uRecordHead];
-    EawLog("galactic battle record %u dropped for %u: the ring is full (%u)", kRecord.uSerial, spState->uBattles - 1,
+    Detail("galactic battle record %u makes room for %u: the last %u are kept", kRecord.uSerial, spState->uBattles - 1,
            GalacticConflicts::kMaxBattleRecords);
     spState->uRecordHead = (spState->uRecordHead + 1) % GalacticConflicts::kMaxBattleRecords;
     return kRecord;
@@ -652,7 +736,7 @@ void PayOne(unsigned int uObject, FocDatabase::Object uType, int iKiller)
     }
     GalacticEconomy::AdjustCredits(iKiller, fValue);
     spState->afBounty[iKiller] += fValue;
-    EawLog("galactic bounty %s %u %s %.9g credits %.9g collected %.9g", GalacticSim::PlayerName(iKiller), uObject,
+    Detail("galactic bounty %s %u %s %.9g credits %.9g collected %.9g", GalacticSim::PlayerName(iKiller), uObject,
            FocDatabase::Name(uType), fValue, GalacticSim::Player((unsigned int)iKiller).fCredits,
            spState->afBounty[iKiller]);
     BattleRecord* const pRecord = spState->pApplying;
@@ -721,10 +805,10 @@ void Die(unsigned int uObject, int iKiller, unsigned int uPlanet, bool bPaid)
     }
     if (GalacticAutoResolve::NamedHero(uScoring))
     {
-        EawLog("galactic hero killed %u %s", uObject, FocDatabase::Name(uScoring));
+        Detail("galactic hero killed %u %s", uObject, FocDatabase::Name(uScoring));
         GalacticHeroes::Schedule(uObject, uPlanet, 0.0f, iKiller);
     }
-    kObject.bAlive = false;
+    GalacticSim::Retire(uObject);
     GalacticSim::DropLayout(uObject);
     if (kObject.uFleet != GalacticFleets::kNoFleet)
     {
@@ -735,11 +819,11 @@ void Die(unsigned int uObject, int iKiller, unsigned int uPlanet, bool bPaid)
     {
         GalacticSim::RefreshGroundBase(kObject.uPlanet);
     }
-    EawLog("galactic kill %u %s owner %s killer %s planet %s", uObject, FocDatabase::Name(kObject.uType),
+    Detail("galactic kill %u %s owner %s killer %s planet %s", uObject, FocDatabase::Name(kObject.uType),
            GalacticSim::PlayerName(kObject.iOwner), GalacticSim::PlayerName(iKiller), GalacticSim::PlanetName(uPlanet));
     GalacticScoring::UnitDestroyed(uObject, kObject.uType, kObject.iOwner, iKiller, uPlanet);
     GalacticVictory::HeroKilled(uObject, iKiller);
-    EawLog("galactic event story_defeat %s %s planet %s", FocDatabase::Name(kObject.uType), FocDatabase::Name(uScoring),
+    Detail("galactic event story_defeat %s %s planet %s", FocDatabase::Name(kObject.uType), FocDatabase::Name(uScoring),
            GalacticSim::PlanetName(uPlanet));
     GalacticStory::ObjectLost(uObject, uPlanet);
     spState->bChanged = true;
@@ -786,7 +870,7 @@ void Apply(BattleRecord& kRecord)
             }
             else if (kCasualty.bEscapes)
             {
-                EawLog("galactic battle %u escape %u %s", kRecord.uSerial, kCasualty.uObject,
+                Detail("galactic battle %u escape %u %s", kRecord.uSerial, kCasualty.uObject,
                        FocDatabase::Name(kCombatant.uOriginal));
             }
             else if (kCasualty.bDies && !kCombatant.bBase)
@@ -797,6 +881,23 @@ void Apply(BattleRecord& kRecord)
     }
     spState->pApplying = 0;
     GalacticFleets::Sweep();
+}
+
+void Learn(const BattleRecord& kRecord)
+{
+    const Battle& kBattle = kRecord.kBattle;
+    for (unsigned int s = 0; s < GalacticAutoResolve::kSides && !kRecord.kResult.kOutcome.bShortcut; ++s)
+    {
+        const GalacticAutoResolve::SideResult& kSide = kRecord.kResult.akSide[s];
+        for (unsigned int c = 0; c < kSide.uCount; ++c)
+        {
+            const GalacticAutoResolve::Combatant& kCombatant = kBattle.akAll[kSide.akList[c].uCombatant];
+            if (!kBattle.bSpace || !kCombatant.bTransport)
+            {
+                GalacticAiSelect::Register_Unit_Survival(kCombatant.iOwner, kCombatant.uType, !kSide.akList[c].bFell);
+            }
+        }
+    }
 }
 
 void AddClass(ClassSet& kSet, FocDatabase::Object uType)
@@ -887,7 +988,7 @@ void StoryBattle(const char* pcKind, int iPlayer, unsigned int uPlanet, int iWin
     char acOther[kMaxClasses * kClassLength];
     JoinClasses(spState->akClasses[0], acLocal, sizeof(acLocal));
     JoinClasses(spState->akClasses[1], acOther, sizeof(acOther));
-    EawLog("galactic event story_battle %s %s planet %s winner %s local %s other %s", pcKind,
+    Detail("galactic event story_battle %s %s planet %s winner %s local %s other %s", pcKind,
            GalacticSim::PlayerName(iPlayer), GalacticSim::PlanetName(uPlanet), GalacticSim::PlayerName(iWinner), acLocal,
            acOther);
 }
@@ -954,7 +1055,7 @@ void SpaceOutcome(BattleRecord& kRecord, unsigned int uIndex)
         if (kLater.bLive && kLater.uLayer == GalacticConflicts::kSpace && kLater.iDefender == iLoser)
         {
             kLater.iDefender = iWinner;
-            EawLog("galactic conflict %u defender %s -> %s", kLater.uSerial, GalacticSim::PlayerName(iLoser),
+            Detail("galactic conflict %u defender %s -> %s", kLater.uSerial, GalacticSim::PlayerName(iLoser),
                    GalacticSim::PlayerName(iWinner));
         }
     }
@@ -1054,7 +1155,7 @@ void LandInvaders(unsigned int uPlanet, BattleRecord* pRecord)
         }
         if (GalacticFleets::Landed(uPlanet) >= uMax)
         {
-            EawLog("galactic invade %s surplus object %u stays in fleet %u: Max_Ground_Forces_On_Planet %u",
+            Detail("galactic invade %s surplus object %u stays in fleet %u: Max_Ground_Forces_On_Planet %u",
                    GalacticSim::PlanetName(uPlanet), u, uFleet, uMax);
             if (pRecord)
             {
@@ -1064,7 +1165,7 @@ void LandInvaders(unsigned int uPlanet, BattleRecord* pRecord)
         }
         if (!GalacticFleets::LandObject(uFleet, u, uPlanet, false))
         {
-            EawLog("galactic invade rollback %u", u);
+            Detail("galactic invade rollback %u", u);
             if (pRecord)
             {
                 NoteLanding(pRecord, pRecord->akRollback, pRecord->uRollback, u, k, uFleet);
@@ -1079,33 +1180,44 @@ void LandInvaders(unsigned int uPlanet, BattleRecord* pRecord)
     GalacticFleets::Sweep();
 }
 
+void Bump_Stealth_And_Non_Combat_Heroes_Into_Space(unsigned int uPlanet)
+{
+    for (unsigned int i = 0; i < GalacticSim::Objects(); ++i)
+    {
+        const GalacticSim::SimObject& kObject = GalacticSim::ObjectAt(i);
+        if (!Landed(kObject, uPlanet) || kObject.iOwner < 0 ||
+            (!GalacticProduction::IsStealth(kObject.uType) && !OnlyNonCombatHeroes(kObject.uType)))
+        {
+            continue;
+        }
+        const int iFleet = GalacticFleets::Create(kObject.iOwner, uPlanet, 0);
+        if (iFleet >= 0 && GalacticFleets::LiftOff(i, (unsigned int)iFleet))
+        {
+            Detail("galactic invade %s object %u %s to orbit fleet %d", GalacticSim::PlanetName(uPlanet), i,
+                   FocDatabase::Name(GalacticSim::ObjectAt(i).uCarries), iFleet);
+        }
+    }
+    GalacticFleets::Sweep();
+}
+
 void Uncontested(const Conflict& kConflict)
 {
     const unsigned int uPlanet = kConflict.uPlanet;
     const int iAttacker = kConflict.iAttacker;
-    for (unsigned int i = 0; i < GalacticSim::Objects(); ++i)
+    spState->bQuiet = !Watched(iAttacker, GalacticSim::Planet(uPlanet).iOwner);
+    Bump_Stealth_And_Non_Combat_Heroes_Into_Space(uPlanet);
+    for (unsigned int i = GalacticSim::Objects(); i-- > 0;)
     {
         const GalacticSim::SimObject& kObject = GalacticSim::ObjectAt(i);
-        if (Landed(kObject, uPlanet) && kObject.iOwner == iAttacker &&
-            (GalacticProduction::IsStealth(kObject.uType) ||
-             (GalacticAutoResolve::NamedHero(kObject.uType) && !GroundCapable(kObject.uType))) &&
-            GalacticFleets::LiftOff(i, kConflict.uFleet))
+        if (Landed(kObject, uPlanet) && kObject.iOwner >= 0 && kObject.iOwner != kConflict.iDefendingPlayer)
         {
-            EawLog("galactic invade %s object %u %s to orbit fleet %u", GalacticSim::PlanetName(uPlanet), i,
-                   FocDatabase::Name(GalacticSim::ObjectAt(i).uCarries), kConflict.uFleet);
-        }
-    }
-    for (unsigned int i = 0; i < GalacticSim::Objects(); ++i)
-    {
-        const GalacticSim::SimObject& kObject = GalacticSim::ObjectAt(i);
-        if (Landed(kObject, uPlanet) && kObject.iOwner >= 0 && !Allied(kObject.iOwner, iAttacker))
-        {
-            Die(i, iAttacker, uPlanet, true);
+            Die(i, -1, uPlanet, false);
         }
     }
     CaptureCleanup(uPlanet, iAttacker);
     LandInvaders(uPlanet, 0);
-    EawLog("galactic invade %s fleet %u: uncontested", GalacticSim::PlanetName(uPlanet), kConflict.uFleetSerial);
+    Detail("galactic invade %s fleet %u: uncontested", GalacticSim::PlanetName(uPlanet), kConflict.uFleetSerial);
+    spState->bQuiet = false;
     spState->bChanged = true;
 }
 
@@ -1152,7 +1264,7 @@ void LandOutcome(BattleRecord& kRecord)
         const int iTo = GalacticFleets::RetreatDestination(uPlanet, iAttacker, false);
         const unsigned int uTo = iTo >= 0 ? (unsigned int)iTo : GalacticFleets::kNoPlanet;
         const unsigned int uFleets = GalacticFleets::OrbitOrder(uPlanet, spState->auOrbit, GalacticFleets::kMaxFleets);
-        EawLog("galactic raid failed %s battle %u: orbit retreat to %s", GalacticSim::PlanetName(uPlanet),
+        Detail("galactic raid failed %s battle %u: orbit retreat to %s", GalacticSim::PlanetName(uPlanet),
                kRecord.uSerial, uTo != GalacticFleets::kNoPlanet ? GalacticSim::PlanetName(uTo) : "none");
         for (unsigned int f = uFleets; f-- > 0;)
         {
@@ -1164,7 +1276,10 @@ void LandOutcome(BattleRecord& kRecord)
             }
         }
     }
-    if (iWinner == iAttacker)
+    InvasionBlockStatus::Receive_Signal(uPlanet, InvasionBlockStatus::kGroundConflictEnd);
+    GalacticAi::Deliver();
+    const bool bTaken = iWinner == iAttacker && GalacticFleets::SurfaceOpen(uPlanet);
+    if (bTaken)
     {
         for (unsigned int i = GalacticSim::Objects(); i-- > 0;)
         {
@@ -1178,13 +1293,14 @@ void LandOutcome(BattleRecord& kRecord)
         LandInvaders(uPlanet, &kRecord);
         GalacticProduction::StopQueues(uPlanet);
     }
-    EawLog("galactic invade %s battle %u: %s landed %u surplus %u rollback %u", GalacticSim::PlanetName(uPlanet),
+    Detail("galactic invade %s battle %u: %s landed %u surplus %u rollback %u", GalacticSim::PlanetName(uPlanet),
            kRecord.uSerial, iWinner == iAttacker ? "won" : "lost", kRecord.uLanded, kRecord.uSurplus, kRecord.uRollback);
     spState->pApplying = 0;
     GalacticFleets::Sweep();
     StoryBattle("win_land", iWinner, uPlanet, iWinner);
     StoryBattle("lose_land", iLoser, uPlanet, iWinner);
     GalacticStory::BattleWon(iWinner, uPlanet, false);
+    InvasionBlockStatus::Receive_Signal(uPlanet, InvasionBlockStatus::kActionCompleted, bTaken);
     spState->bChanged = true;
 }
 
@@ -1288,9 +1404,17 @@ void RecordBattle(const Conflict& kConflict, unsigned int uIndex)
     FillSides(spState->kGather, kConflict);
     if (CountSide(spState->kGather, 0) == 0 || CountSide(spState->kGather, 1) == 0)
     {
-        EawLog("galactic conflict drop %u: one side has no combatant", kConflict.uSerial);
+        if (Watched(kConflict.iAttacker, kConflict.iDefender))
+        {
+            EawLog("galactic conflict drop %u: one side has no combatant", kConflict.uSerial);
+        }
+        if (kConflict.uLayer == GalacticConflicts::kLand)
+        {
+            InvasionBlockStatus::Receive_Signal(kConflict.uPlanet, InvasionBlockStatus::kActionCompleted);
+        }
         return;
     }
+    spState->bQuiet = !Watched(kConflict.iAttacker, kConflict.iDefender);
     GalacticScoring::BattleStart(kConflict.uPlanet);
     ClassSummary(kConflict);
     memset(spState->afBounty, 0, sizeof(spState->afBounty));
@@ -1306,13 +1430,13 @@ void RecordBattle(const Conflict& kConflict, unsigned int uIndex)
     Battle& kBattle = kRecord.kBattle;
     kBattle = spState->kGather;
     const unsigned int uA = kBattle.uFirstSide < GalacticAutoResolve::kSides ? kBattle.uFirstSide : 1;
-    EawLog("galactic battle %u %s side A %s %u side B %s %u", kRecord.uSerial, GalacticSim::PlanetName(kRecord.uPlanet),
+    Detail("galactic battle %u %s side A %s %u side B %s %u", kRecord.uSerial, GalacticSim::PlanetName(kRecord.uPlanet),
            GalacticSim::PlayerName(kBattle.aiOwner[uA]), CountSide(kBattle, uA),
            GalacticSim::PlayerName(kBattle.aiOwner[1 - uA]), CountSide(kBattle, 1 - uA));
     for (unsigned int i = 0; i < kBattle.uCount; ++i)
     {
         const GalacticAutoResolve::Combatant& kCombatant = kBattle.akAll[i];
-        EawLog("galactic battle %u combatant %u side %u object %d %s as %s owner %s power %.9g spawns %u %.17g%s%s%s",
+        Detail("galactic battle %u combatant %u side %u object %d %s as %s owner %s power %.9g spawns %u %.17g%s%s%s",
                kRecord.uSerial, i, kCombatant.uSide,
                kCombatant.uObject == GalacticAutoResolve::kNoObject ? -1 : (int)kCombatant.uObject,
                FocDatabase::Name(kCombatant.uOriginal), FocDatabase::Name(kCombatant.uType),
@@ -1330,19 +1454,20 @@ void RecordBattle(const Conflict& kConflict, unsigned int uIndex)
         {
             iAt += sprintf(acLine + iAt, " %.17g", kBattle.aadInitial[s][r]);
         }
-        EawLog("%s", acLine);
+        Detail("%s", acLine);
     }
     GalacticAutoResolve::Result& kResult = kRecord.kResult;
     kRecord.uBomber =
         kBattle.bSpace ? FocDatabase::kNone : GalacticAutoResolve::LandBomber(kRecord.uPlanet, kRecord.iAttacker);
     if (kRecord.uBomber != FocDatabase::kNone)
     {
-        EawLog("galactic battle %u bomber %s for %s", kRecord.uSerial, FocDatabase::Name(kRecord.uBomber),
+        Detail("galactic battle %u bomber %s for %s", kRecord.uSerial, FocDatabase::Name(kRecord.uBomber),
                GalacticSim::PlayerName(kRecord.iAttacker));
     }
     GalacticAutoResolve::Resolve(kBattle, GalacticAutoResolve::HumanBattle(kBattle), kRecord.uBomber, 1.0f, kResult);
     const GalacticAutoResolve::Outcome& kOutcome = kResult.kOutcome;
     double adTotal[GalacticAutoResolve::kSides] = {};
+    unsigned int auLost[GalacticAutoResolve::kSides] = {};
     for (unsigned int s = 0; s < GalacticAutoResolve::kSides; ++s)
     {
         char acLine[1024];
@@ -1356,21 +1481,21 @@ void RecordBattle(const Conflict& kConflict, unsigned int uIndex)
                 iAt += sprintf(acLine + iAt, " %.17g", dValue);
             }
         }
-        EawLog("%s", acLine);
+        Detail("%s", acLine);
     }
     const unsigned int uSideA = kOutcome.uFirstSide;
-    EawLog("galactic battle %u remaining A %.9g B %.9g winner %s overrun %d%s", kRecord.uSerial, adTotal[uSideA],
+    Detail("galactic battle %u remaining A %.9g B %.9g winner %s overrun %d%s", kRecord.uSerial, adTotal[uSideA],
            adTotal[1 - uSideA], GalacticSim::PlayerName(kBattle.aiOwner[kOutcome.iWinner]), kOutcome.iOverrun,
            kOutcome.bShortcut ? " shortcut" : "");
     for (unsigned int s = 0; s < GalacticAutoResolve::kSides; ++s)
     {
-        EawLog("galactic battle %u budget %u %.17g attrition %.9g", kRecord.uSerial, s, kResult.akSide[s].dBudget,
+        Detail("galactic battle %u budget %u %.17g attrition %.9g", kRecord.uSerial, s, kResult.akSide[s].dBudget,
                kResult.akSide[s].fAttrition);
     }
     for (unsigned int d = 0; d < kResult.uDraws; ++d)
     {
         const GalacticAutoResolve::Draw& kDraw = kResult.akDraws[d];
-        EawLog("galactic battle %u draw %u of %u pick %u object %u", kRecord.uSerial, kDraw.uStream, kDraw.uCount,
+        Detail("galactic battle %u draw %u of %u pick %u object %u", kRecord.uSerial, kDraw.uStream, kDraw.uCount,
                kDraw.uPick, kDraw.uObject);
     }
     for (unsigned int s = 0; s < GalacticAutoResolve::kSides; ++s)
@@ -1381,17 +1506,18 @@ void RecordBattle(const Conflict& kConflict, unsigned int uIndex)
             const GalacticAutoResolve::Casualty& kCasualty = kSide.akList[c];
             if (kCasualty.bDies)
             {
-                EawLog("galactic battle %u loss %u %s", kRecord.uSerial, kCasualty.uObject,
+                ++auLost[s];
+                Detail("galactic battle %u loss %u %s", kRecord.uSerial, kCasualty.uObject,
                        FocDatabase::Name(kBattle.akAll[kCasualty.uCombatant].uOriginal));
             }
         }
     }
     if (kResult.uStation != GalacticAutoResolve::kNoObject && kResult.uStationNew != kResult.uStationOld)
     {
-        EawLog("galactic battle %u station %s to %s", kRecord.uSerial, FocDatabase::Name(kResult.uStationOld),
+        Detail("galactic battle %u station %s to %s", kRecord.uSerial, FocDatabase::Name(kResult.uStationOld),
                kResult.uStationNew != FocDatabase::kNone ? FocDatabase::Name(kResult.uStationNew) : "none");
     }
-    EawLog("galactic battle %u retreat %d superweapon destroyed %d", kRecord.uSerial, kOutcome.bRetreat ? 1 : 0,
+    Detail("galactic battle %u retreat %d superweapon destroyed %d", kRecord.uSerial, kOutcome.bRetreat ? 1 : 0,
            kOutcome.bSuperweaponDestroyed ? 1 : 0);
     kRecord.uDeaths = 0;
     kRecord.uDeathsRefused = 0;
@@ -1404,7 +1530,10 @@ void RecordBattle(const Conflict& kConflict, unsigned int uIndex)
     kRecord.uSurplus = 0;
     kRecord.uRollback = 0;
     kRecord.uLandingsRefused = 0;
+    Learn(kRecord);
     Apply(kRecord);
+    GalacticAiBuild::Losses();
+    GalacticAi::Deliver();
     if (kOutcome.bSuperweaponDestroyed)
     {
         GalacticVictory::Superweapon(kBattle.aiOwner[kOutcome.iWinner]);
@@ -1417,6 +1546,12 @@ void RecordBattle(const Conflict& kConflict, unsigned int uIndex)
     {
         LandOutcome(kRecord);
     }
+    GalacticAiPerception::ConflictEnded(kRecord.uPlanet, kRecord.uLayer != GalacticConflicts::kSpace);
+    spState->bQuiet = false;
+    EawLog("galactic battle %u %s %s: %s lost %u, %s lost %u, %s won", kRecord.uSerial,
+           GalacticSim::PlanetName(kRecord.uPlanet), kapcLayers[kRecord.uLayer],
+           GalacticSim::PlayerName(kBattle.aiOwner[0]), auLost[0], GalacticSim::PlayerName(kBattle.aiOwner[1]), auLost[1],
+           GalacticSim::PlayerName(kBattle.aiOwner[kOutcome.iWinner]));
     QueueSummary(kRecord);
 }
 
@@ -1427,35 +1562,48 @@ void Invade(Conflict& kConflict, unsigned int uIndex)
     if (Invaders(kConflict) == 0)
     {
         Drop(kConflict, "no living invaders");
+        if (kConflict.uFleet < GalacticFleets::Count() && GalacticFleets::At(kConflict.uFleet).bAlive &&
+            GalacticFleets::At(kConflict.uFleet).uSerial == kConflict.uFleetSerial)
+        {
+            InvasionBlockStatus::Receive_Signal(uPlanet, InvasionBlockStatus::kActionCompleted);
+        }
         return;
     }
     kConflict.bLive = false;
-    kConflict.iDefender = LandDefender(uPlanet, kConflict.iAttacker);
+    kConflict.iDefender = InvaderFightsOnLand(kConflict) ? LandDefender(uPlanet, kConflict.iAttacker) : -1;
     const bool bRaid = kConflict.uAdmission == GalacticConflicts::kRaid;
     if (kConflict.iDefender < 0)
     {
-        if (bRaid)
+        if (bRaid && Watched(kConflict.iAttacker, GalacticSim::Planet(uPlanet).iOwner))
         {
             EawLog("galactic raid land %s uncontested", GalacticSim::PlanetName(uPlanet));
         }
         Uncontested(kConflict);
+        InvasionBlockStatus::Receive_Signal(uPlanet, InvasionBlockStatus::kActionCompleted, true);
         return;
     }
-    if (bRaid)
+    if (Watched(kConflict.iAttacker, kConflict.iDefender))
     {
-        EawLog("galactic raid land %s conflict invaders %u", GalacticSim::PlanetName(uPlanet), spState->uInvaders);
+        if (bRaid)
+        {
+            EawLog("galactic raid land %s conflict invaders %u", GalacticSim::PlanetName(uPlanet), spState->uInvaders);
+        }
+        EawLog("galactic invade %s fleet %u: conflict", GalacticSim::PlanetName(uPlanet), kConflict.uFleetSerial);
+        EawLog("galactic conflict arbitrate %u defender %s frame %u", kConflict.uSerial,
+               GalacticSim::PlayerName(kConflict.iDefender), GalacticClock::ModeFrame());
     }
-    EawLog("galactic invade %s fleet %u: conflict", GalacticSim::PlanetName(uPlanet), kConflict.uFleetSerial);
-    EawLog("galactic conflict arbitrate %u defender %s frame %u", kConflict.uSerial,
-           GalacticSim::PlayerName(kConflict.iDefender), GalacticClock::ModeFrame());
+    InvasionBlockStatus::Receive_Signal(uPlanet, InvasionBlockStatus::kGroundConflictBegin);
+    GalacticAi::Deliver();
     RecordBattle(kConflict, uIndex);
 }
 
 void Arbitrate(Conflict& kConflict)
 {
+    spState->bFighting = true;
     if (kConflict.uLayer == GalacticConflicts::kLand)
     {
         Invade(kConflict, (unsigned int)(&kConflict - spState->akConflicts));
+        spState->bFighting = false;
         return;
     }
     const unsigned int uPlanet = kConflict.uPlanet;
@@ -1476,19 +1624,31 @@ void Arbitrate(Conflict& kConflict)
         else if (IsSettled(uPlanet, iAttacker, kConflict.iDefender))
         {
             kConflict.bLive = false;
-            EawLog("galactic conflict skip %u: %s and %s already fought at %s", kConflict.uSerial,
-                   GalacticSim::PlayerName(iAttacker), GalacticSim::PlayerName(kConflict.iDefender),
-                   GalacticSim::PlanetName(uPlanet));
+            if (Watched(iAttacker, kConflict.iDefender))
+            {
+                EawLog("galactic conflict skip %u: %s and %s already fought at %s", kConflict.uSerial,
+                       GalacticSim::PlayerName(iAttacker), GalacticSim::PlayerName(kConflict.iDefender),
+                       GalacticSim::PlanetName(uPlanet));
+            }
         }
         else
         {
             kConflict.bLive = false;
             Settle(uPlanet, iAttacker, kConflict.iDefender);
-            EawLog("galactic conflict arbitrate %u defender %s frame %u", kConflict.uSerial,
-                   GalacticSim::PlayerName(kConflict.iDefender), GalacticClock::ModeFrame());
+            if (Watched(iAttacker, kConflict.iDefender))
+            {
+                EawLog("galactic conflict arbitrate %u defender %s frame %u", kConflict.uSerial,
+                       GalacticSim::PlayerName(kConflict.iDefender), GalacticClock::ModeFrame());
+            }
             RecordBattle(kConflict, (unsigned int)(&kConflict - spState->akConflicts));
         }
     }
+    if (!OtherSpaceQueued(uPlanet))
+    {
+        GalacticAiMoves::Disengaged(uPlanet);
+        GalacticAi::Deliver();
+    }
+    spState->bFighting = false;
     Rescan(uPlanet);
 }
 }
@@ -1540,8 +1700,14 @@ bool GalacticConflicts::Admit(unsigned int uPlanet, unsigned int uLayer, unsigne
                               unsigned int uFleet)
 {
     if (!spState || uPlanet >= GalacticSim::Planets() || uPlanet >= FocCampaign::kMaxPlanets || uLayer > kLand ||
-        uAdmission > kReadmit)
+        uAdmission > kPlan)
     {
+        return false;
+    }
+    if (uLayer == kLand && DefendingPlayer(uPlanet) == iAttacker)
+    {
+        EawLog("galactic conflict refused %s land: %s is the defending player itself", GalacticSim::PlanetName(uPlanet),
+               GalacticSim::PlayerName(iAttacker));
         return false;
     }
     if (uAdmission == kArrival || uAdmission == kLiftOff)
@@ -1554,9 +1720,12 @@ bool GalacticConflicts::Admit(unsigned int uPlanet, unsigned int uLayer, unsigne
     {
         return false;
     }
-    EawLog("galactic conflict admit %u %s %s %s attacker %s fleet %u frame %u", pConflict->uSerial,
-           GalacticSim::PlanetName(uPlanet), kapcLayers[uLayer], kapcAdmissions[uAdmission],
-           GalacticSim::PlayerName(iAttacker), pConflict->uFleetSerial, pConflict->uFrame);
+    if (Watched(iAttacker, pConflict->iDefender))
+    {
+        EawLog("galactic conflict admit %u %s %s %s attacker %s fleet %u frame %u", pConflict->uSerial,
+               GalacticSim::PlanetName(uPlanet), kapcLayers[uLayer], kapcAdmissions[uAdmission],
+               GalacticSim::PlayerName(iAttacker), pConflict->uFleetSerial, pConflict->uFrame);
+    }
     return true;
 }
 
@@ -1567,6 +1736,7 @@ void GalacticConflicts::Service()
         return;
     }
     Compact();
+    GalacticAi::Deliver();
     for (unsigned int i = 0; i < spState->uConflicts; ++i)
     {
         Conflict& kConflict = spState->akConflicts[i];
@@ -1578,7 +1748,10 @@ void GalacticConflicts::Service()
         {
             kConflict.bAnnounced = true;
             spState->bChanged = true;
-            EawLog("galactic conflict announce %u frame %u", kConflict.uSerial, GalacticClock::ModeFrame());
+            if (Watched(kConflict.iAttacker, kConflict.iDefender))
+            {
+                EawLog("galactic conflict announce %u frame %u", kConflict.uSerial, GalacticClock::ModeFrame());
+            }
             continue;
         }
         Arbitrate(kConflict);
@@ -1589,11 +1762,12 @@ void GalacticConflicts::Service()
         if (kConflict.bLive && kConflict.uLayer == kLand)
         {
             Arbitrate(kConflict);
+            break;
         }
     }
     for (unsigned int i = 0; i < GalacticSim::Objects(); ++i)
     {
-        if (GalacticSim::ObjectAt(i).bRaiding)
+        if (GalacticSim::ObjectAt(i).bRaiding && !RaidWaits(GalacticSim::ObjectAt(i).uFleet))
         {
             GalacticSim::EditObject(i).bRaiding = false;
             spState->bChanged = true;
@@ -1622,6 +1796,11 @@ bool GalacticConflicts::Queued(unsigned int uPlanet)
     return spState && OtherSpaceQueued(uPlanet);
 }
 
+bool GalacticConflicts::AnyOpen()
+{
+    return spState && (spState->bFighting || Live() != 0);
+}
+
 bool GalacticConflicts::LocalQueued()
 {
     if (!spState)
@@ -1640,9 +1819,16 @@ bool GalacticConflicts::LocalQueued()
     return false;
 }
 
-int GalacticConflicts::LandDefenderOf(unsigned int uPlanet, int iAttacker)
+int GalacticConflicts::DefendingPlayer(unsigned int uPlanet)
 {
-    return uPlanet < GalacticSim::Planets() ? LandDefender(uPlanet, iAttacker) : -1;
+    const GalacticSim::SimPlanet& kPlanet = GalacticSim::Planet(uPlanet);
+    if (GalacticProduction::GroundBaseLevel(uPlanet, -1) > 0)
+    {
+        return kPlanet.iBaseOwner;
+    }
+    const int iFirst = GalacticFleets::FirstLanded(uPlanet);
+    const bool bOwned = kPlanet.iOwner >= 0 && kPlanet.iOwner != GalacticPolitics::NeutralPlayer();
+    return bOwned || iFirst < 0 ? kPlanet.iOwner : GalacticSim::ObjectAt((unsigned int)iFirst).iOwner;
 }
 
 int GalacticConflicts::DefenderOf(unsigned int uPlanet, int iAttacker)
@@ -1655,7 +1841,7 @@ int GalacticConflicts::DefenderOf(unsigned int uPlanet, int iAttacker)
     for (unsigned int f = 0; f < uFleets; ++f)
     {
         const int iOwner = GalacticFleets::At(spState->auOrbit[f]).iOwner;
-        if (iOwner != iAttacker && !GalacticFleets::SkipsSpaceCombat(spState->auOrbit[f]) &&
+        if (iOwner != iAttacker && GalacticFleets::FightsInSpace(spState->auOrbit[f]) &&
             !GalacticFleets::Raiding(spState->auOrbit[f]))
         {
             return iOwner;
@@ -1687,7 +1873,7 @@ const char* GalacticConflicts::LayerName(unsigned int uLayer)
 
 const char* GalacticConflicts::AdmissionName(unsigned int uAdmission)
 {
-    return uAdmission <= kReadmit ? kapcAdmissions[uAdmission] : "-";
+    return uAdmission <= kPlan ? kapcAdmissions[uAdmission] : "-";
 }
 
 void GalacticConflicts::SetStation(unsigned int uPlanet, FocDatabase::Object uNew, int iKiller)
@@ -1712,12 +1898,12 @@ void GalacticConflicts::SetStation(unsigned int uPlanet, FocDatabase::Object uNe
     }
     if (iOld > 0 && iNew == 0)
     {
-        EawLog("galactic event story_base_destroyed %s", GalacticSim::PlanetName(uPlanet));
+        Detail("galactic event story_base_destroyed %s", GalacticSim::PlanetName(uPlanet));
     }
     GalacticScoring::StarbaseLevelChange(uPlanet, uOld, uNew, iKiller);
     kPlanet.uStation = uNew;
     kPlanet.iStationLevel = iNew;
-    EawLog("galactic station %s %s to %s level %d to %d killer %s", GalacticSim::PlanetName(uPlanet),
+    Detail("galactic station %s %s to %s level %d to %d killer %s", GalacticSim::PlanetName(uPlanet),
            uOld != FocDatabase::kNone ? FocDatabase::Name(uOld) : "none",
            uNew != FocDatabase::kNone ? FocDatabase::Name(uNew) : "none", iOld, iNew, GalacticSim::PlayerName(iKiller));
     if (iNew == 0)
@@ -1777,7 +1963,7 @@ void GalacticConflicts::SummaryClosed(unsigned int uBattle)
     --spState->uSummaries;
     memmove(spState->akSummaries, spState->akSummaries + 1, sizeof(Summary) * spState->uSummaries);
     EawLog("galactic summary closed %u frame %u", uBattle, GalacticClock::ModeFrame());
-    EawLog("galactic event story_battle_end_closed planet %s", GalacticSim::PlanetName(uPlanet));
+    Detail("galactic event story_battle_end_closed planet %s", GalacticSim::PlanetName(uPlanet));
     if (!spState->uSummaries)
     {
         GalacticClock::Release();

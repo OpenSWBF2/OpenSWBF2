@@ -16,6 +16,7 @@ const unsigned int kMaxCategories = 64;
 const unsigned int kMaxCombatants = 512;
 const unsigned int kMaxSpawns = 8;
 const unsigned int kSides = 2;
+const unsigned int kBonusBits = 32;
 const unsigned int kNoObject = 0xFFFFFFFFu;
 const unsigned int kNoSide = 0xFFFFFFFFu;
 
@@ -88,6 +89,7 @@ struct Casualty
     bool bDies;
     FocDatabase::Object uDowngrade;
     bool bEscapes;
+    bool bFell;
 };
 
 struct SideResult
@@ -130,6 +132,8 @@ bool Behaves(FocDatabase::Object uType, const char* pcFlag);
 void LogContrast();
 
 float StrategicPower(FocDatabase::Object uType);
+void AddBonuses(FocDatabase::Object uType, float* pfTable);
+float BonusFactor(const float* pfTable, FocDatabase::Object uType);
 bool NamedHero(FocDatabase::Object uType);
 bool AutoCombatant(Battle& kBattle, unsigned int uSide, unsigned int uObject, FocDatabase::Object uType,
                    FocDatabase::Object uCurrent, int iOwner, bool bStation, bool bTransport, bool bSpace, int iTech);

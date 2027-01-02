@@ -178,7 +178,7 @@ void GalacticAiRoutes::Start(int iPlayer)
     unsigned int uNonhuman = 0;
     for (unsigned int i = 0; i < GalacticSim::Players(); ++i)
     {
-        uNonhuman += GalacticSim::Player(i).bHuman ? 0 : 1;
+        uNonhuman += GalacticAiData::HumanSeat((int)i) ? 0 : 1;
     }
     const float fShare = JsMath::Fround((double)kRefreshFrames / (uNonhuman ? uNonhuman : 1));
     pTable->uDue = GalacticClock::ModeFrame() +

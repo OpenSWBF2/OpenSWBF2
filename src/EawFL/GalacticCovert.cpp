@@ -7,6 +7,7 @@
 #include "EawFL/EawCore.h"
 #include "EawFL/FocNumbers.h"
 #include "EawFL/GalacticAbilities.h"
+#include "EawFL/GalacticAiData.h"
 #include "EawFL/GalacticAutoResolve.h"
 #include "EawFL/GalacticClock.h"
 #include "EawFL/GalacticCorruption.h"
@@ -220,9 +221,8 @@ Object FirstHero(Object uGroup)
     return uFound;
 }
 
-Object VictimType(const GalacticSim::SimObject& kObject)
+Object VictimType(Object uHeld)
 {
-    const Object uHeld = HeldType(kObject);
     if (HasMembers(uHeld))
     {
         return FirstHero(uHeld);
@@ -726,10 +726,6 @@ bool GalacticCovert::PrepareSabotage(int iSender, unsigned int uActor, unsigned 
     {
         return Reject(iSender, uActor, uPlanet, pcWhat, pcWhy);
     }
-    if (!GalacticSim::Player((unsigned int)iSender).bHuman)
-    {
-        return Reject(iSender, uActor, uPlanet, pcWhat, "the AI sabotage choice is Phase 88.1");
-    }
     if (Captures(kActor, uPlanet) && AnyStructure(uPlanet))
     {
         spState->akOffers[iSender].bOpen = false;
@@ -741,6 +737,7 @@ bool GalacticCovert::PrepareSabotage(int iSender, unsigned int uActor, unsigned 
     {
         return Reject(iSender, uActor, uPlanet, pcWhat, "the sabotage cost factor is invalid");
     }
+    const bool bHuman = GalacticAiData::HumanSeat(iSender);
     const bool bTutorial = spState->abTutorial[iSender];
     const unsigned int uPrior = spState->auSabotaged[uPlanet];
     SabotageOffer kOffer;
@@ -757,15 +754,20 @@ bool GalacticCovert::PrepareSabotage(int iSender, unsigned int uActor, unsigned 
             }
             const float fBase = FocDatabase::GetFloat(
                 kObject.uType, bTutorial ? "Tutorial_Sabotage_Cost_Credits" : "Sabotage_Cost_Credits", 0.0f);
-            if (!(fBase >= 1.0f))
+            const bool bPriced = fBase >= 1.0f;
+            if (!bPriced && bHuman)
             {
                 continue;
             }
-            const float fPrice = bTutorial ? fBase : Price(fBase, fFactor, uPrior);
+            const float fPrice = !bPriced ? 0.0f : bTutorial ? fBase : Price(fBase, fFactor, uPrior);
             if (!JsMath::Finite(fPrice))
             {
                 EawLog("galactic sabotage row refused %s at %s: its price is not a finite number",
                        FocDatabase::Name(kObject.uType), PlanetName(uPlanet));
+                continue;
+            }
+            if (!bHuman && fPrice > GalacticSim::Player((unsigned int)iSender).fCredits)
+            {
                 continue;
             }
             if (kOffer.uRows >= kMaxSabotageRows)
@@ -787,12 +789,20 @@ bool GalacticCovert::PrepareSabotage(int iSender, unsigned int uActor, unsigned 
         return Reject(iSender, uActor, uPlanet, pcWhat, "no sabotage target");
     }
     kOffer.bOpen = true;
-    kOffer.uSerial = GalacticAbilities::NextOffer();
     kOffer.uFrame = GalacticClock::ModeFrame();
     kOffer.uActor = uActor;
     kOffer.uActorSerial = kActor.uSerial;
     kOffer.uActorType = uType;
     kOffer.uPlanet = uPlanet;
+    if (!bHuman)
+    {
+        spState->akOffers[iSender] = kOffer;
+        const bool bDone =
+            ExecuteSabotage(iSender, uActor, uPlanet, GalacticRandom::Integer(0.0, (double)(kOffer.uRows - 1)));
+        spState->akOffers[iSender].bOpen = false;
+        return bDone;
+    }
+    kOffer.uSerial = GalacticAbilities::NextOffer();
     spState->akOffers[iSender] = kOffer;
     LogOffer(kOffer, iSender);
     GalacticSim::Emit("sabotage_offer");
@@ -839,7 +849,7 @@ bool GalacticCovert::ExecuteSabotage(int iSender, unsigned int uActor, unsigned 
     }
     const Object uActorType = HeldType(GalacticSim::ObjectAt(uActor));
     GalacticSim::SimObject& kStructure = GalacticSim::EditObject(kRow.uObject);
-    kStructure.bAlive = false;
+    GalacticSim::Retire(kRow.uObject);
     kStructure.uHold = GalacticFleets::kNoFleet;
     GalacticSim::DropLayout(kRow.uObject);
     if (kStructure.uFleet != GalacticFleets::kNoFleet)
@@ -855,7 +865,8 @@ bool GalacticCovert::ExecuteSabotage(int iSender, unsigned int uActor, unsigned 
     ++spState->auSabotaged[uPlanet];
     EawLog("galactic sabotage removed %u %s at %s owner %s history %u", kRow.uObject, FocDatabase::Name(kRow.uType),
            PlanetName(uPlanet), PlayerName(kStructure.iOwner), spState->auSabotaged[uPlanet]);
-    if (kRow.fPrice > 0.0f)
+    const bool bHuman = GalacticAiData::HumanSeat(iSender);
+    if (bHuman && kRow.fPrice > 0.0f)
     {
         GalacticEconomy::AdjustCredits(iSender, -kRow.fPrice);
     }
@@ -864,7 +875,7 @@ bool GalacticCovert::ExecuteSabotage(int iSender, unsigned int uActor, unsigned 
     {
         GalacticEconomy::HaltIncome(uActor, uPlanet, pProfile->uNode);
     }
-    if (!GalacticSim::Player((unsigned int)iSender).bHuman)
+    if (!bHuman)
     {
         GalacticStory::HeroLanded(uActor, uPlanet);
     }
@@ -911,10 +922,6 @@ bool GalacticCovert::PrepareNeutralize(int iSender, unsigned int uActor, unsigne
     {
         return Reject(iSender, uActor, uPlanet, pcWhat, pcWhy);
     }
-    if (!GalacticSim::Player((unsigned int)iSender).bHuman)
-    {
-        return Reject(iSender, uActor, uPlanet, pcWhat, "the AI neutralize choice is Phase 88.1");
-    }
     const bool bActorNamed = MemberFlag(uType, "Is_Named_Hero");
     NeutralizeOffer kOffer;
     memset(&kOffer, 0, sizeof(kOffer));
@@ -923,7 +930,7 @@ bool GalacticCovert::PrepareNeutralize(int iSender, unsigned int uActor, unsigne
     unsigned int uHidden = 0;
     const auto fnCandidate = [&](unsigned int uObject, bool bOrbit) {
         const GalacticSim::SimObject& kObject = GalacticSim::ObjectAt(uObject);
-        const Object uVictim = VictimType(kObject);
+        const Object uVictim = VictimType(HeldType(kObject));
         if (uVictim == kNone || kObject.iOwner == iSender)
         {
             return true;
@@ -976,10 +983,8 @@ bool GalacticCovert::PrepareNeutralize(int iSender, unsigned int uActor, unsigne
     if (pSite && pSite->iSiphonTo >= 0 && pSite->iSiphonTo != iSender)
     {
         ++uForeign;
-        const GalacticSim::SimObject* const pSource =
-            pSite->uSiphonActor < GalacticSim::Objects() ? &GalacticSim::ObjectAt(pSite->uSiphonActor) : 0;
-        const Object uSource = pSource ? VictimType(*pSource) : kNone;
-        const Object uCompany = pSource ? HeldType(*pSource) : kNone;
+        const Object uCompany = pSite->uSiphonType;
+        const Object uSource = uCompany != kNone ? VictimType(uCompany) : kNone;
         if (Allies(iSender, pSite->iSiphonTo))
         {
             ++uAllied;
@@ -1007,12 +1012,31 @@ bool GalacticCovert::PrepareNeutralize(int iSender, unsigned int uActor, unsigne
         uValid += kOffer.akRows[r].bValid ? 1 : 0;
     }
     kOffer.bOpen = true;
-    kOffer.uSerial = GalacticAbilities::NextOffer();
     kOffer.uFrame = GalacticClock::ModeFrame();
     kOffer.uActor = uActor;
     kOffer.uActorSerial = kActor.uSerial;
     kOffer.uActorType = uType;
     kOffer.uPlanet = uPlanet;
+    if (!GalacticAiData::HumanSeat(iSender))
+    {
+        float afWeights[kMaxNeutralizeRows] = {};
+        for (unsigned int r = 0; r < kOffer.uRows; ++r)
+        {
+            const NeutralizeRow& kRow = kOffer.akRows[r];
+            afWeights[r] =
+                kRow.bValid && kRow.fPrice <= GalacticSim::Player((unsigned int)iSender).fCredits ? 1.0f : 0.0f;
+        }
+        const int iChoice = GalacticRandom::Sample(afWeights, kOffer.uRows);
+        if (iChoice < 0)
+        {
+            return Reject(iSender, uActor, uPlanet, pcWhat, "the computer can neutralize and pay for no hero there");
+        }
+        spState->akNeutralize[iSender] = kOffer;
+        const bool bDone = ExecuteNeutralize(iSender, uActor, uPlanet, iChoice);
+        spState->akNeutralize[iSender].bOpen = false;
+        return bDone;
+    }
+    kOffer.uSerial = GalacticAbilities::NextOffer();
     spState->akNeutralize[iSender] = kOffer;
     EawLog("galactic neutralize offer %u %s actor %u %s at %s rows %u valid %u hidden %u", kOffer.uSerial,
            PlayerName(iSender), uActor, FocDatabase::Name(uType), PlanetName(uPlanet), kOffer.uRows, uValid, uHidden);
@@ -1133,24 +1157,28 @@ bool GalacticCovert::PrepareHack(int iSender, unsigned int uActor, unsigned int 
     {
         return Reject(iSender, uActor, uPlanet, pcWhat, pcWhy);
     }
-    if (!GalacticSim::Player((unsigned int)iSender).bHuman)
-    {
-        return Reject(iSender, uActor, uPlanet, pcWhat, "the AI hack is Phase 88.1");
-    }
-    const float fPrice = FocDatabase::GetFloat(FocDatabase::TheConstants(), "Hack_Super_Weapon_Cost", 0.0f);
+    const bool bHuman = GalacticAiData::HumanSeat(iSender);
+    const float fPrice =
+        bHuman ? FocDatabase::GetFloat(FocDatabase::TheConstants(), "Hack_Super_Weapon_Cost", 0.0f) : 0.0f;
     if (!JsMath::Finite(fPrice) || fPrice < 0.0f)
     {
         return Reject(iSender, uActor, uPlanet, pcWhat, "Hack_Super_Weapon_Cost is not a price");
     }
     HackOffer& kOffer = spState->akHack[iSender];
     kOffer.bOpen = true;
-    kOffer.uSerial = GalacticAbilities::NextOffer();
     kOffer.uFrame = GalacticClock::ModeFrame();
     kOffer.uActor = uActor;
     kOffer.uActorSerial = GalacticSim::ObjectAt(uActor).uSerial;
     kOffer.uActorType = uType;
     kOffer.uPlanet = uPlanet;
     kOffer.fPrice = fPrice;
+    if (!bHuman)
+    {
+        const bool bDone = ExecuteHack(iSender, uActor, uPlanet, 0);
+        kOffer.bOpen = false;
+        return bDone;
+    }
+    kOffer.uSerial = GalacticAbilities::NextOffer();
     EawLog("galactic hack offer %u %s actor %u %s at %s price %.9g", kOffer.uSerial, PlayerName(iSender), uActor,
            FocDatabase::Name(uType), PlanetName(uPlanet), kOffer.fPrice);
     GalacticSim::Emit("hack_offer");
@@ -1192,7 +1220,7 @@ bool GalacticCovert::ExecuteHack(int iSender, unsigned int uActor, unsigned int 
     }
     GalacticProduction::SetLocked(iWeaponOwner, uWeaponType, true);
     EawLog("galactic hack locked %s for %s", FocDatabase::Name(uWeaponType), PlayerName(iWeaponOwner));
-    if (!GalacticSim::Player((unsigned int)iSender).bHuman)
+    if (!GalacticAiData::HumanSeat(iSender))
     {
         GalacticStory::HeroLanded(uActor, uPlanet);
     }

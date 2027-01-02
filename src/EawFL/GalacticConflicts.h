@@ -27,7 +27,8 @@ enum Admission
     kLiftOff,
     kLanding,
     kRaid,
-    kReadmit
+    kReadmit,
+    kPlan
 };
 
 struct Conflict
@@ -39,6 +40,7 @@ struct Conflict
     unsigned int uFrame;
     int iAttacker;
     int iDefender;
+    int iDefendingPlayer;
     unsigned int uFleet;
     unsigned int uFleetSerial;
     bool bAnnounced;
@@ -134,8 +136,9 @@ unsigned int Count();
 const Conflict& At(unsigned int uIndex);
 bool Queued(unsigned int uPlanet);
 bool LocalQueued();
+bool AnyOpen();
 int DefenderOf(unsigned int uPlanet, int iAttacker);
-int LandDefenderOf(unsigned int uPlanet, int iAttacker);
+int DefendingPlayer(unsigned int uPlanet);
 const char* LayerName(unsigned int uLayer);
 const char* AdmissionName(unsigned int uAdmission);
 unsigned int Records();

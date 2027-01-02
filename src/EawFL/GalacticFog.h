@@ -9,6 +9,7 @@ const unsigned int kMaxSources = 8192;
 const unsigned int kMaxNeighbours = 16384;
 const unsigned int kForever = 0xFFFFFFFFu;
 const unsigned int kPlanetSource = 0x80000000u;
+const unsigned int kNoSource = 0x7FFFFFFFu;
 
 enum Bit
 {
@@ -99,6 +100,7 @@ bool ExpiryFrame(float fSeconds, unsigned int uFrame, unsigned int* puOut);
 bool AddSource(int iPlayer, unsigned int uPlanet, unsigned int uMask, unsigned int uExpiryFrame, unsigned int uObject,
                unsigned int uAbility);
 void RemoveSourcesOf(unsigned int uObject);
+void Forget(unsigned int uObject);
 unsigned int Threshold();
 const Record& RecordAt(int iPlayer, unsigned int uPlanet);
 unsigned int Sources();

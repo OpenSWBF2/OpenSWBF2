@@ -389,15 +389,24 @@ TEST_CASE_NAMED(FFocLuaSleep, "Unit::FocLuaHost::Stock sleep waits on the mode c
                                   "function main() Sleep(1) woke = GetCurrentTime.Frame() end\n"
                                   "Create_Thread('main')\n");
     REQUIRE(GalacticClock::ModeFrame() == 0);
-    for (unsigned int i = 0; i < 30; ++i)
+    for (unsigned int i = 0; i < 75; ++i)
     {
         CHECK(FocLuaThreads::Pump(iScript) == FocLuaThreads::kRan);
+        if (i == 20)
+        {
+            GalacticClock::Hold();
+        }
+        if (i == 65)
+        {
+            GalacticClock::Release();
+        }
         CHECK(Global(iScript, "woke") == "nil");
         Step();
     }
     REQUIRE(GalacticClock::ModeFrame() == 30);
+    REQUIRE(GalacticClock::SyncFrame() == 75);
     CHECK(FocLuaThreads::Pump(iScript) == FocLuaThreads::kRan);
-    CHECK(Global(iScript, "woke") == "30");
+    CHECK(Global(iScript, "woke") == "2.5");
 }
 
 TEST_CASE_NAMED(FFocLuaReject, "Unit::FocLuaHost::A rejected engine call ends the script after its pass",
@@ -1711,6 +1720,8 @@ TEST_CASE_NAMED(FFocLuaPlansStock, "Unit::FocLuaPlans::All stock plans declare t
 
 TEST_CASE_NAMED(FFocLuaPlansBuild, "Unit::FocLuaPlans::A structure plan runs from goal to building", "[EngineFilter]")
 {
+    Overlay kOverlay;
+    kOverlay.NoAttacks();
     Conquest kConquest("Sandbox_Gateways_Rebel");
     kConquest.Begin();
     PlanHost kHost;
@@ -1824,6 +1835,7 @@ TEST_CASE_NAMED(FFocLuaPlansMagic, "Unit::FocLuaPlans::A magic plan creates its 
 TEST_CASE_NAMED(FFocLuaPlansFailed, "Unit::FocLuaPlans::A failed purchase reaches the plan", "[EngineFilter]")
 {
     Overlay kOverlay;
+    kOverlay.NoAttacks();
     WriteEconomyPlan(kOverlay, "require('pgevents')\n"
                                "function StructureForce_Thread()\n"
                                "StructureForce.Set_As_Goal_System_Removable(false)\n"
@@ -1872,7 +1884,7 @@ TEST_CASE_NAMED(FFocLuaPlansPerception, "Unit::FocLuaPlans::A failing perception
                    "Scripts\\AI");
     AddExpectedErrorPlain("foclua: T_CASE ends, a call was rejected: EvaluatePerception: T_Fail has no value");
     AddExpectedErrorPlain("foclua: BUILDECONOMICSTRUCTUREPLAN ends, a call was rejected: EvaluatePerception: T_Fail",
-                          EAutomationExpectedErrorFlags::Contains, 2);
+                          EAutomationExpectedErrorFlags::Contains, 0);
     Conquest kConquest("Sandbox_Gateways_Rebel");
     kConquest.Begin();
     LogCapture kLog;
@@ -1886,13 +1898,20 @@ TEST_CASE_NAMED(FFocLuaPlansPerception, "Unit::FocLuaPlans::A failing perception
     CHECK(kBad.iStatus == 0);
     CHECK(kBad.bExit);
     CHECK(Global(iCase, "value") == "nil");
-    const GalacticAiGoals::Goal& kGoal = AwaitPlan((int)uEmpire, kpcEconomy);
-    const unsigned int uSerial = kGoal.uSerial;
+    const char* const pcStarts = "Empire starts BUILDECONOMICSTRUCTUREPLAN at";
+    for (unsigned int i = 0; i < 400 && !kLog.Contains(pcStarts); ++i)
+    {
+        Step();
+    }
+    const int iStarted = kLog.Count(pcStarts);
+    REQUIRE(iStarted > 0);
     Step(9);
-    CHECK(Ended(uSerial));
+    CHECK(kLog.Count("Empire ends BUILDECONOMICSTRUCTUREPLAN at") >= iStarted);
     CHECK(FocLuaPlans::TallyOf((int)uEmpire).uFailed >= 1);
     CHECK(FocLuaPlans::TallyOf((int)uEmpire).uSucceeded == 0);
     CHECK(kLog.Count("T_Fail has no value") >= 2);
+    CHECK(kLog.Count("BUILDECONOMICSTRUCTUREPLAN ends, a call was rejected") ==
+          kLog.Count("ends BUILDECONOMICSTRUCTUREPLAN at"));
     CHECK(kLog.Count("Empire_Ground_Mining_Facility price") == 0);
 }
 
@@ -1999,7 +2018,7 @@ bool FindWay(int iPlayer, unsigned int uHops, unsigned int* puFrom, unsigned int
         *puTo = i % GalacticSim::Planets();
         const GalacticAiRoutes::Route kRoute = GalacticAiRoutes::Find(iPlayer, *puFrom, *puTo);
         unsigned int auPath[GalacticFleets::kMaxPath];
-        if (kRoute.bFound && GalacticFleets::FriendlyWay(iPlayer, *puFrom, *puTo) &&
+        if (kRoute.bFound && kRoute.fThreat <= 0.0f && GalacticAiReach::Usable(iPlayer, *puFrom) &&
             GalacticAiRoutes::Path(iPlayer, *puFrom, *puTo, auPath, GalacticFleets::kMaxPath) == uHops + 1)
         {
             return true;
@@ -2076,7 +2095,7 @@ TEST_CASE_NAMED(FFocLuaPlansStore, "Unit::FocLuaPlans::The free store places a n
     }
 }
 
-TEST_CASE_NAMED(FFocLuaPlansTravel, "Unit::FocLuaPlans::Idle fleets travel through friendly space only",
+TEST_CASE_NAMED(FFocLuaPlansTravel, "Unit::FocLuaPlans::An idle unit lifts off and a bad order is refused",
                 "[EngineFilter]")
 {
     Overlay kOverlay;
@@ -2157,14 +2176,6 @@ TEST_CASE_NAMED(FFocLuaPlansTravel, "Unit::FocLuaPlans::Idle fleets travel throu
         CHECK(fnGo(uUnit, uTo) == "false");
         Step(3);
         const unsigned int uFleets = GalacticFleets::Alive();
-        for (unsigned int p = 0; p < GalacticSim::Planets(); ++p)
-        {
-            if (GalacticSim::Planet(p).iOwner != iEmpire)
-            {
-                CAPTURE(p);
-                CHECK(fnGo(uUnit, p) == "false");
-            }
-        }
         CHECK(fnGo(uUnit, uFrom) == "true");
         CHECK_FALSE(GalacticAiBuild::InTransit(uUnit));
         const unsigned int uForeign = Place(uFrom, PlayerOf("Underworld"), "Star_Destroyer");
@@ -2176,27 +2187,63 @@ TEST_CASE_NAMED(FFocLuaPlansTravel, "Unit::FocLuaPlans::Idle fleets travel throu
         CHECK(Global(iCase, "ok") == "false");
         CHECK(GalacticFleets::Alive() <= uFleets + 1);
     }
-    SUBCASE("a fleet stops before a planet that was lost")
-    {
-        REQUIRE(FindWay(iEmpire, 2, &uFrom, &uTo));
-        const unsigned int uUnit = Place(uFrom, uEmpire, "Star_Destroyer");
-        Step(3);
-        REQUIRE(fnGo(uUnit, uTo) == "true");
-        const GalacticFleets::Fleet& kFleet = GalacticFleets::At((unsigned int)GalacticFleets::FleetOf(uUnit));
-        const unsigned int uMiddle = kFleet.auPath[1];
-        REQUIRE(kFleet.uPath >= 3);
-        GalacticSim::EditPlanet(uTo).iOwner = (int)PlayerOf("Underworld");
-        for (unsigned int i = 0; i < 3000 && GalacticAiBuild::InTransit(uUnit); ++i)
-        {
-            Step();
-        }
-        CHECK_FALSE(GalacticAiBuild::InTransit(uUnit));
-        CHECK(GalacticSim::ObjectAt(uUnit).uPlanet == uMiddle);
-    }
 }
 
 namespace
 {
+TEST_CASE_NAMED(FFocLuaPlansDeadHandle, "Unit::FocLuaPlans::A handle to a dead unit never reaches the next one",
+                "[EngineFilter]")
+{
+    Overlay kOverlay;
+    kOverlay.Write("GalacticFreeStore.lua",
+                   "function Base_Definitions() end\n"
+                   "function main() while 1 do coroutine.yield(true) end end\n"
+                   "function On_Unit_Added(u) local k = PlayerObject.Get_Faction_Name()\n"
+                   "GlobalValue.Set(k, (GlobalValue.Get(k) or '') .. u.Get_Type().Get_Name() .. ' ') end\n",
+                   "Scripts\\FreeStore");
+    kOverlay.Write("T_Case.lua",
+                   "function Take() old = unit end\n"
+                   "function Look() text = GlobalValue.Get('EMPIRE') same = old == unit\n"
+                   "valid = old.Is_Valid() newvalid = unit.Is_Valid()\n"
+                   "kind = old.Get_Type() owner = old.Get_Owner() place = old.Get_Planet_Location()\n"
+                   "newkind = unit.Get_Type().Get_Name() end\n",
+                   "Scripts\\AI");
+    Conquest kConquest("Sandbox_Gateways_Rebel");
+    kConquest.Begin();
+    PlanHost kHost;
+    const unsigned int uEmpire = PlayerOf("Empire");
+    const unsigned int uPlanet = EmpirePlanet(0);
+    const int iCase = AiScript("T_CASE", uEmpire);
+    const unsigned int uOld = Place(uPlanet, uEmpire, "Imperial_Stormtrooper_Squad");
+    while (GalacticSim::Objects() < GalacticSim::kMaxObjects)
+    {
+        REQUIRE(GalacticSim::AddObject(TypeOf("E_Ground_Barracks"), FocDatabase::kNone, (int)uEmpire, uPlanet,
+                                       FocCampaign::kForceGroundStructure) >= 0);
+    }
+    Step(6);
+    GiveUnit(iCase, uOld);
+    Call(iCase, "Take");
+    Call(iCase, "Look");
+    CHECK(Global(iCase, "valid") == "true");
+    const unsigned int uSquads = Counted(Global(iCase, "text"), "IMPERIAL_STORMTROOPER_SQUAD");
+    CHECK(uSquads > 0);
+
+    GalacticSim::Retire(uOld);
+    Step();
+    REQUIRE(Place(uPlanet, uEmpire, "Imperial_Stormtrooper_Squad") == uOld);
+    GiveUnit(iCase, uOld);
+    Step(3);
+    Call(iCase, "Look");
+    CHECK(Global(iCase, "same") == "false");
+    CHECK(Global(iCase, "valid") == "false");
+    CHECK(Global(iCase, "kind") == "nil");
+    CHECK(Global(iCase, "owner") == "nil");
+    CHECK(Global(iCase, "place") == "nil");
+    CHECK(Global(iCase, "newvalid") == "true");
+    CHECK(Global(iCase, "newkind") == "IMPERIAL_STORMTROOPER_SQUAD");
+    CHECK(Counted(Global(iCase, "text"), "IMPERIAL_STORMTROOPER_SQUAD") == uSquads + 1);
+}
+
 class GameHost
 {
 public:
@@ -2222,7 +2269,6 @@ public:
 bool FreePlan(unsigned int, GalacticAi::Estimate* pOut)
 {
     pOut->fSeconds = 1.0f;
-    pOut->fLinear = 1.0f;
     return true;
 }
 
@@ -2269,6 +2315,8 @@ void WriteGoals(Overlay& kOverlay, const std::string& sEquation, const std::stri
 
 TEST_CASE_NAMED(FFocLuaPlansHostile, "Unit::FocLuaPlans::A hostile plan script is contained", "[EngineFilter]")
 {
+    static unsigned int suScript;
+    WatchdogArm(("hostile script " + std::to_string(++suScript)).c_str());
     Overlay kOverlay;
     std::unique_ptr<Conquest> pConquest;
     const auto fnBegin = [&](const char* pcPlots = 0) {
@@ -2305,6 +2353,41 @@ TEST_CASE_NAMED(FFocLuaPlansHostile, "Unit::FocLuaPlans::A hostile plan script i
         Survives();
         CHECK(fnEmpire().uFailed > 0);
         CHECK(fnEmpire().uStarted <= 100);
+    }
+    SUBCASE("fleet orders in a loop")
+    {
+        const char* apcCall[] = { "Move_To(Target)", "Launch_Units()", "Form_Units()", "Land_Units()", "Invade()", "Raid(Target)",
+                                 "Activate_Ability() StructureForce.Land_Units()" };
+        int iCall = 0;
+        DOCTEST_SUBCASE("moves") { iCall = 0; }
+        DOCTEST_SUBCASE("launches") { iCall = 1; }
+        DOCTEST_SUBCASE("joins") { iCall = 2; }
+        DOCTEST_SUBCASE("landings") { iCall = 3; }
+        DOCTEST_SUBCASE("invasions") { iCall = 4; }
+        DOCTEST_SUBCASE("raids") { iCall = 5; }
+        DOCTEST_SUBCASE("abilities") { iCall = 6; }
+        kOverlay.Write("BuildEconomicStructurePlan.lua",
+                       std::string("require('pgevents')\nfunction Definitions()\n"
+                                   "Category = 'Build_Economic_Structure'\nIgnoreTarget = true\n"
+                                   "AllowFreeStoreUnits = false\nMagicPlan = true\nMagicPlanStealing = false\n"
+                                   "TaskForce = { { 'StructureForce', 'DenyHeroAttach', "
+                                   "'Imperial_Stormtrooper_Squad = 2' } } end\n"
+                                   "function StructureForce_Thread() StructureForce.Produce_Force(Target)\n"
+                                   "StructureForce.Launch_Units() StructureForce.Form_Units()\nwhile true do StructureForce.") +
+                           apcCall[iCall] + " end end\n",
+                       "Scripts\\AI");
+        if (iCall == 5)
+        {
+            AddExpectedErrorPlain("BUILDECONOMICSTRUCTUREPLAN ends, a call was rejected: Raid: the task force is not raid capable",
+                                  EAutomationExpectedErrorFlags::Contains, 0);
+        }
+        fnBegin();
+        GameHost kHost;
+        Survives();
+        CHECK(fnEmpire().uStarted > 0);
+        CHECK((iCall == 5 ? fnEmpire().uErrors : fnEmpire().uStopped) > 0);
+        CHECK(GalacticFleets::Alive() < 200);
+        CHECK(GalacticConflicts::Count() < GalacticConflicts::kMaxConflicts);
     }
     SUBCASE("perceptions and searches in a loop")
     {

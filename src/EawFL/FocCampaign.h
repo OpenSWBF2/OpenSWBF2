@@ -73,6 +73,7 @@ struct Difficulty
 {
     float fCreditMultiplier;
     float fBuildTimeMultiplier;
+    float fBribeMultiplier;
 };
 
 struct Route
@@ -114,6 +115,7 @@ struct Start
     unsigned int uSpecialsSkipped;
     unsigned int uStories;
     const char* pcDifficulty;
+    int iDifficulty;
     Difficulty kDifficulty;
     Planet akPlanets[kMaxPlanets];
     Route akRoutes[kMaxRoutes];

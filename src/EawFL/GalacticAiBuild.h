@@ -17,7 +17,16 @@ struct Tally
 enum Event
 {
     kProductionFailed,
-    kNoUnitsRemaining
+    kNoUnitsRemaining,
+    kSpaceConflictBegin,
+    kSpaceConflictEnd,
+    kGroundConflictBegin,
+    kGroundConflictEnd,
+    kUnitDestroyed,
+    kFleetDestroyed,
+    kTargetDestroyed,
+    kTargetOwnerChanged,
+    kEvents
 };
 
 enum State
@@ -27,6 +36,12 @@ enum State
     kWaiting,
     kQueued,
     kBuilding,
+    BUILD_STATE_WAIT_FOR_SYNC_MOVE,
+    BUILD_STATE_SYNC_MOVE_COUNTDOWN,
+    BUILD_STATE_PRE_PATH_SEPERATE,
+    BUILD_STATE_PATHING_DEST,
+    BUILD_STATE_WAIT_FOR_ALL,
+    BUILD_STATE_READY_TO_MERGE,
     kDone,
     kFailed
 };
@@ -45,24 +60,38 @@ struct Task
     bool bSynchronized;
     bool bOffered;
     int iChosen;
+    unsigned int uChosenSerial;
     int iChances;
     int iStage;
     int iPlanet;
     int iObject;
+    unsigned int uObjectSerial;
     float fScore;
     unsigned int uUntil;
     unsigned int uOrder;
     unsigned int uEntered;
     unsigned int uEntry;
+    unsigned int uMove;
+    float fTravel;
+    float fRemaining;
 };
 
 bool Begin();
 void End();
+const char* EventName(unsigned int uEvent);
+void Losses();
+void Retreated(unsigned int uFleet);
 bool Open(const GalacticAiGoals::Goal& kGoal);
 float Close(const GalacticAiGoals::Goal& kGoal);
+float Estimate_Remaining_Build_Time(const GalacticAiGoals::Goal& kGoal);
+float Get_Production_Seconds_Left(unsigned int uPlanet, GalacticProduction::Domain eDomain);
+float Queue_Time(unsigned int uPlanet, GalacticProduction::Domain eDomain);
 bool Produce(unsigned int uGoal, unsigned int uForce, int iStage, bool bSynchronized);
 bool Conjure(unsigned int uGoal, unsigned int uForce, unsigned int uPlanet);
-unsigned int Members(unsigned int uGoal, unsigned int uForce, unsigned int* puOut, unsigned int uMax);
+unsigned int Members(unsigned int uGoal, unsigned int uForce, unsigned int* puOut, unsigned int uMax,
+                     bool bJoined = true);
+int FleetOf(unsigned int uGoal, unsigned int uForce);
+int Form_Units(unsigned int uGoal, unsigned int uForce);
 GalacticAi::Answer Produced(unsigned int uGoal, unsigned int uForce);
 unsigned int Tasks(int iPlayer);
 const Tally& TallyOf(int iPlayer);

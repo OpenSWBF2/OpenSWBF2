@@ -6,7 +6,11 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <algorithm>
+#include <limits>
+
 #include "EawFL/EawCore.h"
+#include "EawFL/GalacticAiData.h"
 #include "EawFL/FocCampaign.h"
 #include "EawFL/FocNumbers.h"
 #include "EawFL/JsMath.h"
@@ -24,6 +28,7 @@ using GalacticAutoResolve::kMaxContrastNames;
 
 const unsigned int kNameBytes = 64;
 const unsigned int kMaxDepth = 16;
+const double kNoWeight = std::numeric_limits<double>::infinity();
 const char kCategoryFile[] = "DATA\\XML\\ENUM\\GAMEOBJECTCATEGORYTYPE.XML";
 const char kTerrainFile[] = "DATA\\XML\\AITERRAINEFFECTIVENESS.XML";
 
@@ -51,6 +56,20 @@ struct Row
     unsigned int uNames;
 };
 
+struct Fold
+{
+    float fPower;
+    Mask uMask;
+    bool bKnown;
+    bool bValid;
+};
+
+struct KnownFold
+{
+    Fold kFold;
+    bool bSet;
+};
+
 struct State
 {
     Category akCategories[kMaxCategories];
@@ -70,6 +89,9 @@ struct State
     unsigned int uDrawRefused;
     bool bFull;
     bool bFrozen;
+    unsigned int uTypes;
+    KnownFold* pFolds;
+    double* pdWeights;
     FocDatabase::Node uTerrain;
     unsigned int auOrbit[GalacticFleets::kMaxFleets];
 };
@@ -162,14 +184,6 @@ bool Known(const char* pcName, Mask* puMask)
     return false;
 }
 
-struct Fold
-{
-    float fPower;
-    Mask uMask;
-    bool bKnown;
-    bool bValid;
-};
-
 Fold OwnFold(FocDatabase::Object uType)
 {
     Fold kFold = {0.0f, 0, true, true};
@@ -250,8 +264,19 @@ Fold TypeFold(FocDatabase::Object uType)
     {
         return Fold{0.0f, 0, true, false};
     }
+    KnownFold* const pKnown = spState && uType < spState->uTypes ? &spState->pFolds[uType] : 0;
+    if (pKnown && pKnown->bSet)
+    {
+        return pKnown->kFold;
+    }
     FocDatabase::Object auSeen[kMaxDepth];
-    return FoldType(uType, auSeen, 0);
+    const Fold kFold = FoldType(uType, auSeen, 0);
+    if (pKnown)
+    {
+        pKnown->kFold = kFold;
+        pKnown->bSet = true;
+    }
+    return kFold;
 }
 
 Mask Value(unsigned int uRow)
@@ -319,6 +344,13 @@ void GalacticAutoResolve::BeginContrast()
     }
     memset(spState, 0, sizeof(State));
     LoadCategories();
+    const unsigned int uTypes = FocDatabase::ObjectCount();
+    spState->pFolds = (KnownFold*)EawAlloc((uTypes + 1) * sizeof(KnownFold));
+    if (spState->pFolds)
+    {
+        memset(spState->pFolds, 0, (uTypes + 1) * sizeof(KnownFold));
+        spState->uTypes = uTypes;
+    }
     spState->uTerrain = FocDatabase::FileRoot(kTerrainFile);
     if (spState->uTerrain == FocDatabase::kNone)
     {
@@ -328,6 +360,11 @@ void GalacticAutoResolve::BeginContrast()
 
 void GalacticAutoResolve::EndContrast()
 {
+    if (spState)
+    {
+        EawFree(spState->pFolds);
+        EawFree(spState->pdWeights);
+    }
     EawFree(spState);
     spState = 0;
 }
@@ -429,6 +466,12 @@ bool GalacticAutoResolve::FreezeContrast()
             spState->uNamesPeak = rFirst.uNames;
         }
     }
+    const unsigned int uWeights = spState->uTypes * spState->uOrder;
+    spState->pdWeights = (double*)EawAlloc((uWeights + 1) * sizeof(double));
+    if (spState->pdWeights)
+    {
+        std::fill(spState->pdWeights, spState->pdWeights + uWeights, kNoWeight);
+    }
     spState->bFrozen = true;
     return true;
 }
@@ -466,13 +509,10 @@ bool Matches(FocDatabase::Object uType, Mask uMask)
 }
 }
 
-double GalacticAutoResolve::ContrastWeight(FocDatabase::Object uType, unsigned int uRow)
+namespace
 {
-    const Row* const pRow = OrderedRow(uRow);
-    if (!pRow)
-    {
-        return 0.0;
-    }
+double Find_Weight(FocDatabase::Object uType, const Row* pRow)
+{
     for (unsigned int i = 0; i < pRow->uNames; ++i)
     {
         if (pRow->akNames[i].bType && pRow->akNames[i].uType == uType)
@@ -498,6 +538,26 @@ double GalacticAutoResolve::ContrastWeight(FocDatabase::Object uType, unsigned i
         }
     }
     return uCount ? dSum / uCount : (bMatched ? 1.0 : 0.0);
+}
+}
+
+double GalacticAutoResolve::ContrastWeight(FocDatabase::Object uType, unsigned int uRow)
+{
+    const Row* const pRow = OrderedRow(uRow);
+    if (!pRow)
+    {
+        return 0.0;
+    }
+    if (!spState->pdWeights || uType >= spState->uTypes)
+    {
+        return Find_Weight(uType, pRow);
+    }
+    double& rWeight = spState->pdWeights[uType * spState->uOrder + uRow];
+    if (rWeight == kNoWeight)
+    {
+        rWeight = Find_Weight(uType, pRow);
+    }
+    return rWeight;
 }
 
 namespace
@@ -697,28 +757,6 @@ FocDatabase::Object HeroType(FocDatabase::Object uType)
     return uHero != FocDatabase::kNone ? uHero : uType;
 }
 
-bool StrengthAbilities(FocDatabase::Object uType)
-{
-    if (uType == FocDatabase::kNone)
-    {
-        return false;
-    }
-    const unsigned int uSubs = FocDatabase::CountSubs(uType, "Abilities");
-    for (unsigned int s = 0; s < uSubs; ++s)
-    {
-        for (FocDatabase::Node n = FocDatabase::FirstChild(FocDatabase::Sub(uType, "Abilities", s));
-             n != FocDatabase::kNone; n = FocDatabase::NextSibling(n))
-        {
-            const char* const pcTag = FocDatabase::NodeTag(n);
-            if (pcTag && (_stricmp(pcTag, "Combat_Bonus_Ability") == 0 || _stricmp(pcTag, "Enhance_Defense_Ability") == 0))
-            {
-                return true;
-            }
-        }
-    }
-    return false;
-}
-
 FocDatabase::Object Container(FocDatabase::Object uType, bool bSpace)
 {
     return TypeNamed(GalacticTypes::Text(uType, bSpace ? "Unique_Space_Unit" : "Unique_Ground_Unit"));
@@ -901,9 +939,7 @@ bool GalacticAutoResolve::AutoCombatant(Battle& kBattle, unsigned int uSide, uns
     kCombatant.bStation = bStation;
     kCombatant.bTransport = bTransport;
     kCombatant.uHero = bHero ? uType : FocDatabase::kNone;
-    kCombatant.uBonus = StrengthAbilities(uType) || StrengthAbilities(FirstListed(uType, "Company_Units"))
-                            ? HeroType(uBefore)
-                            : FocDatabase::kNone;
+    kCombatant.uBonus = uBefore;
     const bool bAttacks = !bTransport || bHero;
     if (bAttacks)
     {
@@ -1019,62 +1055,42 @@ void GalacticAutoResolve::LogPeak()
 namespace
 {
 using GalacticAutoResolve::Outcome;
+using GalacticAutoResolve::kBonusBits;
 
-const unsigned int kBonusBits = 32;
 const unsigned int kNoRow = 0xFFFFFFFFu;
 
-bool SameTag(const char* pcA, const char* pcB)
+float Factor(const float* pfTable, FocDatabase::Object uType)
 {
-    return pcA && _stricmp(pcA, pcB) == 0;
+    const Mask uMask = TypeMask(uType);
+    float fBest = 0.0f;
+    for (unsigned int i = 0; i < kBonusBits; ++i)
+    {
+        if ((uMask & (1ull << i)) != 0 && fBest < pfTable[i])
+        {
+            fBest = JsMath::Fround((double)pfTable[i] + 1.0);
+        }
+    }
+    return fBest != 0.0f ? fBest : 1.0f;
+}
 }
 
-double Percent(FocDatabase::Node uAbility, const char* pcTag)
+void GalacticAutoResolve::AddBonuses(FocDatabase::Object uType, float* pfTable)
 {
-    const FocDatabase::Node uNode = FocDatabase::NodeChild(uAbility, pcTag);
-    double dValue = 0.0;
-    if (uNode == FocDatabase::kNone || !FocNumbers::ParseNumber(FocDatabase::NodeText(uNode), &dValue))
-    {
-        return 0.0;
-    }
-    if (!(dValue - dValue == 0.0))
-    {
-        EawLog("galactic autoresolve: %s %s is not finite, read as 0", FocDatabase::NodeName(uAbility), pcTag);
-        return 0.0;
-    }
-    return dValue;
-}
-
-void AddBonuses(const Combatant& kCombatant, float* pfTable)
-{
-    const FocDatabase::Object uHero = kCombatant.uBonus;
-    if (uHero == FocDatabase::kNone)
-    {
-        return;
-    }
+    const FocDatabase::Object uHero = HeroType(uType);
     const unsigned int uSubs = FocDatabase::CountSubs(uHero, "Abilities");
     for (unsigned int s = 0; s < uSubs; ++s)
     {
         for (FocDatabase::Node n = FocDatabase::FirstChild(FocDatabase::Sub(uHero, "Abilities", s));
              n != FocDatabase::kNone; n = FocDatabase::NextSibling(n))
         {
-            const char* const pcTag = FocDatabase::NodeTag(n);
-            double dFactor = 0.0;
-            if (SameTag(pcTag, "Combat_Bonus_Ability"))
-            {
-                dFactor = 1.0 + Percent(n, "Health_Bonus_Percentage") + Percent(n, "Damage_Bonus_Percentage");
-            }
-            else if (SameTag(pcTag, "Enhance_Defense_Ability"))
-            {
-                dFactor = 1.0 + Percent(n, "Enhancement_Percentage");
-            }
-            else
+            const float fFactor = GalacticTypes::NodeFloat(n, "Unit_Strength_Factor", 0.0f);
+            const FocDatabase::Node uCategory = FocDatabase::NodeChild(n, "Unit_Strength_Category");
+            if (fFactor == 0.0f || uCategory == FocDatabase::kNone)
             {
                 continue;
             }
-            const FocDatabase::Node uCategory = FocDatabase::NodeChild(n, "Unit_Strength_Category");
-            const Mask uMask =
-                uCategory != FocDatabase::kNone ? GalacticAutoResolve::CategoryMask(FocDatabase::NodeText(uCategory)) : 0;
-            const float fBonus = JsMath::Fround(dFactor - 1.0);
+            const Mask uMask = CategoryMask(FocDatabase::NodeText(uCategory));
+            const float fBonus = JsMath::Fround((double)fFactor - 1.0);
             for (unsigned int i = 0; i < kBonusBits; ++i)
             {
                 if ((uMask & (1ull << i)) != 0 && fBonus > pfTable[i])
@@ -1086,19 +1102,13 @@ void AddBonuses(const Combatant& kCombatant, float* pfTable)
     }
 }
 
-float Factor(const float* pfTable, FocDatabase::Object uType)
+float GalacticAutoResolve::BonusFactor(const float* pfTable, FocDatabase::Object uType)
 {
-    const Mask uMask = TypeMask(uType);
-    float fBest = 0.0f;
-    for (unsigned int i = 0; i < kBonusBits; ++i)
-    {
-        if ((uMask & (1ull << i)) != 0 && pfTable[i] > fBest)
-        {
-            fBest = pfTable[i];
-        }
-    }
-    return fBest > 0.0f ? JsMath::Fround((double)fBest + 1.0) : 1.0f;
+    return Factor(pfTable, uType);
 }
+
+namespace
+{
 
 void Attack(const Battle& kBattle, FocDatabase::Object uType, const float* pfTable, float fScale, double* pdOut)
 {
@@ -1262,7 +1272,7 @@ bool TacticalForced()
 
 bool Human(int iOwner)
 {
-    return iOwner < 0 || (unsigned int)iOwner >= GalacticSim::Players() || GalacticSim::Player((unsigned int)iOwner).bHuman;
+    return !GalacticSim::ValidPlayer(iOwner) || GalacticAiData::HumanSeat(iOwner);
 }
 
 bool Playable(const Battle& kBattle, unsigned int uSide)
@@ -1311,7 +1321,7 @@ void SubtractForces(const Battle& kBattle, unsigned int uAttackSide, const doubl
     {
         if (kBattle.akAll[i].uSide == uAttackSide)
         {
-            AddBonuses(kBattle.akAll[i], afTable);
+            GalacticAutoResolve::AddBonuses(kBattle.akAll[i].uBonus, afTable);
         }
     }
     if (uSupport != FocDatabase::kNone && GalacticAutoResolve::StrategicPower(uSupport) > 0.0f)
@@ -1437,15 +1447,9 @@ void GalacticAutoResolve::LogHeroBonuses()
             {
                 continue;
             }
-            Combatant kHero;
-            memset(&kHero, 0, sizeof(kHero));
-            kHero.uOriginal = MemberType(GalacticSim::ObjectAt(u));
-            kHero.uBonus = StrengthAbilities(kHero.uOriginal) ||
-                                   StrengthAbilities(FirstListed(kHero.uOriginal, "Company_Units"))
-                               ? HeroType(kHero.uOriginal)
-                               : FocDatabase::kNone;
+            const FocDatabase::Object uHero = MemberType(GalacticSim::ObjectAt(u));
             float afTable[kBonusBits] = {};
-            AddBonuses(kHero, afTable);
+            AddBonuses(uHero, afTable);
             bool bAny = false;
             for (unsigned int i = 0; i < kBonusBits; ++i)
             {
@@ -1474,7 +1478,7 @@ void GalacticAutoResolve::LogHeroBonuses()
                 }
                 if (uTarget != FocDatabase::kNone)
                 {
-                    EawLog("galactic herobonus %s %s row %u factor %.9g", FocDatabase::Name(kHero.uOriginal),
+                    EawLog("galactic herobonus %s %s row %u factor %.9g", FocDatabase::Name(uHero),
                            FocDatabase::Name(uTarget), r, Factor(afTable, uTarget));
                 }
             }
@@ -1591,6 +1595,7 @@ Casualty Entry(const Battle& kBattle, unsigned int uIndex)
     kCasualty.bDies = false;
     kCasualty.uDowngrade = FocDatabase::kNone;
     kCasualty.bEscapes = false;
+    kCasualty.bFell = false;
     return kCasualty;
 }
 
@@ -1728,7 +1733,7 @@ void Casualties(const Battle& kBattle, unsigned int uSide, double dBudget, bool 
                 dBudget = dLeft > 0.0 ? dLeft : 0.0;
             }
         }
-        kCasualty.bDies = !abAlive[uIndex];
+        kCasualty.bDies = kCasualty.bFell = !abAlive[uIndex];
         if (kCasualty.bDies && bWon && uIndex == uWeakest)
         {
             bDeferred = true;

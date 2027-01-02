@@ -1191,6 +1191,23 @@ void GalacticFog::RemoveSourcesOf(unsigned int uObject)
     ClearTouched();
 }
 
+void GalacticFog::Forget(unsigned int uObject)
+{
+    if (!spState)
+    {
+        return;
+    }
+    ClearTouched();
+    SpyObject(uObject);
+    RefreshTouched(GalacticClock::ModeFrame());
+    spState->aucSpies[uObject] = kSpyUnknown;
+    for (unsigned int i = 0; i < spState->uSources; ++i)
+    {
+        Source& kSource = spState->akSources[i];
+        kSource.uSource = kSource.uSource == uObject ? kNoSource : kSource.uSource;
+    }
+}
+
 unsigned int GalacticFog::Threshold()
 {
     return spState ? spState->uThreshold : 0;
