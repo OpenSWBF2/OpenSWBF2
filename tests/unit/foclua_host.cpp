@@ -1898,10 +1898,15 @@ TEST_CASE_NAMED(FFocLuaPlansPerception, "Unit::FocLuaPlans::A failing perception
     CHECK(kBad.iStatus == 0);
     CHECK(kBad.bExit);
     CHECK(Global(iCase, "value") == "nil");
-    const GalacticAiGoals::Goal& kGoal = AwaitPlan((int)uEmpire, kpcEconomy);
-    const unsigned int uSerial = kGoal.uSerial;
+    const char* const pcStarts = "Empire starts BUILDECONOMICSTRUCTUREPLAN at";
+    for (unsigned int i = 0; i < 400 && !kLog.Contains(pcStarts); ++i)
+    {
+        Step();
+    }
+    const int iStarted = kLog.Count(pcStarts);
+    REQUIRE(iStarted > 0);
     Step(9);
-    CHECK(Ended(uSerial));
+    CHECK(kLog.Count("Empire ends BUILDECONOMICSTRUCTUREPLAN at") >= iStarted);
     CHECK(FocLuaPlans::TallyOf((int)uEmpire).uFailed >= 1);
     CHECK(FocLuaPlans::TallyOf((int)uEmpire).uSucceeded == 0);
     CHECK(kLog.Count("T_Fail has no value") >= 2);
